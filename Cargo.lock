@@ -895,6 +895,7 @@ dependencies = [
  "futures-util",
  "lar-domain",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -919,11 +920,13 @@ dependencies = [
  "lar-domain",
  "portable-pty",
  "rustix",
+ "serde_json",
  "sha2",
  "sqlx",
  "tempfile",
  "tokio",
  "tokio-util",
+ "tracing",
 ]
 
 [[package]]

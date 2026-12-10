@@ -1,19 +1,39 @@
-# Ajustes
+# Settings
 
-## Objetivo
-Guardar no servidor as preferências que valem para todos os aparelhos.
+## Goal
+Store on the server the preferences that apply to every device.
 
-## Itens
-- Nome do servidor (1 a 63 caracteres, aparece na barra de menus e no título da página).
-- Idioma (`pt-BR` ou `en`).
-- Aparência: tema `light`, `dark` ou `auto`; cor de destaque (`blue`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `graphite`); reduzir transparência; ampliação do Dock.
-- Papel de parede: um dos embutidos (por id) ou um enviado pelo usuário (JPEG, PNG ou WebP, até 20 MB), servido por `GET /api/v1/settings/wallpaper`.
-- Fuso horário (nome IANA validado).
+## Items
+- Server name (1 to 63 characters after trimming surrounding whitespace, no control characters; shown in the menu bar and the page title). Default: `Lar`.
+- Language (`pt-BR` or `en`). Default: `pt-BR`.
+- Appearance: theme `light`, `dark` or `auto` (default `auto`); accent color (`blue`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `graphite`; default `blue`); reduce transparency (default off); Dock magnification (default on).
+- Wallpaper: one of the built-in ones, by id (default `default`), or the one uploaded by the user (JPEG, PNG or WebP, up to 20 MB), served by `GET /api/v1/settings/wallpaper`.
+- Time zone (IANA name). Default: `UTC`.
+- Update channel (`updateChannel`): `stable` or `beta`, default `stable`. For now it is only stored; the updater from stage 7 will read it.
 
 ## API
-- `GET /api/v1/settings` devolve tudo; `PATCH /api/v1/settings` muda só os campos enviados e devolve o resultado.
-- `PUT /api/v1/settings/wallpaper` envia uma imagem (streaming, limite de tamanho, tipo conferido pelos bytes iniciais).
+- `GET /api/v1/settings` returns everything; `PATCH /api/v1/settings` changes only the fields sent and returns the full result.
+- The wallpaper travels as `{ "kind": "builtin", "id": "dunes" }` or `{ "kind": "custom" }`.
+- `PUT /api/v1/settings/wallpaper` takes the raw image in the body, streamed, and selects it right away. It responds with all the settings.
+- `GET /api/v1/settings/wallpaper` returns the uploaded image with the correct `Content-Type` and `Cache-Control: no-cache` (the URL never changes). It responds 404 while a built-in wallpaper is selected or if none was uploaded.
+- Every route requires a session.
 
-## Regras
-- Valores inválidos respondem `Invalid` sem gravar nada.
-- Tudo numa tabela `settings_values` chave/valor (JSON), com padrões quando a chave não existe.
+## Rules
+- The `PATCH` validates every field before writing. If any of them is wrong, it responds `Invalid` (400) and nothing is written.
+- Built-in wallpaper ids are only lowercase letters, digits and inner hyphens, up to 32 characters. The server checks only the format; the list of images belongs to the interface.
+- `{ "kind": "custom" }` can only be chosen after some upload; before that it is `Invalid`.
+- Everything lives in a key/value (JSON) table `settings_values`, with the default when the key does not exist. A row that cannot be read (edited by hand or from a newer version) counts as the default, with a warning in the log, instead of breaking the read.
+- Each `PATCH` writes in a single transaction and only the keys that were sent. Two concurrent `PATCH` requests on different fields do not overwrite each other.
+
+## Time zone
+- The name must look like an IANA name: parts made of letters, digits, `_`, `+` or `-`, separated by `/`, no `..`, not starting with `.`, up to 64 characters. This guarantees it never escapes the time zone folder.
+- Beyond the format, the time zone must exist on the machine: a TZif file at `/usr/share/zoneinfo/<name>`. `UTC` is always valid, even without that folder. Without the folder, other time zones respond `Unavailable` (503).
+- After writing, the server tries to apply the time zone to the system with `timedatectl set-timezone <name>` (10 s limit). If that fails (program missing, no systemd, no permission), the setting stays stored and the failure only goes to the log; the `PATCH` does not fail because of it.
+- Time zone changes happen one at a time (write and apply together), so the machine is never in a time zone different from the stored one when two requests arrive together.
+- The `PATCH` finishes even if the client disconnects midway, so it never writes without applying.
+
+## Wallpaper upload
+- The type is decided by the first bytes (JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`, WebP `RIFF....WEBP`), never by the client's file name or `Content-Type`. Anything else (SVG, GIF, empty) is `Invalid`.
+- The body goes straight to disk; only the first chunk stays in memory to check the type.
+- Above 20 MB: with a declared `Content-Length` larger than the limit, the response is 413 before reading any byte; with no declared size, the upload is cut at the limit and responds `Invalid` (400).
+- The file lives at `<LAR_DATA_DIR>/wallpaper/custom`. Each upload writes to a uniquely named temporary file in the same folder and then renames it over the old one in one step. So a failed upload never leaves a half-written file, readers see either the old image or the whole new one, and two concurrent uploads never mix bytes (the last one wins).
