@@ -11,17 +11,20 @@ use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::files::FilesState;
 use lar_api::system::SystemState;
+use lar_api::terminal::TerminalState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
+use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
+use lar_infrastructure::terminal::PtyShellSpawner;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
 
@@ -81,6 +84,9 @@ async fn main() -> anyhow::Result<()> {
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
         },
         files,
+        terminal: TerminalState {
+            open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
+        },
     };
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
