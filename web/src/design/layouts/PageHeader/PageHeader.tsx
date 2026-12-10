@@ -15,14 +15,18 @@ export type PageHeaderProps = {
   className?: string;
 };
 
-/** Large bold title at the top of a content panel, with optional actions on the right. */
+/**
+ * Large bold title at the top of a content panel, with optional actions on the right.
+ * Without any text (a detail page that brings its own banner) it shrinks to a slim toolbar.
+ */
 export function PageHeader({ eyebrow, title, subtitle, leading, actions, className }: PageHeaderProps) {
+  const bare = !eyebrow && !title && !subtitle;
   return (
-    <header className={cx(styles.header, className)}>
+    <header className={cx(styles.header, bare && styles.bare, className)}>
       {leading && <div className={styles.leading}>{leading}</div>}
       <div className={styles.text}>
         {eyebrow && <p className={styles.eyebrow}>{eyebrow}</p>}
-        <h2 className={styles.title}>{title}</h2>
+        {!bare && <h2 className={styles.title}>{title}</h2>}
         {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
       </div>
       {actions && <div className={styles.actions}>{actions}</div>}

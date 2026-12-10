@@ -34,14 +34,14 @@
   z-index: -1;
   border-radius: inherit;
   corner-shape: inherit;
-  background: var(--material-regular);
+  background: var(--material-sheen), var(--material-regular);
   -webkit-backdrop-filter: var(--blur-regular);
   backdrop-filter: var(--blur-regular);
   pointer-events: none;
 }
 
 .material-thick::before {
-  background: var(--material-thick);
+  background: var(--material-sheen), var(--material-thick);
   -webkit-backdrop-filter: var(--blur-thick);
   backdrop-filter: var(--blur-thick);
 }

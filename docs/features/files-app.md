@@ -59,6 +59,13 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
 - Photos open in a full-window viewer (double-click or pinch to zoom). Videos open in a player with the folder's other videos beside it (below on phones); the next one starts when one ends. Videos the browser cannot play are converted by the server while they play, on the GPU when there is one; see [video-conversion.md](video-conversion.md).
 
+## Shared folders
+- A folder shared on the network gets a blue network badge on its icon; anything with an active public link gets an indigo link badge (both can show). In the list view the badges follow the name.
+- The sidebar's **Shared** section lists every network share by its share name (opening it goes to the folder) and the **Shared Links** view. A share's menu has **Stop Sharing on Network**.
+- Get Info has a Sharing row: "Network (name)", the number of public links, or "Not shared".
+- A shared folder's menu also has **Stop Sharing on Network**; the folder and its files stay.
+- Shares and links are loaded once per tab and again whenever a sharing sheet closes. When Samba is missing or a list fails, nothing is marked.
+
 ## Settings > Files
 Stored per device in `localStorage` (`lar.files`), like animations; anything unreadable falls back to the defaults.
 - Open folders as icons or list (default icons) and sort by name, date, size or kind (default name). A choice made in a window wins for that window.
