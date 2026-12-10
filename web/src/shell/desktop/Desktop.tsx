@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useOpenAppRequests } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { t } from "@/i18n";
+import { Isolate } from "../common/Isolate";
 import { Wallpaper } from "../common/Wallpaper";
 import { useServerSettings } from "../common/useServerSettings";
 import { useSummary } from "../common/useSummary";
@@ -63,9 +64,15 @@ export function Desktop({ user, onSignOut }: ShellProps) {
     <div className={styles.desktop}>
       <Wallpaper />
       <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
-      <DesktopLinks />
-      <DesktopIcons bounds={bounds} linkCount={links.length} />
-      <Widgets summary={summary} />
+      <Isolate name="links">
+        <DesktopLinks />
+      </Isolate>
+      <Isolate name="icons">
+        <DesktopIcons bounds={bounds} linkCount={links.length} />
+      </Isolate>
+      <Isolate name="widgets">
+        <Widgets summary={summary} />
+      </Isolate>
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
         {bounds && <SnapPreview zone={preview?.zone ?? null} bounds={bounds} />}
         {bounds && <SnapBar bounds={bounds} visible={preview?.bar ?? false} active={preview?.cell ?? null} />}
@@ -93,14 +100,18 @@ export function Desktop({ user, onSignOut }: ShellProps) {
             ) : null;
           })}
       </div>
-      <Dock
-        wm={wm}
-        launcherOpen={launcher}
-        onLauncher={() => setLauncher((v) => !v)}
-        missionOpen={mission.active}
-        onMission={mission.toggle}
-      />
-      <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
+      <Isolate name="dock">
+        <Dock
+          wm={wm}
+          launcherOpen={launcher}
+          onLauncher={() => setLauncher((v) => !v)}
+          missionOpen={mission.active}
+          onMission={mission.toggle}
+        />
+      </Isolate>
+      <Isolate name="clock">
+        <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
+      </Isolate>
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
       <CommandPalette open={palette} onOpenChange={setPalette} commands={commands} />
     </div>

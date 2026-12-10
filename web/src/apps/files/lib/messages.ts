@@ -10,6 +10,7 @@ const ERRORS: Partial<Record<string, MessageKey>> = {
   forbidden: "files.error.forbidden",
   not_found: "files.error.notFound",
   network: "files.error.network",
+  invalid: "files.error.invalid",
 };
 
 /** A sentence for a failed call, never the server's own (English, technical) text. */

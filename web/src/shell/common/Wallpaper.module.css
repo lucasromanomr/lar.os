@@ -14,3 +14,10 @@
 :root[data-theme="dark"] .wallpaper {
   background: url("/wallpapers/lar-night.svg") center / cover no-repeat, #141a2e;
 }
+
+/* A chosen photo or upload: the same everywhere, whatever the theme. */
+.wallpaper[data-custom],
+:root .wallpaper[data-custom] {
+  background: var(--wallpaper-image) center / cover no-repeat, #1c2230;
+  transition: background-image var(--duration-slow, 400ms) var(--ease-out, ease-out);
+}
