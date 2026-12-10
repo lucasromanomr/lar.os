@@ -38,5 +38,16 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["src/test/setup.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      // The fake backend for `VITE_MOCK=1` (api/mock*) is a development aid, not product code.
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/api/generated/**", "src/api/mock*.ts", "src/api/mocks/**", "src/**/*.d.ts", "src/main.tsx"],
+      reporter: ["text-summary", "html", "lcov", "json-summary"],
+      reportsDirectory: "coverage",
+      // Floor a few points under the measured numbers (docs/testing.md): `npm run check` fails
+      // when coverage drops. Raise it when coverage grows; never lower it to make a change pass.
+      thresholds: { lines: 55, statements: 54, branches: 48, functions: 45 },
+    },
   },
 });
