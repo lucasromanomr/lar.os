@@ -30,7 +30,7 @@ export function settleViewport(win: Window = window): boolean {
 }
 
 /** Settles now and a few more times while the browser finishes a rotation or resize. */
-function settleSoon(win: Window, timers: Set<ReturnType<typeof setTimeout>>): void {
+function settleSoon(win: Window, timers: Set<number>): void {
   for (const delay of SETTLE_DELAYS) {
     const timer = win.setTimeout(() => {
       timers.delete(timer);
@@ -42,7 +42,7 @@ function settleSoon(win: Window, timers: Set<ReturnType<typeof setTimeout>>): vo
 
 /** Watches rotations, resizes, the on-screen keyboard and stray scrolls. Returns a function that stops. */
 export function watchViewport(win: Window = window): () => void {
-  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const timers = new Set<number>();
   const settle = () => settleSoon(win, timers);
   // Leaving a field (keyboard closing): wait for focus to land elsewhere first.
   const blurred = () => win.setTimeout(settle, 0);

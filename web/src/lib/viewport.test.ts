@@ -9,7 +9,7 @@ function scrollBy(y: number) {
 
 describe("settleViewport", () => {
   beforeEach(() => {
-    window.scrollTo = vi.fn((() => scrollBy(0)) as typeof window.scrollTo);
+    window.scrollTo = vi.fn(() => scrollBy(0)) as unknown as typeof window.scrollTo;
     document.body.innerHTML = "<input id=field><button id=other>x</button>";
   });
   afterEach(() => scrollBy(0));
@@ -38,7 +38,7 @@ describe("settleViewport", () => {
 describe("watchViewport", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    window.scrollTo = vi.fn((() => scrollBy(0)) as typeof window.scrollTo);
+    window.scrollTo = vi.fn(() => scrollBy(0)) as unknown as typeof window.scrollTo;
   });
   afterEach(() => vi.useRealTimers());
 
