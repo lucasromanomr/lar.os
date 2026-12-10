@@ -26,6 +26,7 @@ pub fn app(id: &str, name: &str, category: &str, archs: &[&str]) -> StoreApp {
         main_service: id.into(),
         web_port: Some(8080),
         web_path: "/".into(),
+        web_scheme: Default::default(),
         version: "1.0".into(),
         updated_at: None,
         compose: "services: {}".into(),

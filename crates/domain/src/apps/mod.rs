@@ -23,6 +23,7 @@ mod port_plan;
 mod ports_runtime;
 mod presence;
 mod status;
+mod web_scheme;
 
 pub use app_id::{AppId, ComposeProject};
 pub use app_overrides::{AppOverrides, EnvOverride, LabelOverride, PortOverride, VolumeOverride};
@@ -55,3 +56,4 @@ pub use ports_runtime::{
 };
 pub use presence::AppPresence;
 pub use status::AppStatus;
+pub use web_scheme::WebScheme;

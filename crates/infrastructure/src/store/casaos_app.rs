@@ -1,6 +1,7 @@
 //! Turns one CasaOS-format `docker-compose.yml` (with its `x-casaos` metadata)
 //! into a [`StoreApp`]. Pure: no I/O.
 
+use lar_domain::apps::WebScheme;
 use lar_domain::store::{AppId, LocalizedText, StoreApp};
 use serde_json::{Map, Value};
 
@@ -43,6 +44,7 @@ pub(crate) fn convert(dir: &str, compose: &str, store_id: &str) -> Result<StoreA
             .collect(),
         web_port: port_map.or_else(|| main.and_then(first_published_port)),
         web_path: web_path(field(meta, "index")),
+        web_scheme: WebScheme::from_catalog(field(meta, "scheme").as_deref()),
         version: field(meta, "version")
             .or_else(|| main.and_then(image_tag))
             .unwrap_or_else(|| "latest".to_owned()),
@@ -118,12 +120,13 @@ fn localized(v: Option<&Value>) -> LocalizedText {
     }
 }
 
+/// `index` with exactly one leading `/` (`panel`, `/panel` and `//panel` all
+/// give `/panel`), so the page address never holds `//`; default `/`.
 fn web_path(index: Option<String>) -> String {
-    match index {
-        Some(p) if p.starts_with('/') => p,
-        Some(p) => format!("/{p}"),
-        None => "/".to_owned(),
-    }
+    format!(
+        "/{}",
+        index.as_deref().unwrap_or_default().trim_start_matches('/')
+    )
 }
 
 fn ports(service: &Value) -> impl Iterator<Item = &Value> {
@@ -268,6 +271,7 @@ x-casaos:
         assert_eq!(a.main_service, "web");
         assert_eq!(a.name, "Netz");
         assert_eq!(a.web_path, "/admin");
+        assert_eq!(a.web_scheme, WebScheme::Http);
         assert_eq!(a.version, "3");
         let no_version = yaml
             .replace("  version: 3\n", "")
@@ -276,6 +280,9 @@ x-casaos:
         assert_eq!(b.main_service, "db");
         assert_eq!(b.version, "16");
         assert_eq!(b.web_port, None);
+        let https = yaml.replace("  index: admin\n", "  index: //panel\n  scheme: https\n");
+        let c = convert("acme", &https, "s").unwrap();
+        assert_eq!((c.web_scheme, c.web_path.as_str()), (WebScheme::Https, "/panel"));
     }
 
     #[test]

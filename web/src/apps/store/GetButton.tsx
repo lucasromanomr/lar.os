@@ -48,7 +48,7 @@ export function GetButton({ app, size = "sm" }: { app: StoreAppSummaryDto; size?
     );
   }
   if (installed) {
-    const url = appUrl(installed.webPort, installed.webPath, location.hostname);
+    const url = appUrl(installed.webScheme, installed.webPort, installed.webPath, location.hostname);
     return (
       <>
         <Button size={size} variant="secondary" className={styles.action} disabled={!url} icon={<ExternalLink aria-hidden="true" />} onClick={() => url && window.open(url, "_blank", "noopener")}>

@@ -68,9 +68,9 @@ type BaseApp = Omit<AppDto, "customName" | "customIcon" | "presence" | "progress
 const overview = (): AppsOverviewDto => ({
   dockerAvailable: true,
   apps: ([
-    { id: "movie-night", name: "Movie Night", icon: null, webPort: 8096, webPath: "/", source: { kind: "store", storeId: "movie-night" }, version: "1.4.2", installedAt: "2026-12-01T10:00:00Z", status: "running", containers: [container("movie-night", "running", 8096)] },
-    { id: "dns-shield", name: "DNS Shield", icon: null, webPort: 3000, webPath: "/admin", source: { kind: "store", storeId: "dns-shield" }, version: "2.1.0", installedAt: "2026-12-02T10:00:00Z", status: "stopped", containers: [container("dns-shield", "exited", 3000)] },
-    { id: "home-brain", name: "Home Brain", icon: null, webPort: 8123, webPath: "/", source: { kind: "imported", from: "homeio" }, version: null, installedAt: "2026-12-03T10:00:00Z", status: "partial", containers: [container("home-brain", "running", 8123), container("home-brain-db", "exited", null)] },
+    { id: "movie-night", name: "Movie Night", icon: null, webPort: 8096, webPath: "/", webScheme: "http", source: { kind: "store", storeId: "movie-night" }, version: "1.4.2", installedAt: "2026-12-01T10:00:00Z", status: "running", containers: [container("movie-night", "running", 8096)] },
+    { id: "dns-shield", name: "DNS Shield", icon: null, webPort: 3000, webPath: "/admin", webScheme: "http", source: { kind: "store", storeId: "dns-shield" }, version: "2.1.0", installedAt: "2026-12-02T10:00:00Z", status: "stopped", containers: [container("dns-shield", "exited", 3000)] },
+    { id: "home-brain", name: "Home Brain", icon: null, webPort: 8123, webPath: "/", webScheme: "http", source: { kind: "imported", from: "homeio" }, version: null, installedAt: "2026-12-03T10:00:00Z", status: "partial", containers: [container("home-brain", "running", 8123), container("home-brain-db", "exited", null)] },
   ] satisfies BaseApp[]).map((app) => withPresence(mockNamed(app), mockJobsNow())),
   otherContainers: [container("portainer", "running", 9000)],
 });

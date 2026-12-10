@@ -106,6 +106,7 @@ pub fn one_app_catalog(id: &str, compose: String, port: u16, version: &str) -> C
         main_service: "web".into(),
         web_port: Some(port),
         web_path: "/".into(),
+        web_scheme: Default::default(),
         version: version.into(),
         updated_at: None,
         compose,

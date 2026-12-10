@@ -54,7 +54,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
   const running = job && !isFinished(job.phase) ? job : undefined;
   // A maintenance job (install, update, settings...) owns the app until it ends.
   const locked = busy !== null || running !== undefined || !dockerAvailable;
-  const url = appUrl(app.webPort, app.webPath, location.hostname);
+  const url = appUrl(app.webScheme, app.webPort, app.webPath, location.hostname);
   const refresh = `${job?.id ?? ""}:${job?.phase ?? ""}`;
 
   const act = (action: AppAction) => {
