@@ -14,6 +14,7 @@ pub mod power;
 pub mod remote_mounts;
 pub mod settings;
 pub mod shares;
+pub mod store;
 pub mod system;
 pub mod tailscale;
 pub mod terminal;

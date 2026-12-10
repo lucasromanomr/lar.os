@@ -33,11 +33,15 @@ tempfile.workspace = true
 time.workspace = true
 x509-parser.workspace = true
 tokio-util.workspace = true
+flate2.workspace = true
+tar.workspace = true
 tracing.workspace = true
+zip.workspace = true
 futures-util = { workspace = true, features = ["std"] }
 zbus.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 tokio-rustls.workspace = true
 
 [lints]
