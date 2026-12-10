@@ -1,5 +1,6 @@
 // Calls that start or follow app jobs (`/api/v1/apps`): install, update, roll back, remove.
 import type { AppUpdateDto } from "./generated/AppUpdateDto";
+import type { AppVersionsDto } from "./generated/AppVersionsDto";
 import type { AppFormDto } from "./generated/AppFormDto";
 import type { AppNetworkDto } from "./generated/AppNetworkDto";
 import type { AppSettingsDto } from "./generated/AppSettingsDto";
@@ -8,6 +9,7 @@ import type { AppSettingsSaved } from "./generated/AppSettingsSaved";
 import type { ContainerEventDto } from "./generated/ContainerEventDto";
 import type { GpuDto } from "./generated/GpuDto";
 import type { GpuModeDto } from "./generated/GpuModeDto";
+import type { ImagePolicyDto } from "./generated/ImagePolicyDto";
 import type { ConvertRequest } from "./generated/ConvertRequest";
 import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { CustomAppRequest } from "./generated/CustomAppRequest";
@@ -18,9 +20,10 @@ import type { JobTicketDto } from "./generated/JobTicketDto";
 import type { PermissionsDto } from "./generated/PermissionsDto";
 import type { PlannedPortDto } from "./generated/PlannedPortDto";
 import type { RestartPolicyDto } from "./generated/RestartPolicyDto";
+import type { ServiceImageDto } from "./generated/ServiceImageDto";
 import { request } from "./client";
 
-export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, RestartPolicyDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
+export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, AppVersionsDto, ImagePolicyDto, RestartPolicyDto, ServiceImageDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
 
 const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
 
@@ -37,6 +40,7 @@ export const jobsApi = {
   remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
   jobs: () => request<JobDto[]>("GET", "/v1/apps/jobs"),
   updates: () => request<AppUpdateDto[]>("GET", "/v1/apps/updates"),
+  versions: (id: string) => request<AppVersionsDto>("GET", `${app(id)}/versions`),
 };
 
 /** Live job and container events can stream here (not in mock mode, which has no server). */

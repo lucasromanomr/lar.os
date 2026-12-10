@@ -7,7 +7,7 @@ import { SettingsForm } from "./SettingsForm";
 const api = vi.hoisted(() => ({ saveSettings: vi.fn() }));
 vi.mock("@/api/appJobs", () => ({ jobsApi: api }));
 
-const initial: AppSettingsDto = { autoUpdate: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", binds: ["/DATA/Media"] };
+const initial: AppSettingsDto = { autoUpdate: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", binds: ["/DATA/Media"] };
 
 const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
 
@@ -58,5 +58,17 @@ describe("SettingsForm GPU", () => {
   it("cannot turn the GPU on when there is none", () => {
     render(<SettingsForm appId="web" initial={initial} gpu={{ ...gpu, renderNodes: [], available: false }} busy={false} />);
     expect((screen.getByRole("switch", { name: "Use the GPU" }) as HTMLInputElement).disabled).toBe(true);
+  });
+});
+
+describe("SettingsForm image updates", () => {
+  it("pins the running build, explaining what it means", () => {
+    api.saveSettings.mockResolvedValue({ settings: { ...initial, imagePolicy: "pinned" }, job: { jobId: 6, appId: "web" } });
+    render(<SettingsForm appId="web" initial={initial} gpu={null} busy={false} />);
+    expect(screen.getByText(/Moving tags such as latest/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Pin this build" }));
+    expect(screen.getByText(/keeps running the exact build/)).toBeTruthy();
+    fireEvent.click(save());
+    expect(api.saveSettings).toHaveBeenCalledWith("web", { imagePolicy: "pinned" });
   });
 });
