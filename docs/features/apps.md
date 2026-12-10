@@ -21,7 +21,7 @@ We studied three systems before writing ours.
 8. **State from events, not polling.** The app list reads Docker when it is requested; for live updates Lar listens to Docker events (started, stopped, died, health) and forwards them on the same event stream, instead of polling every few seconds.
 
 ## Where things live
-- Final compose: `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` (plus `docker-compose.prev.yml` after an update).
+- Final compose: `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` (plus `docker-compose.prev.yml` after an update). Written atomically; a symlink in the way is refused.
 - Compose project: `lar-<id>`. Only projects with this prefix **and** a database record are Lar apps; everything else shows up as "other containers".
 - App data: `<LAR_FILES_ROOT>/AppData/<id>/` (with `LAR_FILES_ROOT=/DATA`, the same path CasaOS and Home io use).
 - Record: table `apps_installed` (id, name, icon, web port and path, source, version, install date).
@@ -34,6 +34,26 @@ We studied three systems before writing ours.
 - Logs merge the output of all the app's containers, each line tagged with its service and whether it came from stdout or stderr; `tail` from 1 to 5000 lines (default 200).
 - CPU use is "% of one core" (4 busy cores = 400%), computed like `docker stats`; memory excludes the file cache the kernel can reclaim.
 
+### Installing
+- **Rendering.** Store and custom files get the same substitutions, and only for names the Lar knows (`$AppID`, `$PUID`, `$PGID`, `$TZ`; any other `$VAR` is left for Compose): `PUID`/`PGID` come from `LAR_APPS_PUID`/`LAR_APPS_PGID` (default 1000) and `TZ` from the host. Bind sources under `/DATA` move under `LAR_FILES_ROOT`. Named volumes, including `external: true` ones a migration keeps, are written as given.
+- **Ports.** The ports in use are those the host listens on (`/proc/net/tcp*`, `udp*`) plus every port a container publishes. A clash is a conflict with a suggested free port (the next free one, wrapping to 1024). Store installs take `ports: { "8080": 8090 }` to move a port; an install with an open conflict answers `409` with the suggestion in the message. Custom apps are never moved: a clash is `409`.
+- **Checks done before answering `202`**: the app exists in the catalog, runs on this processor (`arm64` on the Pi), is not installed yet, has no job running, its compose parses (at most 1 MiB, a non-empty `services` map) and its ports are free. Custom apps also need a name of 1 to 64 characters, an `http(s)` icon link (or none) and a web path starting with `/`.
+- **The job**: create `AppData/<id>` → pull every image (progress per layer, 2 pulls at a time server-wide) → write the compose → `up --wait` (300 s) → save the record. If anything fails, the project is brought down, the compose folder removed and the data folder deleted only if this install created it.
+
+### Updating and rolling back
+- Store apps move to the catalog's current file, keeping the host ports the user chose (matched by service, container port and protocol). Other apps pull their images again (useful for moving tags).
+- Before anything changes, every image in use is tagged `lar-rollback/<id>-<service>:prev` and the compose file is copied to `docker-compose.prev.yml`. If pulling or starting fails, the job goes to `rollingBack`, the images get their names back, the old file goes up again, and the job ends `failed` with "the update failed and the previous version is back: ...".
+- `POST /{id}/rollback` does the same by hand with `docker-compose.prev.yml` (404 when there is none).
+- Update check: once a day (first run 5 minutes after start), store apps compare their version with the catalog's, and images on moving tags (`latest`, `stable`, `main`, `master`, `nightly`, `edge`, `release`, `lts`) compare their local digests with the registry's. An unreachable registry only skips that image. `GET /updates` answers the last result.
+
+### Removing
+`docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`.
+
+### Jobs and events
+- Phases: `queued` → `pulling` → `starting` → `done`, or `rollingBack` and `removing` on those paths; `failed` with an `error`. Progress goes from 0 to 1 and moves in steps of at least 1% so the event stream stays small.
+- One job per app at a time (`409` otherwise). The last 50 finished jobs are kept in memory; a job interrupted by a shutdown ends `failed`.
+- `GET /events` streams `job` events (a full job snapshot) and `app` events (`{ appId, action }` from Docker's container events of `lar-*` projects). A reader that falls behind skips events and should reload the lists. Docker's event feed reconnects with a pause growing from 5 s to 5 min.
+
 ## API
 | Route | What it does |
 |---|---|
@@ -41,14 +61,24 @@ We studied three systems before writing ours.
 | `POST /api/v1/apps/{id}/start` · `stop` · `restart` | Acts on all the app's containers; 204 |
 | `GET /api/v1/apps/{id}/logs?tail=200` | Last lines as JSON; with `follow=true`, SSE with one `log` event per line |
 | `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
+| `GET /api/v1/apps/plan?storeId=` | `InstallPreviewDto`: `supported`, `installed`, `permissions` (with `elevated`), `ports` (`port`, `target`, `protocol`, `hostPort`, `inUse`, `suggestion`), `webPort` |
+| `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
+| `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
+| `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
+| `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
+| `GET /api/v1/apps/jobs` | Running and recent jobs, newest first |
+| `GET /api/v1/apps/updates` | Apps with an update, from the last daily check |
+| `GET /api/v1/apps/events` | SSE: `job` and `app` events, with keep-alive |
 
 ## Edge cases
 - Docker missing or stopped: the server still starts; the list shows apps as `unknown` with `dockerAvailable: false`; actions answer 503 `unavailable`.
 - App recorded without containers (removed by hand): state `missing`; start answers 404.
+- Update to an image that does not exist: the pull fails, the app goes back by itself and keeps running (covered by an end-to-end test on real Docker: `cargo test -p lar-server --test apps_docker -- --ignored`, as root).
+- Known limits: `--wait` treats a one-shot container that exits as a failure; rollback does not undo database migrations an app ran; the version shown after a rollback comes from the main image tag; removing an app leaves its `lar-rollback/...:prev` tag behind (no extra disk, the layers are shared).
 - A `lar-*` project without a record (left over from an interrupted removal): shown under "other containers", so nothing stays hidden.
 
 ## Slices
-- **Slice 1 (this one)**: domain, SQLite record, Docker adapter, list, start/stop/restart, logs and usage. The `CustomApp` and `AppSource` types are already defined for the migration work.
-- **Slice 2**: store catalog (see `store.md`).
-- **Slice 3**: install (from the store, from a custom compose, imported), update with rollback, remove, permissions, port conflicts, SSE event stream, daily update check, Docker events.
+- **Slice 1 (done)**: domain, SQLite record, Docker adapter, list, start/stop/restart, logs and usage. The `CustomApp` and `AppSource` types are already defined for the migration work.
+- **Slice 2 (done)**: store catalog (see `store.md`).
+- **Slice 3 (done)**: install (from the store, from a custom compose, imported), update with rollback, remove, permissions, port conflicts, SSE event stream, daily update check, Docker events.
 - **Slice 4**: Store and Apps screens in the UI.

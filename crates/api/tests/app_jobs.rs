@@ -1,0 +1,185 @@
+#![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
+
+mod support {
+    pub mod app_jobs_world;
+}
+
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use http_body_util::BodyExt;
+use lar_api::apps::{self, AppJobsState};
+use lar_application::apps::{
+    CheckUpdates, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp, RollbackApp,
+    UpdateApp, WatchAppEvents,
+};
+use support::app_jobs_world::{STORE_COMPOSE, World};
+use tower::ServiceExt;
+
+fn app(world: &Arc<World>) -> axum::Router {
+    let rt = world.runtime();
+    let state = AppJobsState {
+        plan: PlanInstall::new(rt.clone()),
+        install: InstallStoreApp::new(rt.clone()),
+        custom: InstallCustomApp::new(rt.clone()),
+        update: UpdateApp::new(rt.clone()),
+        rollback: RollbackApp::new(rt.clone()),
+        remove: RemoveApp::new(rt.clone()),
+        jobs: ListJobs::new(rt.board.clone()),
+        updates: Arc::new(CheckUpdates::new(rt)),
+        events: WatchAppEvents::new(world.clone(), world.clone()),
+    };
+    axum::Router::new().nest("/api/v1/apps", apps::job_routes(state))
+}
+
+async fn send(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    body: Option<serde_json::Value>,
+) -> (StatusCode, serde_json::Value) {
+    let req = Request::builder().method(method).uri(uri);
+    let req = match body {
+        Some(json) => req
+            .header("content-type", "application/json")
+            .body(Body::from(json.to_string())),
+        None => req.body(Body::empty()),
+    };
+    let res = app.clone().oneshot(req.unwrap()).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn plans_a_store_install_with_port_conflicts() {
+    let world = World::new();
+    world.taken.lock().unwrap().insert(8080);
+    let (status, body) = send(&app(&world), "GET", "/api/v1/apps/plan?storeId=web", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["appId"], "web");
+    assert_eq!(body["supported"], true);
+    assert_eq!(body["permissions"]["elevated"], false);
+    let port = &body["ports"][0];
+    assert_eq!(
+        (port["port"].as_u64(), port["hostPort"].as_u64()),
+        (Some(8080), Some(8080))
+    );
+    assert_eq!(
+        (port["inUse"].as_bool(), port["suggestion"].as_u64()),
+        (Some(true), Some(8081))
+    );
+}
+
+#[tokio::test]
+async fn plan_rejects_missing_or_unknown_apps() {
+    let app = app(&World::new());
+    let (status, body) = send(&app, "GET", "/api/v1/apps/plan", None).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("invalid"))
+    );
+    let (status, _) = send(&app, "GET", "/api/v1/apps/plan?storeId=nope", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn installs_a_store_app_as_a_job() {
+    let world = World::new();
+    world.taken.lock().unwrap().insert(8080);
+    let app = app(&world);
+    let (status, body) = send(
+        &app,
+        "POST",
+        "/api/v1/apps/install",
+        Some(serde_json::json!({"storeId": "web"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+
+    let moved = serde_json::json!({"storeId": "web", "ports": {"8080": 8090}});
+    let (status, body) = send(&app, "POST", "/api/v1/apps/install", Some(moved)).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    assert_eq!(body["appId"], "web");
+    assert!(body["jobId"].is_u64());
+
+    let (status, jobs) = send(&app, "GET", "/api/v1/apps/jobs", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(jobs[0]["kind"], "install");
+    assert_eq!(jobs[0]["phase"], "queued");
+    assert_eq!(world.tasks.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn installs_a_custom_app_and_checks_its_fields() {
+    let app = app(&World::new());
+    let body = |name: &str, compose: &str| {
+        Some(serde_json::json!({"id": "notes", "name": name, "webPort": 8080, "compose": compose}))
+    };
+    let (status, _) = send(&app, "POST", "/api/v1/apps/custom", body("Notes", STORE_COMPOSE)).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let (status, _) = send(&app, "POST", "/api/v1/apps/custom", body(" ", STORE_COMPOSE)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = send(&app, "POST", "/api/v1/apps/custom", body("Notes", "services: 3")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn updates_rolls_back_and_removes_installed_apps() {
+    let world = World::new();
+    world.install("notes");
+    let app = app(&world);
+    let (status, _) = send(&app, "POST", "/api/v1/apps/ghost/update", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = send(&app, "POST", "/api/v1/apps/notes/rollback", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "no previous version yet");
+
+    let (status, _) = send(&app, "POST", "/api/v1/apps/notes/update", None).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let (status, body) = send(&app, "DELETE", "/api/v1/apps/notes", None).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("conflict")),
+        "one job per app"
+    );
+}
+
+#[tokio::test]
+async fn remove_reads_the_delete_data_flag() {
+    let world = World::new();
+    world.install("notes");
+    let app = app(&world);
+    let (status, _) = send(&app, "DELETE", "/api/v1/apps/notes?deleteData=maybe", None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, body) = send(&app, "DELETE", "/api/v1/apps/notes?deleteData=true", None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+}
+
+#[tokio::test]
+async fn lists_updates_from_the_last_check() {
+    let (status, body) = send(&app(&World::new()), "GET", "/api/v1/apps/updates", None).await;
+    assert_eq!((status, body), (StatusCode::OK, serde_json::json!([])));
+}
+
+#[tokio::test]
+async fn streams_job_events() {
+    let world = World::new();
+    world.install("notes");
+    let app = app(&world);
+    let res = app
+        .clone()
+        .oneshot(Request::get("/api/v1/apps/events").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.headers()["content-type"], "text/event-stream");
+    let mut body = res.into_body();
+    send(&app, "POST", "/api/v1/apps/notes/update", None).await;
+    let frame = body.frame().await.unwrap().unwrap().into_data().unwrap();
+    let text = String::from_utf8(frame.to_vec()).unwrap();
+    assert!(text.starts_with("event: job\n"), "{text}");
+    assert!(text.contains("\"kind\":\"update\""), "{text}");
+}

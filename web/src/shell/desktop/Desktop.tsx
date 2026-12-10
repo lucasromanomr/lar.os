@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { findApp } from "@/apps/registry";
 import { t } from "@/i18n";
 import { Wallpaper } from "../common/Wallpaper";
@@ -10,6 +10,9 @@ import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
 import { DesktopLinks } from "./links/DesktopLinks";
+import { CommandPalette } from "./palette/CommandPalette";
+import { usePaletteCommands } from "./palette/usePaletteCommands";
+import { usePaletteShortcut } from "./palette/usePaletteShortcut";
 import { MissionControl } from "./mission/MissionControl";
 import { useMissionControl } from "./mission/useMissionControl";
 import { SnapPreview } from "./SnapPreview";
@@ -29,8 +32,10 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const summary = useSummary();
   const [preview, setPreview] = useState<SnapZone | null>(null);
   const [launcher, setLauncher] = useState(false);
+  const [palette, setPalette] = useState(false);
   const mission = useMissionControl();
   useDesktopShortcuts(wm);
+  usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
 
   // Tiles only for windows on screen, in opening order so they keep their places.
   const windows = wm.state.windows;
@@ -43,6 +48,8 @@ export function Desktop({ user, onSignOut }: ShellProps) {
     setLauncher(false);
     wm.open(id);
   };
+
+  const commands = usePaletteCommands({ openApp: wm.open, showMissionControl: mission.show, signOut: onSignOut });
 
   return (
     <div className={styles.desktop}>
@@ -85,6 +92,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       />
       <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
+      <CommandPalette open={palette} onOpenChange={setPalette} commands={commands} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 use std::time::SystemTime;
 
 use super::{AppId, AppSource};
+use crate::DomainError;
 
 /// An app the Lar manages: its record, not its containers.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,7 +21,7 @@ pub struct InstalledApp {
 }
 
 /// An app described by its own Compose file instead of a store entry: what the
-/// user pastes, or what a migration hands over. Installing it is slice 3.
+/// user pastes, or what a migration hands over.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CustomApp {
     pub id: AppId,
@@ -31,4 +32,101 @@ pub struct CustomApp {
     /// The Compose YAML, written as given apart from the Lar's own substitutions.
     pub compose: String,
     pub source: AppSource,
+}
+
+impl CustomApp {
+    /// Checks the fields people type: a short name, an `http(s)` icon link and
+    /// a web path starting with `/`. The compose file is checked when parsed.
+    pub fn check(&self) -> Result<(), DomainError> {
+        let name = self.name.trim();
+        if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
+            return Err(DomainError::Invalid(
+                "the name must have 1 to 64 characters".into(),
+            ));
+        }
+        if let Some(icon) = &self.icon {
+            let web = icon.starts_with("https://") || icon.starts_with("http://");
+            if !web || icon.len() > 2048 || icon.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                return Err(DomainError::Invalid("the icon must be an http(s) link".into()));
+            }
+        }
+        let path = &self.web_path;
+        if !path.starts_with('/')
+            || path.len() > 256
+            || path.chars().any(|c| c.is_whitespace() || c.is_control())
+        {
+            return Err(DomainError::Invalid("the web path must start with /".into()));
+        }
+        if self.web_port == Some(0) {
+            return Err(DomainError::Invalid("the web port cannot be 0".into()));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> CustomApp {
+        CustomApp {
+            id: AppId::parse("notes").unwrap(),
+            name: "Notes".into(),
+            icon: Some("https://example.com/notes.png".into()),
+            web_port: Some(8080),
+            web_path: "/".into(),
+            compose: String::new(),
+            source: AppSource::Custom,
+        }
+    }
+
+    #[test]
+    fn accepts_ordinary_fields() {
+        assert!(app().check().is_ok());
+        assert!(
+            CustomApp {
+                icon: None,
+                web_port: None,
+                ..app()
+            }
+            .check()
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn rejects_bad_fields() {
+        for bad in [
+            CustomApp {
+                name: " ".into(),
+                ..app()
+            },
+            CustomApp {
+                name: "x".repeat(65),
+                ..app()
+            },
+            CustomApp {
+                icon: Some("javascript:alert(1)".into()),
+                ..app()
+            },
+            CustomApp {
+                icon: Some("https://a b".into()),
+                ..app()
+            },
+            CustomApp {
+                web_path: "admin".into(),
+                ..app()
+            },
+            CustomApp {
+                web_path: "/a\nb".into(),
+                ..app()
+            },
+            CustomApp {
+                web_port: Some(0),
+                ..app()
+            },
+        ] {
+            assert!(matches!(bad.check(), Err(DomainError::Invalid(_))), "{bad:?}");
+        }
+    }
 }

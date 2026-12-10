@@ -1,12 +1,39 @@
+mod check_updates;
 mod control_app;
 mod get_app_logs;
 mod get_app_stats;
+mod install_custom_app;
+mod install_store_app;
+mod job_board;
 mod list_apps;
+mod list_jobs;
+mod plan_install;
+mod remove_app;
+mod rollback_app;
+mod runtime;
+mod update_app;
+mod watch_app_events;
 
+#[cfg(test)]
+pub(crate) mod fakes;
+#[cfg(test)]
+mod fakes_world;
+
+pub use check_updates::{AppUpdate, CheckUpdates};
 pub use control_app::ControlApp;
 pub use get_app_logs::GetAppLogs;
 pub use get_app_stats::{AppUsage, GetAppStats};
+pub use install_custom_app::InstallCustomApp;
+pub use install_store_app::InstallStoreApp;
+pub use job_board::{JobBoard, JobHandle};
 pub use list_apps::{AppView, AppsOverview, ListApps};
+pub use list_jobs::ListJobs;
+pub use plan_install::{InstallPreview, PlanInstall};
+pub use remove_app::RemoveApp;
+pub use rollback_app::RollbackApp;
+pub use runtime::{AppsRuntime, JobTicket};
+pub use update_app::UpdateApp;
+pub use watch_app_events::WatchAppEvents;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppRepository, InstalledApp};
@@ -16,109 +43,4 @@ async fn require(repo: &dyn AppRepository, id: &AppId) -> Result<InstalledApp, D
     repo.get(id)
         .await?
         .ok_or_else(|| DomainError::NotFound(format!("app {id}")))
-}
-
-#[cfg(test)]
-pub(crate) mod fakes {
-    //! Ports shared by this feature's use case tests.
-    use std::sync::Mutex;
-    use std::time::SystemTime;
-
-    use async_trait::async_trait;
-    use futures_util::stream;
-    use lar_domain::DomainError;
-    use lar_domain::apps::*;
-
-    pub fn app(id: &str) -> InstalledApp {
-        InstalledApp {
-            id: AppId::parse(id).unwrap(),
-            name: id.to_uppercase(),
-            icon: None,
-            web_port: Some(8080),
-            web_path: "/".into(),
-            source: AppSource::Custom,
-            version: None,
-            installed_at: SystemTime::UNIX_EPOCH,
-        }
-    }
-
-    pub fn container(name: &str, project: Option<&str>, state: ContainerState) -> AppContainer {
-        AppContainer {
-            id: format!("id-{name}"),
-            name: name.into(),
-            project: project.map(Into::into),
-            service: project.map(|_| name.into()),
-            image: "img:1".into(),
-            state,
-            status: String::new(),
-            ports: vec![],
-        }
-    }
-
-    pub struct Repo(pub Vec<InstalledApp>);
-
-    #[async_trait]
-    impl AppRepository for Repo {
-        async fn list(&self) -> Result<Vec<InstalledApp>, DomainError> {
-            Ok(self.0.clone())
-        }
-        async fn get(&self, id: &AppId) -> Result<Option<InstalledApp>, DomainError> {
-            Ok(self.0.iter().find(|a| &a.id == id).cloned())
-        }
-        async fn save(&self, _: &InstalledApp) -> Result<(), DomainError> {
-            unimplemented!()
-        }
-        async fn delete(&self, _: &AppId) -> Result<bool, DomainError> {
-            unimplemented!()
-        }
-    }
-
-    /// Records calls; `containers: None` plays a stopped Docker daemon.
-    #[derive(Default)]
-    pub struct Engine {
-        pub containers: Option<Vec<AppContainer>>,
-        pub usage: Vec<ContainerUsage>,
-        pub calls: Mutex<Vec<String>>,
-    }
-
-    impl Engine {
-        fn up(&self) -> Result<(), DomainError> {
-            self.containers
-                .as_ref()
-                .map(|_| ())
-                .ok_or(DomainError::Unavailable("docker"))
-        }
-    }
-
-    #[async_trait]
-    impl ContainerEngine for Engine {
-        async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError> {
-            self.containers.clone().ok_or(DomainError::Unavailable("docker"))
-        }
-        async fn control(
-            &self,
-            project: &ComposeProject,
-            action: ContainerAction,
-        ) -> Result<(), DomainError> {
-            self.up()?;
-            self.calls.lock().unwrap().push(format!("{action:?} {project}"));
-            Ok(())
-        }
-        async fn logs(&self, project: &ComposeProject, query: LogQuery) -> Result<LogLines, DomainError> {
-            self.up()?;
-            self.calls
-                .lock()
-                .unwrap()
-                .push(format!("logs {project} {} {}", query.tail.get(), query.follow));
-            Ok(LogLines::new(stream::iter([Ok(LogLine {
-                service: "web".into(),
-                source: LogSource::Stdout,
-                text: "hello".into(),
-            })])))
-        }
-        async fn stats(&self, _: &ComposeProject) -> Result<Vec<ContainerUsage>, DomainError> {
-            self.up()?;
-            Ok(self.usage.clone())
-        }
-    }
 }
