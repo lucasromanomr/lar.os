@@ -10,6 +10,7 @@ mod migrate;
 mod network_watch;
 mod power_schedule;
 mod remote_mounts_boot;
+mod store_wiring;
 
 use std::net::SocketAddr;
 use std::path::Path;
@@ -165,6 +166,7 @@ async fn main() -> anyhow::Result<()> {
         confirm: ConfirmChange::new(network_changes.clone()),
     };
     let shutdown = CancellationToken::new();
+    let store = store_wiring::build(&config.data_dir, &config.store_url)?;
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,
@@ -365,6 +367,7 @@ async fn main() -> anyhow::Result<()> {
         tokens.clone(),
     );
 
+    let state_store_refresh = store.refresh.clone();
     let state = AppState {
         auth: AuthState {
             status: GetAuthStatus::new(users.clone(), authenticate.clone()),
@@ -389,6 +392,7 @@ async fn main() -> anyhow::Result<()> {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
         apps,
+        store,
         migration,
         network,
         power,
@@ -440,6 +444,7 @@ async fn main() -> anyhow::Result<()> {
         None => None,
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
+    let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
     let schedule = power_schedule::spawn(
@@ -471,7 +476,7 @@ async fn main() -> anyhow::Result<()> {
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let _ = tokio::join!(disk_monitor, sampler, schedule);
+        let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh);
     })
     .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).

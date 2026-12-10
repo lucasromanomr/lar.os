@@ -2,14 +2,14 @@ use std::fmt;
 
 use crate::DomainError;
 
-/// Name of an installed app: `[a-z0-9-]`, 1 to 48 characters, no dash at
+/// Name of an app, installed or in the store: `[a-z0-9-]`, 1 to 63 characters, no dash at
 /// either end. It names the app's folder, its Compose project and its URL path,
 /// so it can never carry a path separator or anything a shell would read.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AppId(String);
 
 impl AppId {
-    pub const MAX_LEN: usize = 48;
+    pub const MAX_LEN: usize = 63;
 
     pub fn parse(raw: &str) -> Result<Self, DomainError> {
         let ok_chars = raw
@@ -27,6 +27,24 @@ impl AppId {
             )));
         }
         Ok(Self(raw.to_owned()))
+    }
+
+    /// Builds an id from a free-form name such as a catalog folder (`Node-RED`,
+    /// `llama.cpp`): lowercase, anything else becomes one `-`, ends trimmed.
+    pub fn normalize(name: &str) -> Result<Self, DomainError> {
+        let mut id = String::with_capacity(name.len());
+        for c in name.chars() {
+            if c.is_ascii_alphanumeric() {
+                id.push(c.to_ascii_lowercase());
+            } else if !id.is_empty() && !id.ends_with('-') {
+                id.push('-');
+            }
+        }
+        id.truncate(Self::MAX_LEN);
+        while id.ends_with('-') {
+            id.pop();
+        }
+        Self::parse(&id)
     }
 
     pub fn as_str(&self) -> &str {
@@ -76,7 +94,7 @@ mod tests {
 
     #[test]
     fn accepts_simple_ids() {
-        for ok in ["a", "jellyfin", "home-assistant", "app2", &"x".repeat(48)] {
+        for ok in ["a", "jellyfin", "home-assistant", "app2", &"x".repeat(63)] {
             assert_eq!(AppId::parse(ok).unwrap().as_str(), ok);
         }
     }
@@ -93,10 +111,22 @@ mod tests {
             "..",
             "a b",
             "ação",
-            &"x".repeat(49),
+            &"x".repeat(64),
         ] {
             assert!(AppId::parse(bad).is_err(), "{bad:?} should be rejected");
         }
+    }
+
+    #[test]
+    fn normalize_folds_folder_names() {
+        let n = |s: &str| AppId::normalize(s).unwrap().to_string();
+        assert_eq!(n("Node-RED"), "node-red");
+        assert_eq!(n("llama.cpp"), "llama-cpp");
+        assert_eq!(n("Emby_Nvidia"), "emby-nvidia");
+        assert_eq!(n("  2FAuth  "), "2fauth");
+        assert_eq!(n("a--b__c"), "a-b-c");
+        assert!(AppId::normalize("...").is_err());
+        assert_eq!(n(&"x".repeat(100)).len(), AppId::MAX_LEN);
     }
 
     #[test]

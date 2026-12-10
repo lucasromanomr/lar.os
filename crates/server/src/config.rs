@@ -16,6 +16,8 @@ pub struct Config {
     pub https_addr: Option<SocketAddr>,
     /// `LAR_FILES_ROOT`, default `./data/files`. Everything the files feature can reach; production uses `/DATA`.
     pub files_root: PathBuf,
+    /// `LAR_STORE_URL`, default the CasaOS app store release zip. A `.zip` or `.tar.gz` in the CasaOS format.
+    pub store_url: String,
     /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. Lar's Samba include file,
     /// rewritten from the database; production uses `/etc/samba/lar.conf`.
     pub samba_conf: PathBuf,
@@ -40,6 +42,10 @@ impl Config {
             },
             web_dir: var("LAR_WEB_DIR", "web/dist").into(),
             files_root: var("LAR_FILES_ROOT", "./data/files").into(),
+            store_url: var(
+                "LAR_STORE_URL",
+                "https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip",
+            ),
             samba_conf: var("LAR_SAMBA_CONF", "./data/samba/lar.conf").into(),
             homeio_env: var("LAR_HOMEIO_ENV", "/opt/home-server/.env").into(),
         })
