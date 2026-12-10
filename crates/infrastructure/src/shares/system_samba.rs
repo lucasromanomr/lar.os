@@ -60,6 +60,20 @@ impl SambaService for SystemSamba {
         }
         Ok(())
     }
+
+    async fn close_share(&self, name: &str) -> Result<(), DomainError> {
+        let out = run(
+            "smbcontrol",
+            ["smbd", "close-share", name],
+            None,
+            SMBCONTROL_LIMIT,
+        )
+        .await?;
+        if !out.success() {
+            return Err(DomainError::external("smbcontrol", out.stderr));
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

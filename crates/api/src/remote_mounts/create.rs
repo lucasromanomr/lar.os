@@ -62,6 +62,10 @@ pub async fn handle(
         read_only: req.read_only.unwrap_or(false),
         auto_mount: req.auto_mount.unwrap_or(true),
     })?;
-    let view = detached(async move { state.create.execute(spec).await }).await?;
+    let view = detached(
+        state.tasks.clone(),
+        async move { state.create.execute(spec).await },
+    )
+    .await?;
     Ok((StatusCode::CREATED, Json(view.into())))
 }

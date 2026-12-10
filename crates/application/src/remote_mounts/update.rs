@@ -29,7 +29,13 @@ impl UpdateRemoteMount {
         let remount =
             current.spec.needs_remount(&next) && self.deps.view(current.clone()).await?.status.is_mounted();
         if !remount {
-            let saved = self.deps.repo.update(id, &next).await?;
+            let mut saved = self.deps.repo.update(id, &next).await?;
+            if current.spec.name != next.name && saved.mount_point.is_some() {
+                // The old folder is named after the old name: the next mount
+                // must claim one under the new name instead of reusing it.
+                self.deps.repo.set_mount_point(id, None).await?;
+                saved.mount_point = None;
+            }
             return self.deps.view(saved).await;
         }
         let unmounted = self.deps.unmount_now(current, false).await?.mount;
@@ -73,6 +79,19 @@ mod tests {
             fx.mounter.calls(),
             ["unmount /DATA/Volumes/NAS force=false", "mount Home"]
         );
+    }
+
+    #[tokio::test]
+    async fn renaming_an_unmounted_entry_forgets_its_old_folder() {
+        let fx = Fixture::new();
+        // Mounted before a reboot: the folder is remembered, nothing is live.
+        let m = fx.repo.seed(smb_spec("NAS"), Some("/DATA/Volumes/NAS"));
+        let view = UpdateRemoteMount::new(fx.deps())
+            .execute(m.id, rename("Home"))
+            .await
+            .unwrap();
+        assert_eq!(view.mount.mount_point, None);
+        assert!(fx.mounter.calls().is_empty());
     }
 
     #[tokio::test]

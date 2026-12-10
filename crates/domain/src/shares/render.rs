@@ -52,6 +52,15 @@ pub fn render_config(shares: &[ResolvedShare], time_machine: Option<&ResolvedTim
     if let Some(tm) = time_machine {
         render_time_machine(&mut out, tm);
     }
+    if !shares.is_empty() || time_machine.is_some() {
+        // Samba pastes the include in place: whatever smb.conf has after the
+        // `include` line must land in [global] again, not in the last share.
+        out.push_str(
+            "
+[global]
+",
+        );
+    }
     out
 }
 
@@ -65,13 +74,14 @@ fn render_share(out: &mut String, share: &ResolvedShare) {
     if spec.guest_access() {
         line(out, "guest ok", "yes");
         line(out, "read only", "yes");
-        if !spec.read_only() && !users.is_empty() {
-            line(out, "write list", &users);
-        }
+        let writers = if spec.read_only() { "" } else { users.as_str() };
+        line(out, "write list", writers);
     } else {
         line(out, "guest ok", "no");
         line(out, "read only", yes_no(spec.read_only()));
         line(out, "valid users", &users);
+        // A `write list` in smb.conf's [global] would beat `read only`.
+        line(out, "write list", "");
     }
     ownership(out);
 }
@@ -82,6 +92,7 @@ fn render_time_machine(out: &mut String, resolved: &ResolvedTimeMachine) {
     line(out, "guest ok", "no");
     line(out, "read only", "no");
     line(out, "valid users", &join(tm.users()));
+    line(out, "write list", "");
     ownership(out);
     line(out, "vfs objects", MAC_MODULES);
     line(out, "fruit:time machine", "yes");
@@ -106,7 +117,11 @@ fn ownership(out: &mut String) {
 }
 
 fn line(out: &mut String, key: &str, value: &str) {
-    let _ = writeln!(out, "   {key} = {value}");
+    if value.is_empty() {
+        let _ = writeln!(out, "   {key} =");
+    } else {
+        let _ = writeln!(out, "   {key} = {value}");
+    }
 }
 
 fn yes_no(b: bool) -> &'static str {
@@ -178,6 +193,7 @@ mod tests {
    guest ok = no
    read only = no
    valid users = lucas ana
+   write list =
    force user = root
    force group = root
    create mask = 0664
@@ -190,14 +206,23 @@ mod tests {
    guest ok = no
    read only = yes
    valid users = lucas
+   write list =
    force user = root
    force group = root
    create mask = 0664
    directory mask = 0775
    wide links = no
+
+[global]
 "
         );
         assert_eq!(text, expected);
+    }
+
+    #[test]
+    fn read_only_guest_share_clears_an_inherited_write_list() {
+        let text = render_config(&[share("Public", "Public", true, true, &["lucas"])], None);
+        assert!(text.contains("   read only = yes\n   write list =\n"));
     }
 
     #[test]
@@ -231,11 +256,14 @@ mod tests {
    browseable = yes
    guest ok = yes
    read only = yes
+   write list =
    force user = root
    force group = root
    create mask = 0664
    directory mask = 0775
    wide links = no
+
+[global]
 "
         );
         assert_eq!(text, expected);
@@ -257,6 +285,7 @@ mod tests {
    guest ok = no
    read only = no
    valid users = lucas
+   write list =
    force user = root
    force group = root
    create mask = 0664
@@ -265,6 +294,8 @@ mod tests {
    vfs objects = catia fruit streams_xattr
    fruit:time machine = yes
    fruit:time machine max size = 500G
+
+[global]
 "
         );
         assert_eq!(text, expected);
@@ -278,7 +309,9 @@ mod tests {
             &[share("Open", "Open", true, true, &[])],
             Some(&time_machine(true, None)),
         );
-        assert_eq!(text.matches("\n[global]\n").count(), 1);
+        // One for the settings, one closing the file.
+        assert_eq!(text.matches("\n[global]\n").count(), 2);
+        assert!(text.ends_with("\n[global]\n"));
         assert!(text.contains(
             "[global]\n   map to guest = Bad User\n   vfs objects = catia fruit streams_xattr\n   fruit:aapl = yes\n"
         ));
@@ -302,7 +335,8 @@ mod tests {
             None,
         );
         assert!(text.contains("\n[A b-c_d]\n   path = /DATA/weird [dir] = ; # name\n"));
-        assert_eq!(text.matches("\n[").count(), 1);
+        // The share and the closing [global].
+        assert_eq!(text.matches("\n[").count(), 2);
         assert_eq!(
             text.lines()
                 .filter(|l| l.trim_start().starts_with("path"))

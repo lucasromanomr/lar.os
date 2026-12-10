@@ -116,6 +116,9 @@ impl SambaService for Samba {
     async fn reload(&self) -> Result<(), DomainError> {
         Ok(())
     }
+    async fn close_share(&self, _: &str) -> Result<(), DomainError> {
+        Ok(())
+    }
 }
 
 #[async_trait]

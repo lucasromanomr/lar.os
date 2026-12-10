@@ -1,5 +1,4 @@
 use lar_domain::DomainError;
-use lar_domain::shares::ShareSpec;
 
 use super::SharesCoordinator;
 
@@ -18,11 +17,7 @@ impl SyncShares {
     /// Does nothing without Samba; a missing shared folder is left out.
     pub async fn execute(&self) -> Result<(), DomainError> {
         let _guard = self.shares.lock().await;
-        let store = self.shares.store();
-        let specs: Vec<ShareSpec> = store.list().await?.into_iter().map(|s| s.spec).collect();
-        let time_machine = store.time_machine().await?;
-        let prepared = self.shares.prepare(&specs, &time_machine).await?;
-        self.shares.publish(prepared).await
+        self.shares.publish_saved().await
     }
 }
 

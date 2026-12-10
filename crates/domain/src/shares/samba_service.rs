@@ -23,4 +23,7 @@ pub trait SambaService: Send + Sync {
     async fn running(&self) -> bool;
     /// Makes the running server read its configuration again.
     async fn reload(&self) -> Result<(), DomainError>;
+    /// Ends every open connection to the share `name`, so clients reconnect
+    /// under the current rules (a reload alone leaves them on the old ones).
+    async fn close_share(&self, name: &str) -> Result<(), DomainError>;
 }

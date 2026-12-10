@@ -4,6 +4,7 @@
 //! LarOS owns a single Samba include file and renders it entirely from its
 //! database ([`render_config`]); the user's own `smb.conf` is never edited.
 
+mod changed_sections;
 mod config_value;
 mod include_check;
 mod render;
@@ -18,6 +19,7 @@ mod smb_password;
 mod smb_user;
 mod time_machine;
 
+pub use changed_sections::changed_sections;
 pub use config_value::ConfigValue;
 pub use include_check::includes_file;
 pub use render::{ResolvedShare, ResolvedTimeMachine, render_config};
