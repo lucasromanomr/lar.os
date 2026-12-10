@@ -1,7 +1,10 @@
+use std::time::Duration;
+
 use argon2::{Argon2, PasswordHasher as _, PasswordVerifier as _, password_hash};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::auth::{Password, PasswordHasher};
+use tokio::sync::Semaphore;
 
 /// Argon2id with the library's default parameters, run off the async threads.
 /// Also checks scrypt PHC strings (`$scrypt$...`), the format accounts imported
@@ -56,12 +59,29 @@ fn verify_scrypt(password: &[u8], hash: &str) -> Result<bool, DomainError> {
     }
 }
 
+/// Hashes running at once, across the whole process. Each Argon2 run takes
+/// ~19 MiB and a core; without a cap, parallel first-run setups or sign-ins to
+/// other routes could exhaust the Pi before any rate limit applies.
+const MAX_HASHING: usize = 2;
+static HASHING: Semaphore = Semaphore::const_new(MAX_HASHING);
+/// How long a request waits for a free slot before it is turned away.
+const QUEUE_WAIT: Duration = Duration::from_secs(5);
+
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, DomainError> + Send + 'static,
 ) -> Result<T, DomainError> {
-    tokio::task::spawn_blocking(work)
+    let permit = tokio::time::timeout(QUEUE_WAIT, HASHING.acquire())
         .await
-        .map_err(|e| DomainError::external("password hashing", e))?
+        .map_err(|_| DomainError::RateLimited)?
+        .map_err(|e| DomainError::external("password hashing", e))?;
+    // The permit lives inside the closure: a cancelled request still holds its
+    // slot until the hash it started has finished.
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        work()
+    })
+    .await
+    .map_err(|e| DomainError::external("password hashing", e))?
 }
 
 #[cfg(test)]
@@ -89,5 +109,24 @@ mod tests {
         let hasher = Argon2PasswordHasher;
         assert!(hasher.verify("password", Some(hash)).await.unwrap());
         assert!(!hasher.verify("wrong", Some(hash)).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_request_keeps_its_slot_until_the_hash_ends() {
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        let task = tokio::spawn(blocking(move || {
+            let _ = started_tx.send(());
+            let _ = release_rx.recv();
+            Ok(())
+        }));
+        tokio::task::spawn_blocking(move || started_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        task.abort();
+        let _ = task.await;
+        assert!(HASHING.available_permits() < MAX_HASHING);
+        release_tx.send(()).unwrap();
     }
 }

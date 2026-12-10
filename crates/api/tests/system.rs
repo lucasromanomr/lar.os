@@ -14,6 +14,7 @@ use lar_domain::system::{
     CpuUsage, DiskUsage, LoadAverage, Memory, MemoryUsage, MetricsProbe, NetworkRate, ProcessInfo,
     ProcessProbe, SystemMetrics, SystemProbe, SystemSummary,
 };
+use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 
 struct Fixed(Result<SystemSummary, &'static str>);
@@ -78,10 +79,15 @@ impl ProcessProbe for FakeProcesses {
 }
 
 fn app(probe: Fixed) -> axum::Router {
+    app_with_shutdown(probe, CancellationToken::new())
+}
+
+fn app_with_shutdown(probe: Fixed, shutdown: CancellationToken) -> axum::Router {
     let state = SystemState {
         get_summary: GetSystemSummary::new(Arc::new(probe)),
         get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
+        shutdown,
         trial: false,
     };
     axum::Router::new().nest("/api/v1/system", system::routes(state))
@@ -175,6 +181,7 @@ async fn processes_reject_bad_query() {
         "/api/v1/system/processes?limit=0",
         "/api/v1/system/processes?limit=501",
         "/api/v1/system/processes?limit=abc",
+        "/api/v1/system/processes?limit=1&limit=2",
     ] {
         let (status, json) = get(ok_app(), uri).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
@@ -201,4 +208,18 @@ async fn stream_sends_metrics_events() {
     let text = std::str::from_utf8(&frame).unwrap();
     assert!(text.starts_with("event: metrics\n"), "{text}");
     assert!(text.contains("\"totalPercent\":12.5"), "{text}");
+}
+
+#[tokio::test]
+async fn stream_ends_on_shutdown() {
+    let shutdown = CancellationToken::new();
+    let res = app_with_shutdown(Fixed(Err("procfs")), shutdown.clone())
+        .oneshot(Request::get("/api/v1/system/stream").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let mut body = res.into_body();
+    assert!(body.frame().await.unwrap().is_ok());
+    shutdown.cancel();
+    let rest = tokio::time::timeout(Duration::from_secs(5), body.collect()).await;
+    assert!(rest.is_ok(), "stream kept running after shutdown");
 }

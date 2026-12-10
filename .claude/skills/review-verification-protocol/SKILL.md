@@ -201,11 +201,12 @@ if (isUser(data)) {
 
 ### React Keys
 
-Flag array index as key **ONLY IF ALL** of these are true:
-- [ ] Items CAN be reordered (sortable list, drag-drop)
-- [ ] Items CAN be inserted/removed from middle
+Flag array index as key **ONLY IF** identity can actually be lost:
+- [ ] Items can be reordered, inserted, **or** removed anywhere but the end (any one is enough)
+- [ ] Rows hold state that would move to the wrong item (component state, an uncontrolled input, focus, an animation)
 - [ ] Items HAVE stable identifiers available (id, uuid)
-- [ ] The list is NOT completely replaced atomically
+
+Do not flag a static list, or one that only grows at the end, with stateless rows.
 
 ### useEffect Dependencies
 

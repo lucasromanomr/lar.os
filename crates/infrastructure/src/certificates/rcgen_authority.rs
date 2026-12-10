@@ -41,6 +41,7 @@ fn to_time(t: SystemTime) -> Result<OffsetDateTime, DomainError> {
 }
 
 impl CertificateAuthority for RcgenAuthority {
+    /// `hostname` only names the authority; its constraints never include it.
     fn create(&self, hostname: &str, now: SystemTime) -> Result<LocalCa, DomainError> {
         let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(failed)?;
         let mut params = CertificateParams::default();
@@ -52,15 +53,13 @@ impl CertificateAuthority for RcgenAuthority {
         params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
         params.not_before = to_time(now)?;
         params.not_after = to_time(now + CA_VALIDITY)?;
-        // A leaked key still cannot vouch for anyone else's site.
+        // A leaked key still cannot vouch for anyone else's site: only reserved
+        // local namespaces. A bare host name is left out on purpose, since a
+        // constraint also allows its subdomains (`app` would allow `*.app`).
         let mut permitted: Vec<GeneralSubtree> = ["local", "home.arpa", "localhost"]
             .into_iter()
             .map(|d| GeneralSubtree::DnsName(d.to_owned()))
             .collect();
-        let host = hostname.trim().to_ascii_lowercase();
-        if !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-            permitted.push(GeneralSubtree::DnsName(host));
-        }
         for (addr, prefix) in PERMITTED_RANGES {
             let ip: IpAddr = addr.parse().map_err(failed)?;
             permitted.push(GeneralSubtree::IpAddress(CidrSubnet::from_addr_prefix(
@@ -126,7 +125,7 @@ mod tests {
         assert_eq!(ca.fingerprint, <[u8; 32]>::from(Sha256::digest(&ca.cert_der)));
 
         let request = ServerCertRequest {
-            dns_names: vec!["lar".into(), "lar.local".into()],
+            dns_names: vec!["lar.local".into(), "localhost".into()],
             ips: vec!["192.168.0.2".parse().unwrap()],
             not_before: now,
             not_after: now + Duration::from_secs(86_400),

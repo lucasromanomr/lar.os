@@ -27,18 +27,27 @@ tokio::select! {
 }
 ```
 
-The fix is to take the input *before* the race, so a drop cannot reach it:
+The fix is to keep the input owned by the caller and let the branch only
+*borrow* it, so dropping the branch cannot take it away:
 
 ```rust,ignore
-let item = queue.pop(); // outside the select: dropping a branch cannot lose it
+let Some(item) = queue.pop() else { break };
+// `process` borrows the item: if shutdown wins, the borrow ends with the
+// dropped future and the caller still owns `item`.
 tokio::select! {
-    _ = process(item) => {}
+    _ = process(&item) => {}
     _ = shutdown.cancelled() => {
         queue.push_back(item); // or hand it to the next task
         break;
     }
 }
 ```
+
+Moving `item` into `process(item)` would not work: the value then belongs to
+the dropped future and `push_back(item)` fails to compile (E0382) for any
+non-`Copy` item. Any progress `process` makes on the item must also live in
+caller-owned state (see "Make the operation resumable" below), not inside the
+future.
 
 The same shape covers any "read, then do something irreversible" branch. And
 when one branch must always win the race — shutdown, or a control channel —
@@ -52,7 +61,7 @@ polling luck.
 | `tokio::time::sleep` | Yes | Dropping the future cancels the timer; nothing was consumed |
 | `mpsc::Receiver::recv` | Yes | A dropped `recv` does not take the message; the next `recv` still gets it |
 | `AsyncReadExt::read` | Yes | A dropped read leaves the stream where it was; bytes already copied are owned by the caller |
-| `AsyncReadExt::read_exact` | Conditionally | A partial read is buffered inside the reader, so it is safe only when the *same* reader is resumed — a protocol frame assembled from the partial data is where the bug lives |
+| `AsyncReadExt::read_exact` | No | Bytes already read are copied into the caller's buffer and consumed from the reader; dropping the future loses how many were read, so calling it again misaligns the protocol. Keep polling the *same* future (pin it outside the loop), or track the offset yourself with `read` |
 | `tokio::sync::Mutex::lock` | Yes | Dropping a pending lock removes the waiter; the lock state is unchanged |
 | A database transaction future | No | Commit and rollback state lives on the server; a dropped future may have executed statements the caller does not know about, on a connection in an uncommitted state |
 
@@ -104,9 +113,11 @@ data-loss the table above describes.
 
 Mechanically, the token is a shared flag with a `.cancelled()` future, so a task
 selects it alongside its real work and shuts down at a point it chose, with
-cleanup running on the way out. The contrast is dropping a `JoinHandle`: that
-aborts the task at an arbitrary `.await` and gives the task no chance to
-release anything it holds. To cancel a subtree of tasks, derive child tokens
+cleanup running on the way out. The contrast is the `JoinHandle`: *dropping* it
+does not cancel anything (the task is detached and keeps running), and calling
+`abort()` stops the task at its next `.await`. An aborted task still runs the
+synchronous destructors of what it holds, but no coordinated async cleanup
+(flushing, sending a goodbye, committing) happens. To cancel a subtree of tasks, derive child tokens
 from the parent (`child_token()`); cancelling the parent then cancels every
 child. And the rule that bounds the whole approach: a token check is only as
 good as the interval between checks — a worker that checks once a second cannot

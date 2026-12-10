@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use futures_util::lock::{Mutex, MutexGuard};
+
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
 use lar_domain::certificates::{
@@ -16,6 +18,10 @@ pub struct LocalIssuer {
     pub(super) serving: Arc<dyn ServingCertificates>,
     pub(super) network: Arc<dyn NetworkIdentity>,
     pub(super) clock: Arc<dyn Clock>,
+    /// Enabling, renewing and disabling take turns, from reading the authority
+    /// to installing or removing the certificate: otherwise two enables could
+    /// create two authorities, or a renewal could re-serve HTTPS after a disable.
+    turn: Arc<Mutex<()>>,
 }
 
 impl std::fmt::Debug for LocalIssuer {
@@ -38,7 +44,13 @@ impl LocalIssuer {
             serving,
             network,
             clock,
+            turn: Arc::default(),
         }
+    }
+
+    /// Held for the whole of one enable, renewal or disable.
+    pub(super) async fn take_turn(&self) -> MutexGuard<'_, ()> {
+        self.turn.lock().await
     }
 
     /// The names the local certificate should cover right now.
