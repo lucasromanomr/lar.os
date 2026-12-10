@@ -105,6 +105,7 @@ fn start_action(state: &PowerState, action: PowerAction, confirm: bool) -> Resul
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct WolDeviceDto {
+    #[ts(type = "number")]
     pub id: i64,
     pub name: String,
     /// `AA:BB:CC:DD:EE:FF`.

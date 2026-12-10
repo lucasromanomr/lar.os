@@ -11,13 +11,13 @@ use lar_domain::files::{Entry, EntryKind, RelativePath};
 
 /// The files root, canonicalized once so prefix checks compare real paths.
 #[derive(Debug, Clone)]
-pub(super) struct Jail {
+pub(crate) struct Jail {
     root: PathBuf,
 }
 
 impl Jail {
     /// Creates the root if missing. Blocking: called once at start-up.
-    pub(super) fn open(root: &Path) -> Result<Self, DomainError> {
+    pub(crate) fn open(root: &Path) -> Result<Self, DomainError> {
         std::fs::create_dir_all(root).map_err(|e| DomainError::external("files root", e))?;
         let root = std::fs::canonicalize(root).map_err(|e| DomainError::external("files root", e))?;
         Ok(Self { root })
@@ -26,7 +26,7 @@ impl Jail {
     // shortcut: checks then acts, so a symlink swapped in between could slip through;
     // only someone already writing inside the root could race it. Use openat2(RESOLVE_BENEATH) if that changes.
     /// The real location of `path`, every symlink followed. Outside the root is `Forbidden`.
-    pub(super) async fn real(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
+    pub(crate) async fn real(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
         match tokio::fs::canonicalize(self.root.join(path.as_str())).await {
             Ok(real) if real.starts_with(&self.root) => Ok(real),
             Ok(_) => Err(DomainError::Forbidden),
@@ -51,8 +51,16 @@ impl Jail {
         DomainError::NotFound(path.to_string())
     }
 
+    /// A jail rooted at the folder `dir` inside this one: paths resolved by it
+    /// can never leave `dir`, even through symlinks that stay inside this root.
+    pub(super) async fn scoped(&self, dir: &RelativePath) -> Result<Self, DomainError> {
+        Ok(Self {
+            root: self.real_dir(dir).await?,
+        })
+    }
+
     /// Like [`Jail::real`], and it must be a folder.
-    pub(super) async fn real_dir(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
+    pub(crate) async fn real_dir(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
         let real = self.real(path).await?;
         let meta = tokio::fs::metadata(&real).await.map_err(|e| io_error(e, path))?;
         if !meta.is_dir() {
@@ -64,7 +72,7 @@ impl Jail {
     /// Where the item itself sits: its folder is resolved, its own name is not
     /// followed, so a symlink is handled as the link and never as its target.
     /// The item does not need to exist.
-    pub(super) async fn location(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
+    pub(crate) async fn location(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
         match (path.parent(), path.name()) {
             (Some(parent), Some(name)) => Ok(self.real_dir(&parent).await?.join(name)),
             _ => Ok(self.root.clone()),
@@ -109,7 +117,7 @@ pub(super) async fn ensure_free(location: &Path, path: &RelativePath) -> Result<
     }
 }
 
-pub(super) fn io_error(e: io::Error, path: &RelativePath) -> DomainError {
+pub(crate) fn io_error(e: io::Error, path: &RelativePath) -> DomainError {
     let shown = if path.is_root() {
         "files root"
     } else {

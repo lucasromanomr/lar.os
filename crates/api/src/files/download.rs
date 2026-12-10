@@ -22,14 +22,33 @@ pub async fn handle(
     request_headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let path = RelativePath::parse(&q.path)?;
-    let range = request_headers
+    let download = state
+        .download
+        .execute(&path, requested_range(&request_headers))
+        .await?;
+    let disposition = if flag(q.inline.as_deref()) {
+        "inline"
+    } else {
+        "attachment"
+    };
+    respond(download, disposition)
+}
+
+/// The single byte range of the request's `Range` header, if it has a usable one.
+/// Also used by public share-link downloads.
+pub(crate) fn requested_range(headers: &HeaderMap) -> Option<ByteRange> {
+    headers
         .get(header::RANGE)
         .and_then(|v| v.to_str().ok())
-        .and_then(parse_range);
+        .and_then(parse_range)
+}
 
+/// Turns a [`Download`] into a streamed `200`, `206` or `416` with safe headers
+/// (`nosniff`, sandbox CSP, RFC 6266 file name). Also used by share links.
+pub(crate) fn respond(download: Download, disposition: &str) -> Result<Response, ApiError> {
     let mut headers = HeaderMap::new();
     headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-    let (status, entry, length, body) = match state.download.execute(&path, range).await? {
+    let (status, entry, length, body) = match download {
         Download::Full { entry, body } => (StatusCode::OK, entry.clone(), entry.size_bytes, body),
         Download::Partial {
             entry,
@@ -51,11 +70,6 @@ pub async fn handle(
     };
 
     let mime = mime_guess::from_path(&entry.name).first_or_octet_stream();
-    let disposition = if flag(q.inline.as_deref()) {
-        "inline"
-    } else {
-        "attachment"
-    };
     headers.insert(header::CONTENT_TYPE, value(mime.to_string())?);
     headers.insert(header::CONTENT_LENGTH, HeaderValue::from(length));
     headers.insert(
