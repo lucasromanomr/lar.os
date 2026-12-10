@@ -12,6 +12,7 @@ Be the server's only HTTP entry point: serve Lar's UI, give each app its own add
 - Both listeners serve the same app. HTTPS picks the certificate by the requested name (SNI), as described in [`certificates.md`](certificates.md).
 - Over HTTP, `/.well-known/acme-challenge/<token>` answers the pending ACME challenge and nothing else; an unknown token is a 404.
 - "Force HTTPS" (a setting, off by default): HTTP requests for a name with a valid certificate get a 308 to `https://`. Requests by IP, or for a name without a certificate, stay on HTTP so nobody gets locked out.
+- Traffic from a connector that already ended TLS (Tailscale, the Cloudflare tunnel) reaches its own internal listener (below), never `LAR_ADDR`. That listener knows the visitor's scheme (Tailscale: always HTTPS; the tunnel: Cloudflare's `X-Forwarded-Proto`, trusted on that listener only), so a visitor already on HTTPS never gets the 308 again and the redirect cannot loop.
 
 ## Routes by name
 A route links a host name to a target.
@@ -35,20 +36,24 @@ Forwarding to the app:
 - Lar writes `X-Forwarded-For` (the client IP, per the rule below), `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Real-IP`, discarding whatever the client sent, and drops `Forwarded`.
 - Lar's cookies (`lar_session`, `lar_gate`) are removed before the request reaches the app.
 - WebSocket goes through (an `Upgrade: websocket` request becomes a two-way tunnel).
-- App down: 502 with a simple Lar page. No response headers within 60 s: 504. Bodies and streams have no time limit.
+- App down: 502 with a simple Lar page. No response headers within 60 s after the request body has been sent in full: 504 (the wait never starts during a long upload). Bodies and streams have no time limit.
+- Answers from routes with the gate on never go to a shared cache: `public` and `s-maxage` are removed from the app's `Cache-Control` and `private` is added (unless `private` or `no-store` is already there). Open routes keep the app's directives.
 
 ## Sign-in gate
 For routes with `gate` on:
 - The gateway lets the request through when it carries that host's `lar_gate` cookie and the token matches a valid session.
 - Otherwise a browser `GET` gets a 302 to `/.lar/login?next=<path>` on the app's own host; other requests get a 401.
-- `/.lar/login` is a small page served by Lar (not the app). The form posts user and password to `/.lar/login`, uses the account's normal sign-in with the same per-IP attempt limit and, on success, sets `lar_gate` for that host only (`HttpOnly`, `SameSite=Lax` so the redirect works, `Secure` over HTTPS, 30 days) and redirects to `next`.
-- `next` only accepts a local path starting with a single `/`; anything else becomes `/`.
+- `/.lar/login` is a small page served by Lar (not the app). The form posts user and password to `/.lar/login`, uses the account's normal sign-in with the same per-IP attempt limit and, on success, sets `lar_gate` for that host only (`Path=/` so every page of the app gets it, not just `/.lar`; `HttpOnly`, `SameSite=Lax` so the redirect works, `Secure` over HTTPS, 30 days) and redirects to `next`.
+- `next` only accepts a local path starting with a single `/`; anything else becomes `/`. Checked after decoding: it may not start with `//` or `/\`, and it may not contain any control character (tab, newline, DEL...), since browsers drop those from URLs and `/<tab>/evil.example` would turn into `//evil.example`.
 - `/.lar/logout` ends the gate session.
 - Signing out of Lar's main UI does not end gate sessions; the session list (stage 5d) will show each one.
 
 ## Client IP
 - By default it is the TCP peer address.
-- Only when the connection comes from the machine itself (loopback) and the Cloudflare tunnel is on does Lar use `CF-Connecting-IP`. Only when it comes from Tailscale serve (loopback, with an active exposure) does it use the right-most `X-Forwarded-For`. No other IP header is trusted.
+- Trust is tied to the listener a request arrives on, never to "it came from loopback": several connectors run on the machine itself, and one must not be able to speak for another. Each integration gets its own internal listener on `127.0.0.1`, used by that connector alone:
+  - the Cloudflare tunnel's listener (the `service` Lar writes into the tunnel's ingress) is the only place where `CF-Connecting-IP` and Cloudflare's `X-Forwarded-Proto` are read;
+  - the Tailscale exposure listeners (see [`tailscale.md`](tailscale.md)) read no client header at all.
+- On `LAR_ADDR`, `LAR_HTTPS_ADDR` and every other listener, those headers are ignored, whoever sends them.
 - This IP is what the sign-in attempt limit counts.
 
 ## Security headers
@@ -78,6 +83,6 @@ All under `/api/v1/gateway`, with a session.
 
 ## Edge cases
 - Two requests creating the same name at once: one wins, the other gets 409 (unique constraint in the database).
-- A route name equal to Lar's main name: refused (400), or the UI would disappear.
+- A route name equal to the name Lar's UI is being used through (the `Host` of the request creating the route): refused (400), or the UI and this API would disappear behind the app.
 - Changing a route applies to the next request, without a restart.
 - A request with no `Host`: goes to Lar.

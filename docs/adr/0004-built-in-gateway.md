@@ -9,5 +9,5 @@
 **Consequences.**
 - One binary fewer to maintain and no text-generated configuration.
 - Each app's route, the sign-in gate and the security headers live in Rust and are tested like the rest.
-- Lar needs ports 80 and 443 free. Anyone already running nginx or Caddy leaves `LAR_HTTPS_ADDR` empty and keeps their own proxy.
+- Lar needs ports 80 and 443 free. Anyone already running nginx or Caddy leaves `LAR_HTTPS_ADDR` empty, moves `LAR_ADDR` to an internal address (for example `127.0.0.1:3000`) and points their proxy at it, keeping port 80 for the proxy.
 - The whole process goes down if the gateway does, so it must never panic on network input, and header sizes are bounded.

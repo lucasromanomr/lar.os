@@ -81,7 +81,40 @@ async fn serve_route(
             return gate::challenge(&req);
         }
     }
-    proxy::forward(&state.upstreams, &route.target, client, req).await
+    let mut res = proxy::forward(&state.upstreams, &route.target, client, req).await;
+    if route.gate {
+        // Behind the gate an answer belongs to a signed-in user: a shared cache
+        // must not keep it and hand it to someone without `lar_gate`.
+        let directives = private_cache_control(res.headers());
+        if let Ok(value) = HeaderValue::from_str(&directives) {
+            res.headers_mut().insert(header::CACHE_CONTROL, value);
+        }
+    }
+    res
+}
+
+/// The app's `Cache-Control` with shared caching taken out: `public` and
+/// `s-maxage` dropped, and `private` added unless `private` or `no-store` is there.
+fn private_cache_control(headers: &HeaderMap) -> String {
+    let mut kept: Vec<&str> = headers
+        .get_all(header::CACHE_CONTROL)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .map(str::trim)
+        .filter(|d| {
+            let name = d.split('=').next().unwrap_or_default().trim();
+            !d.is_empty() && !name.eq_ignore_ascii_case("public") && !name.eq_ignore_ascii_case("s-maxage")
+        })
+        .collect();
+    let private = kept.iter().any(|d| {
+        let name = d.split('=').next().unwrap_or_default().trim();
+        name.eq_ignore_ascii_case("private") || name.eq_ignore_ascii_case("no-store")
+    });
+    if !private {
+        kept.insert(0, "private");
+    }
+    kept.join(", ")
 }
 
 /// Serves one route whatever the `Host` header says, for the loopback listeners
@@ -127,5 +160,29 @@ fn add_security_headers(h: &mut HeaderMap, api: bool) {
     if api {
         // A cache in front (tunnel, CDN) must never keep one user's answers.
         set(header::CACHE_CONTROL, "no-store");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    fn cc(values: &[&str]) -> String {
+        let mut h = HeaderMap::new();
+        for v in values {
+            h.append(header::CACHE_CONTROL, v.parse().unwrap());
+        }
+        private_cache_control(&h)
+    }
+
+    #[test]
+    fn gated_answers_never_go_to_shared_caches() {
+        assert_eq!(cc(&[]), "private");
+        assert_eq!(cc(&["public, max-age=3600"]), "private, max-age=3600");
+        assert_eq!(cc(&["max-age=60, s-maxage=600", "Public"]), "private, max-age=60");
+        assert_eq!(cc(&["no-store"]), "no-store");
+        assert_eq!(cc(&["private, max-age=5"]), "private, max-age=5");
     }
 }
