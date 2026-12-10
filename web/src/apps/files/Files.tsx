@@ -5,11 +5,13 @@ import { FilesSidebar } from "./components/FilesSidebar";
 import { FolderView } from "./components/FolderView";
 import { NavButtons } from "./components/NavButtons";
 import { TrashView } from "./components/TrashView";
+import { ImportPanel } from "./components/imports/ImportPanel";
 import { UploadPanel } from "./components/UploadPanel";
 import { DropZone } from "./components/DropZone";
 import { useElementWidth } from "./hooks/useElementWidth";
 import { useHistoryNav } from "./hooks/useHistoryNav";
 import { useNotice } from "./hooks/useNotice";
+import { useImports } from "./hooks/useImports";
 import { useUploads } from "./hooks/useUploads";
 import type { Location } from "./lib/history";
 import { locationTitle } from "./lib/places";
@@ -43,7 +45,9 @@ export function Files() {
   useEffect(() => {
     dirRef.current = dir;
   }, [dir]);
-  const uploads = useUploads((uploadedTo) => uploadedTo === dirRef.current && setRefreshKey((n) => n + 1));
+  const refreshIfShown = (changed: string) => changed === dirRef.current && setRefreshKey((n) => n + 1);
+  const uploads = useUploads(refreshIfShown);
+  const imports = useImports(refreshIfShown);
 
   const toggleSidebar = () => setSidebar((s) => (narrow ? { ...s, narrowOpen: !s.narrowOpen } : { ...s, wideHidden: !s.wideHidden }));
   const select = useCallback((to: Location) => {
@@ -64,14 +68,17 @@ export function Files() {
           {dir === null ? (
             <TrashView leading={leading} notice={notice} onNotice={setNotice} />
           ) : (
-            <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} notice={notice} onNotice={setNotice} />
+            <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} />
           )}
         </DropZone>
       </SplitView>
       {narrow && sidebarVisible && (
         <button type="button" className={styles.scrim} aria-label={t("files.toggleSidebar")} onClick={toggleSidebar} />
       )}
-      <UploadPanel uploads={uploads} />
+      <div className={styles.corner}>
+        <ImportPanel imports={imports} />
+        <UploadPanel uploads={uploads} />
+      </div>
       <input
         ref={picker}
         type="file"
