@@ -52,4 +52,4 @@ function useWindowEvent(event: string, handler: (e) => void) {
 }
 ```
 
-`useEffectEvent` provides a cleaner API for the same pattern: it creates a stable function reference that always calls the latest version of the handler.
+`useEffectEvent` provides a cleaner API for the same pattern: the returned function always calls the latest version of the handler. Its identity is **not** stable (it changes on every render), so call it only from inside effects or the subscriptions they create; never pass it as a callback prop or list it in a dependency array (see `advanced-effect-event-deps.md`).
