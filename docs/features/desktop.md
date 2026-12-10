@@ -23,6 +23,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - A title bar with the app icon and name on the left and round minimise, maximise and close buttons on the right. The window in front has a stronger shadow.
 - Drag by the title bar, resize from all four edges and corners, with a minimum of 360 × 240 (apps can ask for more).
 - Double-clicking the title bar maximises or restores.
+- On phones and tablets (a touch screen with a home indicator) the screen has rounded corners. A maximised or snapped window, which reaches those corners, gets corners that run parallel to them: the screen's radius minus the 8 px gap, at least 10 px (`lib/displayCorners.ts`). The web has no API for the screen's radius, so it is estimated: about 50 px on a phone, 18 px on a tablet. Full-screen app screens on handheld take the screen's radius itself, so they rise and leave in its shape.
 - A window never leaves the screen: at least 120 px of the title bar stays reachable, and every window is moved back in when the browser is resized.
 - Geometry (position, size, snap zone) is saved in `localStorage` (`lar.windows.v2`), debounced by 400 ms, and reused the next time the app opens.
 
