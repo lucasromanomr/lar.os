@@ -50,6 +50,7 @@ impl JobBoard {
                     "{app} is busy with another operation"
                 )));
             }
+            tracing::info!(app = %app, kind = ?kind, "app job started");
             let job = Job {
                 id: JobId(self.next_id.fetch_add(1, Ordering::Relaxed)),
                 app_id: app.clone(),
@@ -162,6 +163,10 @@ impl JobHandle {
 
     /// Ends the job with its outcome and frees the app.
     pub fn finish(self, outcome: Result<(), DomainError>) {
+        match &outcome {
+            Ok(()) => tracing::info!(app = %self.app, "app job done"),
+            Err(e) => tracing::warn!(app = %self.app, error = %e, "app job failed"),
+        }
         self.board.update(self.id, |j| {
             match outcome {
                 Ok(()) => {
