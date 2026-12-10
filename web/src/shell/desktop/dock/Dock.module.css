@@ -139,3 +139,18 @@
     zoom: calc(var(--density) * 0.86);
   }
 }
+
+/* Reordering kept apps: the others step aside, the held one floats. */
+.items[data-sorting] > * {
+  transition: translate var(--duration-base) var(--ease-spring);
+}
+
+.items[data-sorting] .lifted {
+  z-index: 1;
+  transition: none;
+  scale: 1.08;
+}
+
+.items[data-sorting] .tooltip {
+  display: none;
+}
