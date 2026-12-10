@@ -1,0 +1,305 @@
+//! A whole fake machine for the job use cases: repository, files, images,
+//! Compose, ports and a task runner whose tasks run when the test says so.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
+
+use async_trait::async_trait;
+use lar_domain::DomainError;
+use lar_domain::apps::*;
+use lar_domain::store::{Catalog, LocalizedText, StoreApp};
+
+use super::fakes::{Engine, Events};
+use super::{AppsRuntime, JobBoard};
+use crate::store::fakes::FakeCache;
+
+/// A store entry with version `2.0` that runs anywhere.
+pub fn store_app(id: &str, compose: &str) -> StoreApp {
+    StoreApp {
+        id: AppId::parse(id).unwrap(),
+        store_id: "test".into(),
+        source_app_id: None,
+        name: id.to_uppercase(),
+        tagline: LocalizedText::default(),
+        description: LocalizedText::default(),
+        release_notes: LocalizedText::default(),
+        category: "Tools".into(),
+        developer: String::new(),
+        author: String::new(),
+        icon: "https://example.com/i.png".into(),
+        thumbnail: None,
+        screenshots: vec![],
+        architectures: vec![],
+        main_service: id.into(),
+        web_port: Some(8080),
+        web_path: "/".into(),
+        version: "2.0".into(),
+        updated_at: None,
+        compose: compose.into(),
+    }
+}
+
+/// An installed store app at version `1`.
+pub fn installed_store_app(id: &str) -> InstalledApp {
+    InstalledApp {
+        id: AppId::parse(id).unwrap(),
+        name: id.into(),
+        icon: None,
+        web_port: Some(8080),
+        web_path: "/".into(),
+        source: AppSource::Store { store_id: id.into() },
+        version: Some("1".into()),
+        installed_at: SystemTime::UNIX_EPOCH,
+    }
+}
+
+#[derive(Default)]
+struct Machine {
+    records: HashMap<String, InstalledApp>,
+    composes: HashMap<String, String>,
+    previous: HashMap<String, String>,
+    data: HashSet<String>,
+    images: HashSet<String>,
+    digests: HashMap<String, (String, String)>,
+    taken: BTreeSet<u16>,
+    fail_up: bool,
+    fail_pull: Option<String>,
+    calls: Vec<String>,
+    tasks: Vec<BackgroundTask>,
+}
+
+/// The fake machine. Clone it freely: every clone sees the same state.
+#[derive(Clone)]
+pub struct World {
+    m: Arc<Mutex<Machine>>,
+    catalog: Arc<FakeCache>,
+    board: Arc<JobBoard>,
+}
+
+impl World {
+    pub fn new(apps: Vec<StoreApp>) -> Self {
+        let catalog = Catalog::new(apps, vec![], vec![], vec![], SystemTime::UNIX_EPOCH, None);
+        Self {
+            m: Arc::default(),
+            catalog: Arc::new(FakeCache::with(catalog)),
+            board: JobBoard::new(Arc::new(Events::default())),
+        }
+    }
+
+    pub fn runtime(&self) -> AppsRuntime {
+        let me = Arc::new(self.clone());
+        AppsRuntime {
+            repo: me.clone(),
+            engine: Arc::new(Engine {
+                containers: Some(vec![]),
+                ..Default::default()
+            }),
+            images: me.clone(),
+            compose: me.clone(),
+            files: me.clone(),
+            host_ports: me.clone(),
+            tasks: me,
+            catalog: self.catalog.clone(),
+            board: self.board.clone(),
+            defaults: Arc::new(InstallDefaults {
+                arch: "arm64".into(),
+                puid: 1000,
+                pgid: 1000,
+                tz: "UTC".into(),
+                files_root: "/files".into(),
+            }),
+        }
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&mut Machine) -> T) -> T {
+        f(&mut self.m.lock().unwrap())
+    }
+
+    fn call(&self, text: String) {
+        self.with(|m| m.calls.push(text));
+    }
+
+    /// Runs every background task started so far (and those they start).
+    pub async fn settle(&self) {
+        while let Some(task) = self.with(|m| m.tasks.pop()) {
+            task.await;
+        }
+    }
+
+    pub fn taken(&self, ports: &[u16]) {
+        self.with(|m| m.taken.extend(ports));
+    }
+    pub fn fail_up(&self) {
+        self.with(|m| m.fail_up = true);
+    }
+    pub fn fail_pull(&self, image: &str) {
+        self.with(|m| m.fail_pull = Some(image.into()));
+    }
+    pub fn data_exists(&self, id: &str) {
+        self.with(|m| m.data.insert(id.into()));
+    }
+    pub fn image(&self, name: &str) {
+        self.with(|m| m.images.insert(name.into()));
+    }
+    pub fn previous(&self, id: &str, compose: &str) {
+        self.with(|m| m.previous.insert(id.into(), compose.into()));
+    }
+    pub fn digests(&self, image: &str, local: &str, remote: &str) {
+        self.with(|m| m.digests.insert(image.into(), (local.into(), remote.into())));
+    }
+    pub fn set_version(&self, id: &str, version: &str) {
+        self.with(|m| m.records.get_mut(id).unwrap().version = Some(version.into()));
+    }
+
+    /// Records `app` as installed from `compose`, with its images present.
+    pub fn install(&self, app: InstalledApp, compose: &str) {
+        let images = ComposeFile::parse(compose).unwrap().images();
+        self.with(|m| {
+            m.images.extend(images.into_iter().map(|(_, i)| i.to_string()));
+            m.composes.insert(app.id.to_string(), compose.into());
+            m.records.insert(app.id.to_string(), app);
+        });
+    }
+
+    pub fn saved(&self, id: &str) -> Option<InstalledApp> {
+        self.with(|m| m.records.get(id).cloned())
+    }
+    pub fn compose_of(&self, id: &str) -> Option<String> {
+        self.with(|m| m.composes.get(id).cloned())
+    }
+    pub fn calls(&self) -> Vec<String> {
+        self.with(|m| m.calls.clone())
+    }
+    pub fn last_job(&self) -> Job {
+        self.board.list().remove(0)
+    }
+}
+
+#[async_trait]
+impl AppRepository for World {
+    async fn list(&self) -> Result<Vec<InstalledApp>, DomainError> {
+        Ok(self.with(|m| m.records.values().cloned().collect()))
+    }
+    async fn get(&self, id: &AppId) -> Result<Option<InstalledApp>, DomainError> {
+        Ok(self.saved(id.as_str()))
+    }
+    async fn save(&self, app: &InstalledApp) -> Result<(), DomainError> {
+        self.with(|m| m.records.insert(app.id.to_string(), app.clone()));
+        Ok(())
+    }
+    async fn delete(&self, id: &AppId) -> Result<bool, DomainError> {
+        Ok(self.with(|m| m.records.remove(id.as_str()).is_some()))
+    }
+}
+
+#[async_trait]
+impl ImageStore for World {
+    async fn pull(
+        &self,
+        image: &ImageRef,
+        progress: &(dyn Fn(PullProgress) + Send + Sync),
+    ) -> Result<(), DomainError> {
+        let name = image.to_string();
+        self.call(format!("pull {name}"));
+        if self.with(|m| m.fail_pull.as_ref() == Some(&name)) {
+            return Err(DomainError::external("docker", "manifest unknown"));
+        }
+        progress(PullProgress { done: 10, total: 10 });
+        self.image(&name);
+        Ok(())
+    }
+    async fn tag(&self, source: &ImageRef, target: &ImageRef) -> Result<(), DomainError> {
+        self.call(format!("tag {source} {target}"));
+        self.image(&target.to_string());
+        Ok(())
+    }
+    async fn exists(&self, image: &ImageRef) -> Result<bool, DomainError> {
+        Ok(self.with(|m| m.images.contains(&image.to_string())))
+    }
+    async fn local_digests(&self, image: &ImageRef) -> Result<Vec<String>, DomainError> {
+        Ok(self.with(|m| {
+            m.digests
+                .get(&image.to_string())
+                .map(|d| vec![d.0.clone()])
+                .unwrap_or_default()
+        }))
+    }
+    async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError> {
+        self.with(|m| m.digests.get(&image.to_string()).map(|d| d.1.clone()))
+            .ok_or_else(|| DomainError::external("registry", "offline"))
+    }
+}
+
+#[async_trait]
+impl ComposeRunner for World {
+    async fn up(&self, project: &ComposeProject, _: &Path) -> Result<(), DomainError> {
+        self.call(format!("up {project}"));
+        match self.with(|m| m.fail_up) {
+            true => Err(DomainError::external("docker compose", "container is unhealthy")),
+            false => Ok(()),
+        }
+    }
+    async fn down(
+        &self,
+        project: &ComposeProject,
+        _: Option<&Path>,
+        volumes: bool,
+    ) -> Result<(), DomainError> {
+        self.call(format!("down {project}{}", if volumes { " volumes" } else { "" }));
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl AppFiles for World {
+    async fn write_compose(&self, id: &AppId, yaml: &str) -> Result<PathBuf, DomainError> {
+        self.with(|m| m.composes.insert(id.to_string(), yaml.into()));
+        Ok(self.compose_path(id))
+    }
+    async fn read_compose(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.compose_of(id.as_str()))
+    }
+    fn compose_path(&self, id: &AppId) -> PathBuf {
+        PathBuf::from(format!("/apps/{id}/docker-compose.yml"))
+    }
+    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
+        self.call(format!("save-previous {id}"));
+        let current = self.compose_of(id.as_str());
+        self.with(|m| current.map(|c| m.previous.insert(id.to_string(), c)));
+        Ok(())
+    }
+    async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| m.previous.get(id.as_str()).cloned()))
+    }
+    async fn ensure_data_dir(&self, id: &AppId) -> Result<bool, DomainError> {
+        Ok(!self.with(|m| m.data.insert(id.to_string())))
+    }
+    fn data_dir(&self, id: &AppId) -> String {
+        format!("/files/AppData/{id}")
+    }
+    async fn remove_app(&self, id: &AppId) -> Result<(), DomainError> {
+        self.call(format!("remove-app {id}"));
+        self.with(|m| m.composes.remove(id.as_str()));
+        Ok(())
+    }
+    async fn remove_data(&self, id: &AppId) -> Result<(), DomainError> {
+        self.call(format!("remove-data {id}"));
+        self.with(|m| m.data.remove(id.as_str()));
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl HostPorts for World {
+    async fn taken(&self) -> Result<BTreeSet<u16>, DomainError> {
+        Ok(self.with(|m| m.taken.clone()))
+    }
+}
+
+impl TaskRunner for World {
+    fn spawn(&self, task: BackgroundTask) {
+        self.with(|m| m.tasks.push(task));
+    }
+}

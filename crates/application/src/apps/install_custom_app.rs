@@ -1,0 +1,110 @@
+use std::collections::BTreeMap;
+use std::time::SystemTime;
+
+use lar_domain::DomainError;
+use lar_domain::apps::{ComposeFile, CustomApp, InstalledApp, RenderSettings, plan_ports};
+
+use super::install_store_app::install;
+use super::{AppsRuntime, JobTicket};
+
+/// Use case: install an app from its own compose file (pasted by the user or
+/// handed over by a migration), in the background.
+#[derive(Clone, Debug)]
+pub struct InstallCustomApp {
+    rt: AppsRuntime,
+}
+
+impl InstallCustomApp {
+    pub fn new(rt: AppsRuntime) -> Self {
+        Self { rt }
+    }
+
+    /// Fills in the Lar's variables and moves `/DATA` paths like a store file;
+    /// named volumes (including `external` ones a migration keeps) stay as written.
+    /// Ports are not moved: a clash is reported as `Conflict`.
+    pub async fn execute(&self, app: CustomApp) -> Result<JobTicket, DomainError> {
+        let defaults = &self.rt.defaults;
+        let settings = RenderSettings {
+            vars: defaults.vars(&app.id),
+            data_root: Some(defaults.files_root.clone()),
+            port_moves: BTreeMap::new(),
+        };
+        let file = ComposeFile::render(&app.compose, &settings)?;
+        plan_ports(
+            &file.published_ports(),
+            &self.rt.taken_ports().await?,
+            &BTreeMap::new(),
+        )?
+        .require_free()?;
+        self.rt.require_new(&app.id).await?;
+        let record = InstalledApp {
+            version: file.version_of(None),
+            id: app.id,
+            name: app.name,
+            icon: app.icon,
+            web_port: app.web_port,
+            web_path: app.web_path,
+            source: app.source,
+            installed_at: SystemTime::now(),
+        };
+        install(&self.rt, record, file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lar_domain::apps::{AppId, AppSource, JobPhase};
+
+    use super::super::fakes::World;
+    use super::*;
+
+    fn custom(compose: &str) -> CustomApp {
+        CustomApp {
+            id: AppId::parse("old-app").unwrap(),
+            name: "Old app".into(),
+            icon: None,
+            web_port: Some(8000),
+            web_path: "/".into(),
+            compose: compose.into(),
+            source: AppSource::Imported {
+                from: "homeio".into(),
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn installs_imported_apps_keeping_external_volumes() {
+        let world = World::new(vec![]);
+        let file = "services:\n  app:\n    image: busybox:1.36\n    volumes: ['data:/d']\nvolumes:\n  data: {external: true, name: old_data}\n";
+        InstallCustomApp::new(world.runtime())
+            .execute(custom(file))
+            .await
+            .unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let saved = world.saved("old-app").unwrap();
+        assert_eq!(
+            saved.source,
+            AppSource::Imported {
+                from: "homeio".into()
+            }
+        );
+        assert_eq!(saved.version.as_deref(), Some("1.36"));
+        assert!(world.compose_of("old-app").unwrap().contains("old_data"));
+    }
+
+    #[tokio::test]
+    async fn rejects_broken_files_and_taken_ports() {
+        let world = World::new(vec![]);
+        let install = InstallCustomApp::new(world.runtime());
+        assert!(matches!(
+            install.execute(custom("services: [")).await,
+            Err(DomainError::Invalid(_))
+        ));
+        world.taken(&[8000]);
+        let busy = install
+            .execute(custom("services:\n  a:\n    image: x\n    ports: ['8000:80']\n"))
+            .await;
+        assert!(matches!(busy, Err(DomainError::Conflict(_))));
+    }
+}
