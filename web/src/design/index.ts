@@ -34,5 +34,6 @@ export { SplitView, type SplitViewProps } from "./layouts/SplitView/SplitView";
 
 export { useMediaQuery } from "./hooks/useMediaQuery";
 export { cx } from "./lib/cx";
+export { radioGroupItems, type RadioItemProps } from "./lib/radioGroup";
 export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
