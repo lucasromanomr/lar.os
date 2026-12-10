@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { filesApi, type FileEntry } from "@/api/files";
 import { OpenWithSheet } from "./OpenWithSheet";
 
-const scan: FileEntry = { name: "scan", path: "Docs/scan", kind: "file", sizeBytes: 2048, modifiedAt: "2026-12-10T00:00:00Z" } as FileEntry;
+const scan: FileEntry = { name: "scan", path: "Docs/scan", kind: "file", sizeBytes: 2048, modified: "2026-12-10T00:00:00Z" };
 
 function renderSheet() {
   const actions = { onView: vi.fn(), onDownload: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onClose: vi.fn() };
