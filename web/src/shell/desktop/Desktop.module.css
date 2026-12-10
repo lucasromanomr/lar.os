@@ -70,17 +70,23 @@
   font-size: var(--text-callout);
 }
 
+/*
+ * Sits on the Dock's centre line and is always shorter than it: the Dock is 72 px tall 12 px
+ * above the safe area, so its centre is 48 px up; this pill is 56 px, so its bottom is 20 px up.
+ * Both scale with Settings > Appearance > Density through the same zoom, so they stay aligned.
+ */
 .clockPill {
-  --sq-r: var(--radius-2xl);
+  --sq-r: var(--radius-xl);
   position: absolute;
   right: calc(12px + var(--safe-right));
-  bottom: calc(12px + var(--safe-bottom));
+  bottom: calc(20px + var(--safe-bottom));
   z-index: 5000;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 64px;
-  padding: 0 10px 0 20px;
+  height: 56px;
+  padding: 0 8px 0 18px;
+  zoom: var(--density);
 }
 
 .clock {
@@ -103,15 +109,15 @@
 
 .pillDivider {
   width: 1px;
-  height: 32px;
+  height: 28px;
   background: var(--separator);
 }
 
 .pillButton {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-lg);
 }
 
