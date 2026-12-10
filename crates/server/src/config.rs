@@ -14,6 +14,9 @@ pub struct Config {
     pub web_dir: PathBuf,
     /// `LAR_FILES_ROOT`, default `./data/files`. Everything the files feature can reach; production uses `/DATA`.
     pub files_root: PathBuf,
+    /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. Lar's Samba include file,
+    /// rewritten from the database; production uses `/etc/samba/lar.conf`.
+    pub samba_conf: PathBuf,
 }
 
 impl Config {
@@ -26,6 +29,7 @@ impl Config {
             data_dir: var("LAR_DATA_DIR", "./data").into(),
             web_dir: var("LAR_WEB_DIR", "web/dist").into(),
             files_root: var("LAR_FILES_ROOT", "./data/files").into(),
+            samba_conf: var("LAR_SAMBA_CONF", "./data/samba/lar.conf").into(),
         })
     }
 }

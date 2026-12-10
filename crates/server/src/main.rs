@@ -16,6 +16,7 @@ use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::network::NetworkState;
 use lar_api::settings::SettingsState;
+use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
@@ -33,6 +34,10 @@ use lar_application::network::{
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
 };
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
+use lar_application::shares::{
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
+    SyncShares, UpdateShare,
+};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::auth::{
@@ -47,6 +52,9 @@ use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
+use lar_infrastructure::shares::{
+    FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
+};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use tokio_util::sync::CancellationToken;
@@ -148,6 +156,38 @@ async fn main() -> anyhow::Result<()> {
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
+    let share_changes = SharesCoordinator::new(
+        Arc::new(SqliteShareStore::new(db.clone())),
+        Arc::new(FilesRootFolders::new(files_root.clone())),
+        Arc::new(SambaConfFile::new(
+            &config.samba_conf,
+            "/etc/samba/smb.conf".into(),
+        )?),
+        Arc::new(SystemSamba::default()),
+    );
+    let shares = SharesState {
+        list: ListShares::new(share_changes.clone()),
+        create: CreateShare::new(share_changes.clone(), users.clone()),
+        update: UpdateShare::new(share_changes.clone(), users.clone()),
+        delete: DeleteShare::new(share_changes.clone()),
+        set_password: SetSmbPassword::new(share_changes.clone(), users.clone(), Arc::new(SmbpasswdUsers)),
+        get_time_machine: GetTimeMachine::new(share_changes.clone()),
+        set_time_machine: SetTimeMachine::new(share_changes.clone(), users.clone()),
+    };
+    // Rewrites Samba's include file from the database once at start (nothing without Samba).
+    // Cancelling midway is safe: the file is swapped in by a single rename.
+    let sync_shares = SyncShares::new(share_changes);
+    let shares_sync_stop = shutdown.child_token();
+    tokio::spawn(async move {
+        tokio::select! {
+            () = shares_sync_stop.cancelled() => {}
+            result = sync_shares.execute() => {
+                if let Err(e) = result {
+                    tracing::warn!(error = %e, "could not sync Samba shares at start-up");
+                }
+            }
+        }
+    });
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -188,6 +228,7 @@ async fn main() -> anyhow::Result<()> {
         network,
         disks,
         settings,
+        shares,
         gateway: GatewayState {
             list: ListRoutes::new(routes.clone()),
             create: CreateRoute::new(routes.clone()),
