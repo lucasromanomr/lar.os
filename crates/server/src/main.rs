@@ -10,6 +10,7 @@ mod exposure_listeners;
 mod https;
 mod imports_worker;
 mod migrate;
+mod migration_installer;
 mod network_watch;
 mod power_schedule;
 mod remote_mounts_boot;
@@ -141,7 +142,7 @@ async fn main() -> anyhow::Result<()> {
     // `lar migrate <source> [--apply]` runs a migration instead of the server.
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "migrate") {
-        return migrate::run(&args[1..], &config, SqliteUserRepository::new(db)).await;
+        return migrate::run(&args[1..], &config, db).await;
     }
 
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
@@ -365,7 +366,11 @@ async fn main() -> anyhow::Result<()> {
         }
     });
     let migration = MigrationState {
-        preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
+        preview_homeio: PreviewMigration::new(
+            Arc::new(HomeioSource::new(&config.homeio_env)),
+            users.clone(),
+            Arc::new(lar_infrastructure::apps::SqliteAppRepository::new(db.clone())),
+        ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let tailscale: Arc<TailscaleCli> = Arc::new(TailscaleCli::new(config.data_dir.join("tailscale"))?);

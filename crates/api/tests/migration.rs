@@ -9,6 +9,7 @@ use http_body_util::BodyExt;
 use lar_api::migration::{self, MigrationState};
 use lar_application::migration::PreviewMigration;
 use lar_domain::DomainError;
+use lar_domain::apps::{AppId, AppRepository, InstalledApp};
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
 use lar_domain::migration::{MigrationSource, Snapshot, SourceAccount, SourceApp, SourceKind};
 use tower::ServiceExt;
@@ -41,9 +42,32 @@ impl UserRepository for OneUser {
     }
 }
 
+/// Lar runs no apps yet.
+struct NoApps;
+
+#[async_trait]
+impl AppRepository for NoApps {
+    async fn list(&self) -> Result<Vec<InstalledApp>, DomainError> {
+        Ok(Vec::new())
+    }
+    async fn get(&self, _: &AppId) -> Result<Option<InstalledApp>, DomainError> {
+        Ok(None)
+    }
+    async fn save(&self, _: &InstalledApp) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn delete(&self, _: &AppId) -> Result<bool, DomainError> {
+        Ok(false)
+    }
+}
+
 async fn get(snapshot: Option<Snapshot>) -> (StatusCode, serde_json::Value) {
     let state = MigrationState {
-        preview_homeio: PreviewMigration::new(Arc::new(Source(snapshot)), Arc::new(OneUser)),
+        preview_homeio: PreviewMigration::new(
+            Arc::new(Source(snapshot)),
+            Arc::new(OneUser),
+            Arc::new(NoApps),
+        ),
     };
     let res = axum::Router::new()
         .nest("/api/v1/migration", migration::routes(state))
@@ -68,7 +92,7 @@ async fn preview_lists_items_without_secrets() {
             two_factor: false,
         }],
         apps: vec![SourceApp {
-            id: "jellyfin".into(),
+            id: AppId::parse("jellyfin").unwrap(),
             name: "Jellyfin".into(),
             icon: None,
             web_port: Some(8096),
@@ -86,7 +110,8 @@ async fn preview_lists_items_without_secrets() {
     assert_eq!(items[1]["action"], "skip");
     assert_eq!(items[1]["note"], "accountExists");
     assert_eq!(items[2]["name"], "Jellyfin");
-    assert_eq!(items[2]["note"], "waitingForApps");
+    assert_eq!(items[2]["action"], "import");
+    assert!(items[2]["note"].is_null());
     assert!(!json.to_string().contains("scrypt"));
 }
 

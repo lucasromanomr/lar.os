@@ -94,7 +94,7 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 | Track | Front | Status |
 |---|---|---|
 | 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
-| 7b Home io 2.0 full: shortcuts, tunnels, stores, notifications, backups | Migration | ⏳ |
+| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
 | 7d Switch Lucas's Pi from Home io to Lar, with a verified full backup first and a way back | Core + Migration | ⏳ |
 
