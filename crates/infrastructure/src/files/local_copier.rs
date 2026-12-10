@@ -6,7 +6,8 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::files::{Entry, FileCopier, RelativePath};
 
-use super::jail::{Jail, copy_tree, ensure_free, entry_at, io_error, remove_any};
+use super::jail::{Jail, ensure_free, entry_at, io_error, remove_any};
+use super::moving::copy_tree;
 
 /// Copies files, folders and links (as links, never followed) below the files root.
 #[derive(Debug, Clone)]
