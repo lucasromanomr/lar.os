@@ -39,5 +39,18 @@ On a computer, Lar should feel like a polished desktop: a wallpaper, a column of
 - The automatic theme follows `prefers-color-scheme`.
 - The window manager is a set of pure functions (`web/src/shell/wm`) with unit tests; React only holds the state.
 
+## Mission Control
+- Ctrl+↑, F3 or the Mission Control button in the Dock shows every window that is not minimised at once, shrunk into a grid over a dimmed wallpaper, with the app name under each one.
+- The grid keeps the opening order, so tiles do not jump around. It tries every column count and keeps the one where the windows stay biggest. Windows are never enlarged, keep their aspect ratio, and short rows are centred.
+- Windows glide between their place and their tile (no motion with `prefers-reduced-motion`). While shrunk, an app cannot be used: a click anywhere on it brings it to the front and leaves Mission Control.
+- Escape, the same shortcut again or a click on the background leaves without changing anything. Ctrl+Alt+↑ still maximises the front window.
+- The layout is a pure function (`web/src/shell/wm/overview.ts`) with unit tests.
+
+## Search (⌘K)
+- ⌘K on a Mac, Ctrl+K elsewhere, opens a search box in the upper middle of the screen; the same keys or Escape close it.
+- It finds apps, Settings pages (opening Settings right at that page) and quick actions: light, dark or automatic appearance, and sign out. New apps and Settings pages appear on their own, since the list is built from the app registry and `apps/settings/pages.ts`.
+- Matching ignores case and accents. A title that starts with the query ranks first, then a word of the title, then the title containing it, then hidden keywords (for example "theme" or "tema"). A query of several words matches when each word starts a word of the title or keywords. At most 8 results show.
+- Arrow keys move the highlight (wrapping around), Enter runs it, a click runs a row. The box is a combobox with a listbox, so screen readers follow the highlight.
+
 ## Later
-Mission Control (all windows side by side), a ⌘K search, link shortcuts on the desktop and a first-run wizard are planned in `docs/plan.md`.
+Link shortcuts on the desktop and a first-run wizard are planned in `docs/plan.md`.

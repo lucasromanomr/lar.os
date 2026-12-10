@@ -1,0 +1,139 @@
+//! Composition of the apps feature: its use cases, and the two background
+//! loops it needs (the daily update check and Docker's container events).
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::Context;
+use lar_api::apps::{AppJobsState, AppsState};
+use lar_application::apps::{
+    AppsRuntime, CheckUpdates, ControlApp, GetAppLogs, GetAppStats, InstallCustomApp, InstallStoreApp,
+    JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp, WatchAppEvents,
+};
+use lar_domain::apps::InstallDefaults;
+use lar_domain::store::CatalogCache;
+use lar_infrastructure::SqlitePool;
+use lar_infrastructure::apps::{
+    BollardEngine, BroadcastAppEvents, DockerComposeCli, LocalAppFiles, ProcHostPorts, SqliteAppRepository,
+    TokioTaskRunner, docker_arch, host_timezone,
+};
+use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
+
+use crate::config::Config;
+
+/// The apps feature, ready for the router, and its background loops.
+pub struct Apps {
+    pub state: AppsState,
+    pub jobs: AppJobsState,
+    pub background: Vec<JoinHandle<()>>,
+}
+
+/// Builds the apps feature. Jobs and loops stop when `shutdown` fires.
+pub fn build(
+    config: &Config,
+    db: SqlitePool,
+    catalog: Arc<dyn CatalogCache>,
+    shutdown: &CancellationToken,
+) -> anyhow::Result<Apps> {
+    let repo = Arc::new(SqliteAppRepository::new(db));
+    let engine = Arc::new(BollardEngine::connect());
+    let events = Arc::new(BroadcastAppEvents::default());
+    let files_root = std::fs::canonicalize(&config.files_root)
+        .with_context(|| format!("resolve {}", config.files_root.display()))?;
+    let rt = AppsRuntime {
+        repo: repo.clone(),
+        engine: engine.clone(),
+        images: engine.clone(),
+        compose: Arc::new(DockerComposeCli::default()),
+        files: Arc::new(LocalAppFiles::new(&config.data_dir.join("apps"), &files_root)?),
+        host_ports: Arc::new(ProcHostPorts::default()),
+        tasks: Arc::new(TokioTaskRunner::new(shutdown.child_token())),
+        catalog,
+        board: JobBoard::new(events.clone()),
+        defaults: Arc::new(InstallDefaults {
+            arch: docker_arch().to_owned(),
+            puid: config.apps_puid,
+            pgid: config.apps_pgid,
+            tz: host_timezone(),
+            files_root: files_root.to_string_lossy().into_owned(),
+        }),
+    };
+    let updates = Arc::new(CheckUpdates::new(rt.clone()));
+    let watch = WatchAppEvents::new(events, engine.clone());
+    let background = vec![
+        tokio::spawn(check_updates_daily(updates.clone(), shutdown.child_token())),
+        tokio::spawn(forward_docker_events(watch.clone(), shutdown.child_token())),
+    ];
+    Ok(Apps {
+        state: AppsState {
+            list: ListApps::new(repo.clone(), engine.clone()),
+            control: ControlApp::new(repo.clone(), engine.clone()),
+            logs: GetAppLogs::new(repo.clone(), engine.clone()),
+            stats: GetAppStats::new(repo, engine),
+        },
+        jobs: AppJobsState {
+            plan: PlanInstall::new(rt.clone()),
+            install: InstallStoreApp::new(rt.clone()),
+            custom: InstallCustomApp::new(rt.clone()),
+            update: UpdateApp::new(rt.clone()),
+            rollback: RollbackApp::new(rt.clone()),
+            remove: RemoveApp::new(rt.clone()),
+            jobs: ListJobs::new(rt.board.clone()),
+            updates,
+            events: watch,
+        },
+        background,
+    })
+}
+
+/// Looks for app updates a few minutes after start (the catalog is fresh by
+/// then) and once a day after that.
+async fn check_updates_daily(updates: Arc<CheckUpdates>, shutdown: CancellationToken) {
+    const FIRST: Duration = Duration::from_secs(5 * 60);
+    const PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
+    let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + FIRST, PERIOD);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            () = shutdown.cancelled() => return,
+            _ = ticks.tick() => {}
+        }
+        tokio::select! {
+            () = shutdown.cancelled() => return,
+            result = updates.execute() => match result {
+                Ok(found) => tracing::info!(apps = found.len(), "app update check done"),
+                Err(e) => tracing::warn!(error = %e, "app update check failed"),
+            },
+        }
+    }
+}
+
+/// Feeds Docker's container events into the app event stream, reconnecting
+/// with a growing pause (5 s up to 5 min) while Docker is away.
+async fn forward_docker_events(watch: WatchAppEvents, shutdown: CancellationToken) {
+    const FIRST_PAUSE: Duration = Duration::from_secs(5);
+    const MAX_PAUSE: Duration = Duration::from_secs(5 * 60);
+    let mut pause = FIRST_PAUSE;
+    loop {
+        let wait = tokio::select! {
+            () = shutdown.cancelled() => return,
+            result = watch.forward_docker_events() => match result {
+                Ok(()) => {
+                    pause = FIRST_PAUSE;
+                    FIRST_PAUSE
+                }
+                Err(e) => {
+                    tracing::debug!(error = %e, "docker events unavailable");
+                    let wait = pause;
+                    pause = (pause * 2).min(MAX_PAUSE);
+                    wait
+                }
+            },
+        };
+        tokio::select! {
+            () = shutdown.cancelled() => return,
+            () = tokio::time::sleep(wait) => {}
+        }
+    }
+}

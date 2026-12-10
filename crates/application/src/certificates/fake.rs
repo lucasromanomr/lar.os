@@ -7,11 +7,12 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
 use lar_domain::certificates::{
-    Certificate, CertificateAuthority, CertificateId, CertificateStore, KeyMaterial, LocalCa,
-    NetworkIdentity, ServerCertRequest, ServingCertificates,
+    AcmeChallenge, AcmeClient, AcmeSettings, AcmeSettingsStore, ApiToken, Certificate, CertificateAuthority,
+    CertificateId, CertificateStore, ChallengeMethod, ChallengeResponder, DnsProvider, DnsRecordRef, Issued,
+    KeyMaterial, LocalCa, NetworkIdentity, ServerCertRequest, ServingCertificates,
 };
 
-use super::LocalIssuer;
+use super::{Http01Tokens, IssueAcmeCertificate, LocalIssuer};
 
 type Log = Arc<Mutex<Vec<String>>>;
 
@@ -22,12 +23,17 @@ pub struct Fakes {
     pub store: Arc<FakeStore>,
     pub serving: Arc<FakeServing>,
     pub network: Arc<FakeNetwork>,
+    pub acme_store: Arc<FakeAcmeStore>,
+    pub dns: Arc<FakeDns>,
+    pub tokens: Http01Tokens,
+    acme: Arc<FakeAcme>,
     clock: Arc<FakeClock>,
 }
 
 impl Default for Fakes {
     fn default() -> Self {
         let log = Log::default();
+        let tokens = Http01Tokens::default();
         Self {
             store: Arc::new(FakeStore {
                 log: log.clone(),
@@ -38,6 +44,14 @@ impl Default for Fakes {
             clock: Arc::new(FakeClock(Mutex::new(
                 SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000),
             ))),
+            acme_store: Arc::default(),
+            dns: Arc::new(FakeDns(log.clone())),
+            acme: Arc::new(FakeAcme {
+                log: log.clone(),
+                tokens: tokens.clone(),
+                fail: Mutex::new(false),
+            }),
+            tokens,
             log,
         }
     }
@@ -52,6 +66,29 @@ impl Fakes {
             self.network.clone(),
             self.clock.clone(),
         )
+    }
+
+    pub fn issue_acme(&self) -> IssueAcmeCertificate {
+        IssueAcmeCertificate::new(
+            self.acme.clone(),
+            self.acme_store.clone(),
+            self.store.clone(),
+            self.serving.clone(),
+            self.dns.clone(),
+            self.tokens.clone(),
+        )
+    }
+
+    pub fn clock(&self) -> Arc<FakeClock> {
+        self.clock.clone()
+    }
+
+    pub fn now(&self) -> SystemTime {
+        self.clock.now()
+    }
+
+    pub fn fail_acme(&self) {
+        *self.acme.fail.lock().unwrap() = true;
     }
 
     pub fn calls(&self) -> Vec<String> {
@@ -148,6 +185,115 @@ impl CertificateStore for FakeStore {
     async fn delete(&self, id: &CertificateId) -> Result<(), DomainError> {
         self.certs.lock().unwrap().remove(id.as_str());
         Ok(())
+    }
+    async fn record(&self, cert: &Certificate) -> Result<(), DomainError> {
+        let mut certs = self.certs.lock().unwrap();
+        let material = certs.get(cert.id.as_str()).map_or_else(
+            || KeyMaterial {
+                chain_pem: String::new(),
+                key_pem: String::new(),
+            },
+            |(_, m)| m.clone(),
+        );
+        certs.insert(cert.id.to_string(), (cert.clone(), material));
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct FakeAcmeStore {
+    settings: Mutex<Option<AcmeSettings>>,
+    token: Mutex<Option<ApiToken>>,
+}
+
+#[async_trait]
+impl AcmeSettingsStore for FakeAcmeStore {
+    async fn load(&self) -> Result<Option<AcmeSettings>, DomainError> {
+        Ok(self.settings.lock().unwrap().clone())
+    }
+    async fn save(&self, s: &AcmeSettings) -> Result<(), DomainError> {
+        *self.settings.lock().unwrap() = Some(s.clone());
+        Ok(())
+    }
+    async fn load_cloudflare_token(&self) -> Result<Option<ApiToken>, DomainError> {
+        Ok(self.token.lock().unwrap().clone())
+    }
+    async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
+        *self.token.lock().unwrap() = Some(t.clone());
+        Ok(())
+    }
+}
+
+pub struct FakeDns(Log);
+
+#[async_trait]
+impl DnsProvider for FakeDns {
+    async fn verify(&self, token: &ApiToken) -> Result<(), DomainError> {
+        if token.expose().starts_with("rejected") {
+            return Err(DomainError::Invalid("Cloudflare refused the token".into()));
+        }
+        Ok(())
+    }
+    async fn create_txt(&self, _: &ApiToken, name: &str, _: &str) -> Result<DnsRecordRef, DomainError> {
+        self.0.lock().unwrap().push(format!("dns create {name}"));
+        Ok(DnsRecordRef {
+            zone_id: "z".into(),
+            record_id: "r".into(),
+        })
+    }
+    async fn delete(&self, _: &ApiToken, _: &DnsRecordRef) -> Result<(), DomainError> {
+        self.0.lock().unwrap().push("dns delete".into());
+        Ok(())
+    }
+    async fn wait_for_txt(&self, name: &str, _: &str) -> Result<(), DomainError> {
+        self.0.lock().unwrap().push(format!("dns wait {name}"));
+        Ok(())
+    }
+}
+
+/// Publishes one proof of the configured kind, then succeeds (90 days) or fails.
+pub struct FakeAcme {
+    log: Log,
+    tokens: Http01Tokens,
+    fail: Mutex<bool>,
+}
+
+#[async_trait]
+impl AcmeClient for FakeAcme {
+    async fn issue(
+        &self,
+        settings: &AcmeSettings,
+        responder: &dyn ChallengeResponder,
+    ) -> Result<Issued, DomainError> {
+        self.log.lock().unwrap().push("acme issue".into());
+        let challenge = match settings.method {
+            ChallengeMethod::Http01 => AcmeChallenge::Http01 {
+                token: "tok-1".into(),
+                key_authorization: "tok-1.auth".into(),
+            },
+            ChallengeMethod::Dns01 => AcmeChallenge::Dns01 {
+                name: format!("_acme-challenge.{}", settings.domain),
+                value: "v".into(),
+            },
+        };
+        responder.publish(&challenge).await?;
+        responder.wait_until_visible().await?;
+        if let Some(answer) = self.tokens.answer("tok-1") {
+            self.log
+                .lock()
+                .unwrap()
+                .push(format!("acme saw token tok-1 = {answer}"));
+        }
+        if *self.fail.lock().unwrap() {
+            return Err(DomainError::external("acme", "rate limited by test"));
+        }
+        Ok(Issued {
+            material: KeyMaterial {
+                chain_pem: "chain".into(),
+                key_pem: "key".into(),
+            },
+            not_after: SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000 + 90 * 86_400),
+        })
     }
 }
 

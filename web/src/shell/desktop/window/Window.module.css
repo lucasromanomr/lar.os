@@ -14,6 +14,11 @@
   transition: box-shadow var(--duration-base);
 }
 
+/* The window frame takes focus programmatically when it comes forward; no ring for that. */
+.window:focus-visible {
+  outline: none;
+}
+
 .focused {
   box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-window);
 }
@@ -22,6 +27,33 @@
 .snapped {
   transition: transform var(--duration-slow) var(--ease-spring), width var(--duration-slow) var(--ease-spring),
     height var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
+}
+
+/* Entering and leaving Mission Control: every window glides between its place and its tile. */
+.gliding {
+  transform-origin: 0 0;
+  transition: transform var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
+}
+
+/* Covers the shrunk window so a click anywhere on it picks it. */
+.pick {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.pick:hover,
+.pick:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 calc(4px / var(--tile-scale, 1)) var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gliding {
+    transition: none;
+  }
 }
 
 @keyframes open {

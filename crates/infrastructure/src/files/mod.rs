@@ -1,4 +1,4 @@
-mod jail;
+pub(crate) mod jail;
 mod local_file_store;
 mod local_trash;
 

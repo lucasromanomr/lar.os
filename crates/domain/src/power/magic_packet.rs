@@ -8,7 +8,7 @@ pub const MAGIC_PACKET_LEN: usize = 6 + 16 * 6;
 pub fn magic_packet(mac: &MacAddress) -> [u8; MAGIC_PACKET_LEN] {
     let mut packet = [0xFF; MAGIC_PACKET_LEN];
     let octets = mac.octets();
-    for copy in packet[6..].chunks_exact_mut(6) {
+    for copy in packet[6..].as_chunks_mut::<6>().0 {
         copy.copy_from_slice(&octets);
     }
     packet
