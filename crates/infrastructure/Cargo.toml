@@ -41,6 +41,7 @@ tar.workspace = true
 tracing.workspace = true
 zip.workspace = true
 futures-util = { workspace = true, features = ["std"] }
+infer.workspace = true
 zbus.workspace = true
 zune-jpeg.workspace = true
 
