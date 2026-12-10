@@ -74,7 +74,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 |---|---|---|
 | L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
 | L9 | Export and import settings with a password | Core |
-| L10 | Beta update channel | Disk, network and settings (with stage 8) |
+| L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
 | L12 | Monitor history (1 hour and 1 day) | Core |
 | L13 | Link shortcuts on the desktop ✅ | Interface |
@@ -102,8 +102,8 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 
 ## Stage 8: Delivery 🔄
 - Installer and systemd service ✅: `scripts/build-release.sh` (arm64 and x86_64 tarballs), `deploy/install.sh` (normal setup, trial next to Home io with a verified backup, `--upgrade` with rollback), one-line `deploy/get.sh`, `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/install.md` and `docs/features/install.md`.
+- Update by prebuilt binary with atomic swap and automatic rollback ✅: in-app check, download, SHA-256 check and detached `install.sh --upgrade` (`docs/features/updates.md`); the swap and rollback live in `install.sh`.
 - Public release ✅ in the repository, settings pending: PolyForm Strict license + CLA, CONTRIBUTING, SECURITY, issue forms, CI and release workflows (skipped while private), `scripts/release.sh`, `docs/releasing.md`; last steps in `docs/going-public.md`.
-- Update by prebuilt binary with atomic swap and automatic rollback ⏳.
 - License check of dependencies (`cargo deny`).
 - Full `rust-review` before the first version.
 - Extract reusable crates per ADR 0005 when their criteria hold.

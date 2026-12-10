@@ -19,6 +19,7 @@ mod power_schedule;
 mod remote_mounts_boot;
 mod shares_wiring;
 mod store_wiring;
+mod updates_wiring;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -127,7 +128,7 @@ use lar_infrastructure::imports::{
 };
 use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::media::FfmpegTranscoder;
-use lar_infrastructure::migration::HomeioSource;
+use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
 };
@@ -362,8 +363,14 @@ async fn main() -> anyhow::Result<()> {
             }
         },
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
-        get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
+        get_wallpaper: GetWallpaper::new(settings_store.clone(), wallpapers),
     };
+    let (updates, updates_loop) = updates_wiring::build(
+        config.update_repo.as_ref(),
+        &config.data_dir,
+        settings_store,
+        shutdown.child_token(),
+    )?;
     let power_offset = Arc::new(DateOffset::system());
     let power_clock = Arc::new(SystemClock);
     let power_schedules = Arc::new(SqlitePowerScheduleStore::new(db.clone()));
@@ -452,6 +459,7 @@ async fn main() -> anyhow::Result<()> {
                 shares: Arc::new(SqliteShareStore::new(db.clone())),
                 files_root: files_root.to_string_lossy().into_owned(),
             },
+            Arc::new(DockerLegacyStacks::connect()),
         ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
@@ -681,6 +689,7 @@ async fn main() -> anyhow::Result<()> {
             ),
             delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners, exposure_lock),
         },
+        updates,
         trial: config.trial,
     };
     let gateway = state.gateway.clone();
@@ -792,7 +801,8 @@ async fn main() -> anyhow::Result<()> {
             schedule,
             catalog_refresh,
             import_worker,
-            docker_space_weekly
+            docker_space_weekly,
+            updates_loop
         );
         for task in apps.background {
             let _ = task.await;

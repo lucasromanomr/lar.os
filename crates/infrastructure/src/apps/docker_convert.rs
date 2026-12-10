@@ -10,7 +10,7 @@ use lar_domain::DomainError;
 use lar_domain::apps::{AppContainer, ContainerState, ContainerStats, LogLine, LogSource, PublishedPort};
 
 pub(crate) const PROJECT_LABEL: &str = "com.docker.compose.project";
-pub(super) const SERVICE_LABEL: &str = "com.docker.compose.service";
+pub(crate) const SERVICE_LABEL: &str = "com.docker.compose.service";
 /// Set on containers that are part of LarOS itself (the Cloudflare connector):
 /// never an app, so never listed as one.
 pub(crate) const COMPONENT_LABEL: &str = "lar.component";

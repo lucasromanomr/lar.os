@@ -12,4 +12,4 @@ export type SettingsPatchDto = { name?: string, language?: LanguageDto, theme?: 
 /**
  * `{ "kind": "custom" }` only after an upload.
  */
-wallpaper?: WallpaperDto, timezone?: string, updateChannel?: UpdateChannelDto, reduceTransparency?: boolean, dockMagnification?: boolean, };
+wallpaper?: WallpaperDto, timezone?: string, updateChannel?: UpdateChannelDto, autoInstallUpdates?: boolean, reduceTransparency?: boolean, dockMagnification?: boolean, };

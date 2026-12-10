@@ -4,16 +4,16 @@
 /** With a mouse or trackpad, from this width on. */
 export const FINE_MIN_WIDTH = 900;
 /**
- * On touch, from this width and height on. Low enough that an iPad in landscape still counts
- * with Safari's bars taking height (an iPad mini in Safari is about 1133 x 690), high enough
- * that no phone held sideways does (the largest are about 950 x 440).
+ * Any pointer, once the page's shorter side reaches this: tablets in both orientations, opened
+ * foldables, a large touch screen. No phone reaches it, in either orientation: the largest is
+ * about 440 px on its short side, and a foldable's cover screen or a single Surface Duo screen
+ * stays under it too (about 540). An iPad mini in Safari still has about 690 px of height.
  */
-export const TOUCH_MIN_WIDTH = 1024;
-export const TOUCH_MIN_HEIGHT = 600;
+export const MIN_SHORT_SIDE = 600;
 
-export const DESKTOP_QUERY = `(min-width: ${FINE_MIN_WIDTH}px) and (pointer: fine), (min-width: ${TOUCH_MIN_WIDTH}px) and (min-height: ${TOUCH_MIN_HEIGHT}px)`;
+export const DESKTOP_QUERY = `(min-width: ${FINE_MIN_WIDTH}px) and (pointer: fine), (min-width: ${MIN_SHORT_SIDE}px) and (min-height: ${MIN_SHORT_SIDE}px)`;
 
 /** What DESKTOP_QUERY says for a page of `width` x `height` CSS px. */
 export function wantsDesktop(width: number, height: number, finePointer: boolean): boolean {
-  return (finePointer && width >= FINE_MIN_WIDTH) || (width >= TOUCH_MIN_WIDTH && height >= TOUCH_MIN_HEIGHT);
+  return (finePointer && width >= FINE_MIN_WIDTH) || Math.min(width, height) >= MIN_SHORT_SIDE;
 }

@@ -26,6 +26,7 @@ pub mod store;
 pub mod system;
 pub mod tailscale;
 pub mod terminal;
+pub mod updates;
 pub mod volumes;
 
 pub use sqlx::SqlitePool;

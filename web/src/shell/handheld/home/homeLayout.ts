@@ -25,7 +25,11 @@ export type HomeWidget = { id: string; kind: WidgetKind; size: WidgetSize; info:
  * hand; `hidden` are apps removed from the home screen (still in Add); `dock` the Dock's apps in
  * order, or null for the catalogue's pinned apps.
  */
-export type HomeLayout = { widgets: HomeWidget[]; apps: string[]; hidden: string[]; dock: string[] | null };
+export type HomeLayout = { widgets: HomeWidget[]; apps: string[]; hidden: string[]; dock: string[] | null; pins: Pins };
+
+/** A cell picked by hand for an item (`app:<id>`, `widget:<id>`...): page and top-left cell. */
+export type Pin = { page: number; col: number; row: number };
+export type Pins = Record<string, Pin>;
 
 /** Marks, in the app order, that the next app starts a new page. */
 export const PAGE_BREAK = "|";
@@ -45,6 +49,7 @@ export const DEFAULT_LAYOUT: HomeLayout = {
   apps: [],
   hidden: [],
   dock: null,
+  pins: {},
 };
 
 const isKind = (value: unknown): value is WidgetKind => WIDGET_KINDS.includes(value as WidgetKind);
@@ -62,7 +67,7 @@ function parseWidget(raw: unknown): HomeWidget | null {
 /** A stored layout, cleaned: unknown entries and repeated ids are dropped; anything unreadable gives the default. */
 export function parseLayout(raw: unknown): HomeLayout {
   if (typeof raw !== "object" || raw === null) return DEFAULT_LAYOUT;
-  const { widgets, apps, hidden, dock } = raw as Record<string, unknown>;
+  const { widgets, apps, hidden, dock, pins } = raw as Record<string, unknown>;
   if (!Array.isArray(widgets) || !Array.isArray(apps)) return DEFAULT_LAYOUT;
   const kept: HomeWidget[] = [];
   for (const widget of widgets.map(parseWidget)) {
@@ -77,7 +82,22 @@ export function parseLayout(raw: unknown): HomeLayout {
     apps: order,
     hidden: Array.isArray(hidden) ? [...new Set(strings(hidden))] : [],
     dock: Array.isArray(dock) ? [...new Set(strings(dock).filter((id) => id !== PAGE_BREAK))] : null,
+    pins: parsePins(pins),
   };
+}
+
+const cellIndex = (value: unknown, max: number) => Number.isInteger(value) && (value as number) >= 0 && (value as number) < max;
+
+/** Hand-picked cells that look sane; anything else is dropped and placed automatically. */
+function parsePins(raw: unknown): Pins {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const pins: Pins = {};
+  for (const [id, pin] of Object.entries(raw).slice(0, 400)) {
+    if (id.length > 120 || typeof pin !== "object" || pin === null) continue;
+    const { page, col, row } = pin as Record<string, unknown>;
+    if (cellIndex(page, 100) && cellIndex(col, 50) && cellIndex(row, 50)) pins[id] = { page, col, row } as Pin;
+  }
+  return pins;
 }
 
 /** `items` in the saved order; ids the layout does not know yet keep their catalogue order at the end. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AppEntry, addToDock, dockIds, hideApp, homeEntries, moveApp, moveToNewPage, removeFromDock, showApp } from "./homeApps";
+import { type AppEntry, addToDock, dockIds, hideApp, homeEntries, removeFromDock, showApp } from "./homeApps";
 import { DEFAULT_LAYOUT, PAGE_BREAK, parseLayout } from "./homeLayout";
 
 const known = ["a", "b", "c", "d", "e"];
@@ -13,17 +13,6 @@ describe("homeEntries", () => {
   it("keeps breaks between apps only", () => {
     expect(ids(homeEntries(layout(["|", "a", "|", "|", "b", "|"]), ["a", "b"], []))).toBe("a|b");
     expect(ids(homeEntries(layout(["a", "|", "x"]), ["a"], []))).toBe("a");
-  });
-});
-
-describe("moving apps", () => {
-  const entries = homeEntries(layout(["a", "b", "|", "c", "d"]), ["a", "b", "c", "d"], []);
-  it("moves forward past a break and back", () => {
-    expect(moveApp(entries, 0, 2).join("")).toBe("b|cad");
-    expect(moveApp(entries, 3, 0).join("")).toBe("dab|c");
-  });
-  it("starts a new page for an app", () => {
-    expect(moveToNewPage(entries, 1).join("")).toBe("a|cd|b");
   });
 });
 
