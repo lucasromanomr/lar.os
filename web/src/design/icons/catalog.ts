@@ -37,6 +37,7 @@ export const CloudOff = glyph(H.CloudOffIcon);
 export const CloudUpload = glyph(H.CloudUploadIcon, "up");
 export const Code = glyph(H.SourceCodeSquareIcon);
 export const Coins = glyph(H.Coins01Icon);
+export const Columns = glyph(H.Layout3ColumnIcon);
 export const Container = glyph(H.ContainerIcon);
 export const Copy = glyph(H.Copy01Icon, "pop");
 export const CopyPlus = glyph(H.Copy02Icon, "pop");

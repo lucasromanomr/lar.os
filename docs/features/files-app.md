@@ -114,6 +114,12 @@ Built on the design system's motion tokens, so Settings > Appearance > Animation
 - The drop zone springs in and its arrow bobs while files hover; upload and import panels rise into the corner; upload rows settle in.
 - Shared badges pop in; the playlist rows press like buttons.
 
+## Column view
+- A third view, **Columns**, next to Icons and List (toolbar, the "more" menu and Settings > Files). It shows the folders above the open one (up to six), each with the way down highlighted, then the open folder, then a preview of the selected file (large icon or thumbnail, kind, size, date).
+- One click on a folder opens it in the next column; Cmd/Ctrl/Shift-click selects it instead. Clicking an item in a parent column opens that folder (or the folder itself for a file). The strip scrolls to the newest column.
+- Phone-sized windows (under 640 px), Recents and tag views show the list instead; the choice is kept for wider windows.
+- Parent columns keep their last answer per folder so they draw at once while the fresh list loads.
+
 ## Tags
 - **Tags…** in the item menu opens a row of seven colours; clicking one switches it on or off for every selected item at once (a dash shows a colour only some of them have). Changes save immediately and roll back with a notice if the server refuses.
 - Tagged items show small overlapping colour dots after their name, in the grid and in the list.
