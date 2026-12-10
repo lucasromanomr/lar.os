@@ -62,7 +62,7 @@ Acesso remoto e HTTPS começou antes, em 10/12/2026, a pedido do Lucas (thread p
 
 | Trilha | Branch | Entrega | Arquivos próprios |
 |---|---|---|---|
-| 5a.1 Gateway | `feature/gateway` | Proxy reverso por nome no próprio binário, portão de login, cabeçalhos de segurança, IP real do cliente | módulo `gateway`, migração `gateway_*` |
+| 5a.1 Gateway ✅ | `feature/gateway` | Proxy reverso por nome no próprio binário, portão de login, cabeçalhos de segurança, IP real do cliente | módulo `gateway`, migração `gateway_*` |
 | 5a.2 Certificados | `feature/certificates` | Ouvinte HTTPS (`rustls`), autoridade local com perfil para iOS, Let's Encrypt (`instant-acme`) por HTTP-01 e DNS-01 na Cloudflare, renovação | módulo `certificates`, migração `certificates_*` |
 | 5b.1 Tailscale | `feature/tailscale` | Instalar, login por link ou chave, opções do `up`, certificado `ts.net`, exposições `serve`/`funnel` | módulo `tailscale`, migração `tailscale_*` |
 | 5b.2 Túnel Cloudflare | `feature/cloudflare-tunnel` | Conector em contêiner, publicação de nomes pela API (ingress + DNS) | módulo `cloudflare`, migração `cloudflare_*` |

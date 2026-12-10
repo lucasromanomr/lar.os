@@ -4,5 +4,6 @@
 
 pub mod auth;
 pub mod files;
+pub mod gateway;
 pub mod system;
 pub mod terminal;
