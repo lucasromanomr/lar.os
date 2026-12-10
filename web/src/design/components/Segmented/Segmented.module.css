@@ -1,9 +1,18 @@
 .track {
   display: inline-flex;
   gap: 2px;
+  max-width: 100%;
   padding: 3px;
   border-radius: var(--radius-full);
   background: var(--fill);
+  /* Too many options for a narrow panel: scroll sideways instead of spilling out. */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
 }
 
 .segment {

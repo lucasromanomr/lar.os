@@ -1,12 +1,19 @@
+mod compress;
+mod copy;
 mod create_dir;
 mod delete_from_trash;
 pub(crate) mod download;
 mod entry;
+mod extract;
+mod get_sidebar;
+mod info;
 mod list;
 mod list_trash;
 mod move_entry;
 mod rename;
 mod restore_from_trash;
+mod set_sidebar;
+mod thumbnail;
 mod trash;
 mod upload;
 
@@ -14,17 +21,24 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
+    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
+    TrashEntry, UploadFile,
 };
 
+pub use compress::CompressRequest;
+pub use copy::CopyRequest;
 pub use create_dir::CreateDirRequest;
 pub(crate) use entry::rfc3339;
 pub use entry::{EntryDto, EntryKindDto};
+pub use extract::ExtractRequest;
+pub use get_sidebar::SidebarDto;
+pub use info::EntryInfoDto;
 pub use list::ListingDto;
 pub use list_trash::TrashItemDto;
 pub use move_entry::MoveRequest;
 pub use rename::RenameRequest;
+pub use set_sidebar::SetSidebarRequest;
 pub use trash::{TrashRequest, TrashedDto};
 
 /// Use cases of the files feature.
@@ -32,10 +46,17 @@ pub use trash::{TrashRequest, TrashedDto};
 pub struct FilesState {
     pub list: ListDirectory,
     pub download: DownloadFile,
+    pub thumbnail: GetThumbnail,
     pub upload: UploadFile,
     pub create_dir: CreateDirectory,
     pub rename: RenameEntry,
     pub move_entry: MoveEntry,
+    pub copy: CopyEntry,
+    pub compress: CompressEntries,
+    pub extract: ExtractArchive,
+    pub info: GetEntryInfo,
+    pub get_sidebar: GetSidebar,
+    pub set_sidebar: SetSidebar,
     pub trash: TrashEntry,
     pub list_trash: ListTrash,
     pub restore: RestoreFromTrash,
@@ -47,11 +68,17 @@ pub fn routes(state: FilesState) -> Router {
     Router::new()
         .route("/list", get(list::handle))
         .route("/download", get(download::handle))
+        .route("/thumbnail", get(thumbnail::handle))
         // Uploads stream to disk, so the default 2 MB body limit does not apply here.
         .route("/upload", post(upload::handle).layer(DefaultBodyLimit::disable()))
         .route("/mkdir", post(create_dir::handle))
         .route("/rename", post(rename::handle))
         .route("/move", post(move_entry::handle))
+        .route("/copy", post(copy::handle))
+        .route("/compress", post(compress::handle))
+        .route("/extract", post(extract::handle))
+        .route("/info", get(info::handle))
+        .route("/sidebar", get(get_sidebar::handle).put(set_sidebar::handle))
         .route("/trash", post(trash::handle).get(list_trash::handle))
         .route("/trash/{id}/restore", post(restore_from_trash::handle))
         .route("/trash/{id}", delete(delete_from_trash::handle))

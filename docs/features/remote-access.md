@@ -37,3 +37,15 @@ Home io's paid `name.homeio.me` service is out of scope.
 - An exposure panel with everything open to the outside and from where.
 - LarOS's sign-in gate in front of any published app, with per-address attempt limits.
 - Nobody edits Cloudflare ingress or `tailscale serve` by hand.
+
+## Screen
+Settings › Remote access (`web/src/apps/settings/remote/`) gathers every mode on one page, one group each, and each group loads its own data so one failing feature (Docker down, no Tailscale) never hides the rest:
+
+- **Home network**: turn the local certificate on or off, see its names and days left, and download the authority (`.crt`, or the Apple profile for iPhone, iPad and Mac).
+- **Own domain**: domain, e-mail, ownership check (DNS through Cloudflare or HTTP on port 80) and test mode; the Cloudflare API token (shared with the tunnel); the Let's Encrypt certificate with issue/renew, polled while it is being issued.
+- **Tailscale**: state with the next step (install, start, connect, disconnect), the sign-in link while one is waiting, connect with an optional auth key (with three short steps and a button that opens Tailscale's keys page, `login.tailscale.com/admin/settings/keys`, in a new tab, plus Paste where the browser allows reading the clipboard; a key must start with `tskey-`), device name, SSH and home network sharing; addresses, devices online and sign out. Polled, because sign-in happens in another tab.
+- **Apps on Tailscale** (only while connected): apps served on the `ts.net` name, each on its own port; adding checks the port rules (443 reserved, Funnel only on 8443/10000) and asks for an explicit confirmation before Funnel.
+- **Cloudflare Tunnel**: paste the token (or the install command), connector state and connections, turn off.
+- **Public names** (only while a tunnel is set): add a name for LarOS or an app, remove it; disabled until a Cloudflare API token is saved.
+
+Server texts are never shown as they are, except a failed certificate's last error, which is diagnostic.

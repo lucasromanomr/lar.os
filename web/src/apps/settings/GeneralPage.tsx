@@ -35,7 +35,7 @@ export function GeneralPage() {
         <ListRow leading={<AppIcon icon={Clock} tone="pink" size={30} />} title={t("about.uptime")} trailing={summary ? formatUptime(summary.uptimeSeconds) : "…"} />
       </ListGroup>
       <ListGroup>
-        <TimeZoneRow timezone={settings?.timezone} />
+        <TimeZoneRow timezone={settings?.timezone} locked={summary?.trial} />
       </ListGroup>
       <LanguageGroup />
       <UpdateChannelGroup channel={settings?.updateChannel} />

@@ -5,6 +5,18 @@ use lar_domain::network::{NetworkControl, PrimaryLink};
 
 use super::ChangeCoordinator;
 
+/// What one re-apply did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reapplied {
+    /// The saved choice is in force again.
+    Applied,
+    /// Nothing to do: the choice is automatic.
+    NothingSaved,
+    /// A change is running or waiting for confirmation; try again once it ends,
+    /// or a reconnect seen meanwhile keeps the profile's metric.
+    Busy,
+}
+
 /// Use case: put the saved primary-link choice back after a restart or a
 /// reconnect, since it lives only in the running connections.
 #[derive(Clone)]
@@ -20,21 +32,19 @@ impl ReapplyPrimaryLink {
         Self { control, changes }
     }
 
-    /// `Ok(false)` when skipped: nothing saved, or a change is running or pending
-    /// (its confirmation or rollback decides).
-    pub async fn execute(&self) -> Result<bool, DomainError> {
+    pub async fn execute(&self) -> Result<Reapplied, DomainError> {
         let _reservation = match self.changes.begin().await {
             Ok(r) => r,
-            Err(DomainError::Conflict(_)) => return Ok(false),
+            Err(DomainError::Conflict(_)) => return Ok(Reapplied::Busy),
             Err(e) => return Err(e),
         };
         let link = self.changes.store().load().await?;
         if link == PrimaryLink::Automatic {
             // The profiles' own metrics already apply after a restart.
-            return Ok(false);
+            return Ok(Reapplied::NothingSaved);
         }
         self.control.apply_primary(&link).await?;
-        Ok(true)
+        Ok(Reapplied::Applied)
     }
 }
 
@@ -50,19 +60,19 @@ mod tests {
     async fn reapplies_saved_choice_unless_busy() {
         let f = Fakes::default();
         let uc = ReapplyPrimaryLink::new(f.net.clone(), f.changes.clone());
-        assert!(!uc.execute().await.unwrap());
+        assert_eq!(uc.execute().await.unwrap(), Reapplied::NothingSaved);
         assert!(f.net.calls().is_empty());
 
         let wlan = PrimaryLink::Interface(InterfaceName::parse("wlan0").unwrap());
         f.store.save(&wlan).await.unwrap();
-        assert!(uc.execute().await.unwrap());
+        assert_eq!(uc.execute().await.unwrap(), Reapplied::Applied);
         assert_eq!(f.net.calls(), ["primary wlan0"]);
 
         SetWifiEnabled::new(f.net.clone(), f.changes.clone())
             .execute(true)
             .await
             .unwrap();
-        assert!(!uc.execute().await.unwrap());
+        assert_eq!(uc.execute().await.unwrap(), Reapplied::Busy);
         assert_eq!(f.net.calls(), ["primary wlan0", "wifi true"]);
     }
 }

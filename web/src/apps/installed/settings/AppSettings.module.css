@@ -1,0 +1,71 @@
+.choice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--label-2);
+}
+
+.hint {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.error {
+  font-size: var(--text-footnote);
+  color: var(--danger);
+}
+
+/* Five restart choices do not fit a phone's width: scroll them sideways there. */
+.scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.memory {
+  width: 96px;
+}
+
+.path {
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  overflow-wrap: anywhere;
+}
+
+
+.linkIcon {
+  --sq-r: var(--radius-xs);
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--sq-r);
+  background: var(--fill);
+  color: var(--accent);
+}
+
+.linkIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.spinner {
+  display: block;
+  margin: var(--space-10) auto;
+}
+
+/* Restart, network and image choices: side by side when the sheet is wide enough. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+}
+
+/* Five restart choices need the whole width. */
+.choices > :first-child {
+  grid-column: 1 / -1;
+}

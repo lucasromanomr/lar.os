@@ -2,6 +2,7 @@ import { LayoutGrid, PanelsTopLeft } from "@/design/icons";
 import { APPS, findApp } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
 import { t } from "@/i18n";
+import { MiniPlayer } from "../../common/player";
 import type { WindowManager } from "../useWindowManager";
 import { DockItem } from "./DockItem";
 import styles from "./Dock.module.css";
@@ -61,6 +62,7 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
           );
         })}
       </ul>
+      <MiniPlayer />
     </nav>
   );
 }

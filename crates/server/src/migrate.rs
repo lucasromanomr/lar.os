@@ -5,18 +5,20 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::bail;
-use lar_application::migration::{AdoptApp, PreviewMigration, RunMigration};
+use anyhow::{Context as _, bail};
+use lar_application::migration::{AdoptApp, LarSide, PreviewMigration, RunMigration};
+use lar_application::shares::CreateShare;
 use lar_domain::migration::{Action, MigrationPlan};
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::SqliteAppRepository;
 use lar_infrastructure::auth::SqliteUserRepository;
 use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
+use lar_infrastructure::shares::SqliteShareStore;
 use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
 use crate::migration_installer::JobInstaller;
-use crate::{apps_wiring, backup_check, store_wiring};
+use crate::{apps_wiring, backup_check, shares_wiring, store_wiring};
 
 pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Result<()> {
     let (source, apply) = match args {
@@ -31,20 +33,30 @@ pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Re
         bail!("unknown source {source:?}; supported: homeio");
     }
     let source = Arc::new(HomeioSource::new(&config.homeio_env));
-    let users = Arc::new(SqliteUserRepository::new(db.clone()));
-    let apps = Arc::new(SqliteAppRepository::new(db.clone()));
+    let files_root = std::fs::canonicalize(&config.files_root)
+        .with_context(|| format!("resolve {}", config.files_root.display()))?;
+    let lar = LarSide {
+        users: Arc::new(SqliteUserRepository::new(db.clone())),
+        apps: Arc::new(SqliteAppRepository::new(db.clone())),
+        shares: Arc::new(SqliteShareStore::new(db.clone())),
+        files_root: files_root.to_string_lossy().into_owned(),
+    };
     let plan = if apply {
         // Apps are installed through the same jobs the web interface uses.
         let shutdown = CancellationToken::new();
         let (_, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
+        let shares = shares_wiring::coordinator(config, db.clone(), &files_root)?;
+        let create_share = CreateShare::new(shares, lar.users.clone());
         let wired = apps_wiring::build(config, db, catalog, &shutdown)?;
         let installer = JobInstaller::new(wired.jobs.custom, wired.jobs.jobs);
         let adopt = AdoptApp::new(Arc::new(DockerLegacyStacks::connect()), Arc::new(installer));
-        let plan = RunMigration::new(source, users, apps, adopt).execute().await;
+        let plan = RunMigration::new(source, lar, adopt, create_share)
+            .execute()
+            .await;
         shutdown.cancel();
         plan?
     } else {
-        PreviewMigration::new(source, users, apps).execute().await?
+        PreviewMigration::new(source, lar).execute().await?
     };
     print!("{}", render(&plan));
     if !apply && plan.items.iter().any(|i| i.action == Action::Import) {

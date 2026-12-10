@@ -167,3 +167,112 @@ async fn too_many_sessions_is_409_until_one_closes() {
     }
     panic!("slot was not freed after the socket closed");
 }
+
+/// A shell that never takes input, or whose terminal closed while the program
+/// lives on (`closed_but_running`): output ends, `wait` never does.
+struct StuckShell {
+    closed_but_running: bool,
+}
+
+#[async_trait]
+impl Shell for StuckShell {
+    async fn read(&self) -> Option<Vec<u8>> {
+        if self.closed_but_running {
+            None
+        } else {
+            std::future::pending().await
+        }
+    }
+    async fn write(&self, _bytes: Vec<u8>) -> Result<(), DomainError> {
+        std::future::pending().await
+    }
+    fn resize(&self, _size: TerminalSize) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn wait(&self) -> Option<i32> {
+        std::future::pending().await
+    }
+}
+
+struct StuckSpawner {
+    closed_but_running: bool,
+}
+
+#[async_trait]
+impl ShellSpawner for StuckSpawner {
+    async fn spawn(&self, _size: TerminalSize) -> Result<Box<dyn Shell>, DomainError> {
+        Ok(Box::new(StuckShell {
+            closed_but_running: self.closed_but_running,
+        }))
+    }
+}
+
+async fn serve_with(spawner: Arc<dyn ShellSpawner>) -> String {
+    let state = TerminalState {
+        open: OpenTerminal::new(spawner),
+    };
+    let app = axum::Router::new().nest("/api/v1/terminal", terminal::routes(state));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("ws://{addr}/api/v1/terminal/ws")
+}
+
+/// Fills every slot, closes the sockets, and checks the slots come back.
+async fn slots_are_freed_on_close(url: &str, input: bool) {
+    let mut open = Vec::new();
+    for _ in 0..MAX_SESSIONS {
+        let (mut ws, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+        if input {
+            ws.send(Message::binary(b"never read\n".to_vec())).await.unwrap();
+            ws.send(Message::binary(b"queued\n".to_vec())).await.unwrap();
+        }
+        open.push(ws);
+    }
+    for mut ws in open {
+        ws.close(None).await.unwrap();
+    }
+    for _ in 0..100 {
+        if tokio_tungstenite::connect_async(url).await.is_ok() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("slots were not freed after the sockets closed");
+}
+
+#[tokio::test]
+async fn a_shell_that_never_reads_input_still_ends_when_the_browser_leaves() {
+    let url = serve_with(Arc::new(StuckSpawner {
+        closed_but_running: false,
+    }))
+    .await;
+    slots_are_freed_on_close(&url, true).await;
+}
+
+#[tokio::test]
+async fn a_program_outliving_its_terminal_ends_when_the_browser_leaves() {
+    let url = serve_with(Arc::new(StuckSpawner {
+        closed_but_running: true,
+    }))
+    .await;
+    slots_are_freed_on_close(&url, false).await;
+}
+
+#[tokio::test]
+async fn pages_from_another_origin_cannot_open_a_terminal() {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+    let url = serve(Arc::default()).await;
+    let mut req = url.as_str().into_client_request().unwrap();
+    req.headers_mut()
+        .insert("origin", "http://127.0.0.1:1".parse().unwrap());
+    let (status, body) = http_status(tokio_tungstenite::connect_async(req).await.unwrap_err());
+    assert_eq!(status, 403);
+    assert_eq!(body["code"], "forbidden");
+
+    let mut req = url.as_str().into_client_request().unwrap();
+    let own = format!("http://{}", req.uri().authority().unwrap());
+    req.headers_mut().insert("origin", own.parse().unwrap());
+    assert!(tokio_tungstenite::connect_async(req).await.is_ok());
+}

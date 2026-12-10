@@ -242,7 +242,7 @@ mod tests {
                 .with_no_client_auth(),
         );
 
-        for name in ["lar.local", "lar", "192.168.0.2"] {
+        for name in ["lar.local", "localhost", "192.168.0.2"] {
             let (client_io, server_io) = tokio::io::duplex(16 * 1024);
             let acceptor = tokio_rustls::TlsAcceptor::from(server_config.clone());
             let server = tokio::spawn(async move { acceptor.accept(server_io).await.map(|_| ()) });
