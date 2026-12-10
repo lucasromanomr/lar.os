@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { api } from "@/api/client";
 import type { SettingsDto as Settings } from "@/api/generated/SettingsDto";
 import { settingsApi } from "@/api/settings";
 import { Button, Spinner, cx, getAppearance } from "@/design";
@@ -21,6 +22,7 @@ type Props = { onDone: () => void };
 export function Welcome({ onDone }: Props) {
   const [step, setStep] = useState<Step>(() => storedStep() ?? "language");
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [trialMode, setTrialMode] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -28,10 +30,9 @@ export function Welcome({ onDone }: Props) {
   useEffect(() => storeStep(step), [step]);
   useEffect(() => {
     // Without the current settings the fields start from sensible defaults.
-    settingsApi
-      .get()
-      .then(setSettings, () => undefined)
-      .finally(() => setLoaded(true));
+    const settingsLoad = settingsApi.get().then(setSettings, () => undefined);
+    const summaryLoad = api.summary().then((summary) => setTrialMode(summary.trial), () => undefined);
+    void Promise.all([settingsLoad, summaryLoad]).finally(() => setLoaded(true));
   }, []);
 
   const go = (next: Step) => setStep(next);
@@ -51,7 +52,7 @@ export function Welcome({ onDone }: Props) {
   return (
     <div className={styles.screen}>
       <Wallpaper />
-      <section className={cx(styles.card, "material-thick", "sq")} aria-labelledby={`${formId}-title`}>
+      <section className={cx(styles.card, "sq")} aria-labelledby={`${formId}-title`}>
         <header className={styles.header}>
           <Logo size={44} />
           <ol className={styles.dots} aria-label={t("welcome.progress", { step: index + 1, total: STEPS.length })}>
@@ -70,7 +71,7 @@ export function Welcome({ onDone }: Props) {
               {step === "language" && <LanguageStep onNext={() => go("server")} />}
               {step === "server" &&
                 (loaded ? (
-                  <ServerStep settings={settings} formId={formId} onSaved={saved} onBusy={setBusy} />
+                  <ServerStep settings={settings} trialMode={trialMode} formId={formId} onSaved={saved} onBusy={setBusy} />
                 ) : (
                   <Spinner label={t("welcome.loading")} />
                 ))}

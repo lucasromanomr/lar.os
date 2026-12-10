@@ -1016,5 +1016,7 @@
   "player.play": "Play",
   "player.position": "Position in the track",
   "player.previous": "Previous track",
-  "player.queue": "Track {index} of {count}"
+  "player.queue": "Track {index} of {count}",
+  "welcome.server.timezoneTrial": "Trial mode: Home io manages this machine's clock, so LarOS uses its time zone.",
+  "settings.general.timezoneTrial": "Set by Home io while LarOS runs in trial mode."
 }
