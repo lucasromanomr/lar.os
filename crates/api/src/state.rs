@@ -15,6 +15,8 @@ pub struct AppState {
     pub settings: crate::settings::SettingsState,
     pub shares: crate::shares::SharesState,
     pub share_links: crate::share_links::ShareLinksState,
+    pub volumes: crate::volumes::VolumesState,
+    pub imports: crate::imports::ImportsState,
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,
 }

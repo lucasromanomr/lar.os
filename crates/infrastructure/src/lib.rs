@@ -8,6 +8,7 @@ pub mod db;
 pub mod disks;
 pub mod files;
 pub mod gateway;
+pub mod imports;
 pub mod migration;
 pub mod network;
 pub mod power;
@@ -17,5 +18,6 @@ pub mod share_links;
 pub mod shares;
 pub mod system;
 pub mod terminal;
+pub mod volumes;
 
 pub use sqlx::SqlitePool;

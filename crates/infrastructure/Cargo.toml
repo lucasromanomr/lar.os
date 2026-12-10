@@ -15,6 +15,7 @@ bollard.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 if-addrs.workspace = true
+kamadak-exif.workspace = true
 portable-pty.workspace = true
 rcgen.workspace = true
 rustls.workspace = true

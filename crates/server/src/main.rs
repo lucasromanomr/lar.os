@@ -6,6 +6,7 @@ mod config;
 mod disks_monitor;
 mod energy_sampler;
 mod https;
+mod imports_worker;
 mod migrate;
 mod network_watch;
 mod power_schedule;
@@ -23,6 +24,7 @@ use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::imports::ImportsState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
@@ -32,6 +34,7 @@ use lar_api::share_links::ShareLinksState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
+use lar_api::volumes::VolumesState;
 use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
@@ -47,6 +50,9 @@ use lar_application::files::{
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::imports::{
+    CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
+};
 use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
@@ -72,6 +78,8 @@ use lar_application::shares::{
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
+use lar_application::volumes::ListVolumes;
+use lar_domain::imports::ImportJobStore as _;
 use lar_infrastructure::apps::{BollardEngine, SqliteAppRepository};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
@@ -84,6 +92,9 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::imports::{
+    ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
+};
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
@@ -102,6 +113,7 @@ use lar_infrastructure::shares::{
 };
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
+use lar_infrastructure::volumes::StatvfsSpaceProbe;
 use tokio_util::sync::CancellationToken;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
@@ -226,6 +238,36 @@ async fn main() -> anyhow::Result<()> {
         discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
     };
     let auto_mount = AutoMountRemotes::new(remote_deps);
+    let volumes_state = VolumesState {
+        list: ListVolumes::new(
+            Arc::new(LsblkProbe),
+            Arc::new(SqliteRemoteMountRepository::new(db.clone())),
+            Arc::new(ProcMountTable::default()),
+            Arc::new(StatvfsSpaceProbe::default()),
+            files_root.clone(),
+            volumes.clone(),
+        ),
+    };
+
+    // Imports: one worker, jobs queued in a bounded channel. Jobs left open by
+    // a previous run (crash, restart) are marked failed first.
+    let import_store = Arc::new(SqliteImportJobStore::new(db.clone()));
+    import_store.fail_unfinished(std::time::SystemTime::now()).await?;
+    let (import_queue, import_jobs) = ChannelImportQueue::new(imports_worker::QUEUE_CAPACITY);
+    let import_deps = ImportDeps {
+        store: import_store,
+        files: Arc::new(LocalImportFiles::open(&config.files_root)?),
+        hub: Arc::new(WatchProgressHub::default()),
+        queue: Arc::new(import_queue),
+        cancels: ImportCancels::default(),
+        clock: Arc::new(SystemClock),
+    };
+    let imports = ImportsState {
+        submit: SubmitImport::new(import_deps.clone()),
+        list: ListImports::new(import_deps.clone()),
+        cancel: CancelImport::new(import_deps.clone()),
+        watch: WatchImport::new(import_deps.clone()),
+    };
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
@@ -405,6 +447,8 @@ async fn main() -> anyhow::Result<()> {
         settings,
         shares,
         share_links,
+        volumes: volumes_state,
+        imports,
         gateway: GatewayState {
             list: ListRoutes::new(routes.clone()),
             create: CreateRoute::new(routes.clone()),
@@ -452,6 +496,12 @@ async fn main() -> anyhow::Result<()> {
         power_schedule::BOOT_GRACE,
         shutdown.child_token(),
     );
+    let import_worker = imports_worker::spawn(
+        import_jobs,
+        RunImport::new(import_deps.clone()),
+        import_deps.cancels,
+        shutdown.child_token(),
+    );
     let remote_boot = remote_mounts_boot::spawn(
         auto_mount,
         remote_mounts_boot::RETRY_AFTER,
@@ -474,7 +524,7 @@ async fn main() -> anyhow::Result<()> {
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let _ = tokio::join!(disk_monitor, sampler, schedule);
+        let _ = tokio::join!(disk_monitor, sampler, schedule, import_worker);
     })
     .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
