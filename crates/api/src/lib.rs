@@ -19,6 +19,7 @@ pub mod shares;
 mod state;
 pub mod store;
 pub mod system;
+pub mod tailscale;
 pub mod terminal;
 
 use axum::routing::get;
@@ -46,6 +47,7 @@ pub fn router(state: AppState) -> Router {
             .nest("/api/v1/terminal", terminal::routes(state.terminal))
             .nest("/api/v1/gateway", gateway::routes(state.gateway))
             .nest("/api/v1/certificates", certificates::routes(state.certificates))
+            .nest("/api/v1/tailscale", tailscale::routes(state.tailscale))
             .nest("/api/v1/migration", migration::routes(state.migration))
             .nest("/api/v1/disks", disks::routes(state.disks))
             .nest("/api/v1/network", network::routes(state.network))

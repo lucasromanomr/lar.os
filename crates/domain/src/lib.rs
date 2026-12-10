@@ -18,6 +18,7 @@ pub mod settings;
 pub mod shares;
 pub mod store;
 pub mod system;
+pub mod tailscale;
 pub mod terminal;
 
 pub use error::DomainError;

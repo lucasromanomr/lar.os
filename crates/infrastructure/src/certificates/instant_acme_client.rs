@@ -4,7 +4,7 @@
 //! its credentials are kept next to the certificates, readable by root only.
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use instant_acme::{
@@ -148,7 +148,7 @@ impl AcmeClient for InstantAcmeClient {
         }
         let key_pem = order.finalize().await.map_err(acme)?;
         let chain_pem = order.poll_certificate(&CERTIFICATE).await.map_err(acme)?;
-        let not_after = not_after(&chain_pem)?;
+        let not_after = super::leaf_not_after(&chain_pem)?;
         Ok(Issued {
             material: KeyMaterial { chain_pem, key_pem },
             not_after,
@@ -158,18 +158,6 @@ impl AcmeClient for InstantAcmeClient {
 
 fn acme(e: instant_acme::Error) -> DomainError {
     DomainError::external("acme", e)
-}
-
-/// End of validity of the first (leaf) certificate in a PEM chain.
-fn not_after(chain_pem: &str) -> Result<SystemTime, DomainError> {
-    let (_, pem) = x509_parser::pem::parse_x509_pem(chain_pem.as_bytes())
-        .map_err(|e| DomainError::external("certificate pem", e))?;
-    let cert = pem
-        .parse_x509()
-        .map_err(|e| DomainError::external("certificate", e))?;
-    let secs = u64::try_from(cert.validity().not_after.timestamp())
-        .map_err(|_| DomainError::Invalid("certificate ends before 1970".into()))?;
-    Ok(SystemTime::UNIX_EPOCH + Duration::from_secs(secs))
 }
 
 #[cfg(test)]
@@ -182,14 +170,17 @@ mod tests {
         let mut params = rcgen::CertificateParams::new(vec!["lar.example".into()]).unwrap();
         params.not_after = rcgen::date_time_ymd(2031, 1, 2);
         let pem = params.self_signed(&key).unwrap().pem();
-        let end = not_after(&pem).unwrap();
-        let secs = end.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
+        let end = super::super::leaf_not_after(&pem).unwrap();
+        let secs = end
+            .duration_since(std::time::SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
         assert_eq!(secs, 1_925_078_400);
     }
 
     #[test]
     fn garbage_is_an_error() {
-        assert!(not_after("not a certificate").is_err());
+        assert!(super::super::leaf_not_after("not a certificate").is_err());
     }
 
     #[test]
