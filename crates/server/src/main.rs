@@ -632,7 +632,7 @@ async fn main() -> anyhow::Result<()> {
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
     let app = lar_api::router(state).fallback_service(web);
-    // Outermost: requests for app host names never reach Lar's own routes.
+    // Outermost: requests for app host names never reach LarOS's own routes.
     let app = lar_api::gateway::front(app, gateway);
 
     let https = match config.https_addr {

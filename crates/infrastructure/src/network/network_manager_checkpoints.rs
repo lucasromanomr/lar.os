@@ -52,7 +52,7 @@ impl ChangeGuard for NetworkManagerCheckpoints {
             .await
             .map_err(|e| match e {
                 // NetworkManager allows one checkpoint per device: an older one (maybe
-                // left by a previous run of Lar) is still counting down.
+                // left by a previous run of LarOS) is still counting down.
                 DomainError::Invalid(_) => DomainError::Conflict(
                     "another network change is still pending; try again in a minute".into(),
                 ),

@@ -13,7 +13,7 @@ export type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
 };
 
 /** Labelled multi-line input that the person can resize vertically. */
-export function TextArea({ label, hideLabel, error, code, className, id, rows = 6, ...rest }: TextAreaProps) {
+export function TextArea({ label, hideLabel, error, code, className, id, rows = 6, "aria-describedby": describedBy, ...rest }: TextAreaProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const errorId = `${inputId}-error`;
@@ -26,9 +26,10 @@ export function TextArea({ label, hideLabel, error, code, className, id, rows = 
         id={inputId}
         rows={rows}
         className={cx(styles.input, styles.area, code && styles.code, "sq")}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
         {...rest}
+        // After the forwarded props, so an error always stays linked and marked.
+        aria-invalid={error ? true : rest["aria-invalid"]}
+        aria-describedby={[describedBy, error && errorId].filter(Boolean).join(" ") || undefined}
       />
       {error && (
         <p id={errorId} className={styles.error}>

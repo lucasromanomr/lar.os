@@ -1,4 +1,4 @@
-# Lar plan
+# LarOS plan
 
 Every stage ends with `main` working. Inside a stage, tracks run in parallel, each in its own worktree and branch, and become a reviewed PR that is squash-merged as soon as it is green (see `AGENTS.md`, section 9).
 
@@ -67,7 +67,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5e Screens for all of the above | Interface | ⏳ |
 
 ## Stage 6: Parity with Home io 2.0 (local features) ⏳
-Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
+Items from the benchmark that Home io 2.0 already has and LarOS can do on its own.
 
 | Item | What | Front |
 |---|---|---|
@@ -96,7 +96,7 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 | 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
 | 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
-| 7d Switch Lucas's Pi from Home io to Lar, with a verified full backup first and a way back | Core + Migration | ⏳ |
+| 7d Switch Lucas's Pi from Home io to LarOS, with a verified full backup first and a way back | Core + Migration | ⏳ |
 
 ## Stage 8: Delivery 🔄
 - Installer and systemd service 🔄 `feature/installer`: `scripts/build-pi.sh` (arm64 tarball), `deploy/install.sh` side by side with Home io (verified backup required), `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/features/install.md`.
@@ -111,7 +111,7 @@ After parity. Order follows value and effort in the benchmark.
 
 | Item | What | Front |
 |---|---|---|
-| D1 | Monitor card with Lar's own resource usage | Core |
+| D1 | Monitor card with LarOS's own resource usage | Core |
 | D2 | Timeline of every change with Undo | Core |
 | D3 | App update with automatic rollback | Apps and Store |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |

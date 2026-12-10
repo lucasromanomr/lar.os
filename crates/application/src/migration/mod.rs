@@ -14,7 +14,7 @@ use lar_domain::apps::AppRepository;
 use lar_domain::auth::UserRepository;
 use lar_domain::migration::Target;
 
-/// What Lar already has: an account or not, and its installed apps.
+/// What LarOS already has: an account or not, and its installed apps.
 async fn current_target(users: &dyn UserRepository, apps: &dyn AppRepository) -> Result<Target, DomainError> {
     Ok(Target {
         has_account: users.any_exists().await?,

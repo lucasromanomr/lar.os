@@ -6,8 +6,8 @@ use lar_domain::shares::{SambaUsers, SmbPassword, ensure_smb_user};
 
 use super::SharesCoordinator;
 
-/// Use case: set or change the password a Lar user signs in to shares with.
-/// Samba keeps it in its own database; Lar never stores or logs it.
+/// Use case: set or change the password a LarOS user signs in to shares with.
+/// Samba keeps it in its own database; LarOS never stores or logs it.
 #[derive(Clone)]
 pub struct SetSmbPassword {
     shares: SharesCoordinator,

@@ -42,7 +42,7 @@ pub struct RemoteMountSpec {
     pub protocol: Protocol,
     /// Mount with `ro`.
     pub read_only: bool,
-    /// Mount when the Lar starts.
+    /// Mount when the LarOS starts.
     pub auto_mount: bool,
 }
 

@@ -29,7 +29,7 @@ function look(state: ChangeState): Look | null {
 }
 
 /**
- * Status of the network change in flight: the countdown while Lar confirms it can still reach
+ * Status of the network change in flight: the countdown while LarOS confirms it can still reach
  * the browser, then whether the change stayed or was rolled back.
  */
 export function ChangeBanner({ state, onAbandon, onDismiss }: Props) {

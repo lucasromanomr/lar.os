@@ -1,4 +1,4 @@
-//! Parks the old system's containers while Lar takes an app over, and puts them
+//! Parks the old system's containers while LarOS takes an app over, and puts them
 //! back if that fails. Nothing is deleted: a parked container keeps its
 //! filesystem and settings and can be started again by hand.
 
