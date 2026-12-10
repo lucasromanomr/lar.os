@@ -29,6 +29,7 @@ impl IntoResponse for ApiError {
             DomainError::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
             DomainError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             DomainError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            DomainError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
             DomainError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
             DomainError::Read { .. } | DomainError::External { .. } => {
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal")
