@@ -32,8 +32,10 @@ impl SystemMounter {
 
 /// Creates a fresh directory for `name` under `volumes`, adding a number when
 /// the name is taken. `create_dir` fails on anything already there (including
-/// a symlink), so the directory is always a new one of ours.
-async fn claim_dir(volumes: &Path, name: &VolumeName) -> Result<PathBuf, DomainError> {
+/// a symlink), so the directory is always a new one of ours. Shared with
+/// remote mounts, so USB and network mounts can never end up in one folder.
+/// `name` must already be one safe path component (`VolumeName`, `MountName`).
+pub(crate) async fn claim_dir(volumes: &Path, name: &str) -> Result<PathBuf, DomainError> {
     tokio::fs::create_dir_all(volumes)
         .await
         .map_err(|e| DomainError::external("volumes directory", e))?;
@@ -48,7 +50,7 @@ async fn claim_dir(volumes: &Path, name: &VolumeName) -> Result<PathBuf, DomainE
     }
     for n in 1..=MAX_SUFFIX {
         let dir = match n {
-            1 => volumes.join(name.as_str()),
+            1 => volumes.join(name),
             n => volumes.join(format!("{name} {n}")),
         };
         match tokio::fs::create_dir(&dir).await {
@@ -68,7 +70,7 @@ impl Mounter for SystemMounter {
         fs: Filesystem,
         name: &VolumeName,
     ) -> Result<PathBuf, DomainError> {
-        let dir = claim_dir(&self.volumes, name).await?;
+        let dir = claim_dir(&self.volumes, name.as_str()).await?;
         let device = format!("/dev/{partition}");
         let args = [
             "-t".as_ref(),
@@ -120,8 +122,8 @@ mod tests {
     async fn claims_a_free_name() {
         let tmp = tempfile::tempdir().unwrap();
         let volumes = tmp.path().join("Volumes");
-        let first = claim_dir(&volumes, &volume("Photos")).await.unwrap();
-        let second = claim_dir(&volumes, &volume("Photos")).await.unwrap();
+        let first = claim_dir(&volumes, volume("Photos").as_str()).await.unwrap();
+        let second = claim_dir(&volumes, volume("Photos").as_str()).await.unwrap();
         assert_eq!(first, volumes.join("Photos"));
         assert_eq!(second, volumes.join("Photos 2"));
         assert!(second.is_dir());
@@ -133,7 +135,7 @@ mod tests {
         let volumes = tmp.path().join("Volumes");
         std::fs::create_dir(&volumes).unwrap();
         std::os::unix::fs::symlink("/etc", volumes.join("Photos")).unwrap();
-        let dir = claim_dir(&volumes, &volume("Photos")).await.unwrap();
+        let dir = claim_dir(&volumes, volume("Photos").as_str()).await.unwrap();
         assert_eq!(dir, volumes.join("Photos 2"));
     }
 
@@ -142,7 +144,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let volumes = tmp.path().join("Volumes");
         std::os::unix::fs::symlink(tmp.path(), &volumes).unwrap();
-        assert!(claim_dir(&volumes, &volume("x")).await.is_err());
+        assert!(claim_dir(&volumes, volume("x").as_str()).await.is_err());
     }
 
     #[tokio::test]

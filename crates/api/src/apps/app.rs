@@ -1,0 +1,177 @@
+//! DTOs shared by the apps handlers.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use lar_application::apps::AppView;
+use lar_domain::apps::{AppContainer, AppSource, AppStatus, ContainerState, PublishedPort};
+use serde::Serialize;
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
+use ts_rs::TS;
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AppStatusDto {
+    Running,
+    Stopped,
+    Restarting,
+    Partial,
+    Missing,
+    Unknown,
+}
+
+impl From<AppStatus> for AppStatusDto {
+    fn from(s: AppStatus) -> Self {
+        match s {
+            AppStatus::Running => Self::Running,
+            AppStatus::Stopped => Self::Stopped,
+            AppStatus::Restarting => Self::Restarting,
+            AppStatus::Partial => Self::Partial,
+            AppStatus::Missing => Self::Missing,
+            AppStatus::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// Where an app came from: `{ "kind": "store", "storeId": "jellyfin" }`.
+#[derive(Debug, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[ts(export)]
+pub enum AppSourceDto {
+    Store { store_id: String },
+    Custom,
+    Imported { from: String },
+}
+
+impl From<AppSource> for AppSourceDto {
+    fn from(s: AppSource) -> Self {
+        match s {
+            AppSource::Store { store_id } => Self::Store { store_id },
+            AppSource::Custom => Self::Custom,
+            AppSource::Imported { from } => Self::Imported { from },
+        }
+    }
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ContainerStateDto {
+    Created,
+    Running,
+    Paused,
+    Restarting,
+    Exited,
+    Removing,
+    Dead,
+}
+
+impl From<ContainerState> for ContainerStateDto {
+    fn from(s: ContainerState) -> Self {
+        match s {
+            ContainerState::Created => Self::Created,
+            ContainerState::Running => Self::Running,
+            ContainerState::Paused => Self::Paused,
+            ContainerState::Restarting => Self::Restarting,
+            ContainerState::Exited => Self::Exited,
+            ContainerState::Removing => Self::Removing,
+            ContainerState::Dead => Self::Dead,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PortDto {
+    pub host_port: u16,
+    pub container_port: u16,
+    pub protocol: String,
+}
+
+impl From<PublishedPort> for PortDto {
+    fn from(p: PublishedPort) -> Self {
+        Self {
+            host_port: p.host_port,
+            container_port: p.container_port,
+            protocol: p.protocol,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ContainerDto {
+    pub id: String,
+    pub name: String,
+    pub project: Option<String>,
+    pub service: Option<String>,
+    pub image: String,
+    pub state: ContainerStateDto,
+    pub status: String,
+    pub ports: Vec<PortDto>,
+}
+
+impl From<AppContainer> for ContainerDto {
+    fn from(c: AppContainer) -> Self {
+        Self {
+            id: c.id,
+            name: c.name,
+            project: c.project,
+            service: c.service,
+            image: c.image,
+            state: c.state.into(),
+            status: c.status,
+            ports: c.ports.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// An installed app with its live state.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppDto {
+    pub id: String,
+    pub name: String,
+    pub icon: Option<String>,
+    pub web_port: Option<u16>,
+    pub web_path: String,
+    pub source: AppSourceDto,
+    pub version: Option<String>,
+    /// RFC 3339, UTC.
+    pub installed_at: String,
+    pub status: AppStatusDto,
+    pub containers: Vec<ContainerDto>,
+}
+
+impl From<AppView> for AppDto {
+    fn from(v: AppView) -> Self {
+        let a = v.app;
+        Self {
+            id: a.id.to_string(),
+            name: a.name,
+            icon: a.icon,
+            web_port: a.web_port,
+            web_path: a.web_path,
+            source: a.source.into(),
+            version: a.version,
+            installed_at: rfc3339(a.installed_at),
+            status: v.status.into(),
+            containers: v.containers.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// Whole seconds in UTC; times outside 1970..9999 clamp to the epoch.
+fn rfc3339(t: SystemTime) -> String {
+    let secs = t
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    OffsetDateTime::from_unix_timestamp(secs)
+        .unwrap_or(OffsetDateTime::UNIX_EPOCH)
+        .format(&Rfc3339)
+        .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_owned())
+}

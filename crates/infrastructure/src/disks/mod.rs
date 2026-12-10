@@ -1,8 +1,8 @@
-mod command;
+pub(crate) mod command;
 mod lsblk_probe;
 mod smartctl_reader;
 mod sqlite_alert_store;
-mod system_mounter;
+pub(crate) mod system_mounter;
 mod watch_health_cache;
 
 pub use lsblk_probe::LsblkProbe;

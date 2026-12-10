@@ -20,9 +20,12 @@ thiserror = "2"
 anyhow = "1"
 argon2 = "0.6"
 base64 = "0.22"
+bollard = "0.22"
 getrandom = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde-saphyr = "3"
+scrypt = { version = "0.12", default-features = false, features = ["phc"] }
 sha2 = "0.11"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util", "net", "process", "signal", "sync", "time"] }
 axum = { version = "0.8", features = ["ws"] }
@@ -31,14 +34,18 @@ tower-http = { version = "0.6", features = ["trace", "fs", "limit"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 http-body-util = "0.1"
+if-addrs = "0.16"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 rustix = { version = "1", features = ["fs"] }
-sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "migrate", "macros"] }
 ts-rs = "12"
 portable-pty = "0.9"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring", "x509-parser"] }
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 tempfile = "3"
+tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
 tokio-tungstenite = "0.29"
 bytes = "1"
 futures-core = "0.3"

@@ -1,23 +1,23 @@
 # Terminal
 
-## Objetivo
-Dar ao Lucas um shell do próprio servidor dentro da interface web, sem precisar de SSH. A janela de terminal do navegador (xterm.js) conversa com o servidor por um WebSocket; do outro lado há um shell de verdade rodando num pseudoterminal (PTY).
+## Goal
+Give Lucas a shell on the server itself inside the web interface, without needing SSH. The browser's terminal window (xterm.js) talks to the server over a WebSocket; on the other side there is a real shell running in a pseudoterminal (PTY).
 
-## Como funciona
-- `GET /api/v1/terminal/ws?cols=<n>&rows=<n>` abre o WebSocket. Antes de aceitar a conexão, o servidor confere o tamanho pedido e se ainda há vaga; só então inicia o shell.
-- O shell roda com o mesmo usuário do servidor (no Pi, root). Programa: `$SHELL`; se não houver, `/bin/bash`; se não existir, `/bin/sh`. Diretório inicial: `$HOME`, ou `/`. Variável `TERM=xterm-256color`.
-- Tamanho: colunas de 10 a 500 e linhas de 5 a 200. Sem parâmetros, 80×24. Fora da faixa, ou texto que não é número, a resposta é 400 com `code: "invalid"`, sem abrir o WebSocket.
-- No máximo 8 terminais abertos ao mesmo tempo no servidor inteiro. O nono recebe 409 com `code: "conflict"`. A vaga é devolvida assim que a sessão termina, por qualquer motivo.
+## How it works
+- `GET /api/v1/terminal/ws?cols=<n>&rows=<n>` opens the WebSocket. Before accepting the connection, the server checks the requested size and whether a slot is still free; only then does it start the shell.
+- The shell runs as the same user as the server (root on the Pi). Program: `$SHELL`; if unset, `/bin/bash`; if that does not exist, `/bin/sh`. Initial directory: `$HOME`, or `/`. Variable `TERM=xterm-256color`.
+- Size: 10 to 500 columns and 5 to 200 rows. Without parameters, 80×24. Out of range, or text that is not a number, the response is 400 with `code: "invalid"`, without opening the WebSocket.
+- At most 8 terminals open at the same time across the whole server. The ninth gets 409 with `code: "conflict"`. The slot is released as soon as the session ends, for any reason.
 
-## Protocolo
-- **Quadros binários** levam bytes crus nos dois sentidos: do navegador para a entrada do shell e da saída do PTY para o navegador. O servidor não interpreta nem converte texto.
-- **Quadros de texto** do navegador são mensagens de controle em JSON. Hoje existe uma:
-  - `{ "type": "resize", "cols": 120, "rows": 40 }` muda o tamanho do PTY (mesmas faixas de cima; tamanho inválido ou JSON desconhecido é ignorado).
-- Quando o shell termina (o usuário digitou `exit`, por exemplo), o servidor envia o resto da saída, depois um quadro de texto `{ "type": "exit", "code": 0 }` e fecha o WebSocket. `code` é `null` quando o shell morreu por sinal.
-- Quando o navegador fecha o WebSocket (ou a conexão cai), o servidor encerra o shell e recolhe o processo: nada de processos zumbis, threads ou descritores esquecidos.
+## Protocol
+- **Binary frames** carry raw bytes in both directions: from the browser to the shell's input and from the PTY's output to the browser. The server neither interprets nor converts text.
+- **Text frames** from the browser are JSON control messages. Today there is one:
+  - `{ "type": "resize", "cols": 120, "rows": 40 }` changes the PTY size (same ranges as above; an invalid size or unknown JSON is ignored).
+- When the shell ends (the user typed `exit`, for example), the server sends the rest of the output, then a text frame `{ "type": "exit", "code": 0 }`, and closes the WebSocket. `code` is `null` when the shell was killed by a signal.
+- When the browser closes the WebSocket (or the connection drops), the server terminates the shell and reaps the process: no zombie processes, forgotten threads or descriptors.
 
-## Regras e casos de borda
-- A rota fica atrás da sessão de login como todo o `/api/v1`; o cookie é conferido no pedido de upgrade.
-- Um processo em segundo plano que continua preso ao terminal depois do `exit` mantém a sessão aberta até ele terminar (mesmo comportamento de um SSH).
-- Encerrar o shell manda `SIGHUP`, o sinal normal de "o terminal fechou". Um programa que ignora esse sinal sobrevive à sessão; se isso aparecer na prática, passa-se a mandar `SIGKILL` depois de um tempo.
-- Mensagens de controle inválidas não derrubam a sessão.
+## Rules and edge cases
+- The route sits behind the login session like all of `/api/v1`; the cookie is checked on the upgrade request.
+- A background process still attached to the terminal after `exit` keeps the session open until it ends (same behaviour as SSH).
+- Terminating the shell sends `SIGHUP`, the normal "the terminal closed" signal. A program that ignores that signal survives the session; if this shows up in practice, `SIGKILL` will be sent after a timeout.
+- Invalid control messages do not bring the session down.
