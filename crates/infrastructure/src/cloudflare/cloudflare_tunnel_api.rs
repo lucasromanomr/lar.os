@@ -169,16 +169,13 @@ fn hostname_of(rule: &Value) -> Option<&str> {
     rule.get("hostname").and_then(Value::as_str)
 }
 
-/// `rules` with `hostname` sent to `service`: an old rule for the name is
-/// replaced, the new one goes before the first catch-all, and a catch-all is
-/// added when the list had none.
+/// `rules` with `hostname` sent to `service`. The new rule goes first:
+/// `cloudflared` uses the first rule that matches, so a wildcard or path rule
+/// written by hand must not take the name past LarOS's gate. Older rules for the
+/// exact name are dropped, and a catch-all is added when the list had none.
 fn with_rule(rules: Vec<Value>, hostname: &str, service: &str) -> Vec<Value> {
     let mut rules = without_rule(rules, hostname);
-    let at = rules
-        .iter()
-        .position(|r| hostname_of(r).is_none())
-        .unwrap_or(rules.len());
-    rules.insert(at, json!({ "hostname": hostname, "service": service }));
+    rules.insert(0, json!({ "hostname": hostname, "service": service }));
     if rules.iter().all(|r| hostname_of(r).is_some()) {
         rules.push(json!({ "service": CATCH_ALL }));
     }
@@ -328,8 +325,8 @@ mod tests {
             "b.example.com",
             "http://127.0.0.1:3000",
         );
-        assert_eq!(rules[0], custom);
-        assert_eq!(hostname_of(&rules[1]), Some("b.example.com"));
+        assert_eq!(hostname_of(&rules[0]), Some("b.example.com"));
+        assert_eq!(rules[1], custom);
         assert_eq!(rules[2], json!({"service": "http_status:503"}));
         assert_eq!(rules.len(), 3);
 

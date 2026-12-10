@@ -19,7 +19,7 @@ Publishing `<public name>`, optionally for a gateway route (an app):
 2. Find the zone: the longest zone the token can see that `<name>` ends with, on a label boundary. None: 400.
 3. If a route was chosen and it answers on another name, create a route on `<name>` to the same upstream, with the same sign-in gate and app. Without a route, the name reaches whatever the gateway serves for it: LarOS's own interface (behind LarOS's sign-in) unless a route claims the name.
 4. DNS: a proxied `CNAME` from `<name>` to `<tunnel id>.cfargotunnel.com`. An existing `CNAME` that already points there is reused (and not deleted later); any other existing record stops with 409 instead of being overwritten.
-5. Ingress: read the tunnel configuration, replace any rule for `<name>`, insert `{ hostname: <name>, service: "http://127.0.0.1:<LarOS HTTP port>" }` before the first catch-all rule, add `http_status:404` as catch-all when there is none, keep every other field, and write it back. Edits are serialised by a lock, so two publications cannot erase each other.
+5. Ingress: read the tunnel configuration, replace any rule for `<name>`, insert `{ hostname: <name>, service: "http://127.0.0.1:<LarOS HTTP port>" }` as the first rule (`cloudflared` takes the first match, so a hand-written wildcard or path rule cannot send the name around the gate), add `http_status:404` as catch-all when there is none, keep every other field, and write it back. Edits are serialised by a lock, so two publications cannot erase each other.
 6. Store the publication (`cloudflare_publications`) with what LarOS created: the DNS record id and whether the route is LarOS's.
 
 If a step fails, the earlier ones are undone (best effort, newest first) and the first error is returned.
