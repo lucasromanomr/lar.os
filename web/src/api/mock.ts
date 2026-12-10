@@ -105,6 +105,7 @@ function route(method: string, url: URL, body: unknown): Response {
       load: [0.42, 0.51, 0.47],
       memoryTotalBytes: 8 * GiB,
       memoryUsedBytes: 3 * GiB,
+      trial: false,
     };
     return json(200, summary);
   }

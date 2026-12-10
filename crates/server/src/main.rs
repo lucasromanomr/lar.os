@@ -113,6 +113,9 @@ async fn main() -> anyhow::Result<()> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     let config = config::Config::from_env()?;
+    if config.trial {
+        tracing::info!("trial mode: network, power, Samba and time-zone changes are refused");
+    }
 
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
@@ -225,11 +228,18 @@ async fn main() -> anyhow::Result<()> {
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
-        update: UpdateSettings::new(
-            settings_store.clone(),
-            wallpapers.clone(),
-            Arc::new(HostTimezone::system()),
-        ),
+        update: {
+            let update = UpdateSettings::new(
+                settings_store.clone(),
+                wallpapers.clone(),
+                Arc::new(HostTimezone::system()),
+            );
+            if config.trial {
+                update.lock_timezone()
+            } else {
+                update
+            }
+        },
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
@@ -386,6 +396,7 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            trial: config.trial,
         },
         files,
         terminal: TerminalState {
@@ -432,6 +443,7 @@ async fn main() -> anyhow::Result<()> {
             disconnect: DisconnectTailscale::new(tailscale.clone()),
             logout: LogoutTailscale::new(tailscale),
         },
+        trial: config.trial,
     };
     let gateway = state.gateway.clone();
     let renew_local = RenewLocalCertificate::new(local_issuer);

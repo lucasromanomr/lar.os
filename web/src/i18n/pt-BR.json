@@ -36,6 +36,7 @@
   "duration.days": "{n} d",
   "duration.hours": "{n} h",
   "duration.minutes": "{n} min",
+  "errors.trialMode": "Desativado no modo de teste enquanto o Home io roda nesta máquina.",
   "files.back": "Voltar",
   "files.clearSearch": "Limpar busca",
   "files.count.many": "{n} itens",

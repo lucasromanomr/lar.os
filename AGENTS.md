@@ -112,7 +112,7 @@ docs/features/files.md            feature description in our own words
 7. Run `cargo test` to regenerate the TypeScript types and commit `web/src/api/generated/`.
 
 ### Errors
-- `DomainError` (in `lar-domain`) is the only error type that crosses layers: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `RateLimited`, `Unavailable`, `Read`, `External`.
+- `DomainError` (in `lar-domain`) is the only error type that crosses layers: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `RateLimited`, `TrialMode`, `Unavailable`, `Read`, `External`.
 - Adapters convert their errors with `DomainError::external("docker", e)` or more specific variants.
 - `lar-api/src/error.rs` is the only place that maps to HTTP. Error body: `{ "error": "message", "code": "not_found" }`. 500 errors never show details to the client; the detail goes to the log.
 - `thiserror` in libraries, `anyhow` only in `lar-server`. No `unwrap`, `expect` or `panic!` outside tests (clippy warns).
@@ -172,6 +172,7 @@ Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`
 | `LAR_STORE_URL` | CasaOS store release zip (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Store catalog, a `.zip` or `.tar.gz` in the CasaOS layout |
 | `LAR_APPS_PUID` | `1000` | User id apps write their files as (`$PUID` in compose files) |
 | `LAR_APPS_PGID` | `1000` | Group id apps write their files as (`$PGID` in compose files) |
+| `LAR_TRIAL` | off (`1` or `true` turns it on) | Trial mode next to Home io: network, power, Samba and time-zone changes answer 403 `trial_mode` (see `docs/features/install.md`) |
 | `RUST_LOG` | `info` | Log level (`tracing`) |
 
 A new variable: add the field to `Config`, a row to this table and a default that works in development.

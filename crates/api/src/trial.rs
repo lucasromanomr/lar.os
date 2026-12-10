@@ -1,0 +1,124 @@
+//! Trial mode (`LAR_TRIAL`): Lar runs next to Home io on the same machine, so
+//! every request that would change the machine itself is refused with
+//! `403 { "code": "trial_mode" }`. Changes that stay inside Lar's own data
+//! (files, apps installed through Lar, settings other than the time zone,
+//! Wake-on-LAN devices, energy prices) keep working.
+//!
+//! The time zone is the one rule that is not about a whole route: `PATCH
+//! /api/v1/settings` carries many fields, so the settings use case refuses only
+//! a zone change (see `UpdateSettings::lock_timezone`).
+
+use axum::Router;
+use axum::extract::Request;
+use axum::http::Method;
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use lar_domain::DomainError;
+
+use crate::error::ApiError;
+
+/// Puts `routes` behind the trial rules. Apply it inside `protect`, so a
+/// request without a session still gets 401 and learns nothing about the mode.
+pub fn guard(routes: Router) -> Router {
+    routes.route_layer(middleware::from_fn(refuse_machine_wide))
+}
+
+async fn refuse_machine_wide(request: Request, next: Next) -> Response {
+    if is_machine_wide(request.method(), request.uri().path()) {
+        return ApiError(DomainError::TrialMode).into_response();
+    }
+    next.run(request).await
+}
+
+/// The whole list of what trial mode refuses, by method and full path.
+///
+/// - **Network**: every write (connect, disconnect, forget, Wi-Fi on/off,
+///   primary link, confirm) changes NetworkManager for the whole machine. A
+///   Wi-Fi scan only asks the radio for a fresh list, so it stays allowed.
+/// - **Power**: restart, shut down and the power schedule act on the machine.
+///   Wake-on-LAN devices and energy prices are Lar's own records.
+/// - **Shares**: every write. Share changes rewrite Lar's include file and
+///   make Samba reload its whole configuration (Home io's included); the SMB
+///   password route writes the system Samba user database Home io shares.
+pub fn is_machine_wide(method: &Method, path: &str) -> bool {
+    if !is_write(method) {
+        return false;
+    }
+    if let Some(rest) = under(path, "/api/v1/network") {
+        return rest != "/wifi/scan";
+    }
+    if let Some(rest) = under(path, "/api/v1/power") {
+        return matches!(rest, "/restart" | "/shutdown" | "/schedule");
+    }
+    under(path, "/api/v1/shares").is_some()
+}
+
+fn is_write(method: &Method) -> bool {
+    matches!(
+        *method,
+        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+    )
+}
+
+/// The part of `path` after `prefix`, when `path` is `prefix` itself or below it.
+fn under<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
+    let rest = path.strip_prefix(prefix)?;
+    (rest.is_empty() || rest.starts_with('/')).then_some(rest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_are_never_refused() {
+        for path in [
+            "/api/v1/network/status",
+            "/api/v1/power/schedule",
+            "/api/v1/shares",
+        ] {
+            assert!(!is_machine_wide(&Method::GET, path), "{path}");
+        }
+    }
+
+    #[test]
+    fn network_writes_are_refused_except_scan() {
+        assert!(is_machine_wide(&Method::POST, "/api/v1/network/wifi/connect"));
+        assert!(is_machine_wide(
+            &Method::DELETE,
+            "/api/v1/network/wifi/networks/Home"
+        ));
+        assert!(is_machine_wide(&Method::PUT, "/api/v1/network/primary"));
+        assert!(!is_machine_wide(&Method::POST, "/api/v1/network/wifi/scan"));
+    }
+
+    #[test]
+    fn only_machine_power_actions_are_refused() {
+        assert!(is_machine_wide(&Method::POST, "/api/v1/power/restart"));
+        assert!(is_machine_wide(&Method::POST, "/api/v1/power/shutdown"));
+        assert!(is_machine_wide(&Method::PUT, "/api/v1/power/schedule"));
+        assert!(!is_machine_wide(
+            &Method::POST,
+            "/api/v1/power/wol/devices/1/wake"
+        ));
+        assert!(!is_machine_wide(&Method::PUT, "/api/v1/power/energy/settings"));
+    }
+
+    #[test]
+    fn every_share_write_is_refused() {
+        assert!(is_machine_wide(&Method::POST, "/api/v1/shares"));
+        assert!(is_machine_wide(&Method::PATCH, "/api/v1/shares/3"));
+        assert!(is_machine_wide(
+            &Method::PUT,
+            "/api/v1/shares/users/lucas/password"
+        ));
+        assert!(is_machine_wide(&Method::PUT, "/api/v1/shares/time-machine"));
+    }
+
+    #[test]
+    fn a_prefix_only_matches_whole_segments() {
+        assert!(!is_machine_wide(&Method::POST, "/api/v1/networks"));
+        assert!(!is_machine_wide(&Method::POST, "/api/v1/sharesx"));
+        assert!(!is_machine_wide(&Method::POST, "/api/v1/files/upload"));
+    }
+}
