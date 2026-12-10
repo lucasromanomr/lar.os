@@ -59,7 +59,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5a.1 Gateway: name-based reverse proxy, sign-in gate (L1, L6) | Remote access | ✅ #14 |
 | 5a.2 Certificates: HTTPS listener and local CA with iOS profile (L3) | Remote access | ✅ #23 |
 | 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
-| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | 🔄 client, sign-in and `ts.net` HTTPS in feature/tailscale; exposures next |
+| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; "SSH only over the tailnet" moves to 4c |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ⏳ |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
 | 5c Encrypted, scheduled backup with restore | Core | ⏳ |
@@ -94,7 +94,7 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 | Track | Front | Status |
 |---|---|---|
 | 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
-| 7b Home io 2.0 full: shortcuts, tunnels, stores, notifications, backups | Migration | ⏳ |
+| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
 | 7d Switch Lucas's Pi from Home io to Lar, with a verified full backup first and a way back | Core + Migration | ⏳ |
 

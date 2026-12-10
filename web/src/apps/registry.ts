@@ -3,12 +3,14 @@
 
 import { about } from "./about/manifest";
 import { files } from "./files/manifest";
+import { installed } from "./installed/manifest";
 import { monitor } from "./monitor/manifest";
 import { settings } from "./settings/manifest";
+import { store } from "./store/manifest";
 import { terminal } from "./terminal/manifest";
 import type { AppManifest } from "./types";
 
-export const APPS: readonly AppManifest[] = [terminal, monitor, files, settings, about];
+export const APPS: readonly AppManifest[] = [store, installed, files, terminal, monitor, settings, about];
 
 const byId = new Map(APPS.map((app) => [app.id, app]));
 

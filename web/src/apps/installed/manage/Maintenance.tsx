@@ -1,0 +1,56 @@
+import { Download, Ellipsis, History, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { jobsApi, type AppUpdateDto, type JobTicketDto } from "@/api/appJobs";
+import type { AppDto } from "@/api/apps";
+import { ApiError } from "@/api/client";
+import type { JobKindDto } from "@/api/generated/JobKindDto";
+import { Button, IconButton, Menu } from "@/design";
+import { t, type MessageKey } from "@/i18n";
+import { noteStarted } from "@/lib/appJobs/appEvents";
+import { queuedJob } from "@/lib/appJobs/queued";
+import { RemoveDialog } from "./RemoveDialog";
+
+type Props = {
+  app: AppDto;
+  update: AppUpdateDto | undefined;
+  /** A job already runs for this app: nothing else may start. */
+  busy: boolean;
+  onNotice: (notice: MessageKey | null) => void;
+};
+
+/** Update, roll back and remove for one app; each starts a job that the pane then follows. */
+export function Maintenance({ app, update, busy, onNotice }: Props) {
+  const [removing, setRemoving] = useState(false);
+
+  const start = (kind: JobKindDto, call: () => Promise<JobTicketDto>) => {
+    onNotice(null);
+    call().then(
+      (ticket) => noteStarted(queuedJob(ticket, kind)),
+      (e: unknown) => onNotice(kind === "rollback" && e instanceof ApiError && e.status === 404 ? "installed.rollbackNone" : "installed.actionFailed"),
+    );
+  };
+
+  return (
+    <>
+      {update && (
+        <Button size="sm" variant="primary" disabled={busy} icon={<Download aria-hidden="true" />} onClick={() => start("update", () => jobsApi.update(app.id))}>
+          {update.storeVersion ? t("installed.update", { version: update.storeVersion }) : t("installed.updateBadge")}
+        </Button>
+      )}
+      <Menu
+        align="end"
+        trigger={
+          <IconButton label={t("installed.moreActions")}>
+            <Ellipsis aria-hidden="true" />
+          </IconButton>
+        }
+        items={[
+          { label: t("installed.rollback"), icon: <History aria-hidden="true" />, disabled: busy, onSelect: () => start("rollback", () => jobsApi.rollback(app.id)) },
+          { kind: "separator" },
+          { label: t("installed.remove"), icon: <Trash2 aria-hidden="true" />, danger: true, disabled: busy, onSelect: () => setRemoving(true) },
+        ]}
+      />
+      <RemoveDialog app={app} open={removing} onOpenChange={setRemoving} />
+    </>
+  );
+}

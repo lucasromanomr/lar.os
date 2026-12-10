@@ -1,0 +1,24 @@
+.progress {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.compact {
+  display: grid;
+  gap: 2px;
+  width: 96px;
+}
+
+.text {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 11px;
+  color: var(--label-2);
+}
+
+.muted {
+  color: var(--label-3);
+}

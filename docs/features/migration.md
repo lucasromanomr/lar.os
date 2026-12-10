@@ -6,7 +6,7 @@ Someone who already runs another home server switches to Lar without reinstallin
 Migration happens **on the same machine**: Lar is installed next to the old system, reads its data, takes over its apps, and the old system is then turned off. Nothing is deleted from the old system, so going back is always possible.
 
 ## Principles
-1. **Read, never write, the source.** Lar only reads the old system's database and files. The one action on the source is stopping an app's containers when Lar takes it over (`docker compose -p <project> down`, without `-v`).
+1. **Read, never write, the source.** Lar only reads the old system's database and files. The one action on the source is parking an app's containers when Lar takes it over: they are stopped and renamed, never removed, and their volumes are untouched.
 2. **Data stays where it is.** User files and app data are not copied. With `LAR_FILES_ROOT=/DATA`, every `/DATA/...` path keeps working.
 3. **Backup first, preview before applying.** Nothing is applied without a verified backup, and every migration first shows what will happen to each item.
 4. **Every item has a clear outcome**, with a reason code the interface translates:
@@ -85,8 +85,17 @@ For each app:
 2. `${NAME}` and `${NAME:-default}` variables are filled from the app folder's `.env` and the database's `env_json`, because the compose file moves to another folder and its `.env` does not follow. Unknown variables are left as they are.
 3. **Named volumes** become `external: true` with their old name (`<project>_<volume>`); otherwise Docker would create new, empty volumes in project `lar-<id>`. Volumes with their own `name:` keep it.
 4. `/DATA/...` paths stay the same.
-5. Lar's id comes from `app_id`, normalized to `[a-z0-9-]`, at most 48 characters.
-6. When applying (next PR): `docker compose -p <stack_name> down` (volumes kept) and `apps::InstallCustomApp` with `source = Imported { from: "homeio" }`. If starting under Lar fails, the app is started again under its old project.
+5. Lar's id comes from `app_id`, normalized to `[a-z0-9-]` (at most 63 characters); an id with no letter or digit is skipped with a warning. The name is cut to 64 characters, and an icon that is not an http(s) link is dropped (Home io also stores paths inside its own interface).
+6. An app Lar already has (same id) is `skip`; one without a compose file is `manual`; the rest are `import`.
+
+#### Taking an app over (`--apply`)
+Apps are taken over one at a time, after the account. For each one:
+1. The details Lar will store (name, icon, web path) are checked first, so a bad value never stops the old app.
+2. **Park** the old containers (label `com.docker.compose.project=<stack_name>`): set their restart policy to `no` (otherwise Docker would start an `always` container again when it restarts), stop the running ones, newest first, and rename each to `<name>.homeio-parked.<old restart policy>`. Renaming frees names set with `container_name:`, which the Lar copy reuses. Nothing is deleted.
+3. **Install** through `apps::InstallCustomApp` with `source = Imported { from: "homeio" }`, under project `lar-<id>`, and wait for the install job (checked every second, at most one hour). Images already on the machine are used as they are, not pulled again, so the app keeps the exact version it ran with and works offline; only missing images are downloaded.
+4. If the install fails, **restore**: each parked container gets its name and restart policy back and is started. The item becomes `manual` with note `adoptionFailed` and the reason, and the migration goes on with the next app.
+
+Parked containers stay until someone removes them; once the app works in Lar, `docker container prune` or Docker's own tools clean them up. Shortcut: restoring starts every parked container, also ones that were already stopped before parking.
 
 ## CasaOS and ZimaOS (design)
 ZimaOS is built on CasaOS and keeps the same things in the same places (to be confirmed on a real install before implementing).
@@ -138,7 +147,7 @@ Detection: a `runtipi` folder with `state/` and `.env` (path given by the user w
 1. Backup: `sudo scripts/backup-homeio.sh <external disk>`; copy the folder to the Mac as well.
 2. Install the Lar binary (built off the Pi) with `LAR_FILES_ROOT=/DATA`, on a free port, without turning Home io off yet.
 3. `lar migrate homeio` and check the preview.
-4. `lar migrate homeio --apply --backup <dir>`: account created; apps adopted once the apps feature exists.
+4. `lar migrate homeio --apply --backup <dir>`: account created and apps taken over one by one (each app is down for the time its install takes).
 5. Sign in to Lar, check apps and files; only then stop `home-server`.
 6. Going back: `systemctl start home-server` (and, if needed, the backup's `RESTORE.md`).
 
@@ -147,4 +156,5 @@ Detection: a `runtipi` folder with `state/` and `.env` (path given by the user w
 - A Home io username Lar does not accept (e.g. with a space): `manual`.
 - An app whose port another Lar app already uses: the apps feature refuses it and the item becomes `manual`.
 - Running the migration twice: the account already exists (`skip`) and apps already present are skipped.
-- Going back to the old system: stop the app in Lar and run `docker compose -p <old project> up -d` in the old folder; since volumes and folders are the same, nothing is lost.
+- An install that passes the one-hour limit: the old containers are restored, but the Lar job may still finish; remove the app in Lar before trying again.
+- Going back to the old system: stop the app in Lar, rename the parked containers back (drop the `.homeio-parked.<policy>` suffix) and start them; since volumes and folders are the same, nothing is lost.

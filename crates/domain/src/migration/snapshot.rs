@@ -1,3 +1,5 @@
+use crate::apps::AppId;
+
 /// The systems Lar can migrate from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
@@ -41,8 +43,8 @@ impl std::fmt::Debug for SourceAccount {
 /// An installed app, with its compose file already adapted to run under Lar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceApp {
-    /// Lar's id for it: `[a-z0-9-]`, 1 to 48 characters.
-    pub id: String,
+    /// Lar's id for it.
+    pub id: AppId,
     pub name: String,
     pub icon: Option<String>,
     pub web_port: Option<u16>,

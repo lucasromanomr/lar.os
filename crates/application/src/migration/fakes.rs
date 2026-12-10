@@ -5,8 +5,11 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
+use lar_domain::apps::{AppRepository, CustomApp, InstalledApp};
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
-use lar_domain::migration::{MigrationSource, Snapshot, SourceAccount, SourceKind};
+use lar_domain::migration::{
+    AppInstaller, LegacyStacks, MigrationSource, Snapshot, SourceAccount, SourceKind,
+};
 
 pub struct FixedSource(pub Snapshot);
 
@@ -62,5 +65,61 @@ impl UserRepository for MemoryUsers {
             .iter()
             .find(|c| &c.user.username == username)
             .cloned())
+    }
+}
+
+/// Stands in for the old system's Docker projects and Lar's installer, logging each call.
+#[derive(Default)]
+pub struct Recorder {
+    pub calls: Mutex<Vec<String>>,
+    pub fail_install: bool,
+}
+
+impl Recorder {
+    fn log(&self, call: String) {
+        self.calls.lock().unwrap().push(call);
+    }
+}
+
+#[async_trait]
+impl LegacyStacks for Recorder {
+    async fn park(&self, project: &str) -> Result<usize, DomainError> {
+        self.log(format!("park {project}"));
+        Ok(1)
+    }
+    async fn restore(&self, project: &str) -> Result<(), DomainError> {
+        self.log(format!("restore {project}"));
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl AppInstaller for Recorder {
+    async fn install(&self, app: CustomApp) -> Result<(), DomainError> {
+        self.log(format!("install {} from {:?}", app.id, app.source));
+        if self.fail_install {
+            return Err(DomainError::Conflict("port 8096 is taken".into()));
+        }
+        Ok(())
+    }
+}
+
+/// Lar's installed apps.
+#[derive(Default)]
+pub struct Apps(pub Vec<InstalledApp>);
+
+#[async_trait]
+impl AppRepository for Apps {
+    async fn list(&self) -> Result<Vec<InstalledApp>, DomainError> {
+        Ok(self.0.clone())
+    }
+    async fn get(&self, id: &lar_domain::apps::AppId) -> Result<Option<InstalledApp>, DomainError> {
+        Ok(self.0.iter().find(|a| &a.id == id).cloned())
+    }
+    async fn save(&self, _: &InstalledApp) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn delete(&self, _: &lar_domain::apps::AppId) -> Result<bool, DomainError> {
+        Ok(false)
     }
 }

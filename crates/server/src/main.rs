@@ -6,8 +6,11 @@ mod backup_check;
 mod config;
 mod disks_monitor;
 mod energy_sampler;
+mod exposure_listeners;
 mod https;
+mod imports_worker;
 mod migrate;
+mod migration_installer;
 mod network_watch;
 mod power_schedule;
 mod remote_mounts_boot;
@@ -24,16 +27,19 @@ use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
+use lar_api::share_links::ShareLinksState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::tailscale::TailscaleState;
 use lar_api::terminal::TerminalState;
+use lar_api::volumes::VolumesState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
     ActivateStoredCertificates, AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps,
@@ -49,6 +55,9 @@ use lar_application::files::{
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::imports::{
+    CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
+};
 use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
 use lar_application::migration::PreviewMigration;
 use lar_application::network::{
@@ -65,16 +74,23 @@ use lar_application::remote_mounts::{
     RemoteMountDeps, UnmountRemote, UpdateRemoteMount,
 };
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
+use lar_application::share_links::{
+    CreateShareLink, DeleteShareLink, DownloadShared, ListShareLinks, ListSharedFolder, OpenShare,
+    ShareAccess, UnlockShare,
+};
 use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
     SyncShares, UpdateShare,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
-    ConnectTailscale, DisconnectTailscale, GetTailscaleStatus, InstallTailscale, LogoutTailscale,
-    RefreshTailscaleCertificate, StartTailscaleService,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
+    StartTailscaleService,
 };
 use lar_application::terminal::OpenTerminal;
+use lar_application::volumes::ListVolumes;
+use lar_domain::imports::ImportJobStore as _;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
@@ -87,6 +103,9 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::imports::{
+    ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
+};
 use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
@@ -100,12 +119,14 @@ use lar_infrastructure::remote_mounts::{
     CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
+use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
 use lar_infrastructure::shares::{
     FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
 };
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
-use lar_infrastructure::tailscale::TailscaleCli;
+use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
+use lar_infrastructure::volumes::StatvfsSpaceProbe;
 use tokio_util::sync::CancellationToken;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
@@ -124,10 +145,11 @@ async fn main() -> anyhow::Result<()> {
     // `lar migrate <source> [--apply]` runs a migration instead of the server.
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "migrate") {
-        return migrate::run(&args[1..], &config, SqliteUserRepository::new(db)).await;
+        return migrate::run(&args[1..], &config, db).await;
     }
 
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
+    let share_content = Arc::new(LocalShareContent::new(LocalFileStore::clone(&store)));
     let trash = Arc::new(LocalTrash::open(
         &config.files_root,
         config.data_dir.join("trash"),
@@ -223,6 +245,36 @@ async fn main() -> anyhow::Result<()> {
         discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
     };
     let auto_mount = AutoMountRemotes::new(remote_deps);
+    let volumes_state = VolumesState {
+        list: ListVolumes::new(
+            Arc::new(LsblkProbe),
+            Arc::new(SqliteRemoteMountRepository::new(db.clone())),
+            Arc::new(ProcMountTable::default()),
+            Arc::new(StatvfsSpaceProbe::default()),
+            files_root.clone(),
+            volumes.clone(),
+        ),
+    };
+
+    // Imports: one worker, jobs queued in a bounded channel. Jobs left open by
+    // a previous run (crash, restart) are marked failed first.
+    let import_store = Arc::new(SqliteImportJobStore::new(db.clone()));
+    import_store.fail_unfinished(std::time::SystemTime::now()).await?;
+    let (import_queue, import_jobs) = ChannelImportQueue::new(imports_worker::QUEUE_CAPACITY);
+    let import_deps = ImportDeps {
+        store: import_store,
+        files: Arc::new(LocalImportFiles::open(&config.files_root)?),
+        hub: Arc::new(WatchProgressHub::default()),
+        queue: Arc::new(import_queue),
+        cancels: ImportCancels::default(),
+        clock: Arc::new(SystemClock),
+    };
+    let imports = ImportsState {
+        submit: SubmitImport::new(import_deps.clone()),
+        list: ListImports::new(import_deps.clone()),
+        cancel: CancelImport::new(import_deps.clone()),
+        watch: WatchImport::new(import_deps.clone()),
+    };
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
@@ -317,7 +369,11 @@ async fn main() -> anyhow::Result<()> {
         }
     });
     let migration = MigrationState {
-        preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
+        preview_homeio: PreviewMigration::new(
+            Arc::new(HomeioSource::new(&config.homeio_env)),
+            users.clone(),
+            Arc::new(lar_infrastructure::apps::SqliteAppRepository::new(db.clone())),
+        ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let tailscale: Arc<TailscaleCli> = Arc::new(TailscaleCli::new(config.data_dir.join("tailscale"))?);
@@ -358,6 +414,8 @@ async fn main() -> anyhow::Result<()> {
     let links = Arc::new(SqliteLinkStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
+    let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
+    let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
@@ -371,7 +429,48 @@ async fn main() -> anyhow::Result<()> {
         tokens.clone(),
     );
 
+    let gateway_state = GatewayState {
+        list: ListRoutes::new(routes.clone()),
+        create: CreateRoute::new(routes.clone()),
+        update: UpdateRoute::new(routes.clone()),
+        delete: DeleteRoute::new(routes.clone()),
+        resolve: ResolveRoute::new(routes.clone()),
+        // Same limiter as the main sign-in: one budget per client address.
+        login: login.clone(),
+        logout: Logout::new(sessions.clone()),
+        authenticate: authenticate.clone(),
+        upstreams: Upstreams::default(),
+    };
+    // Loopback listeners Tailscale forwards published apps to; each serves one route.
+    let exposure_listeners = Arc::new(exposure_listeners::LoopbackListeners::new(
+        gateway_state.clone(),
+        shutdown.clone(),
+    ));
+    let restore_exposures = RestoreExposures::new(
+        exposures.clone(),
+        tailscale.clone(),
+        exposure_listeners.clone(),
+        routes.clone(),
+    );
+
     let state_store_refresh = store.refresh.clone();
+    let share_access = ShareAccess::new(share_repo.clone(), clock.clone());
+    let share_links = ShareLinksState {
+        create: CreateShareLink::new(
+            share_repo.clone(),
+            share_content.clone(),
+            hasher.clone(),
+            tokens.clone(),
+            clock.clone(),
+        ),
+        list: ListShareLinks::new(share_repo.clone(), clock.clone()),
+        delete: DeleteShareLink::new(share_repo),
+        open: OpenShare::new(share_access.clone(), share_content.clone()),
+        unlock: UnlockShare::new(share_access.clone(), hasher.clone(), tokens.clone()),
+        list_folder: ListSharedFolder::new(share_access.clone(), share_content.clone()),
+        download: DownloadShared::new(share_access, share_content),
+    };
+
     let state = AppState {
         auth: AuthState {
             status: GetAuthStatus::new(users.clone(), authenticate.clone()),
@@ -405,18 +504,10 @@ async fn main() -> anyhow::Result<()> {
         remote_mounts,
         settings,
         shares,
-        gateway: GatewayState {
-            list: ListRoutes::new(routes.clone()),
-            create: CreateRoute::new(routes.clone()),
-            update: UpdateRoute::new(routes.clone()),
-            delete: DeleteRoute::new(routes.clone()),
-            resolve: ResolveRoute::new(routes),
-            // Same limiter as the main sign-in: one budget per client address.
-            login,
-            logout: Logout::new(sessions),
-            authenticate,
-            upstreams: Upstreams::default(),
-        },
+        share_links,
+        volumes: volumes_state,
+        imports,
+        gateway: gateway_state,
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
@@ -440,10 +531,24 @@ async fn main() -> anyhow::Result<()> {
             start_service: StartTailscaleService::new(tailscale.clone()),
             connect: ConnectTailscale::new(tailscale.clone()),
             disconnect: DisconnectTailscale::new(tailscale.clone()),
-            logout: LogoutTailscale::new(tailscale),
+            logout: LogoutTailscale::new(tailscale.clone()),
+            list_exposures: ListExposures::new(exposures.clone(), tailscale.clone()),
+            create_exposure: CreateExposure::new(
+                exposures.clone(),
+                tailscale.clone(),
+                exposure_listeners.clone(),
+                routes,
+            ),
+            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners),
         },
     };
     let gateway = state.gateway.clone();
+    match restore_exposures.execute().await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(count = n, "tailscale exposures served again"),
+        // Startup goes on: the exposures stay stored and show as inactive.
+        Err(e) => tracing::warn!(error = %e, "tailscale exposures not restored"),
+    }
     let renew_local = RenewLocalCertificate::new(local_issuer);
     spawn_every("local certificate", HOUR, shutdown.clone(), move || {
         let job = renew_local.clone();
@@ -486,6 +591,12 @@ async fn main() -> anyhow::Result<()> {
         power_schedule::BOOT_GRACE,
         shutdown.child_token(),
     );
+    let import_worker = imports_worker::spawn(
+        import_jobs,
+        RunImport::new(import_deps.clone()),
+        import_deps.cancels,
+        shutdown.child_token(),
+    );
     let remote_boot = remote_mounts_boot::spawn(
         auto_mount,
         remote_mounts_boot::RETRY_AFTER,
@@ -508,7 +619,7 @@ async fn main() -> anyhow::Result<()> {
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh);
+        let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh, import_worker);
         for task in apps.background {
             let _ = task.await;
         }
