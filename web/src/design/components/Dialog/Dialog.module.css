@@ -15,10 +15,11 @@
   --sq-r: var(--radius-xl);
   position: fixed;
   z-index: 9001;
-  top: 50%;
-  left: 50%;
-  width: min(420px, calc(100vw - 32px));
-  max-height: calc(100dvh - 64px);
+  /* Centred in the safe area, so a sheet never slides under the status bar or home indicator. */
+  top: calc(50% + (var(--safe-top) - var(--safe-bottom)) / 2);
+  left: calc(50% + (var(--safe-left) - var(--safe-right)) / 2);
+  width: min(420px, calc(100vw - 32px - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - 64px - var(--safe-top) - var(--safe-bottom));
   overflow: auto;
   translate: -50% -50%;
   padding: var(--space-6);
