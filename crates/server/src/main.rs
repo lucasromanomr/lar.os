@@ -1,6 +1,7 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod apps_wiring;
 mod config;
 mod disks_monitor;
 mod network_watch;
@@ -11,7 +12,6 @@ use std::time::Duration;
 
 use anyhow::Context;
 use lar_api::AppState;
-use lar_api::apps::AppsState;
 use lar_api::auth::AuthState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
@@ -21,7 +21,6 @@ use lar_api::settings::SettingsState;
 use lar_api::store::StoreState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
-use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
@@ -40,7 +39,7 @@ use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, Uploa
 use lar_application::store::{GetStoreApp, GetStoreHome, ListCategories, ListStoreApps, RefreshCatalog};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
-use lar_infrastructure::apps::{BollardEngine, SqliteAppRepository};
+use lar_infrastructure::apps::docker_arch;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
@@ -103,20 +102,13 @@ async fn main() -> anyhow::Result<()> {
                 store_dir,
                 CasaosCatalogSource::MAX_BYTES,
             )?),
-            catalog,
+            catalog.clone(),
         ),
     };
     let shutdown = CancellationToken::new();
     let catalog_refresh = tokio::spawn(refresh_catalog_daily(store.refresh.clone(), shutdown.clone()));
 
-    let app_repo = Arc::new(SqliteAppRepository::new(db.clone()));
-    let engine = Arc::new(BollardEngine::connect());
-    let apps = AppsState {
-        list: ListApps::new(app_repo.clone(), engine.clone()),
-        control: ControlApp::new(app_repo.clone(), engine.clone()),
-        logs: GetAppLogs::new(app_repo.clone(), engine.clone()),
-        stats: GetAppStats::new(app_repo, engine),
-    };
+    let apps = apps_wiring::build(&config, db.clone(), catalog.clone(), &shutdown)?;
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
     let network_changes = ChangeCoordinator::new(
@@ -136,7 +128,6 @@ async fn main() -> anyhow::Result<()> {
         set_primary: SetPrimaryLink::new(network_control.clone(), network_changes.clone()),
         confirm: ConfirmChange::new(network_changes.clone()),
     };
-    let shutdown = CancellationToken::new();
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,
@@ -221,7 +212,8 @@ async fn main() -> anyhow::Result<()> {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
         store,
-        apps,
+        apps: apps.state,
+        app_jobs: apps.jobs,
         network,
         disks,
         settings,
@@ -265,6 +257,9 @@ async fn main() -> anyhow::Result<()> {
         .await?;
     shutdown.cancel();
     let _ = catalog_refresh.await;
+    for task in apps.background {
+        let _ = task.await;
+    }
     // Stops the network watcher; re-applying is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
@@ -289,15 +284,5 @@ async fn refresh_catalog_daily(refresh: RefreshCatalog, shutdown: CancellationTo
                 Err(e) => tracing::warn!(error = %e, "app catalog refresh failed; keeping the saved catalog"),
             },
         }
-    }
-}
-
-/// Docker's name for this machine's CPU, as app catalogs list it.
-fn docker_arch() -> &'static str {
-    match std::env::consts::ARCH {
-        "x86_64" => "amd64",
-        "aarch64" => "arm64",
-        "arm" => "arm",
-        other => other,
     }
 }

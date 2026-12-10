@@ -129,6 +129,8 @@ Tudo por variáveis `LAR_*`, lidas uma vez em `crates/server/src/config.rs`:
 | `LAR_WEB_DIR` | `web/dist` | Interface compilada |
 | `LAR_FILES_ROOT` | `./data/files` (produção: `/DATA`) | Raiz do recurso de arquivos; nada fora dela é acessível |
 | `LAR_STORE_URL` | CasaOS store release zip (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Store catalog, a `.zip` or `.tar.gz` in the CasaOS layout |
+| `LAR_APPS_PUID` | `1000` | User id apps write their files as (`$PUID` in compose files) |
+| `LAR_APPS_PGID` | `1000` | Group id apps write their files as (`$PGID` in compose files) |
 | `RUST_LOG` | `info` | Nível de log (`tracing`) |
 
 Variável nova: adicione o campo em `Config`, uma linha nesta tabela e um padrão que funcione em desenvolvimento.

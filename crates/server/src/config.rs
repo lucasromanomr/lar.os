@@ -16,6 +16,10 @@ pub struct Config {
     pub files_root: PathBuf,
     /// `LAR_STORE_URL`, default the CasaOS app store release zip. A `.zip` or `.tar.gz` in the CasaOS format.
     pub store_url: String,
+    /// `LAR_APPS_PUID` and `LAR_APPS_PGID`, default `1000`: the user and group
+    /// apps write their files as (`$PUID`/`$PGID` in compose files).
+    pub apps_puid: u32,
+    pub apps_pgid: u32,
 }
 
 impl Config {
@@ -32,6 +36,12 @@ impl Config {
                 "LAR_STORE_URL",
                 "https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip",
             ),
+            apps_puid: var("LAR_APPS_PUID", "1000")
+                .parse()
+                .context("LAR_APPS_PUID must be a number")?,
+            apps_pgid: var("LAR_APPS_PGID", "1000")
+                .parse()
+                .context("LAR_APPS_PGID must be a number")?,
         })
     }
 }
