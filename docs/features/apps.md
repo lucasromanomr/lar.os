@@ -163,6 +163,14 @@ One word per app says what its icon shows, so the desktop, the Dock, the home sc
 ### Container logs
 The Apps window shows each app's container logs live, with search (matches highlighted, next and previous), a service filter when the app has several services, pause and resume, and a download of the last 10,000 lines (at most 100,000) as a text file.
 
+### Opening from any address
+"Open" (the app's page, its context menu, the store's Open button) never uses a stored server address. The host is always the one the browser is using now (`location.hostname`), so an app opens on the LAN IP, `<hostname>.local`, the Tailscale IP, the MagicDNS name or any other name the UI was reached through. Same decision and reasoning as for link shortcuts ([`links.md`](links.md#opening-from-any-address)): IP or name both work; over Tailscale the MagicDNS name is the stable one.
+- **Directly**: `<scheme>://<current host>:<webPort><webPath>`, where the scheme is the one the app's catalog entry gives (`http` unless the app serves HTTPS itself). The page's own scheme is never copied: LarOS's certificates cover only LarOS and the gateway, so copying `https:` would break apps that serve plain HTTP on their port. The tailnet reaches every port, so this also works over Tailscale.
+- **Through the gateway**: when the page itself came through a Cloudflare publication (its host is one of `GET /api/v1/cloudflare/publications`), the server's ports are not reachable, because the tunnel carries only published names. If one of the app's enabled gateway routes (`GET /api/v1/gateway/routes`, `appId`) has a publication, the app opens at `<page scheme>//<published name><webPath>`. Without one it falls back to host and port, which is the best guess left.
+- The UI reads the gateway lists only when the page's host is neither an IP nor one of the server's own names, so on the LAN and the tailnet opening an app costs a single request per session (`GET /api/v1/system/addresses`).
+- Tailscale exposures (`https://<MagicDNS name>:<port>`) are not chosen automatically: on the tailnet the app's own port already answers.
+- The rule is `appOpenUrl` in `web/src/lib/serverUrl/`, with tests.
+
 ## API
 | Route | What it does |
 |---|---|

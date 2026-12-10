@@ -131,6 +131,7 @@
   "common.retry": "Tentar de novo",
   "common.save": "Salvar",
   "desktop.icons": "Apps na área de trabalho",
+  "dock.keep": "Manter no Dock",
   "dock.open": "Abrir",
   "dock.quit": "Fechar",
   "dock.running": "{app}, aberto",
