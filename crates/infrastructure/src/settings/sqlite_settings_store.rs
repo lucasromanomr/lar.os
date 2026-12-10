@@ -68,6 +68,7 @@ fn encode(patch: &SettingsPatch) -> Vec<(&'static str, Value)> {
         wallpaper,
         timezone,
         update_channel,
+        auto_install_updates,
         reduce_transparency,
         dock_magnification,
     } = patch;
@@ -79,6 +80,7 @@ fn encode(patch: &SettingsPatch) -> Vec<(&'static str, Value)> {
         ("wallpaper", wallpaper.as_ref().map(wallpaper_json)),
         ("timezone", timezone.as_ref().map(|v| json!(v.as_str()))),
         ("updateChannel", update_channel.map(|v| json!(v.as_str()))),
+        ("autoInstallUpdates", auto_install_updates.map(Value::Bool)),
         ("reduceTransparency", reduce_transparency.map(Value::Bool)),
         ("dockMagnification", dock_magnification.map(Value::Bool)),
     ]
@@ -121,6 +123,7 @@ fn set(patch: &mut SettingsPatch, key: &str, value: &Value) -> Option<()> {
         "accent" => patch.accent = Accent::parse(text()?).ok(),
         "timezone" => patch.timezone = Timezone::parse(text()?).ok(),
         "updateChannel" => patch.update_channel = UpdateChannel::parse(text()?).ok(),
+        "autoInstallUpdates" => patch.auto_install_updates = Some(value.as_bool()?),
         "reduceTransparency" => patch.reduce_transparency = Some(value.as_bool()?),
         "dockMagnification" => patch.dock_magnification = Some(value.as_bool()?),
         "wallpaper" => {
@@ -151,6 +154,7 @@ mod tests {
             wallpaper: Some(Wallpaper::Custom),
             timezone: Some(Timezone::parse("America/Sao_Paulo").unwrap()),
             update_channel: Some(UpdateChannel::Beta),
+            auto_install_updates: Some(true),
             reduce_transparency: Some(true),
             dock_magnification: Some(false),
         }

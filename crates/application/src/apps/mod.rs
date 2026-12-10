@@ -1,6 +1,7 @@
 mod auto_update_apps;
 mod check_app_compose;
 mod check_updates;
+mod consent;
 mod control_app;
 mod convert_custom_app;
 mod download_app_logs;
@@ -48,6 +49,7 @@ mod job_board_tests;
 pub use auto_update_apps::{AutoUpdateApps, AutoUpdateRound};
 pub use check_app_compose::{CheckAppCompose, ComposeCheck, ComposeProblem};
 pub use check_updates::{AppUpdate, CheckUpdates};
+pub use consent::ConsentCheck;
 pub use control_app::ControlApp;
 pub use convert_custom_app::{ConvertCustomApp, CustomDraft};
 pub use download_app_logs::DownloadAppLogs;

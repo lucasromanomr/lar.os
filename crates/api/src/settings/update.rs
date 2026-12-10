@@ -31,6 +31,8 @@ pub struct SettingsPatchDto {
     #[ts(optional, as = "Option<UpdateChannelDto>")]
     pub update_channel: Option<String>,
     #[ts(optional)]
+    pub auto_install_updates: Option<bool>,
+    #[ts(optional)]
     pub reduce_transparency: Option<bool>,
     #[ts(optional)]
     pub dock_magnification: Option<bool>,
@@ -53,6 +55,7 @@ impl TryFrom<SettingsPatchDto> for SettingsPatch {
                 .as_deref()
                 .map(UpdateChannel::parse)
                 .transpose()?,
+            auto_install_updates: dto.auto_install_updates,
             reduce_transparency: dto.reduce_transparency,
             dock_magnification: dto.dock_magnification,
         })

@@ -52,6 +52,7 @@ impl IntoResponse for ApiError {
             DomainError::Rule { code, kind, .. } => match kind {
                 RuleKind::Invalid => (StatusCode::BAD_REQUEST, *code),
                 RuleKind::Conflict => (StatusCode::CONFLICT, *code),
+                RuleKind::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, *code),
             },
             DomainError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             DomainError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),

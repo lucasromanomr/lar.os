@@ -28,6 +28,7 @@ pub struct AppState {
     pub desktop: crate::desktop::DesktopState,
     pub cloudflare: crate::cloudflare::CloudflareState,
     pub tailscale: crate::tailscale::TailscaleState,
+    pub updates: crate::updates::UpdatesState,
     /// `LAR_TRIAL`: refuse machine-wide actions (see `crate::trial`).
     pub trial: bool,
 }

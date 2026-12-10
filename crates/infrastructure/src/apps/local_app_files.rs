@@ -10,6 +10,8 @@ const COMPOSE: &str = "docker-compose.yml";
 const PREVIOUS: &str = "docker-compose.prev.yml";
 const BASE: &str = "docker-compose.base.yml";
 const ORIGINAL: &str = "docker-compose.original.yml";
+/// Digest of the compose file the user accepted, one line of hex.
+const APPROVAL: &str = "approval.sha256";
 const APP_DATA: &str = "AppData";
 
 /// App files on the local disk: `<apps_dir>/<id>/docker-compose.yml` (plus the
@@ -102,6 +104,16 @@ impl AppFiles for LocalAppFiles {
 
     async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError> {
         read_optional(&self.dir(id).join(BASE)).await
+    }
+
+    async fn read_approval(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        read_optional(&self.dir(id).join(APPROVAL)).await
+    }
+
+    async fn write_approval(&self, id: &AppId, digest: &str) -> Result<(), DomainError> {
+        write_atomic(&self.dir(id), APPROVAL, &format!("{digest}\n"))
+            .await
+            .map(drop)
     }
 
     async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError> {
@@ -214,6 +226,9 @@ mod tests {
         files.write_original(&id, None).await.unwrap();
         files.write_original(&id, None).await.unwrap();
         assert_eq!(files.read_original(&id).await.unwrap(), None);
+        assert_eq!(files.read_approval(&id).await.unwrap(), None);
+        files.write_approval(&id, "ab12").await.unwrap();
+        assert_eq!(files.read_approval(&id).await.unwrap().as_deref(), Some("ab12\n"));
         files.remove_app(&id).await.unwrap();
         files.remove_app(&id).await.unwrap();
         assert!(!dir.path().join("apps/web").exists());

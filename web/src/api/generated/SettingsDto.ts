@@ -12,4 +12,8 @@ export type SettingsDto = { name: string, language: LanguageDto, theme: ThemeDto
 /**
  * IANA name, such as `America/Sao_Paulo`.
  */
-timezone: string, updateChannel: UpdateChannelDto, reduceTransparency: boolean, dockMagnification: boolean, };
+timezone: string, updateChannel: UpdateChannelDto, 
+/**
+ * Install new versions on their own between 03:00 and 05:00.
+ */
+autoInstallUpdates: boolean, reduceTransparency: boolean, dockMagnification: boolean, };

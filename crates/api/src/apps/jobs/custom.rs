@@ -7,6 +7,7 @@ use ts_rs::TS;
 
 use super::AppJobsState;
 use super::dto::JobTicketDto;
+use super::permissions_dto::PermissionsDto;
 use crate::error::ApiError;
 
 /// Body of `POST /api/v1/apps/custom`: an app from the user's own compose file.
@@ -26,6 +27,11 @@ pub struct CustomAppRequest {
     pub web_path: Option<String>,
     /// The Compose YAML.
     pub compose: String,
+    /// The permissions the user saw and allowed; required when the file asks
+    /// for host-level power.
+    #[serde(default)]
+    #[ts(optional)]
+    pub approved: Option<PermissionsDto>,
 }
 
 /// `POST /api/v1/apps/custom`: starts installing a custom app.
@@ -42,6 +48,7 @@ pub async fn handle(
         compose: req.compose,
         source: AppSource::Custom,
     };
-    let ticket = state.custom.execute(app).await?;
+    let approved = req.approved.map(Into::into);
+    let ticket = state.custom.execute(app, approved.as_ref()).await?;
     Ok(JobTicketDto::accepted(ticket))
 }

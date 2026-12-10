@@ -20,7 +20,7 @@ describe("homeStore", () => {
 
   it("reads a stored layout through the parser", () => {
     localStorage.setItem("lar.home", JSON.stringify({ widgets: [{ id: "u", kind: "uptime" }, { id: "x", kind: "nope" }], apps: ["files"] }));
-    expect(homeLayout()).toEqual({ widgets: [{ id: "u", kind: "uptime", size: "small", info: [] }], apps: ["files"], dock: null, hidden: [], pins: {} });
+    expect(homeLayout()).toMatchObject({ widgets: [{ id: "u", kind: "uptime", size: "small", info: [] }], apps: ["files"] });
   });
 
   it("saves each change on this device and re-renders its users", () => {

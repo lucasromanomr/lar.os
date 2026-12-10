@@ -1,0 +1,83 @@
+# Software updates
+
+## Goal
+LarOS updates itself from its own GitHub releases. The owner sees in Settings › General › Software update which version runs, which one is newest on the chosen channel and what changed, and installs it with one button, or lets the server install it on its own at night.
+
+## Where releases come from
+- The repository is `LAR_UPDATE_REPO` (`owner/name`, default `lucasromanomr/lar.os`). An empty value turns updates off: the status still answers (with `enabled: false`), while checking and installing answer 503 `updates_disabled`, and the screen says updates are off.
+- The server asks `GET https://api.github.com/repos/<repo>/releases?per_page=30` without a token, with `User-Agent: LarOS-updater` and `Accept: application/vnd.github+json`.
+- Drafts are ignored, and so is any release whose tag is not `v<semver>` (`v0.2.0`, `v0.3.0-beta.1`).
+- **Stable** channel: releases with `prerelease == false`. **Beta** channel: every release, stable or pre-release. Either way the highest version wins, by semantic-version precedence: a pre-release is lower than its release (`0.3.0-beta.1` < `0.3.0`), numeric identifiers compare as numbers (`beta.2` < `beta.10`), build metadata is ignored.
+- Only the newest stable release and the newest release overall are kept in memory, so switching channel needs no new check.
+- Notes are the release body (Markdown), cut to 20 000 characters.
+- The running version is the `lar-server` crate version (the workspace version). An update is available when the channel's newest version is strictly higher.
+
+## Release contract
+Each release carries, per processor (`aarch64` or `x86_64`, from the machine LarOS was built for):
+
+- `lar-<version>-<arch>.tar.gz`, with a single top folder `lar-<version>-<arch>/` holding `bin/lar`, `web/`, `install.sh`, `lar.service`, `VERSION` and the other files of the install.
+- `lar-<version>-<arch>.tar.gz.sha256`, one line: `<64 hex digits>  <file name>`.
+
+A release without both files for this processor cannot be installed (`update_package_missing`).
+
+## Installing
+1. Only one install at a time: a second one answers 409 `update_in_progress`. A check while an install runs answers the same.
+2. Before downloading, the server makes sure it can install at all: it must run from `/opt/lar` and `systemd-run` must exist. In development neither holds, so the answer is 409 `update_not_installable` and nothing is downloaded.
+3. The checksum file is read first (1 KiB at most). The archive then streams to `<LAR_DATA_DIR>/updates/`, never whole into memory, hashed with SHA-256 on the way; progress (0..1) shows on the screen. A size limit of 512 MiB guards the disk.
+4. A different hash removes the download and fails with `update_checksum_mismatch`.
+5. The archive is unpacked into `<LAR_DATA_DIR>/updates/lar-<version>-<arch>/`, replacing an older unpack of the same name. Every entry must sit below the top folder: absolute paths, `..`, hard links and links that point outside the folder are refused (`update_package_invalid`), and nothing of that archive is kept.
+6. The installer runs outside `lar.service`, so restarting LarOS does not stop it: `systemd-run --unit=lar-update --collect --quiet <unpacked>/install.sh --upgrade`, with each argument passed on its own (never a shell). `install.sh --upgrade` swaps `/opt/lar/bin` and `/opt/lar/web`, restarts LarOS, checks `/api/health` and puts the old version back when that fails.
+7. The state then reads `installing` until LarOS restarts. If it still runs 15 minutes later, the install is taken as failed (`update_install_failed`) and can be tried again.
+
+Download or unpack failures leave the state `failed` with their code; the running version is never touched before step 6.
+
+## Checking on its own and installing at night
+- A background task checks 2 minutes after start and then every 6 hours. Failures are logged and shown as `update_check_failed`.
+- **Install automatically** (`autoInstallUpdates` in the settings, default off) lives with `updateChannel` in `/api/v1/settings`. When it is on and the channel has a newer version, the task installs it between 03:00 and 05:00 local time (the machine's time zone). The task looks every 10 minutes, using what the last check found, so the night window is never missed between two checks.
+- The task ends with the server (cancellation token).
+
+## Trial mode
+Updates replace LarOS's own program, not anything Home io uses, so checking and installing stay allowed under `LAR_TRIAL`.
+
+## API
+Every route needs a session.
+
+- `GET /api/v1/updates`: the status.
+- `POST /api/v1/updates/check`: checks now and answers the status.
+- `POST /api/v1/updates/install`: starts download, checks and install in the background and answers 202 with the status.
+
+Status body:
+
+```json
+{
+  "enabled": true,
+  "currentVersion": "0.1.0",
+  "channel": "stable",
+  "latest": { "version": "0.2.0", "publishedAt": "2026-12-01T10:00:00Z", "notesUrl": "https://github.com/…", "notes": "…" },
+  "updateAvailable": true,
+  "autoInstall": false,
+  "lastCheckedAt": "2026-12-10T12:00:00Z",
+  "state": "idle",
+  "progress": null,
+  "errorCode": null
+}
+```
+
+`state` is `idle`, `checking`, `downloading`, `installing` or `failed`; `progress` is a number from 0 to 1 only while downloading; `errorCode` explains `failed`.
+
+## Error codes
+| Code | Status | When |
+|---|---|---|
+| `updates_disabled` | 503 | `LAR_UPDATE_REPO` is empty |
+| `update_check_failed` | 503 | GitHub could not be reached or answered something unreadable |
+| `update_in_progress` | 409 | an install is already running |
+| `update_not_available` | 409 | install asked with no newer version on the channel |
+| `update_not_installable` | 409 | not running from `/opt/lar`, or no `systemd-run` |
+| `update_package_missing` | — (status) | the release lacks this processor's files |
+| `update_download_failed` | — (status) | the download broke or was too large |
+| `update_checksum_mismatch` | — (status) | the archive's hash differs from its checksum file |
+| `update_package_invalid` | — (status) | the archive has entries outside its top folder or no `install.sh` |
+| `update_install_failed` | — (status) | `systemd-run` failed, or LarOS did not restart in 15 minutes |
+
+## Screen
+Settings › General › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress bar while downloading, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
