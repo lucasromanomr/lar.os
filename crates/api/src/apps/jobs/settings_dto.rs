@@ -1,9 +1,13 @@
 //! DTOs of an app's settings.
 
 use lar_application::apps::AppSettingsView;
-use lar_domain::apps::{AppNetwork, AppSettings, GpuMode, RestartPolicy};
+use lar_domain::apps::{AppNetwork, AppOverrides, AppSettings, GpuMode, ImagePolicy, RestartPolicy};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use super::settings_advanced_dto::{
+    Change, EnvOverrideDto, LabelOverrideDto, PortOverrideDto, VolumeOverrideDto, lists,
+};
 
 /// When Docker restarts the app's containers; `file` keeps what the app's file says.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
@@ -39,6 +43,16 @@ pub enum GpuModeDto {
     Auto,
 }
 
+/// How the app follows its image tags: `follow` runs what the tag points to
+/// after each update; `pinned` keeps the exact builds running when it was set.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ImagePolicyDto {
+    Follow,
+    Pinned,
+}
+
 /// An app's settings.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -52,8 +66,25 @@ pub struct AppSettingsDto {
     pub read_only: Vec<String>,
     pub network: AppNetworkDto,
     pub gpu: GpuModeDto,
+    pub image_policy: ImagePolicyDto,
     /// Host folders the app mounts.
     pub binds: Vec<String>,
+    /// Name shown instead of the app's own; `null` keeps the app's.
+    pub display_name: Option<String>,
+    /// Icon (`http(s)` link or `/path`) shown instead of the app's own.
+    pub icon_url: Option<String>,
+    /// Host ports the user chose, by service and container port.
+    pub ports: Vec<PortOverrideDto>,
+    /// Environment variables the user set.
+    pub env: Vec<EnvOverrideDto>,
+    /// Extra host folders the user mounted.
+    pub volumes: Vec<VolumeOverrideDto>,
+    /// Extra container labels.
+    pub labels: Vec<LabelOverrideDto>,
+    /// Services of the app's file, the targets of the lists above.
+    pub services: Vec<String>,
+    /// Ports the app's file publishes, before the user's changes.
+    pub file_ports: Vec<PortOverrideDto>,
 }
 
 /// Body of `PATCH /api/v1/apps/{id}/settings`: only the fields to change.
@@ -74,6 +105,28 @@ pub struct AppSettingsPatch {
     pub network: Option<AppNetworkDto>,
     #[ts(optional)]
     pub gpu: Option<GpuModeDto>,
+    #[ts(optional)]
+    pub image_policy: Option<ImagePolicyDto>,
+    /// `null` goes back to the app's own name; never restarts the app.
+    #[serde(default)]
+    #[ts(as = "Option<String>", optional = nullable)]
+    pub display_name: Change,
+    /// `null` goes back to the app's own icon; never restarts the app.
+    #[serde(default)]
+    #[ts(as = "Option<String>", optional = nullable)]
+    pub icon_url: Change,
+    /// Replaces the whole list.
+    #[ts(optional)]
+    pub ports: Option<Vec<PortOverrideDto>>,
+    /// Replaces the whole list.
+    #[ts(optional)]
+    pub env: Option<Vec<EnvOverrideDto>>,
+    /// Replaces the whole list.
+    #[ts(optional)]
+    pub volumes: Option<Vec<VolumeOverrideDto>>,
+    /// Replaces the whole list.
+    #[ts(optional)]
+    pub labels: Option<Vec<LabelOverrideDto>>,
 }
 
 impl AppSettingsPatch {
@@ -91,13 +144,40 @@ impl AppSettingsPatch {
                 GpuModeDto::None => GpuMode::None,
                 GpuModeDto::Auto => GpuMode::Auto,
             }),
+            // Pinning keeps the pins already made; the use case makes them otherwise.
+            image_policy: match (self.image_policy, current.image_policy) {
+                (None, policy) => policy,
+                (Some(ImagePolicyDto::Follow), _) => ImagePolicy::Follow,
+                (Some(ImagePolicyDto::Pinned), ImagePolicy::Follow) => {
+                    ImagePolicy::Pinned(Default::default())
+                }
+                (Some(ImagePolicyDto::Pinned), pinned) => pinned,
+            },
+            // Names are trimmed here; the domain checks what is left.
+            display_name: self
+                .display_name
+                .apply(current.display_name)
+                .map(|n| n.trim().to_owned()),
+            icon_url: self.icon_url.apply(current.icon_url),
+            overrides: AppOverrides {
+                ports: pick(self.ports, current.overrides.ports),
+                env: pick(self.env, current.overrides.env),
+                volumes: pick(self.volumes, current.overrides.volumes),
+                labels: pick(self.labels, current.overrides.labels),
+            },
         }
     }
+}
+
+/// The sent list converted, or the current one.
+fn pick<D: Into<T>, T>(sent: Option<Vec<D>>, current: Vec<T>) -> Vec<T> {
+    sent.map_or(current, |list| list.into_iter().map(Into::into).collect())
 }
 
 impl From<AppSettingsView> for AppSettingsDto {
     fn from(v: AppSettingsView) -> Self {
         let s = v.settings;
+        let (ports, env, volumes, labels) = lists(s.overrides);
         Self {
             auto_update: s.auto_update,
             restart: s.restart.map_or(RestartPolicyDto::File, RestartPolicyDto::from),
@@ -108,7 +188,20 @@ impl From<AppSettingsView> for AppSettingsDto {
                 GpuMode::None => GpuModeDto::None,
                 GpuMode::Auto => GpuModeDto::Auto,
             },
+            image_policy: if s.image_policy.is_pinned() {
+                ImagePolicyDto::Pinned
+            } else {
+                ImagePolicyDto::Follow
+            },
             binds: v.binds,
+            display_name: s.display_name,
+            icon_url: s.icon_url,
+            ports,
+            env,
+            volumes,
+            labels,
+            services: v.services,
+            file_ports: v.file_ports.into_iter().map(Into::into).collect(),
         }
     }
 }

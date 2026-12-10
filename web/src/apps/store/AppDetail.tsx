@@ -1,10 +1,9 @@
 import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
-import { Button, Card, EmptyState, Section, Spinner } from "@/design";
+import { AppIcon, Button, Card, EmptyState, Section, Spinner } from "@/design";
 import { t } from "@/i18n";
 import { GetButton } from "./GetButton";
-import { paragraphs } from "./logic";
-import { StoreAppIcon } from "./StoreAppIcon";
+import { appGlyph, categoryName, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
 import styles from "./Detail.module.css";
 
@@ -19,10 +18,11 @@ export function AppDetail({ id }: { id: string }) {
 }
 
 function DetailBody({ app }: { app: StoreAppDto }) {
+  const glyph = appGlyph(app.category);
   return (
     <article className={styles.detail}>
       <header className={styles.hero}>
-        <StoreAppIcon src={app.icon || null} category={app.category} size={112} />
+        <AppIcon icon={glyph.icon} tone={glyph.tone} size={112} src={app.icon || null} />
         <div className={styles.heroText}>
           <h2 className={styles.name}>{app.name}</h2>
           <p className={styles.tagline}>{app.tagline}</p>
@@ -44,7 +44,7 @@ function DetailBody({ app }: { app: StoreAppDto }) {
       )}
 
       {app.description && (
-        <Section title={t("apps.store.about")}>
+        <Section inset={false} title={t("apps.store.about")}>
           <div className={styles.prose}>
             {paragraphs(app.description).map((p) => (
               <p key={p}>{p}</p>
@@ -54,7 +54,7 @@ function DetailBody({ app }: { app: StoreAppDto }) {
       )}
 
       {app.releaseNotes && (
-        <Section title={t("apps.store.whatsNew")}>
+        <Section inset={false} title={t("apps.store.whatsNew")}>
           <Card>
             <p className={styles.version}>{t("apps.store.versionN", { version: app.version })}</p>
             <p className={styles.notes}>{app.releaseNotes}</p>
@@ -62,10 +62,10 @@ function DetailBody({ app }: { app: StoreAppDto }) {
         </Section>
       )}
 
-      <Section title={t("apps.store.information")}>
+      <Section inset={false} title={t("apps.store.information")}>
         <dl className={styles.facts}>
           <Fact label={t("apps.store.developer")} value={app.developer || app.author} />
-          <Fact label={t("apps.store.category")} value={app.category} />
+          <Fact label={t("apps.store.category")} value={categoryName(app.category)} />
           <Fact label={t("apps.store.version")} value={app.version} />
           <Fact label={t("apps.store.updated")} value={app.updatedAt ?? ""} />
           <Fact label={t("apps.store.architectures")} value={app.architectures.join(", ") || t("apps.store.anyArch")} />

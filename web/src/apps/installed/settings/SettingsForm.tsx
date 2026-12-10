@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type RestartPolicyDto } from "@/api/appJobs";
+import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type ImagePolicyDto, type RestartPolicyDto } from "@/api/appJobs";
 import { ApiError } from "@/api/client";
-import { Button, ListGroup, ListRow, Section, Segmented, TextField, Toggle } from "@/design";
+import { Button, ListGroup, ListRow, Section, Segmented, type SegmentedOption, SheetFooter, TextField, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
@@ -15,13 +15,16 @@ type Props = {
   /** The server's GPU hardware; `null` while unknown. */
   gpu: GpuDto | null;
   busy: boolean;
+  /** The server saved new settings. */
+  onSaved?: (settings: AppSettingsDto) => void;
 };
 
 const RESTARTS: readonly RestartPolicyDto[] = ["file", "no", "always", "unless-stopped", "on-failure"];
 const NETWORKS: readonly AppNetworkDto[] = ["default", "host", "shared"];
+const IMAGE_POLICIES: readonly ImagePolicyDto[] = ["follow", "pinned"];
 
 /** The settings form of one app, starting from `initial`. */
-export function SettingsForm({ appId, initial, gpu, busy }: Props) {
+export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
   const [sending, setSending] = useState(false);
@@ -40,13 +43,14 @@ export function SettingsForm({ appId, initial, gpu, busy }: Props) {
         setSending(false);
         setSaved(answer.settings);
         setDraft(draftOf(answer.settings));
+        onSaved?.(answer.settings);
       },
-      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.code === "invalid" ? e.message : t("installed.actionFailed"))),
+      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.code === "invalid" ? t("installed.settings.invalid") : t("installed.actionFailed"))),
     );
   };
 
   return (
-    <Section title={t("installed.settings.title")}>
+    <Section inset={false} title={t("installed.settings.runtime")}>
       <ListGroup>
         <ListRow
           title={t("installed.settings.autoUpdate")}
@@ -82,27 +86,40 @@ export function SettingsForm({ appId, initial, gpu, busy }: Props) {
           }
         />
       </ListGroup>
-      <div className={styles.choice}>
-        <span className={styles.label}>{t("installed.settings.restart")}</span>
-        <div className={styles.scroll}>
-          <Segmented label={t("installed.settings.restart")} options={RESTARTS.map((value) => ({ value, label: t(`installed.restartPolicy.${value}`) }))} value={draft.restart} onChange={(v) => set("restart", v)} />
-        </div>
-      </div>
-      <div className={styles.choice}>
-        <span className={styles.label}>{t("installed.settings.network")}</span>
-        <div className={styles.scroll}>
-          <Segmented label={t("installed.settings.network")} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
-        </div>
-        <span className={styles.hint}>{t(`installed.networkHint.${draft.network}`)}</span>
+      <div className={styles.choices}>
+        <Choice label={t("installed.settings.restart")} options={RESTARTS.map((value) => ({ value, label: t(`installed.restartPolicy.${value}`) }))} value={draft.restart} onChange={(v) => set("restart", v)} />
+        <Choice label={t("installed.settings.network")} hint={t(`installed.networkHint.${draft.network}`)} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
+        <Choice label={t("installed.settings.imageUpdates")} hint={t(`installed.imagePolicyHint.${draft.imagePolicy}`)} options={IMAGE_POLICIES.map((value) => ({ value, label: t(`installed.imagePolicy.${value}`) }))} value={draft.imagePolicy} onChange={(v) => set("imagePolicy", v)} />
       </div>
       <ReadOnlyFolders binds={saved.binds} readOnly={draft.readOnly} onChange={(readOnly) => set("readOnly", readOnly)} />
-      <div className={styles.footer}>
-        {changed && restartsApp(patch) && <span className={styles.hint}>{t("installed.settings.restartNote")}</span>}
-        {error && <span className={styles.error} role="alert">{error}</span>}
-        <Button variant="primary" size="sm" disabled={!changed || sending || busy} onClick={save}>
+      <SheetFooter
+        cancel={t("common.close")}
+        start={
+          <>
+            {changed && restartsApp(patch) && <span>{t("installed.settings.restartNote")}</span>}
+            {error && <span className={styles.error} role="alert">{error}</span>}
+          </>
+        }
+      >
+        <Button variant="primary" disabled={!changed || sending || busy} onClick={save}>
           {t("installed.settings.save")}
         </Button>
-      </div>
+      </SheetFooter>
     </Section>
+  );
+}
+
+type ChoiceProps<T extends string> = { label: string; hint?: string; options: SegmentedOption<T>[]; value: T; onChange: (value: T) => void };
+
+/** A labelled row of segments that scrolls sideways when it does not fit, with an optional hint. */
+function Choice<T extends string>({ label, hint, options, value, onChange }: ChoiceProps<T>) {
+  return (
+    <div className={styles.choice}>
+      <span className={styles.label}>{label}</span>
+      <div className={styles.scroll}>
+        <Segmented label={label} options={options} value={value} onChange={onChange} />
+      </div>
+      {hint && <span className={styles.hint}>{hint}</span>}
+    </div>
   );
 }

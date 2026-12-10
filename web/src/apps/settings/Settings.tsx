@@ -62,9 +62,12 @@ export function Settings() {
       ) : (
         <>
           <PageHeader leading={leading} eyebrow={t(SECTIONS.find((s) => s.id === page.section)?.titleKey ?? "apps.settings")} title={t(page.titleKey)} />
-          <Suspense fallback={<Spinner label={t("common.loading")} />}>
-            <page.Component />
-          </Suspense>
+          {/* Keyed by page so each page settles in when it replaces the last one. */}
+          <div key={page.id} className="enter">
+            <Suspense fallback={<Spinner label={t("common.loading")} />}>
+              <page.Component />
+            </Suspense>
+          </div>
                   </>
       )}
     </SplitView>

@@ -1,6 +1,5 @@
 // Fake job backend for `VITE_MOCK=1`: installs and updates advance with the clock, so the
 // progress UI can be seen without a server.
-import type { AppUpdateDto } from "./generated/AppUpdateDto";
 import type { ConvertRequest } from "./generated/ConvertRequest";
 import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
@@ -18,7 +17,7 @@ let nextId = 1;
 export const mockInstalled = new Set<string>();
 /** Ids of apps the mock removed or updated, so lists and update badges follow. */
 export const mockRemoved = new Set<string>();
-const mockUpdated = new Set<string>();
+export const mockUpdated = new Set<string>();
 
 /** Starts a fake job that runs with the clock. */
 export function startMockJob(appId: string, kind: JobKindDto): { jobId: number; appId: string } {
@@ -42,7 +41,11 @@ export function snapshot({ job, at }: Started, now = Date.now()): JobDto {
 }
 
 function plan(storeId: string): InstallPreviewDto {
-  const elevated = ["home-brain", "dns-shield", "tunnel"].includes(storeId);
+  const hostNetwork = ["home-brain", "dns-shield", "tunnel"].includes(storeId);
+  const devices = storeId === "tunnel" ? ["/dev/net/tun"] : storeId === "movie-night" ? ["/dev/dri"] : [];
+  const capabilities = storeId === "dns-shield" || storeId === "tunnel" ? ["NET_ADMIN"] : [];
+  // Same rule as the server: host access of any kind, devices or capabilities.
+  const elevated = hostNetwork || devices.length > 0 || capabilities.length > 0;
   return {
     appId: storeId,
     name: storeId,
@@ -50,12 +53,12 @@ function plan(storeId: string): InstallPreviewDto {
     installed: mockInstalled.has(storeId),
     webPort: 8096,
     permissions: {
-      hostNetwork: elevated,
+      hostNetwork,
       privileged: storeId === "home-brain",
       hostProcesses: false,
       dockerSocket: false,
-      devices: storeId === "tunnel" ? ["/dev/net/tun"] : storeId === "movie-night" ? ["/dev/dri"] : [],
-      capabilities: storeId === "dns-shield" || storeId === "tunnel" ? ["NET_ADMIN"] : [],
+      devices,
+      capabilities,
       sharedFolders: ["/DATA/Media"],
       systemPaths: storeId === "home-brain" ? ["/run/dbus"] : [],
       elevated,
@@ -81,15 +84,11 @@ function convert(body: ConvertRequest): ConvertedAppDto {
   };
 }
 
-const updates = (): AppUpdateDto[] =>
-  mockUpdated.has("movie-night") ? [] : [{ appId: "movie-night", currentVersion: "1.4.2", storeVersion: "1.5.0", newerImages: [] }];
-
 /** Answers job paths, or `undefined` for anything else. */
 export function jobsMockRoute(method: string, url: URL, body: unknown): unknown {
   const path = url.pathname;
   if (path === "/api/v1/apps/plan") return plan(url.searchParams.get("storeId") ?? "");
   if (path === "/api/v1/apps/jobs") return started.map((s) => snapshot(s));
-  if (path === "/api/v1/apps/updates") return updates();
   if (method === "POST" && path === "/api/v1/apps/install") return startMockJob((body as { storeId: string }).storeId, "install");
   if (method === "POST" && path === "/api/v1/apps/custom/convert") return convert(body as ConvertRequest);
   if (method === "POST" && path === "/api/v1/apps/custom") return startMockJob((body as { id: string }).id, "install");

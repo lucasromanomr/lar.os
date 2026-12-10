@@ -9,6 +9,7 @@ import { useNow } from "../common/useNow";
 import { AppGrid } from "./AppGrid";
 import { HomeLinks } from "./HomeLinks";
 import { HomeMenu } from "./HomeMenu";
+import { HomeWidgets } from "./HomeWidgets";
 import { ServerCard } from "./ServerCard";
 import styles from "./Handheld.module.css";
 
@@ -34,6 +35,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
         <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditing("new")} />
       </header>
       <ServerCard summary={summary} />
+      <HomeWidgets />
       <NowPlaying className="material" />
       <AppGrid apps={APPS} onOpen={onOpen} label={t("shell.apps")} />
       <HomeLinks onEdit={setEditing} />

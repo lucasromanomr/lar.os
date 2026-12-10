@@ -5,7 +5,7 @@ import { AppIcon, Button, EmptyState, Section } from "@/design";
 import { t } from "@/i18n";
 import { AppGrid } from "./AppTile";
 import { FeaturedCard } from "./FeaturedCard";
-import { categoryGlyph } from "./logic";
+import { categoryGlyph, categoryName } from "./logic";
 import styles from "./Store.module.css";
 
 type Props = {
@@ -30,12 +30,12 @@ export function DiscoverPage({ home, onOpenApp, onOpenCategory, onRefreshed, sho
         </div>
       )}
       {home.recommended.length > 0 && (
-        <Section title={t("apps.store.recommended")}>
+        <Section inset={false} title={t("apps.store.recommended")}>
           <AppGrid apps={home.recommended} onOpen={onOpenApp} />
         </Section>
       )}
       {showCategories && (
-        <Section title={t("apps.store.categories")}>
+        <Section inset={false} title={t("apps.store.categories")}>
           <ul className={styles.categoryList}>
             {home.categories.map((c) => {
               const glyph = categoryGlyph(c.name);
@@ -43,7 +43,7 @@ export function DiscoverPage({ home, onOpenApp, onOpenCategory, onRefreshed, sho
                 <li key={c.name}>
                   <button type="button" className={`${styles.categoryChip} sq`} onClick={() => onOpenCategory(c.name)}>
                     <AppIcon icon={glyph.icon} tone={glyph.tone} size={30} />
-                    <span>{c.name}</span>
+                    <span>{categoryName(c.name)}</span>
                     <span className={styles.count}>{c.count}</span>
                   </button>
                 </li>

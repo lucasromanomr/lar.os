@@ -6,7 +6,23 @@ import type { ContainerDto } from "./ContainerDto";
 /**
  * An installed app with its live state.
  */
-export type AppDto = { id: string, name: string, icon: string | null, webPort: number | null, webPath: string, source: AppSourceDto, version: string | null, 
+export type AppDto = { id: string, 
+/**
+ * The name the user chose, or the app's own.
+ */
+name: string, 
+/**
+ * The icon the user chose, or the app's own.
+ */
+icon: string | null, 
+/**
+ * Whether `name` is the user's choice.
+ */
+customName: boolean, 
+/**
+ * Whether `icon` is the user's choice.
+ */
+customIcon: boolean, webPort: number | null, webPath: string, source: AppSourceDto, version: string | null, 
 /**
  * RFC 3339, UTC.
  */

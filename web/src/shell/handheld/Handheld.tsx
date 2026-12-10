@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOpenAppRequests } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { Wallpaper } from "../common/Wallpaper";
 import { useSummary } from "../common/useSummary";
@@ -23,6 +24,7 @@ export function Handheld({ user, onSignOut }: ShellProps) {
     opener.current?.focus();
     opener.current = null;
   }, [openId]);
+  useOpenAppRequests(open);
   const app = openId ? findApp(openId) : undefined;
   return (
     <>

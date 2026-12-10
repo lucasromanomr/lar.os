@@ -1,18 +1,19 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ContextMenuArea, SearchField, useMediaQuery } from "@/design";
-import { filesApi, type FileEntry } from "@/api/files";
+import { filesApi } from "@/api/files";
 import type { NewImport } from "@/api/imports";
 import { t } from "@/i18n";
-import { playAudio } from "@/shell/common/player";
+import { useEntryHandlers } from "../hooks/useEntryHandlers";
+import { useEntryOps } from "../hooks/useEntryOps";
 import { useFileActions } from "../hooks/useFileActions";
 import { useFolder } from "../hooks/useFolder";
 import { folderKeyHandler } from "../hooks/useFolderKeys";
 import type { HistoryNav } from "../hooks/useHistoryNav";
-import { isAudio, isPreviewable } from "../lib/fileType";
+import { isPreviewable } from "../lib/fileType";
 import { canImportFrom } from "../lib/imports";
 import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
-import type { EntryHandlers } from "./entryMenu";
+import { EntrySheets } from "./EntrySheets";
 import { FolderActions } from "./FolderActions";
 import { FolderBody } from "./FolderBody";
 import { backgroundItems } from "./folderMenus";
@@ -21,7 +22,6 @@ import { ImportDialog } from "./imports/ImportDialog";
 import { NameDialog } from "./NameDialog";
 import { Notice } from "./Notice";
 import { PathTitle } from "./PathTitle";
-import { ShareDialog } from "./share/ShareDialog";
 import { Toolbar } from "./Toolbar";
 import styles from "./FolderView.module.css";
 
@@ -44,28 +44,17 @@ export type FolderViewProps = {
 export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice }: FolderViewProps) {
   const folder = useFolder(path, refreshKey);
   const actions = useFileActions(path, folder.listing.reload, onNotice);
+  const ops = useEntryOps(path, folder.listing.reload, onNotice);
   const tapOpens = useMediaQuery("(pointer: coarse)");
-  const [preview, setPreview] = useState<string | null>(null);
-  const [sharing, setSharing] = useState<FileEntry | null>(null);
+  const { handlers, sheet, setSheet, preview, setPreview, canPaste } = useEntryHandlers(folder.entries, nav, actions, ops, onNotice);
   const [importing, setImporting] = useState(false);
   const images = useMemo(() => folder.entries.filter(isPreviewable), [folder.entries]);
 
-  const handlers: EntryHandlers = {
-    onOpen: (entry: FileEntry) => {
-      if (entry.kind === "dir") nav.go({ kind: "dir", path: entry.path });
-      else if (isPreviewable(entry)) setPreview(entry.path);
-      else if (isAudio(entry)) playAudio(entry, folder.entries.filter(isAudio));
-      else actions.download([entry]);
-    },
-    onDownload: actions.download,
-    onRename: (entry) => actions.setDialog({ mode: "rename", entry }),
-    onTrash: actions.trash,
-    onShare: setSharing,
-  };
   const background = { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload,
-    onImport: canImportFrom(path) ? () => setImporting(true) : undefined };
+    onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
-  const subtitle = selected.length > 0 ? t("files.count.selected", { n: selected.length, total }) : countText(total);
+  const counted = selected.length > 0 ? t("files.count.selected", { n: selected.length, total }) : countText(total);
+  const subtitle = ops.busy ?? counted;
   const createMissing = isFavorite(path) && path ? () => void filesApi.mkdir(path).then(folder.listing.reload, () => onNotice(t("files.error.generic"))) : undefined;
   const previewIndex = images.findIndex((e) => e.path === preview);
 
@@ -81,13 +70,13 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       <ContextMenuArea items={backgroundItems(background)}>
         {/* The region only catches clicks on empty space and shortcuts bubbling up from its item buttons. */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
-        <section className={styles.content} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, open: handlers.onOpen, trash: actions.trash })}>
+        <section key={path} className={`${styles.content} enter`} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, handlers, paste: background.onPaste })}>
           <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} onCreateMissing={createMissing} />
         </section>
       </ContextMenuArea>
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
-      {sharing && <ShareDialog entry={sharing} onClose={() => setSharing(null)} />}
+      <EntrySheets sheet={sheet} onClose={() => setSheet(null)} />
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
       {previewIndex >= 0 && (
         <ImagePreview images={images} index={previewIndex} onIndex={(i) => setPreview(images[i]?.path ?? null)} onClose={() => setPreview(null)} onDownload={(e) => actions.download([e])} />

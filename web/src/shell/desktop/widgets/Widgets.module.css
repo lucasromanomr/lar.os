@@ -1,11 +1,36 @@
-.column {
+/* Same box as the workspace (Desktop.module.css): inside the safe area and above the Dock. */
+.layer {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  inset: var(--safe-top) var(--safe-right) calc(84px + var(--safe-bottom)) var(--safe-left);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.slot {
+  position: absolute;
   display: grid;
-  grid-template-columns: repeat(2, 168px);
-  grid-auto-rows: 168px;
-  gap: 16px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  transition: left var(--duration-base) var(--ease-spring), top var(--duration-base) var(--ease-spring),
+    scale var(--duration-fast) var(--ease-spring), opacity var(--duration-fast);
+  animation: appear var(--duration-base) var(--ease-spring) both;
+}
+
+.slot:active {
+  scale: 0.98;
+}
+
+.dragging {
+  z-index: 1;
+  transition: none;
+  scale: 1.04;
+  opacity: 0.92;
+  cursor: grabbing;
+}
+
+@keyframes appear {
+  from { opacity: 0; scale: 0.94; }
 }
 
 .widget {
@@ -14,10 +39,6 @@
   flex-direction: column;
   padding: 14px 16px;
   min-width: 0;
-}
-
-.wide {
-  grid-column: span 2;
 }
 
 .head {
@@ -101,9 +122,4 @@
 .rates svg {
   width: 13px;
   height: 13px;
-}
-
-/* No room for widgets next to a typical window on small laptops. */
-@media (max-width: 1180px), (max-height: 640px) {
-  .column { display: none; }
 }

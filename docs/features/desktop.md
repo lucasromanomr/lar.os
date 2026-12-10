@@ -14,7 +14,8 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 
 ## Layout
 - No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
-- A **widgets column** on the right: storage, system, network and uptime. It hides when the window is narrower than 1180 px or shorter than 640 px, so windows get the room.
+- **Widgets** as separate blocks: storage, system, network and uptime. By default they form a column at the top right; each one can be dragged anywhere on the wallpaper and snaps to an 8 px grid when dropped. Spots are saved on the server with the app icons (`/api/v1/desktop/layout`, ids `widget:*`), so every device shows the same arrangement. A saved spot that no longer fits a smaller screen is pulled back inside it. Widgets are always shown (they used to hide under 1180 × 640 px, which hid them on an 11" iPad in landscape); they sit under windows.
+- **Isolation.** Links, icons, widgets, the Dock and the clock each render inside their own error boundary: if one of them throws, only that part disappears (and logs to the console) instead of leaving a half-drawn desktop.
 - The **Dock** sits at the bottom centre: a launcher button first (opens a searchable grid of every app), then pinned apps and any open app. Open apps show a dot. Clicking opens the app, brings it forward, or minimises it when it is already in front; the right-click menu's Show always brings it forward. The launcher is modal: focus stays inside it, Enter in its search field opens the first match, and closing it returns focus to what opened it.
 
 ## Windows
@@ -28,7 +29,9 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - Pointer at the **top** edge: fill the work area.
 - **Left** or **right** edge: that half.
 - Within 96 px of a **corner** along a side edge: that quarter.
+- **Snap bar**: when the pointer or finger comes within 24 px of the top, a bar of layout pictures slides in at the top centre: halves, thirds, two-thirds + third, third + two-thirds, quarters and full screen. Each picture is split into its parts; the part under the pointer lights up in the accent colour and dropping there snaps the window into that zone. Gaps inside a picture count for the nearest part. The bar stays while the pointer is less than 48 px below it, and grows 1.4× for touch. Away from the pictures, the top edge still maximises.
 - A translucent preview shows the target before release.
+- **Resizing**: every edge and corner resizes the window, with mouse or finger (touch areas are bigger, see `web-shell.md`). Resizing a snapped window frees it from its zone.
 - Dragging a snapped window restores its previous size and keeps the pointer at the same proportion of the title bar.
 - Holding Alt (Option) while dragging turns snapping off.
 - Keyboard: Ctrl+Alt+←/→ snap left/right, Ctrl+Alt+↑ maximises, Ctrl+Alt+↓ restores, Ctrl+Alt+W closes the front window.

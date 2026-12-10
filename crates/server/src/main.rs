@@ -15,6 +15,7 @@ mod migration_installer;
 mod network_watch;
 mod power_schedule;
 mod remote_mounts_boot;
+mod shares_wiring;
 mod store_wiring;
 
 use std::net::SocketAddr;
@@ -26,6 +27,7 @@ use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
+use lar_api::desktop::DesktopState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
@@ -51,20 +53,22 @@ use lar_application::certificates::{
 use lar_application::cloudflare::{
     GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
 };
+use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
 };
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, GetThumbnail, ListDirectory, ListTrash, MoveEntry,
-    RenameEntry, RestoreFromTrash, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
+    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
+    TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
 use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
-use lar_application::migration::PreviewMigration;
+use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
@@ -84,8 +88,8 @@ use lar_application::share_links::{
     ShareAccess, UnlockShare,
 };
 use lar_application::shares::{
-    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
-    SyncShares, UpdateShare,
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SyncShares,
+    UpdateShare,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
@@ -106,10 +110,14 @@ use lar_infrastructure::certificates::{
 use lar_infrastructure::cloudflare::{
     CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
 };
+use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
-use lar_infrastructure::files::{LocalFileStore, LocalTrash, PdftoppmThumbnailer};
+use lar_infrastructure::files::{
+    LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer,
+    SqliteSidebarStore,
+};
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
@@ -128,9 +136,7 @@ use lar_infrastructure::remote_mounts::{
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
-use lar_infrastructure::shares::{
-    FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
-};
+use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
@@ -166,6 +172,8 @@ async fn main() -> anyhow::Result<()> {
         config.data_dir.join("trash"),
         db.clone(),
     )?);
+    let sidebar = Arc::new(SqliteSidebarStore::new(db.clone()));
+    let archiver = Arc::new(LocalArchiver::open(&config.files_root)?);
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -176,7 +184,13 @@ async fn main() -> anyhow::Result<()> {
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
-        move_entry: MoveEntry::new(store),
+        move_entry: MoveEntry::new(store.clone()),
+        copy: CopyEntry::new(store.clone(), Arc::new(LocalCopier::open(&config.files_root)?)),
+        compress: CompressEntries::new(store.clone(), archiver.clone()),
+        extract: ExtractArchive::new(store, archiver),
+        info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
+        get_sidebar: GetSidebar::new(sidebar.clone()),
+        set_sidebar: SetSidebar::new(sidebar),
         trash: TrashEntry::new(trash.clone()),
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
@@ -229,8 +243,19 @@ async fn main() -> anyhow::Result<()> {
     let disks = DisksState {
         list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
         health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
-        mount: MountPartition::new(disk_probe.clone(), mounter.clone(), mount_lock.clone(), protected),
-        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes.clone()),
+        mount: MountPartition::new(
+            disk_probe.clone(),
+            mounter.clone(),
+            mount_lock.clone(),
+            protected.clone(),
+        ),
+        unmount: UnmountPartition::new(
+            disk_probe.clone(),
+            mounter,
+            mount_lock,
+            volumes.clone(),
+            protected,
+        ),
         list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
         dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
     };
@@ -362,15 +387,7 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
-    let share_changes = SharesCoordinator::new(
-        Arc::new(SqliteShareStore::new(db.clone())),
-        Arc::new(FilesRootFolders::new(files_root.clone())),
-        Arc::new(SambaConfFile::new(
-            &config.samba_conf,
-            "/etc/samba/smb.conf".into(),
-        )?),
-        Arc::new(SystemSamba::default()),
-    );
+    let share_changes = shares_wiring::coordinator(&config, db.clone(), &files_root)?;
     let shares = SharesState {
         list: ListShares::new(share_changes.clone()),
         create: CreateShare::new(share_changes.clone(), users.clone()),
@@ -397,8 +414,12 @@ async fn main() -> anyhow::Result<()> {
     let migration = MigrationState {
         preview_homeio: PreviewMigration::new(
             Arc::new(HomeioSource::new(&config.homeio_env)),
-            users.clone(),
-            Arc::new(lar_infrastructure::apps::SqliteAppRepository::new(db.clone())),
+            LarSide {
+                users: users.clone(),
+                apps: Arc::new(lar_infrastructure::apps::SqliteAppRepository::new(db.clone())),
+                shares: Arc::new(SqliteShareStore::new(db.clone())),
+                files_root: files_root.to_string_lossy().into_owned(),
+            },
         ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
@@ -438,6 +459,7 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(SystemClock),
     );
     let links = Arc::new(SqliteLinkStore::new(db.clone()));
+    let desktop_layout = Arc::new(SqliteDesktopLayoutStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
@@ -526,6 +548,7 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            shutdown: shutdown.child_token(),
             trial: config.trial,
         },
         files,
@@ -576,7 +599,7 @@ async fn main() -> anyhow::Result<()> {
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
-            disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
+            disable_local: DisableLocalHttps::new(local_issuer.clone()),
             local_ca: GetLocalCa::new(cert_store.clone(), identity),
             acme_settings: GetAcmeSettings::new(acme_settings.clone()),
             configure_acme: ConfigureAcme::new(acme_settings.clone()),
@@ -589,6 +612,10 @@ async fn main() -> anyhow::Result<()> {
             add: AddLink::new(links.clone()),
             update: UpdateLink::new(links.clone()),
             remove: RemoveLink::new(links),
+        },
+        desktop: DesktopState {
+            get: GetDesktopLayout::new(desktop_layout.clone()),
+            save: SaveDesktopLayout::new(desktop_layout),
         },
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),
@@ -647,7 +674,7 @@ async fn main() -> anyhow::Result<()> {
 
     let https = match config.https_addr {
         Some(addr) => Some(tokio::spawn(https::serve(
-            addr,
+            https::bind(addr).await?,
             serving.server_config()?,
             app.clone(),
             shutdown.clone(),
@@ -686,9 +713,17 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.addr))?;
     tracing::info!(addr = %config.addr, "lar listening");
+    // SIGTERM is what systemd sends on stop, reboot and poweroff (including the
+    // power feature's own actions): both signals shut down gracefully, so the
+    // energy hour in progress is flushed.
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .context("listen for SIGTERM")?;
     let stop = shutdown.clone();
     tokio::spawn(async move {
-        let _ = tokio::signal::ctrl_c().await;
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = sigterm.recv() => {}
+        }
         stop.cancel();
     });
     // Peer addresses feed the sign-in rate limit.

@@ -43,32 +43,6 @@
   color: var(--label-2);
 }
 
-.compose {
-  min-height: 180px;
-  padding: var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--fill-2);
-  box-shadow: inset 0 0 0 0.5px var(--separator);
-  font-family: var(--font-mono);
-  font-size: var(--text-footnote);
-  resize: vertical;
-}
-
-.compose:focus {
-  outline: none;
-  box-shadow: inset 0 0 0 0.5px var(--separator), 0 0 0 3px var(--focus-ring);
-}
-
-.compose[aria-invalid="true"] {
-  box-shadow: inset 0 0 0 1px var(--danger);
-}
-
-.list {
-  composes: compose;
-  min-height: 64px;
-}
-
 .heading {
   margin: var(--space-2) 0 0;
   font-size: var(--text-footnote);
@@ -107,4 +81,41 @@
   margin-top: var(--space-1);
   font-family: var(--font-mono);
   white-space: pre-wrap;
+}
+
+/* Code gets the sheet's room: tall, monospaced, one line per line with sideways scrolling. */
+.code textarea {
+  min-height: max(300px, 46dvh);
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+.command textarea {
+  min-height: 180px;
+}
+
+/* The form's three lists side by side when they fit, stacked on a phone. */
+.lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-3);
+}
+
+/* Review: details and permissions on the left, the file on the right when there is room. */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@container (min-width: 720px) {
+  .review {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+
+  .review .code textarea {
+    min-height: max(360px, 56dvh);
+  }
 }

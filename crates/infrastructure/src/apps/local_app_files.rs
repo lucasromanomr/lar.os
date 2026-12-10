@@ -7,6 +7,7 @@ use lar_domain::apps::{AppFiles, AppId};
 const COMPOSE: &str = "docker-compose.yml";
 const PREVIOUS: &str = "docker-compose.prev.yml";
 const BASE: &str = "docker-compose.base.yml";
+const ORIGINAL: &str = "docker-compose.original.yml";
 const APP_DATA: &str = "AppData";
 
 /// App files on the local disk: `<apps_dir>/<id>/docker-compose.yml` (plus the
@@ -78,6 +79,20 @@ impl AppFiles for LocalAppFiles {
         read_optional(&self.dir(id).join(BASE)).await
     }
 
+    async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        read_optional(&self.dir(id).join(ORIGINAL)).await
+    }
+
+    async fn write_original(&self, id: &AppId, yaml: Option<&str>) -> Result<(), DomainError> {
+        match yaml {
+            Some(yaml) => write_atomic(&self.dir(id), ORIGINAL, yaml).await.map(drop),
+            None => match tokio::fs::remove_file(self.dir(id).join(ORIGINAL)).await {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(e)),
+                _ => Ok(()),
+            },
+        }
+    }
+
     async fn read_compose(&self, id: &AppId) -> Result<Option<String>, DomainError> {
         read_optional(&self.dir(id).join(COMPOSE)).await
     }
@@ -128,7 +143,9 @@ impl AppFiles for LocalAppFiles {
             Err(e) => return Err(io(e)),
             Ok(_) => {}
         }
-        remove_dir(&self.data(id)).await
+        let data = self.data(id);
+        tracing::info!(app = %id, path = %data.display(), "deleting the app's data folder");
+        remove_dir(&data).await
     }
 }
 
@@ -158,6 +175,12 @@ mod tests {
         files.save_previous(&id).await.unwrap();
         assert_eq!(files.read_previous(&id).await.unwrap().as_deref(), Some("base"));
         assert_eq!(files.read_base(&id).await.unwrap().as_deref(), Some("base"));
+        assert_eq!(files.read_original(&id).await.unwrap(), None);
+        files.write_original(&id, Some("store")).await.unwrap();
+        assert_eq!(files.read_original(&id).await.unwrap().as_deref(), Some("store"));
+        files.write_original(&id, None).await.unwrap();
+        files.write_original(&id, None).await.unwrap();
+        assert_eq!(files.read_original(&id).await.unwrap(), None);
         files.remove_app(&id).await.unwrap();
         files.remove_app(&id).await.unwrap();
         assert!(!dir.path().join("apps/web").exists());

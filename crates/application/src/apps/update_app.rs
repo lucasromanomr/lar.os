@@ -1,16 +1,22 @@
+//! Updates an app to the store's current file or to the newest builds of its tags.
+
 use std::collections::BTreeMap;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppId, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobPhase, Permissions, carry_ports,
+    AppId, AppSettings, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobPhase, Permissions,
+    carry_ports,
 };
 
+use super::get_app_compose::is_edited;
+use super::image_versions::repin;
 use super::{AppsRuntime, JobHandle, JobTicket};
 
 /// Use case: update an app, going back on its own when the new version does not start.
 ///
 /// Store apps move to the catalog's current file, keeping the ports the user
-/// chose; other apps pull their images again (moving tags such as `latest`).
+/// chose; other apps, and store apps whose file the user edited, pull their
+/// images again (moving tags such as `latest`).
 #[derive(Clone, Debug)]
 pub struct UpdateApp {
     rt: AppsRuntime,
@@ -24,7 +30,8 @@ impl UpdateApp {
     pub async fn execute(&self, id: &AppId) -> Result<JobTicket, DomainError> {
         let mut record = super::require(self.rt.repo.as_ref(), id).await?;
         let current = current_file(&self.rt, id).await?;
-        let next = self.next_file(&mut record, &current)?;
+        let edited = is_edited(&self.rt, id, &current).await?;
+        let next = self.next_file(&mut record, &current, edited)?;
         let job = self.rt.board.start(id, JobKind::Update)?;
         let ticket = JobTicket {
             job_id: job.id(),
@@ -33,8 +40,18 @@ impl UpdateApp {
         self.rt.run(job, move |rt, job| async move {
             keep_current_images(&rt, &record.id, &current).await?;
             rt.files.save_previous(&record.id).await?;
+            let settings = rt.settings.get(&record.id).await?;
             let outcome = async {
                 rt.pull_all(&job, &next).await?;
+                // A pinned app moves its pins to the builds just pulled.
+                if settings.image_policy.is_pinned() {
+                    let image_policy = repin(&rt, &next, &settings.image_policy).await?;
+                    let pinned = AppSettings {
+                        image_policy,
+                        ..settings.clone()
+                    };
+                    rt.settings.save(&record.id, &pinned).await?;
+                }
                 rt.start(&job, &next).await
             }
             .await;
@@ -42,6 +59,9 @@ impl UpdateApp {
                 Ok(()) => rt.repo.save(&record).await,
                 Err(e) => {
                     job.phase(JobPhase::RollingBack, "going back to the previous version");
+                    if settings.image_policy.is_pinned() {
+                        rt.settings.save(&record.id, &settings).await?;
+                    }
                     restore(&rt, &job, &current)
                         .await
                         .map_err(|back| DomainError::External {
@@ -62,20 +82,26 @@ impl UpdateApp {
     pub async fn keeps_permissions(&self, id: &AppId) -> Result<bool, DomainError> {
         let mut record = super::require(self.rt.repo.as_ref(), id).await?;
         let current = current_file(&self.rt, id).await?;
-        let next = self.next_file(&mut record, &current)?;
+        let edited = is_edited(&self.rt, id, &current).await?;
+        let next = self.next_file(&mut record, &current, edited)?;
         let (data, root) = (self.rt.files.data_dir(id), &self.rt.defaults.files_root);
         Ok(Permissions::of(&next, &data, root).within(&Permissions::of(&current, &data, root)))
     }
 
-    /// The file to update to; sets the record's new version.
+    /// The file to update to; sets the record's new version. An app whose
+    /// file the user edited keeps that file and only pulls its images again.
     fn next_file(
         &self,
         record: &mut InstalledApp,
         current: &ComposeFile,
+        edited: bool,
     ) -> Result<ComposeFile, DomainError> {
         let AppSource::Store { store_id } = &record.source else {
             return Ok(current.clone());
         };
+        if edited {
+            return Ok(current.clone());
+        }
         let app = self.rt.store_app(&AppId::parse(store_id)?)?;
         let defaults = &self.rt.defaults;
         let fresh = ComposeFile::render(&app.compose, &defaults.store_render(&record.id, BTreeMap::new()))?;
@@ -198,5 +224,33 @@ mod tests {
             update.execute(&id()).await,
             Err(DomainError::Conflict(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn a_pinned_app_moves_its_pin_to_the_new_build() {
+        const LATEST: &str = "services:\n  web:\n    image: nginx:latest\n";
+        let world = World::new(vec![store_app("web", LATEST)]);
+        world.install(installed_store_app("web"), LATEST);
+        world.digests("nginx:latest", "nginx@sha256:old", "sha256:new");
+        let pin = |d: &str| {
+            lar_domain::apps::ImagePolicy::Pinned(
+                [("web".to_owned(), ImageRef::parse(&format!("nginx:latest@{d}")))].into(),
+            )
+        };
+        world.set_settings(
+            "web",
+            AppSettings {
+                image_policy: pin("sha256:old"),
+                ..AppSettings::default()
+            },
+        );
+        UpdateApp::new(world.runtime()).execute(&id()).await.unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        assert_eq!(
+            world.runtime().settings.get(&id()).await.unwrap().image_policy,
+            pin("sha256:new")
+        );
+        assert!(world.compose_of("web").unwrap().contains("nginx@sha256:new"));
     }
 }

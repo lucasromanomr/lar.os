@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 
-use super::{AppId, GpuMode};
+use super::{AppId, AppOverrides, GpuMode, ImagePolicy};
 use crate::DomainError;
 
 /// Name of the network apps join to reach each other by name.
@@ -24,6 +24,14 @@ pub struct AppSettings {
     pub network: AppNetwork,
     /// Whether the app gets the server's GPU.
     pub gpu: GpuMode,
+    /// Whether the app follows its image tags or runs pinned builds.
+    pub image_policy: ImagePolicy,
+    /// Name shown instead of the app's own; never restarts anything.
+    pub display_name: Option<String>,
+    /// Icon shown instead of the app's own; never restarts anything.
+    pub icon_url: Option<String>,
+    /// Ports, variables, folders and labels added to the app's services.
+    pub overrides: AppOverrides,
 }
 
 /// When Docker restarts a container.
@@ -89,8 +97,45 @@ impl AppSettings {
                 "{path} is not a folder this app mounts"
             )));
         }
+        if let Some(name) = &self.display_name
+            && (name.trim() != name
+                || name.is_empty()
+                || name.chars().count() > 64
+                || name.chars().any(char::is_control))
+        {
+            return Err(DomainError::Invalid(
+                "the name must have 1 to 64 characters".into(),
+            ));
+        }
+        if let Some(icon) = &self.icon_url
+            && !is_icon_url(icon)
+        {
+            return Err(DomainError::Invalid(
+                "the icon must be an http(s) link or a path starting with /".into(),
+            ));
+        }
         Ok(())
     }
+
+    /// Whether `other` runs the same containers: only the fields that never
+    /// restart anything (auto update, name, icon) differ.
+    pub fn same_containers(&self, other: &Self) -> bool {
+        let plain = |s: &Self| Self {
+            auto_update: false,
+            display_name: None,
+            icon_url: None,
+            ..s.clone()
+        };
+        plain(self) == plain(other)
+    }
+}
+
+/// `http(s)://…` or a server path such as `/icons/x.png`, at most 2048 bytes.
+fn is_icon_url(icon: &str) -> bool {
+    let shape = icon.starts_with("https://")
+        || icon.starts_with("http://")
+        || (icon.starts_with('/') && !icon.starts_with("//"));
+    shape && icon.len() <= 2048 && !icon.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
 /// Port: stored app settings.
@@ -131,6 +176,14 @@ mod tests {
         };
         assert!(ok.check(&binds).is_ok());
         assert!(AppSettings::default().check(&[]).is_ok());
+        let named = AppSettings {
+            display_name: Some("My media".into()),
+            icon_url: Some("/icons/media.png".into()),
+            ..AppSettings::default()
+        };
+        assert!(named.check(&[]).is_ok());
+        assert!(named.same_containers(&AppSettings::default()));
+        assert!(!ok.same_containers(&AppSettings::default()));
         for bad in [
             AppSettings {
                 memory_mib: Some(8),
@@ -142,6 +195,22 @@ mod tests {
             },
             AppSettings {
                 read_only: vec!["/etc".into()],
+                ..AppSettings::default()
+            },
+            AppSettings {
+                display_name: Some(" padded ".into()),
+                ..AppSettings::default()
+            },
+            AppSettings {
+                display_name: Some("x".repeat(65)),
+                ..AppSettings::default()
+            },
+            AppSettings {
+                icon_url: Some("javascript:alert(1)".into()),
+                ..AppSettings::default()
+            },
+            AppSettings {
+                icon_url: Some("//evil.example/x.png".into()),
                 ..AppSettings::default()
             },
         ] {

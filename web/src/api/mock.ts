@@ -1,10 +1,13 @@
 // Fake backend for `VITE_MOCK=1`: development without the server, and screenshots.
 // Sign-in accepts any password except "wrong" (401) and "toomany" (429).
-// Open the app with `?setup` to see the first-access form.
+// Open the app with `?setup` to see the first-access form, and add `trial` (`?setup&trial`)
+// to act like `LAR_TRIAL=1`: the summary says so and time zone changes answer 403 trial_mode.
 
+import { desktopMock } from "./mocks/desktop";
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
 import { mockLinks } from "./mockLinks";
+import { appComposeMock } from "./mocks/appCompose";
 import { disksMock } from "./mocks/disks";
 import { filesMock } from "./mocks/files";
 import { powerMock } from "./mocks/power";
@@ -14,7 +17,7 @@ import type { MockRoute } from "./mocks/respond";
 import { settingsMock } from "./mocks/settings";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [settingsMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
@@ -121,7 +124,7 @@ function route(method: string, url: URL, body: unknown): Response {
       load: [0.42, 0.51, 0.47],
       memoryTotalBytes: 8 * GiB,
       memoryUsedBytes: 3 * GiB,
-      trial: false,
+      trial: trialMode(),
     };
     return json(200, summary);
   }
@@ -131,6 +134,9 @@ function route(method: string, url: URL, body: unknown): Response {
     return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
   }
   if (path.startsWith("/api/v1/links")) return mockLinks(method, path, body);
+  if (trialMode() && method === "PATCH" && path === "/api/v1/settings" && typeof body === "object" && body !== null && "timezone" in body) {
+    return json(403, { error: "disabled in trial mode while Home io runs on this machine", code: "trial_mode" });
+  }
   for (const mock of FEATURE_MOCKS) {
     const response = mock(method, url, body);
     if (response) return response;
@@ -141,6 +147,10 @@ function route(method: string, url: URL, body: unknown): Response {
   if (answer === null) return new Response(null, { status: 204 });
   if (answer !== undefined) return json(200, answer);
   return json(404, { error: "not found", code: "not_found" });
+}
+
+function trialMode(): boolean {
+  return globalThis.location?.search.includes("trial") === true;
 }
 
 export async function mockFetch(input: string, init?: RequestInit): Promise<Response> {

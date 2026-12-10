@@ -4,7 +4,7 @@
 use serde_json::{Map, Value, json};
 
 use super::ComposeFile;
-use crate::apps::{AppNetwork, AppSettings, GpuDevices, GpuMode, SHARED_NETWORK};
+use crate::apps::{AppNetwork, AppSettings, GpuDevices, GpuMode, ImagePolicy, ImageRef, SHARED_NETWORK};
 
 impl ComposeFile {
     /// Host paths of every bind mount, in file order, without repeats.
@@ -26,7 +26,9 @@ impl ComposeFile {
     // a per-service choice can come if an app needs it.
     pub fn with_settings(&self, settings: &AppSettings, gpu: &GpuDevices) -> Self {
         let mut file = self.clone();
-        for (_, s) in file.services_mut() {
+        file.apply_overrides(&settings.overrides);
+        for (name, s) in file.services_mut() {
+            pin(name, s, &settings.image_policy);
             if let Some(policy) = settings.restart {
                 s.insert("restart".into(), json!(policy.as_str()));
             }
@@ -60,6 +62,17 @@ impl ComposeFile {
             }
         }
         file
+    }
+}
+
+/// Runs the pinned build: `image: repo:tag` becomes `image: repo@sha256:…`.
+/// Following the tag again only needs the original file rendered once more.
+fn pin(service: &str, s: &mut Map<String, Value>, policy: &ImagePolicy) {
+    let Some(base) = s.get("image").and_then(Value::as_str).map(ImageRef::parse) else {
+        return;
+    };
+    if let Some(digest) = policy.pin_for(service, &base).and_then(|p| p.digest.as_ref()) {
+        s.insert("image".into(), json!(format!("{}@{digest}", base.repository)));
     }
 }
 

@@ -28,6 +28,11 @@ describe("install ports", () => {
     expect(choicesProblem([port(8080, true, 8081)], { "8080": 8081 })).toBeNull();
   });
 
+  it("rejects typing a taken port again", () => {
+    expect(choicesProblem([port(8080, true, 8081)], { "8080": 8080 })).toBe("apps.store.ports.stillInUse");
+    expect(choicesProblem([port(8080, true, 8082), port(9000, true, 9001)], { "8080": 9000, "9000": 9001 })).toBe("apps.store.ports.stillInUse");
+  });
+
   it("sends only ports that move", () => {
     expect(changedChoices([port(8080), port(9000)], { "8080": 8080, "9000": 9100 })).toEqual({ "9000": 9100 });
   });

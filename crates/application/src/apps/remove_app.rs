@@ -18,6 +18,7 @@ impl RemoveApp {
     pub async fn execute(&self, id: &AppId, delete_data: bool) -> Result<JobTicket, DomainError> {
         super::require(self.rt.repo.as_ref(), id).await?;
         let job = self.rt.board.start(id, JobKind::Remove)?;
+        tracing::info!(app = %id, delete_data, "removing app at the user's request");
         let ticket = JobTicket {
             job_id: job.id(),
             app_id: id.clone(),
@@ -39,7 +40,9 @@ impl RemoveApp {
                 rt.files.remove_data(&id).await?;
             }
             rt.settings.delete(&id).await?;
-            rt.repo.delete(&id).await.map(drop)
+            rt.repo.delete(&id).await?;
+            tracing::info!(app = %id, delete_data, "app removed");
+            Ok(())
         });
         Ok(ticket)
     }

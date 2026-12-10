@@ -165,6 +165,7 @@ impl AppsRuntime {
     /// Undoes a failed install: containers, compose files and, when the install
     /// created it, the data folder. Errors here are logged, not returned.
     pub(super) async fn clean_failed_install(&self, id: &AppId, created_data: bool) {
+        tracing::info!(app = %id, delete_data = created_data, "removing a failed install");
         let path = self.files.compose_path(id);
         let steps = [
             self.compose.down(&id.project(), Some(&path), false).await,

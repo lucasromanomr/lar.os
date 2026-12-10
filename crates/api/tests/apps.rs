@@ -18,6 +18,22 @@ use lar_domain::apps::{
 };
 use tower::ServiceExt;
 
+/// Settings where only the first app has a name of the user's.
+struct Settings;
+
+#[async_trait]
+impl lar_domain::apps::AppSettingsRepository for Settings {
+    async fn get(&self, _: &AppId) -> Result<lar_domain::apps::AppSettings, DomainError> {
+        Ok(lar_domain::apps::AppSettings::default())
+    }
+    async fn save(&self, _: &AppId, _: &lar_domain::apps::AppSettings) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn delete(&self, _: &AppId) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
 struct Repo;
 
 #[async_trait]
@@ -121,7 +137,7 @@ fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
         calls: Mutex::default(),
     });
     let state = AppsState {
-        list: ListApps::new(repo.clone(), engine.clone()),
+        list: ListApps::new(repo.clone(), engine.clone(), Arc::new(Settings)),
         control: ControlApp::new(repo.clone(), engine.clone()),
         logs: GetAppLogs::new(repo.clone(), engine.clone()),
         stats: GetAppStats::new(repo, engine.clone()),

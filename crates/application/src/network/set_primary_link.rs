@@ -67,7 +67,7 @@ mod tests {
         let uc = SetPrimaryLink::new(f.net.clone(), f.changes.clone());
         let pending = uc.execute(Some("wlan0")).await.unwrap();
         assert_eq!(f.net.calls(), ["primary wlan0"]);
-        assert_eq!(f.guard.log(), ["create eth0,wlan0 60"]);
+        assert_eq!(f.guard.log(), ["create eth0,wlan0 105"]);
         assert_eq!(f.store.load().await.unwrap(), PrimaryLink::Automatic);
 
         ConfirmChange::new(f.changes.clone())

@@ -18,6 +18,9 @@ export { ProgressBar, type ProgressBarProps } from "./components/Progress/Progre
 export { Ring, type RingProps } from "./components/Progress/Ring";
 export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented/Segmented";
+export { Sheet, type SheetProps } from "./components/Sheet/Sheet";
+export { SheetFooter, SheetPage, type SheetFooterProps } from "./components/Sheet/SheetFooter";
+export type { SheetNavItem, SheetNavProps } from "./components/Sheet/SheetNav";
 export { Sidebar, SidebarSection, type SidebarProps } from "./components/Sidebar/Sidebar";
 export { SidebarItem, type SidebarItemProps } from "./components/Sidebar/SidebarItem";
 export { Sparkline, type SparklineProps, type SparklineSeries } from "./components/Sparkline/Sparkline";
@@ -37,3 +40,4 @@ export { useMediaQuery } from "./hooks/useMediaQuery";
 export { cx } from "./lib/cx";
 export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
+export { animationsEnabled, initMotion, setAnimationsEnabled, useAnimations } from "./theme/motion";

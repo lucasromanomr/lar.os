@@ -1,10 +1,11 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
 use lar_domain::disks::{
-    AlertStore, BlockDeviceProbe, DiskAlert, DiskName, Health, HealthCache, HealthIssue, HealthSnapshot,
-    HealthStatus, NewDiskAlert, SmartReader,
+    AlertStore, BlockDeviceProbe, Disk, DiskAlert, DiskName, Health, HealthCache, HealthIssue,
+    HealthSnapshot, HealthStatus, NewDiskAlert, SmartReader,
 };
 
 use super::read_health;
@@ -28,6 +29,11 @@ pub struct RefreshDiskHealth {
     alerts: Arc<dyn AlertStore>,
     cache: Arc<dyn HealthCache>,
     clock: Arc<dyn Clock>,
+    /// Last status each disk was alerted against, kept apart from the shown
+    /// snapshot: an `Unknown` reading does not erase it, and it only moves to a
+    /// worse status once the alert for it was stored, so a failed write retries.
+    /// Seeded from the newest stored alert the first time a disk is seen.
+    baselines: Arc<Mutex<HashMap<DiskName, HealthStatus>>>,
 }
 
 impl std::fmt::Debug for RefreshDiskHealth {
@@ -50,12 +56,22 @@ impl RefreshDiskHealth {
             alerts,
             cache,
             clock,
+            baselines: Arc::default(),
         }
+    }
+
+    fn baseline(&self, disk: &DiskName) -> Option<HealthStatus> {
+        let map = self.baselines.lock().unwrap_or_else(PoisonError::into_inner);
+        map.get(disk).copied()
+    }
+
+    fn set_baseline(&self, disk: &DiskName, status: HealthStatus) {
+        let mut map = self.baselines.lock().unwrap_or_else(PoisonError::into_inner);
+        map.insert(disk.clone(), status);
     }
 
     pub async fn execute(&self) -> Result<RefreshOutcome, DomainError> {
         let disks = self.probe.disks().await?;
-        let previous = self.cache.latest();
         let mut snapshot = HealthSnapshot::default();
         let mut outcome = RefreshOutcome::default();
         // One disk at a time: SMART reads wake drives and share one USB bus on the Pi.
@@ -68,33 +84,21 @@ impl RefreshDiskHealth {
                     Health::unknown(HealthIssue::SmartReadFailed)
                 }
             };
-            let baseline = match previous.disks.get(&disk.name).map(|h| h.status) {
-                Some(known) if known != HealthStatus::Unknown => Ok(known),
-                // First check since start, or the last one could not tell: use the
-                // newest stored alert so a restart does not repeat old alerts.
-                _ => self
+            let baseline = match self.baseline(&disk.name) {
+                Some(known) => Ok(known),
+                // First check since start: use the newest stored alert so a
+                // restart does not repeat old alerts.
+                None => self
                     .alerts
                     .last_status(&disk.name)
                     .await
                     .map(|s| s.unwrap_or(HealthStatus::Healthy)),
             };
             match baseline {
-                Ok(baseline) if health.status.is_worse_than(baseline) => {
-                    let alert = NewDiskAlert {
-                        disk: disk.name.clone(),
-                        model: disk.model.clone(),
-                        serial: disk.serial.clone(),
-                        previous: baseline,
-                        current: health.status,
-                        issues: health.issues.iter().map(|i| i.code().to_owned()).collect(),
-                        created_at: self.clock.now(),
-                    };
-                    match self.alerts.record(alert).await {
-                        Ok(a) => outcome.alerts.push(a),
-                        Err(e) => outcome.failures.push((disk.name.clone(), e)),
-                    }
+                Ok(baseline) => {
+                    let next = self.compare(disk, baseline, &health, &mut outcome).await;
+                    self.set_baseline(&disk.name, next);
                 }
-                Ok(_) => {}
                 Err(e) => outcome.failures.push((disk.name.clone(), e)),
             }
             snapshot.disks.insert(disk.name.clone(), health);
@@ -102,6 +106,42 @@ impl RefreshDiskHealth {
         snapshot.checked_at = Some(self.clock.now());
         self.cache.publish(snapshot);
         Ok(outcome)
+    }
+
+    /// Records an alert when `health` is worse than `baseline` and returns the
+    /// baseline for the next check.
+    async fn compare(
+        &self,
+        disk: &Disk,
+        baseline: HealthStatus,
+        health: &Health,
+        outcome: &mut RefreshOutcome,
+    ) -> HealthStatus {
+        if health.status == HealthStatus::Unknown {
+            return baseline;
+        }
+        if !health.status.is_worse_than(baseline) {
+            return health.status;
+        }
+        let alert = NewDiskAlert {
+            disk: disk.name.clone(),
+            model: disk.model.clone(),
+            serial: disk.serial.clone(),
+            previous: baseline,
+            current: health.status,
+            issues: health.issues.iter().map(|i| i.code().to_owned()).collect(),
+            created_at: self.clock.now(),
+        };
+        match self.alerts.record(alert).await {
+            Ok(a) => {
+                outcome.alerts.push(a);
+                health.status
+            }
+            Err(e) => {
+                outcome.failures.push((disk.name.clone(), e));
+                baseline
+            }
+        }
     }
 }
 
@@ -192,6 +232,38 @@ mod tests {
         );
         w.smart.set(Ok(ata(4, true)));
         assert!(w.uc.execute().await.unwrap().alerts.is_empty());
+        assert_eq!(w.alerts.count(), 1);
+    }
+
+    #[tokio::test]
+    async fn unknown_does_not_hide_a_recovery() {
+        let w = world();
+        w.smart.set(Ok(ata(4, true)));
+        w.uc.execute().await.unwrap();
+        w.smart.set(Ok(ata(0, true)));
+        w.uc.execute().await.unwrap();
+        w.smart.set(Err("missing"));
+        w.uc.execute().await.unwrap();
+        // healthy -> unknown -> warning is a new decline from healthy.
+        w.smart.set(Ok(ata(4, true)));
+        let out = w.uc.execute().await.unwrap();
+        assert_eq!(out.alerts.len(), 1);
+        assert_eq!(out.alerts[0].previous, HealthStatus::Healthy);
+    }
+
+    #[tokio::test]
+    async fn a_failed_alert_write_is_retried() {
+        let w = world();
+        w.uc.execute().await.unwrap();
+        w.alerts.fail_writes(true);
+        w.smart.set(Ok(ata(4, true)));
+        let out = w.uc.execute().await.unwrap();
+        assert!(out.alerts.is_empty());
+        assert_eq!(out.failures.len(), 1);
+        assert_eq!(status(&w), HealthStatus::Warning, "the reading is still shown");
+        w.alerts.fail_writes(false);
+        let out = w.uc.execute().await.unwrap();
+        assert_eq!(out.alerts.len(), 1);
         assert_eq!(w.alerts.count(), 1);
     }
 

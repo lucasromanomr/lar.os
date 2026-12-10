@@ -1,6 +1,7 @@
 import { type PointerEvent, type RefObject, useCallback } from "react";
 import type { Bounds, Rect } from "../../wm/geometry";
 import { type SnapZone, unsnapRect, zoneAt } from "../../wm/snap";
+import { type DragPreview, TOUCH_SCALE, barCellAt, barGeometry, barVisible } from "../../wm/snapBar";
 import type { Win } from "../../wm/windows";
 import type { WindowManager } from "../useWindowManager";
 import { type DragMove, startPointerDrag } from "./pointerDrag";
@@ -13,13 +14,14 @@ type Options = {
   wm: WindowManager;
   bounds: Bounds;
   workspace: RefObject<HTMLElement | null>;
-  /** Shows or hides the translucent preview of the zone the window would snap into. */
-  onPreview: (zone: SnapZone | null) => void;
+  /** Shows or hides the snap bar and the translucent preview of the zone the window would snap into. */
+  onPreview: (preview: DragPreview | null) => void;
 };
 
 /**
  * Title-bar dragging: moves the window, un-snaps it when it was snapped, and snaps it into the
- * zone under the pointer on release (hold Alt/Option to drop it anywhere).
+ * zone under the pointer on release (hold Alt/Option to drop it anywhere). Near the top of the
+ * screen the snap bar appears; dropping on one of its parts snaps into that zone.
  */
 export function useWindowDrag({ win, wm, bounds, workspace, onPreview }: Options) {
   return useCallback(
@@ -29,8 +31,18 @@ export function useWindowDrag({ win, wm, bounds, workspace, onPreview }: Options
       const origin = workspace.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
       let start: Rect = win.rect;
       let started = false;
-      const zoneOf = ({ clientX, clientY, altKey }: DragMove) =>
-        altKey ? null : zoneAt(clientX - origin.left, clientY - origin.top, bounds);
+      let bar = false;
+      const touch = event.pointerType === "touch" || matchMedia("(pointer: coarse)").matches;
+      const geometry = barGeometry(bounds, touch ? TOUCH_SCALE : 1);
+      // The snap bar stays up while the pointer is still near it, so this tracks `bar` between moves.
+      const previewOf = ({ clientX, clientY, altKey }: DragMove): DragPreview => {
+        const x = clientX - origin.left;
+        const y = clientY - origin.top;
+        bar = !altKey && barVisible(y, bar, geometry);
+        const cell = bar ? barCellAt(x, y, geometry) : null;
+        const zone: SnapZone | null = altKey ? null : (cell?.zone ?? zoneAt(x, y, bounds));
+        return { zone, bar, cell };
+      };
 
       startPointerDrag(
         event,
@@ -46,12 +58,12 @@ export function useWindowDrag({ win, wm, bounds, workspace, onPreview }: Options
             }
           }
           wm.move(win.id, { ...start, x: start.x + dx, y: start.y + dy });
-          onPreview(zoneOf(move));
+          onPreview(previewOf(move));
         },
         (end) => {
           onPreview(null);
           // The release decides: Alt pressed (or let go of the edge) since the last move counts.
-          const zone = started && !end.cancelled ? zoneOf(end) : null;
+          const zone = started && !end.cancelled ? previewOf(end).zone : null;
           if (zone) wm.snap(win.id, zone);
         },
       );

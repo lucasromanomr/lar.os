@@ -1,13 +1,16 @@
 // Files API: thin wrappers over `/api/v1/files` (see docs/features/files.md).
 import { ApiError, notifyUnauthorized, request } from "./client";
 import type { EntryDto } from "./generated/EntryDto";
+import type { EntryInfoDto } from "./generated/EntryInfoDto";
 import type { ListingDto } from "./generated/ListingDto";
+import type { SidebarDto } from "./generated/SidebarDto";
 import type { TrashedDto } from "./generated/TrashedDto";
 import type { TrashItemDto } from "./generated/TrashItemDto";
 
 export type { EntryDto as FileEntry } from "./generated/EntryDto";
 export type { EntryKindDto as FileKind } from "./generated/EntryKindDto";
 export type { TrashItemDto as TrashItem } from "./generated/TrashItemDto";
+export type { EntryInfoDto as EntryInfo } from "./generated/EntryInfoDto";
 
 const q = encodeURIComponent;
 
@@ -16,6 +19,16 @@ export const filesApi = {
   mkdir: (path: string) => request<EntryDto>("POST", "/v1/files/mkdir", { path }),
   rename: (path: string, newName: string) => request<EntryDto>("POST", "/v1/files/rename", { path, newName }),
   move: (from: string, toDir: string) => request<EntryDto>("POST", "/v1/files/move", { from, toDir }),
+  /** Copies into `toDir`; a taken name becomes "name copy". `toDir` = own folder duplicates. */
+  copy: (from: string, toDir: string) => request<EntryDto>("POST", "/v1/files/copy", { from, toDir }),
+  /** Zips siblings into "<name>.zip" or "Archive.zip" next to them. */
+  compress: (paths: string[]) => request<EntryDto>("POST", "/v1/files/compress", { paths }),
+  /** Unpacks a .zip, .tar or .tar.gz into a new folder next to it. */
+  extract: (path: string) => request<EntryDto>("POST", "/v1/files/extract", { path }),
+  /** Pinned sidebar folders; `places` is null until first changed (show the defaults). */
+  sidebar: () => request<SidebarDto>("GET", "/v1/files/sidebar"),
+  setSidebar: (places: string[]) => request<SidebarDto>("PUT", "/v1/files/sidebar", { places }),
+  info: (path: string) => request<EntryInfoDto>("GET", `/v1/files/info?path=${q(path)}`),
   trash: (path: string) => request<TrashedDto>("POST", "/v1/files/trash", { path }),
   trashList: () => request<TrashItemDto[]>("GET", "/v1/files/trash"),
   restore: (id: number) => request<EntryDto>("POST", `/v1/files/trash/${id}/restore`),

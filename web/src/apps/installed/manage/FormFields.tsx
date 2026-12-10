@@ -1,5 +1,4 @@
-import { useId } from "react";
-import { Segmented, TextField } from "@/design";
+import { Segmented, TextArea, TextField } from "@/design";
 import { t } from "@/i18n";
 import type { FormDraft } from "./customSource";
 import styles from "./Manage.module.css";
@@ -15,7 +14,6 @@ const LISTS = [
 
 /** One container described field by field; lists take one entry per line. */
 export function FormFields({ form, onChange }: Props) {
-  const baseId = useId();
   const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => onChange({ ...form, [key]: value });
   const restartOptions = RESTARTS.map((value) => ({ value, label: t(`installed.restartPolicy.${value}`) }));
   return (
@@ -24,21 +22,21 @@ export function FormFields({ form, onChange }: Props) {
         <TextField label={t("installed.custom.image")} value={form.image} spellCheck={false} placeholder="nginx:alpine" onChange={(e) => set("image", e.currentTarget.value)} />
         <TextField label={t("installed.custom.memory")} inputMode="numeric" value={form.memoryMib} placeholder="512" onChange={(e) => set("memoryMib", e.currentTarget.value)} />
       </div>
-      {LISTS.map(({ key, placeholder }) => (
-        <div key={key} className={styles.form}>
-          <label htmlFor={`${baseId}-${key}`} className={styles.label}>
-            {t(`installed.custom.list.${key}`)}
-          </label>
-          <textarea
-            id={`${baseId}-${key}`}
-            className={styles.list}
+      <div className={styles.lists}>
+        {LISTS.map(({ key, placeholder }) => (
+          <TextArea
+            key={key}
+            label={t(`installed.custom.list.${key}`)}
+            code
+            rows={5}
+            wrap="off"
             value={form[key]}
             spellCheck={false}
             placeholder={placeholder}
             onChange={(e) => set(key, e.currentTarget.value)}
           />
-        </div>
-      ))}
+        ))}
+      </div>
       <span className={styles.label}>{t("installed.custom.restart")}</span>
       <div className={styles.scroll}>
         <Segmented

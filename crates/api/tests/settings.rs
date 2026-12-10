@@ -73,10 +73,16 @@ struct Zones;
 #[async_trait]
 impl SystemTimezone for Zones {
     async fn exists(&self, zone: &Timezone) -> Result<bool, DomainError> {
-        Ok(matches!(zone.as_str(), "UTC" | "America/Sao_Paulo"))
+        Ok(matches!(
+            zone.as_str(),
+            "UTC" | "America/Sao_Paulo" | "Asia/Tokyo"
+        ))
     }
     async fn apply(&self, _zone: &Timezone) -> Result<(), DomainError> {
         Err(DomainError::Unavailable("timedatectl"))
+    }
+    async fn current(&self) -> Result<Option<Timezone>, DomainError> {
+        Ok(Some(Timezone::parse("America/Sao_Paulo").unwrap()))
     }
 }
 
@@ -369,11 +375,7 @@ impl SessionStore for Nobody {
 #[tokio::test]
 async fn trial_mode_refuses_a_zone_change_and_saves_nothing() {
     let app = trial_app();
-    let reply = call(
-        &app,
-        patch(json!({ "theme": "dark", "timezone": "America/Sao_Paulo" })),
-    )
-    .await;
+    let reply = call(&app, patch(json!({ "theme": "dark", "timezone": "Asia/Tokyo" }))).await;
     assert_eq!(reply.status, StatusCode::FORBIDDEN);
     assert_eq!(reply.json()["code"], "trial_mode");
     let current = call(&app, get("/api/v1/settings")).await.json();
@@ -390,6 +392,19 @@ async fn trial_mode_still_saves_other_fields_and_the_same_zone() {
     let reply = call(&app, patch(json!({ "accent": "green" }))).await;
     assert_eq!(reply.status, StatusCode::OK);
     assert_eq!(reply.json()["accent"], "green");
+}
+
+#[tokio::test]
+async fn trial_mode_saves_the_zone_the_machine_runs_on() {
+    let app = trial_app();
+    let reply = call(
+        &app,
+        patch(json!({ "name": "LarOS", "timezone": "America/Sao_Paulo" })),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(reply.json()["timezone"], "America/Sao_Paulo");
+    assert_eq!(reply.json()["name"], "LarOS");
 }
 
 #[tokio::test]
