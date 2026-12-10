@@ -156,14 +156,16 @@ pub async fn handle(state: &GatewayState, client: ClientInfo, req: Request<Body>
     }
 }
 
-/// Only a local path: one leading `/`, never `//` or `/\` (which browsers treat as another host).
+/// Only a local path: one leading `/`, never `//`, no backslash and no control
+/// character anywhere. Browsers read `\` as `/` and drop tabs and newlines, so
+/// `/\evil.example` or `/<tab>/evil.example` would leave for another host.
 fn safe_next(next: Option<&str>) -> String {
     match next {
         Some(n)
             if n.starts_with('/')
                 && !n.starts_with("//")
-                && !n.starts_with("/\\")
-                && !n.contains(['\r', '\n']) =>
+                && !n.contains('\\')
+                && !n.chars().any(char::is_control) =>
         {
             n.to_owned()
         }
@@ -256,6 +258,8 @@ mod tests {
             "https://evil.com",
             "evil",
             "/a\r\nSet-Cookie: x",
+            "/\t/evil.com",
+            "/a/\\b",
         ] {
             assert_eq!(safe_next(Some(bad)), "/", "{bad}");
         }

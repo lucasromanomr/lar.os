@@ -46,6 +46,9 @@ Browse, upload, download and organise the server's files from the browser, on de
 - The image comes from `download?inline=1`, which the server already sends with `Content-Security-Policy: sandbox`.
 - Grid thumbnails load the original file, so images over 8 MB show the kind icon instead (shortcut until the server makes thumbnails).
 
+## Audio
+- Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
+
 ## Share links
 The backend is described in `share-links.md`; this is the screen side.
 
@@ -69,6 +72,18 @@ The backend is described in `imports.md`; this is the screen side.
 - Progress comes from the job's SSE stream. When the stream breaks before the end, the app reads the job again after two seconds and follows it again if it is still open. When an import ends, the folder on screen reloads if it is the destination.
 - Imports still running when the app opens are picked up from `GET /api/v1/imports`.
 
+## Cloud (Google Drive)
+The backend and the reasons behind the sign-in are in `cloud-drives.md`; this is the screen side.
+
+- **Cloud** in the sidebar lists the Google Drive accounts: name, a state badge (not connected, connected, mounting, mounted, error, missing software) and a line saying what to do (access removed at Google → sign in again; mount failed; which packages are missing). rclone's own error text is never shown. A mounted drive opens its folder under `Volumes/` when tapped; it also appears under Locations like any volume. While a drive is mounting the list refreshes every 3 seconds.
+- Each drive has a menu: Open, Mount, Unmount, Sign In Again…, Remove (with confirmation). A busy unmount or removal says the drive is in use.
+- When the server lacks `rclone` or `fuse3`, a banner names them with the install command.
+- **Connect Google Drive** is a dialog in two steps:
+  1. Folder name (default "Google Drive") and the client ID and secret of the person's own "Desktop app" OAuth client, checked like the server does (letters, digits, `.`, `_`, `-`). A collapsible "How to create the client" lists the console steps in our own words, with links to the console and rclone's guide.
+  2. Sign in: a link opens Google's page in a new tab; the steps explain that the tab ends on a page that does not load and that its whole address must be copied back. The pasted text gets a light local check (loopback host and a `code`) before sending; the server does the real check. A second tab of the step switches to pasting a token from `rclone authorize`, showing the command. **Start Sign-in Again** asks the server for a fresh link (expired or replaced sign-in).
+  On success the dialog says the drive is under Locations, or that it is connected but not opened yet.
+- **Sign In Again…** on an existing drive asks the server for a new sign-in first and opens the dialog at step 2.
+
 ## iPhone and iPad
 - Below 640 px of app width the sidebar floats over the content; it opens from the toolbar button and closes when a place is picked or when tapping outside.
 - Below 720 px of content width the toolbar folds New Folder, view and sort into a "more" menu, hides Forward and moves search to its own row.
@@ -80,6 +95,7 @@ The backend is described in `imports.md`; this is the screen side.
 - Failed action: a short notice over the top of the content that goes away by itself. Server error text is never shown; known codes become sentences.
 
 ## Out of scope (next steps)
+- Renaming a cloud drive or switching it to read-only from the screen (the API has `PATCH`); forced unmount.
 - Copying a link's address again later (the server does not keep it); showing a QR code.
 - Picking any folder as an import destination (only the favourites for now) and a full import history view.
 - Drag items to move them between folders, copy and paste, column view.

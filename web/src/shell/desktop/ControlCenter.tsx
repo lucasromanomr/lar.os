@@ -2,17 +2,19 @@ import type { CSSProperties } from "react";
 import { Info, LogOut, Moon, Settings, Sun, SunMoon } from "@/design/icons";
 import { ACCENTS, type Theme, cx, useAppearance } from "@/design";
 import { t } from "@/i18n";
+import { NowPlaying } from "../common/player";
 import styles from "./Desktop.module.css";
 
 const THEME_ICONS = { auto: SunMoon, light: Sun, dark: Moon } as const;
 
 type Props = { username: string; onAbout: () => void; onSettings: () => void; onSignOut: () => void };
 
-/** Quick settings: theme, accent colour, and account actions. */
+/** Quick settings: the player while music plays, theme, accent colour, and account actions. */
 export function ControlCenter({ username, onAbout, onSettings, onSignOut }: Props) {
   const [appearance, setAppearance] = useAppearance();
   return (
     <div className={styles.controlCenter}>
+      <NowPlaying />
       <p className={styles.ccHeading}>{t("settings.appearance.theme")}</p>
       <div className={styles.themeRow} role="radiogroup" aria-label={t("settings.appearance.theme")}>
         {(Object.keys(THEME_ICONS) as Theme[]).map((theme) => {
