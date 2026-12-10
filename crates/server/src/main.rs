@@ -4,12 +4,15 @@
 mod backup_check;
 mod config;
 mod disks_monitor;
+mod energy_sampler;
 mod https;
 mod migrate;
 mod network_watch;
+mod power_schedule;
 mod remote_mounts_boot;
 
 use std::net::SocketAddr;
+use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Context;
@@ -22,6 +25,7 @@ use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
+use lar_api::power::PowerState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
 use lar_api::shares::SharesState;
@@ -30,8 +34,9 @@ use lar_api::terminal::TerminalState;
 use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
-    ActivateStoredCertificates, DisableLocalHttps, EnableLocalHttps, GetLocalCa, ListCertificates,
-    LocalIssuer, RenewLocalCertificate,
+    ActivateStoredCertificates, AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps,
+    GetAcmeSettings, GetLocalCa, Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer,
+    RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
@@ -46,6 +51,11 @@ use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+};
+use lar_application::power::{
+    AddWolDevice, EnergyLedger, GetEnergySettings, GetEnergyUsage, GetPowerNow, GetPowerSchedule,
+    ListWolDevices, PowerActionGate, RecordEnergySample, RemoveWolDevice, RequestPowerAction,
+    UpdateEnergySettings, UpdatePowerSchedule, WakeWolDevice,
 };
 use lar_application::remote_mounts::{
     AutoMountRemotes, CreateRemoteMount, DeleteRemoteMount, DiscoverShares, ListRemoteMounts, MountRemote,
@@ -63,7 +73,8 @@ use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
 use lar_infrastructure::certificates::{
-    RcgenAuthority, RustlsCertificates, SqliteCertificateStore, SystemNetworkIdentity,
+    CloudflareDns, InstantAcmeClient, RcgenAuthority, RustlsCertificates, SqliteAcmeSettings,
+    SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
@@ -73,6 +84,10 @@ use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+};
+use lar_infrastructure::power::{
+    DateOffset, PmicMeter, SqliteEnergySettingsStore, SqliteEnergyStore, SqlitePowerScheduleStore,
+    SqliteWolDeviceStore, SystemctlPower, UdpWakeSender, probe_power_meter,
 };
 use lar_infrastructure::remote_mounts::{
     CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
@@ -219,6 +234,53 @@ async fn main() -> anyhow::Result<()> {
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
+    let power_offset = Arc::new(DateOffset::system());
+    let power_clock = Arc::new(SystemClock);
+    let power_schedules = Arc::new(SqlitePowerScheduleStore::new(db.clone()));
+    let get_power_schedule =
+        GetPowerSchedule::new(power_schedules.clone(), power_offset.clone(), power_clock.clone());
+    // One gate for the HTTP actions and the schedule: never two restarts at once.
+    let request_power =
+        RequestPowerAction::new(Arc::new(SystemctlPower::system()), PowerActionGate::default());
+    let power_meter = probe_power_meter(
+        PmicMeter::system(),
+        Path::new("/sys/class/powercap"),
+        Path::new("/proc"),
+    )
+    .await;
+    let energy_settings = Arc::new(SqliteEnergySettingsStore::new(db.clone()));
+    let energy_store = Arc::new(SqliteEnergyStore::new(db.clone()));
+    let energy_ledger = EnergyLedger::default();
+    let wol_devices = Arc::new(SqliteWolDeviceStore::new(db.clone()));
+    let power = PowerState {
+        request: request_power.clone(),
+        action_delay: std::time::Duration::from_secs(1),
+        get_schedule: get_power_schedule.clone(),
+        update_schedule: UpdatePowerSchedule::new(power_schedules, get_power_schedule.clone()),
+        list_devices: ListWolDevices::new(wol_devices.clone()),
+        add_device: AddWolDevice::new(wol_devices.clone()),
+        remove_device: RemoveWolDevice::new(wol_devices.clone()),
+        wake_device: WakeWolDevice::new(wol_devices, Arc::new(UdpWakeSender::broadcast())),
+        now: GetPowerNow::new(energy_ledger.clone()),
+        energy: GetEnergyUsage::new(
+            energy_store.clone(),
+            energy_settings.clone(),
+            power_offset,
+            power_meter.clone(),
+            power_clock.clone(),
+            energy_ledger.clone(),
+        ),
+        get_energy_settings: GetEnergySettings::new(energy_settings.clone()),
+        update_energy_settings: UpdateEnergySettings::new(energy_settings.clone()),
+    };
+    let record_energy = RecordEnergySample::new(
+        power_meter,
+        energy_settings,
+        energy_store,
+        power_clock.clone(),
+        energy_ledger,
+    );
+
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
     let share_changes = SharesCoordinator::new(
         Arc::new(SqliteShareStore::new(db.clone())),
@@ -256,10 +318,11 @@ async fn main() -> anyhow::Result<()> {
         preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
-    let cert_store = Arc::new(SqliteCertificateStore::open(
-        db.clone(),
-        config.data_dir.join("certificates"),
-    )?);
+    let cert_dir = config.data_dir.join("certificates");
+    let cert_store = Arc::new(SqliteCertificateStore::open(db.clone(), cert_dir.clone())?);
+    let acme_settings = Arc::new(SqliteAcmeSettings::new(db.clone()));
+    let cloudflare = Arc::new(CloudflareDns::new()?);
+    let http01 = Http01Tokens::default();
     let serving = Arc::new(RustlsCertificates::default());
     let identity = Arc::new(SystemNetworkIdentity);
     let local_issuer = LocalIssuer::new(
@@ -275,6 +338,20 @@ async fn main() -> anyhow::Result<()> {
     {
         tracing::warn!(%id, error = %e, "stored certificate not served");
     }
+    let issue_acme = IssueAcmeCertificate::new(
+        Arc::new(InstantAcmeClient::new(cert_dir)),
+        acme_settings.clone(),
+        cert_store.clone(),
+        serving.clone(),
+        cloudflare.clone(),
+        http01.clone(),
+    );
+    let renew_acme = RenewAcmeCertificate::new(
+        issue_acme.clone(),
+        acme_settings.clone(),
+        cert_store.clone(),
+        Arc::new(SystemClock),
+    );
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
@@ -314,6 +391,7 @@ async fn main() -> anyhow::Result<()> {
         apps,
         migration,
         network,
+        power,
         disks,
         remote_mounts,
         settings,
@@ -335,10 +413,16 @@ async fn main() -> anyhow::Result<()> {
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
             disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
             local_ca: GetLocalCa::new(cert_store, identity),
+            acme_settings: GetAcmeSettings::new(acme_settings.clone()),
+            configure_acme: ConfigureAcme::new(acme_settings.clone()),
+            issue_acme,
+            set_cloudflare_token: SetCloudflareToken::new(cloudflare, acme_settings),
+            answer_challenge: AnswerHttpChallenge::new(http01),
         },
     };
     let gateway = state.gateway.clone();
     spawn_local_renewal(RenewLocalCertificate::new(local_issuer), shutdown.clone());
+    spawn_acme_renewal(renew_acme, shutdown.clone());
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
@@ -357,6 +441,14 @@ async fn main() -> anyhow::Result<()> {
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
+    let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
+    let schedule = power_schedule::spawn(
+        get_power_schedule,
+        request_power,
+        power_clock,
+        power_schedule::BOOT_GRACE,
+        shutdown.child_token(),
+    );
     let remote_boot = remote_mounts_boot::spawn(
         auto_mount,
         remote_mounts_boot::RETRY_AFTER,
@@ -378,7 +470,10 @@ async fn main() -> anyhow::Result<()> {
         .await?;
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let _ = tokio::join!(disk_monitor, sampler, schedule);
+    })
+    .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
     if let Some(https) = https {
@@ -409,4 +504,21 @@ fn restrict_to_owner(dir: &std::path::Path) -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
         .with_context(|| format!("restrict {}", dir.display()))
+}
+
+/// Checks the Let's Encrypt certificate once a day (and right after start).
+fn spawn_acme_renewal(renew: RenewAcmeCertificate, shutdown: CancellationToken) {
+    tokio::spawn(async move {
+        let mut every = tokio::time::interval(std::time::Duration::from_secs(24 * 3600));
+        loop {
+            tokio::select! {
+                () = shutdown.cancelled() => return,
+                _ = every.tick() => match renew.execute().await {
+                    Ok(true) => tracing::info!("let's encrypt certificate renewed"),
+                    Ok(false) => {}
+                    Err(e) => tracing::warn!(error = %e, "let's encrypt renewal failed"),
+                },
+            }
+        }
+    });
 }

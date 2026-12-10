@@ -1,15 +1,22 @@
 //! HTTP side of the certificates feature, under `/api/v1/certificates`.
 
+mod acme;
+mod cloudflare_token;
 mod disable_local;
 mod download_local_ca;
 mod enable_local;
+mod http_challenge;
+mod issue_acme;
 mod list;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
-use axum::routing::{get, post};
-use lar_application::certificates::{DisableLocalHttps, EnableLocalHttps, GetLocalCa, ListCertificates};
+use axum::routing::{get, post, put};
+use lar_application::certificates::{
+    AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps, GetAcmeSettings, GetLocalCa,
+    IssueAcmeCertificate, ListCertificates, SetCloudflareToken,
+};
 use lar_domain::certificates::{Certificate, CertificateSource, CertificateStatus};
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -23,6 +30,12 @@ pub struct CertificatesState {
     pub enable_local: EnableLocalHttps,
     pub disable_local: DisableLocalHttps,
     pub local_ca: GetLocalCa,
+    pub acme_settings: GetAcmeSettings,
+    pub configure_acme: ConfigureAcme,
+    pub issue_acme: IssueAcmeCertificate,
+    pub set_cloudflare_token: SetCloudflareToken,
+    /// Served outside the session check, see [`challenge_routes`].
+    pub answer_challenge: AnswerHttpChallenge,
 }
 
 /// Routes under `/api/v1/certificates`.
@@ -32,7 +45,17 @@ pub fn routes(state: CertificatesState) -> Router {
         .route("/local", post(enable_local::handle).delete(disable_local::handle))
         .route("/local-ca.crt", get(download_local_ca::der))
         .route("/local-ca.mobileconfig", get(download_local_ca::apple_profile))
+        .route("/acme", get(acme::get).put(acme::put))
+        .route("/acme/issue", post(issue_acme::handle))
+        .route("/dns/cloudflare", put(cloudflare_token::handle))
         .with_state(state)
+}
+
+/// Public route for Let's Encrypt's HTTP-01 check, mounted at the root.
+pub fn challenge_routes(answer: AnswerHttpChallenge) -> Router {
+    Router::new()
+        .route("/.well-known/acme-challenge/{token}", get(http_challenge::handle))
+        .with_state(answer)
 }
 
 /// A certificate as the web UI sees it. Keys never leave the server.

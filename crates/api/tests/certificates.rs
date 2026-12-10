@@ -14,7 +14,8 @@ use lar_api::certificates::{self, CertificatesState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
-    DisableLocalHttps, EnableLocalHttps, GetLocalCa, ListCertificates, LocalIssuer,
+    AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps, GetAcmeSettings, GetLocalCa,
+    Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer, SetCloudflareToken,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::{
@@ -22,8 +23,9 @@ use lar_domain::auth::{
     UserRepository, Username,
 };
 use lar_domain::certificates::{
-    Certificate, CertificateAuthority, CertificateId, CertificateStore, KeyMaterial, LocalCa,
-    NetworkIdentity, ServerCertRequest, ServingCertificates,
+    AcmeChallenge, AcmeClient, AcmeSettings, AcmeSettingsStore, ApiToken, Certificate, CertificateAuthority,
+    CertificateId, CertificateStore, ChallengeResponder, DnsProvider, DnsRecordRef, Issued, KeyMaterial,
+    LocalCa, NetworkIdentity, ServerCertRequest, ServingCertificates,
 };
 use tower::ServiceExt;
 
@@ -102,9 +104,91 @@ impl CertificateStore for Store {
             .insert(c.id.to_string(), (c.clone(), m.clone()));
         Ok(())
     }
+    async fn record(&self, c: &Certificate) -> Result<(), DomainError> {
+        let mut certs = self.certs.lock().unwrap();
+        let material = certs.get(c.id.as_str()).map_or_else(
+            || KeyMaterial {
+                chain_pem: String::new(),
+                key_pem: String::new(),
+            },
+            |(_, m)| m.clone(),
+        );
+        certs.insert(c.id.to_string(), (c.clone(), material));
+        Ok(())
+    }
     async fn delete(&self, id: &CertificateId) -> Result<(), DomainError> {
         self.certs.lock().unwrap().remove(id.as_str());
         Ok(())
+    }
+}
+
+#[derive(Default)]
+struct AcmeStore {
+    settings: Mutex<Option<AcmeSettings>>,
+    token: Mutex<Option<ApiToken>>,
+}
+
+#[async_trait]
+impl AcmeSettingsStore for AcmeStore {
+    async fn load(&self) -> Result<Option<AcmeSettings>, DomainError> {
+        Ok(self.settings.lock().unwrap().clone())
+    }
+    async fn save(&self, s: &AcmeSettings) -> Result<(), DomainError> {
+        *self.settings.lock().unwrap() = Some(s.clone());
+        Ok(())
+    }
+    async fn load_cloudflare_token(&self) -> Result<Option<ApiToken>, DomainError> {
+        Ok(self.token.lock().unwrap().clone())
+    }
+    async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
+        *self.token.lock().unwrap() = Some(t.clone());
+        Ok(())
+    }
+}
+
+/// Accepts tokens that start with "good".
+struct Dns;
+#[async_trait]
+impl DnsProvider for Dns {
+    async fn verify(&self, t: &ApiToken) -> Result<(), DomainError> {
+        if t.expose().starts_with("good") {
+            Ok(())
+        } else {
+            Err(DomainError::Invalid("Cloudflare refused the token".into()))
+        }
+    }
+    async fn create_txt(&self, _: &ApiToken, _: &str, _: &str) -> Result<DnsRecordRef, DomainError> {
+        Ok(DnsRecordRef {
+            zone_id: "z".into(),
+            record_id: "r".into(),
+        })
+    }
+    async fn delete(&self, _: &ApiToken, _: &DnsRecordRef) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn wait_for_txt(&self, _: &str, _: &str) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
+/// Publishes one HTTP-01 proof and issues right away.
+struct Acme;
+#[async_trait]
+impl AcmeClient for Acme {
+    async fn issue(&self, _: &AcmeSettings, r: &dyn ChallengeResponder) -> Result<Issued, DomainError> {
+        r.publish(&AcmeChallenge::Http01 {
+            token: "tok".into(),
+            key_authorization: "tok.thumb".into(),
+        })
+        .await?;
+        r.wait_until_visible().await?;
+        Ok(Issued {
+            material: KeyMaterial {
+                chain_pem: "chain".into(),
+                key_pem: "SECRET-ACME-KEY".into(),
+            },
+            not_after: SystemTime::UNIX_EPOCH + Duration::from_secs(1_900_000_000),
+        })
     }
 }
 
@@ -178,7 +262,20 @@ impl TokenSource for NoTokens {
 const COOKIE: &str = "lar_session=AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
 
 fn app() -> axum::Router {
+    app_with(Http01Tokens::default())
+}
+
+fn app_with(http01: Http01Tokens) -> axum::Router {
     let store = Arc::new(Store::default());
+    let acme_store = Arc::new(AcmeStore::default());
+    let issue_acme = IssueAcmeCertificate::new(
+        Arc::new(Acme),
+        acme_store.clone(),
+        store.clone(),
+        Arc::new(Serving),
+        Arc::new(Dns),
+        http01.clone(),
+    );
     let issuer = LocalIssuer::new(
         Arc::new(Authority),
         store.clone(),
@@ -191,7 +288,13 @@ fn app() -> axum::Router {
         enable_local: EnableLocalHttps::new(issuer),
         disable_local: DisableLocalHttps::new(store.clone(), Arc::new(Serving)),
         local_ca: GetLocalCa::new(store, Arc::new(Network)),
+        acme_settings: GetAcmeSettings::new(acme_store.clone()),
+        configure_acme: ConfigureAcme::new(acme_store.clone()),
+        issue_acme,
+        set_cloudflare_token: SetCloudflareToken::new(Arc::new(Dns), acme_store),
+        answer_challenge: AnswerHttpChallenge::new(http01),
     };
+    let challenges = certificates::challenge_routes(state.answer_challenge.clone());
     let accounts = Arc::new(Accounts);
     let clock = Arc::new(FixedClock);
     let authenticate = Authenticate::new(accounts.clone(), clock.clone());
@@ -218,7 +321,18 @@ fn app() -> axum::Router {
         axum::Router::new().nest("/api/v1/certificates", certificates::routes(state)),
         auth,
     )
+    .merge(challenges)
     .layer(MockConnectInfo(SocketAddr::from(([192, 168, 0, 10], 50000))))
+}
+
+fn json(method: &str, uri: &str, body: &str) -> Request<Body> {
+    Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::COOKIE, COOKIE)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_owned()))
+        .unwrap()
 }
 
 fn call(method: &str, uri: &str) -> Request<Body> {
@@ -316,4 +430,128 @@ async fn local_https_lifecycle() {
         .await
         .unwrap();
     assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn acme_setup_and_issue() {
+    let app = app();
+    let empty = text(
+        app.clone()
+            .oneshot(call("GET", "/api/v1/certificates/acme"))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert!(empty.contains(r#""domain":null"#), "{empty}");
+
+    // DNS-01 needs a Cloudflare token first.
+    let dns = json(
+        "PUT",
+        "/api/v1/certificates/acme",
+        r#"{"domain":"lar.example.com","method":"dns01"}"#,
+    );
+    assert_eq!(
+        app.clone().oneshot(dns).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    let bad_token = json(
+        "PUT",
+        "/api/v1/certificates/dns/cloudflare",
+        r#"{"token":"bad-token-0123456789abcdef"}"#,
+    );
+    assert_eq!(
+        app.clone().oneshot(bad_token).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+    let token = json(
+        "PUT",
+        "/api/v1/certificates/dns/cloudflare",
+        r#"{"token":"good-token-0123456789abcdef"}"#,
+    );
+    assert_eq!(
+        app.clone().oneshot(token).await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+
+    let bad_domain = json(
+        "PUT",
+        "/api/v1/certificates/acme",
+        r#"{"domain":"not a domain","method":"http01"}"#,
+    );
+    assert_eq!(
+        app.clone().oneshot(bad_domain).await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+    let setup = json(
+        "PUT",
+        "/api/v1/certificates/acme",
+        r#"{"domain":"lar.example.com","email":"me@example.com","method":"http01"}"#,
+    );
+    let saved = text(app.clone().oneshot(setup).await.unwrap()).await;
+    assert!(
+        saved.contains(r#""domain":"lar.example.com""#) && saved.contains(r#""cloudflareTokenSaved":true"#),
+        "{saved}"
+    );
+    assert!(
+        !saved.contains("good-token"),
+        "the token never comes back: {saved}"
+    );
+
+    let issue = app
+        .clone()
+        .oneshot(call("POST", "/api/v1/certificates/acme/issue"))
+        .await
+        .unwrap();
+    assert_eq!(issue.status(), StatusCode::ACCEPTED);
+    let mut list = String::new();
+    for _ in 0..50 {
+        list = text(
+            app.clone()
+                .oneshot(call("GET", "/api/v1/certificates"))
+                .await
+                .unwrap(),
+        )
+        .await;
+        if list.contains(r#""status":"active""#) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(
+        list.contains(r#""source":"acme""#) && list.contains(r#""status":"active""#),
+        "{list}"
+    );
+    assert!(!list.contains("SECRET"), "{list}");
+}
+
+#[tokio::test]
+async fn issuing_needs_a_domain() {
+    let res = app()
+        .oneshot(call("POST", "/api/v1/certificates/acme/issue"))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn http01_proofs_are_public_but_only_for_pending_tokens() {
+    let tokens = Http01Tokens::default();
+    tokens.insert("tok", "tok.thumb");
+    let app = app_with(tokens);
+    let no_session = |uri: &str| Request::builder().uri(uri).body(Body::empty()).unwrap();
+
+    let res = app
+        .clone()
+        .oneshot(no_session("/.well-known/acme-challenge/tok"))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(text(res).await, "tok.thumb");
+
+    let res = app
+        .oneshot(no_session("/.well-known/acme-challenge/other"))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
 }
