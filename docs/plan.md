@@ -53,13 +53,20 @@ Fase B, depois da fase A integrada:
 ## Etapa 4: Sistema ⏳
 - 4a Discos: uso, saúde SMART (`smartctl --json`), alertas, montagem de USB.
 - 4b Compartilhamentos de rede (Samba).
-- 4c Rede e Wi-Fi via NetworkManager (`zbus`), com volta automática se a conexão cair. ✅ (`feature/network`, ver `docs/features/network.md`)
+- 4c Rede e Wi-Fi via NetworkManager (`zbus`), com volta automática se a conexão cair.
 - 4d Energia: reiniciar, desligar, agenda, Wake-on-LAN.
 - 4e Interface dessas telas.
 
 ## Etapa 5: Acesso e dados ⏳
-- 5a HTTPS com domínio próprio (`instant-acme`, `rustls`).
-- 5b Acesso remoto: Cloudflare Tunnel e Tailscale.
+Acesso remoto e HTTPS começou antes, em 10/12/2026, a pedido do Lucas (thread própria). Visão geral em `docs/features/remote-access.md`; decisão em `docs/adr/0004-gateway-embutido.md`.
+
+| Trilha | Branch | Entrega | Arquivos próprios |
+|---|---|---|---|
+| 5a.1 Gateway ✅ | `feature/gateway` | Proxy reverso por nome no próprio binário, portão de login, cabeçalhos de segurança, IP real do cliente | módulo `gateway`, migração `gateway_*` |
+| 5a.2 Certificados | `feature/certificates` | Ouvinte HTTPS (`rustls`), autoridade local com perfil para iOS, Let's Encrypt (`instant-acme`) por HTTP-01 e DNS-01 na Cloudflare, renovação | módulo `certificates`, migração `certificates_*` |
+| 5b.1 Tailscale | `feature/tailscale` | Instalar, login por link ou chave, opções do `up`, certificado `ts.net`, exposições `serve`/`funnel` | módulo `tailscale`, migração `tailscale_*` |
+| 5b.2 Túnel Cloudflare | `feature/cloudflare-tunnel` | Conector em contêiner, publicação de nomes pela API (ingress + DNS) | módulo `cloudflare`, migração `cloudflare_*` |
+| 5e.1 Telas | `feature/remote-access-ui` | Ajustes › Rede › Acesso remoto, painel de exposição | pasta `web/` (só as telas do recurso) |
 - 5c Backup criptografado e agendado, com restauração.
 - 5d Segurança da conta: 2FA (TOTP), dispositivos, vários usuários com permissões por pasta.
 - 5e Interface dessas telas.

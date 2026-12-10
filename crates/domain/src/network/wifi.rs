@@ -147,7 +147,7 @@ mod tests {
         // 64 characters that are not all hex: too long for a passphrase, not a key.
         assert!(WifiPassword::parse(&format!("{}g", "aB3".repeat(21))).is_err());
         assert!(WifiPassword::parse(&"0123456789abcdef".repeat(4)).is_ok());
-        assert!(WifiPassword::parse("senha\tsecreta").is_err());
+        assert!(WifiPassword::parse("pass\tphrase").is_err());
         assert!(WifiPassword::parse("çççççççç").is_err());
     }
 
