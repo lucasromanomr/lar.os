@@ -10,20 +10,33 @@ import { FolderBody } from "./FolderBody";
 import { UploadRow } from "./UploadRow";
 
 const entry = (name: string, kind: FileEntry["kind"] = "file"): FileEntry => ({ name, path: `Docs/${name}`, kind, sizeBytes: 2048, modified: "2026-12-10T12:00:00Z" });
-const handlers: EntryHandlers = { onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn() };
+const handlers: EntryHandlers = {
+  onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onDuplicate: vi.fn(),
+  onCompress: vi.fn(), onExtract: vi.fn(), onCopy: vi.fn(), onCut: vi.fn(), onShareNetwork: vi.fn(),
+};
 const selection: Selection = { paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
 const labels = (items: MenuItem[]) => items.map((i) => (i.kind === "separator" ? "—" : i.label));
 
 describe("entry menu", () => {
   it("offers single-item actions for one item", () => {
-    expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual(["Open", "Download", "Rename…", "Share Link…", "—", "Move to Trash"]);
-    expect(labels(entryItems(entry("Photos", "dir"), [], handlers))).toEqual(["Open", "Rename…", "Share Link…", "—", "Move to Trash"]);
+    const edit = ["Duplicate", "—", "Copy", "Cut"];
+    expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual([
+      "Open", "Download", "Get Info", "Rename…", "—", edit[0], "Compress “a.txt”", ...edit.slice(1), "—", "Share Link…", "—", "Move to Trash",
+    ]);
+    expect(labels(entryItems(entry("Photos", "dir"), [], { ...handlers, onPasteInto: vi.fn() }))).toEqual([
+      "Open", "Get Info", "Rename…", "—", edit[0], "Compress “Photos”", ...edit.slice(1), "Paste into Folder", "—", "Share Link…", "Share on Network…", "—", "Move to Trash",
+    ]);
+  });
+
+  it("offers Extract only for archives the server can unpack", () => {
+    expect(labels(entryItems(entry("Trip.tar.gz"), [], handlers))).toContain("Extract Here");
+    expect(labels(entryItems(entry("Trip.rar"), [], handlers))).not.toContain("Extract Here");
   });
 
   it("acts on the whole selection when the item is part of it", () => {
     const selected = [entry("a.txt"), entry("b.txt")];
     const items = entryItems(selected[0]!, selected, handlers);
-    expect(labels(items)).toEqual(["Download", "—", "Move to Trash"]);
+    expect(labels(items)).toEqual(["Download", "—", "Duplicate", "Compress 2 Items", "—", "Copy", "Cut", "—", "Move to Trash"]);
     const trash = items.at(-1);
     if (trash && trash.kind !== "separator") trash.onSelect();
     expect(handlers.onTrash).toHaveBeenCalledWith(selected);
