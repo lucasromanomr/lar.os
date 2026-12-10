@@ -14,6 +14,7 @@ pub fn app(id: &str) -> InstalledApp {
         icon: None,
         web_port: Some(8080),
         web_path: "/".into(),
+        web_scheme: Default::default(),
         source: AppSource::Custom,
         version: None,
         installed_at: SystemTime::UNIX_EPOCH,

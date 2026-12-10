@@ -9,12 +9,15 @@ export type UploadTask = {
   status: UploadStatus;
   sentBytes: number;
   overwrite: boolean;
+  /** The connection dropped and a new try is waiting (large files only). */
+  retrying?: boolean;
 };
 
 export type UploadAction =
   | { type: "add"; files: readonly File[]; dir: string; firstId: number }
   | { type: "start" | "done" | "failed" | "conflict" | "cancel"; id: number }
   | { type: "progress"; id: number; sentBytes: number }
+  | { type: "retrying"; id: number }
   | { type: "resolve"; id: number; overwrite: boolean }
   | { type: "clear" };
 
@@ -38,7 +41,9 @@ export function uploadsReducer(tasks: UploadTask[], action: UploadAction): Uploa
     case "start":
       return patch(tasks, action.id, { status: "uploading", sentBytes: 0 });
     case "progress":
-      return patch(tasks, action.id, { sentBytes: action.sentBytes });
+      return patch(tasks, action.id, { sentBytes: action.sentBytes, retrying: false });
+    case "retrying":
+      return patch(tasks, action.id, { retrying: true });
     case "done":
       return tasks.map((t) => (t.id === action.id ? { ...t, status: "done", sentBytes: t.file.size } : t));
     case "failed":

@@ -3,6 +3,7 @@ mod app_overrides;
 mod app_repository;
 mod app_settings;
 mod app_source;
+mod approval;
 mod compose;
 mod compose_url;
 mod container;
@@ -22,12 +23,14 @@ mod port_plan;
 mod ports_runtime;
 mod presence;
 mod status;
+mod web_scheme;
 
 pub use app_id::{AppId, ComposeProject};
 pub use app_overrides::{AppOverrides, EnvOverride, LabelOverride, PortOverride, VolumeOverride};
 pub use app_repository::AppRepository;
 pub use app_settings::{AppNetwork, AppSettings, AppSettingsRepository, RestartPolicy, SHARED_NETWORK};
 pub use app_source::AppSource;
+pub use approval::{Accepted, ComposeDigest, needs_consent, require_consent};
 pub use compose::{ComposeFile, PortProtocol, RenderSettings, ServicePort};
 pub use compose_url::{ComposeUrl, is_public_ip};
 pub use container::{AppContainer, ContainerState, ContainerStats, PublishedPort};
@@ -53,3 +56,4 @@ pub use ports_runtime::{
 };
 pub use presence::AppPresence;
 pub use status::AppStatus;
+pub use web_scheme::WebScheme;

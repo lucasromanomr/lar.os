@@ -13,6 +13,7 @@ mod tags;
 mod thumbnailer;
 mod trash;
 mod tree_info;
+mod upload_session;
 
 pub use archive::{ArchiveKind, Archiver, archive_name};
 pub use byte_range::ByteRange;
@@ -29,3 +30,4 @@ pub use tags::{TagColor, TagStore, Tags};
 pub use thumbnailer::{MediaThumbnailer, THUMBNAIL_SIZE, ThumbnailSource, Thumbnailer};
 pub use trash::{Trash, TrashItem};
 pub use tree_info::{TreeInfo, TreeMeasurer};
+pub use upload_session::{UploadId, UploadSession, UploadSessions, UploadTarget};

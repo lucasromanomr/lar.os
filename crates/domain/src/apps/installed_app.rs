@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use super::{AppId, AppSource};
+use super::{AppId, AppSource, WebScheme};
 use crate::DomainError;
 
 /// An app the LarOS manages: its record, not its containers.
@@ -14,6 +14,8 @@ pub struct InstalledApp {
     pub web_port: Option<u16>,
     /// Path appended to the web port, `/` by default.
     pub web_path: String,
+    /// Whether the web page answers HTTP or HTTPS.
+    pub web_scheme: WebScheme,
     pub source: AppSource,
     /// Version label shown to the user (the store version or the main image tag).
     pub version: Option<String>,

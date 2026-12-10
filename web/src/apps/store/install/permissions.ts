@@ -15,6 +15,7 @@ export type PermissionKey =
   | "apps.store.perm.systemPaths"
   | "apps.store.perm.devices"
   | "apps.store.perm.capabilities"
+  | "apps.store.perm.securityOptions"
   | "apps.store.perm.sharedFolders"
   | "apps.store.perm.isolated";
 
@@ -31,6 +32,7 @@ export function permissionLines(p: PermissionsDto): PermissionLine[] {
   add(p.systemPaths.length > 0, "apps.store.perm.systemPaths", true, p.systemPaths);
   add(p.devices.length > 0, "apps.store.perm.devices", true, p.devices);
   add(p.capabilities.length > 0, "apps.store.perm.capabilities", true, p.capabilities);
+  add(p.securityOptions.length > 0, "apps.store.perm.securityOptions", true, p.securityOptions);
   add(p.sharedFolders.length > 0, "apps.store.perm.sharedFolders", false, p.sharedFolders);
   return lines.length > 0 ? lines : [{ key: "apps.store.perm.isolated", elevated: false }];
 }

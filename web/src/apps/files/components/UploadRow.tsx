@@ -15,6 +15,7 @@ export type UploadRowProps = {
 function statusText(task: UploadTask): string {
   switch (task.status) {
     case "uploading":
+      if (task.retrying) return t("files.uploads.retrying");
       return `${formatBytes(task.sentBytes, locale)} / ${formatBytes(task.file.size, locale)}`;
     case "conflict":
       return t("files.uploads.conflict");

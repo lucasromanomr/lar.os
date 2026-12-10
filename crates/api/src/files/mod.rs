@@ -14,6 +14,7 @@ mod list_trash;
 mod move_entry;
 mod rename;
 mod restore_from_trash;
+mod resumable;
 mod search;
 mod set_sidebar;
 mod set_tags;
@@ -26,9 +27,10 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
 use lar_application::files::{
-    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, FindTagged,
-    GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListFolderTags, ListTrash,
-    MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags, TrashEntry, UploadFile,
+    AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
+    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
+    StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 
 pub use compress::CompressRequest;
@@ -45,6 +47,7 @@ pub use list::ListingDto;
 pub use list_trash::TrashItemDto;
 pub use move_entry::MoveRequest;
 pub use rename::RenameRequest;
+pub use resumable::{AppendUploadDto, StartUploadRequest, UploadSessionDto};
 pub use search::SearchResultDto;
 pub use set_sidebar::SetSidebarRequest;
 pub use set_tags::SetTagsRequest;
@@ -57,6 +60,10 @@ pub struct FilesState {
     pub download: DownloadFile,
     pub thumbnail: GetThumbnail,
     pub upload: UploadFile,
+    pub start_upload: StartUpload,
+    pub upload_status: UploadStatus,
+    pub append_upload: AppendUpload,
+    pub cancel_upload: CancelUpload,
     pub create_dir: CreateDirectory,
     pub rename: RenameEntry,
     pub move_entry: MoveEntry,
@@ -85,6 +92,14 @@ pub fn routes(state: FilesState) -> Router {
         .route("/thumbnail", get(thumbnail::handle))
         // Uploads stream to disk, so the default 2 MB body limit does not apply here.
         .route("/upload", post(upload::handle).layer(DefaultBodyLimit::disable()))
+        .route("/uploads", post(resumable::start::handle))
+        .route(
+            "/uploads/{id}",
+            get(resumable::status::handle)
+                .patch(resumable::append::handle)
+                .delete(resumable::cancel::handle)
+                .layer(DefaultBodyLimit::disable()),
+        )
         .route("/mkdir", post(create_dir::handle))
         .route("/rename", post(rename::handle))
         .route("/move", post(move_entry::handle))

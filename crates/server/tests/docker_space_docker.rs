@@ -181,6 +181,7 @@ async fn removes_only_what_the_rules_allow() {
             icon: None,
             web_port: None,
             web_path: "/".into(),
+            web_scheme: Default::default(),
             source: AppSource::Custom,
             version: None,
             installed_at: SystemTime::now(),
