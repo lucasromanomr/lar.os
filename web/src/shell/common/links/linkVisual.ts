@@ -12,7 +12,9 @@ const TONES: readonly Tone[] = ["blue", "indigo", "purple", "pink", "red", "oran
  */
 export function normalizeUrl(input: string): string {
   const value = input.trim();
-  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  // "localhost:3000" looks like a scheme to a naive check; a host with a port is not one.
+  const hostWithPort = /^[^/:?#]+:\d+(?:[/?#]|$)/.test(value);
+  if (!value || (!hostWithPort && /^[a-z][a-z0-9+.-]*:/i.test(value))) return value;
   return `https://${value}`;
 }
 

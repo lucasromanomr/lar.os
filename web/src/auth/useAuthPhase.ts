@@ -22,7 +22,10 @@ export function useAuthPhase() {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setPhase({ kind: "signin" }));
+    setUnauthorizedHandler(() => {
+      resetLinks();
+      setPhase({ kind: "signin" });
+    });
     load();
   }, [load]);
 

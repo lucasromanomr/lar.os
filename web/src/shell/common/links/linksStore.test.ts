@@ -39,4 +39,34 @@ describe("linksStore", () => {
     await loadLinks();
     expect(getLinks().loaded).toBe(true);
   });
+
+  it("ignores a load that finishes after a sign-out", async () => {
+    let release = () => undefined as void;
+    setTransport(async (input, init) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return transport(input, init);
+    });
+    const pending = loadLinks();
+    resetLinks();
+    release();
+    await pending;
+    expect(getLinks()).toEqual({ links: [], loaded: false });
+  });
+
+  it("keeps a link added while the first load is still running", async () => {
+    let release = () => undefined as void;
+    let first = true;
+    setTransport(async (input, init) => {
+      if (first) {
+        first = false;
+        await new Promise<void>((resolve) => (release = resolve));
+      }
+      return transport(input, init);
+    });
+    const pending = loadLinks();
+    const adding = addLink({ title: "Printer", url: "https://printer.local" });
+    release();
+    await Promise.all([pending, adding]);
+    expect(titles()).toContain("Printer");
+  });
 });

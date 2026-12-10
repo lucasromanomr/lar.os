@@ -8,6 +8,8 @@ describe("normalizeUrl", () => {
     expect(normalizeUrl("http://nas.local")).toBe("http://nas.local");
     expect(normalizeUrl("javascript:alert(1)")).toBe("javascript:alert(1)");
     expect(normalizeUrl("  ")).toBe("");
+    expect(normalizeUrl("localhost:3000")).toBe("https://localhost:3000");
+    expect(normalizeUrl("homeassistant.local:8123/lovelace")).toBe("https://homeassistant.local:8123/lovelace");
   });
 });
 

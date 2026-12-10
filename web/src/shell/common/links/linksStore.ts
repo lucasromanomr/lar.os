@@ -8,6 +8,8 @@ export type LinksSnapshot = { links: readonly Link[]; loaded: boolean };
 
 let snapshot: LinksSnapshot = { links: [], loaded: false };
 let loading: Promise<void> | null = null;
+// Bumped by resetLinks(): answers to requests made before it belong to another session.
+let generation = 0;
 const listeners = new Set<() => void>();
 
 function set(links: readonly Link[]): void {
@@ -17,32 +19,57 @@ function set(links: readonly Link[]): void {
 
 /** Fetches the list once; later calls reuse the first answer. A failure is retried next time. */
 export function loadLinks(): Promise<void> {
-  loading ??= linksApi.list().then(set, (error: unknown) => {
-    loading = null;
-    throw error;
-  });
-  return loading;
+  if (loading) return loading;
+  const started = generation;
+  const request = linksApi.list().then(
+    (links) => {
+      if (started === generation) set(links);
+    },
+    (error: unknown) => {
+      if (started === generation) loading = null;
+      throw error;
+    },
+  );
+  loading = request;
+  return request;
 }
 
-export async function addLink(input: LinkInput): Promise<Link> {
-  const link = await linksApi.add(input);
-  set([...snapshot.links, link]);
-  return link;
+/**
+ * Runs a change after the first load has settled (so that load cannot overwrite it) and applies
+ * the answer only if no sign-out happened meanwhile.
+ */
+async function change<T>(request: () => Promise<T>, apply: (result: T) => readonly Link[]): Promise<T> {
+  const started = generation;
+  await loading?.catch(() => undefined);
+  const result = await request();
+  if (started === generation) set(apply(result));
+  return result;
 }
 
-export async function updateLink(id: number, input: LinkInput): Promise<Link> {
-  const link = await linksApi.update(id, input);
-  set(snapshot.links.map((l) => (l.id === id ? link : l)));
-  return link;
+export function addLink(input: LinkInput): Promise<Link> {
+  return change(
+    () => linksApi.add(input),
+    (link) => [...snapshot.links, link],
+  );
+}
+
+export function updateLink(id: number, input: LinkInput): Promise<Link> {
+  return change(
+    () => linksApi.update(id, input),
+    (link) => snapshot.links.map((l) => (l.id === id ? link : l)),
+  );
 }
 
 export async function removeLink(id: number): Promise<void> {
-  await linksApi.remove(id);
-  set(snapshot.links.filter((l) => l.id !== id));
+  await change(
+    () => linksApi.remove(id),
+    () => snapshot.links.filter((l) => l.id !== id),
+  );
 }
 
-/** Forgets the list (sign-out), so another account never sees it. */
+/** Forgets the list (sign-out or expired session), so another account never sees it. */
 export function resetLinks(): void {
+  generation += 1;
   loading = null;
   snapshot = { links: [], loaded: false };
   for (const listener of listeners) listener();

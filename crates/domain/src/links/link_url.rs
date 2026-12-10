@@ -44,10 +44,7 @@ impl LinkUrl {
                 "the address must not hold a user name or password".into(),
             ));
         }
-        let host = authority.rsplit_once(':').map_or(authority, |(host, _port)| host);
-        if host.is_empty() || host.trim_matches(['[', ']']).is_empty() {
-            return Err(DomainError::Invalid("the address has no host".into()));
-        }
+        check_authority(authority)?;
         Ok(Self(format!("{scheme}://{rest}")))
     }
 
@@ -55,6 +52,47 @@ impl LinkUrl {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// Host and optional port: `name`, `name:8080`, `[fe80::1]` or `[fe80::1]:3000`.
+fn check_authority(authority: &str) -> Result<(), DomainError> {
+    let no_host = || DomainError::Invalid("the address has no valid host".into());
+    let (host_ok, port) = if let Some(inner) = authority.strip_prefix('[') {
+        let (ip, after) = inner.split_once(']').ok_or_else(no_host)?;
+        let ip_ok = ip.contains(':')
+            && ip
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '.'));
+        let port = match after {
+            "" => None,
+            _ => Some(after.strip_prefix(':').ok_or_else(no_host)?),
+        };
+        (ip_ok, port)
+    } else {
+        let (host, port) = authority
+            .split_once(':')
+            .map_or((authority, None), |(host, port)| (host, Some(port)));
+        let host_ok = !host.is_empty()
+            && host
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | '%'));
+        (host_ok, port)
+    };
+    if !host_ok {
+        return Err(no_host());
+    }
+    if let Some(port) = port {
+        let valid = !port.is_empty()
+            && port.len() <= 5
+            && port.bytes().all(|b| b.is_ascii_digit())
+            && port.parse::<u16>().is_ok_and(|p| p > 0);
+        if !valid {
+            return Err(DomainError::Invalid(
+                "the port must be a number from 1 to 65535".into(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 impl fmt::Display for LinkUrl {
@@ -78,6 +116,8 @@ mod tests {
         assert_eq!(ok(" HTTPS://router.local/admin "), "https://router.local/admin");
         assert_eq!(ok("http://192.168.1.1:8080"), "http://192.168.1.1:8080");
         assert_eq!(ok("http://[fe80::1]:3000/?a=b#c"), "http://[fe80::1]:3000/?a=b#c");
+        assert_eq!(ok("http://[::1]"), "http://[::1]");
+        assert_eq!(ok("http://localhost:65535"), "http://localhost:65535");
         assert_eq!(
             ok("https://exemplo.com.br/página"),
             "https://exemplo.com.br/página"
@@ -98,6 +138,14 @@ mod tests {
             "https://user:pass@host/",
             "https://host/a b",
             "https://host/\nx",
+            "http://router.local:abc/",
+            "http://router.local:99999",
+            "http://router.local:0",
+            "http://router.local:",
+            "http://[fe80::1/",
+            "http://[nothex]/",
+            "http://[fe80::1]x/",
+            "http://a:1:2/",
         ] {
             assert!(LinkUrl::parse(bad).is_err(), "{bad}");
         }
