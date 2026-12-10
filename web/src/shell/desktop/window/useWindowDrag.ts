@@ -3,7 +3,7 @@ import type { Bounds, Rect } from "../../wm/geometry";
 import { type SnapZone, unsnapRect, zoneAt } from "../../wm/snap";
 import type { Win } from "../../wm/windows";
 import type { WindowManager } from "../useWindowManager";
-import { startPointerDrag } from "./pointerDrag";
+import { type DragMove, startPointerDrag } from "./pointerDrag";
 
 /** Pixels the pointer must travel before a press on the title bar becomes a drag. */
 const DRAG_THRESHOLD = 4;
@@ -29,26 +29,30 @@ export function useWindowDrag({ win, wm, bounds, workspace, onPreview }: Options
       const origin = workspace.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
       let start: Rect = win.rect;
       let started = false;
-      let zone: SnapZone | null = null;
+      const zoneOf = ({ clientX, clientY, altKey }: DragMove) =>
+        altKey ? null : zoneAt(clientX - origin.left, clientY - origin.top, bounds);
 
       startPointerDrag(
         event,
-        ({ dx, dy, clientX, clientY, altKey }) => {
+        (move) => {
+          const { dx, dy, clientX } = move;
           if (!started) {
             if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
             started = true;
             if (win.zone && win.restore) {
-              start = unsnapRect(win.rect, win.restore, clientX - origin.left);
+              // Where the pointer pressed, not where it is now: the move below adds dx itself.
+              start = unsnapRect(win.rect, win.restore, clientX - dx - origin.left);
               wm.unsnap(win.id, start);
             }
           }
           wm.move(win.id, { ...start, x: start.x + dx, y: start.y + dy });
-          zone = altKey ? null : zoneAt(clientX - origin.left, clientY - origin.top, bounds);
-          onPreview(zone);
+          onPreview(zoneOf(move));
         },
-        () => {
+        (end) => {
           onPreview(null);
-          if (started && zone) wm.snap(win.id, zone);
+          // The release decides: Alt pressed (or let go of the edge) since the last move counts.
+          const zone = started && !end.cancelled ? zoneOf(end) : null;
+          if (zone) wm.snap(win.id, zone);
         },
       );
     },

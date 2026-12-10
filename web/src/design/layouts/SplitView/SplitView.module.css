@@ -46,3 +46,11 @@
     margin-left: var(--space-3);
   }
 }
+
+/* Behind the floating sidebar, over the panel: clicking it hides the sidebar. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--canvas) 30%, transparent);
+}

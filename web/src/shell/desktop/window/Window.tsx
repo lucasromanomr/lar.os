@@ -25,7 +25,8 @@ type Props = {
   tile?: Tile;
   /** Animate moves (entering or leaving Mission Control). */
   gliding?: boolean;
-  onPick?: () => void;
+  /** Picks this window's tile; gets the window element so focus can move into it. */
+  onPick?: (element: HTMLElement | null) => void;
 };
 
 /** One app window: glass frame, title bar, resize handles and the app itself. */
@@ -52,12 +53,16 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       tabIndex={-1}
       hidden={win.minimized}
       data-window={win.id}
-      onPointerDownCapture={() => wm.focus(win.id)}
+      // Keyboard focus raises a window too, so the front window is the one being used. A tile is
+      // only raised once it is picked.
+      onPointerDownCapture={tile ? undefined : () => wm.focus(win.id)}
+      onFocusCapture={tile ? undefined : () => wm.focus(win.id)}
     >
       {tile && (
-        <button type="button" className={styles.pick} aria-label={t(app.titleKey)} onClick={onPick} />
+        <button type="button" className={styles.pick} aria-label={t(app.titleKey)} onClick={() => onPick?.(ref.current)} />
       )}
       <TitleBar
+        inert={Boolean(tile)}
         app={app}
         titleId={titleId}
         maximized={win.zone === "maximize"}

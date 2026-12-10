@@ -1,5 +1,5 @@
 // Files API: thin wrappers over `/api/v1/files` (see docs/features/files.md).
-import { ApiError, request } from "./client";
+import { ApiError, notifyUnauthorized, request } from "./client";
 import type { EntryDto } from "./generated/EntryDto";
 import type { ListingDto } from "./generated/ListingDto";
 import type { TrashedDto } from "./generated/TrashedDto";
@@ -48,6 +48,8 @@ export function uploadFile(dir: string, file: File, options: UploadOptions = {})
     xhr.upload.onprogress = (event) => onProgress?.(event.loaded);
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.response as EntryDto);
+      // An expired session goes back to sign-in, as with every other call.
+      if (xhr.status === 401) notifyUnauthorized();
       const body = xhr.response as { error?: string; code?: string } | null;
       reject(new ApiError(xhr.status, body?.code ?? `http_${xhr.status}`, body?.error ?? xhr.statusText));
     };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SplitView, useMediaQuery } from "@/design";
+import { SplitView, useElementWidth, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
 import { FilesSidebar } from "./components/FilesSidebar";
 import { FolderView } from "./components/FolderView";
@@ -10,7 +10,7 @@ import { TrashView } from "./components/TrashView";
 import { ImportPanel } from "./components/imports/ImportPanel";
 import { UploadPanel } from "./components/UploadPanel";
 import { DropZone } from "./components/DropZone";
-import { useElementWidth } from "./hooks/useElementWidth";
+
 import { useHistoryNav } from "./hooks/useHistoryNav";
 import { useNotice } from "./hooks/useNotice";
 import { useImports } from "./hooks/useImports";

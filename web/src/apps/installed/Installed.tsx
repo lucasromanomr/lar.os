@@ -59,7 +59,8 @@ export function Installed() {
   const sidebarSelection = selected?.kind === "app" ? { kind: "app" as const, id: selected.app.id } : selected;
 
   return (
-    <SplitView sidebar={<InstalledSidebar data={data} updates={updates} selected={sidebarSelection} onSelect={setSelection} />} sidebarVisible={!stacked && sidebarOpen}>
+    <SplitView sidebar={<InstalledSidebar data={data} updates={updates} selected={sidebarSelection} onSelect={setSelection} />} sidebarVisible={!stacked && sidebarOpen}
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("installed.toggleSidebar")}>
       <PageHeader leading={leading} title={title} actions={stacked && selected ? undefined : add} />
       {!data.dockerAvailable && <p className={styles.warning}>{t("installed.noDocker")}</p>}
       {selected?.kind === "app" ? (

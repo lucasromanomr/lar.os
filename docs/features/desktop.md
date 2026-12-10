@@ -15,7 +15,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 ## Layout
 - No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
 - A **widgets column** on the right: storage, system, network and uptime. It hides when the window is narrower than 1180 px or shorter than 640 px, so windows get the room.
-- The **Dock** sits at the bottom centre: a launcher button first (opens a searchable grid of every app), then pinned apps and any open app. Open apps show a dot. Clicking opens the app, brings it forward, or minimises it when it is already in front.
+- The **Dock** sits at the bottom centre: a launcher button first (opens a searchable grid of every app), then pinned apps and any open app. Open apps show a dot. Clicking opens the app, brings it forward, or minimises it when it is already in front; the right-click menu's Show always brings it forward. The launcher is modal: focus stays inside it, Enter in its search field opens the first match, and closing it returns focus to what opened it.
 
 ## Windows
 - A title bar with the app icon and name on the left and round minimise, maximise and close buttons on the right. The window in front has a stronger shadow.
@@ -42,8 +42,9 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 ## Mission Control
 - Ctrl+↑, F3 or the Mission Control button in the Dock shows every window that is not minimised at once, shrunk into a grid over a dimmed wallpaper, with the app name under each one.
 - The grid keeps the opening order, so tiles do not jump around. It tries every column count and keeps the one where the windows stay biggest. Windows are never enlarged, keep their aspect ratio, and short rows are centred.
-- Windows glide between their place and their tile (no motion with `prefers-reduced-motion`). While shrunk, an app cannot be used: a click anywhere on it brings it to the front and leaves Mission Control.
-- Escape, the same shortcut again or a click on the background leaves without changing anything. Ctrl+Alt+↑ still maximises the front window.
+- Windows glide between their place and their tile (no motion with `prefers-reduced-motion`). While shrunk, an app and its title bar cannot be used: a completed click on the tile brings it to the front, leaves Mission Control and focuses that window.
+- Escape, the same shortcut again or a click on the background leaves without changing anything and gives focus back to where it was. A held shortcut toggles once. Ctrl+Alt+↑ still maximises the front window.
+- Mission Control and the launcher never show together: entering Mission Control closes the launcher, and opening an app from anywhere (launcher, menu, ⌘K) closes the launcher and leaves Mission Control first.
 - The layout is a pure function (`web/src/shell/wm/overview.ts`) with unit tests.
 
 ## Search (⌘K)

@@ -1,6 +1,10 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useRef } from "react";
+import { useElementWidth } from "../../hooks/useElementWidth";
 import { cx } from "../../lib/cx";
 import styles from "./SplitView.module.css";
+
+/** At or below this width the sidebar floats over the panel (the container query in the CSS). */
+const FLOATING_PX = 640;
 
 export type SplitViewProps = {
   /** The navigation column, normally a Sidebar. */
@@ -9,6 +13,13 @@ export type SplitViewProps = {
   sidebarVisible?: boolean;
   /** Width of the sidebar column in px. */
   sidebarWidth?: number;
+  /**
+   * Hides the sidebar while it floats over a narrow window: called when the scrim beside it is
+   * clicked or an entry (any button) in it is picked. Without it the floating sidebar stays put.
+   */
+  onDismiss?: () => void;
+  /** Accessible name of the scrim that dismisses the floating sidebar. */
+  dismissLabel?: string;
   children: ReactNode;
   className?: string;
 };
@@ -18,13 +29,20 @@ export type SplitViewProps = {
  * with the content. When the window is narrower than 640 px the sidebar overlays the panel
  * instead of pushing it (container query, so it follows the window, not the screen).
  */
-export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, children, className }: SplitViewProps) {
+export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, onDismiss, dismissLabel, children, className }: SplitViewProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(root);
+  const floating = onDismiss !== undefined && sidebarVisible && width > 0 && width <= FLOATING_PX;
+  // Clicks from the keyboard bubble too, so picking an entry with Enter or Space also dismisses.
+  const dismissOnPick = (event: MouseEvent) => event.target instanceof Element && event.target.closest("button") && onDismiss?.();
   return (
-    <div className={cx(styles.split, className)} style={{ "--sidebar-w": `${sidebarWidth}px` } as CSSProperties}>
-      <div className={styles.sidebar} hidden={!sidebarVisible}>
+    <div ref={root} className={cx(styles.split, className)} style={{ "--sidebar-w": `${sidebarWidth}px` } as CSSProperties}>
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- listens to its buttons' clicks */}
+      <div className={styles.sidebar} hidden={!sidebarVisible} onClick={floating ? dismissOnPick : undefined}>
         {sidebar}
       </div>
       <main className={cx(styles.panel, "sq")}>{children}</main>
+      {floating && <button type="button" className={styles.scrim} aria-label={dismissLabel} onClick={onDismiss} />}
     </div>
   );
 }

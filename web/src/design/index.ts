@@ -32,6 +32,7 @@ export { PageHeader, type PageHeaderProps } from "./layouts/PageHeader/PageHeade
 export { Section, type SectionProps } from "./layouts/Section/Section";
 export { SplitView, type SplitViewProps } from "./layouts/SplitView/SplitView";
 
+export { useElementWidth } from "./hooks/useElementWidth";
 export { useMediaQuery } from "./hooks/useMediaQuery";
 export { cx } from "./lib/cx";
 export * from "./theme/appearance";

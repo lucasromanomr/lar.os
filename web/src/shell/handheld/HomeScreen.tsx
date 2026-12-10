@@ -17,7 +17,8 @@ const today = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric"
 type Props = {
   summary: SystemSummaryDto | null;
   username: string;
-  onOpen: (id: string) => void;
+  /** `from` is the element to focus again when the app closes (default: the focused one). */
+  onOpen: (id: string, from?: HTMLElement | null) => void;
   onSignOut: () => void;
   hidden: boolean;
 };

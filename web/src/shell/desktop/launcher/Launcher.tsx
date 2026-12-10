@@ -1,3 +1,4 @@
+import { Dialog } from "radix-ui";
 import { useState } from "react";
 import { APPS } from "@/apps/registry";
 import { AppIcon, SearchField } from "@/design";
@@ -7,42 +8,55 @@ import styles from "./Launcher.module.css";
 
 type Props = { onOpen: (id: string) => void; onClose: () => void };
 
-/** Full-screen grid of every app with a search field, over a blurred desktop. */
+/**
+ * Full-screen grid of every app with a search field, over a blurred desktop. A modal dialog:
+ * focus stays inside until it closes and then returns to what opened it. The dialog itself
+ * focuses the search field (its first control); `autoFocus` there would hide the opener from it.
+ */
 export function Launcher({ onOpen, onClose }: Props) {
   const [query, setQuery] = useState("");
+  // Radix returns focus only to a Dialog.Trigger, and the launcher opens from several places.
+  const [opener] = useState(() => document.activeElement);
   const apps = filterApps(APPS, query, (app) => t(app.titleKey));
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape/backdrop close a modal dialog
-    <div
-      className={styles.launcher}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("shell.launcher")}
-      onClick={(event) => event.target === event.currentTarget && onClose()}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-        if (event.key === "Enter" && apps[0]) onOpen(apps[0].id);
-      }}
-    >
-      <SearchField
-        className={styles.search}
-        value={query}
-        onChange={setQuery}
-        placeholder={t("shell.searchApps")}
-        clearLabel={t("common.clear")}
-        autoFocus
-      />
-      <ul className={styles.grid}>
-        {apps.map((app) => (
-          <li key={app.id}>
-            <button type="button" className={styles.app} onClick={() => onOpen(app.id)}>
-              <AppIcon icon={app.icon} tone={app.tone} size={72} />
-              <span>{t(app.titleKey)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {apps.length === 0 && <p className={styles.empty}>{t("shell.noApps")}</p>}
-    </div>
+    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Content
+          className={styles.launcher}
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            // Only when focus has nowhere else to be: an app opened from here focuses its window.
+            const lost = document.activeElement === null || document.activeElement === document.body;
+            if (lost && opener instanceof HTMLElement) opener.focus();
+          }}
+          onClick={(event) => event.target === event.currentTarget && onClose()}
+          onKeyDown={(event) => {
+            // Enter in the search field opens the first match; a focused app button opens its own.
+            if (event.key === "Enter" && event.target instanceof HTMLInputElement && apps[0]) onOpen(apps[0].id);
+          }}
+        >
+          <Dialog.Title className="sr-only">{t("shell.launcher")}</Dialog.Title>
+          <SearchField
+            className={styles.search}
+            value={query}
+            onChange={setQuery}
+            placeholder={t("shell.searchApps")}
+            clearLabel={t("common.clear")}
+          />
+          <ul className={styles.grid}>
+            {apps.map((app) => (
+              <li key={app.id}>
+                <button type="button" className={styles.app} onClick={() => onOpen(app.id)}>
+                  <AppIcon icon={app.icon} tone={app.tone} size={72} />
+                  <span>{t(app.titleKey)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {apps.length === 0 && <p className={styles.empty}>{t("shell.noApps")}</p>}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
