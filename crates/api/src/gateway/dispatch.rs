@@ -137,8 +137,9 @@ fn private_cache_control(headers: &HeaderMap) -> String {
 
 /// Serves one route whatever the `Host` header says, for the loopback listeners
 /// Tailscale forwards to (see `docs/features/tailscale.md`). Tailscale ends
-/// TLS before the listener, so the traffic counts as HTTPS. Needs
-/// `ConnectInfo<SocketAddr>` from the server.
+/// TLS before the listener, so the traffic counts as HTTPS. The sign-in gate
+/// is always on here, whatever the route says: through Funnel this listener is
+/// on the internet. Needs `ConnectInfo<SocketAddr>` from the server.
 pub fn single_route(state: GatewayState, route_id: RouteId) -> Router {
     Router::new().fallback(move |ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request| {
         let state = state.clone();
@@ -150,7 +151,10 @@ pub fn single_route(state: GatewayState, route_id: RouteId) -> Router {
             // shortcut: reads the route list per request; fine for the handful of routes a home has.
             match state.list.execute().await {
                 Ok(routes) => match routes.into_iter().find(|r| r.id == route_id && r.enabled) {
-                    Some(route) => serve_route(&state, &route, client, req).await,
+                    Some(route) => {
+                        let gated = Route { gate: true, ..route };
+                        serve_route(&state, &gated, client, req).await
+                    }
                     None => proxy::page(StatusCode::NOT_FOUND, "This app is no longer published."),
                 },
                 Err(e) => {
