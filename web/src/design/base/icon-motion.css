@@ -1,0 +1,34 @@
+/*
+ * Hover motion of icons (data-motion, set by the icon catalog). The icon moves when the control
+ * that holds it is hovered or focused, so the whole button, row or tile is the trigger.
+ * Each motion is short and plays once; nothing moves with reduced motion.
+ */
+[data-motion] {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--duration-base) var(--ease-spring);
+}
+
+:where(button, a, label, summary, [role="button"], [role="menuitem"], [role="option"], [role="tab"], [role="radio"], [data-icon-host]):is(:hover, :focus-visible) {
+  & [data-motion="spin"] { transform: rotate(90deg); transition-duration: var(--duration-slow); }
+  & [data-motion="down"] { animation: icon-down 520ms ease-in-out; }
+  & [data-motion="up"] { animation: icon-up 520ms ease-in-out; }
+  & [data-motion="forward"] { transform: translateX(2px); }
+  & [data-motion="back"] { transform: translateX(-2px); }
+  & [data-motion="wiggle"] { animation: icon-wiggle 480ms ease-in-out; }
+  & [data-motion="pop"] { transform: scale(1.14); }
+  & [data-motion="pulse"] { animation: icon-pulse 900ms ease-in-out; }
+}
+
+@keyframes icon-down { 40% { transform: translateY(3px); } }
+@keyframes icon-up { 40% { transform: translateY(-3px); } }
+@keyframes icon-wiggle {
+  25% { transform: rotate(-12deg); }
+  50% { transform: rotate(10deg); }
+  75% { transform: rotate(-5deg); }
+}
+@keyframes icon-pulse { 50% { opacity: 0.45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-motion] { transition: none; animation: none !important; transform: none !important; }
+}

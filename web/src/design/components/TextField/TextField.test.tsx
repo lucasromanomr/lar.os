@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SearchField } from "./SearchField";
+import { TextArea } from "./TextArea";
 import { TextField } from "./TextField";
 
 describe("TextField", () => {
@@ -24,5 +25,22 @@ describe("SearchField", () => {
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
     expect(onChange).toHaveBeenNthCalledWith(1, "");
     expect(onChange).toHaveBeenNthCalledWith(2, "");
+  });
+});
+
+describe("TextArea", () => {
+  it("is a labelled multi-line field that reports errors", () => {
+    render(<TextArea label="Compose" error="Required" code />);
+    const area = screen.getByLabelText("Compose");
+    expect(area.tagName).toBe("TEXTAREA");
+    expect(area.getAttribute("rows")).toBe("6");
+    expect(area.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("keeps the error linked next to a caller's description", () => {
+    render(<TextArea label="Notes" error="Too long" aria-describedby="help" />);
+    const ids = screen.getByLabelText("Notes").getAttribute("aria-describedby") ?? "";
+    expect(ids.split(" ")).toHaveLength(2);
+    expect(ids.startsWith("help ")).toBe(true);
   });
 });

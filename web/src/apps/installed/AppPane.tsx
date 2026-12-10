@@ -1,4 +1,4 @@
-import { ExternalLink, Play, RotateCw, Square } from "lucide-react";
+import { ExternalLink, Play, RotateCw, Square } from "@/design/icons";
 import { useState } from "react";
 import type { AppUpdateDto } from "@/api/appJobs";
 import { appsApi, type AppAction, type AppDto } from "@/api/apps";

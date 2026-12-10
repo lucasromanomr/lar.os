@@ -3,11 +3,15 @@
 
 mod apps_wiring;
 mod backup_check;
+mod cloud_drives_wiring;
 mod config;
 mod disks_monitor;
 mod energy_sampler;
+mod exposure_listeners;
 mod https;
+mod imports_worker;
 mod migrate;
+mod migration_installer;
 mod network_watch;
 mod power_schedule;
 mod remote_mounts_boot;
@@ -21,23 +25,31 @@ use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
+use lar_api::cloudflare::CloudflareState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::imports::ImportsState;
+use lar_api::links::LinksState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
+use lar_api::share_links::ShareLinksState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::tailscale::TailscaleState;
 use lar_api::terminal::TerminalState;
+use lar_api::volumes::VolumesState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
     ActivateStoredCertificates, AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps,
     GetAcmeSettings, GetLocalCa, Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer,
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
+};
+use lar_application::cloudflare::{
+    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
 };
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
@@ -47,7 +59,11 @@ use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
 };
-use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
+use lar_application::imports::{
+    CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
+};
+use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
 use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
@@ -63,16 +79,23 @@ use lar_application::remote_mounts::{
     RemoteMountDeps, UnmountRemote, UpdateRemoteMount,
 };
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
+use lar_application::share_links::{
+    CreateShareLink, DeleteShareLink, DownloadShared, ListShareLinks, ListSharedFolder, OpenShare,
+    ShareAccess, UnlockShare,
+};
 use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
     SyncShares, UpdateShare,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
-    ConnectTailscale, DisconnectTailscale, GetTailscaleStatus, InstallTailscale, LogoutTailscale,
-    RefreshTailscaleCertificate, StartTailscaleService,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
+    StartTailscaleService,
 };
 use lar_application::terminal::OpenTerminal;
+use lar_application::volumes::ListVolumes;
+use lar_domain::imports::ImportJobStore as _;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
@@ -80,11 +103,18 @@ use lar_infrastructure::certificates::{
     CloudflareDns, InstantAcmeClient, RcgenAuthority, RustlsCertificates, SqliteAcmeSettings,
     SqliteCertificateStore, SystemNetworkIdentity,
 };
+use lar_infrastructure::cloudflare::{
+    CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
+};
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::imports::{
+    ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
+};
+use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
@@ -97,12 +127,14 @@ use lar_infrastructure::remote_mounts::{
     CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
+use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
 use lar_infrastructure::shares::{
     FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
 };
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
-use lar_infrastructure::tailscale::TailscaleCli;
+use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
+use lar_infrastructure::volumes::StatvfsSpaceProbe;
 use tokio_util::sync::CancellationToken;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
@@ -113,6 +145,9 @@ async fn main() -> anyhow::Result<()> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     let config = config::Config::from_env()?;
+    if config.trial {
+        tracing::info!("trial mode: network, power, Samba and time-zone changes are refused");
+    }
 
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
@@ -121,10 +156,11 @@ async fn main() -> anyhow::Result<()> {
     // `lar migrate <source> [--apply]` runs a migration instead of the server.
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "migrate") {
-        return migrate::run(&args[1..], &config, SqliteUserRepository::new(db)).await;
+        return migrate::run(&args[1..], &config, db).await;
     }
 
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
+    let share_content = Arc::new(LocalShareContent::new(LocalFileStore::clone(&store)));
     let trash = Arc::new(LocalTrash::open(
         &config.files_root,
         config.data_dir.join("trash"),
@@ -220,16 +256,57 @@ async fn main() -> anyhow::Result<()> {
         discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
     };
     let auto_mount = AutoMountRemotes::new(remote_deps);
+    // Cloud drives (rclone) mount under the same volumes folder; tokens live under the data directory.
+    let cloud = cloud_drives_wiring::build(db.clone(), &config.data_dir, &volumes, &shutdown)?;
+    let cloud_mounter = cloud.mounter.clone();
+    let volumes_state = VolumesState {
+        list: ListVolumes::new(
+            Arc::new(LsblkProbe),
+            Arc::new(SqliteRemoteMountRepository::new(db.clone())),
+            Arc::new(ProcMountTable::default()),
+            Arc::new(StatvfsSpaceProbe::default()),
+            files_root.clone(),
+            volumes.clone(),
+        )
+        .with_cloud_drives(cloud.repo.clone(), cloud.mounter.clone()),
+    };
+
+    // Imports: one worker, jobs queued in a bounded channel. Jobs left open by
+    // a previous run (crash, restart) are marked failed first.
+    let import_store = Arc::new(SqliteImportJobStore::new(db.clone()));
+    import_store.fail_unfinished(std::time::SystemTime::now()).await?;
+    let (import_queue, import_jobs) = ChannelImportQueue::new(imports_worker::QUEUE_CAPACITY);
+    let import_deps = ImportDeps {
+        store: import_store,
+        files: Arc::new(LocalImportFiles::open(&config.files_root)?),
+        hub: Arc::new(WatchProgressHub::default()),
+        queue: Arc::new(import_queue),
+        cancels: ImportCancels::default(),
+        clock: Arc::new(SystemClock),
+    };
+    let imports = ImportsState {
+        submit: SubmitImport::new(import_deps.clone()),
+        list: ListImports::new(import_deps.clone()),
+        cancel: CancelImport::new(import_deps.clone()),
+        watch: WatchImport::new(import_deps.clone()),
+    };
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
-        update: UpdateSettings::new(
-            settings_store.clone(),
-            wallpapers.clone(),
-            Arc::new(HostTimezone::system()),
-        ),
+        update: {
+            let update = UpdateSettings::new(
+                settings_store.clone(),
+                wallpapers.clone(),
+                Arc::new(HostTimezone::system()),
+            );
+            if config.trial {
+                update.lock_timezone()
+            } else {
+                update
+            }
+        },
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
@@ -314,7 +391,11 @@ async fn main() -> anyhow::Result<()> {
         }
     });
     let migration = MigrationState {
-        preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
+        preview_homeio: PreviewMigration::new(
+            Arc::new(HomeioSource::new(&config.homeio_env)),
+            users.clone(),
+            Arc::new(lar_infrastructure::apps::SqliteAppRepository::new(db.clone())),
+        ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let tailscale: Arc<TailscaleCli> = Arc::new(TailscaleCli::new(config.data_dir.join("tailscale"))?);
@@ -352,8 +433,12 @@ async fn main() -> anyhow::Result<()> {
         cert_store.clone(),
         Arc::new(SystemClock),
     );
+    let links = Arc::new(SqliteLinkStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
+    let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
+    let db_for_tunnel = db.clone();
+    let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
@@ -367,7 +452,58 @@ async fn main() -> anyhow::Result<()> {
         tokens.clone(),
     );
 
+    // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
+    let proxy_trust = ProxyTrust::default();
+    let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
+    let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
+    let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
+    // cloudflared runs on the host network and hands every published name to the gateway.
+    let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
+    let connector = Arc::new(DockerConnector::connect());
+    let restore_tunnel = RestoreTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone());
+    let gateway_state = GatewayState {
+        list: ListRoutes::new(routes.clone()),
+        create: CreateRoute::new(routes.clone()),
+        update: UpdateRoute::new(routes.clone()),
+        delete: DeleteRoute::new(routes.clone()),
+        resolve: ResolveRoute::new(routes.clone()),
+        // Same limiter as the main sign-in: one budget per client address.
+        login: login.clone(),
+        logout: Logout::new(sessions.clone()),
+        authenticate: authenticate.clone(),
+        upstreams: Upstreams::default(),
+        trust: proxy_trust.clone(),
+    };
+    // Loopback listeners Tailscale forwards published apps to; each serves one route.
+    let exposure_listeners = Arc::new(exposure_listeners::LoopbackListeners::new(
+        gateway_state.clone(),
+        shutdown.clone(),
+    ));
+    let restore_exposures = RestoreExposures::new(
+        exposures.clone(),
+        tailscale.clone(),
+        exposure_listeners.clone(),
+        routes.clone(),
+    );
+
     let state_store_refresh = store.refresh.clone();
+    let share_access = ShareAccess::new(share_repo.clone(), clock.clone());
+    let share_links = ShareLinksState {
+        create: CreateShareLink::new(
+            share_repo.clone(),
+            share_content.clone(),
+            hasher.clone(),
+            tokens.clone(),
+            clock.clone(),
+        ),
+        list: ListShareLinks::new(share_repo.clone(), clock.clone()),
+        delete: DeleteShareLink::new(share_repo),
+        open: OpenShare::new(share_access.clone(), share_content.clone()),
+        unlock: UnlockShare::new(share_access.clone(), hasher.clone(), tokens.clone()),
+        list_folder: ListSharedFolder::new(share_access.clone(), share_content.clone()),
+        download: DownloadShared::new(share_access, share_content),
+    };
+
     let state = AppState {
         auth: AuthState {
             status: GetAuthStatus::new(users.clone(), authenticate.clone()),
@@ -386,6 +522,7 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            trial: config.trial,
         },
         files,
         terminal: TerminalState {
@@ -399,19 +536,38 @@ async fn main() -> anyhow::Result<()> {
         power,
         disks,
         remote_mounts,
+        cloud_drives: cloud.state,
         settings,
         shares,
-        gateway: GatewayState {
-            list: ListRoutes::new(routes.clone()),
-            create: CreateRoute::new(routes.clone()),
-            update: UpdateRoute::new(routes.clone()),
-            delete: DeleteRoute::new(routes.clone()),
-            resolve: ResolveRoute::new(routes),
-            // Same limiter as the main sign-in: one budget per client address.
-            login,
-            logout: Logout::new(sessions),
-            authenticate,
-            upstreams: Upstreams::default(),
+        share_links,
+        volumes: volumes_state,
+        imports,
+        gateway: gateway_state,
+        cloudflare: CloudflareState {
+            get_tunnel: GetTunnel::new(
+                tunnel_store.clone(),
+                connector.clone(),
+                acme_settings.clone(),
+                tunnel_api.clone(),
+            ),
+            set_tunnel: SetTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone()),
+            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust),
+            list_publications: ListPublications::new(publication_store.clone()),
+            publish: Publish::new(
+                tunnel_api.clone(),
+                acme_settings.clone(),
+                tunnel_store.clone(),
+                publication_store.clone(),
+                routes.clone(),
+                tunnel_origin,
+            ),
+            unpublish: Unpublish::new(
+                tunnel_api,
+                acme_settings.clone(),
+                tunnel_store,
+                publication_store,
+                routes.clone(),
+            ),
         },
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
@@ -424,16 +580,45 @@ async fn main() -> anyhow::Result<()> {
             set_cloudflare_token: SetCloudflareToken::new(cloudflare, acme_settings),
             answer_challenge: AnswerHttpChallenge::new(http01),
         },
+        links: LinksState {
+            list: ListLinks::new(links.clone()),
+            add: AddLink::new(links.clone()),
+            update: UpdateLink::new(links.clone()),
+            remove: RemoveLink::new(links),
+        },
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),
             install: InstallTailscale::new(tailscale.clone()),
             start_service: StartTailscaleService::new(tailscale.clone()),
             connect: ConnectTailscale::new(tailscale.clone()),
             disconnect: DisconnectTailscale::new(tailscale.clone()),
-            logout: LogoutTailscale::new(tailscale),
+            logout: LogoutTailscale::new(tailscale.clone()),
+            list_exposures: ListExposures::new(exposures.clone(), tailscale.clone()),
+            create_exposure: CreateExposure::new(
+                exposures.clone(),
+                tailscale.clone(),
+                exposure_listeners.clone(),
+                routes,
+            ),
+            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners),
         },
+        trial: config.trial,
     };
     let gateway = state.gateway.clone();
+    // In the background: recreating a missing connector downloads its image.
+    tokio::spawn(async move {
+        match restore_tunnel.execute().await {
+            Ok(true) => tracing::info!("cloudflare connector recreated"),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(error = %e, "cloudflare connector not restored"),
+        }
+    });
+    match restore_exposures.execute().await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(count = n, "tailscale exposures served again"),
+        // Startup goes on: the exposures stay stored and show as inactive.
+        Err(e) => tracing::warn!(error = %e, "tailscale exposures not restored"),
+    }
     let renew_local = RenewLocalCertificate::new(local_issuer);
     spawn_every("local certificate", HOUR, shutdown.clone(), move || {
         let job = renew_local.clone();
@@ -453,7 +638,7 @@ async fn main() -> anyhow::Result<()> {
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
     let app = lar_api::router(state).fallback_service(web);
-    // Outermost: requests for app host names never reach Lar's own routes.
+    // Outermost: requests for app host names never reach LarOS's own routes.
     let app = lar_api::gateway::front(app, gateway);
 
     let https = match config.https_addr {
@@ -476,9 +661,20 @@ async fn main() -> anyhow::Result<()> {
         power_schedule::BOOT_GRACE,
         shutdown.child_token(),
     );
+    let import_worker = imports_worker::spawn(
+        import_jobs,
+        RunImport::new(import_deps.clone()),
+        import_deps.cancels,
+        shutdown.child_token(),
+    );
     let remote_boot = remote_mounts_boot::spawn(
         auto_mount,
         remote_mounts_boot::RETRY_AFTER,
+        shutdown.child_token(),
+    );
+    let cloud_boot = cloud_drives_wiring::spawn_auto_mount(
+        cloud.auto_mount,
+        cloud_drives_wiring::RETRY_AFTER,
         shutdown.child_token(),
     );
 
@@ -498,7 +694,7 @@ async fn main() -> anyhow::Result<()> {
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh);
+        let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh, import_worker);
         for task in apps.background {
             let _ = task.await;
         }
@@ -506,6 +702,12 @@ async fn main() -> anyhow::Result<()> {
     .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
+    // rclone processes: each mount is detached lazily, then the process gets a grace period.
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let _ = cloud_boot.await;
+        cloud_mounter.stop_all().await;
+    })
+    .await;
     if let Some(https) = https {
         https.await??;
     }

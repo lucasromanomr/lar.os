@@ -13,7 +13,7 @@ const WAIT_SECONDS: u64 = 300;
 /// Hard limit for one Compose call, above the wait.
 const TIMEOUT: Duration = Duration::from_secs(WAIT_SECONDS + 120);
 
-/// `docker compose` as a process. Images are pulled beforehand by the Lar, so
+/// `docker compose` as a process. Images are pulled beforehand by the LarOS, so
 /// `up` never pulls; it waits until the app is running (and healthy).
 #[derive(Debug, Clone)]
 pub struct DockerComposeCli {

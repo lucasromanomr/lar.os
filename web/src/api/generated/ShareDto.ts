@@ -17,6 +17,6 @@ path: string, readOnly: boolean,
  */
 guestAccess: boolean, 
 /**
- * Lar users allowed to sign in.
+ * LarOS users allowed to sign in.
  */
 users: Array<string>, };

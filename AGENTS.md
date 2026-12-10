@@ -1,8 +1,10 @@
-# AGENTS.md: how to work on Lar
+# AGENTS.md: how to work on LarOS
 
 The single guide for any agent (Claude Code, Codex, Cursor...) and for people. `CLAUDE.md` only imports this file.
 
-Lar is a personal home server written in Rust: Docker apps, files, system monitor, network, backup and a web UI for desktop, iPhone and iPad. The target is a Raspberry Pi 5 (arm64, 8 GB). The repository is private and belongs to Lucas Romano.
+LarOS is a personal home server written in Rust: Docker apps, files, system monitor, network, backup and a web UI for desktop, iPhone and iPad. The target is a Raspberry Pi 5 (arm64, 8 GB). The repository is private and belongs to Lucas Romano.
+
+Internal identifiers (`lar-*` crates, the `lar` binary, `LAR_*` variables, `lar_session`, `/opt/lar`, Docker labels `lar.*`) keep the short name on purpose; see [ADR 0006](docs/adr/0006-product-name-laros.md).
 
 The work plan, with stages and owners, is in [`docs/plan.md`](docs/plan.md). Before starting any task, find its stage and what it must not touch.
 
@@ -16,7 +18,7 @@ The work plan, with stages and owners, is in [`docs/plan.md`](docs/plan.md). Bef
 - Conversations with Lucas happen in Portuguese, outside the repository.
 
 ### Languages of the product (i18n)
-- Lar is multilingual. Supported languages: **English (`en`) and Brazilian Portuguese (`pt-BR`)**, and only these two for now.
+- LarOS is multilingual. Supported languages: **English (`en`) and Brazilian Portuguese (`pt-BR`)**, and only these two for now.
 - Every user-visible string goes through a translation key with both languages filled in. No literal text in components, including `aria-label`, `title`, placeholders, toasts and empty states.
 - API errors shown on screen: the server returns a stable `code` (and optional `params`); the UI maps `code` to a translation key. The `error` text in the body is English and meant for logs and developers, never shown raw.
 - Dates, numbers, sizes and durations are formatted with `Intl` in the user's language.
@@ -29,7 +31,7 @@ The work plan, with stages and owners, is in [`docs/plan.md`](docs/plan.md). Bef
 - **PRs are merged with squash merge only.** Never a merge commit, never rebase-merge. The squash commit title is the PR title plus `(#N)`.
 
 ### Clean-room rewrite (license)
-Lar is inspired by Home io (doctor-io/homeio, **AGPL-3.0**) and by CasaOS/ZimaOS (IceWhale, CasaOS **Apache-2.0**), but does not inherit the AGPL. Therefore:
+LarOS is inspired by Home io (doctor-io/homeio, **AGPL-3.0**) and by CasaOS/ZimaOS (IceWhale, CasaOS **Apache-2.0**), but does not inherit the AGPL. Therefore:
 
 1. **Never** copy, translate line by line or adapt code, CSS, UI text, translations, icons, images or tests from Home io. This also applies to the fork `lucasromanomr/homeio`.
 2. Home io may be used to understand **what** a feature does and how it looks. Matching the look and behaviour is the goal; reusing its source is not. Before implementing, write `docs/features/<feature>.md` in your own words: goal, behaviour, rules and edge cases. The implementation starts from that text, not from Home io's code.
@@ -42,7 +44,7 @@ Lar is inspired by Home io (doctor-io/homeio, **AGPL-3.0**) and by CasaOS/ZimaOS
 - Every dependency at its latest compatible release. Bumping is a `chore/deps-*` PR with `scripts/ci.sh` green. Don't add a dependency that is unmaintained or pinned to an old major.
 
 ### Security
-- Lar runs as root on the server. Treat every input coming from the network as hostile.
+- LarOS runs as root on the server. Treat every input coming from the network as hostile.
 - File paths: always resolve inside an allowed root and reject `..`, symlinks pointing outside and absolute client paths.
 - External processes: `tokio::process::Command` with separate arguments. **Never** build a command with `sh -c` and user text.
 - Secrets (password hashes, tokens, keys) never go to logs or responses.
@@ -58,12 +60,12 @@ Clean architecture with single responsibility. Cargo workspace; dependencies alw
 ```
 server  ──►  api  ──►  application  ──►  domain
    └──────►  infrastructure  ─────────────►  domain
-                   └──────►  libs/* (reusable, know nothing about Lar)
+                   └──────►  libs/* (reusable, know nothing about LarOS)
 ```
 
 | Crate | Contains | Must not depend on |
 |---|---|---|
-| `lar-domain` | Entities, value objects, `DomainError`, **ports** (traits) | tokio, axum, sqlx, any I/O, other Lar crates, libs |
+| `lar-domain` | Entities, value objects, `DomainError`, **ports** (traits) | tokio, axum, sqlx, any I/O, other LarOS crates, libs |
 | `lar-application` | Use cases: **one per file**, a struct with `new` and `execute` | axum, sqlx, tokio (except in tests), infrastructure, api |
 | `lar-infrastructure` | Adapters: **one per file**, each implements a port; `db.rs` with SQLite | server frameworks (axum, tower-http), application, api |
 | `lar-api` | axum routes (**one handler per file**), DTOs, `error.rs` | infrastructure, sqlx |
@@ -73,7 +75,7 @@ server  ──►  api  ──►  application  ──►  domain
 `scripts/check-architecture.sh` checks these rules and fails when one is broken. HTTP **clients** (`hyper`, `reqwest`) are allowed in infrastructure; HTTP **server** frameworks are not.
 
 ### Reusable library crates (`libs/`)
-Code that solves a general problem with no knowledge of Lar's domain (a format parser, a protocol client, a `/proc` reader, a compose renderer, a foreign-system importer) lives in its own crate under `libs/<name>/`, named `lar-<name>`, with its own README, docs and tests. Infrastructure adapters wrap it to implement a domain port. Extract only when the code is self-contained and stable; see ADR 0005 for the criteria and the current list.
+Code that solves a general problem with no knowledge of LarOS's domain (a format parser, a protocol client, a `/proc` reader, a compose renderer, a foreign-system importer) lives in its own crate under `libs/<name>/`, named `lar-<name>`, with its own README, docs and tests. Infrastructure adapters wrap it to implement a domain port. Extract only when the code is self-contained and stable; see ADR 0005 for the criteria and the current list.
 
 ### Feature = the same module in every layer
 A feature (`system`, `auth`, `files`, `terminal`, `apps`...) is a folder with the same name in each crate:
@@ -112,7 +114,7 @@ docs/features/files.md            feature description in our own words
 7. Run `cargo test` to regenerate the TypeScript types and commit `web/src/api/generated/`.
 
 ### Errors
-- `DomainError` (in `lar-domain`) is the only error type that crosses layers: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `RateLimited`, `Unavailable`, `Read`, `External`.
+- `DomainError` (in `lar-domain`) is the only error type that crosses layers: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `RateLimited`, `TrialMode`, `Unavailable`, `Read`, `External`.
 - Adapters convert their errors with `DomainError::external("docker", e)` or more specific variants.
 - `lar-api/src/error.rs` is the only place that maps to HTTP. Error body: `{ "error": "message", "code": "not_found" }`. 500 errors never show details to the client; the detail goes to the log.
 - `thiserror` in libraries, `anyhow` only in `lar-server`. No `unwrap`, `expect` or `panic!` outside tests (clippy warns).
@@ -146,7 +148,7 @@ The goal is code that is easy to maintain for years. These rules apply to Rust a
 - JSON in `camelCase`. Large numbers (`u64` bytes) come out as `number` in TypeScript (`#[ts(type = "number")]`).
 - Dates in RFC 3339 UTC, durations in whole seconds.
 - Real time: SSE (`axum::response::sse`) for read-only streams, like metrics; WebSocket only when the client also sends, like the terminal.
-- Authentication: cookie `lar_session` (HttpOnly, SameSite=Strict, Secure behind HTTPS). Everything under `/api/v1` needs a session, except `/api/v1/auth/*`.
+- Authentication: cookie `lar_session` (HttpOnly, SameSite=Strict, Secure behind HTTPS). Everything under `/api/v1` needs a session, except `/api/v1/auth/*`. The only routes for visitors without an account live under `/api/public/` (share links, see `docs/features/share-links.md`).
 - Large uploads and downloads stream; never load a whole file into memory.
 - TypeScript types in `web/src/api/generated/` are generated by `ts-rs` when running `cargo test` and never edited by hand.
 
@@ -168,10 +170,11 @@ Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`
 | `LAR_WEB_DIR` | `web/dist` | Built UI |
 | `LAR_FILES_ROOT` | `./data/files` (production: `/DATA`) | Root of the files feature; nothing outside it is reachable |
 | `LAR_HTTPS_ADDR` | empty (no HTTPS) (production: `0.0.0.0:443`) | HTTPS listener; certificates per `docs/features/certificates.md` |
-| `LAR_SAMBA_CONF` | `./data/samba/lar.conf` (production: `/etc/samba/lar.conf`) | Samba include file that Lar rewrites from its database (shares, Time Machine) |
+| `LAR_SAMBA_CONF` | `./data/samba/lar.conf` (production: `/etc/samba/lar.conf`) | Samba include file that LarOS rewrites from its database (shares, Time Machine) |
 | `LAR_STORE_URL` | CasaOS store release zip (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Store catalog, a `.zip` or `.tar.gz` in the CasaOS layout |
 | `LAR_APPS_PUID` | `1000` | User id apps write their files as (`$PUID` in compose files) |
 | `LAR_APPS_PGID` | `1000` | Group id apps write their files as (`$PGID` in compose files) |
+| `LAR_TRIAL` | off (`1` or `true` turns it on) | Trial mode next to Home io: network, power, Samba and time-zone changes answer 403 `trial_mode` (see `docs/features/install.md`) |
 | `RUST_LOG` | `info` | Log level (`tracing`) |
 
 A new variable: add the field to `Config`, a row to this table and a default that works in development.

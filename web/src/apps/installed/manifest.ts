@@ -1,4 +1,4 @@
-import { Boxes } from "lucide-react";
+import { Boxes } from "@/design/icons";
 import { lazy } from "react";
 import type { AppManifest } from "../types";
 

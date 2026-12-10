@@ -1,6 +1,6 @@
 # Design system
 
-Lar's own description. The visual reference is macOS and Home io 2.0 with the changes from our fork PRs (light windows with a sidebar on glass, a rounded inset content panel, colourful squircle icons, a glass Dock). No code, CSS, icons or text are taken from other projects.
+LarOS's own description. The visual reference is macOS and Home io 2.0 with the changes from our fork PRs (light windows with a sidebar on glass, a rounded inset content panel, colourful squircle icons, a glass Dock). No code, CSS, icons or text are taken from other projects.
 
 ## Where it lives
 Everything is in `web/src/design/`, and apps import it only through `@/design` (`@` points to `web/src`).
@@ -11,8 +11,8 @@ design/
   base/        reset, squircle, global utilities (index.css imports them all)
   theme/       theme and accent colour (appearance.ts) and the useAppearance hook
   components/  small parts: Button, IconButton, AppIcon, Card, ListGroup/ListRow, Toggle,
-               Segmented, TextField/SearchField, Badge, ProgressBar/Ring, Sparkline, Spinner,
-               Menu, Dialog, EmptyState, Sidebar/SidebarItem
+               Segmented, Select, TextField/SearchField, Badge, ProgressBar/Ring, Sparkline,
+               BarChart, Spinner, Menu, Dialog, EmptyState, Sidebar/SidebarItem
   layouts/     whole-screen parts: SplitView, Panel, PageHeader, Section
   hooks/       useMediaQuery
   lib/         cx (class name join)
@@ -24,6 +24,7 @@ design/
 - **Tokens only**: colour, spacing, radius, shadow and duration come from variables (`var(--space-4)`, `var(--label-2)`). A raw number is fine only for the component's own geometry.
 - **Names by role**, not by hue: `--label`, `--label-2`, `--fill`, `--surface`, `--panel`, `--accent`.
 - **Light and dark** through `light-dark()`: each token carries both values and the theme only switches `color-scheme` on `<html>` (`data-theme="light|dark"`; no attribute follows the system).
+- **Reduce transparency** (`data-transparency="reduced"`) turns materials solid, like the system preference; **Dock magnification** off (`data-dock-magnification="off"`) keeps Dock icons still under the pointer. Both, with theme and accent, are stored by the settings API and cached in localStorage for the first paint.
 - **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite.
 - **Squircle**: the `sq` class plus `--sq-r` set to the radius the element should look like. Chromium uses `corner-shape: squircle` with the radius ×1.6. In Safari, elements that also carry `sq-clip` (icons, thumbnails: things without an outer shadow) get a 9-slice SVG mask with the same curve (`public/images/squircle-mask.svg`, generated as an exponent-4 superellipse).
 - **Materials**: `.material` and `.material-thick` for glass (Dock, widgets, menus, dialogs). With "reduce transparency" on, they turn solid.
@@ -31,11 +32,24 @@ design/
 - **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
+## Icons
+- One catalog, `web/src/design/icons/catalog.ts`, imported as `@/design/icons`. Screens never import an icon package directly; a new icon is one line in the catalog.
+- The glyphs are Hugeicons' free stroke-rounded set (`@hugeicons/core-free-icons`, MIT). The paid styles (solid, duotone, bulk...) are not used. Stroke width 1.75 by default.
+- Catalog names are what the screen needs (`Folder`, `Trash2`, `Settings`), not the package's names, so changing the glyph behind a name touches one line.
+- Glyphs are decorative (`aria-hidden`) unless given an `aria-label`; the control around them carries the name.
+- **Motion**: an icon can declare a hover motion (`spin`, `down`, `up`, `forward`, `back`, `wiggle`, `pop`, `pulse`). It plays when the control that holds it (button, link, menu item, option, tab, or any `data-icon-host` element) is hovered or focused, once and briefly, and never with reduced motion. Pick a motion only when it says something: settings turn, downloads drop, trash wiggles, add pops. CSS in `base/icon-motion.css`.
+- App icons stay `AppIcon`: a squircle with the app's gradient and a white glyph from the catalog.
+
+## Component notes
+- `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
+- `AppIcon`: with `src` it shows the logo on a white tile; if the image fails to load it falls back to the glyph and tone, and tries again when `src` changes.
+- `TextArea`: the multi-line sibling of `TextField`, same label and error wiring, resizable vertically; `code` makes it monospaced.
+
 ## Macro components
 - `SplitView`: sidebar on the window's glass and a rounded content panel. Below 640 px of **window** width (container query) the sidebar floats over the panel and the app decides when to show it.
 - `Panel`: the inset rounded content area of apps without a sidebar.
-- `PageHeader`: eyebrow, large title, subtitle and actions on the right.
-- `Section`: a block with an optional title whose children stack or flow in a responsive card grid.
+- `PageHeader`: eyebrow, large title, subtitle and actions on the right. In a narrow window the title wraps and the actions stay beside it while they fit, moving to their own row only when they do not.
+- `Section`: a block with an optional title whose children stack or flow in a responsive card grid. `inset={false}` drops its padding, for a section inside a box that already has some.
 - `ListGroup` + `ListRow`: a card of rows separated by hairlines, as in Settings.
 
 ## Tooling

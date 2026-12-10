@@ -103,6 +103,22 @@ impl AppsRuntime {
     pub(super) async fn pull_all(&self, job: &JobHandle, file: &ComposeFile) -> Result<(), DomainError> {
         let mut images: Vec<ImageRef> = file.images().into_iter().map(|(_, image)| image).collect();
         images.dedup();
+        self.pull(job, images).await
+    }
+
+    /// Pulls only the images of `file` that are not on the machine yet. An app
+    /// taken over from another system keeps the exact images it ran with.
+    pub(super) async fn pull_missing(&self, job: &JobHandle, file: &ComposeFile) -> Result<(), DomainError> {
+        let mut images: Vec<ImageRef> = Vec::new();
+        for (_, image) in file.images() {
+            if !images.contains(&image) && !self.images.exists(&image).await? {
+                images.push(image);
+            }
+        }
+        self.pull(job, images).await
+    }
+
+    async fn pull(&self, job: &JobHandle, images: Vec<ImageRef>) -> Result<(), DomainError> {
         let steps = images.len();
         for (step, image) in images.iter().enumerate() {
             job.phase(JobPhase::Pulling, format!("downloading {image}"));

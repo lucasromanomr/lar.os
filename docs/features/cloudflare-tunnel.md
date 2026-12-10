@@ -1,44 +1,50 @@
 # Cloudflare Tunnel
 
 ## Goal
-Give Lar and the apps public HTTPS addresses, without opening a router port and without a fixed IP, through a Cloudflare tunnel. Lar runs the connector, creates public hostnames and DNS records through the API, and nobody edits the ingress in the Cloudflare dashboard.
+Give LarOS and the apps public HTTPS addresses, without opening a router port and without a fixed IP, through a Cloudflare tunnel. LarOS runs the connector, creates public hostnames and DNS records through the API, and nobody edits the ingress in the Cloudflare dashboard.
 
 ## Connector
-- The owner pastes the tunnel token. Lar accepts the bare token or the whole command Cloudflare shows (`cloudflared service install <token>`, `cloudflared tunnel run --token <token>`, `docker run … --token <token>`) and extracts the token.
+- The owner pastes the tunnel token. LarOS accepts the bare token or the whole command Cloudflare shows (`cloudflared service install <token>`, `cloudflared tunnel run --token <token>`, `docker run … --token <token>`) and extracts the token.
 - Token check: base64 of a JSON object with `a` (account), `t` (tunnel id, a UUID) and `s` (secret). Anything else is refused with 400, without echoing what was pasted.
-- The connector runs as a `cloudflare/cloudflared` container (version pinned by Lar), with `--network host`, restart `unless-stopped`, label `lar.component=cloudflare-tunnel` and the token in an environment variable (`TUNNEL_TOKEN`), never on the command line. The container belongs to Lar: it does not show up as an app.
-- Turning it on, off, or changing the token recreates the container. State comes from Docker (running, restarting, stopped) and from the connections the Cloudflare API reports.
+- The connector runs as a `cloudflare/cloudflared` container named `lar-cloudflared` (version pinned by LarOS, `2026.12.0` now; command `tunnel --no-autoupdate run`), with `--network host`, restart `unless-stopped`, label `lar.component=cloudflare-tunnel` and the token in an environment variable (`TUNNEL_TOKEN`), never on the command line. The container belongs to LarOS: it does not show up as an app.
+- Turning it on, off, or changing the token recreates the container (the token is saved only once the connector started). State comes from Docker (`absent`, `running`, `restarting`, `stopped`, `dockerUnavailable`); `connections` is how many edge connections the Cloudflare API reports (needs the API token).
+- At startup, with a token saved, the gateway trusts the connector again and a missing container is recreated in the background.
 - Turning the tunnel off keeps the saved publications.
 
 ## Publishing through the API
-Needs a Cloudflare API token with "Cloudflare Tunnel: Edit" on the account and "DNS: Edit" on the zone. The same token can serve the DNS-01 challenge ([`certificates.md`](certificates.md)). Lar checks the permissions when saving.
+Uses the Cloudflare API token saved for the DNS-01 challenge (`PUT /api/v1/certificates/dns/cloudflare`, see [`certificates.md`](certificates.md)): one token for both. For publishing it needs "Cloudflare Tunnel: Edit" on the account and "DNS: Edit" on the zone. The tunnel must be managed from the Cloudflare dashboard (remote configuration); Cloudflare refuses to configure a tunnel that reads a local `config.yml`, and LarOS passes that error on.
 
-Publishing `<public name>` for a gateway route:
-1. Read the tunnel configuration (`ingress`).
-2. Add `{ hostname: <name>, service: "http://localhost:<Lar HTTP port>" }` before the last rule, keeping the catch-all rule (`http_status:404`) last.
-3. Create a proxied CNAME from `<name>` to `<tunnel id>.cfargotunnel.com`. If a record with that name already exists and does not point at the tunnel, stop and answer 409 instead of overwriting.
-4. Make sure the gateway has a route with the same `hostname`, so the gateway hands it to the right app. The sign-in gate starts on.
-5. Store the id of the DNS record created (`cloudflare_publications`). Unpublishing deletes only what Lar created.
+Publishing `<public name>`, optionally for a gateway route (an app):
+1. Refuse (400) without a saved tunnel or API token, and (409) when the name is already published.
+2. Find the zone: the longest zone the token can see that `<name>` ends with, on a label boundary. None: 400.
+3. If a route was chosen and it answers on another name, create a route on `<name>` to the same upstream, with the same sign-in gate and app. Without a route, the name reaches whatever the gateway serves for it: LarOS's own interface (behind LarOS's sign-in) unless a route claims the name.
+4. DNS: a proxied `CNAME` from `<name>` to `<tunnel id>.cfargotunnel.com`. An existing `CNAME` that already points there is reused (and not deleted later); any other existing record stops with 409 instead of being overwritten.
+5. Ingress: read the tunnel configuration, replace any rule for `<name>`, insert `{ hostname: <name>, service: "http://127.0.0.1:<LarOS HTTP port>" }` before the first catch-all rule, add `http_status:404` as catch-all when there is none, keep every other field, and write it back. Edits are serialised by a lock, so two publications cannot erase each other.
+6. Store the publication (`cloudflare_publications`) with what LarOS created: the DNS record id and whether the route is LarOS's.
 
-- Publishing Lar's own UI is allowed, with a warning; Lar's sign-in already protects it.
-- Since the origin is the gateway on `localhost`, the tunnel works with several connectors and does not depend on the LAN IP.
-- Removing the app unpublishes it.
+If a step fails, the earlier ones are undone (best effort, newest first) and the first error is returned.
+
+Unpublishing removes the ingress rule, the DNS record only if LarOS created it, the route only if LarOS created it, and the stored entry. With the tunnel or token already removed, only the LarOS side (route, entry) goes; the leftovers on Cloudflare are harmless without a connector.
+
+- Since the origin is the gateway on loopback, the tunnel works with several connectors and does not depend on the LAN IP; the gateway picks the app by the `Host` header, which `cloudflared` keeps.
+- Leftover: removing an app does not unpublish its name yet; after that, the name reaches LarOS's interface (sign-in required) until it is unpublished.
 
 ## Client IP
-Through the tunnel every connection arrives from `localhost`. The gateway uses `CF-Connecting-IP` only in that case (see [`gateway.md`](gateway.md)), so the attempt limit applies per visitor and not to everyone at once.
+Through the tunnel every connection arrives from `localhost`. The gateway uses `CF-Connecting-IP` only in that case and only while a tunnel token is saved (see [`gateway.md`](gateway.md)), so the attempt limit applies per visitor and not to everyone at once. Turning the tunnel off stops trusting the header at once.
 
 ## API
 `/api/v1/cloudflare`, with a session.
 
 | Route | What it does |
 |---|---|
-| `GET /tunnel` | `{ configured, running, tunnelId, connections, apiTokenConfigured }` |
-| `PUT /tunnel` | `{ token }` (or the whole command); starts the connector |
-| `DELETE /tunnel` | Stops and removes the connector |
-| `PUT /api-token` | `{ apiToken }`; checked before saving |
-| `GET /publications`, `POST /publications`, `DELETE /publications/{id}` | `{ hostname, routeId }` |
+| `GET /tunnel` | `{ configured, tunnelId, connector, apiTokenConfigured, connections }` |
+| `PUT /tunnel` | `{ token }` (or the whole command); starts the connector, waiting for the image download, and answers like `GET` |
+| `DELETE /tunnel` | Stops and removes the connector and the token (204) |
+| `GET /publications` | `[{ id, hostname, url, routeId, createdRoute, createdDnsRecord }]` |
+| `POST /publications` | `{ hostname, routeId? }`; publishes (201) |
+| `DELETE /publications/{id}` | Unpublishes (204) |
 
 ## Edge cases
-- A public name outside the zones the token can see: 400 listing the available zones.
-- Two publications at once: a lock serialises writes to the ingress, so one does not erase the other.
+- A public name outside the zones the token can see: 400.
+- Ingress rules LarOS did not write (another hostname, SSH, a custom catch-all) are kept as they are.
 - API token revoked: publications stay as they are on Cloudflare; the UI shows the error when trying to change them.

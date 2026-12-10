@@ -8,7 +8,7 @@ use super::SharesCoordinator;
 pub struct SharesOverview {
     pub shares: Vec<Share>,
     pub status: SambaStatus,
-    /// Lar's include file, for the `include =` line the user may need to add.
+    /// LarOS's include file, for the `include =` line the user may need to add.
     pub config_path: String,
 }
 

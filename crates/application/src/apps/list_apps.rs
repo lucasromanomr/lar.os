@@ -24,7 +24,7 @@ pub struct AppsOverview {
     pub other_containers: Vec<AppContainer>,
 }
 
-/// Use case: installed apps with their live state, plus the containers the Lar
+/// Use case: installed apps with their live state, plus the containers the LarOS
 /// does not manage.
 #[derive(Clone)]
 pub struct ListApps {

@@ -63,7 +63,7 @@ impl fmt::Display for AppId {
     }
 }
 
-/// A Docker Compose project name owned by the Lar (`lar-<app id>`).
+/// A Docker Compose project name owned by the LarOS (`lar-<app id>`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ComposeProject(String);
 

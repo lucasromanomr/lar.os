@@ -1,4 +1,4 @@
-//! Making a Home io compose file run under Lar's own project name without losing data.
+//! Making a Home io compose file run under LarOS's own project name without losing data.
 
 use std::collections::HashMap;
 

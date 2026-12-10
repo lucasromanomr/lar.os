@@ -1,0 +1,78 @@
+import { type FormEvent, useId, useState } from "react";
+import { ApiError } from "@/api/client";
+import type { Link } from "@/api/links";
+import { Button, Dialog, TextField } from "@/design";
+import { t } from "@/i18n";
+import { normalizeUrl } from "./linkVisual";
+import { addLink, updateLink } from "./linksStore";
+import styles from "./Links.module.css";
+
+type Props = {
+  /** The link being edited; none adds a new one. */
+  link?: Link;
+  onClose: () => void;
+};
+
+/** Server answers shown as text the user can act on; the English `error` is never shown. */
+function errorText(error: unknown): string {
+  if (error instanceof ApiError && error.code === "invalid") return t("links.error.invalid");
+  if (error instanceof ApiError && error.code === "conflict") return t("links.error.full");
+  return t("links.error.generic");
+}
+
+/** Add or edit a link shortcut: a name and an address (a bare host gets https://). */
+export function LinkDialog({ link, onClose }: Props) {
+  const formId = useId();
+  const [title, setTitle] = useState(link?.title ?? "");
+  const [url, setUrl] = useState(link?.url ?? "");
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(undefined);
+    const input = { title: title.trim(), url: normalizeUrl(url) };
+    try {
+      await (link ? updateLink(link.id, input) : addLink(input));
+      onClose();
+    } catch (caught) {
+      setError(errorText(caught));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      // While a save runs the dialog stays open, so its answer can never close a newer one.
+      onOpenChange={(open) => !open && !saving && onClose()}
+      title={t(link ? "links.edit" : "links.add")}
+      description={t("links.hint")}
+      actions={
+        <>
+          <Button onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
+          <Button variant="primary" type="submit" form={formId} disabled={saving || !title.trim() || !url.trim()}>
+            {t(link ? "common.save" : "links.addButton")}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} className={styles.form} onSubmit={(event) => void save(event)}>
+        <TextField label={t("links.title")} value={title} maxLength={40} required autoFocus onChange={(e) => setTitle(e.currentTarget.value)} />
+        <TextField
+          label={t("links.url")}
+          value={url}
+          inputMode="url"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="http://192.168.1.1"
+          required
+          error={error}
+          onChange={(e) => setUrl(e.currentTarget.value)}
+        />
+      </form>
+    </Dialog>
+  );
+}

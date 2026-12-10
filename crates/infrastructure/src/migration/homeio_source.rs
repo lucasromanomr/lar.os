@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
+use lar_domain::apps::AppId;
 use lar_domain::migration::{
     Leftover, LeftoverKind, MigrationSource, Snapshot, SourceAccount, SourceApp, SourceKind, SourceLink,
     SourceMount, SourceShare,
@@ -186,7 +187,9 @@ async fn read_snapshot(
 
     let mut source_apps = Vec::with_capacity(apps.len());
     for row in apps {
-        source_apps.push(app(row, stacks_root).await);
+        if let Some(app) = app(row, stacks_root).await {
+            source_apps.push(app);
+        }
     }
 
     Ok(Snapshot {
@@ -226,8 +229,13 @@ fn failed(e: sqlx::Error) -> DomainError {
     DomainError::external("Home io database", e)
 }
 
-/// One app, with its compose found on disk (or in the database) and adapted for Lar.
-async fn app(row: AppRow, stacks_root: &Path) -> SourceApp {
+/// One app, with its compose found on disk (or in the database) and adapted for LarOS.
+/// `None` (with a warning) when its id has nothing LarOS can use, like `___`.
+async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
+    let Ok(id) = AppId::normalize(&row.app_id) else {
+        tracing::warn!(app = %row.app_id, "Home io app id has no letters or digits; skipped");
+        return None;
+    };
     let recorded = PathBuf::from(&row.compose_path);
     let fallback = stacks_root.join(&row.app_id).join("docker-compose.yml");
     let mut found = None;
@@ -268,47 +276,26 @@ async fn app(row: AppRow, stacks_root: &Path) -> SourceApp {
         },
     );
 
-    SourceApp {
-        id: lar_app_id(&row.app_id),
-        name: row.display_name.or(row.custom_name).unwrap_or(row.template_name),
-        icon: row.icon_url,
-        web_port: row.web_ui_port.and_then(|p| u16::try_from(p).ok()),
+    let name = row.display_name.or(row.custom_name).unwrap_or(row.template_name);
+    Some(SourceApp {
+        id,
+        // LarOS names have at most 64 characters.
+        name: name.trim().chars().take(64).collect(),
+        // LarOS only keeps web links; Home io also stores paths inside its own interface.
+        icon: row
+            .icon_url
+            .filter(|icon| icon.starts_with("https://") || icon.starts_with("http://")),
+        web_port: row
+            .web_ui_port
+            .and_then(|p| u16::try_from(p).ok())
+            .filter(|p| *p != 0),
         project: row.stack_name,
         compose,
-    }
+    })
 }
-
-/// Lar app ids are `[a-z0-9-]`, 1 to 48 characters.
-fn lar_app_id(raw: &str) -> String {
-    let mut id = String::new();
-    for c in raw.to_lowercase().chars() {
-        if c.is_ascii_alphanumeric() {
-            id.push(c);
-        } else if !id.ends_with('-') && !id.is_empty() {
-            id.push('-');
-        }
-    }
-    id.truncate(48);
-    let id = id.trim_end_matches('-');
-    if id.is_empty() {
-        "app".to_owned()
-    } else {
-        id.to_owned()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn app_ids_follow_lar_rules() {
-        assert_eq!(lar_app_id("Jellyfin"), "jellyfin");
-        assert_eq!(lar_app_id("big_bear-Uptime Kuma"), "big-bear-uptime-kuma");
-        assert_eq!(lar_app_id("--x--"), "x");
-        assert_eq!(lar_app_id("___"), "app");
-        assert_eq!(lar_app_id(&"a".repeat(60)).len(), 48);
-    }
 
     #[tokio::test]
     async fn missing_install_is_unavailable() {

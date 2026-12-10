@@ -1,4 +1,4 @@
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/design/icons";
 import { lazy } from "react";
 import type { AppManifest } from "../types";
 
