@@ -6,8 +6,10 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::terminal::{MAX_PENDING_INPUT, Shell, ShellSpawner, TerminalSize};
-use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError, mpsc, watch};
+
+use super::session_reaper::SessionReaper;
 
 /// What each queued input chunk costs on top of its bytes, so a flood of
 /// one-byte frames cannot hold far more memory than the budget says.
@@ -21,7 +23,9 @@ type Input = (Vec<u8>, OwnedSemaphorePermit);
 ///
 /// portable-pty is blocking, so each shell gets three plain threads: one reads
 /// output, one writes input, one waits for the process. Channels connect them
-/// to async code; every thread ends on its own once the shell is gone.
+/// to async code. When the session ends (the shell exits or the session is
+/// dropped) a [`SessionReaper`] ends every process left on the terminal, so the
+/// reading thread always sees the terminal close and every thread ends.
 #[derive(Debug, Clone)]
 pub struct PtyShellSpawner {
     program: PathBuf,
@@ -64,7 +68,15 @@ impl PtyShellSpawner {
         let mut child = pair.slave.spawn_command(cmd).map_err(pty_err)?;
         // The parent must not keep the slave open, or reads never see the terminal close.
         drop(pair.slave);
-        let killer = child.clone_killer();
+        let leader = child
+            .process_id()
+            .and_then(|pid| i32::try_from(pid).ok())
+            .ok_or_else(|| pty_err("the shell has no process id"))?;
+        let reaper = || {
+            let master = pair.master.try_clone_reader().map_err(pty_err)?;
+            Ok::<_, DomainError>(SessionReaper::new(leader, pair.master.tty_name(), master))
+        };
+        let (exit_reaper, drop_reaper) = (reaper()?, reaper()?);
 
         let reader = pair.master.try_clone_reader().map_err(pty_err)?;
         let writer = pair.master.take_writer().map_err(pty_err)?;
@@ -80,12 +92,14 @@ impl PtyShellSpawner {
                 _ => None,
             };
             let _ = exit_tx.send(Some(code));
+            // Background jobs would keep the terminal, and the reader, alive.
+            exit_reaper.run();
         })
         .and_then(|()| thread("lar-pty-read", move || read_loop(reader, out_tx)))
         .and_then(|()| thread("lar-pty-write", move || write_loop(writer, in_rx)));
         let shell = PtyShell {
             master: Mutex::new(pair.master),
-            killer: Mutex::new(killer),
+            reaper: Mutex::new(Some(drop_reaper)),
             output: tokio::sync::Mutex::new(out_rx),
             input: in_tx,
             input_budget: Arc::new(Semaphore::new(MAX_PENDING_INPUT)),
@@ -153,7 +167,9 @@ fn write_loop(mut writer: Box<dyn Write + Send>, mut input: mpsc::UnboundedRecei
 
 struct PtyShell {
     master: Mutex<Box<dyn MasterPty + Send>>,
-    killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
+    /// Ends the terminal's processes when the session is dropped while the
+    /// shell still runs.
+    reaper: Mutex<Option<SessionReaper>>,
     output: tokio::sync::Mutex<mpsc::Receiver<Vec<u8>>>,
     input: mpsc::UnboundedSender<Input>,
     /// Bytes of input not yet written to the terminal, at most `MAX_PENDING_INPUT`.
@@ -202,103 +218,22 @@ impl Shell for PtyShell {
 
 impl Drop for PtyShell {
     fn drop(&mut self) {
-        // Only signal a live process: once reaped, its pid may belong to someone else.
-        // shortcut: SIGHUP only (what portable-pty sends); a shell that ignores it
-        // outlives the session. Follow up with SIGKILL if that shows up in practice.
-        if self.exit.borrow().is_none()
-            && let Ok(mut killer) = self.killer.lock()
-        {
-            let _ = killer.kill();
+        // Once the shell exited, the wait thread reaps what it left behind.
+        if self.exit.borrow().is_some() {
+            return;
         }
+        let Some(reaper) = self.reaper.get_mut().ok().and_then(Option::take) else {
+            return;
+        };
+        // The grace period blocks, so it gets a thread of its own.
+        // shortcut: if the system is out of threads the processes survive;
+        // nothing else would work then either.
+        let _ = std::thread::Builder::new()
+            .name("lar-pty-reap".into())
+            .spawn(move || reaper.run());
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::*;
-
-    async fn output_until_closed(shell: &dyn Shell) -> String {
-        let mut out = Vec::new();
-        while let Some(chunk) = tokio::time::timeout(Duration::from_secs(10), shell.read())
-            .await
-            .unwrap()
-        {
-            out.extend(chunk);
-        }
-        String::from_utf8_lossy(&out).into_owned()
-    }
-
-    #[tokio::test]
-    async fn runs_a_command_and_reads_its_output() {
-        let shell = PtyShellSpawner::with_command("/bin/sh", ["-c", "echo hello"])
-            .spawn(TerminalSize::default())
-            .await
-            .unwrap();
-        assert!(output_until_closed(shell.as_ref()).await.contains("hello"));
-        assert_eq!(shell.wait().await, Some(0));
-    }
-
-    #[tokio::test]
-    async fn propagates_the_exit_code() {
-        let shell = PtyShellSpawner::with_command("/bin/sh", ["-c", "exit 7"])
-            .spawn(TerminalSize::default())
-            .await
-            .unwrap();
-        output_until_closed(shell.as_ref()).await;
-        assert_eq!(shell.wait().await, Some(7));
-    }
-
-    #[tokio::test]
-    async fn sends_input_and_applies_resize() {
-        let shell = PtyShellSpawner::with_command("/bin/sh", Vec::<OsString>::new())
-            .spawn(TerminalSize::default())
-            .await
-            .unwrap();
-        shell.resize(TerminalSize::new(132, 43).unwrap()).unwrap();
-        shell
-            .write(b"stty size; echo typed-$((40+2)); exit 3\n".to_vec())
-            .unwrap();
-        let out = output_until_closed(shell.as_ref()).await;
-        assert!(out.contains("43 132"), "{out}");
-        assert!(out.contains("typed-42"), "{out}");
-        assert_eq!(shell.wait().await, Some(3));
-    }
-
-    #[tokio::test]
-    async fn input_a_program_never_reads_is_capped() {
-        let shell = PtyShellSpawner::with_command("/bin/sh", ["-c", "sleep 60"])
-            .spawn(TerminalSize::default())
-            .await
-            .unwrap();
-        let chunk = b"typed but never read\n".repeat(3000);
-        // The kernel's terminal buffers take a little; the budget takes the rest.
-        let mut sent = 0;
-        let refused = loop {
-            match shell.write(chunk.clone()) {
-                Ok(()) => sent += chunk.len(),
-                Err(e) => break e,
-            }
-            assert!(sent < 4 * MAX_PENDING_INPUT, "input was never refused");
-        };
-        assert!(matches!(refused, DomainError::RateLimited), "{refused}");
-        assert!(matches!(
-            shell.write(vec![b'x'; MAX_PENDING_INPUT + 1]),
-            Err(DomainError::RateLimited)
-        ));
-    }
-
-    #[tokio::test]
-    async fn dropping_a_running_shell_ends_it() {
-        let shell = PtyShellSpawner::with_command("/bin/sh", ["-c", "sleep 60"])
-            .spawn_blocking(TerminalSize::default())
-            .unwrap();
-        let mut exit = shell.exit.clone();
-        drop(shell);
-        tokio::time::timeout(Duration::from_secs(5), exit.wait_for(Option::is_some))
-            .await
-            .unwrap()
-            .unwrap();
-    }
-}
+#[path = "pty_spawner_tests.rs"]
+mod tests;
