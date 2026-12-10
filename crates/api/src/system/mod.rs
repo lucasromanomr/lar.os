@@ -1,13 +1,18 @@
+mod get_metrics;
 mod get_summary;
+mod list_processes;
+mod stream_metrics;
 
 use axum::Router;
 use axum::routing::get;
-use lar_application::system::GetSystemSummary;
+use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 
 /// Use cases of the system feature.
 #[derive(Debug, Clone)]
 pub struct SystemState {
     pub get_summary: GetSystemSummary,
+    pub get_metrics: GetSystemMetrics,
+    pub list_processes: ListProcesses,
 }
 
 /// Routes under `/api/v1/system`, bound to this feature's own state so tests
@@ -15,5 +20,8 @@ pub struct SystemState {
 pub fn routes(state: SystemState) -> Router {
     Router::new()
         .route("/summary", get(get_summary::handle))
+        .route("/metrics", get(get_metrics::handle))
+        .route("/processes", get(list_processes::handle))
+        .route("/stream", get(stream_metrics::handle))
         .with_state(state)
 }

@@ -16,6 +16,9 @@ pub enum DomainError {
     Unauthorized,
     #[error("not allowed")]
     Forbidden,
+    /// Too many attempts in a short time; the client must wait.
+    #[error("too many attempts, try again later")]
+    RateLimited,
     #[error("{0} is not available on this machine")]
     Unavailable(&'static str),
     #[error("could not read {what}: {reason}")]
