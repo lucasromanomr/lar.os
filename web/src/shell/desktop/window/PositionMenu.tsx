@@ -1,9 +1,9 @@
 import { LayoutGrid } from "@/design/icons";
 import { IconButton, Menu, type MenuItem } from "@/design";
-import { t } from "@/i18n";
+import { t, type MessageKey } from "@/i18n";
 import type { SnapZone } from "../../wm/snap";
 
-const ZONES: { zone: SnapZone; key: string }[] = [
+const ZONES: { zone: SnapZone; key: MessageKey }[] = [
   { zone: "maximize", key: "window.position.fill" },
   { zone: "left", key: "window.position.left" },
   { zone: "right", key: "window.position.right" },
