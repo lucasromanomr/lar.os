@@ -6,6 +6,7 @@ import { changeAppearance } from "@/shell/common/serverSettings";
 import { useServerSettings } from "@/shell/common/useServerSettings";
 import { DEFAULT_WALLPAPER } from "@/shell/common/wallpapers";
 import { WallpaperPicker } from "./appearance/WallpaperPicker";
+import { FontPicker } from "./appearance/FontPicker";
 import styles from "./Settings.module.css";
 
 /**
@@ -46,6 +47,7 @@ export function AppearancePage() {
         </div>
       </ListGroup>
       <WallpaperPicker selected={settings?.wallpaper ?? DEFAULT_WALLPAPER} />
+      <FontPicker />
       <ListGroup title={t("settings.appearance.desktop")}>
         <ListRow leading={<AppIcon icon={Layers} tone="teal" size={30} />} title={t("settings.appearance.reduceTransparency")}
           subtitle={t("settings.appearance.reduceTransparency.hint")}
