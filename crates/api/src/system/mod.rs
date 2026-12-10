@@ -16,6 +16,9 @@ pub struct SystemState {
     pub list_processes: ListProcesses,
     /// Fires on server shutdown so open metric streams end and the drain can finish.
     pub shutdown: CancellationToken,
+    /// Whether Lar runs in trial mode (`LAR_TRIAL`), reported in the summary
+    /// so the UI can explain why machine-wide actions are refused.
+    pub trial: bool,
 }
 
 /// Routes under `/api/v1/system`, bound to this feature's own state so tests

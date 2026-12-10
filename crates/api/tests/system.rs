@@ -88,6 +88,7 @@ fn app_with_shutdown(probe: Fixed, shutdown: CancellationToken) -> axum::Router 
         get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
         shutdown,
+        trial: false,
     };
     axum::Router::new().nest("/api/v1/system", system::routes(state))
 }

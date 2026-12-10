@@ -98,8 +98,9 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
 | 7d Switch Lucas's Pi from Home io to Lar, with a verified full backup first and a way back | Core + Migration | ⏳ |
 
-## Stage 8: Delivery ⏳
-- Installer and systemd service; update by prebuilt binary with atomic swap and automatic rollback.
+## Stage 8: Delivery 🔄
+- Installer and systemd service 🔄 `feature/installer`: `scripts/build-pi.sh` (arm64 tarball), `deploy/install.sh` side by side with Home io (verified backup required), `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/features/install.md`.
+- Update by prebuilt binary with atomic swap and automatic rollback ⏳.
 - License check of dependencies (`cargo deny`).
 - Full `rust-review` before the first version.
 - Extract reusable crates per ADR 0005 when their criteria hold.
