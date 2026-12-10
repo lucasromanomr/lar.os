@@ -1031,5 +1031,8 @@
   "player.previous": "Faixa anterior",
   "player.queue": "Faixa {index} de {count}",
   "welcome.server.timezoneTrial": "Modo de teste: o Home io cuida do relógio desta máquina, então o LarOS usa o fuso dele.",
-  "settings.general.timezoneTrial": "Definido pelo Home io enquanto o LarOS roda em modo de teste."
+  "settings.general.timezoneTrial": "Definido pelo Home io enquanto o LarOS roda em modo de teste.",
+  "settings.appearance.motion": "Movimento",
+  "settings.appearance.animations": "Animações",
+  "settings.appearance.animations.hint": "Janelas, menus e páginas se movem suavemente. Vale só neste aparelho; a opção de reduzir movimento do sistema sempre tem prioridade."
 }

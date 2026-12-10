@@ -36,3 +36,4 @@ export { useMediaQuery } from "./hooks/useMediaQuery";
 export { cx } from "./lib/cx";
 export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
+export { animationsEnabled, initMotion, setAnimationsEnabled, useAnimations } from "./theme/motion";
