@@ -235,4 +235,13 @@ mod tests {
         assert!(repo.find_enabled(&host).await.unwrap().is_none());
         assert!(matches!(repo.delete(id).await, Err(DomainError::NotFound(_))));
     }
+
+    #[tokio::test]
+    async fn a_deleted_id_is_never_handed_out_again() {
+        let repo = repo().await;
+        let first = repo.insert(new("tv.example.com")).await.unwrap().id;
+        repo.delete(first).await.unwrap();
+        let next = repo.insert(new("films.example.com")).await.unwrap().id;
+        assert!(next > first, "{next} reused {first}");
+    }
 }

@@ -263,6 +263,13 @@ impl Harness {
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(token.as_bytes())
         )
     }
+
+    /// A signed-in `lar_gate` cookie, as the gate's own login would set.
+    async fn gate_cookie(&self) -> String {
+        self.session_cookie()
+            .await
+            .replacen("lar_session=", "lar_gate=", 1)
+    }
 }
 
 /// A stand-in app: echoes what it received, and a WebSocket echo at `/ws`.
@@ -640,18 +647,29 @@ async fn websocket_passes_through() {
 #[tokio::test]
 async fn single_route_serves_its_app_for_any_host_behind_the_gate() {
     let h = harness();
+    // An open route still gets the gate here: through Funnel this is the internet.
     h.route("tv.example.com", spawn_app().await, false).await;
-    h.route("files.example.com", spawn_app().await, true).await;
-    let ids: Vec<i64> = h.routes.list().await.unwrap().iter().map(|r| r.id).collect();
+    let id = h.routes.list().await.unwrap()[0].id;
     let listener = |id| {
         gateway::single_route(h.gateway.clone(), id)
             .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50000))))
     };
 
+    let anonymous = listener(id)
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/api/x")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
     // The Host is the ts.net name, which matches no route: the listener ignores it.
-    let res = listener(ids[0])
+    let res = listener(id)
         .oneshot(
             req("GET", "lar.tail1.ts.net:8443", "/web")
+                .header(header::COOKIE, h.gate_cookie().await)
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -661,16 +679,6 @@ async fn single_route_serves_its_app_for_any_host_behind_the_gate() {
     let echo = text(res).await;
     assert!(echo.starts_with("GET /web "), "{echo}");
     assert!(echo.contains("proto=https "), "Tailscale ends TLS: {echo}");
-
-    let gated = listener(ids[1])
-        .oneshot(
-            req("GET", "lar.tail1.ts.net:8443", "/api/x")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(gated.status(), StatusCode::UNAUTHORIZED);
 
     let gone = listener(999)
         .oneshot(
@@ -729,6 +737,7 @@ async fn single_route_takes_the_client_from_tailscale() {
     let res = app
         .oneshot(
             req("GET", "lar.tail1.ts.net:8443", "/")
+                .header(header::COOKIE, h.gate_cookie().await)
                 .header("x-forwarded-for", "6.6.6.6, 100.64.0.3")
                 .body(Body::empty())
                 .unwrap(),

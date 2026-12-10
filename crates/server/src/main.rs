@@ -90,7 +90,7 @@ use lar_application::shares::{
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
-    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
     InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
     StartTailscaleService,
 };
@@ -478,11 +478,13 @@ async fn main() -> anyhow::Result<()> {
         gateway_state.clone(),
         shutdown.clone(),
     ));
+    let exposure_lock = ExposureLock::default();
     let restore_exposures = RestoreExposures::new(
         exposures.clone(),
         tailscale.clone(),
         exposure_listeners.clone(),
         routes.clone(),
+        exposure_lock.clone(),
     );
 
     let state_store_refresh = store.refresh.clone();
@@ -598,8 +600,9 @@ async fn main() -> anyhow::Result<()> {
                 tailscale.clone(),
                 exposure_listeners.clone(),
                 routes,
+                exposure_lock.clone(),
             ),
-            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners),
+            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners, exposure_lock),
         },
         trial: config.trial,
     };
