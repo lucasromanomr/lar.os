@@ -9,8 +9,13 @@
 .fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--c);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 65%, white), var(--c));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c) 35%, transparent);
   transition: width var(--duration-slow) var(--ease-out);
+}
+
+@starting-style {
+  .fill { width: 0 !important; }
 }
 
 .normal { --c: var(--accent); }
@@ -32,15 +37,22 @@
 
 .ringTrack {
   fill: none;
-  stroke: var(--fill);
+  stroke: color-mix(in srgb, var(--c) 14%, var(--fill));
 }
 
 .ringFill {
   fill: none;
-  stroke: var(--c);
   stroke-linecap: round;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 40%, transparent));
   transition: stroke-dashoffset var(--duration-slow) var(--ease-out);
 }
+
+@starting-style {
+  .ringFill { stroke-dashoffset: var(--circumference); }
+}
+
+.ringStop { stop-color: var(--c); }
+.ringStopLight { stop-color: color-mix(in srgb, var(--c) 55%, white); }
 
 .ringLabel {
   position: relative;
