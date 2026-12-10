@@ -113,3 +113,24 @@
     min-height: max(360px, 56dvh);
   }
 }
+
+/* An update that waits for the user's approval of its permissions. */
+.approval {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.approvalWhy {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--text-footnote);
+}
+
+.approvalWhy svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--warning);
+}

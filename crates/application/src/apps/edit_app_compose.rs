@@ -5,10 +5,12 @@ use lar_domain::DomainError;
 use lar_domain::apps::{AppId, ComposeFile, JobKind, JobPhase};
 
 use super::check_app_compose::prepare;
+use super::consent::keep_base;
 use super::update_app::current_file;
 use super::{AppsRuntime, JobTicket};
 
-/// Use case: save an edited compose file.
+/// Use case: save an edited compose file. The user wrote it and saw what it
+/// asks for in [`super::CheckAppCompose`], so it becomes the accepted file.
 #[derive(Clone, Debug)]
 pub struct EditAppCompose {
     rt: AppsRuntime,
@@ -56,7 +58,7 @@ pub(super) async fn replace_base(
         let settings = rt.settings.get(&id).await?;
         let applied = async {
             rt.files.write_original(&id, original.as_deref()).await?;
-            rt.files.write_base(&id, &next.to_yaml()?).await?;
+            keep_base(&rt, &id, &next).await?;
             rt.pull_missing(&job, &next).await?;
             rt.launch(&job, &next, &settings).await
         };
@@ -66,7 +68,7 @@ pub(super) async fn replace_base(
         job.phase(JobPhase::RollingBack, "going back to the previous compose file");
         let back = async {
             rt.files.write_original(&id, previous_original.as_deref()).await?;
-            rt.files.write_base(&id, &previous.to_yaml()?).await?;
+            keep_base(&rt, &id, &previous).await?;
             rt.launch(&job, &previous, &settings).await
         };
         back.await.map_err(|back| DomainError::External {

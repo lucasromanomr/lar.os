@@ -66,6 +66,7 @@ function plan(storeId: string): InstallPreviewDto {
       capabilities,
       sharedFolders: ["/DATA/Media"],
       systemPaths: storeId === "home-brain" ? ["/run/dbus"] : [],
+      securityOptions: [],
       elevated,
     },
     ports: [
