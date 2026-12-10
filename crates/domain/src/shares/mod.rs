@@ -5,6 +5,7 @@
 //! database ([`render_config`]). The only change it makes to Samba's own
 //! `smb.conf` is adding the `include =` line for that file ([`with_include`]).
 
+mod changed_sections;
 mod config_value;
 mod include_check;
 mod include_setup;
@@ -21,6 +22,7 @@ mod smb_password;
 mod smb_user;
 mod time_machine;
 
+pub use changed_sections::changed_sections;
 pub use config_value::ConfigValue;
 pub use include_check::includes_file;
 pub use include_setup::with_include;

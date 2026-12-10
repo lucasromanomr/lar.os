@@ -165,6 +165,8 @@ impl ShareFolders for FakeFolders {
     async fn resolve(&self, path: &RelativePath) -> Result<String, DomainError> {
         match path.as_str() {
             "Media" | "Docs" | "TimeMachine" => Ok(format!("/root/{path}")),
+            // The root itself, and a link that leads back to it.
+            "" | "RootLink" => Ok("/root".into()),
             "Escape" => Err(DomainError::Forbidden),
             _ => Err(DomainError::NotFound(path.to_string())),
         }
@@ -177,6 +179,7 @@ pub struct FakeConfig {
     installed: Mutex<Vec<String>>,
     validations: AtomicUsize,
     reject: AtomicBool,
+    fail_install: AtomicBool,
     included: AtomicBool,
     include_writes: AtomicUsize,
     fail_include: AtomicBool,
@@ -188,6 +191,11 @@ pub struct FakeConfig {
 impl FakeConfig {
     pub fn set_included(&self, yes: bool) {
         self.included.store(yes, Ordering::SeqCst);
+    }
+
+    /// Makes `install` fail until called again with `false`.
+    pub fn fail_install(&self, fail: bool) {
+        self.fail_install.store(fail, Ordering::SeqCst);
     }
 
     /// `smb.conf` cannot be found, so adding the include fails.
@@ -239,6 +247,9 @@ impl SambaConfig for FakeConfig {
     }
     async fn install(&self, text: &str) -> Result<(), DomainError> {
         self.busy().await;
+        if self.fail_install.load(Ordering::SeqCst) {
+            return Err(DomainError::external("include file", "disk full"));
+        }
         self.installed.lock().unwrap().push(text.to_owned());
         Ok(())
     }
@@ -269,10 +280,16 @@ pub struct FakeService {
     reloads: AtomicUsize,
     restarts: AtomicUsize,
     fail_reload: AtomicBool,
+    closed: Mutex<Vec<String>>,
     fail_restart: AtomicBool,
 }
 
 impl FakeService {
+    /// Shares whose connections were closed, in order.
+    pub fn closed(&self) -> Vec<String> {
+        self.closed.lock().unwrap().clone()
+    }
+
     pub fn reloads(&self) -> usize {
         self.reloads.load(Ordering::SeqCst)
     }
@@ -303,6 +320,10 @@ impl SambaService for FakeService {
         if self.fail_reload.load(Ordering::SeqCst) {
             return Err(DomainError::external("smbcontrol", "smbd not running"));
         }
+        Ok(())
+    }
+    async fn close_share(&self, name: &str) -> Result<(), DomainError> {
+        self.closed.lock().unwrap().push(name.to_owned());
         Ok(())
     }
     async fn restart(&self) -> Result<(), DomainError> {
