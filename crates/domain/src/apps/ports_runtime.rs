@@ -1,0 +1,114 @@
+//! Ports the install, update and remove jobs need from the outside world.
+
+use std::collections::BTreeSet;
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+
+use async_trait::async_trait;
+
+use super::{AppEvent, AppId, ComposeProject, EventStream, ImageRef};
+use crate::DomainError;
+
+/// Port: `docker compose`, for what only Compose does well (networks,
+/// volumes, dependency order, waiting for health).
+#[async_trait]
+pub trait ComposeRunner: Send + Sync {
+    /// Creates or updates the project's containers from `file` without pulling,
+    /// and waits until they run (and are healthy, where a check exists).
+    async fn up(&self, project: &ComposeProject, file: &Path) -> Result<(), DomainError>;
+    /// Stops and removes the project's containers; with `volumes`, its named volumes too.
+    async fn down(
+        &self,
+        project: &ComposeProject,
+        file: Option<&Path>,
+        volumes: bool,
+    ) -> Result<(), DomainError>;
+}
+
+/// Port: an app's files on disk. Every path stays inside the apps folder or
+/// the app's own data folder.
+#[async_trait]
+pub trait AppFiles: Send + Sync {
+    /// Writes the compose file the app runs from and returns its path.
+    async fn write_compose(&self, id: &AppId, yaml: &str) -> Result<PathBuf, DomainError>;
+    /// The app's current compose file, if it has one.
+    async fn read_compose(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Path of the current compose file, whether or not it exists.
+    fn compose_path(&self, id: &AppId) -> PathBuf;
+    /// Keeps a copy of the current compose file as the previous version.
+    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError>;
+    /// The previous version's compose file, if one was kept.
+    async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Creates the app's data folder; `true` when it already existed.
+    async fn ensure_data_dir(&self, id: &AppId) -> Result<bool, DomainError>;
+    /// The app's data folder, as a host path for compose files.
+    fn data_dir(&self, id: &AppId) -> String;
+    /// Deletes the app's compose files (not its data).
+    async fn remove_app(&self, id: &AppId) -> Result<(), DomainError>;
+    /// Deletes the app's data folder.
+    async fn remove_data(&self, id: &AppId) -> Result<(), DomainError>;
+}
+
+/// Port: host ports already in use (listening sockets and container ports).
+#[async_trait]
+pub trait HostPorts: Send + Sync {
+    async fn taken(&self) -> Result<BTreeSet<u16>, DomainError>;
+}
+
+/// Bytes of an image pull so far, summed over its layers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PullProgress {
+    pub done: u64,
+    pub total: u64,
+}
+
+/// Port: container images.
+#[async_trait]
+pub trait ImageStore: Send + Sync {
+    /// Downloads `image`, reporting progress as layers arrive.
+    async fn pull(
+        &self,
+        image: &ImageRef,
+        progress: &(dyn Fn(PullProgress) + Send + Sync),
+    ) -> Result<(), DomainError>;
+    /// Gives the local image `source` the extra name `target`.
+    async fn tag(&self, source: &ImageRef, target: &ImageRef) -> Result<(), DomainError>;
+    /// Whether `image` is on this machine.
+    async fn exists(&self, image: &ImageRef) -> Result<bool, DomainError>;
+    /// Registry digests of the local image (`repo@sha256:…`).
+    async fn local_digests(&self, image: &ImageRef) -> Result<Vec<String>, DomainError>;
+    /// Digest the registry serves for `image` now (`sha256:…`).
+    async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError>;
+}
+
+/// Port: the live event feed the UI listens to.
+pub trait AppEvents: Send + Sync {
+    /// Sends `event` to every listener; nobody listening is fine.
+    fn publish(&self, event: AppEvent);
+    /// Events from now on. A listener that falls behind skips what it missed.
+    fn subscribe(&self) -> EventStream<AppEvent>;
+}
+
+/// A container change Docker reported for a Compose project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContainerEvent {
+    pub project: String,
+    /// Docker's action name: `start`, `die`, `health_status: healthy`...
+    pub action: String,
+}
+
+/// Port: Docker's own event feed.
+#[async_trait]
+pub trait ContainerEvents: Send + Sync {
+    /// Container events of Compose projects until the connection ends.
+    async fn container_events(&self) -> Result<EventStream<ContainerEvent>, DomainError>;
+}
+
+/// A job's work, run in the background.
+pub type BackgroundTask = Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
+
+/// Port: runs work after the request that asked for it has answered.
+pub trait TaskRunner: Send + Sync {
+    fn spawn(&self, task: BackgroundTask);
+}

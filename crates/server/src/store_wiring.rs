@@ -7,17 +7,19 @@ use std::time::Duration;
 
 use lar_api::store::StoreState;
 use lar_application::store::{GetStoreApp, GetStoreHome, ListCategories, ListStoreApps, RefreshCatalog};
+use lar_infrastructure::apps::docker_arch;
 use lar_infrastructure::store::{CasaosCatalogSource, FileCatalogCache};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 /// The store's use cases, reading the catalog from `<data_dir>/store` and
 /// refreshing it from `store_url`.
-pub fn build(data_dir: &Path, store_url: &str) -> anyhow::Result<StoreState> {
+/// Also hands back the catalog, which the apps feature reads to install store apps.
+pub fn build(data_dir: &Path, store_url: &str) -> anyhow::Result<(StoreState, Arc<FileCatalogCache>)> {
     let store_dir = data_dir.join("store");
     let catalog = Arc::new(FileCatalogCache::new(&store_dir));
     let arch = Some(docker_arch().to_owned());
-    Ok(StoreState {
+    let state = StoreState {
         home: GetStoreHome::new(catalog.clone(), arch.clone()),
         list_apps: ListStoreApps::new(catalog.clone(), arch.clone()),
         get_app: GetStoreApp::new(catalog.clone()),
@@ -28,9 +30,10 @@ pub fn build(data_dir: &Path, store_url: &str) -> anyhow::Result<StoreState> {
                 store_dir,
                 CasaosCatalogSource::MAX_BYTES,
             )?),
-            catalog,
+            catalog.clone(),
         ),
-    })
+    };
+    Ok((state, catalog))
 }
 
 /// Brings the app catalog up to date at start and every day after. The first
@@ -54,13 +57,4 @@ pub fn spawn_daily_refresh(refresh: RefreshCatalog, shutdown: CancellationToken)
             }
         }
     })
-}
-
-/// Docker's name for this machine's CPU, as app catalogs list it.
-fn docker_arch() -> &'static str {
-    match std::env::consts::ARCH {
-        "x86_64" => "amd64",
-        "aarch64" => "arm64",
-        other => other,
-    }
 }

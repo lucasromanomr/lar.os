@@ -8,6 +8,7 @@ pub struct AppState {
     pub terminal: crate::terminal::TerminalState,
     pub store: crate::store::StoreState,
     pub apps: crate::apps::AppsState,
+    pub app_jobs: crate::apps::AppJobsState,
     pub migration: crate::migration::MigrationState,
     pub network: crate::network::NetworkState,
     pub power: crate::power::PowerState,

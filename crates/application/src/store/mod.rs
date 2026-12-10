@@ -5,7 +5,7 @@ mod list_store_apps;
 mod refresh_catalog;
 
 #[cfg(test)]
-mod fakes;
+pub(crate) mod fakes;
 
 pub use get_store_app::GetStoreApp;
 pub use get_store_home::{GetStoreHome, StoreHome};
