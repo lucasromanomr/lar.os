@@ -9,10 +9,10 @@ export function averageColor(data: ArrayLike<number>): string | null {
   let b = 0;
   let n = 0;
   for (let i = 0; i + 3 < data.length; i += 4) {
-    if (data[i + 3] < 128) continue;
-    r += data[i];
-    g += data[i + 1];
-    b += data[i + 2];
+    if ((data[i + 3] ?? 0) < 128) continue;
+    r += data[i] ?? 0;
+    g += data[i + 1] ?? 0;
+    b += data[i + 2] ?? 0;
     n += 1;
   }
   if (n === 0) return null;
