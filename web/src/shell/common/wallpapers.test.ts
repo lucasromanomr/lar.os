@@ -1,16 +1,19 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import en from "@/i18n/en.json";
-import { WALLPAPERS, sameWallpaper, thumbUrl, wallpaperImage } from "./wallpapers";
+import { CATEGORIES, WALLPAPERS, sameWallpaper, thumbUrl, wallpaperImage } from "./wallpapers";
 
 describe("wallpapers", () => {
   it("ships both files and a name for every built-in", () => {
     for (const w of WALLPAPERS) {
       expect(w.name in en).toBe(true);
       expect(existsSync(`public${thumbUrl(w.id)}`)).toBe(true);
-      const image = wallpaperImage({ kind: "builtin", id: w.id }, null) ?? "/wallpapers/lar-day.svg";
-      expect(existsSync(`public${image}`)).toBe(true);
+      for (const dark of [false, true]) {
+        const image = wallpaperImage({ kind: "builtin", id: w.id }, null, dark) ?? "/wallpapers/lar-day.svg";
+        expect(existsSync(`public${image}`)).toBe(true);
+      }
     }
+    for (const category of CATEGORIES) expect(WALLPAPERS.some((w) => w.category === category)).toBe(true);
     expect(WALLPAPERS.filter((w) => w.tone === "light").length).toBeGreaterThanOrEqual(3);
     expect(WALLPAPERS.filter((w) => w.tone === "dark").length).toBeGreaterThanOrEqual(3);
   });
@@ -19,6 +22,11 @@ describe("wallpapers", () => {
     expect(wallpaperImage({ kind: "builtin", id: "default" }, null)).toBeNull();
     expect(wallpaperImage({ kind: "builtin", id: "gone-in-v2" }, null)).toBeNull();
     expect(wallpaperImage({ kind: "builtin", id: "aurora-green" }, null)).toBe("/wallpapers/aurora-green.webp");
+  });
+
+  it("picks the theme's version of an abstract pair", () => {
+    expect(wallpaperImage({ kind: "builtin", id: "prism" }, null, false)).toBe("/wallpapers/prism-light.svg");
+    expect(wallpaperImage({ kind: "builtin", id: "prism" }, null, true)).toBe("/wallpapers/prism-dark.svg");
   });
 
   it("uses the upload's URL, or the default when there is none yet", () => {
