@@ -30,9 +30,8 @@ const STATS_CONCURRENCY: usize = 4;
 /// Docker through its Engine API (`DOCKER_HOST`, or the local socket).
 ///
 /// The client connects lazily, so a server without Docker still starts; every
-/// call then answers `Unavailable("docker")`. Only a client that was created
-/// is kept: until then each call tries again, so Docker installed or started
-/// after LarOS is picked up without a restart.
+/// call then answers `Unavailable("docker")` and retries creating the client,
+/// so Docker started after LarOS is picked up without a restart.
 #[derive(Debug, Clone)]
 pub struct BollardEngine {
     docker: Arc<OnceLock<Docker>>,
@@ -42,11 +41,11 @@ pub struct BollardEngine {
 impl BollardEngine {
     pub fn connect() -> Self {
         let engine = Self {
-            docker: Arc::default(),
+            docker: Arc::new(OnceLock::new()),
             pulls: Arc::new(Semaphore::new(PULL_CONCURRENCY)),
         };
         if let Err(e) = engine.docker() {
-            tracing::warn!(error = %e, "docker client not created yet");
+            tracing::warn!(error = %e, "docker client not created; will retry on use");
         }
         engine
     }
@@ -55,8 +54,8 @@ impl BollardEngine {
         if let Some(docker) = self.docker.get() {
             return Ok(docker);
         }
-        let docker = Docker::connect_with_defaults().map_err(|_| DomainError::Unavailable("docker"))?;
-        // Two callers may race here; either client works, the first one is kept.
+        let docker = Docker::connect_with_defaults().map_err(map_err)?;
+        // A concurrent caller may have won the race; either client works.
         Ok(self.docker.get_or_init(|| docker))
     }
 
