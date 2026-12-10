@@ -1,0 +1,64 @@
+// Files preferences, kept per device in localStorage (like animations): a phone may want the
+// list view while the desktop keeps icons. Anything unreadable falls back to the defaults.
+import type { Sort, SortKey } from "./sort";
+
+export type FilesPrefs = {
+  /** How folders open. */
+  view: "icons" | "list";
+  /** Order folders open with (clicking a column still changes it for that window). */
+  sort: Sort;
+  /** Folders before files, as Finder does by default. */
+  foldersFirst: boolean;
+  /** Names starting with a dot (".git", ".DS_Store"). */
+  showHidden: boolean;
+  /** Pictures of photos, videos and PDFs in the icon view; off saves the Pi's CPU. */
+  thumbnails: boolean;
+  /** Ask before moving items to the Trash (they can be restored from there). */
+  confirmTrash: boolean;
+  /** The video player starts the next video of the folder when one ends. */
+  autoplayNext: boolean;
+};
+
+export const DEFAULT_PREFS: FilesPrefs = {
+  view: "icons",
+  sort: { key: "name", ascending: true },
+  foldersFirst: true,
+  showHidden: false,
+  thumbnails: true,
+  confirmTrash: false,
+  autoplayNext: true,
+};
+
+const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
+
+const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+
+/** Prefs from stored JSON, keeping only valid fields. */
+export function parsePrefs(text: string | null): FilesPrefs {
+  let raw: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = text ? JSON.parse(text) : {};
+    if (parsed && typeof parsed === "object") raw = parsed as Record<string, unknown>;
+  } catch {
+    return DEFAULT_PREFS;
+  }
+  const sort = (raw.sort ?? {}) as Record<string, unknown>;
+  const d = DEFAULT_PREFS;
+  return {
+    view: raw.view === "list" ? "list" : "icons",
+    sort: {
+      key: SORT_KEYS.includes(sort.key as SortKey) ? (sort.key as SortKey) : d.sort.key,
+      ascending: bool(sort.ascending, d.sort.ascending),
+    },
+    foldersFirst: bool(raw.foldersFirst, d.foldersFirst),
+    showHidden: bool(raw.showHidden, d.showHidden),
+    thumbnails: bool(raw.thumbnails, d.thumbnails),
+    confirmTrash: bool(raw.confirmTrash, d.confirmTrash),
+    autoplayNext: bool(raw.autoplayNext, d.autoplayNext),
+  };
+}
+
+/** Whether an item shows with these prefs (dot-files are hidden unless asked for). */
+export function isShown(name: string, prefs: Pick<FilesPrefs, "showHidden">): boolean {
+  return prefs.showHidden || !name.startsWith(".");
+}

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { downloadUrl, filesApi, type FileEntry } from "@/api/files";
 import { errorText } from "../lib/messages";
+import { filesPrefs } from "./useFilesPrefs";
 import { joinPath } from "../lib/path";
 
 export type NameDialogState = { mode: "newFolder" } | { mode: "rename"; entry: FileEntry } | null;
@@ -37,7 +38,7 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
     [dialog, dir, reload],
   );
 
-  const trash = useCallback(
+  const moveToTrash = useCallback(
     async (entries: readonly FileEntry[]) => {
       const results = await Promise.allSettled(entries.map((e) => filesApi.trash(e.path)));
       const failed = results.find((r) => r.status === "rejected");
@@ -47,13 +48,24 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
     [reload, setNotice],
   );
 
+  // Items waiting for "Move to Trash?" when Settings > Files asks to confirm.
+  const [pendingTrash, setPendingTrash] = useState<readonly FileEntry[] | null>(null);
+  const trash = useCallback(
+    (entries: readonly FileEntry[]) => (filesPrefs().confirmTrash ? setPendingTrash(entries) : void moveToTrash(entries)),
+    [moveToTrash],
+  );
+  const confirmTrash = useMemo(
+    () => pendingTrash && { entries: pendingTrash, confirm: () => void moveToTrash(pendingTrash), cancel: () => setPendingTrash(null) },
+    [pendingTrash, moveToTrash],
+  );
+
   const download = useCallback((entries: readonly FileEntry[]) => {
     entries.filter((e) => e.kind !== "dir").forEach(startDownload);
   }, []);
 
   return useMemo(
-    () => ({ dialog, setDialog, submitName, trash, download }),
-    [dialog, submitName, trash, download],
+    () => ({ dialog, setDialog, submitName, trash, confirmTrash, download }),
+    [dialog, submitName, trash, confirmTrash, download],
   );
 }
 

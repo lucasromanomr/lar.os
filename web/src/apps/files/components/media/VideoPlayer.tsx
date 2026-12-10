@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 import { IconButton } from "@/design";
 import type { FileEntry } from "@/api/files";
 import { t } from "@/i18n";
+import { filesPrefs } from "../../hooks/useFilesPrefs";
 import { Playlist } from "./Playlist";
 import { VideoStage } from "./VideoStage";
 import styles from "./Viewer.module.css";
@@ -52,7 +53,7 @@ export function VideoPlayer({ videos, index, onIndex, onClose, onDownload }: Vid
           <div className={styles.player}>
             <div className={styles.stage}>
               <VideoStage key={video.path} path={video.path} onDownload={() => onDownload(video)}
-                onEnded={() => hasNext && onIndex(index + 1)} />
+                onEnded={() => hasNext && filesPrefs().autoplayNext && onIndex(index + 1)} />
               {hasPrev && (
                 <IconButton className={styles.prev} label={t("files.video.previous")} size="lg" onClick={() => onIndex(index - 1)}>
                   <ChevronLeft aria-hidden="true" />
