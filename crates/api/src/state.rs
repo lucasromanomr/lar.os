@@ -19,6 +19,7 @@ pub struct AppState {
     pub shares: crate::shares::SharesState,
     pub share_links: crate::share_links::ShareLinksState,
     pub volumes: crate::volumes::VolumesState,
+    pub docker_space: crate::docker_space::DockerSpaceState,
     pub imports: crate::imports::ImportsState,
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,

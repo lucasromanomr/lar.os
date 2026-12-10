@@ -50,7 +50,7 @@ impl BollardEngine {
         engine
     }
 
-    pub(super) fn docker(&self) -> Result<&Docker, DomainError> {
+    pub(crate) fn docker(&self) -> Result<&Docker, DomainError> {
         if let Some(docker) = self.docker.get() {
             return Ok(docker);
         }
