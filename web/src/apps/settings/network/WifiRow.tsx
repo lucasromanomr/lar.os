@@ -14,7 +14,8 @@ type Props = {
   locked: boolean;
   onJoin: (network: WifiNetworkDto) => void;
   onDisconnect: () => void;
-  onForget: (ssid: string) => void;
+  /** Asks first: see `ForgetDialog`. */
+  onForget: (network: WifiNetworkDto) => void;
 };
 
 function subtitle(network: WifiNetworkDto): string {
@@ -31,7 +32,7 @@ export function WifiRow({ network, disabled, locked, onJoin, onDisconnect, onFor
   if (joinable) items.push({ label: t("settings.network.wifi.join"), onSelect: () => onJoin(network), disabled });
   if (network.inUse) items.push({ label: t("settings.network.wifi.disconnect"), onSelect: onDisconnect, disabled: disabled || locked });
   if (network.known) {
-    items.push({ label: t("settings.network.wifi.forget"), danger: true, onSelect: () => onForget(network.ssid), disabled: disabled || (locked && network.inUse) });
+    items.push({ label: t("settings.network.wifi.forget"), danger: true, onSelect: () => onForget(network), disabled: disabled || (locked && network.inUse) });
   }
   const Bars = BARS[signalBars(network.signalPercent)];
   return (

@@ -168,6 +168,12 @@ impl FakeNetwork {
         self
     }
 
+    /// Gives the Wi-Fi interface an address (`192.168.8.20/24`).
+    pub fn wifi_address(self, cidr: &str) -> Self {
+        self.snapshot.lock().unwrap().interfaces[1].ipv4 = vec![cidr.to_owned()];
+        self
+    }
+
     async fn change(&self, what: String) -> Result<(), DomainError> {
         if let Some(hold) = &self.hold {
             hold.notified().await;
@@ -253,5 +259,13 @@ impl Fakes {
 impl Default for Fakes {
     fn default() -> Self {
         Self::with(FakeNetwork::default())
+    }
+}
+
+/// The code of a broken rule; panics on any other error.
+pub fn rule_code(e: DomainError) -> &'static str {
+    match e {
+        DomainError::Rule { code, .. } => code,
+        other => panic!("expected a rule, got {other:?}"),
     }
 }

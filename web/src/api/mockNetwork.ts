@@ -47,8 +47,13 @@ function status(): NetworkStatusDto {
   return { ...structuredClone(net), pending: pending ? { kind: pending.kind, expiresInSeconds: left } : null };
 }
 
-/** Applies `apply` under a restore point; it answers an error response to refuse the change. */
-function change(kind: ChangeKindDto, apply: () => Response | void): Response {
+type Change = { token: string; expiresInSeconds: number };
+
+/**
+ * Applies `apply` under a restore point; it answers an error response to refuse the change.
+ * `shape` wraps the reply (forget answers `{ pending }`).
+ */
+function change(kind: ChangeKindDto, apply: () => Response | void, shape: (c: Change) => unknown = (c) => c): Response {
   if (pending) return apiError(409, "conflict", "another network change is waiting for confirmation");
   const before = structuredClone(net);
   const refused = apply();
@@ -58,10 +63,29 @@ function change(kind: ChangeKindDto, apply: () => Response | void): Response {
   }
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
   pending = { token, kind, deadline: Date.now() + WINDOW_SECONDS * 1000, before };
-  return json(200, { token, expiresInSeconds: WINDOW_SECONDS });
+  return json(200, shape({ token, expiresInSeconds: WINDOW_SECONDS }));
 }
 
-const refuseOnlyRoute = () => (wifiOnlyRoute() ? apiError(409, "conflict", "Wi-Fi is the only connection") : undefined);
+const refuseOnlyRoute = () =>
+  wifiOnlyRoute() ? apiError(409, "network_wifi_only_uplink", "Wi-Fi is the only connection") : undefined;
+
+/** A saved network not in use is deleted at once, like the server does. */
+function forget(ssid: string): Response {
+  const known = net.networks.find((n) => n.ssid === ssid && n.known);
+  if (!known) return apiError(404, "not_found", "no saved network with that name");
+  if (!known.inUse) {
+    if (pending) return apiError(409, "conflict", "another network change is waiting for confirmation");
+    known.known = false;
+    return json(200, { pending: null });
+  }
+  const apply = () => {
+    const refused = refuseOnlyRoute();
+    if (refused) return refused;
+    setWifiLink(null, "disconnected");
+    known.known = false;
+  };
+  return change("forgetWifi", apply, (c) => ({ pending: c }));
+}
 
 function mutate(method: string, path: string, body: Record<string, unknown>): Response | null {
   if (method === "POST" && path === "wifi/connect") {
@@ -71,19 +95,7 @@ function mutate(method: string, path: string, body: Record<string, unknown>): Re
     });
   }
   if (method === "POST" && path === "wifi/disconnect") return change("disconnectWifi", () => refuseOnlyRoute() ?? setWifiLink(null, "disconnected"));
-  if (method === "DELETE" && path.startsWith("wifi/networks/")) {
-    const ssid = decodeURIComponent(path.slice("wifi/networks/".length));
-    const known = net.networks.find((n) => n.ssid === ssid && n.known);
-    if (!known) return apiError(404, "not_found", "no saved network with that name");
-    return change("forgetWifi", () => {
-      if (known.inUse) {
-        const refused = refuseOnlyRoute();
-        if (refused) return refused;
-        setWifiLink(null, "disconnected");
-      }
-      known.known = false;
-    });
-  }
+  if (method === "DELETE" && path.startsWith("wifi/networks/")) return forget(decodeURIComponent(path.slice("wifi/networks/".length)));
   if (method === "PUT" && path === "wifi/enabled") {
     const enabled = body.enabled === true;
     return change(enabled ? "wifiOn" : "wifiOff", () => {
