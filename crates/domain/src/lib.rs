@@ -1,0 +1,9 @@
+//! Domain layer: what the system is, independent of how it runs.
+//!
+//! Rules: no I/O, no async runtime, no web or database crates. Ports (traits)
+//! live next to the entities they serve; adapters implement them elsewhere.
+
+pub mod error;
+pub mod system;
+
+pub use error::DomainError;

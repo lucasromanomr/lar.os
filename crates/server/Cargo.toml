@@ -1,0 +1,25 @@
+[package]
+name = "lar-server"
+description = "Composition root: reads config, wires adapters into use cases, serves HTTP."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lar"
+path = "src/main.rs"
+
+[dependencies]
+lar-application.workspace = true
+lar-infrastructure.workspace = true
+lar-api.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
