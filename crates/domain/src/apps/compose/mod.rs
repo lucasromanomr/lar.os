@@ -5,6 +5,9 @@
 
 mod ports;
 mod render;
+mod settings;
+#[cfg(test)]
+mod settings_tests;
 mod substitute;
 
 use serde_json::{Map, Value};

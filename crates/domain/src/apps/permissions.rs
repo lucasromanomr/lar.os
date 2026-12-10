@@ -66,6 +66,20 @@ impl Permissions {
         }
     }
 
+    /// Whether these permissions ask for nothing that `granted` did not have,
+    /// so an update with them needs no new consent.
+    pub fn within(&self, granted: &Self) -> bool {
+        let subset = |mine: &[String], theirs: &[String]| mine.iter().all(|m| theirs.contains(m));
+        (!self.host_network || granted.host_network)
+            && (!self.privileged || granted.privileged)
+            && (!self.host_processes || granted.host_processes)
+            && (!self.docker_socket || granted.docker_socket)
+            && subset(&self.devices, &granted.devices)
+            && subset(&self.capabilities, &granted.capabilities)
+            && subset(&self.shared_folders, &granted.shared_folders)
+            && subset(&self.system_paths, &granted.system_paths)
+    }
+
     /// Whether the app asks for anything beyond its own folder and ports.
     pub fn is_elevated(&self) -> bool {
         self.host_network
@@ -151,5 +165,13 @@ mod tests {
         assert_eq!(p.shared_folders, ["/srv/Media"]);
         assert_eq!(p.system_paths, ["/etc", "/srvx"]);
         assert!(p.is_elevated());
+        assert!(Permissions::default().within(&p));
+        assert!(p.within(&p));
+        assert!(!p.within(&Permissions::default()));
+        let more = Permissions {
+            capabilities: vec!["SYS_ADMIN".into()],
+            ..p.clone()
+        };
+        assert!(!more.within(&p));
     }
 }

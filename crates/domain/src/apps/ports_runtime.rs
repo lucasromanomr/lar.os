@@ -36,7 +36,13 @@ pub trait AppFiles: Send + Sync {
     async fn read_compose(&self, id: &AppId) -> Result<Option<String>, DomainError>;
     /// Path of the current compose file, whether or not it exists.
     fn compose_path(&self, id: &AppId) -> PathBuf;
-    /// Keeps a copy of the current compose file as the previous version.
+    /// Writes the app's original compose file, before its settings were applied.
+    async fn write_base(&self, id: &AppId, yaml: &str) -> Result<(), DomainError>;
+    /// The original compose file, if one was written (apps installed before
+    /// settings existed only have the compose file they run from).
+    async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Keeps a copy of the original compose file (or, without one, the
+    /// running one) as the previous version.
     async fn save_previous(&self, id: &AppId) -> Result<(), DomainError>;
     /// The previous version's compose file, if one was kept.
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError>;
@@ -48,6 +54,13 @@ pub trait AppFiles: Send + Sync {
     async fn remove_app(&self, id: &AppId) -> Result<(), DomainError>;
     /// Deletes the app's data folder.
     async fn remove_data(&self, id: &AppId) -> Result<(), DomainError>;
+}
+
+/// Port: Docker networks shared between apps.
+#[async_trait]
+pub trait AppNetworks: Send + Sync {
+    /// Creates the bridge network `name` unless it exists.
+    async fn ensure_network(&self, name: &str) -> Result<(), DomainError>;
 }
 
 /// Port: host ports already in use (listening sockets and container ports).
