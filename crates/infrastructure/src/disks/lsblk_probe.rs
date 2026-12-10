@@ -8,7 +8,8 @@ use serde::Deserialize;
 
 use super::command::run;
 
-const COLUMNS: &str = "NAME,TYPE,SIZE,MODEL,SERIAL,TRAN,ROTA,RM,FSTYPE,LABEL,UUID,MOUNTPOINT,FSSIZE,FSUSED";
+const COLUMNS: &str =
+    "NAME,TYPE,SIZE,MODEL,SERIAL,TRAN,ROTA,RM,FSTYPE,LABEL,UUID,MOUNTPOINT,MOUNTPOINTS,FSSIZE,FSUSED";
 const LIMIT: Duration = Duration::from_secs(10);
 
 /// Lists disks with `lsblk --json --bytes`.
@@ -46,6 +47,9 @@ struct Device {
     label: Option<String>,
     uuid: Option<String>,
     mountpoint: Option<String>,
+    /// Every mount of the device; `MOUNTPOINT` shows only one of them.
+    #[serde(default)]
+    mountpoints: Vec<Option<String>>,
     fssize: Option<Num>,
     fsused: Option<Num>,
     #[serde(default)]
@@ -109,10 +113,27 @@ fn transport(tran: Option<&str>, name: &str) -> Transport {
     }
 }
 
-fn partition(name: DiskName, d: Device) -> Partition {
-    let mount_point = text(d.mountpoint)
-        .filter(|m| m.starts_with('/'))
-        .map(PathBuf::from);
+/// An absolute mount point; `[SWAP]` and blanks are not places.
+fn place(m: Option<String>) -> Option<PathBuf> {
+    text(m).filter(|m| m.starts_with('/')).map(PathBuf::from)
+}
+
+/// Every mount of `d` and of the devices stacked on it (LVM, LUKS, RAID), so a
+/// disk holding `/` through one of them is still recognised as the system disk.
+fn all_mounts(d: &mut Device, into: &mut Vec<PathBuf>) {
+    into.extend(d.mountpoints.drain(..).filter_map(place));
+    for mut child in std::mem::take(&mut d.children) {
+        into.extend(place(child.mountpoint.take()));
+        all_mounts(&mut child, into);
+    }
+}
+
+fn partition(name: DiskName, mut d: Device) -> Partition {
+    let mount_point = place(d.mountpoint.take());
+    let mut other_mounts = Vec::new();
+    all_mounts(&mut d, &mut other_mounts);
+    other_mounts.retain(|m| Some(m) != mount_point.as_ref());
+    other_mounts.dedup();
     let mounted = mount_point.is_some();
     Partition {
         name,
@@ -123,6 +144,7 @@ fn partition(name: DiskName, d: Device) -> Partition {
         total_bytes: num(d.fssize).filter(|_| mounted),
         used_bytes: num(d.fsused).filter(|_| mounted),
         mount_point,
+        other_mounts,
     }
 }
 
@@ -139,9 +161,11 @@ fn parse(json: &[u8]) -> Result<Vec<Disk>, DomainError> {
         let Ok(name) = DiskName::parse(&d.name) else {
             continue;
         };
-        let mut partitions: Vec<Partition> = std::mem::take(&mut d.children)
+        let (parts, stacked): (Vec<_>, Vec<_>) = std::mem::take(&mut d.children)
             .into_iter()
-            .filter(|c| c.kind == "part")
+            .partition(|c| c.kind == "part");
+        let mut partitions: Vec<Partition> = parts
+            .into_iter()
             .filter_map(|c| Some(partition(DiskName::parse(&c.name).ok()?, c)))
             .collect();
         let transport = transport(d.tran.as_deref(), &d.name);
@@ -152,6 +176,7 @@ fn parse(json: &[u8]) -> Result<Vec<Disk>, DomainError> {
         if partitions.is_empty() && text(d.fstype.clone()).is_some() {
             // Formatted without a partition table: the disk is its own partition.
             d.size = Some(Num::Number(size_bytes));
+            d.children = stacked;
             partitions.push(partition(name.clone(), d));
         }
         disks.push(Disk {
@@ -261,6 +286,29 @@ mod tests {
         assert_eq!(hdd.partitions.len(), 1);
         assert_eq!(hdd.partitions[0].fs_type.as_deref(), Some("LVM2_member"));
         assert!(hdd.partitions[0].filesystem().is_none());
+        assert_eq!(hdd.partitions[0].other_mounts, vec![PathBuf::from("/srv")]);
+        assert!(hdd.holds_any(&["/srv/data".into()]));
+    }
+
+    #[test]
+    fn whole_disk_luks_keeps_the_mount_above_it() {
+        let json = r#"{"blockdevices":[{"name":"sda","type":"disk","size":10,"tran":"usb","rota":false,"rm":true,
+            "fstype":"crypto_LUKS","mountpoint":null,
+            "children":[{"name":"root_crypt","type":"crypt","size":9,"fstype":"ext4","mountpoint":"/"}]}]}"#;
+        let disks = parse(json.as_bytes()).unwrap();
+        assert_eq!(disks[0].partitions[0].other_mounts, vec![PathBuf::from("/")]);
+    }
+
+    #[test]
+    fn keeps_every_mount_of_a_partition() {
+        let json = r#"{"blockdevices":[{"name":"sda","type":"disk","size":10,"tran":"usb","rota":false,"rm":true,
+            "children":[{"name":"sda1","type":"part","size":9,"fstype":"btrfs","mountpoint":"/home",
+                "mountpoints":["/home","/"],"fssize":9,"fsused":1}]}]}"#;
+        let disks = parse(json.as_bytes()).unwrap();
+        let p = &disks[0].partitions[0];
+        assert_eq!(p.mount_point.as_deref(), Some(std::path::Path::new("/home")));
+        assert_eq!(p.other_mounts, vec![PathBuf::from("/")]);
+        assert!(disks[0].holds_any(&["/var/lib/lar".into()]));
     }
 
     #[test]

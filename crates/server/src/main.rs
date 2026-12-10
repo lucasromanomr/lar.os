@@ -229,8 +229,19 @@ async fn main() -> anyhow::Result<()> {
     let disks = DisksState {
         list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
         health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
-        mount: MountPartition::new(disk_probe.clone(), mounter.clone(), mount_lock.clone(), protected),
-        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes.clone()),
+        mount: MountPartition::new(
+            disk_probe.clone(),
+            mounter.clone(),
+            mount_lock.clone(),
+            protected.clone(),
+        ),
+        unmount: UnmountPartition::new(
+            disk_probe.clone(),
+            mounter,
+            mount_lock,
+            volumes.clone(),
+            protected,
+        ),
         list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
         dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
     };
