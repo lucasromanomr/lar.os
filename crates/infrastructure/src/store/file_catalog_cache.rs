@@ -4,12 +4,14 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
+use lar_domain::apps::WebScheme;
 use lar_domain::store::{AppId, Catalog, CatalogCache, LocalizedText, StoreApp, StoreCategory};
 use serde::{Deserialize, Serialize};
 
 const WHAT: &str = "app catalog cache";
 /// Bump when the file layout changes; older files are then ignored and fetched again.
-const FORMAT: u32 = 1;
+/// 2: apps carry their web scheme.
+const FORMAT: u32 = 2;
 
 /// Adapter: keeps the current catalog in memory and in `<dir>/catalog.json`,
 /// written atomically (temporary file, then rename).
@@ -140,6 +142,8 @@ struct FileApp {
     main_service: String,
     web_port: Option<u16>,
     web_path: String,
+    /// `http` or `https`.
+    web_scheme: String,
     version: String,
     updated_at: Option<String>,
     compose: String,
@@ -192,6 +196,7 @@ impl From<&Catalog> for FileCatalog {
                     main_service: a.main_service.clone(),
                     web_port: a.web_port,
                     web_path: a.web_path.clone(),
+                    web_scheme: a.web_scheme.as_str().to_owned(),
                     version: a.version.clone(),
                     updated_at: a.updated_at.clone(),
                     compose: a.compose.clone(),
@@ -237,6 +242,7 @@ impl FileCatalog {
                     main_service: a.main_service,
                     web_port: a.web_port,
                     web_path: a.web_path,
+                    web_scheme: WebScheme::parse(&a.web_scheme).ok()?,
                     version: a.version,
                     updated_at: a.updated_at,
                     compose: a.compose,
@@ -330,7 +336,7 @@ mod tests {
     async fn ignores_broken_or_old_files() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("catalog.json");
-        for content in ["{not json", r#"{"format": 0}"#] {
+        for content in ["{not json", r#"{"format": 0}"#, r#"{"format": 1}"#] {
             std::fs::write(&path, content).unwrap();
             let cache = FileCatalogCache::new(dir.path());
             assert!(cache.load().await.unwrap().is_none(), "{content}");

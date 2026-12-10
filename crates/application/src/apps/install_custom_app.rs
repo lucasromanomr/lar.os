@@ -3,7 +3,8 @@ use std::time::SystemTime;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppSource, ComposeFile, CustomApp, InstalledApp, Permissions, RenderSettings, plan_ports, require_consent,
+    AppSource, ComposeFile, CustomApp, InstalledApp, Permissions, RenderSettings, WebScheme, plan_ports,
+    require_consent,
 };
 
 use super::consent::check_new;
@@ -60,6 +61,7 @@ impl InstallCustomApp {
             icon: app.icon,
             web_port: app.web_port,
             web_path: app.web_path,
+            web_scheme: WebScheme::Http,
             source: app.source,
             installed_at: SystemTime::now(),
         };

@@ -22,7 +22,8 @@ Install and manage Docker apps with one click, from a large and maintained catal
 | `architectures` | `architectures`, lowercased. An empty list means "runs on any". |
 | `mainService` | `x-casaos.main`; if missing: the only service, the one publishing the web port, or the first in alphabetical order. A `main` that is not in `services` invalidates the app. |
 | `webPort` | `port_map` when it is a number; otherwise the main service's first published port, in long form (`published: "8097"`) or short form (`"8080:80"`, `"127.0.0.1:8080:80/tcp"`). Ranges (`"9000-9010:..."`) and container-only ports do not count. With none (for example `network_mode: host` without `port_map`), it stays empty. |
-| `webPath` | `index`, always starting with `/`; default `/`. |
+| `webPath` | `index` with exactly one leading `/` (`panel`, `/panel` and `//panel` all give `/panel`); default `/`. |
+| `webScheme` | `scheme`: `https` (any case) for apps whose page only answers HTTPS, such as Crafty; anything else, or no field, is `http`. |
 | `version` | `x-casaos.version`; otherwise the main service's image tag; otherwise `latest`. |
 | `updatedAt` | `update_at`, as the catalog wrote it (usually `YYYY-MM-DD`). |
 | `compose` | The file's original text, unchanged. Installation starts from it. |
