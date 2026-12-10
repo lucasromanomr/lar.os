@@ -33,6 +33,9 @@ The server runs as root, so a badly resolved path would be an open door to the w
 - Only regular files download: folders, pipes (FIFOs), sockets and devices answer `400`. The type is checked before the file is opened, because opening a pipe would wait for a writer forever.
 - The body never goes past the size announced in `Content-Length`, even if the file grows while it is sent (a log, for example).
 
+## Identify
+`GET /api/v1/files/identify?path=<file>` returns `{ kind, mime, extension }`, telling what a file holds by its content, not its name. The server reads at most the first 8 KB and matches known signatures; `kind` is one of `image`, `video`, `audio`, `archive`, `document`, `font`, `application`, `text` or `unknown`. PDF counts as `document`. Bytes without a signature are `text` (`text/plain`) when they are valid UTF-8 without control characters, otherwise `unknown` (`application/octet-stream`). Folders and the root answer `400`. The Files app uses it for the Open With sheet.
+
 ## Upload
 `POST /api/v1/files/upload?dir=<folder>&name=<name>[&overwrite=1]`, with the raw file as the body:
 - The body is written gradually to a hidden temporary file in the same folder and only renamed to the final name at the end. The final name never points to a half-written file (only the hidden temporary `.lar-upload-*` shows up while the upload runs); if the connection drops, the temporary file is deleted.

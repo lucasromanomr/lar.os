@@ -78,7 +78,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
       {actions.confirmTrash && <TrashConfirm {...actions.confirmTrash} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
-      <EntrySheets sheet={sheet} onClose={() => setSheet(null)} />
+      <EntrySheets sheet={sheet} handlers={handlers} onClose={() => setSheet(null)} />
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
       <MediaViewer entries={folder.entries} path={preview} onPath={setPreview} onDownload={(e) => actions.download([e])} />
     </>
