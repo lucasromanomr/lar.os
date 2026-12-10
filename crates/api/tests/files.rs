@@ -12,14 +12,14 @@ use http_body_util::BodyExt;
 use lar_api::files::{self, FilesState};
 use lar_application::files::{
     CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
-    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
-    TrashEntry, UploadFile,
+    GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
+    RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
-    ArchiveKind, Archiver, ByteRange, ByteStream, Download, Entry, EntryKind, FileCopier, FileName,
-    FileStore, MediaThumbnailer, RelativePath, SidebarPlaces, SidebarStore, ThumbnailSource, Thumbnailer,
-    Trash, TrashItem, TreeInfo, TreeMeasurer,
+    ArchiveKind, Archiver, ByteRange, ByteStream, ContentKind, Download, Entry, EntryKind, FileCopier,
+    FileIdentifier, FileIdentity, FileName, FileStore, MediaThumbnailer, RelativePath, SidebarPlaces,
+    SidebarStore, ThumbnailSource, Thumbnailer, Trash, TrashItem, TreeInfo, TreeMeasurer,
 };
 use tower::ServiceExt;
 
@@ -227,6 +227,18 @@ impl Archiver for Fake {
     }
 }
 
+#[async_trait]
+impl FileIdentifier for Fake {
+    async fn identify(&self, path: &RelativePath) -> Result<FileIdentity, DomainError> {
+        check(path)?;
+        Ok(FileIdentity {
+            kind: ContentKind::Image,
+            mime: "image/png".into(),
+            extension: Some("png".into()),
+        })
+    }
+}
+
 /// Never saved: every request builds a new app, so `GET` always sees the defaults.
 #[async_trait]
 impl SidebarStore for Fake {
@@ -252,6 +264,7 @@ fn app() -> axum::Router {
         compress: CompressEntries::new(store.clone(), store.clone()),
         extract: ExtractArchive::new(store.clone(), store.clone()),
         info: GetEntryInfo::new(store.clone()),
+        identify: IdentifyFile::new(store.clone()),
         get_sidebar: GetSidebar::new(store.clone()),
         set_sidebar: SetSidebar::new(store.clone()),
         trash: TrashEntry::new(store.clone()),
@@ -745,4 +758,24 @@ async fn thumbnails_are_png_for_pdfs_and_jpeg_for_media() {
     assert_eq!(r.status, StatusCode::NOT_FOUND);
     let r = get("/api/v1/files/thumbnail?path=../etc/x.pdf").await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn identify_tells_the_content_type() {
+    let r = get("/api/v1/files/identify?path=docs/scan").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["kind"], "image");
+    assert_eq!(r.json()["extension"], "png");
+    assert_eq!(
+        get("/api/v1/files/identify?path=").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        get("/api/v1/files/identify?path=../x").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        get("/api/v1/files/identify?path=missing").await.status,
+        StatusCode::NOT_FOUND
+    );
 }
