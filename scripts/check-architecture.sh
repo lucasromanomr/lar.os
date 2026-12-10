@@ -18,3 +18,10 @@ check lar-domain        "$WEB|$IO|lar-application|lar-infrastructure|lar-api"
 check lar-application   "$WEB|$IO|lar-infrastructure|lar-api"
 check lar-infrastructure "$WEB|lar-application|lar-api"
 check lar-api           "lar-infrastructure|sqlx|bollard|zbus"
+
+# Reusable libraries (libs/*) must not know about the app crates (ADR 0005).
+for manifest in libs/*/Cargo.toml; do
+  [[ -f "$manifest" ]] || continue
+  name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -1)
+  check "$name" "lar-domain|lar-application|lar-infrastructure|lar-api|lar-server"
+done
