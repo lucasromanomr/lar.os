@@ -55,6 +55,15 @@
   background: var(--fill-2);
 }
 
+.item[aria-disabled="true"] {
+  color: var(--label-2);
+  cursor: default;
+}
+
+.item[aria-disabled="true"]:hover {
+  background: none;
+}
+
 .selected,
 .selected:hover {
   background: var(--accent-soft);
