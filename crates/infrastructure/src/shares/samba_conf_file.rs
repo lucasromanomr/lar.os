@@ -12,7 +12,7 @@ use super::command::run;
 /// How long `testparm` may take on a small file.
 const TESTPARM_LIMIT: Duration = Duration::from_secs(15);
 
-/// Lar's Samba include file (`LAR_SAMBA_CONF`), checked with `testparm` and
+/// LarOS's Samba include file (`LAR_SAMBA_CONF`), checked with `testparm` and
 /// replaced atomically; and the main `smb.conf`, which is only ever read.
 #[derive(Debug, Clone)]
 pub struct SambaConfFile {
@@ -22,7 +22,7 @@ pub struct SambaConfFile {
 }
 
 impl SambaConfFile {
-    /// `path` is Lar's include file (made absolute, so the `include =` line
+    /// `path` is LarOS's include file (made absolute, so the `include =` line
     /// matches); `main` is Samba's own `smb.conf`.
     pub fn new(path: &Path, main: PathBuf) -> Result<Self, DomainError> {
         let path = std::path::absolute(path).map_err(|e| DomainError::external("samba config path", e))?;
@@ -34,7 +34,7 @@ impl SambaConfFile {
     }
 
     /// A sibling of the include file, so the final rename stays on one filesystem.
-    /// Changes are serialised by the caller; the pid keeps two Lar processes apart.
+    /// Changes are serialised by the caller; the pid keeps two LarOS processes apart.
     fn sibling(&self, purpose: &str) -> PathBuf {
         let mut name = self.path.file_name().unwrap_or_default().to_os_string();
         name.push(format!(".{purpose}-{}", std::process::id()));

@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import { portLabel } from "./status";
 import styles from "./Installed.module.css";
 
-/** Containers Lar did not install, shown read-only so nothing on the server stays hidden. */
+/** Containers LarOS did not install, shown read-only so nothing on the server stays hidden. */
 export function OtherContainers({ containers }: { containers: readonly ContainerDto[] }) {
   return (
     <div className={styles.pane}>

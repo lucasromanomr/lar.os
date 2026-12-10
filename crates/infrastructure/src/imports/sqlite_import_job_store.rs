@@ -16,7 +16,7 @@ pub struct SqliteImportJobStore {
 }
 
 impl SqliteImportJobStore {
-    /// Uses the shared Lar database.
+    /// Uses the shared LarOS database.
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }

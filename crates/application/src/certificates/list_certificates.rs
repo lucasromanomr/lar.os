@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lar_domain::DomainError;
 use lar_domain::certificates::{Certificate, CertificateStore};
 
-/// Use case: every certificate Lar holds, soonest to expire first.
+/// Use case: every certificate LarOS holds, soonest to expire first.
 #[derive(Clone)]
 pub struct ListCertificates {
     store: Arc<dyn CertificateStore>,

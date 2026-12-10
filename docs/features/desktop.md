@@ -1,9 +1,9 @@
 # Desktop
 
-Lar's own description of the desktop. The experience reference is a calm macOS-like desk; no code, CSS, icons or text come from other projects.
+LarOS's own description of the desktop. The experience reference is a calm macOS-like desk; no code, CSS, icons or text come from other projects.
 
 ## Goal
-On a computer, Lar should feel like a polished desktop: a wallpaper, a column of glanceable widgets, a Dock, and apps in windows that can be dragged, resized and snapped into place. On an iPhone or iPad the same identity becomes a home screen with an app grid and full-screen apps (see `web-shell.md`).
+On a computer, LarOS should feel like a polished desktop: a wallpaper, a column of glanceable widgets, a Dock, and apps in windows that can be dragged, resized and snapped into place. On an iPhone or iPad the same identity becomes a home screen with an app grid and full-screen apps (see `web-shell.md`).
 
 ## Visual language
 - **Continuous corners (squircle)**: rounded surfaces use a continuous curve, not a circular arc. Chromium gets `corner-shape: squircle` with the radius scaled by about 1.6. WebKit keeps plain radii unless a component opts into the mask fallback (`.sq-clip`). One utility (`.sq` with `--sq-r`) applies it.

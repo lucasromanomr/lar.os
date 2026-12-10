@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::DomainError;
 
-/// A `tskey-auth-…` key. `Debug` never prints it and Lar never stores it.
+/// A `tskey-auth-…` key. `Debug` never prints it and LarOS never stores it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct AuthKey(String);
 

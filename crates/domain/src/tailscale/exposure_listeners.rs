@@ -1,4 +1,4 @@
-//! Port: Lar's loopback listeners, one per exposure.
+//! Port: LarOS's loopback listeners, one per exposure.
 
 use async_trait::async_trait;
 

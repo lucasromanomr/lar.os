@@ -1,7 +1,7 @@
-//! A Docker Compose file as the Lar reads and rewrites it.
+//! A Docker Compose file as the LarOS reads and rewrites it.
 //!
 //! The file is kept as a JSON value (YAML is parsed with `serde-saphyr`), so
-//! keys the Lar does not know survive untouched when it is written back.
+//! keys the LarOS does not know survive untouched when it is written back.
 
 mod ports;
 mod render;
