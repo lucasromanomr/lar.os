@@ -1,4 +1,4 @@
-import { FolderPlus, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "lucide-react";
+import { FolderPlus, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";

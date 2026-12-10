@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "../../icons";
 import { type CSSProperties, useState } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./AppIcon.module.css";
@@ -8,7 +8,7 @@ export type Tone =
   | "yellow" | "green" | "teal" | "cyan" | "graphite" | "dark";
 
 export type AppIconProps = {
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: Tone;
   /** Edge length in px. Dock 48, launcher 64, sidebar 28, list 22. */
   size?: number;

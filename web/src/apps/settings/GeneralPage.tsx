@@ -1,4 +1,4 @@
-import { Clock, Cpu, MemoryStick, Server, Tag } from "lucide-react";
+import { Clock, Cpu, MemoryStick, Server, Tag } from "@/design/icons";
 import { AppIcon, Badge, Card, ListGroup, ListRow } from "@/design";
 import { locale, t } from "@/i18n";
 import { formatBytes } from "@/lib/format";

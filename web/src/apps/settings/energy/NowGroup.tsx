@@ -1,4 +1,4 @@
-import { Zap } from "lucide-react";
+import { Zap } from "@/design/icons";
 import { useCallback } from "react";
 import { powerApi } from "@/api/power";
 import { AppIcon, Card } from "@/design";

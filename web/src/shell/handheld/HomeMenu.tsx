@@ -1,4 +1,4 @@
-import { Info, Link2, LogOut, Moon, Settings, Sun, SunMoon } from "lucide-react";
+import { Info, Link2, LogOut, Moon, Settings, Sun, SunMoon } from "@/design/icons";
 import { Menu, useAppearance } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Handheld.module.css";

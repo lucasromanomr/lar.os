@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/design/icons";
 import type { StoreCategoryDto } from "@/api/apps";
 import { AppIcon, SearchField, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";

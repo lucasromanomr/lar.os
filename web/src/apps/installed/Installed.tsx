@@ -1,4 +1,4 @@
-import { Boxes, ChevronLeft, CircleAlert, PanelLeft, Plus } from "lucide-react";
+import { Boxes, ChevronLeft, CircleAlert, PanelLeft, Plus } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi } from "@/api/appJobs";
 import { appsApi, type AppDto, type AppsOverviewDto } from "@/api/apps";

@@ -1,4 +1,4 @@
-import { HardDriveDownload, X } from "lucide-react";
+import { HardDriveDownload, X } from "@/design/icons";
 import type { ImportJob } from "@/api/imports";
 import { AppIcon, IconButton, ProgressBar } from "@/design";
 import { locale, t } from "@/i18n";

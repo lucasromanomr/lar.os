@@ -1,4 +1,4 @@
-import { History } from "lucide-react";
+import { History } from "@/design/icons";
 import { type FormEvent, useState } from "react";
 import type { SetTimeMachineRequest } from "@/api/generated/SetTimeMachineRequest";
 import type { TimeMachineDto } from "@/api/generated/TimeMachineDto";

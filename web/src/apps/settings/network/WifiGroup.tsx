@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, Wifi, WifiOff } from "lucide-react";
+import { Plus, RefreshCw, Wifi, WifiOff } from "@/design/icons";
 import type { NetworkStatusDto } from "@/api/generated/NetworkStatusDto";
 import type { WifiNetworkDto } from "@/api/generated/WifiNetworkDto";
 import { AppIcon, Button, ListGroup, ListRow, Spinner, Toggle } from "@/design";

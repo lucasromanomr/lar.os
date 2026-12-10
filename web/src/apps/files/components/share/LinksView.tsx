@@ -1,4 +1,4 @@
-import { Link2 } from "lucide-react";
+import { Link2 } from "@/design/icons";
 import { useState, type ReactNode } from "react";
 import { Button, EmptyState, ListGroup, Spinner } from "@/design";
 import { t } from "@/i18n";
