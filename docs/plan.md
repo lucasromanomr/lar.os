@@ -7,7 +7,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ a fazer
 ## Etapa 0: Fundação ✅
 Workspace em cinco crates, regra de dependência verificada, primeira fatia (`GET /api/v1/system/summary`), skills e plugins, créditos e ADRs.
 
-## Etapa 1: Base compartilhada 🔄
+## Etapa 1: Base compartilhada ✅
 Branch `chore/foundation`, feita em sequência porque todas as trilhas dependem dela.
 - `AGENTS.md` completo, `CLAUDE.md` importando-o, este plano, template de PR.
 - `DomainError` com as variantes gerais e o mapeamento HTTP com `code`.
@@ -17,7 +17,7 @@ Branch `chore/foundation`, feita em sequência porque todas as trilhas dependem 
 - Tipos TypeScript gerados pelo `ts-rs` em `web/src/api/generated/`.
 - `scripts/ci.sh` para validação local; GitHub Actions só manual.
 
-## Etapa 2: Núcleo ⏳
+## Etapa 2: Núcleo 🔄
 | Trilha | Branch | Entrega | Arquivos próprios |
 |---|---|---|---|
 | 2a Login | `feature/auth` | Primeiro acesso cria o administrador; login e logout com cookie de sessão; middleware que protege `/api/v1` (menos `/api/v1/auth/*`); limite de tentativas de login | módulos `auth`, migração `auth_*` |
@@ -26,7 +26,9 @@ Branch `chore/foundation`, feita em sequência porque todas as trilhas dependem 
 | 2d Terminal | `feature/terminal` | Shell num PTY por WebSocket, com redimensionar e encerrar | módulo `terminal` |
 | 2e Interface | `feature/web-shell` | `web/` com Vite + React: login, área de trabalho com janelas no desktop, tela inicial e janelas em tela cheia no iPhone/iPad, i18n pt-BR/en, janela de Monitor usando a API | pasta `web/` |
 
-A interface trabalha contra os contratos descritos em `docs/features/` de cada trilha; onde a API ainda não existe, usa dados de exemplo atrás do mesmo cliente.
+A interface trabalha contra os contratos descritos em `docs/features/` de cada trilha; onde a API ainda não existe, usa dados de exemplo atrás do mesmo cliente (`VITE_MOCK=1`).
+
+Depois da integração: **2f Interface de Arquivos e Terminal** (`feature/web-files-terminal`), ligando as janelas às APIs das trilhas 2c e 2d.
 
 ## Etapa 3: Apps ⏳
 - 3a Motor Docker (`bollard`): contêineres, iniciar/parar/reiniciar, logs, uso de CPU e memória.
