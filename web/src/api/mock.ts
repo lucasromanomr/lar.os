@@ -7,12 +7,13 @@ import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./cont
 import { mockLinks } from "./mockLinks";
 import { disksMock } from "./mocks/disks";
 import { powerMock } from "./mocks/power";
+import { remoteAccessMock } from "./mocks/remoteAccess";
 import { remoteMountsMock } from "./mocks/remoteMounts";
 import type { MockRoute } from "./mocks/respond";
 import { settingsMock } from "./mocks/settings";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [settingsMock, disksMock, remoteMountsMock, powerMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [settingsMock, disksMock, remoteMountsMock, powerMock, remoteAccessMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";

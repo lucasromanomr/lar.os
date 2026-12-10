@@ -64,7 +64,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
 | 5c Encrypted, scheduled backup with restore | Core | ⏳ |
 | 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | ⏳ |
-| 5e Screens for all of the above | Interface | ⏳ |
+| 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
 
 ## Stage 6: Parity with Home io 2.0 (local features) ⏳
 Items from the benchmark that Home io 2.0 already has and LarOS can do on its own.
