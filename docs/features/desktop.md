@@ -13,7 +13,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - **Icons**: app icons are squircles with a gradient per app (`AppIcon` tones); interface icons come from the icon catalog `@/design/icons` (Hugeicons free set), see `design-system.md`.
 
 ## Layout
-- No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
+- No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right (on the Dock's centre line, always shorter than the Dock, scaling with it under Density) opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
 - **Widgets** as separate blocks: storage, system, network and uptime. By default they form a column at the top right; each one can be dragged over the wallpaper and lands on an invisible grid, like table cells: one step is half a small widget plus half the gap (92 px), so small and wide widgets line up in rows and columns. A widget never lands on another; it takes the nearest free cell. Spots are saved on the server with the app icons (`/api/v1/desktop/layout`, ids `widget:*`), so every device shows the same arrangement. A saved spot that no longer fits a smaller screen is pulled back inside it. Widgets are always shown (they used to hide under 1180 × 640 px, which hid them on an 11" iPad in landscape); they sit under windows.
 - **Dragging icons and widgets**: while dragging, a faint outline shows the cell the item will land in (app icons use their own 96 × 104 px cells, widgets the widget grid). On release the item glides from where it was let go straight into that cell (`shell/desktop/settle.ts`); positions never animate on their own, so nothing flies back to the old cell first.
 - **Isolation.** Links, icons, widgets, the Dock and the clock each render inside their own error boundary: if one of them throws, only that part disappears (and logs to the console) instead of leaving a half-drawn desktop.
@@ -63,6 +63,10 @@ A column of link tiles under the server pill opens web pages in a new tab; see `
 
 ## Later
 A first-run wizard is planned in `docs/plan.md`.
+
+## Home screen pages (iPhone and iPad in portrait)
+
+The date and account menu stay on top and the Dock always stays at the bottom. Between them, the home screen is a grid sized to the screen (cells of at least 84 x 96 px, an even number of columns, at least 4, rows stretched to fill the height) split into pages that swipe sideways and snap, with page dots above the Dock (tap a dot to jump). The server card takes one full row, a small widget 2 x 2, a wide one the full row and 2 high, the player (while music plays) the full row and 2 high, apps and links one cell each. Items go in order to the first free spot, page by page, so icons fill space left beside or under widgets; a new page starts only when nothing fits (`shell/handheld/home/pages.ts`).
 
 ## Home screen editing (iPhone and iPad in portrait)
 

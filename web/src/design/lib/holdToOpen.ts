@@ -1,4 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { placeMenu, touchPlacement } from "./menuPlacement";
 
 /** How long a finger stays down before the context menu opens. */
 export const HOLD_MS = 500;
@@ -12,7 +13,8 @@ export const HOLD_SLOP = 10;
  * the element's pointerdown handler calls `preventDefault` (every draggable icon does) and is
  * cancelled by the smallest finger jitter. This runs in the capture phase, tolerates
  * {@link HOLD_SLOP} pixels and, when it fires:
- * - sends `contextmenu` at the press point, which opens the menu there;
+ * - sends `contextmenu`, with the place for the menu chosen by `touchPlacement` (above or below
+ *   what was pressed, out from under the finger), and a short buzz where the device has one;
  * - sends `pointercancel`, so a drag that started on the same press ends without moving;
  * - swallows the click that follows the lift, so the element does not also open.
  *
@@ -38,7 +40,12 @@ export function holdToOpen(event: ReactPointerEvent<HTMLElement>): void {
     stop();
     swallowNextClick();
     target.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId, pointerType: event.pointerType }));
-    target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));
+    const placement = touchPlacement(target.getBoundingClientRect(), clientX, clientY, { width: window.innerWidth, height: window.innerHeight });
+    const open = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: placement.x, clientY: placement.y });
+    placeMenu(open, placement);
+    // Android buzzes; iOS has no vibration API for pages.
+    navigator.vibrate?.(8);
+    target.dispatchEvent(open);
   };
 
   const timer = window.setTimeout(fire, HOLD_MS);

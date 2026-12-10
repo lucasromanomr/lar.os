@@ -8,7 +8,7 @@ export type FolderActionsProps = BackgroundHandlers & { folder: Folder; narrow: 
 
 /** Right side of the folder toolbar. Narrow windows fold everything but Upload into "more". */
 export function FolderActions({ folder, narrow, ...handlers }: FolderActionsProps) {
-  const upload = (
+  const upload = handlers.onUpload && (
     <IconButton label={t("files.upload")} variant="accent" onClick={handlers.onUpload}>
       <Upload aria-hidden="true" />
     </IconButton>
@@ -39,9 +39,11 @@ export function FolderActions({ folder, narrow, ...handlers }: FolderActionsProp
           <HardDriveDownload aria-hidden="true" />
         </IconButton>
       )}
-      <IconButton label={t("files.newFolder")} variant="ghost" onClick={handlers.onNewFolder}>
-        <FolderPlus aria-hidden="true" />
-      </IconButton>
+      {handlers.onNewFolder && (
+        <IconButton label={t("files.newFolder")} variant="ghost" onClick={handlers.onNewFolder}>
+          <FolderPlus aria-hidden="true" />
+        </IconButton>
+      )}
       {upload}
     </>
   );

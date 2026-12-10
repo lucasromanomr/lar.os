@@ -34,11 +34,12 @@
 }
 
 /* Items step aside smoothly while another one is held over them. */
-[data-sorting] > * {
+[data-sorting] > *,
+[data-sorting] [data-sort-group] {
   transition: translate var(--duration-base) var(--ease-spring);
 }
 
-[data-sorting] > .lifted {
+[data-sorting] .lifted {
   z-index: 2;
   transition: none;
   animation: none;

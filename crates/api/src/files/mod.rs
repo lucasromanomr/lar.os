@@ -13,6 +13,7 @@ mod list_trash;
 mod move_entry;
 mod rename;
 mod restore_from_trash;
+mod search;
 mod set_sidebar;
 mod thumbnail;
 mod trash;
@@ -24,7 +25,7 @@ use axum::routing::{delete, get, post};
 use lar_application::files::{
     CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
     GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
+    RestoreFromTrash, SearchFiles, SetSidebar, TrashEntry, UploadFile,
 };
 
 pub use compress::CompressRequest;
@@ -40,6 +41,7 @@ pub use list::ListingDto;
 pub use list_trash::TrashItemDto;
 pub use move_entry::MoveRequest;
 pub use rename::RenameRequest;
+pub use search::SearchResultDto;
 pub use set_sidebar::SetSidebarRequest;
 pub use trash::{TrashRequest, TrashedDto};
 
@@ -58,6 +60,7 @@ pub struct FilesState {
     pub extract: ExtractArchive,
     pub info: GetEntryInfo,
     pub identify: IdentifyFile,
+    pub search: SearchFiles,
     pub get_sidebar: GetSidebar,
     pub set_sidebar: SetSidebar,
     pub trash: TrashEntry,
@@ -82,6 +85,7 @@ pub fn routes(state: FilesState) -> Router {
         .route("/extract", post(extract::handle))
         .route("/info", get(info::handle))
         .route("/identify", get(identify::handle))
+        .route("/search", get(search::handle))
         .route("/sidebar", get(get_sidebar::handle).put(set_sidebar::handle))
         .route("/trash", post(trash::handle).get(list_trash::handle))
         .route("/trash/{id}/restore", post(restore_from_trash::handle))

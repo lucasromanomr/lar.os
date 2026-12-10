@@ -11,6 +11,7 @@ import { opensAsText } from "../lib/openWith";
 import type { EntryOps } from "./useEntryOps";
 import type { FileActions } from "./useFileActions";
 import type { HistoryNav } from "./useHistoryNav";
+import { recordOpened } from "./useRecents";
 import { refreshShared, shareMarkOf } from "./useShared";
 import { savePlaces, useSidebarPlaces } from "./useSidebarPlaces";
 
@@ -25,6 +26,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
   const places = useSidebarPlaces();
   const handlers: EntryHandlers = {
     onOpen: (entry) => {
+      recordOpened(entry);
       if (entry.kind === "dir") nav.go({ kind: "dir", path: entry.path });
       else if (isPreviewable(entry) || isVideo(entry)) setPreview(entry.path);
       else if (isAudio(entry)) playAudio(entry, entries.filter(isAudio));
