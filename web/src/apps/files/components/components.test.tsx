@@ -11,7 +11,7 @@ import { UploadRow } from "./UploadRow";
 
 const entry = (name: string, kind: FileEntry["kind"] = "file"): FileEntry => ({ name, path: `Docs/${name}`, kind, sizeBytes: 2048, modified: "2026-12-10T12:00:00Z" });
 const handlers: EntryHandlers = {
-  onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onDuplicate: vi.fn(),
+  onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onOpenWith: vi.fn(), onTags: vi.fn(), onDuplicate: vi.fn(),
   onCompress: vi.fn(), onExtract: vi.fn(), onCopy: vi.fn(), onCut: vi.fn(), onShareNetwork: vi.fn(),
   onAddToSidebar: vi.fn(), isPinned: (path) => path === "Docs/Pinned",
   stopNetworkFor: (path) => (path === "Docs/Shared" ? vi.fn() : undefined),
@@ -23,10 +23,10 @@ describe("entry menu", () => {
   it("offers single-item actions for one item", () => {
     const edit = ["Duplicate", "—", "Copy", "Cut"];
     expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual([
-      "Open", "Download", "Get Info", "Rename…", "—", edit[0], "Compress “a.txt”", ...edit.slice(1), "—", "Share Link…", "—", "Move to Trash",
+      "Open", "Open With…", "Download", "Get Info", "Rename…", "—", edit[0], "Compress “a.txt”", ...edit.slice(1), "—", "Share Link…", "—", "Tags…", "—", "Move to Trash",
     ]);
     expect(labels(entryItems(entry("Photos", "dir"), [], { ...handlers, onPasteInto: vi.fn() }))).toEqual([
-      "Open", "Get Info", "Rename…", "—", edit[0], "Compress “Photos”", ...edit.slice(1), "Paste into Folder", "—", "Share Link…", "Share on Network…", "Add to Sidebar", "—", "Move to Trash",
+      "Open", "Get Info", "Rename…", "—", edit[0], "Compress “Photos”", ...edit.slice(1), "Paste into Folder", "—", "Share Link…", "Share on Network…", "Add to Sidebar", "—", "Tags…", "—", "Move to Trash",
     ]);
     expect(labels(entryItems(entry("Pinned", "dir"), [], handlers))).not.toContain("Add to Sidebar");
     expect(labels(entryItems(entry("Shared", "dir"), [], handlers))).toContain("Stop Sharing on Network");
@@ -41,7 +41,7 @@ describe("entry menu", () => {
   it("acts on the whole selection when the item is part of it", () => {
     const selected = [entry("a.txt"), entry("b.txt")];
     const items = entryItems(selected[0]!, selected, handlers);
-    expect(labels(items)).toEqual(["Download", "—", "Duplicate", "Compress 2 Items", "—", "Copy", "Cut", "—", "Move to Trash"]);
+    expect(labels(items)).toEqual(["Download", "—", "Duplicate", "Compress 2 Items", "—", "Copy", "Cut", "—", "Tags…", "—", "Move to Trash"]);
     const trash = items.at(-1);
     if (trash && trash.kind !== "separator") trash.onSelect();
     expect(handlers.onTrash).toHaveBeenCalledWith(selected);
@@ -62,7 +62,7 @@ describe("FileList", () => {
 });
 
 describe("FolderBody", () => {
-  const folder = (listing: Folder["listing"]): Folder => ({ listing, entries: [], query: "" }) as unknown as Folder;
+  const folder = (listing: Folder["listing"]): Folder => ({ listing, entries: [], query: "", deep: { active: false } }) as unknown as Folder;
 
   it("offers to create a missing favourite folder", () => {
     const html = renderToStaticMarkup(<FolderBody folder={folder({ status: "error", code: "not_found", reload: vi.fn() })} tapOpens={false} handlers={handlers} onCreateMissing={vi.fn()} />);

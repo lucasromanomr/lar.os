@@ -33,7 +33,18 @@ The server runs as root, so a badly resolved path would be an open door to the w
 - Only regular files download: folders, pipes (FIFOs), sockets and devices answer `400`. The type is checked before the file is opened, because opening a pipe would wait for a writer forever.
 - The body never goes past the size announced in `Content-Length`, even if the file grows while it is sent (a log, for example).
 
-## Upload
+## Identify
+`GET /api/v1/files/identify?path=<file>` returns `{ kind, mime, extension }`, telling what a file holds by its content, not its name. The server reads at most the first 8 KB and matches known signatures; `kind` is one of `image`, `video`, `audio`, `archive`, `document`, `font`, `application`, `text` or `unknown`. PDF counts as `document`. Bytes without a signature are `text` (`text/plain`) when they are valid UTF-8 without control characters, otherwise `unknown` (`application/octet-stream`). Folders and the root answer `400`. The Files app uses it for the Open With sheet.
+
+## Search
+`GET /api/v1/files/search?path=<dir>&q=<text>[&kind=folder|image|video|audio|document|archive][&minBytes=N][&withinDays=N]` returns `{ entries, truncated }`: items below `dir` whose names contain `q` (2 to 200 characters; case and Latin accents ignored). The walk is breadth first, sorted by name within each folder, never follows links and skips names starting with `.`. Kinds other than `folder` are told by extension; `minBytes` keeps only files. It stops at 500 results, 300,000 items visited or 8 seconds, with `truncated: true`. There is no index: each search walks the disk.
+
+## Tags
+Items carry colour tags: `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `gray`. They are stored on the item itself as the extended attribute `user.lar.tags` (comma-separated names), so they follow renames and moves inside the same disk and need no database. Copies across disks and file systems without user xattrs (some FAT/exFAT and network mounts) lose them; setting tags there answers `409` with code `tags_unsupported`.
+- `GET /api/v1/files/tags?path=<dir>` returns `{ items: [{ name, tags }] }` for the tagged children of `dir`; untagged items are left out. Unknown names on disk are ignored.
+- `PUT /api/v1/files/tags` with `{ path, tags }` replaces the item's tags (an empty list removes the attribute); `204`. The root cannot be tagged; unknown colours answer `400`.
+- `GET /api/v1/files/tagged?path=<dir>&color=<c>` returns `{ entries, truncated }` like search: every item below `dir` with that colour, walked with the same limits.
+
 `POST /api/v1/files/upload?dir=<folder>&name=<name>[&overwrite=1]`, with the raw file as the body:
 - The body is written gradually to a hidden temporary file in the same folder and only renamed to the final name at the end. The final name never points to a half-written file (only the hidden temporary `.lar-upload-*` shows up while the upload runs); if the connection drops, the temporary file is deleted.
 - If the name already exists and there is no `overwrite=1`, it answers `409 conflict` before reading the body. A folder is never overwritten.

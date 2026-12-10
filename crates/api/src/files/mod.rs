@@ -5,14 +5,19 @@ mod delete_from_trash;
 pub(crate) mod download;
 mod entry;
 mod extract;
+mod folder_tags;
 mod get_sidebar;
+mod identify;
 mod info;
 mod list;
 mod list_trash;
 mod move_entry;
 mod rename;
 mod restore_from_trash;
+mod search;
 mod set_sidebar;
+mod set_tags;
+mod tagged;
 mod thumbnail;
 mod trash;
 mod upload;
@@ -21,9 +26,9 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
 use lar_application::files::{
-    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
-    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
-    TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, FindTagged,
+    GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListFolderTags, ListTrash,
+    MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags, TrashEntry, UploadFile,
 };
 
 pub use compress::CompressRequest;
@@ -32,13 +37,17 @@ pub use create_dir::CreateDirRequest;
 pub(crate) use entry::rfc3339;
 pub use entry::{EntryDto, EntryKindDto};
 pub use extract::ExtractRequest;
+pub use folder_tags::{FolderTagsDto, TaggedItemDto};
 pub use get_sidebar::SidebarDto;
+pub use identify::FileIdentityDto;
 pub use info::EntryInfoDto;
 pub use list::ListingDto;
 pub use list_trash::TrashItemDto;
 pub use move_entry::MoveRequest;
 pub use rename::RenameRequest;
+pub use search::SearchResultDto;
 pub use set_sidebar::SetSidebarRequest;
+pub use set_tags::SetTagsRequest;
 pub use trash::{TrashRequest, TrashedDto};
 
 /// Use cases of the files feature.
@@ -55,6 +64,11 @@ pub struct FilesState {
     pub compress: CompressEntries,
     pub extract: ExtractArchive,
     pub info: GetEntryInfo,
+    pub identify: IdentifyFile,
+    pub search: SearchFiles,
+    pub folder_tags: ListFolderTags,
+    pub set_tags: SetTags,
+    pub find_tagged: FindTagged,
     pub get_sidebar: GetSidebar,
     pub set_sidebar: SetSidebar,
     pub trash: TrashEntry,
@@ -78,6 +92,10 @@ pub fn routes(state: FilesState) -> Router {
         .route("/compress", post(compress::handle))
         .route("/extract", post(extract::handle))
         .route("/info", get(info::handle))
+        .route("/identify", get(identify::handle))
+        .route("/search", get(search::handle))
+        .route("/tags", get(folder_tags::handle).put(set_tags::handle))
+        .route("/tagged", get(tagged::handle))
         .route("/sidebar", get(get_sidebar::handle).put(set_sidebar::handle))
         .route("/trash", post(trash::handle).get(list_trash::handle))
         .route("/trash/{id}/restore", post(restore_from_trash::handle))

@@ -11,15 +11,16 @@ use futures_util::{StreamExt, stream};
 use http_body_util::BodyExt;
 use lar_api::files::{self, FilesState};
 use lar_application::files::{
-    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
-    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
-    TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, FindTagged,
+    GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListFolderTags, ListTrash,
+    MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags, TrashEntry, UploadFile,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
-    ArchiveKind, Archiver, ByteRange, ByteStream, Download, Entry, EntryKind, FileCopier, FileName,
-    FileStore, MediaThumbnailer, RelativePath, SidebarPlaces, SidebarStore, ThumbnailSource, Thumbnailer,
-    Trash, TrashItem, TreeInfo, TreeMeasurer,
+    ArchiveKind, Archiver, ByteRange, ByteStream, ContentKind, Download, Entry, EntryKind, FileCopier,
+    FileIdentifier, FileIdentity, FileName, FileSearcher, FileStore, MediaThumbnailer, RelativePath,
+    SearchQuery, SearchResult, SidebarPlaces, SidebarStore, TagColor, TagStore, Tags, ThumbnailSource,
+    Thumbnailer, Trash, TrashItem, TreeInfo, TreeMeasurer,
 };
 use tower::ServiceExt;
 
@@ -227,6 +228,60 @@ impl Archiver for Fake {
     }
 }
 
+#[async_trait]
+impl FileIdentifier for Fake {
+    async fn identify(&self, path: &RelativePath) -> Result<FileIdentity, DomainError> {
+        check(path)?;
+        Ok(FileIdentity {
+            kind: ContentKind::Image,
+            mime: "image/png".into(),
+            extension: Some("png".into()),
+        })
+    }
+}
+
+#[async_trait]
+impl FileSearcher for Fake {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResult, DomainError> {
+        check(&query.dir)?;
+        let found = entry(
+            RelativePath::parse("docs/Relatorio.pdf").unwrap(),
+            EntryKind::File,
+            3,
+        );
+        Ok(SearchResult {
+            entries: if query.matches_name(&found.name) {
+                vec![found]
+            } else {
+                vec![]
+            },
+            truncated: false,
+        })
+    }
+}
+
+#[async_trait]
+impl TagStore for Fake {
+    async fn tags_in(&self, dir: &RelativePath) -> Result<Vec<(String, Tags)>, DomainError> {
+        check(dir)?;
+        Ok(vec![("a.txt".into(), Tags::new([TagColor::Red]))])
+    }
+    async fn set(&self, path: &RelativePath, _: &Tags) -> Result<(), DomainError> {
+        check(path)
+    }
+    async fn tagged(&self, dir: &RelativePath, _: TagColor) -> Result<SearchResult, DomainError> {
+        check(dir)?;
+        Ok(SearchResult {
+            entries: vec![entry(
+                RelativePath::parse("docs/a.txt").unwrap(),
+                EntryKind::File,
+                1,
+            )],
+            truncated: false,
+        })
+    }
+}
+
 /// Never saved: every request builds a new app, so `GET` always sees the defaults.
 #[async_trait]
 impl SidebarStore for Fake {
@@ -252,6 +307,11 @@ fn app() -> axum::Router {
         compress: CompressEntries::new(store.clone(), store.clone()),
         extract: ExtractArchive::new(store.clone(), store.clone()),
         info: GetEntryInfo::new(store.clone()),
+        identify: IdentifyFile::new(store.clone()),
+        search: SearchFiles::new(store.clone()),
+        folder_tags: ListFolderTags::new(store.clone()),
+        set_tags: SetTags::new(store.clone()),
+        find_tagged: FindTagged::new(store.clone()),
         get_sidebar: GetSidebar::new(store.clone()),
         set_sidebar: SetSidebar::new(store.clone()),
         trash: TrashEntry::new(store.clone()),
@@ -745,4 +805,82 @@ async fn thumbnails_are_png_for_pdfs_and_jpeg_for_media() {
     assert_eq!(r.status, StatusCode::NOT_FOUND);
     let r = get("/api/v1/files/thumbnail?path=../etc/x.pdf").await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn identify_tells_the_content_type() {
+    let r = get("/api/v1/files/identify?path=docs/scan").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["kind"], "image");
+    assert_eq!(r.json()["extension"], "png");
+    assert_eq!(
+        get("/api/v1/files/identify?path=").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        get("/api/v1/files/identify?path=../x").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        get("/api/v1/files/identify?path=missing").await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn search_finds_by_name_and_checks_the_filters() {
+    let r = get("/api/v1/files/search?path=docs&q=relat%C3%B3rio").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["entries"][0]["path"], "docs/Relatorio.pdf");
+    assert_eq!(r.json()["truncated"], false);
+    for bad in ["q=a", "q=ab&kind=planet", "q=ab&path=../x", "q=ab&minBytes=-1"] {
+        assert_eq!(
+            get(&format!("/api/v1/files/search?{bad}")).await.status,
+            StatusCode::BAD_REQUEST,
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        get("/api/v1/files/search?path=missing&q=ab").await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+async fn put_json(uri: &str, json: serde_json::Value) -> Reply {
+    let req = Request::put(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(json.to_string()))
+        .unwrap();
+    send(req).await
+}
+
+#[tokio::test]
+async fn tags_are_read_set_and_found() {
+    let r = get("/api/v1/files/tags?path=docs").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["items"][0]["tags"][0], "red");
+    let ok = put_json(
+        "/api/v1/files/tags",
+        serde_json::json!({ "path": "docs/a.txt", "tags": ["blue", "red"] }),
+    )
+    .await;
+    assert_eq!(ok.status, StatusCode::NO_CONTENT);
+    let bad = put_json(
+        "/api/v1/files/tags",
+        serde_json::json!({ "path": "docs/a.txt", "tags": ["pink"] }),
+    )
+    .await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    let root = put_json(
+        "/api/v1/files/tags",
+        serde_json::json!({ "path": "", "tags": [] }),
+    )
+    .await;
+    assert_eq!(root.status, StatusCode::BAD_REQUEST);
+    let found = get("/api/v1/files/tagged?path=&color=red").await;
+    assert_eq!(found.json()["entries"][0]["path"], "docs/a.txt");
+    assert_eq!(
+        get("/api/v1/files/tagged?color=pink").await.status,
+        StatusCode::BAD_REQUEST
+    );
 }

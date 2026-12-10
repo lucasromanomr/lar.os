@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import pageStyles from "../Settings.module.css";
 import { ChangeBanner } from "./ChangeBanner";
 import { ConnectionsGroup } from "./ConnectionsGroup";
+import { ForgetDialog } from "./ForgetDialog";
 import { JoinDialog, type JoinRequest } from "./JoinDialog";
 import styles from "./Network.module.css";
 import { PrimaryGroup } from "./PrimaryGroup";
@@ -26,6 +27,7 @@ export function NetworkPage() {
   const onSettled = useCallback(() => void refresh(), [refresh]);
   const change = useNetworkChange(onSettled);
   const [joining, setJoining] = useState<Joining>(undefined);
+  const [forgetting, setForgetting] = useState<WifiNetworkDto | null>(null);
 
   if (data.kind === "loading") return <Spinner label={t("common.loading")} />;
   if (data.kind === "unavailable") {
@@ -42,6 +44,10 @@ export function NetworkPage() {
   const join = ({ ssid, password, hidden }: JoinRequest) => {
     setJoining(undefined);
     void change.run(() => networkApi.connect(ssid, password, hidden || undefined));
+  };
+  const forget = (network: WifiNetworkDto) => {
+    setForgetting(null);
+    void change.run(async () => (await networkApi.forget(network.ssid)).pending);
   };
   const foreignPending = status.pending && change.state.phase === "idle";
 
@@ -64,8 +70,9 @@ export function NetworkPage() {
         onToggle={(enabled) => void change.run(() => networkApi.setWifiEnabled(enabled))}
         onJoin={setJoining}
         onDisconnect={() => void change.run(networkApi.disconnect)}
-        onForget={(ssid) => void change.run(() => networkApi.forget(ssid))}
+        onForget={setForgetting}
       />
+      {forgetting && <ForgetDialog network={forgetting} onCancel={() => setForgetting(null)} onForget={forget} />}
       {joining !== undefined && <JoinDialog network={joining} onCancel={() => setJoining(undefined)} onJoin={join} />}
     </div>
   );

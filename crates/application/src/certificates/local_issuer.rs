@@ -78,6 +78,7 @@ impl LocalIssuer {
             not_after,
             status: CertificateStatus::Active,
             last_error: None,
+            acme_environment: None,
         };
         self.store.save(&cert, &material).await?;
         self.serving.install(&cert, &material)?;

@@ -2,7 +2,10 @@
 import { ApiError, notifyUnauthorized, request } from "./client";
 import type { EntryDto } from "./generated/EntryDto";
 import type { EntryInfoDto } from "./generated/EntryInfoDto";
+import type { FileIdentityDto } from "./generated/FileIdentityDto";
+import type { FolderTagsDto } from "./generated/FolderTagsDto";
 import type { ListingDto } from "./generated/ListingDto";
+import type { SearchResultDto } from "./generated/SearchResultDto";
 import type { SidebarDto } from "./generated/SidebarDto";
 import type { TrashedDto } from "./generated/TrashedDto";
 import type { TrashItemDto } from "./generated/TrashItemDto";
@@ -11,6 +14,7 @@ export type { EntryDto as FileEntry } from "./generated/EntryDto";
 export type { EntryKindDto as FileKind } from "./generated/EntryKindDto";
 export type { TrashItemDto as TrashItem } from "./generated/TrashItemDto";
 export type { EntryInfoDto as EntryInfo } from "./generated/EntryInfoDto";
+export type { FileIdentityDto as FileIdentity } from "./generated/FileIdentityDto";
 
 const q = encodeURIComponent;
 
@@ -29,6 +33,16 @@ export const filesApi = {
   sidebar: () => request<SidebarDto>("GET", "/v1/files/sidebar"),
   setSidebar: (places: string[]) => request<SidebarDto>("PUT", "/v1/files/sidebar", { places }),
   info: (path: string) => request<EntryInfoDto>("GET", `/v1/files/info?path=${q(path)}`),
+  /** What a file holds by its first bytes, for "Open With". */
+  identify: (path: string) => request<FileIdentityDto>("GET", `/v1/files/identify?path=${q(path)}`),
+  /** Items below a folder whose names match; `params` from `searchParams` in the Files app. */
+  search: (params: string) => request<SearchResultDto>("GET", `/v1/files/search?${params}`),
+  /** The tagged items directly inside `dir`. */
+  folderTags: (dir: string) => request<FolderTagsDto>("GET", `/v1/files/tags?path=${q(dir)}`),
+  /** Replaces an item's tags; `[]` removes them. */
+  setTags: (path: string, tags: readonly string[]) => request<void>("PUT", "/v1/files/tags", { path, tags }),
+  /** Every item of one colour below `dir`. */
+  tagged: (dir: string, color: string) => request<SearchResultDto>("GET", `/v1/files/tagged?path=${q(dir)}&color=${q(color)}`),
   trash: (path: string) => request<TrashedDto>("POST", "/v1/files/trash", { path }),
   trashList: () => request<TrashItemDto[]>("GET", "/v1/files/trash"),
   restore: (id: number) => request<EntryDto>("POST", `/v1/files/trash/${id}/restore`),

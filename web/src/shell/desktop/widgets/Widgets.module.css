@@ -1,7 +1,7 @@
 /* Same box as the workspace (Desktop.module.css): inside the safe area and above the Dock. */
 .layer {
   position: absolute;
-  inset: var(--safe-top) var(--safe-right) calc(84px + var(--safe-bottom)) var(--safe-left);
+  inset: var(--safe-top) var(--safe-right) calc(84px * var(--density) + var(--safe-bottom)) var(--safe-left);
   z-index: 4;
   pointer-events: none;
 }
@@ -12,9 +12,19 @@
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
-  transition: left var(--duration-base) var(--ease-spring), top var(--duration-base) var(--ease-spring),
-    scale var(--duration-fast) var(--ease-spring), opacity var(--duration-fast);
+  /* No transition on left/top: a drop settles by itself (settle.ts) along the shortest path. */
+  transition: scale var(--duration-fast) var(--ease-spring), opacity var(--duration-fast);
   animation: appear var(--duration-base) var(--ease-spring) both;
+}
+
+/* The cell a dragged widget will land in, shown only while dragging. */
+.target {
+  --sq-r: var(--radius-xl);
+  position: absolute;
+  background: color-mix(in srgb, var(--on-wallpaper) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-wallpaper) 45%, transparent);
+  pointer-events: none;
+  transition: left var(--duration-fast) var(--ease-out), top var(--duration-fast) var(--ease-out);
 }
 
 .slot:active {
@@ -144,8 +154,11 @@
 
 .gauges {
   display: flex;
-  justify-content: space-between;
-  margin-top: auto;
+  /* In a wide widget (or with fewer rings) they stay grouped in the middle, not at the edges. */
+  justify-content: space-evenly;
+  width: 100%;
+  max-width: 240px;
+  margin: auto auto 0;
 }
 
 .gauge {

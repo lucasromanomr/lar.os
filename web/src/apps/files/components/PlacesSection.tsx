@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, Download, FileText, Film, Folder, House, RotateCcw, Trash2, type IconComponent } from "@/design/icons";
+import { ArrowDown, ArrowUp, Clock, Download, FileText, Film, Folder, House, RotateCcw, Trash2, type IconComponent } from "@/design/icons";
 import { AppIcon, SidebarItem, SidebarSection, type MenuItem, type Tone } from "@/design";
 import { t } from "@/i18n";
+import type { DropInto } from "../hooks/useDropInto";
 import { savePlaces, useSidebarPlaces } from "../hooks/useSidebarPlaces";
 import { sameLocation, type Location } from "../lib/history";
 import { FAVORITES, locationTitle } from "../lib/places";
@@ -20,10 +21,11 @@ export type PlacesSectionProps = {
   onSelect: (location: Location) => void;
   iconSize: number;
   onError: (text: string) => void;
+  drop?: DropInto;
 };
 
 /** "Favorites": the pinned folders, each with a menu to reorder or remove it. */
-export function PlacesSection({ location, onSelect, iconSize, onError }: PlacesSectionProps) {
+export function PlacesSection({ location, onSelect, iconSize, onError, drop }: PlacesSectionProps) {
   const places = useSidebarPlaces();
   const save = (next: readonly string[]) => savePlaces(next, () => onError(t("files.sidebar.saveFailed")));
   const menu = (path: string, index: number): MenuItem[] => [
@@ -35,6 +37,12 @@ export function PlacesSection({ location, onSelect, iconSize, onError }: PlacesS
   ];
   return (
     <SidebarSection title={t("files.favorites")}>
+      <SidebarItem
+        label={t("files.recents.title")}
+        icon={<AppIcon icon={Clock} tone="red" size={iconSize} />}
+        selected={location.kind === "recents"}
+        onSelect={() => onSelect({ kind: "recents" })}
+      />
       {places.map((path, index) => {
         const look = LOOKS[path] ?? FALLBACK;
         const target: Location = { kind: "dir", path };
@@ -46,6 +54,7 @@ export function PlacesSection({ location, onSelect, iconSize, onError }: PlacesS
             selected={sameLocation(location, target)}
             onSelect={() => onSelect(target)}
             menu={menu(path, index)}
+            dropTarget={drop?.folder(path)}
           />
         );
       })}

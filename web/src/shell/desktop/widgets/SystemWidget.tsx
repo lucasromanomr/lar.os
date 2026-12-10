@@ -20,8 +20,14 @@ function Gauge({ label, value, percent, color }: { label: string; value: string;
   );
 }
 
-/** CPU, memory and temperature as three small rings. */
-export function SystemWidget({ metrics }: { metrics: SystemMetrics | null }) {
+type Props = {
+  metrics: SystemMetrics | null;
+  /** Rings to draw, in this order; all three by default (the home screen lets people pick). */
+  show?: ReadonlyArray<"cpu" | "memory" | "temperature">;
+};
+
+/** CPU, memory and temperature as small rings. */
+export function SystemWidget({ metrics, show = ["cpu", "memory", "temperature"] }: Props) {
   const cpu = metrics?.cpu.totalPercent ?? null;
   const memory = metrics ? usagePercent(metrics.memory.usedBytes, metrics.memory.totalBytes) : null;
   const temp = metrics?.temperatureCelsius ?? null;
@@ -29,9 +35,11 @@ export function SystemWidget({ metrics }: { metrics: SystemMetrics | null }) {
   return (
     <Widget icon={Cpu} tone="indigo" title={t("widgets.system")}>
       <div className={styles.gauges}>
-        <Gauge label={t("monitor.cpu")} value={pct(cpu)} percent={cpu} color="var(--accent)" />
-        <Gauge label={t("shell.mem")} value={pct(memory)} percent={memory} color="var(--swatch-purple)" />
-        <Gauge label={t("widgets.temp")} value={temp === null ? "—" : formatCelsius(temp, locale).replace(/\s?°C$/, "°")} percent={temp === null ? null : (temp / HOT) * 100} color="var(--swatch-orange)" />
+        {show.includes("cpu") && <Gauge label={t("monitor.cpu")} value={pct(cpu)} percent={cpu} color="var(--accent)" />}
+        {show.includes("memory") && <Gauge label={t("shell.mem")} value={pct(memory)} percent={memory} color="var(--swatch-purple)" />}
+        {show.includes("temperature") && (
+          <Gauge label={t("widgets.temp")} value={temp === null ? "—" : formatCelsius(temp, locale).replace(/\s?°C$/, "°")} percent={temp === null ? null : (temp / HOT) * 100} color="var(--swatch-orange)" />
+        )}
       </div>
     </Widget>
   );

@@ -1,40 +1,73 @@
-// Built-in wallpapers. "default" is LarOS's own pair (day and night follow the theme); the
-// photos are public-domain Earth pictures taken from the International Space Station (NASA),
-// credited in CREDITS.md. Files live in web/public/wallpapers: `<id>.webp` (2560 px wide) and
-// `<id>-thumb.webp` (480 px) for the picker.
+// Built-in wallpapers, in four categories:
+// - LarOS: the default dunes (CSS paints the day or night version with the theme).
+// - Abstract: LarOS's own art (scripts/wallpapers/generate.py), each a light and a dark SVG
+//   that follow the theme.
+// - Earth and Space: public-domain NASA photos (ISS crew Earth observations, Hubble, Webb,
+//   Cassini), credited in CREDITS.md, as `<id>.webp` (2560 px) and `<id>-thumb.webp` (480 px).
 import type { WallpaperDto } from "@/api/generated/WallpaperDto";
 import type { MessageKey } from "@/i18n";
 
+export type WallpaperCategory = "laros" | "abstract" | "earth" | "space";
+/** `auto` has a light and a dark version and follows the theme. */
 export type WallpaperTone = "auto" | "light" | "dark";
-export type BuiltinWallpaper = { id: string; tone: WallpaperTone; name: MessageKey };
+export type BuiltinWallpaper = { id: string; category: WallpaperCategory; tone: WallpaperTone; name: MessageKey };
+
+const art = (id: string, name: MessageKey): BuiltinWallpaper => ({ id, category: "abstract", tone: "auto", name });
+const earth = (id: string, tone: WallpaperTone, name: MessageKey): BuiltinWallpaper => ({ id, category: "earth", tone, name });
+const space = (id: string, name: MessageKey): BuiltinWallpaper => ({ id, category: "space", tone: "dark", name });
 
 export const WALLPAPERS: readonly BuiltinWallpaper[] = [
-  { id: "default", tone: "auto", name: "wallpaper.default" },
-  { id: "bahamas-shallows", tone: "light", name: "wallpaper.bahamasShallows" },
-  { id: "bahamas-blue", tone: "light", name: "wallpaper.bahamasBlue" },
-  { id: "patagonia-ice", tone: "light", name: "wallpaper.patagoniaIce" },
-  { id: "andes-snow", tone: "light", name: "wallpaper.andesSnow" },
-  { id: "aurora-green", tone: "dark", name: "wallpaper.auroraGreen" },
-  { id: "aurora-limb", tone: "dark", name: "wallpaper.auroraLimb" },
-  { id: "orbit-sunset", tone: "dark", name: "wallpaper.orbitSunset" },
-  { id: "twilight-limb", tone: "dark", name: "wallpaper.twilightLimb" },
+  { id: "default", category: "laros", tone: "auto", name: "wallpaper.default" },
+  art("mesh-aurora", "wallpaper.meshAurora"),
+  art("mesh-lagoon", "wallpaper.meshLagoon"),
+  art("mesh-peach", "wallpaper.meshPeach"),
+  art("mesh-violet", "wallpaper.meshViolet"),
+  art("waves-sunrise", "wallpaper.wavesSunrise"),
+  art("waves-ocean", "wallpaper.wavesOcean"),
+  art("waves-hills", "wallpaper.wavesHills"),
+  art("prism", "wallpaper.prism"),
+  earth("bahamas-shallows", "light", "wallpaper.bahamasShallows"),
+  earth("bahamas-blue", "light", "wallpaper.bahamasBlue"),
+  earth("andros-reefs", "light", "wallpaper.androsReefs"),
+  earth("patagonia-ice", "light", "wallpaper.patagoniaIce"),
+  earth("andes-snow", "light", "wallpaper.andesSnow"),
+  earth("cloud-sea", "light", "wallpaper.cloudSea"),
+  earth("sahara-dunes", "light", "wallpaper.saharaDunes"),
+  earth("aurora-green", "dark", "wallpaper.auroraGreen"),
+  earth("aurora-limb", "dark", "wallpaper.auroraLimb"),
+  earth("city-lights", "dark", "wallpaper.cityLights"),
+  earth("orbit-sunset", "dark", "wallpaper.orbitSunset"),
+  earth("twilight-limb", "dark", "wallpaper.twilightLimb"),
+  earth("blue-limb", "dark", "wallpaper.blueLimb"),
+  space("cosmic-cliffs", "wallpaper.cosmicCliffs"),
+  space("pillars", "wallpaper.pillars"),
+  space("deep-field", "wallpaper.deepField"),
+  space("saturn-shadow", "wallpaper.saturnShadow"),
 ];
+
+export const CATEGORIES: readonly WallpaperCategory[] = ["laros", "abstract", "earth", "space"];
 
 export const DEFAULT_WALLPAPER: WallpaperDto = { kind: "builtin", id: "default" };
 
-/** Picker image of a built-in wallpaper. */
+const find = (id: string) => WALLPAPERS.find((w) => w.id === id);
+
+/** Picker image of a built-in wallpaper (the light version of a theme pair). */
 export function thumbUrl(id: string): string {
-  return id === "default" ? "/wallpapers/lar-day.svg" : `/wallpapers/${id}-thumb.webp`;
+  if (id === "default") return "/wallpapers/lar-day.svg";
+  return find(id)?.category === "abstract" ? `/wallpapers/${id}-light.svg` : `/wallpapers/${id}-thumb.webp`;
 }
 
 /**
- * The image to paint, or null for LarOS's own day/night pair (drawn by CSS). An unknown id (a
- * wallpaper removed in a later version) also falls back to the default.
+ * The image to paint, or null for LarOS's own day/night pair (drawn by CSS). `dark` picks the
+ * version of a theme pair. An unknown id (a wallpaper removed in a later version) also falls
+ * back to the default.
  */
-export function wallpaperImage(wallpaper: WallpaperDto, customUrl: string | null): string | null {
+export function wallpaperImage(wallpaper: WallpaperDto, customUrl: string | null, dark = false): string | null {
   if (wallpaper.kind === "custom") return customUrl;
-  const known = WALLPAPERS.some((w) => w.id === wallpaper.id && w.id !== "default");
-  return known ? `/wallpapers/${wallpaper.id}.webp` : null;
+  const known = find(wallpaper.id);
+  if (!known || known.id === "default") return null;
+  if (known.category === "abstract") return `/wallpapers/${known.id}-${dark ? "dark" : "light"}.svg`;
+  return `/wallpapers/${known.id}.webp`;
 }
 
 export function sameWallpaper(a: WallpaperDto, b: WallpaperDto): boolean {

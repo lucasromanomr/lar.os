@@ -2,9 +2,11 @@ import { Cloud, Trash2 } from "@/design/icons";
 import { AppIcon, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
 import type { Location } from "../lib/history";
+import type { DropInto } from "../hooks/useDropInto";
 import { DiskUsage } from "./DiskUsage";
 import { PlacesSection } from "./PlacesSection";
 import { SharedSection } from "./SharedSection";
+import { TagsSection } from "./TagsSection";
 import { VolumeItems } from "./VolumeItems";
 
 export type FilesSidebarProps = {
@@ -14,16 +16,19 @@ export type FilesSidebarProps = {
   iconSize: number;
   /** Shows why a sidebar change was not saved. */
   onError: (text: string) => void;
+  /** Where dragged items can land: the places and the Trash. */
+  drop: DropInto;
 };
 
-/** Pinned folders, shared folders and links, volumes and network servers, the Trash and the disk usage card. */
-export function FilesSidebar({ location, onSelect, iconSize, onError }: FilesSidebarProps) {
+/** Pinned folders, shared folders and links, volumes and network servers, tag colours, the Trash and the disk usage card. */
+export function FilesSidebar({ location, onSelect, iconSize, onError, drop }: FilesSidebarProps) {
   const trash: Location = { kind: "trash" };
   return (
     <Sidebar label={t("files.sidebar.label")} footer={<DiskUsage />}>
-      <PlacesSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} />
-      <SharedSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} />
+      <PlacesSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} drop={drop} />
+      <SharedSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} drop={drop} />
       <VolumeItems location={location} onSelect={onSelect} iconSize={iconSize} />
+      <TagsSection location={location} onSelect={onSelect} />
       <SidebarSection>
         <SidebarItem
           label={t("files.cloud.title")}
@@ -36,6 +41,7 @@ export function FilesSidebar({ location, onSelect, iconSize, onError }: FilesSid
           icon={<AppIcon icon={Trash2} tone="graphite" size={iconSize} />}
           selected={location.kind === "trash"}
           onSelect={() => onSelect(trash)}
+          dropTarget={drop.trash}
         />
       </SidebarSection>
     </Sidebar>

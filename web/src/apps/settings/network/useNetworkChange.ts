@@ -15,8 +15,9 @@ export type ChangeState =
 
 /**
  * Runs one network change and keeps it alive: applies it, then confirms its token in the
- * background until the server answers. `onSettled` (a status refresh) runs once the change is
- * applied or refused, and again when it is kept or undone.
+ * background until the server answers. An action that answers `null` was final already (a
+ * network forgotten while not in use): nothing to confirm. `onSettled` (a status refresh) runs
+ * once the change is applied or refused, and again when it is kept or undone.
  */
 export function useNetworkChange(onSettled: () => void) {
   const [state, setState] = useState<ChangeState>({ phase: "idle" });
@@ -30,11 +31,11 @@ export function useNetworkChange(onSettled: () => void) {
     loop.current?.cancel();
   }, []);
 
-  const run = useCallback(async (action: () => Promise<ChangeDto>) => {
+  const run = useCallback(async (action: () => Promise<ChangeDto | null>) => {
     loop.current?.cancel();
     const mine = ++generation.current;
     setState({ phase: "applying" });
-    let change: ChangeDto;
+    let change: ChangeDto | null;
     try {
       change = await action();
     } catch (error) {
@@ -47,6 +48,10 @@ export function useNetworkChange(onSettled: () => void) {
     if (mine !== generation.current) return;
     // Show the new state during the countdown; a failed read keeps the old one on screen.
     onSettled();
+    if (change === null) {
+      setState({ phase: "idle" });
+      return;
+    }
     const total = change.expiresInSeconds;
     loop.current = startConfirmLoop({
       token: change.token,

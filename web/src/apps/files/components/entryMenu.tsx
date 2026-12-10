@@ -1,5 +1,5 @@
 import {
-  ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, Info, Link2, Link2Off, Pencil, Scissors, Trash2,
+  AppWindow, ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, Info, Link2, Link2Off, Pencil, Scissors, Tag, Trash2,
 } from "@/design/icons";
 import type { MenuItem } from "@/design";
 import type { FileEntry } from "@/api/files";
@@ -13,6 +13,8 @@ export type EntryHandlers = {
   onTrash: (entries: FileEntry[]) => void;
   onShare: (entry: FileEntry) => void;
   onInfo: (entry: FileEntry) => void;
+  onOpenWith: (entry: FileEntry) => void;
+  onTags: (entries: FileEntry[]) => void;
   onDuplicate: (entries: FileEntry[]) => void;
   onCompress: (entries: FileEntry[]) => void;
   onExtract: (entry: FileEntry) => void;
@@ -39,6 +41,7 @@ export function canExtract(entry: FileEntry): boolean {
 function openItems(entry: FileEntry, single: boolean, files: FileEntry[], h: EntryHandlers): MenuItem[] {
   const items: MenuItem[] = [];
   if (single) items.push({ label: t("files.open"), icon: icon(FolderOpen), onSelect: () => h.onOpen(entry) });
+  if (single && entry.kind !== "dir") items.push({ label: t("files.openWith.menu"), icon: icon(AppWindow), onSelect: () => h.onOpenWith(entry) });
   if (files.length > 0) items.push({ label: t("files.download"), icon: icon(Download), onSelect: () => h.onDownload(files) });
   if (single) {
     items.push({ label: t("files.info.menu"), icon: icon(Info), shortcut: modKey("I"), onSelect: () => h.onInfo(entry) });
@@ -90,6 +93,8 @@ export function entryItems(entry: FileEntry, selected: FileEntry[], handlers: En
     { kind: "separator" },
     ...editItems(entry, group, handlers),
     ...shareItems(entry, single, handlers),
+    { kind: "separator" },
+    { label: t("files.tags.menu"), icon: icon(Tag), onSelect: () => handlers.onTags(group) },
     { kind: "separator" },
     { label: t("files.moveToTrash"), icon: icon(Trash2), danger: true, onSelect: () => handlers.onTrash(group) },
   ];

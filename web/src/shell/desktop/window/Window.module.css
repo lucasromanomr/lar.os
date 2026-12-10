@@ -12,6 +12,12 @@
   transition: box-shadow var(--duration-base);
 }
 
+/* A maximized or snapped window reaches the screen's corners: on phones and tablets its corners
+   run parallel to the screen's own rounded corners (lib/displayCorners.ts). */
+.window[data-zone] {
+  --sq-r: var(--window-edge-radius, var(--radius-2xl));
+}
+
 /* The window frame takes focus programmatically when it comes forward; no ring for that. */
 .window:focus-visible {
   outline: none;
@@ -99,7 +105,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 60px;
+  height: calc(60px * var(--density));
   flex: none;
   padding: 0 var(--space-4) 0 var(--space-5);
   user-select: none;

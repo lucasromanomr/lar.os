@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SplitView, useElementWidth, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
 import { FilesSidebar } from "./components/FilesSidebar";
+import { useDropInto } from "./hooks/useDropInto";
 import { FolderView } from "./components/FolderView";
 import { NavButtons } from "./components/NavButtons";
 import { CloudView } from "./components/cloud/CloudView";
@@ -50,6 +51,7 @@ export function Files() {
   const refreshIfShown = (changed: string) => changed === dirRef.current && setRefreshKey((n) => n + 1);
   const uploads = useUploads(refreshIfShown);
   const imports = useImports(refreshIfShown);
+  const drop = useDropInto(setNotice, useCallback(() => setRefreshKey((n) => n + 1), []));
 
   const toggleSidebar = () => setSidebar((s) => (narrow ? { ...s, narrowOpen: !s.narrowOpen } : { ...s, wideHidden: !s.wideHidden }));
   const select = useCallback((to: Location) => {
@@ -65,13 +67,16 @@ export function Files() {
   const leading = <NavButtons nav={nav} compact={compact} sidebarVisible={sidebarVisible} onToggleSidebar={toggleSidebar} />;
   return (
     <div ref={frame} className={styles.app}>
-      <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} onError={setNotice} />}>
+      <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} onError={setNotice} drop={drop} />}>
         <DropZone target={dir === null ? null : title || t("files.home")} onFiles={addFiles}>
           {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "cloud" && <CloudView leading={leading} notice={notice} onNotice={setNotice} onOpen={(path) => select({ kind: "dir", path })} />}
+          {(location.kind === "recents" || location.kind === "tag") && (
+            <FolderView key={title} collection={location.kind === "tag" ? { kind: "tag", color: location.color } : { kind: "recents" }} path="" title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => undefined} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
+          )}
           {dir !== null && (
-            <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} />
+            <FolderView path={dir} roomForColumns={!narrow} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
           )}
         </DropZone>
       </SplitView>

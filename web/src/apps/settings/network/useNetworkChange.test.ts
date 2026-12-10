@@ -27,4 +27,19 @@ describe("useNetworkChange", () => {
     expect(calls).toEqual([]);
     expect(onSettled).not.toHaveBeenCalled();
   });
+
+  it("settles at once when the change was final and has nothing to confirm", async () => {
+    const calls: string[] = [];
+    setTransport((url) => {
+      calls.push(url);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    });
+    const onSettled = vi.fn();
+    const { result } = renderHook(() => useNetworkChange(onSettled));
+    await act(() => result.current.run(() => Promise.resolve(null)));
+    expect(result.current.state).toEqual({ phase: "idle" });
+    expect(result.current.busy).toBe(false);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual([]);
+  });
 });

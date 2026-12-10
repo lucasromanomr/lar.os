@@ -85,3 +85,23 @@
 .error {
   color: var(--danger);
 }
+
+/* "Follows the theme" on wallpapers with a light and a dark version. */
+.option {
+  position: relative;
+}
+
+.pairBadge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}

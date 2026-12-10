@@ -1,13 +1,16 @@
 /* Spacing, radii and control sizes. Radii are the visual size; `.sq` scales them for squircles. */
 :root {
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
+  /* Settings > Appearance > Density scales spacing, controls and chrome (data-density). */
+  --density: 1;
+
+  --space-1: calc(4px * var(--density));
+  --space-2: calc(8px * var(--density));
+  --space-3: calc(12px * var(--density));
+  --space-4: calc(16px * var(--density));
+  --space-5: calc(20px * var(--density));
+  --space-6: calc(24px * var(--density));
+  --space-8: calc(32px * var(--density));
+  --space-10: calc(40px * var(--density));
 
   --radius-xs: 6px;
   --radius-sm: 8px;
@@ -17,9 +20,9 @@
   --radius-2xl: 28px;
   --radius-full: 999px;
 
-  --control-sm: 26px;
-  --control-md: 32px;
-  --control-lg: 40px;
+  --control-sm: calc(26px * var(--density));
+  --control-md: calc(32px * var(--density));
+  --control-lg: calc(40px * var(--density));
   --tap: 44px;
 
   --safe-top: env(safe-area-inset-top, 0px);
@@ -30,8 +33,11 @@
 
 @media (pointer: coarse) {
   :root {
-    --control-sm: 32px;
-    --control-md: 40px;
-    --control-lg: 48px;
+    --control-sm: calc(32px * var(--density));
+    --control-md: calc(40px * var(--density));
+    --control-lg: calc(48px * var(--density));
   }
 }
+
+:root[data-density="compact"] { --density: 0.875; }
+:root[data-density="large"] { --density: 1.125; }
