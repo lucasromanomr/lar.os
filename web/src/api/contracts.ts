@@ -1,46 +1,12 @@
-// Wire types for endpoints whose Rust DTOs are not generated yet.
-// Replace each one with its file from ./generated once the backend track lands.
-
-export type AuthUser = { username: string };
-
-export type AuthStatus = { setupRequired: boolean; user: AuthUser | null };
-
-export type Credentials = { username: string; password: string };
-
-export type CpuMetrics = { totalPercent: number; perCorePercent: number[] };
-
-export type MemoryMetrics = {
-  totalBytes: number;
-  usedBytes: number;
-  swapTotalBytes: number;
-  swapUsedBytes: number;
-};
-
-export type DiskMetrics = {
-  mountPoint: string;
-  device: string;
-  fsType: string;
-  totalBytes: number;
-  usedBytes: number;
-};
-
-export type NetworkMetrics = { interface: string; rxBytesPerSec: number; txBytesPerSec: number };
-
-export type SystemMetrics = {
-  cpu: CpuMetrics;
-  memory: MemoryMetrics;
-  disks: DiskMetrics[];
-  network: NetworkMetrics[];
-  temperatureCelsius: number | null;
-};
+// App-facing names for the wire types generated from the Rust DTOs.
+export type { AuthUserDto as AuthUser } from "./generated/AuthUserDto";
+export type { AuthStatusDto as AuthStatus } from "./generated/AuthStatusDto";
+export type { CredentialsDto as Credentials } from "./generated/CredentialsDto";
+export type { CpuDto as CpuMetrics } from "./generated/CpuDto";
+export type { MemoryDto as MemoryMetrics } from "./generated/MemoryDto";
+export type { DiskDto as DiskMetrics } from "./generated/DiskDto";
+export type { NetworkDto as NetworkMetrics } from "./generated/NetworkDto";
+export type { SystemMetricsDto as SystemMetrics } from "./generated/SystemMetricsDto";
+export type { ProcessDto as ProcessInfo } from "./generated/ProcessDto";
 
 export type ProcessSort = "cpu" | "memory";
-
-export type ProcessInfo = {
-  pid: number;
-  name: string;
-  user: string;
-  cpuPercent: number;
-  memoryBytes: number;
-  command: string;
-};
