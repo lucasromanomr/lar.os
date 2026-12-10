@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
+use lar_api::apps::AppsState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
@@ -23,6 +24,7 @@ use lar_api::network::NetworkState;
 use lar_api::settings::SettingsState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
+use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
     ActivateStoredCertificates, DisableLocalHttps, EnableLocalHttps, GetLocalCa, ListCertificates,
@@ -45,6 +47,7 @@ use lar_application::network::{
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
+use lar_infrastructure::apps::{BollardEngine, SqliteAppRepository};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
@@ -101,6 +104,14 @@ async fn main() -> anyhow::Result<()> {
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
+    };
+    let app_repo = Arc::new(SqliteAppRepository::new(db.clone()));
+    let engine = Arc::new(BollardEngine::connect());
+    let apps = AppsState {
+        list: ListApps::new(app_repo.clone(), engine.clone()),
+        control: ControlApp::new(app_repo.clone(), engine.clone()),
+        logs: GetAppLogs::new(app_repo.clone(), engine.clone()),
+        stats: GetAppStats::new(app_repo, engine),
     };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
@@ -227,6 +238,7 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        apps,
         migration,
         network,
         disks,
