@@ -10,3 +10,6 @@ export type { SystemMetricsDto as SystemMetrics } from "./generated/SystemMetric
 export type { ProcessDto as ProcessInfo } from "./generated/ProcessDto";
 
 export type ProcessSort = "cpu" | "memory";
+export type { EntryDto as FileEntry } from "./generated/EntryDto";
+export type { EntryKindDto as FileKind } from "./generated/EntryKindDto";
+export type { TrashItemDto as TrashItem } from "./generated/TrashItemDto";

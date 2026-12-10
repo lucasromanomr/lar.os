@@ -3,6 +3,7 @@
 // Open the app with `?setup` to see the first-access form.
 
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
+import { filesRoute } from "./mockFiles";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
 
 const GiB = 1024 ** 3;
@@ -73,7 +74,7 @@ function processes(sort: string, limit: number): ProcessInfo[] {
   return list.sort((a, b) => b[key] - a[key]).slice(0, limit);
 }
 
-function route(method: string, url: URL, body: unknown): Response {
+function route(method: string, url: URL, body: unknown, rawBody: unknown): Response {
   const user = storedUser();
   const path = url.pathname;
   const signedIn = user !== null;
@@ -108,6 +109,7 @@ function route(method: string, url: URL, body: unknown): Response {
     };
     return json(200, summary);
   }
+  if (path.startsWith("/api/v1/files/")) return filesRoute(method, url, body, rawBody);
   if (path === "/api/v1/system/metrics") return json(200, metrics());
   if (path === "/api/v1/system/processes") {
     const limit = Number(url.searchParams.get("limit") ?? 50);
@@ -119,5 +121,5 @@ function route(method: string, url: URL, body: unknown): Response {
 export async function mockFetch(input: string, init?: RequestInit): Promise<Response> {
   await new Promise((resolve) => setTimeout(resolve, 120));
   const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
-  return route(init?.method ?? "GET", new URL(input, "http://mock.local"), body);
+  return route(init?.method ?? "GET", new URL(input, "http://mock.local"), body, init?.body);
 }
