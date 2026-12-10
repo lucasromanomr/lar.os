@@ -4,10 +4,11 @@
 //! the public contract and never leak domain types to the wire directly.
 
 pub mod auth;
+pub mod disks;
 pub mod error;
 pub mod files;
-pub mod settings;
 pub mod gateway;
+pub mod settings;
 mod state;
 pub mod system;
 pub mod terminal;
@@ -28,7 +29,8 @@ pub fn router(state: AppState) -> Router {
             .nest("/api/v1/files", files::routes(state.files))
             .nest("/api/v1/settings", settings::routes(state.settings))
             .nest("/api/v1/terminal", terminal::routes(state.terminal))
-            .nest("/api/v1/gateway", gateway::routes(state.gateway)),
+            .nest("/api/v1/gateway", gateway::routes(state.gateway))
+            .nest("/api/v1/disks", disks::routes(state.disks)),
         state.auth.clone(),
     );
 
