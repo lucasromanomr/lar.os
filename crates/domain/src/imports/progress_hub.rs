@@ -12,6 +12,9 @@ pub type JobStream = Pin<Box<dyn Stream<Item = ImportJob> + Send>>;
 pub trait ImportProgressHub: Send + Sync {
     /// Replaces the latest snapshot of `job.id`.
     fn publish(&self, job: &ImportJob);
+    /// Starts tracking `job` unless it is tracked already; never replaces a
+    /// newer snapshot. Lets a watcher subscribe before the first `publish`.
+    fn track(&self, job: &ImportJob);
     /// The latest snapshot, while the job is tracked.
     fn latest(&self, id: ImportJobId) -> Option<ImportJob>;
     /// Follows a tracked job; `None` once it is no longer tracked.
