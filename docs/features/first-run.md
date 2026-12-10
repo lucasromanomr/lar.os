@@ -13,7 +13,8 @@ Right after the owner account is created, walk the person through the few choice
 - The wizard opens only after `setup` (creating the first account), never after a normal sign-in.
 - The current step is kept in `sessionStorage` (`lar.welcome.step`), so a reload (for example after the language change) resumes it. Finishing or skipping clears it.
 - Every step can be skipped, and Back returns to the previous one. Nothing in the wizard is required: the server already has working defaults.
-- Saves are partial `PATCH /api/v1/settings` calls. A failure shows a translated message and keeps the person on the step; an `invalid` answer points at the field.
+- Saves are partial `PATCH /api/v1/settings` calls. On the server step a failure shows a translated message and keeps the person on the step; an `invalid` answer points at the field.
+- The language and appearance saves are best effort on purpose: both already apply to this browser, and a server that cannot be reached must not trap a new owner in the wizard. They can be changed later in Settings.
 - Works on phone, tablet and desktop: the card never grows past the visible height and its body scrolls.
 
 ## Later
