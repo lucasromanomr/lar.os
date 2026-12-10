@@ -10,6 +10,7 @@ use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::files::FilesState;
+use lar_api::settings::SettingsState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
@@ -17,12 +18,14 @@ use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
 };
+use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
+use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use tower_http::services::{ServeDir, ServeFile};
@@ -57,6 +60,18 @@ async fn main() -> anyhow::Result<()> {
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
     };
+    let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
+    let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
+    let settings = SettingsState {
+        get: GetSettings::new(settings_store.clone()),
+        update: UpdateSettings::new(
+            settings_store.clone(),
+            wallpapers.clone(),
+            Arc::new(HostTimezone::system()),
+        ),
+        upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
+        get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
+    };
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -87,6 +102,7 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        settings,
     };
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
