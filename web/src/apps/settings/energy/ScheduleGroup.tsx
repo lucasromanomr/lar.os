@@ -1,4 +1,4 @@
-import { CalendarClock } from "lucide-react";
+import { CalendarClock } from "@/design/icons";
 import { useCallback, useState } from "react";
 import { powerApi } from "@/api/power";
 import { AppIcon, ListGroup, ListRow, Segmented, Select, TextField } from "@/design";

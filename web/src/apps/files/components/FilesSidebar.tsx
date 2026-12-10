@@ -1,11 +1,11 @@
-import { Download, FileText, Film, Folder, House, Trash2, type LucideIcon } from "lucide-react";
+import { Download, FileText, Film, Folder, House, Trash2, type IconComponent } from "@/design/icons";
 import { AppIcon, Sidebar, SidebarItem, SidebarSection, type Tone } from "@/design";
 import { t } from "@/i18n";
 import { sameLocation, type Location } from "../lib/history";
 import { FAVORITES } from "../lib/places";
 import { DiskUsage } from "./DiskUsage";
 
-const LOOKS: Record<string, { icon: LucideIcon; tone: Tone }> = {
+const LOOKS: Record<string, { icon: IconComponent; tone: Tone }> = {
   "": { icon: House, tone: "blue" },
   Documents: { icon: FileText, tone: "indigo" },
   Downloads: { icon: Download, tone: "green" },

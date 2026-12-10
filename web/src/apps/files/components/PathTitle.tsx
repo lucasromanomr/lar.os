@@ -1,4 +1,4 @@
-import { ChevronDown, Folder, House } from "lucide-react";
+import { ChevronDown, Folder, House } from "@/design/icons";
 import { Menu, type MenuItem } from "@/design";
 import { t } from "@/i18n";
 import type { HistoryNav } from "../hooks/useHistoryNav";

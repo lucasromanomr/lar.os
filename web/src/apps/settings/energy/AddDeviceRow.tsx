@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus } from "@/design/icons";
 import { type FormEvent, useState } from "react";
 import { powerApi, type WolDevice } from "@/api/power";
 import { Button, TextField } from "@/design";

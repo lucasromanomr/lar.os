@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { Search, X } from "../../icons";
 import { useRef } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./TextField.module.css";

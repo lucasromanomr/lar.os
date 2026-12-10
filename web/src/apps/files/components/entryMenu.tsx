@@ -1,4 +1,4 @@
-import { Download, FolderOpen, Pencil, Trash2 } from "lucide-react";
+import { Download, FolderOpen, Pencil, Trash2 } from "@/design/icons";
 import type { MenuItem } from "@/design";
 import type { FileEntry } from "@/api/files";
 import { t } from "@/i18n";

@@ -1,5 +1,5 @@
-import { CircleAlert, CircleCheck, RotateCcw, ShieldCheck } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, RotateCcw, ShieldCheck } from "@/design/icons";
+import type { IconComponent } from "@/design/icons";
 import { Button, Card, ProgressBar } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Network.module.css";
@@ -7,7 +7,7 @@ import type { ChangeState } from "./useNetworkChange";
 
 type Props = { state: ChangeState; onAbandon: () => void; onDismiss: () => void };
 
-type Look = { icon: LucideIcon; tone: "accent" | "success" | "warning" | "danger"; title: string; text: string };
+type Look = { icon: IconComponent; tone: "accent" | "success" | "warning" | "danger"; title: string; text: string };
 
 function look(state: ChangeState): Look | null {
   switch (state.phase) {
