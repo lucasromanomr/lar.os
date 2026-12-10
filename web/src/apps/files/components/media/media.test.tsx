@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "@/api/files";
+import { mediaApi } from "@/api/media";
 import { MediaViewer } from "./MediaViewer";
 
 const file = (name: string): FileEntry => ({ name, path: `M/${name}`, kind: "file", sizeBytes: 10, modified: "2026-12-10T12:00:00Z" });
@@ -18,11 +19,17 @@ describe("MediaViewer", () => {
     expect(onPath).toHaveBeenCalledWith("M/b.mkv");
   });
 
-  it("offers a download when the browser cannot play the video", () => {
-    const onDownload = vi.fn();
-    render(<MediaViewer entries={entries} path="M/b.mkv" onPath={vi.fn()} onDownload={onDownload} />);
+  it("switches to the server's conversion, then offers a download if that fails too", async () => {
+    const info = { durationSeconds: 120, encoder: "vaapi", hardware: true };
+    vi.spyOn(mediaApi, "videoInfo").mockResolvedValue(info);
+    render(<MediaViewer entries={entries} path="M/b.mkv" onPath={vi.fn()} onDownload={vi.fn()} />);
     fireEvent.error(document.querySelector("video")!);
-    expect(screen.getByRole("alert").textContent).toContain("can't play");
+    expect(document.querySelector("video")?.getAttribute("src")).toBe("/api/v1/media/video/stream?path=M%2Fb.mkv&start=0");
+    expect(await screen.findByText(/GPU \(VAAPI\)/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "60" } });
+    expect(document.querySelector("video")?.getAttribute("src")).toContain("start=60");
+    fireEvent.error(document.querySelector("video")!);
+    expect(screen.getByRole("alert").textContent).toContain("can't be played");
   });
 
   it("shows photos in the image preview and nothing for other files", () => {
