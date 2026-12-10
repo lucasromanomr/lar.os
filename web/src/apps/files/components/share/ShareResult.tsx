@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/design/icons";
 import { useState } from "react";
 import { Button, TextField } from "@/design";
 import { t } from "@/i18n";

@@ -1,4 +1,4 @@
-import { Cpu } from "lucide-react";
+import { Cpu } from "@/design/icons";
 import type { SystemMetrics } from "@/api/contracts";
 import { ProgressBar } from "@/design";
 import { locale, t } from "@/i18n";

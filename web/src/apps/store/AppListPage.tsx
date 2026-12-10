@@ -1,4 +1,4 @@
-import { CircleAlert, SearchX } from "lucide-react";
+import { CircleAlert, SearchX } from "@/design/icons";
 import { storeApi, type StoreQuery } from "@/api/apps";
 import { Button, EmptyState } from "@/design";
 import { t } from "@/i18n";

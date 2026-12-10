@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { Lock } from "@/design/icons";
 import { Badge, Button, ListRow } from "@/design";
 import type { ShareLink } from "@/api/shareLinks";
 import { t } from "@/i18n";

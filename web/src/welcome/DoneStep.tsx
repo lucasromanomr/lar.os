@@ -1,4 +1,4 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "@/design/icons";
 import { t } from "@/i18n";
 import styles from "./Welcome.module.css";
 

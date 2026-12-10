@@ -1,4 +1,4 @@
-import { ChevronRight, Download, FolderX } from "lucide-react";
+import { ChevronRight, Download, FolderX } from "@/design/icons";
 import { useState } from "react";
 import { publicDownloadUrl, publicShareApi } from "@/api/shareLinks";
 import { Button, EmptyState, IconButton, ListGroup, ListRow, Spinner } from "@/design";

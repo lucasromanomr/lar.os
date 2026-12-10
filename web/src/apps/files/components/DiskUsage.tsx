@@ -1,4 +1,4 @@
-import { HardDrive } from "lucide-react";
+import { HardDrive } from "@/design/icons";
 import { ProgressBar, cx } from "@/design";
 import { locale, t } from "@/i18n";
 import { formatBytes, usagePercent } from "@/lib/format";

@@ -1,4 +1,4 @@
-import { Ellipsis, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { Ellipsis, FolderOpen, Pencil, Plus, Trash2 } from "@/design/icons";
 import type { ShareDto } from "@/api/generated/ShareDto";
 import { AppIcon, Button, IconButton, ListGroup, ListRow, Menu } from "@/design";
 import { t } from "@/i18n";

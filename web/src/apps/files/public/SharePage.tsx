@@ -1,4 +1,4 @@
-import { CloudOff, Link2Off, Lock } from "lucide-react";
+import { CloudOff, Link2Off, Lock } from "@/design/icons";
 import type { ReactNode } from "react";
 import { Button, EmptyState, Spinner } from "@/design";
 import { t } from "@/i18n";

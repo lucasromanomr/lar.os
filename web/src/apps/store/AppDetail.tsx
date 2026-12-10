@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
 import { Button, Card, EmptyState, Section, Spinner } from "@/design";
 import { t } from "@/i18n";
