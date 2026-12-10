@@ -74,9 +74,7 @@ impl FileIdentifier for ContentIdentifier {
     async fn identify(&self, path: &RelativePath) -> Result<FileIdentity, DomainError> {
         let real = self.jail.real(path).await?;
         // Check the type before opening: opening a FIFO would wait for a writer forever.
-        let meta = tokio::fs::metadata(&real)
-            .await
-            .map_err(|e| io_error(e, path))?;
+        let meta = tokio::fs::metadata(&real).await.map_err(|e| io_error(e, path))?;
         if !meta.is_file() {
             return Err(DomainError::Invalid(format!("{path} is not a file")));
         }
