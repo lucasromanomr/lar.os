@@ -7,6 +7,7 @@ mod publish;
 mod remove_tunnel;
 mod restore_tunnel;
 mod set_tunnel;
+mod tunnel_lock;
 mod unpublish;
 
 #[cfg(test)]
@@ -18,4 +19,5 @@ pub use publish::{Publish, PublishRequest};
 pub use remove_tunnel::RemoveTunnel;
 pub use restore_tunnel::RestoreTunnel;
 pub use set_tunnel::SetTunnel;
+pub use tunnel_lock::TunnelLock;
 pub use unpublish::Unpublish;

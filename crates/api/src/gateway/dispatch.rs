@@ -39,7 +39,10 @@ async fn dispatch(
         Some(ip) => {
             // Everything downstream (sign-in limits included) sees the visitor, not loopback.
             req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
-            ClientInfo { ip, https: true }
+            ClientInfo {
+                ip,
+                https: cloudflare_https(req.headers()),
+            }
         }
         None => ClientInfo {
             ip: peer.ip(),
@@ -171,8 +174,7 @@ pub fn single_route(state: GatewayState, route_id: RouteId) -> Router {
 
 /// The visitor's address from `CF-Connecting-IP`, only for connections from
 /// this machine while a Cloudflare tunnel is configured (the connector runs on
-/// the host network and is the only proxy that sends it). The tunnel only
-/// serves visitors over HTTPS.
+/// the host network and is the only proxy that sends it).
 fn cloudflare_visitor(state: &GatewayState, peer: SocketAddr, headers: &HeaderMap) -> Option<IpAddr> {
     if !peer.ip().is_loopback() || !state.trust.cloudflare() {
         return None;
@@ -184,6 +186,18 @@ fn cloudflare_visitor(state: &GatewayState, peer: SocketAddr, headers: &HeaderMa
         .trim()
         .parse()
         .ok()
+}
+
+/// Whether the tunnel visitor came over HTTPS, from the `X-Forwarded-Proto`
+/// the connector sets. Only read once [`cloudflare_visitor`] trusted the
+/// request; a visitor on plain HTTP must not get `Secure` cookies.
+fn cloudflare_https(headers: &HeaderMap) -> bool {
+    headers
+        .get_all("x-forwarded-proto")
+        .iter()
+        .next_back()
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("https"))
 }
 
 /// The client address Tailscale serve adds as the right-most `X-Forwarded-For`
