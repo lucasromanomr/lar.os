@@ -8,6 +8,7 @@ Store on the server the preferences that apply to every device.
 - Language (`pt-BR` or `en`). Default: `pt-BR`.
 - Appearance: theme `light`, `dark` or `auto` (default `auto`); accent color (`blue`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `graphite`; default `blue`); reduce transparency (default off); Dock magnification (default on).
 - Wallpaper: one of the built-in ones, by id (default `default`), or the one uploaded by the user (JPEG, PNG or WebP, up to 20 MB), served by `GET /api/v1/settings/wallpaper`.
+- Wallpaper picker (Settings > Appearance): the built-in list lives in `web/src/shell/common/wallpapers.ts`. `default` is LarOS's own day/night pair, which follows the theme. Four light and four dark photos follow (public-domain ISS pictures, credited in `CREDITS.md`), shipped as 2560 px WebP plus a 480 px thumbnail (about 1.2 MB in all). Then comes the uploaded image, with a tile to upload or replace it. The client refuses files over 20 MB before sending; the server checks the type. An upload shows at once from the picked file. The last built-in choice is cached on the device (`lar.wallpaper`), so the sign-in screen shows it; an uploaded image needs a session, so the sign-in screen falls back to the default. An unknown id falls back to the default.
 - Time zone (IANA name). Default: `UTC`.
 - Update channel (`updateChannel`): `stable` or `beta`, default `stable`. For now it is only stored; the updater from stage 7 will read it.
 
