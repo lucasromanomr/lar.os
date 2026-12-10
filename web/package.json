@@ -11,7 +11,7 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run coverage"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

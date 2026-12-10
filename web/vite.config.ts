@@ -45,6 +45,9 @@ export default defineConfig({
       exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/api/generated/**", "src/api/mock*.ts", "src/api/mocks/**", "src/**/*.d.ts", "src/main.tsx"],
       reporter: ["text-summary", "html", "lcov", "json-summary"],
       reportsDirectory: "coverage",
+      // Floor a few points under the measured numbers (docs/testing.md): `npm run check` fails
+      // when coverage drops. Raise it when coverage grows; never lower it to make a change pass.
+      thresholds: { lines: 55, statements: 54, branches: 48, functions: 45 },
     },
   },
 });
