@@ -59,3 +59,22 @@ describe("holdToOpen", () => {
     expect(click).toHaveBeenCalledOnce();
   });
 });
+
+describe("holdToOpen in nested areas", () => {
+  it("leaves a press inside an inner area to that area", () => {
+    vi.useFakeTimers();
+    const outer = document.createElement("div");
+    const inner = document.createElement("button");
+    outer.dataset.menuArea = "";
+    inner.dataset.menuArea = "";
+    outer.append(inner);
+    document.body.append(outer);
+    const menu = vi.fn<() => void>();
+    outer.addEventListener("contextmenu", menu);
+    holdToOpen({ pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 0, clientY: 0, currentTarget: outer, target: inner } as unknown as ReactPointerEvent<HTMLElement>);
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(menu).not.toHaveBeenCalled();
+    outer.remove();
+    vi.useRealTimers();
+  });
+});

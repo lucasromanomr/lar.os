@@ -1451,5 +1451,21 @@
   "settings.density.large": "Large",
   "shell.appFailed": "This app could not open.",
   "shell.appFailed.hint": "LarOS may have been updated while this page was open. Reload to get the new version.",
-  "shell.reload": "Reload"
+  "shell.reload": "Reload",
+  "home.editHome": "Edit Home Screen",
+  "home.done": "Done",
+  "home.addWidget": "Add widget",
+  "home.customizeWidget": "Customize widget",
+  "home.customize": "Customize {name}",
+  "home.removeWidget": "Remove widget",
+  "home.removeNamed": "Remove {name}",
+  "home.size": "Size",
+  "home.size.small": "Small",
+  "home.size.wide": "Wide",
+  "home.show": "Show",
+  "home.info.memory": "Memory",
+  "home.info.temperature": "Temperature",
+  "home.info.chart": "Chart",
+  "home.add.title": "Add a widget",
+  "home.add.full": "The home screen holds up to {n} widgets. Remove one to add another."
 }

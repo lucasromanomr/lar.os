@@ -15,10 +15,14 @@ export const HOLD_SLOP = 10;
  * - sends `contextmenu` at the press point, which opens the menu there;
  * - sends `pointercancel`, so a drag that started on the same press ends without moving;
  * - swallows the click that follows the lift, so the element does not also open.
+ *
+ * Areas can nest (a widget inside a home screen with its own menu): a press inside an inner
+ * area (`[data-menu-area]`) belongs to that area only.
  */
 export function holdToOpen(event: ReactPointerEvent<HTMLElement>): void {
   if (event.pointerType === "mouse" || !event.isPrimary) return;
   const target = event.currentTarget;
+  if (event.target instanceof Element && event.target.closest("[data-menu-area]") !== target) return;
   const { pointerId, clientX, clientY } = event;
 
   const stop = () => {
