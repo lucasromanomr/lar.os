@@ -64,6 +64,10 @@ A column of link tiles under the server pill opens web pages in a new tab; see `
 ## Later
 A first-run wizard is planned in `docs/plan.md`.
 
+## Home screen pages (iPhone and iPad in portrait)
+
+The date and account menu stay on top and the Dock always stays at the bottom. Between them, the home screen is a grid sized to the screen (cells of at least 84 x 96 px, an even number of columns, at least 4, rows stretched to fill the height) split into pages that swipe sideways and snap, with page dots above the Dock (tap a dot to jump). The server card takes one full row, a small widget 2 x 2, a wide one the full row and 2 high, the player (while music plays) the full row and 2 high, apps and links one cell each. Items go in order to the first free spot, page by page, so icons fill space left beside or under widgets; a new page starts only when nothing fits (`shell/handheld/home/pages.ts`).
+
 ## Home screen editing (iPhone and iPad in portrait)
 
 The handheld home screen is arranged per device, like a phone's own home screen, and saved in `localStorage` (`lar.home`): which widgets it shows, their order, size (`small`, one column, or `wide`, the whole row) and the details each shows (System: CPU, memory, temperature; Network: download, upload, chart; the chart needs a wide widget), plus the order of the app icons. Apps the layout does not know yet go at the end; unknown or broken entries fall back to the default (storage and system side by side, network across).
