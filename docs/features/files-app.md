@@ -66,6 +66,15 @@ Browse, upload, download and organise the server's files from the browser, on de
 - A shared folder's menu also has **Stop Sharing on Network**; the folder and its files stay.
 - Shares and links are loaded once per tab and again whenever a sharing sheet closes. When Samba is missing or a list fails, nothing is marked.
 
+## Settings > Files
+Stored per device in `localStorage` (`lar.files`), like animations; anything unreadable falls back to the defaults.
+- Open folders as icons or list (default icons) and sort by name, date, size or kind (default name). A choice made in a window wins for that window.
+- Keep folders on top (default on).
+- Show hidden files: names starting with a dot (default off; the count in the toolbar follows).
+- Show thumbnails in the icon view (default on; off saves the server's CPU).
+- Ask before moving to Trash (default off: the Trash can restore), with "Move “name” to the Trash?".
+- Play the next video automatically (default on).
+
 ## Share links
 The backend is described in `share-links.md`; this is the screen side.
 

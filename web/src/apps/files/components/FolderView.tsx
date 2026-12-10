@@ -19,6 +19,7 @@ import { backgroundItems } from "./folderMenus";
 import { MediaViewer } from "./media/MediaViewer";
 import { ImportDialog } from "./imports/ImportDialog";
 import { NameDialog } from "./NameDialog";
+import { TrashConfirm } from "./TrashConfirm";
 import { Notice } from "./Notice";
 import { PathTitle } from "./PathTitle";
 import { Toolbar } from "./Toolbar";
@@ -72,6 +73,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         </section>
       </ContextMenuArea>
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
+      {actions.confirmTrash && <TrashConfirm {...actions.confirmTrash} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
       <EntrySheets sheet={sheet} onClose={() => setSheet(null)} />
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
