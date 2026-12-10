@@ -253,37 +253,3 @@ impl ContainerEvents for World {
         Ok(EventStream::new(stream::empty()))
     }
 }
-
-/// Custom sources answered from fixed text: the routes' mapping is what is tested.
-#[async_trait]
-impl lar_domain::apps::ComposeSources for World {
-    async fn fetch(&self, url: &lar_domain::apps::ComposeUrl) -> Result<String, DomainError> {
-        match url.as_str() {
-            "https://example.com/app.yml" => Ok(STORE_COMPOSE.into()),
-            _ => Err(DomainError::Unavailable("the file could not be downloaded")),
-        }
-    }
-
-    fn convert_docker_run(&self, command: &str) -> Result<lar_domain::apps::ConvertedCompose, DomainError> {
-        if command.contains("--bogus") {
-            return Err(DomainError::Invalid("unsupported options: --bogus".into()));
-        }
-        Ok(lar_domain::apps::ConvertedCompose {
-            compose: "services:\n  demo:\n    image: busybox\n    privileged: true\n    ports: ['9000:80']\n"
-                .into(),
-            name: Some("demo".into()),
-            warnings: vec!["--rm is ignored".into()],
-        })
-    }
-
-    fn convert_form(
-        &self,
-        form: &lar_domain::apps::AppForm,
-    ) -> Result<lar_domain::apps::ConvertedCompose, DomainError> {
-        Ok(lar_domain::apps::ConvertedCompose {
-            compose: format!("services:\n  {}:\n    image: {}\n", form.name, form.image),
-            name: None,
-            warnings: vec![],
-        })
-    }
-}
