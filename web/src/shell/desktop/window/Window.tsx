@@ -63,10 +63,13 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
         app={app}
         titleId={titleId}
         maximized={win.zone === "maximize"}
+        zone={win.zone}
         onDragStart={onDragStart}
         onMinimize={() => wm.minimize(win.id)}
         onToggleMaximize={() => wm.toggleMaximize(win.id)}
         onClose={() => wm.close(win.id)}
+        onSnap={(zone) => wm.snap(win.id, zone)}
+        onRestore={() => wm.unsnap(win.id)}
       />
       <div className={styles.body} inert={Boolean(tile)}>
         <AppHostContext value={host}>

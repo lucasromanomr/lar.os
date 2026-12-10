@@ -138,12 +138,14 @@ pub(super) fn to_stats(s: &ContainerStatsResponse) -> ContainerStats {
 
     let memory = s.memory_stats.as_ref();
     let usage = memory.and_then(|m| m.usage).unwrap_or(0);
-    // Page cache the kernel can drop is not the app's memory (cgroup v2, then v1 name).
+    // Page cache the kernel can drop is not the app's memory. On cgroup v1 the
+    // `total_` figure also counts child cgroups and wins, as in `docker stats`;
+    // cgroup v2 only has `inactive_file`.
     let cache = memory
         .and_then(|m| m.stats.as_ref())
         .and_then(|st| {
-            st.get("inactive_file")
-                .or_else(|| st.get("total_inactive_file"))
+            st.get("total_inactive_file")
+                .or_else(|| st.get("inactive_file"))
                 .copied()
         })
         .unwrap_or(0);
@@ -266,6 +268,22 @@ mod tests {
             to_stats(&ContainerStatsResponse::default()),
             ContainerStats::default()
         );
+    }
+
+    #[test]
+    fn cgroup_v1_prefers_the_total_inactive_file() {
+        let s = ContainerStatsResponse {
+            memory_stats: Some(ContainerMemoryStats {
+                usage: Some(1_000),
+                stats: Some(HashMap::from([
+                    ("inactive_file".to_owned(), 100),
+                    ("total_inactive_file".to_owned(), 300),
+                ])),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(to_stats(&s).memory_bytes, 700);
     }
 
     #[test]
