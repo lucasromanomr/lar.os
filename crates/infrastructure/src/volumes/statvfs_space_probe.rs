@@ -50,7 +50,10 @@ impl StatvfsSpaceProbe {
     }
 
     /// Runs `statvfs` on its own thread; the slot is freed when the call returns.
-    fn ask(&self, path: PathBuf) -> std::io::Result<tokio::sync::oneshot::Receiver<rustix::io::Result<rustix::fs::StatVfs>>> {
+    fn ask(
+        &self,
+        path: PathBuf,
+    ) -> std::io::Result<tokio::sync::oneshot::Receiver<rustix::io::Result<rustix::fs::StatVfs>>> {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let pending = self.pending.clone();
         let slot = path.clone();

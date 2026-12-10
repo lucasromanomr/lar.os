@@ -105,7 +105,10 @@ async fn move_keeps_a_source_replaced_during_the_copy() {
         .await;
     assert!(matches!(result, Err(DomainError::Conflict(_))));
     assert_eq!(fs::read(&source).unwrap(), b"new");
-    assert_eq!(fs::read(f.root.join("Photos/a.jpg")).unwrap(), vec![7u8; 600 * 1024]);
+    assert_eq!(
+        fs::read(f.root.join("Photos/a.jpg")).unwrap(),
+        vec![7u8; 600 * 1024]
+    );
 }
 
 #[tokio::test]

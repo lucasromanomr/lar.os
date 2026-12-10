@@ -94,7 +94,11 @@ impl ImportProgressHub for MemHub {
         self.0.lock().unwrap().insert(job.id, (job.clone(), false));
     }
     fn track(&self, job: &ImportJob) {
-        self.0.lock().unwrap().entry(job.id).or_insert((job.clone(), false));
+        self.0
+            .lock()
+            .unwrap()
+            .entry(job.id)
+            .or_insert((job.clone(), false));
     }
     fn latest(&self, id: ImportJobId) -> Option<ImportJob> {
         self.0

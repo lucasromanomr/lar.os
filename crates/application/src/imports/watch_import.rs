@@ -65,7 +65,11 @@ mod tests {
     async fn an_unpublished_job_is_tracked_so_its_updates_reach_the_watcher() {
         let fx = Fx::default();
         // Saved, but submit has not published it yet.
-        let job = fx.store.insert(&request(), std::time::SystemTime::UNIX_EPOCH).await.unwrap();
+        let job = fx
+            .store
+            .insert(&request(), std::time::SystemTime::UNIX_EPOCH)
+            .await
+            .unwrap();
         WatchImport::new(fx.deps()).execute(job.id).await.unwrap();
         assert_eq!(fx.hub.latest_status(job.id), Some(JobStatus::Queued));
         assert!(!fx.hub.is_finished(job.id));
@@ -74,7 +78,11 @@ mod tests {
     #[tokio::test]
     async fn a_finished_job_is_one_snapshot_and_never_tracked() {
         let fx = Fx::default();
-        let mut job = fx.store.insert(&request(), std::time::SystemTime::UNIX_EPOCH).await.unwrap();
+        let mut job = fx
+            .store
+            .insert(&request(), std::time::SystemTime::UNIX_EPOCH)
+            .await
+            .unwrap();
         job.status = JobStatus::Done;
         fx.store.save(&job).await.unwrap();
         WatchImport::new(fx.deps()).execute(job.id).await.unwrap();
