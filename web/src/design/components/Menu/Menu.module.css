@@ -1,30 +1,41 @@
 .menu {
-  min-width: 200px;
-  padding: 5px;
+  min-width: 196px;
+  padding: 4px;
   border-radius: var(--radius-md);
+  box-shadow: 0 0 0 0.5px var(--separator), 0 12px 32px -8px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.08);
   z-index: 10000;
-  animation: appear var(--duration-fast) var(--ease-out);
+  animation: appear var(--duration-base) var(--ease-spring);
   transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-context-menu-content-transform-origin));
+  /* Radix never slides a context menu sideways, so one opened near the right edge would
+     spill off a phone screen: move it back by whatever does not fit. */
+  translate: min(0px, calc(var(--radix-context-menu-content-available-width, 100vw) - 100%)) 0;
 }
 
 .menu[data-state="closed"] {
-  animation: appear var(--duration-fast) var(--ease-out) reverse forwards;
+  animation: vanish var(--duration-fast) var(--ease-out) forwards;
 }
 
+/* Fade and blur only: Radix measures the menu while it animates, so a scale would make it
+   think the menu is narrower than it is and let it slip past the screen edge. */
 @keyframes appear {
-  from { opacity: 0; transform: scale(0.96); }
+  from { opacity: 0; filter: blur(4px); clip-path: inset(0 0 30% 0 round var(--radius-md)); }
+}
+
+@keyframes vanish {
+  to { opacity: 0; filter: blur(2px); }
 }
 
 .item {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   height: 28px;
-  padding: 0 var(--space-2) 0 2px;
-  border-radius: var(--radius-xs);
+  padding-inline: 8px 10px;
+  border-radius: calc(var(--radius-md) - 4px);
   font-size: var(--text-body);
   outline: none;
   user-select: none;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
 .item[data-highlighted] {
@@ -40,20 +51,42 @@
   color: var(--danger);
 }
 
+.danger[data-highlighted] {
+  background: var(--danger);
+  color: #fff;
+}
+
 .check {
   display: inline-grid;
   place-items: center;
-  width: 16px;
+  width: 14px;
+  margin-inline-end: -4px;
 }
 
 .check svg,
 .icon svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
 }
 
+/* Icons sit in the accent color and follow the label when the row lights up. */
 .icon {
   display: inline-flex;
+  color: var(--accent);
+  transition: color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-spring);
+}
+
+.danger .icon,
+.item[data-highlighted] .icon {
+  color: inherit;
+}
+
+.item[data-highlighted] .icon {
+  scale: 1.08;
+}
+
+.item[data-disabled] .icon {
+  color: inherit;
 }
 
 .label {
@@ -68,12 +101,18 @@
 
 .separator {
   height: 0.5px;
-  margin: 5px var(--space-2);
+  margin: 4px 10px;
   background: var(--separator);
 }
 
 @media (pointer: coarse) {
-  .menu { min-width: 240px; border-radius: var(--radius-lg); }
-  .item { height: 44px; font-size: var(--text-callout); padding-inline: var(--space-3); }
+  .menu { min-width: 232px; max-width: calc(100vw - 24px); padding: 5px; border-radius: var(--radius-lg); }
+  .item { height: 44px; gap: 12px; padding-inline: 12px; font-size: var(--text-callout); border-radius: calc(var(--radius-lg) - 5px); }
   .item[data-highlighted] { background: var(--fill); color: inherit; }
+  .danger[data-highlighted] { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .item[data-highlighted] .icon { color: var(--accent); }
+  .danger[data-highlighted] .icon { color: inherit; }
+  .icon svg { width: 18px; height: 18px; }
+  .separator { margin-inline: 12px; }
 }
+
