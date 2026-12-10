@@ -1,0 +1,29 @@
+/*
+ * Shadows and materials. A material is a translucent surface that blurs what is behind it
+ * (Dock, widgets, window chrome, menus). `--material-*` is the tint, `--blur-*` the filter.
+ */
+:root {
+  --shadow-xs: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4));
+  --shadow-sm: 0 1px 3px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4)), 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+  --shadow-md: 0 8px 24px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.45)), 0 2px 6px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3));
+  --shadow-lg: 0 24px 64px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.6)), 0 6px 18px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
+  --shadow-window: 0 30px 80px light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.65)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.12));
+  --shadow-window-inactive: 0 14px 40px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
+
+  --material-thick: light-dark(rgb(246 246 250 / 0.82), rgb(36 36 40 / 0.8));
+  --material-regular: light-dark(rgb(250 250 252 / 0.62), rgb(40 40 46 / 0.6));
+  --material-thin: light-dark(rgb(255 255 255 / 0.4), rgb(50 50 56 / 0.42));
+  --material-edge: light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.12));
+  --blur-regular: blur(30px) saturate(180%);
+  --blur-thick: blur(50px) saturate(190%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material-thick: var(--panel);
+    --material-regular: var(--panel);
+    --material-thin: var(--surface);
+    --blur-regular: none;
+    --blur-thick: none;
+  }
+}

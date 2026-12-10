@@ -1,0 +1,28 @@
+.track {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+}
+
+.segment {
+  height: calc(var(--control-md) - 6px);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-medium);
+  color: var(--label-2);
+  white-space: nowrap;
+  transition: background-color var(--duration-fast), color var(--duration-fast);
+}
+
+.segment:hover {
+  color: var(--label);
+}
+
+.segment[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-sm);
+}

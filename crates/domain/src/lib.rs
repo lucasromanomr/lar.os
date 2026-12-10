@@ -5,9 +5,12 @@
 
 pub mod auth;
 pub mod certificates;
+pub mod disks;
 pub mod error;
 pub mod files;
 pub mod gateway;
+pub mod network;
+pub mod settings;
 pub mod system;
 pub mod terminal;
 

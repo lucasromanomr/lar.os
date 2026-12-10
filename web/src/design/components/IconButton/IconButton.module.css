@@ -1,0 +1,28 @@
+.button {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  color: var(--label);
+  transition: background-color var(--duration-fast), transform var(--duration-fast) var(--ease-out), opacity var(--duration-fast);
+}
+
+.button:active:not(:disabled) { transform: scale(0.94); }
+.button:disabled { opacity: 0.4; }
+
+.sm { width: var(--control-sm); height: var(--control-sm); }
+.md { width: var(--control-md); height: var(--control-md); }
+.lg { width: var(--control-lg); height: var(--control-lg); }
+
+.sm svg { width: 14px; height: 14px; }
+.md svg { width: 17px; height: 17px; }
+.lg svg { width: 20px; height: 20px; }
+
+.filled { background: var(--fill); }
+.filled:hover:not(:disabled) { background: var(--fill-strong); }
+
+.ghost:hover:not(:disabled), .ghost[aria-pressed="true"] { background: var(--fill); }
+
+.accent { background: var(--accent); color: var(--label-on-accent); }
+.accent:hover:not(:disabled) { background: var(--accent-hover); }
+
+.filled[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }

@@ -4,6 +4,8 @@ Cada etapa termina com o `main` funcionando. Dentro de uma etapa, as trilhas rod
 
 Legenda: ✅ feito · 🔄 em andamento · ⏳ a fazer
 
+What each competitor has and what this plan still lacks is in [`benchmark.md`](benchmark.md) (items L1–L26 and differentiators D1–D16).
+
 ## Etapa 0: Fundação ✅
 Workspace em cinco crates, regra de dependência verificada, primeira fatia (`GET /api/v1/system/summary`), skills e plugins, créditos e ADRs.
 
@@ -58,15 +60,15 @@ Fase B, depois da fase A integrada:
 - 4e Interface dessas telas.
 
 ## Etapa 5: Acesso e dados ⏳
-Acesso remoto e HTTPS começou antes, em 10/12/2026, a pedido do Lucas (thread própria). Visão geral em `docs/features/remote-access.md`; decisão em `docs/adr/0004-gateway-embutido.md`.
+Remote access and HTTPS started early, on 2026-12-10, at Lucas's request (its own thread). Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-in-gateway.md`.
 
 | Trilha | Branch | Entrega | Arquivos próprios |
 |---|---|---|---|
-| 5a.1 Gateway ✅ | `feature/gateway` | Proxy reverso por nome no próprio binário, portão de login, cabeçalhos de segurança, IP real do cliente | módulo `gateway`, migração `gateway_*` |
-| 5a.2 Certificados | `feature/certificates` | Ouvinte HTTPS (`rustls`), autoridade local com perfil para iOS, Let's Encrypt (`instant-acme`) por HTTP-01 e DNS-01 na Cloudflare, renovação | módulo `certificates`, migração `certificates_*` |
-| 5b.1 Tailscale | `feature/tailscale` | Instalar, login por link ou chave, opções do `up`, certificado `ts.net`, exposições `serve`/`funnel` | módulo `tailscale`, migração `tailscale_*` |
-| 5b.2 Túnel Cloudflare | `feature/cloudflare-tunnel` | Conector em contêiner, publicação de nomes pela API (ingress + DNS) | módulo `cloudflare`, migração `cloudflare_*` |
-| 5e.1 Telas | `feature/remote-access-ui` | Ajustes › Rede › Acesso remoto, painel de exposição | pasta `web/` (só as telas do recurso) |
+| 5a.1 Gateway ✅ | `feature/gateway` | Name-based reverse proxy inside the binary, sign-in gate, security headers, real client IP | `gateway` module, `gateway_*` migration |
+| 5a.2 Certificates (HTTPS listener and local authority ✅, ACME next) | `feature/certificates`, `feature/acme` | HTTPS listener (`rustls`), local authority with an iOS profile, Let's Encrypt (`instant-acme`) via HTTP-01 and DNS-01 on Cloudflare, renewal | `certificates` module, `certificates_*` migration |
+| 5b.1 Tailscale | `feature/tailscale` | Install, sign-in by link or key, `up` options, `ts.net` certificate, `serve`/`funnel` exposures | `tailscale` module, `tailscale_*` migration |
+| 5b.2 Cloudflare Tunnel | `feature/cloudflare-tunnel` | Connector in a container, hostnames published through the API (ingress + DNS) | `cloudflare` module, `cloudflare_*` migration |
+| 5e.1 Screens | `feature/remote-access-ui` | Settings › Network › Remote access, exposure panel | `web/` (only this feature's screens) |
 - 5c Backup criptografado e agendado, com restauração.
 - 5d Segurança da conta: 2FA (TOTP), dispositivos, vários usuários com permissões por pasta.
 - 5e Interface dessas telas.

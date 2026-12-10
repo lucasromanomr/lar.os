@@ -2,7 +2,9 @@
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
 mod config;
+mod disks_monitor;
 mod https;
+mod network_watch;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -11,8 +13,11 @@ use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
+use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::network::NetworkState;
+use lar_api::settings::SettingsState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
@@ -20,11 +25,20 @@ use lar_application::certificates::{
     ActivateStoredCertificates, DisableLocalHttps, EnableLocalHttps, GetLocalCa, ListCertificates,
     LocalIssuer, RenewLocalCertificate,
 };
+use lar_application::disks::{
+    DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
+    UnmountPartition,
+};
 use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::network::{
+    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
+    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+};
+use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::auth::{
@@ -33,8 +47,15 @@ use lar_infrastructure::auth::{
 use lar_infrastructure::certificates::{
     RcgenAuthority, RustlsCertificates, SqliteCertificateStore, SystemNetworkIdentity,
 };
+use lar_infrastructure::disks::{
+    LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
+};
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::network::{
+    NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+};
+use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use tokio_util::sync::CancellationToken;
@@ -70,6 +91,71 @@ async fn main() -> anyhow::Result<()> {
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
     };
+    let nm = NmBus::default();
+    let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
+    let network_changes = ChangeCoordinator::new(
+        Arc::new(NetworkManagerCheckpoints::new(nm.clone())),
+        Arc::new(SqlitePrimaryLinkStore::new(db.clone())),
+        Arc::new(SystemClock),
+        Arc::new(OsTokenSource),
+    );
+    let network = NetworkState {
+        status: GetNetworkStatus::new(network_control.clone(), network_changes.clone()),
+        scan: ScanWifi::new(network_control.clone()),
+        list_networks: ListWifiNetworks::new(network_control.clone()),
+        connect: ConnectWifi::new(network_control.clone(), network_changes.clone()),
+        disconnect: DisconnectWifi::new(network_control.clone(), network_changes.clone()),
+        forget: ForgetWifi::new(network_control.clone(), network_changes.clone()),
+        set_wifi_enabled: SetWifiEnabled::new(network_control.clone(), network_changes.clone()),
+        set_primary: SetPrimaryLink::new(network_control.clone(), network_changes.clone()),
+        confirm: ConfirmChange::new(network_changes.clone()),
+    };
+    let shutdown = CancellationToken::new();
+    tokio::spawn(network_watch::keep_primary_link(
+        ReapplyPrimaryLink::new(network_control, network_changes),
+        nm,
+        shutdown.clone(),
+    ));
+
+    // The disks holding these are never mounted or unmounted from the UI.
+    let files_root = std::fs::canonicalize(&config.files_root)
+        .with_context(|| format!("resolve {}", config.files_root.display()))?;
+    let protected = vec![
+        "/".into(),
+        std::fs::canonicalize(&config.data_dir)
+            .with_context(|| format!("resolve {}", config.data_dir.display()))?,
+        files_root.clone(),
+    ];
+    let volumes = files_root.join("Volumes");
+    let disk_probe = Arc::new(LsblkProbe);
+    let smart = Arc::new(SmartctlReader::default());
+    let disk_alerts = Arc::new(SqliteAlertStore::new(db.clone()));
+    let disk_health = Arc::new(WatchHealthCache::default());
+    let mounter = Arc::new(SystemMounter::new(volumes.clone()));
+    let mount_lock = MountLock::default();
+    let disks = DisksState {
+        list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
+        health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
+        mount: MountPartition::new(disk_probe.clone(), mounter.clone(), mount_lock.clone(), protected),
+        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes),
+        list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
+        dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
+    };
+    let refresh_disks =
+        RefreshDiskHealth::new(disk_probe, smart, disk_alerts, disk_health, Arc::new(SystemClock));
+
+    let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
+    let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
+    let settings = SettingsState {
+        get: GetSettings::new(settings_store.clone()),
+        update: UpdateSettings::new(
+            settings_store.clone(),
+            wallpapers.clone(),
+            Arc::new(HostTimezone::system()),
+        ),
+        upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
+        get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
+    };
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let cert_store = Arc::new(SqliteCertificateStore::open(
@@ -77,12 +163,12 @@ async fn main() -> anyhow::Result<()> {
         config.data_dir.join("certificates"),
     )?);
     let serving = Arc::new(RustlsCertificates::default());
-    let network = Arc::new(SystemNetworkIdentity);
+    let identity = Arc::new(SystemNetworkIdentity);
     let local_issuer = LocalIssuer::new(
         Arc::new(RcgenAuthority),
         cert_store.clone(),
         serving.clone(),
-        network.clone(),
+        identity.clone(),
         Arc::new(SystemClock),
     );
     for (id, e) in ActivateStoredCertificates::new(cert_store.clone(), serving.clone())
@@ -127,6 +213,9 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        network,
+        disks,
+        settings,
         gateway: GatewayState {
             list: ListRoutes::new(routes.clone()),
             create: CreateRoute::new(routes.clone()),
@@ -143,11 +232,10 @@ async fn main() -> anyhow::Result<()> {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
             disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
-            local_ca: GetLocalCa::new(cert_store, network),
+            local_ca: GetLocalCa::new(cert_store, identity),
         },
     };
     let gateway = state.gateway.clone();
-    let shutdown = CancellationToken::new();
     spawn_local_renewal(RenewLocalCertificate::new(local_issuer), shutdown.clone());
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
@@ -165,6 +253,8 @@ async fn main() -> anyhow::Result<()> {
         ))),
         None => None,
     };
+    // Background tasks stop when `shutdown` fires, right after the shutdown signal.
+    let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
 
     let listener = tokio::net::TcpListener::bind(config.addr)
         .await
@@ -179,7 +269,9 @@ async fn main() -> anyhow::Result<()> {
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(shutdown.clone().cancelled_owned())
         .await?;
+    // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
     if let Some(https) = https {
         https.await??;
     }
