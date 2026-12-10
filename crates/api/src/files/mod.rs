@@ -7,6 +7,7 @@ mod list_trash;
 mod move_entry;
 mod rename;
 mod restore_from_trash;
+mod thumbnail;
 mod trash;
 mod upload;
 
@@ -14,8 +15,8 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, TrashEntry, UploadFile,
+    CreateDirectory, DeleteFromTrash, DownloadFile, GetThumbnail, ListDirectory, ListTrash, MoveEntry,
+    RenameEntry, RestoreFromTrash, TrashEntry, UploadFile,
 };
 
 pub use create_dir::CreateDirRequest;
@@ -32,6 +33,7 @@ pub use trash::{TrashRequest, TrashedDto};
 pub struct FilesState {
     pub list: ListDirectory,
     pub download: DownloadFile,
+    pub thumbnail: GetThumbnail,
     pub upload: UploadFile,
     pub create_dir: CreateDirectory,
     pub rename: RenameEntry,
@@ -47,6 +49,7 @@ pub fn routes(state: FilesState) -> Router {
     Router::new()
         .route("/list", get(list::handle))
         .route("/download", get(download::handle))
+        .route("/thumbnail", get(thumbnail::handle))
         // Uploads stream to disk, so the default 2 MB body limit does not apply here.
         .route("/upload", post(upload::handle).layer(DefaultBodyLimit::disable()))
         .route("/mkdir", post(create_dir::handle))
