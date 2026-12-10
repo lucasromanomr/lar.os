@@ -20,7 +20,7 @@ export function RunningVersions({ appId, refresh }: Props) {
   if (!loaded.data || loaded.data.data.services.length === 0) return null;
   const { data, now } = loaded.data;
   return (
-    <Section title={t("installed.versions.title")}>
+    <Section inset={false} title={t("installed.versions.title")}>
       <ListGroup>
         {data.services.map((s) => (
           <ServiceRow key={s.service} service={s} now={now} />

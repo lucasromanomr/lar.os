@@ -1,9 +1,10 @@
-import { Boxes, Container } from "@/design/icons";
+import { ArrowUp, Boxes, Container } from "@/design/icons";
 import type { AppUpdateDto } from "@/api/appJobs";
 import type { AppDto, AppsOverviewDto } from "@/api/apps";
 import { AppIcon, Badge, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
 import { AppMenuArea, type AppMenuContext } from "./menu/AppMenuArea";
+import { activeJob, phaseKey, type JobsByApp } from "@/lib/appJobs/jobs";
 import { statusKey, statusTone } from "./status";
 import styles from "./Installed.module.css";
 
@@ -24,7 +25,7 @@ export function InstalledSidebar({ data, menu, selected, onSelect }: Props) {
             <SidebarItem
               label={app.name}
               icon={<AppIcon icon={Boxes} tone="indigo" size={28} src={app.icon ?? undefined} />}
-              trailing={<AppTrailing app={app} updates={menu.updates} />}
+              trailing={<AppTrailing app={app} updates={menu.updates} jobs={menu.jobs} />}
               selected={selected?.kind === "app" && selected.id === app.id}
               onSelect={() => onSelect({ kind: "app", id: app.id })}
             />
@@ -46,9 +47,32 @@ export function InstalledSidebar({ data, menu, selected, onSelect }: Props) {
   );
 }
 
-/** An "Update" badge when the store has a newer version, else the state dot. */
-export function AppTrailing({ app, updates, full }: { app: AppDto; updates: readonly AppUpdateDto[]; full?: boolean }) {
-  if (updates.some((u) => u.appId === app.id)) return <Badge tone="accent">{t("installed.updateBadge")}</Badge>;
-  if (full) return <Badge tone={statusTone(app.status)} dot>{t(statusKey(app.status))}</Badge>;
-  return <span className={styles.dot} data-status={statusTone(app.status)} role="img" aria-label={t(statusKey(app.status))} />;
+/**
+ * What a job is doing (install, update...), an "Update" badge when the store has a newer version,
+ * else the state. The sidebar is narrow, so there it shrinks to a dot or a small arrow.
+ */
+export function AppTrailing({ app, updates, jobs, full }: { app: AppDto; updates: readonly AppUpdateDto[]; jobs: JobsByApp; full?: boolean }) {
+  const job = activeJob(jobs, app.id);
+  const update = updates.some((u) => u.appId === app.id);
+  if (!full) {
+    if (job) return <span className={styles.dot} data-status="accent" role="img" aria-label={t(phaseKey(job.phase))} />;
+    if (update) {
+      return (
+        <span className={styles.pip} role="img" aria-label={t("installed.updateBadge")} title={t("installed.updateBadge")}>
+          <ArrowUp aria-hidden="true" />
+        </span>
+      );
+    }
+    return <span className={styles.dot} data-status={statusTone(app.status)} role="img" aria-label={t(statusKey(app.status))} />;
+  }
+  if (job) {
+    return (
+      <Badge tone="accent">
+        <span className={styles.busy} aria-hidden="true" />
+        {t(phaseKey(job.phase))}
+      </Badge>
+    );
+  }
+  if (update) return <Badge tone="accent">{t("installed.updateBadge")}</Badge>;
+  return <Badge tone={statusTone(app.status)} dot>{t(statusKey(app.status))}</Badge>;
 }

@@ -1,8 +1,7 @@
-import { ExternalLink, Play, RotateCw, Settings, Square } from "@/design/icons";
 import { useRef, useState } from "react";
 import type { AppUpdateDto } from "@/api/appJobs";
 import { appsApi, type AppAction, type AppDto } from "@/api/apps";
-import { Badge, Button, ListGroup, ListRow, Section } from "@/design";
+import { Badge, ListGroup, ListRow, Section } from "@/design";
 import { t, type MessageKey } from "@/i18n";
 import { JobProgress } from "@/lib/appJobs/JobProgress";
 import { isFinished } from "@/lib/appJobs/jobs";
@@ -11,14 +10,14 @@ import { appUrl } from "@/lib/appUrl";
 import { LogViewer } from "./LogViewer";
 import type { AppSettingsTarget } from "./openAppSettings";
 import { useScrollToSection } from "./useScrollToSection";
-import { Maintenance } from "./manage/Maintenance";
 import { asPage, type SettingsPage } from "./settings/pages";
 import { SettingsLinks } from "./settings/SettingsLinks";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { RunningVersions } from "./versions/RunningVersions";
 import { Usage } from "./Usage";
-import { portLabel, primaryAction, statusKey, statusTone } from "./status";
-import { containerStatusText } from "./containerStatus";
+import { AppHeader } from "./AppHeader";
+import { portLabel } from "./status";
+import { containerStatusDetails, containerTone } from "./containerStatus";
 import styles from "./Installed.module.css";
 
 type Props = {
@@ -31,7 +30,7 @@ type Props = {
   target?: AppSettingsTarget;
 };
 
-/** One installed app: actions, maintenance jobs, usage, settings, containers and logs. */
+/** One installed app: header with actions, maintenance jobs, usage, settings, containers and logs. */
 export function AppPane({ app, update, dockerAvailable, onChanged, target }: Props) {
   const pane = useRef<HTMLDivElement>(null);
   useScrollToSection(pane, target);
@@ -48,7 +47,6 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
   // A maintenance job (install, update, settings...) owns the app until it ends.
   const locked = busy !== null || running !== undefined || !dockerAvailable;
   const url = appUrl(app.webPort, app.webPath, location.hostname);
-  const main = primaryAction(app.status);
   const refresh = `${job?.id ?? ""}:${job?.phase ?? ""}`;
 
   const act = (action: AppAction) => {
@@ -62,30 +60,16 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
 
   return (
     <div ref={pane} className={`${styles.pane} ${styles.forward}`}>
-      <div className={styles.actions}>
-        <Badge tone={statusTone(app.status)} dot>
-          {t(statusKey(app.status))}
-        </Badge>
-        {app.version && <span className={styles.muted}>{t("installed.version", { version: app.version })}</span>}
-        <span className={styles.spacer} />
-        {url && (
-          <Button variant="primary" size="sm" icon={<ExternalLink aria-hidden="true" />} onClick={() => window.open(url, "_blank", "noopener")}>
-            {t("installed.open")}
-          </Button>
-        )}
-        {main && (
-          <Button size="sm" disabled={locked} icon={main === "start" ? <Play aria-hidden="true" /> : <Square aria-hidden="true" />} onClick={() => act(main)}>
-            {t(main === "start" ? "installed.start" : "installed.stop")}
-          </Button>
-        )}
-        <Button size="sm" disabled={locked || app.status === "missing"} icon={<RotateCw aria-hidden="true" />} onClick={() => act("restart")}>
-          {t("installed.restart")}
-        </Button>
-        <Button size="sm" icon={<Settings aria-hidden="true" />} onClick={() => showPage("general")}>
-          {t("installed.menu.settingsShort")}
-        </Button>
-        <Maintenance app={app} update={update} busy={running !== undefined || !dockerAvailable} onNotice={setNotice} />
-      </div>
+      <AppHeader
+        app={app}
+        url={url}
+        locked={locked}
+        onAct={act}
+        onSettings={() => showPage("general")}
+        update={update}
+        maintenanceBusy={running !== undefined || !dockerAvailable}
+        onNotice={setNotice}
+      />
       {running && <JobProgress job={running} />}
       {job?.phase === "failed" && (
         <p className={styles.error}>
@@ -106,7 +90,12 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
       <Section inset={false} title={t("installed.containers")}>
         <ListGroup>
           {app.containers.map((c) => (
-            <ListRow key={c.id} title={c.service ?? c.name} subtitle={[c.image, portLabel(c)].filter(Boolean).join(" · ")} trailing={<span className={styles.muted}>{containerStatusText(c)}</span>} />
+            <ListRow
+              key={c.id}
+              title={c.service ?? c.name}
+              subtitle={[c.image, portLabel(c), ...containerStatusDetails(c)].filter(Boolean).join(" · ")}
+              trailing={<Badge tone={containerTone(c.state)} dot>{t(`installed.container.${c.state}`)}</Badge>}
+            />
           ))}
         </ListGroup>
       </Section>

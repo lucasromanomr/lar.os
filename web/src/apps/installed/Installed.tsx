@@ -67,7 +67,8 @@ export function Installed() {
       <Plus aria-hidden="true" />
     </IconButton>
   );
-  const title = selected?.kind === "app" ? selected.app.name : selected?.kind === "other" ? t("installed.other") : t("apps.installed");
+  // An app's page shows its name in its own header band.
+  const title = selected?.kind === "app" ? "" : selected?.kind === "other" ? t("installed.other") : t("apps.installed");
   const sidebarSelection = selected?.kind === "app" ? { kind: "app" as const, id: selected.app.id } : selected;
   const pickApp = (id: string) => (setFailed(false), setSelection({ kind: "app", id }));
 
