@@ -3,11 +3,28 @@ import { APPS } from "@/apps/registry";
 import { AppIcon, Button, Dialog, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
 import { installedId, showApp } from "./homeApps";
-import { MAX_WIDGETS, WIDGET_KINDS, addWidget } from "./homeLayout";
+import { MAX_WIDGETS, WIDGET_KINDS, type WidgetKind, addWidget } from "./homeLayout";
 import { updateHome, useHomeLayout } from "./homeStore";
 import { WIDGET_LOOK, widgetName } from "./WidgetView";
 import { iconFacts, useAppIcons } from "../../common/presence/useAppIcons";
 import styles from "./HomeEdit.module.css";
+
+/** Every widget kind to add (kinds can repeat); a full screen says so instead. */
+export function WidgetKinds({ full, onPick }: { full: boolean; onPick: (kind: WidgetKind) => void }) {
+  return (
+    <ListGroup title={t("home.add.widgets")} footer={full ? t("home.add.full", { n: MAX_WIDGETS }) : undefined}>
+      {WIDGET_KINDS.map((kind) => (
+        <ListRow
+          key={kind}
+          leading={<AppIcon icon={WIDGET_LOOK[kind].icon} tone={WIDGET_LOOK[kind].tone} size={32} />}
+          title={widgetName(kind)}
+          trailing={<Plus aria-hidden="true" />}
+          onClick={full ? undefined : () => onPick(kind)}
+        />
+      ))}
+    </ListGroup>
+  );
+}
 
 /**
  * Add to the home screen: every widget kind (kinds can repeat) and the apps removed from it.
@@ -25,17 +42,7 @@ export function AddWidget({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={t("home.add.title")} actions={<Button onClick={onClose}>{t("common.cancel")}</Button>}>
       <div className={styles.settings}>
-        <ListGroup title={t("home.add.widgets")} footer={full ? t("home.add.full", { n: MAX_WIDGETS }) : undefined}>
-          {WIDGET_KINDS.map((kind) => (
-            <ListRow
-              key={kind}
-              leading={<AppIcon icon={WIDGET_LOOK[kind].icon} tone={WIDGET_LOOK[kind].tone} size={32} />}
-              title={widgetName(kind)}
-              trailing={<Plus aria-hidden="true" />}
-              onClick={full ? undefined : pick((l) => addWidget(l, kind))}
-            />
-          ))}
-        </ListGroup>
+        <WidgetKinds full={full} onPick={(kind) => pick((l) => addWidget(l, kind))()} />
         {removed.length + removedInstalled.length > 0 && (
           <ListGroup title={t("home.add.apps")}>
             {removed.map((app) => (
