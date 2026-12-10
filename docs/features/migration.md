@@ -98,10 +98,10 @@ Apps are taken over one at a time, after the account. For each one:
 Parked containers stay until someone removes them; once the app works in LarOS, `docker container prune` or Docker's own tools clean them up. Shortcut: restoring starts every parked container, also ones that were already stopped before parking.
 
 ### Shares
-Home io shares a folder (`source_path`, absolute) under a name, open to guests on the network. LarOS keeps the same name and folder:
+Home io shares a folder under a name, open to guests on the network. `source_path` is relative to Home io's `FILES_ROOT` (`/DATA` by default; e.g. `Download/torrents`), so it is joined with that root first; an absolute path is used as it is. LarOS keeps the same name and folder:
 1. The folder must be inside LarOS's Files root, because a LarOS share is a path relative to it. In trial mode the root is `/var/lib/lar/files`, so shares of `/DATA/...` show `later` with note `outsideFilesRoot`; set `LAR_FILES_ROOT=/DATA` and run again.
 2. A share whose name LarOS already has (ignoring case) is `skip`; a name LarOS does not accept is `manual`.
-3. Applying creates the share through the shares feature (same checks as the UI: the folder must exist), with guest access (as on Home io) and write access for the LarOS account that matches Home io's, which signs in with its SMB password (set it in LarOS Settings). A failure is `manual` with note `importFailed` and the reason.
+3. Applying creates the share through the shares feature (same checks as the UI: the folder must exist; a missing one is `manual` with the path in the reason, and nothing is created), with guest access (as on Home io) and write access for the LarOS account that matches Home io's, which signs in with its SMB password (set it in LarOS Settings). A failure is `manual` with note `importFailed` and the reason.
 4. In trial mode LarOS's Samba file is not included by `smb.conf`, so Home io keeps serving the shares; nothing changes for clients. When switching, add LarOS's include and remove Home io's user shares (`net usershare delete <name>`) and its bind mounts.
 
 ## CasaOS and ZimaOS (design)
