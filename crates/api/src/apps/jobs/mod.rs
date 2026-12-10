@@ -11,6 +11,9 @@ mod list;
 mod plan;
 mod remove;
 mod rollback;
+mod settings;
+mod settings_dto;
+mod settings_patch;
 mod update;
 mod updates;
 
@@ -19,8 +22,8 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::{delete, get, post};
 use lar_application::apps::{
-    CheckUpdates, ConvertCustomApp, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp,
-    RollbackApp, UpdateApp, WatchAppEvents,
+    CheckUpdates, ConvertCustomApp, GetAppSettings, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall,
+    RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 
 pub use convert::{ConvertRequest, ConvertedAppDto};
@@ -30,6 +33,8 @@ pub use events::ContainerEventDto;
 pub use form::{AppFormDto, EnvVarDto, FormPortDto, FormVolumeDto};
 pub use install::InstallRequest;
 pub use plan::{InstallPreviewDto, PermissionsDto, PlannedPortDto};
+pub use settings_dto::{AppNetworkDto, AppSettingsDto, AppSettingsPatch, RestartPolicyDto};
+pub use settings_patch::AppSettingsSaved;
 pub use updates::AppUpdateDto;
 
 /// Use cases behind the job routes.
@@ -42,6 +47,8 @@ pub struct AppJobsState {
     pub update: UpdateApp,
     pub rollback: RollbackApp,
     pub remove: RemoveApp,
+    pub settings: GetAppSettings,
+    pub update_settings: UpdateAppSettings,
     pub jobs: ListJobs,
     pub updates: Arc<CheckUpdates>,
     pub events: WatchAppEvents,
@@ -60,5 +67,9 @@ pub fn job_routes(state: AppJobsState) -> Router {
         .route("/{id}", delete(remove::handle))
         .route("/{id}/update", post(update::handle))
         .route("/{id}/rollback", post(rollback::handle))
+        .route(
+            "/{id}/settings",
+            get(settings::handle).patch(settings_patch::handle),
+        )
         .with_state(state)
 }

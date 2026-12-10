@@ -27,6 +27,7 @@ pub struct World {
     pub taken: Mutex<BTreeSet<u16>>,
     pub previous: Mutex<Option<String>>,
     pub tasks: Mutex<Vec<BackgroundTask>>,
+    pub settings: Mutex<lar_domain::apps::AppSettings>,
     catalog: Arc<Catalog>,
     events: broadcast::Sender<AppEvent>,
 }
@@ -61,6 +62,7 @@ impl World {
             taken: Mutex::default(),
             previous: Mutex::default(),
             tasks: Mutex::default(),
+            settings: Mutex::default(),
             catalog: Arc::new(catalog),
             events: broadcast::channel(64).0,
         })
@@ -69,6 +71,8 @@ impl World {
     pub fn runtime(self: &Arc<Self>) -> AppsRuntime {
         AppsRuntime {
             repo: self.clone(),
+            settings: self.clone(),
+            networks: self.clone(),
             engine: self.clone(),
             images: self.clone(),
             compose: self.clone(),
@@ -178,6 +182,12 @@ impl AppFiles for World {
     fn compose_path(&self, id: &AppId) -> PathBuf {
         PathBuf::from(format!("/apps/{id}/docker-compose.yml"))
     }
+    async fn write_base(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn read_base(&self, _: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(None)
+    }
     async fn save_previous(&self, _: &AppId) -> Result<(), DomainError> {
         Ok(())
     }
@@ -241,39 +251,5 @@ impl AppEvents for World {
 impl ContainerEvents for World {
     async fn container_events(&self) -> Result<EventStream<ContainerEvent>, DomainError> {
         Ok(EventStream::new(stream::empty()))
-    }
-}
-
-/// Custom sources answered from fixed text: the routes' mapping is what is tested.
-#[async_trait]
-impl lar_domain::apps::ComposeSources for World {
-    async fn fetch(&self, url: &lar_domain::apps::ComposeUrl) -> Result<String, DomainError> {
-        match url.as_str() {
-            "https://example.com/app.yml" => Ok(STORE_COMPOSE.into()),
-            _ => Err(DomainError::Unavailable("the file could not be downloaded")),
-        }
-    }
-
-    fn convert_docker_run(&self, command: &str) -> Result<lar_domain::apps::ConvertedCompose, DomainError> {
-        if command.contains("--bogus") {
-            return Err(DomainError::Invalid("unsupported options: --bogus".into()));
-        }
-        Ok(lar_domain::apps::ConvertedCompose {
-            compose: "services:\n  demo:\n    image: busybox\n    privileged: true\n    ports: ['9000:80']\n"
-                .into(),
-            name: Some("demo".into()),
-            warnings: vec!["--rm is ignored".into()],
-        })
-    }
-
-    fn convert_form(
-        &self,
-        form: &lar_domain::apps::AppForm,
-    ) -> Result<lar_domain::apps::ConvertedCompose, DomainError> {
-        Ok(lar_domain::apps::ConvertedCompose {
-            compose: format!("services:\n  {}:\n    image: {}\n", form.name, form.image),
-            name: None,
-            warnings: vec![],
-        })
     }
 }

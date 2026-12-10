@@ -17,14 +17,19 @@ pub struct JobTicketDto {
     pub app_id: String,
 }
 
+impl From<JobTicket> for JobTicketDto {
+    fn from(ticket: JobTicket) -> Self {
+        Self {
+            job_id: ticket.job_id.0,
+            app_id: ticket.app_id.to_string(),
+        }
+    }
+}
+
 impl JobTicketDto {
     /// The `202 Accepted` response for a started job.
     pub fn accepted(ticket: JobTicket) -> (StatusCode, Json<Self>) {
-        let dto = Self {
-            job_id: ticket.job_id.0,
-            app_id: ticket.app_id.to_string(),
-        };
-        (StatusCode::ACCEPTED, Json(dto))
+        (StatusCode::ACCEPTED, Json(ticket.into()))
     }
 }
 
@@ -36,6 +41,7 @@ pub enum JobKindDto {
     Update,
     Rollback,
     Remove,
+    Reconfigure,
 }
 
 /// Where a job is; `done` and `failed` are final.
@@ -82,6 +88,7 @@ impl From<Job> for JobDto {
                 JobKind::Update => JobKindDto::Update,
                 JobKind::Rollback => JobKindDto::Rollback,
                 JobKind::Remove => JobKindDto::Remove,
+                JobKind::Reconfigure => JobKindDto::Reconfigure,
             },
             phase: match j.phase {
                 JobPhase::Queued => JobPhaseDto::Queued,
