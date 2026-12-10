@@ -1,0 +1,49 @@
+/*
+ * Shared motion. Components animate with the duration and easing tokens; this file adds the
+ * pieces many screens reuse and the two ways to calm everything down:
+ * - `data-motion="off"` on <html> (Settings > Appearance > Animations, per device);
+ * - the system's "reduce motion" preference.
+ * Both end every transition and keyframe at once (they still fire their end events, so
+ * closing windows and sheets finish). The spinner keeps turning: it shows that work goes on.
+ */
+:root[data-motion="off"] {
+  --duration-fast: 0ms;
+  --duration-base: 0ms;
+  --duration-slow: 0ms;
+}
+
+:root[data-motion="off"] :not([role="status"]),
+:root[data-motion="off"] ::before,
+:root[data-motion="off"] ::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :not([role="status"]),
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* Content that just replaced other content (a page, a folder, a step) settles in. */
+.enter {
+  animation: enter var(--duration-base) var(--ease-out);
+}
+
+/* Items of a list that just appeared, one after the other (`--i` = position, capped at 8). */
+.enter-stagger {
+  animation: enter var(--duration-base) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 24ms);
+}
+
+@keyframes enter {
+  from { opacity: 0; translate: 0 6px; }
+}
