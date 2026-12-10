@@ -159,7 +159,12 @@ export function Files() {
   const single = selectedRows.length === 1 ? selectedRows[0] : undefined;
   const inTrash = loc.kind === "trash";
   const dirPath = loc.kind === "dir" ? loc.path : "";
-  const title = inTrash ? t("files.place.trash") : loc.path === "" ? t("files.place.home") : baseName(loc.path);
+  /** Favourite folders show their translated name; any other folder its own. */
+  const folderLabel = (path: string) => {
+    const place = PLACES.find((p) => p.path === path);
+    return place ? t(`files.place.${place.id}` as MessageKey) : baseName(path);
+  };
+  const title = inTrash ? t("files.place.trash") : folderLabel(loc.path);
 
   // Handheld nav bar: folder name as title, back goes to the parent folder.
   const { setTitle, setBack } = win;
@@ -169,7 +174,7 @@ export function Files() {
     if (parent === null) setBack(null);
     else
       setBack({
-        label: parent === "" ? t("files.place.home") : baseName(parent),
+        label: folderLabel(parent),
         run: () => go({ kind: "dir", path: parent }),
       });
   }, [title, loc, setTitle, setBack, go]);
@@ -731,7 +736,7 @@ export function Files() {
                     <li key={p}>
                       <button type="button" onClick={() => go({ kind: "dir", path: p })} {...dropProps(`@crumb-${p}`, dropInto(p))}>
                         {i === 0 ? <HardDrive aria-hidden="true" /> : <FileIcon kind="folder" name="" size={14} />}
-                        {i === 0 ? t("files.server") : baseName(p)}
+                        {i === 0 ? t("files.server") : folderLabel(p)}
                       </button>
                       {i < all.length - 1 && <ChevronRight aria-hidden="true" className="pathbar-sep" />}
                     </li>
