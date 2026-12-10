@@ -1,0 +1,188 @@
+use std::collections::BTreeMap;
+
+use lar_domain::DomainError;
+use lar_domain::apps::{
+    AppId, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobPhase, carry_ports,
+};
+
+use super::{AppsRuntime, JobHandle, JobTicket};
+
+/// Use case: update an app, going back on its own when the new version does not start.
+///
+/// Store apps move to the catalog's current file, keeping the ports the user
+/// chose; other apps pull their images again (moving tags such as `latest`).
+#[derive(Clone, Debug)]
+pub struct UpdateApp {
+    rt: AppsRuntime,
+}
+
+impl UpdateApp {
+    pub fn new(rt: AppsRuntime) -> Self {
+        Self { rt }
+    }
+
+    pub async fn execute(&self, id: &AppId) -> Result<JobTicket, DomainError> {
+        let mut record = super::require(self.rt.repo.as_ref(), id).await?;
+        let current = current_file(&self.rt, id).await?;
+        let next = self.next_file(&mut record, &current)?;
+        let job = self.rt.board.start(id, JobKind::Update)?;
+        let ticket = JobTicket {
+            job_id: job.id(),
+            app_id: id.clone(),
+        };
+        self.rt.run(job, move |rt, job| async move {
+            keep_current_images(&rt, &record.id, &current).await?;
+            rt.files.save_previous(&record.id).await?;
+            let outcome = async {
+                rt.pull_all(&job, &next).await?;
+                rt.start(&job, &next).await
+            }
+            .await;
+            match outcome {
+                Ok(()) => rt.repo.save(&record).await,
+                Err(e) => {
+                    job.phase(JobPhase::RollingBack, "going back to the previous version");
+                    restore(&rt, &job, &current)
+                        .await
+                        .map_err(|back| DomainError::External {
+                            what: "update and rollback",
+                            reason: format!("{e}; rollback: {back}"),
+                        })?;
+                    Err(DomainError::Conflict(format!(
+                        "the update failed and the previous version is back: {e}"
+                    )))
+                }
+            }
+        });
+        Ok(ticket)
+    }
+
+    /// The file to update to; sets the record's new version.
+    fn next_file(
+        &self,
+        record: &mut InstalledApp,
+        current: &ComposeFile,
+    ) -> Result<ComposeFile, DomainError> {
+        let AppSource::Store { store_id } = &record.source else {
+            return Ok(current.clone());
+        };
+        let app = self.rt.store_app(&AppId::parse(store_id)?)?;
+        let defaults = &self.rt.defaults;
+        let fresh = ComposeFile::render(&app.compose, &defaults.store_render(&record.id, BTreeMap::new()))?;
+        let moves = carry_ports(&current.published_ports(), &fresh.published_ports());
+        record.version = Some(app.version.clone());
+        ComposeFile::render(&app.compose, &defaults.store_render(&record.id, moves))
+    }
+}
+
+/// The app's running compose file, or `NotFound` when it has none.
+pub(super) async fn current_file(rt: &AppsRuntime, id: &AppId) -> Result<ComposeFile, DomainError> {
+    let text = rt
+        .files
+        .read_compose(id)
+        .await?
+        .ok_or_else(|| DomainError::NotFound(format!("compose file of {id}")))?;
+    ComposeFile::parse(&text)
+}
+
+/// Names every image `file` runs `lar-rollback/<app>-<service>:prev`, so an
+/// update that moves a tag cannot lose the image it replaced.
+async fn keep_current_images(rt: &AppsRuntime, id: &AppId, file: &ComposeFile) -> Result<(), DomainError> {
+    for (service, image) in file.images() {
+        if rt.images.exists(&image).await? {
+            rt.images.tag(&image, &ImageRef::rollback(id, &service)).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Brings back `previous`: its images get their names back from the rollback
+/// tags, then the app starts from that file again.
+pub(super) async fn restore(
+    rt: &AppsRuntime,
+    job: &JobHandle,
+    previous: &ComposeFile,
+) -> Result<(), DomainError> {
+    let id = job.app();
+    for (service, image) in previous.images() {
+        let kept = ImageRef::rollback(id, &service);
+        if rt.images.exists(&kept).await? {
+            rt.images.tag(&kept, &image).await?;
+        }
+    }
+    rt.start(job, previous).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fakes::{World, installed_store_app, store_app};
+    use super::*;
+
+    const V1: &str = "services:\n  web:\n    image: nginx:1\n    ports: ['8080:80']\n";
+    const V2: &str = "services:\n  web:\n    image: nginx:2\n    ports: ['8080:80']\n";
+
+    fn id() -> AppId {
+        AppId::parse("web").unwrap()
+    }
+
+    fn world() -> World {
+        let world = World::new(vec![store_app("web", V2)]);
+        world.install(installed_store_app("web"), &V1.replace("8080:80", "9090:80"));
+        world
+    }
+
+    #[tokio::test]
+    async fn moves_to_the_store_version_keeping_chosen_ports() {
+        let world = world();
+        UpdateApp::new(world.runtime()).execute(&id()).await.unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let yaml = world.compose_of("web").unwrap();
+        assert!(yaml.contains("nginx:2") && yaml.contains("9090:80"), "{yaml}");
+        assert_eq!(world.saved("web").unwrap().version.as_deref(), Some("2.0"));
+        assert_eq!(
+            world.calls(),
+            [
+                "tag nginx:1 lar-rollback/web-web:prev",
+                "save-previous web",
+                "pull nginx:2",
+                "up lar-web"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_failed_update_rolls_back_on_its_own() {
+        let world = world();
+        world.fail_pull("nginx:2");
+        UpdateApp::new(world.runtime()).execute(&id()).await.unwrap();
+        world.settle().await;
+        let job = world.last_job();
+        assert_eq!(job.phase, JobPhase::Failed);
+        assert!(job.error.unwrap().contains("previous version is back"));
+        assert!(world.compose_of("web").unwrap().contains("nginx:1"));
+        assert_eq!(
+            world.calls(),
+            [
+                "tag nginx:1 lar-rollback/web-web:prev",
+                "save-previous web",
+                "pull nginx:2",
+                "tag lar-rollback/web-web:prev nginx:1",
+                "up lar-web"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn unknown_apps_and_busy_apps_are_refused() {
+        let world = world();
+        let update = UpdateApp::new(world.runtime());
+        let missing = update.execute(&AppId::parse("nope").unwrap()).await;
+        assert!(matches!(missing, Err(DomainError::NotFound(_))));
+        let _busy = world.runtime().board.start(&id(), JobKind::Remove).unwrap();
+        assert!(matches!(
+            update.execute(&id()).await,
+            Err(DomainError::Conflict(_))
+        ));
+    }
+}

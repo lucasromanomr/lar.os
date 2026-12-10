@@ -1,0 +1,55 @@
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { ContextMenuArea } from "@/design";
+import { t } from "@/i18n";
+import { dateText, kindText, sizeText } from "../lib/messages";
+import type { Sort, SortKey } from "../lib/sort";
+import { FileIcon } from "./FileIcon";
+import { SORT_KEYS } from "./folderMenus";
+import { entryItems } from "./entryMenu";
+import { pressProps, type EntriesViewProps } from "./entryPress";
+import styles from "./FileList.module.css";
+
+export type FileListProps = EntriesViewProps & { sort: Sort; onSort: (key: SortKey) => void };
+
+/** List view with sortable columns. Narrow panels keep only the name, with details below it. */
+export function FileList(props: FileListProps) {
+  const { entries, selected, handlers, sort, onSort } = props;
+  const Arrow = sort.ascending ? ChevronUp : ChevronDown;
+  return (
+    <div className={styles.list} role="group" aria-label={t("files.view.list")}>
+      <div className={styles.header}>
+        {SORT_KEYS.map((key) => (
+          <button key={key} type="button" className={styles.column} data-col={key} data-sorted={sort.key === key || undefined} onClick={() => onSort(key)}>
+            {t(`files.sort.${key}`)}
+            {sort.key === key && (
+              <>
+                <Arrow aria-hidden="true" />
+                <span className="sr-only">{t(sort.ascending ? "files.sort.ascending" : "files.sort.descending")}</span>
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+      <ul className={styles.rows}>
+        {entries.map((entry) => (
+          <li key={entry.path}>
+            <ContextMenuArea items={entryItems(entry, selected, handlers)}>
+              <button type="button" className={styles.row} {...pressProps(entry, props)}>
+                <span className={styles.name} data-col="name">
+                  <FileIcon entry={entry} size={20} />
+                  <span className={styles.text}>
+                    <span className="truncate">{entry.name}</span>
+                    <span className={styles.details}>{`${dateText(entry.modified)} · ${sizeText(entry)}`}</span>
+                  </span>
+                </span>
+                <span data-col="modified">{dateText(entry.modified)}</span>
+                <span data-col="size">{sizeText(entry)}</span>
+                <span data-col="type">{kindText(entry)}</span>
+              </button>
+            </ContextMenuArea>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

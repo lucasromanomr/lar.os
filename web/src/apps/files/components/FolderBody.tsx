@@ -1,0 +1,40 @@
+import { FolderOpen, FolderX, SearchX, TriangleAlert } from "lucide-react";
+import { Button, EmptyState, Spinner } from "@/design";
+import { t } from "@/i18n";
+import type { Folder } from "../hooks/useFolder";
+import { nextSort } from "../lib/sort";
+import { FileList } from "./FileList";
+import { IconGrid } from "./IconGrid";
+import type { EntriesViewProps } from "./entryPress";
+import styles from "./FolderView.module.css";
+
+export type FolderBodyProps = Omit<EntriesViewProps, "entries" | "selection" | "selected"> & {
+  folder: Folder;
+  /** Shown when a sidebar favourite does not exist on disk yet. */
+  onCreateMissing?: () => void;
+};
+
+/** What fills the panel: the items, or a loading / empty / error state. */
+export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps) {
+  const { listing, entries } = folder;
+  if (listing.status === "error") {
+    if (listing.code === "not_found" && onCreateMissing) {
+      return <EmptyState icon={FolderX} title={t("files.missing.title")} actions={<Button variant="primary" onClick={onCreateMissing}>{t("files.missing.create")}</Button>} />;
+    }
+    return <EmptyState icon={TriangleAlert} title={t("files.loadFailed")} actions={<Button onClick={listing.reload}>{t("common.retry")}</Button>} />;
+  }
+  if (!listing.items) return <div className={styles.center}><Spinner label={t("common.loading")} /></div>;
+  if (entries.length === 0) {
+    return folder.query ? (
+      <EmptyState icon={SearchX} title={t("files.noResults", { query: folder.query })} />
+    ) : (
+      <EmptyState icon={FolderOpen} title={t("files.empty.title")} description={t("files.empty.hint")} />
+    );
+  }
+  const props = { ...view, entries, selection: folder.selection, selected: folder.selected };
+  return folder.view === "icons" ? (
+    <IconGrid {...props} />
+  ) : (
+    <FileList {...props} sort={folder.sort} onSort={(key) => folder.setSort(nextSort(folder.sort, key))} />
+  );
+}

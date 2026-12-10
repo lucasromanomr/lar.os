@@ -1,0 +1,156 @@
+use std::collections::BTreeMap;
+use std::time::SystemTime;
+
+use lar_domain::DomainError;
+use lar_domain::apps::{AppId, AppSource, ComposeFile, InstalledApp, JobKind, plan_ports};
+
+use super::{AppsRuntime, JobTicket};
+
+/// Use case: install an app from the store, in the background.
+#[derive(Clone, Debug)]
+pub struct InstallStoreApp {
+    rt: AppsRuntime,
+}
+
+impl InstallStoreApp {
+    pub fn new(rt: AppsRuntime) -> Self {
+        Self { rt }
+    }
+
+    /// Checks everything that can fail fast (store entry, processor, ports,
+    /// already installed), then installs in the background.
+    pub async fn execute(
+        &self,
+        store_id: &AppId,
+        overrides: &BTreeMap<u16, u16>,
+    ) -> Result<JobTicket, DomainError> {
+        let app = self.rt.store_app(store_id)?;
+        let defaults = &self.rt.defaults;
+        if !app.supports(&defaults.arch) {
+            return Err(DomainError::Invalid(format!(
+                "{} does not run on {}",
+                app.name, defaults.arch
+            )));
+        }
+        let fresh = ComposeFile::render(&app.compose, &defaults.store_render(&app.id, BTreeMap::new()))?;
+        let plan =
+            plan_ports(&fresh.published_ports(), &self.rt.taken_ports().await?, overrides)?.require_free()?;
+        let web_port = app.web_port.map(|p| plan.final_port(p));
+        let file = ComposeFile::render(&app.compose, &defaults.store_render(&app.id, plan.moves))?;
+        let record = InstalledApp {
+            id: app.id.clone(),
+            name: app.name.clone(),
+            icon: Some(app.icon.clone()).filter(|i| !i.is_empty()),
+            web_port,
+            web_path: app.web_path.clone(),
+            source: AppSource::Store {
+                store_id: app.id.to_string(),
+            },
+            version: Some(app.version.clone()),
+            installed_at: SystemTime::now(),
+        };
+        self.rt.require_new(&record.id).await?;
+        install(&self.rt, record, file)
+    }
+}
+
+/// Starts the install job shared by store and custom installs.
+pub(super) fn install(
+    rt: &AppsRuntime,
+    record: InstalledApp,
+    file: ComposeFile,
+) -> Result<JobTicket, DomainError> {
+    let job = rt.board.start(&record.id, JobKind::Install)?;
+    let ticket = JobTicket {
+        job_id: job.id(),
+        app_id: record.id.clone(),
+    };
+    rt.run(job, move |rt, job| async move {
+        let existed = rt.files.ensure_data_dir(&record.id).await?;
+        let outcome = async {
+            rt.pull_all(&job, &file).await?;
+            rt.start(&job, &file).await?;
+            rt.repo.save(&record).await
+        }
+        .await;
+        if outcome.is_err() {
+            rt.clean_failed_install(&record.id, !existed).await;
+        }
+        outcome
+    });
+    Ok(ticket)
+}
+
+#[cfg(test)]
+mod tests {
+    use lar_domain::apps::JobPhase;
+
+    use super::super::fakes::{World, store_app};
+    use super::*;
+
+    const FILE: &str = "services:\n  web:\n    image: nginx:1\n    ports: ['8080:80']\n    volumes: ['/DATA/AppData/$AppID:/data']\n";
+
+    fn id() -> AppId {
+        AppId::parse("web").unwrap()
+    }
+
+    #[tokio::test]
+    async fn installs_with_moved_ports_and_data_root() {
+        let world = World::new(vec![store_app("web", FILE)]);
+        world.taken(&[8080]);
+        let install = InstallStoreApp::new(world.runtime());
+        let err = install.execute(&id(), &BTreeMap::new()).await.unwrap_err();
+        assert!(matches!(err, DomainError::Conflict(_)));
+
+        install
+            .execute(&id(), &BTreeMap::from([(8080, 9090)]))
+            .await
+            .unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let saved = world.saved("web").unwrap();
+        assert_eq!(saved.web_port, Some(9090));
+        let yaml = world.compose_of("web").unwrap();
+        assert!(
+            yaml.contains("9090:80") && yaml.contains("/files/AppData/web:/data"),
+            "{yaml}"
+        );
+        assert_eq!(world.calls(), ["pull nginx:1", "up lar-web"]);
+        let again = install
+            .execute(&id(), &BTreeMap::from([(8080, 9091)]))
+            .await
+            .unwrap_err();
+        assert!(matches!(again, DomainError::Conflict(_)));
+    }
+
+    #[tokio::test]
+    async fn failed_install_cleans_up_but_keeps_existing_data() {
+        let world = World::new(vec![store_app("web", FILE)]);
+        world.fail_up();
+        world.data_exists("web");
+        InstallStoreApp::new(world.runtime())
+            .execute(&id(), &BTreeMap::new())
+            .await
+            .unwrap();
+        world.settle().await;
+        let job = world.last_job();
+        assert_eq!(job.phase, JobPhase::Failed);
+        assert!(world.saved("web").is_none());
+        assert_eq!(
+            world.calls(),
+            ["pull nginx:1", "up lar-web", "down lar-web", "remove-app web"]
+        );
+    }
+
+    #[tokio::test]
+    async fn refuses_other_processors() {
+        let mut app = store_app("web", FILE);
+        app.architectures = vec!["riscv".into()];
+        let world = World::new(vec![app]);
+        let err = InstallStoreApp::new(world.runtime())
+            .execute(&id(), &BTreeMap::new())
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DomainError::Invalid(_)));
+    }
+}

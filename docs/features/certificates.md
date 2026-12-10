@@ -17,23 +17,23 @@ Real HTTPS on every access path: at home without a domain (local authority), wit
 The owner enters a main domain (for example `home.example.com`). Lar answers at `home.example.com` and each app can get `<app>.home.example.com`.
 
 ### ACME account
-- Created on the first issuance, with the owner's optional email. The account key lives in `LAR_DATA_DIR/certificates/acme-account.json` (`0600`).
+- Created on the first issuance, with the owner's optional email. Credentials live in `LAR_DATA_DIR/certificates/acme-account-production.json` or `acme-account-staging.json` (`0600`), one account per environment.
 - Environment: Let's Encrypt production. A "Test with the staging environment" setting uses staging, so the issuance limit is not spent while the owner gets the setup right.
 
 ### HTTP-01 challenge
-- For owners who forwarded ports 80 and 443 on the router. One certificate per name (no wildcard).
+- For owners who forwarded ports 80 and 443 on the router, with `LAR_ADDR` on port 80. No wildcard; for now the certificate covers the main domain only (app names need DNS-01).
 - Lar keeps the pending token in memory and answers at `/.well-known/acme-challenge/` (see [`gateway.md`](gateway.md)).
-- Before ordering, Lar checks that the name resolves to some IP; if not, it warns without spending an attempt.
+- Planned: before ordering, check that the name resolves to some IP and warn without spending an attempt.
 
 ### DNS-01 challenge
 - Needs no open port and allows a wildcard: one certificate for `home.example.com` and `*.home.example.com`.
 - First provider: Cloudflare, with an API token allowed to edit the zone's DNS (the same token can serve the tunnel). Other providers come later behind the same port.
-- Lar creates the `_acme-challenge` TXT record, waits for it to show up on the zone's authoritative name servers (direct query, up to 2 minutes), asks for validation and deletes the TXT at the end, on success or failure.
-- Optional: "Use this domain at home" also creates an A record pointing at the server's LAN IP. Some routers block DNS answers with private IPs (rebinding protection); the UI warns if the name does not resolve after creation.
+- Lar creates the `_acme-challenge` TXT record, waits until Cloudflare's public resolver (`cloudflare-dns.com`, DNS over HTTPS) answers it, polling every 5 s for up to 2 minutes, asks for validation and deletes the TXT at the end, on success or failure.
+- Planned: "Use this domain at home" also creates an A record pointing at the server's LAN IP. Some routers block DNS answers with private IPs (rebinding protection); the UI warns if the name does not resolve after creation.
 
 ### Renewal
-- A daily task renews anything with less than 30 days left, or earlier if Let's Encrypt asks through its renewal window (ARI).
-- Failure: retry after 1 h, 6 h and then every 24 h, with a notification once the notification center exists. The old certificate stays in use until it expires.
+- A daily task (also right after start) issues again when the certificate is missing, failed, has less than 30 days left or no longer covers the configured names. Planned: Let's Encrypt's renewal window (ARI).
+- Failure: the reason is recorded on the certificate (`failed`, `lastError`) and the next daily run tries again. Planned: retries after 1 h and 6 h, and a notification once the notification center exists. The old certificate stays in use until it expires.
 - The new certificate goes live at once, without dropping connections.
 
 ## Choosing a certificate
@@ -59,12 +59,15 @@ No name (access by IP) uses the local certificate.
 | `POST /local` | Turn on the local authority and issue the server certificate |
 | `DELETE /local` | Turn it off (deletes authority and certificate) |
 | `GET /local-ca.crt`, `GET /local-ca.mobileconfig` | The downloads above |
-| `PUT /acme` | `{ email?, staging, domain, challenge: "http01" \| "dns01", dnsProvider?: "cloudflare", lanRecord }` |
-| `POST /acme/issue` | Issue now (202; progress shows in `GET /`) |
-| `DELETE /{id}` | Remove an ACME certificate |
-| `PUT /dns/cloudflare` | `{ apiToken }`; Lar checks the token against the API before saving and only returns `{ configured: true }` |
+| `GET /acme` | `{ domain, email, staging, method, cloudflareTokenSaved }` (`domain` is `null` until set) |
+| `PUT /acme` | `{ domain, email?, staging?, method: "http01" \| "dns01" }`; `dns01` needs a saved Cloudflare token |
+| `POST /acme/issue` | Issue now (202; progress shows in `GET /`; 409 while one is running) |
+| `DELETE /{id}` | Planned: remove an ACME certificate |
+| `PUT /dns/cloudflare` | `{ token }`; Lar checks the token against the Cloudflare API before saving; 204, the token is never returned |
+
+`GET /.well-known/acme-challenge/{token}` is public (no session) and answers only tokens of a running order.
 
 ## Edge cases
 - A domain with capitals or a trailing dot: normalised. An IP instead of a domain: refused.
-- Two issuances for the same domain at once: the second waits for the first.
-- The Pi clock lagging (no RTC before NTP): if the system date is earlier than Lar's build date, issuance and renewal pause with a warning.
+- Two issuances at once: the second gets 409 Conflict.
+- Planned: the Pi clock lagging (no RTC before NTP): if the system date is earlier than Lar's build date, issuance and renewal pause with a warning.

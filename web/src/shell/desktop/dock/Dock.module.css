@@ -21,7 +21,8 @@
 }
 
 .launcher:hover,
-.launcher[aria-expanded="true"] {
+.launcher[aria-expanded="true"],
+.launcher[aria-pressed="true"] {
   background: var(--fill);
 }
 

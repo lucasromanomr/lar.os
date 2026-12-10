@@ -1,0 +1,59 @@
+// Files API: thin wrappers over `/api/v1/files` (see docs/features/files.md).
+import { ApiError, request } from "./client";
+import type { EntryDto } from "./generated/EntryDto";
+import type { ListingDto } from "./generated/ListingDto";
+import type { TrashedDto } from "./generated/TrashedDto";
+import type { TrashItemDto } from "./generated/TrashItemDto";
+
+export type { EntryDto as FileEntry } from "./generated/EntryDto";
+export type { EntryKindDto as FileKind } from "./generated/EntryKindDto";
+export type { TrashItemDto as TrashItem } from "./generated/TrashItemDto";
+
+const q = encodeURIComponent;
+
+export const filesApi = {
+  list: (path: string) => request<ListingDto>("GET", `/v1/files/list?path=${q(path)}`),
+  mkdir: (path: string) => request<EntryDto>("POST", "/v1/files/mkdir", { path }),
+  rename: (path: string, newName: string) => request<EntryDto>("POST", "/v1/files/rename", { path, newName }),
+  move: (from: string, toDir: string) => request<EntryDto>("POST", "/v1/files/move", { from, toDir }),
+  trash: (path: string) => request<TrashedDto>("POST", "/v1/files/trash", { path }),
+  trashList: () => request<TrashItemDto[]>("GET", "/v1/files/trash"),
+  restore: (id: number) => request<EntryDto>("POST", `/v1/files/trash/${id}/restore`),
+  deleteForever: (id: number) => request<void>("DELETE", `/v1/files/trash/${id}`),
+};
+
+/** URL that downloads a file; `inline` asks the server to show it (image preview). */
+export function downloadUrl(path: string, inline = false): string {
+  return `/api/v1/files/download?path=${q(path)}${inline ? "&inline=1" : ""}`;
+}
+
+export type UploadOptions = {
+  overwrite?: boolean;
+  signal?: AbortSignal;
+  onProgress?: (sentBytes: number) => void;
+};
+
+/**
+ * Streams one file into `dir`. Uses XMLHttpRequest because `fetch` has no upload progress.
+ * Rejects with ApiError (code `conflict` when the name exists, `aborted` when cancelled).
+ */
+export function uploadFile(dir: string, file: File, options: UploadOptions = {}): Promise<EntryDto> {
+  const { overwrite, signal, onProgress } = options;
+  const url = `/api/v1/files/upload?dir=${q(dir)}&name=${q(file.name)}${overwrite ? "&overwrite=1" : ""}`;
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.responseType = "json";
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (event) => onProgress?.(event.loaded);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.response as EntryDto);
+      const body = xhr.response as { error?: string; code?: string } | null;
+      reject(new ApiError(xhr.status, body?.code ?? `http_${xhr.status}`, body?.error ?? xhr.statusText));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "network", "upload failed"));
+    xhr.onabort = () => reject(new ApiError(0, "aborted", "upload cancelled"));
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+    xhr.send(file);
+  });
+}

@@ -1,0 +1,74 @@
+//! Background operations on apps (install, update, roll back, remove) and the
+//! events the UI follows them by.
+
+use std::fmt;
+
+use super::AppId;
+
+/// Identifier of a job, unique while the server runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct JobId(pub u64);
+
+impl fmt::Display for JobId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+/// What a job does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobKind {
+    Install,
+    Update,
+    Rollback,
+    Remove,
+}
+
+/// Where a job is. `Done` and `Failed` are final.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobPhase {
+    Queued,
+    /// Downloading images.
+    Pulling,
+    /// Creating and starting containers, waiting for them to be healthy.
+    Starting,
+    /// Going back to the previous version after a failed update.
+    RollingBack,
+    /// Stopping containers and deleting files.
+    Removing,
+    Done,
+    Failed,
+}
+
+impl JobPhase {
+    pub fn is_final(self) -> bool {
+        matches!(self, Self::Done | Self::Failed)
+    }
+}
+
+/// A snapshot of one job.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Job {
+    pub id: JobId,
+    pub app_id: AppId,
+    pub kind: JobKind,
+    pub phase: JobPhase,
+    /// From 0 to 1, for a progress bar.
+    pub progress: f32,
+    /// Image bytes downloaded so far, and the total known so far.
+    pub bytes_done: u64,
+    pub bytes_total: u64,
+    /// What is happening, for people (e.g. the image being pulled).
+    pub message: String,
+    /// Why the job failed.
+    pub error: Option<String>,
+}
+
+/// Something the UI should know about right away.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AppEvent {
+    /// A job moved.
+    Job(Job),
+    /// A container of an app started, stopped, died or changed health.
+    Container { app_id: AppId, action: String },
+}

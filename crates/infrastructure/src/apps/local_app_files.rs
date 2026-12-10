@@ -1,0 +1,168 @@
+use std::path::{Path, PathBuf};
+
+use async_trait::async_trait;
+use lar_domain::DomainError;
+use lar_domain::apps::{AppFiles, AppId};
+
+const COMPOSE: &str = "docker-compose.yml";
+const PREVIOUS: &str = "docker-compose.prev.yml";
+const APP_DATA: &str = "AppData";
+
+/// App files on the local disk: `<apps_dir>/<id>/docker-compose.yml` (plus the
+/// previous version) and data in `<files_root>/AppData/<id>`. Ids are checked
+/// `[a-z0-9-]`, so every path stays inside those folders.
+#[derive(Debug, Clone)]
+pub struct LocalAppFiles {
+    apps_dir: PathBuf,
+    files_root: PathBuf,
+}
+
+impl LocalAppFiles {
+    pub fn new(apps_dir: &Path, files_root: &Path) -> Result<Self, DomainError> {
+        let absolute = |p: &Path| std::path::absolute(p).map_err(|e| DomainError::external("apps folder", e));
+        Ok(Self {
+            apps_dir: absolute(apps_dir)?,
+            files_root: absolute(files_root)?,
+        })
+    }
+
+    fn dir(&self, id: &AppId) -> PathBuf {
+        self.apps_dir.join(id.as_str())
+    }
+
+    fn data(&self, id: &AppId) -> PathBuf {
+        self.files_root.join(APP_DATA).join(id.as_str())
+    }
+}
+
+fn io(e: std::io::Error) -> DomainError {
+    DomainError::external("apps folder", e)
+}
+
+async fn read_optional(path: &Path) -> Result<Option<String>, DomainError> {
+    match tokio::fs::read_to_string(path).await {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(io(e)),
+    }
+}
+
+async fn remove_dir(path: &Path) -> Result<(), DomainError> {
+    match tokio::fs::remove_dir_all(path).await {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(e)),
+        _ => Ok(()),
+    }
+}
+
+#[async_trait]
+impl AppFiles for LocalAppFiles {
+    async fn write_compose(&self, id: &AppId, yaml: &str) -> Result<PathBuf, DomainError> {
+        let dir = self.dir(id);
+        tokio::fs::create_dir_all(&dir).await.map_err(io)?;
+        let (file, temp) = (dir.join(COMPOSE), dir.join(format!("{COMPOSE}.tmp")));
+        tokio::fs::write(&temp, yaml).await.map_err(io)?;
+        tokio::fs::rename(&temp, &file).await.map_err(io)?;
+        Ok(file)
+    }
+
+    async fn read_compose(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        read_optional(&self.dir(id).join(COMPOSE)).await
+    }
+
+    fn compose_path(&self, id: &AppId) -> PathBuf {
+        self.dir(id).join(COMPOSE)
+    }
+
+    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
+        let dir = self.dir(id);
+        tokio::fs::copy(dir.join(COMPOSE), dir.join(PREVIOUS))
+            .await
+            .map(drop)
+            .map_err(io)
+    }
+
+    async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        read_optional(&self.dir(id).join(PREVIOUS)).await
+    }
+
+    async fn ensure_data_dir(&self, id: &AppId) -> Result<bool, DomainError> {
+        let data = self.data(id);
+        let existed = tokio::fs::try_exists(&data).await.map_err(io)?;
+        tokio::fs::create_dir_all(&data).await.map_err(io)?;
+        Ok(existed)
+    }
+
+    fn data_dir(&self, id: &AppId) -> String {
+        self.data(id).to_string_lossy().into_owned()
+    }
+
+    async fn remove_app(&self, id: &AppId) -> Result<(), DomainError> {
+        remove_dir(&self.dir(id)).await
+    }
+
+    async fn remove_data(&self, id: &AppId) -> Result<(), DomainError> {
+        // `AppData` itself could be a link somewhere else; never delete through one.
+        let app_data = self.files_root.join(APP_DATA);
+        match tokio::fs::symlink_metadata(&app_data).await {
+            Ok(meta) if meta.file_type().is_symlink() => return Err(DomainError::Forbidden),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(io(e)),
+            Ok(_) => {}
+        }
+        remove_dir(&self.data(id)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() -> (tempfile::TempDir, LocalAppFiles, AppId) {
+        let dir = tempfile::tempdir().unwrap();
+        let files = LocalAppFiles::new(&dir.path().join("apps"), &dir.path().join("files")).unwrap();
+        (dir, files, AppId::parse("web").unwrap())
+    }
+
+    #[tokio::test]
+    async fn writes_keeps_previous_and_removes() {
+        let (dir, files, id) = setup();
+        assert_eq!(files.read_compose(&id).await.unwrap(), None);
+        let path = files.write_compose(&id, "v1").await.unwrap();
+        assert_eq!(path, dir.path().join("apps/web/docker-compose.yml"));
+        assert_eq!(files.compose_path(&id), path);
+        files.save_previous(&id).await.unwrap();
+        files.write_compose(&id, "v2").await.unwrap();
+        assert_eq!(files.read_compose(&id).await.unwrap().as_deref(), Some("v2"));
+        assert_eq!(files.read_previous(&id).await.unwrap().as_deref(), Some("v1"));
+        files.remove_app(&id).await.unwrap();
+        files.remove_app(&id).await.unwrap();
+        assert!(!dir.path().join("apps/web").exists());
+    }
+
+    #[tokio::test]
+    async fn data_folder_is_created_once_and_removed_on_request() {
+        let (dir, files, id) = setup();
+        assert!(!files.ensure_data_dir(&id).await.unwrap());
+        assert!(files.ensure_data_dir(&id).await.unwrap());
+        assert_eq!(
+            files.data_dir(&id),
+            dir.path().join("files/AppData/web").to_string_lossy()
+        );
+        files.remove_data(&id).await.unwrap();
+        assert!(!dir.path().join("files/AppData/web").exists());
+    }
+
+    #[tokio::test]
+    async fn never_deletes_through_a_linked_app_data() {
+        let (dir, files, id) = setup();
+        let elsewhere = dir.path().join("elsewhere/web");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::create_dir_all(dir.path().join("files")).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("elsewhere"), dir.path().join("files/AppData")).unwrap();
+        assert!(matches!(
+            files.remove_data(&id).await,
+            Err(DomainError::Forbidden)
+        ));
+        assert!(elsewhere.exists());
+    }
+}
