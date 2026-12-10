@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { filesPrefs } from "../../hooks/useFilesPrefs";
 import { Playlist } from "./Playlist";
 import { VideoStage } from "./VideoStage";
+import { focusContent } from "./focusContent";
 import styles from "./Viewer.module.css";
 
 export type VideoPlayerProps = {
@@ -37,7 +38,7 @@ export function VideoPlayer({ videos, index, onIndex, onClose, onDownload }: Vid
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.content} onKeyDown={onKeyDown} aria-describedby={undefined}>
+        <Dialog.Content className={styles.content} onKeyDown={onKeyDown} onOpenAutoFocus={focusContent} aria-describedby={undefined}>
           <header className={styles.bar}>
             <IconButton label={t("files.preview.close")} onClick={onClose}>
               <X aria-hidden="true" />
