@@ -25,6 +25,7 @@ tempfile.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 futures-util = { workspace = true, features = ["std"] }
+zbus.workspace = true
 
 [lints]
 workspace = true
