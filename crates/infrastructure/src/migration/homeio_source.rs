@@ -15,6 +15,8 @@ use sqlx::{ConnectOptions as _, Connection as _};
 use super::{homeio_compose, homeio_env, homeio_password};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Postgres SQLSTATE for a table that does not exist.
+const UNDEFINED_TABLE: &str = "42P01";
 const DEFAULT_STACKS_ROOT: &str = "/var/lib/home-server/stacks";
 
 /// Reads a native Home io 2.0 install: its `.env`, its Postgres database (read-only
@@ -151,8 +153,12 @@ async fn read_snapshot(db: &mut PgConnection, stacks_root: &Path) -> Result<Snap
             "SELECT count(*) FROM scheduled_tasks",
         ),
     ] {
-        // Older 2.0 builds may lack a table; that just means there is nothing of it.
-        let count: i64 = sqlx::query_scalar(sql).fetch_one(&mut *db).await.unwrap_or(0);
+        // Older 2.0 builds may lack a table: nothing of it. Any other failure is reported.
+        let count: i64 = match sqlx::query_scalar(sql).fetch_one(&mut *db).await {
+            Ok(count) => count,
+            Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some(UNDEFINED_TABLE) => 0,
+            Err(e) => return Err(failed(e)),
+        };
         leftovers.push(Leftover {
             kind,
             count: usize::try_from(count).unwrap_or(0),

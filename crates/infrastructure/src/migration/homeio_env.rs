@@ -19,12 +19,28 @@ pub fn parse(text: &str) -> HashMap<String, String> {
 }
 
 fn unquote(value: &str) -> String {
-    for quote in ['"', '\''] {
-        if let Some(rest) = value.strip_prefix(quote)
-            && let Some(end) = rest.find(quote)
-        {
-            return rest[..end].to_owned();
+    if let Some(rest) = value.strip_prefix('\'')
+        && let Some(end) = rest.find('\'')
+    {
+        return rest[..end].to_owned();
+    }
+    if let Some(rest) = value.strip_prefix('"') {
+        // Double quotes allow \" \\ and \n inside; the first unescaped quote ends the value.
+        let mut out = String::new();
+        let mut chars = rest.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => return out,
+                '\\' => match chars.next() {
+                    Some('n') => out.push('\n'),
+                    Some(other) => out.push(other),
+                    None => break,
+                },
+                c => out.push(c),
+            }
         }
+        // No closing quote: keep the text as written.
+        return value.to_owned();
     }
     // Unquoted values end at an inline comment.
     match value.find(" #") {
@@ -88,13 +104,14 @@ mod tests {
         let env = parse(
             "# comment\nDATABASE_URL=\"postgresql://u:p@127.0.0.1:5432/home_server\"\n\
              STORE_STACKS_ROOT=/var/lib/home-server/stacks  # Stack files\n\
-             export FILES_ROOT='/DATA'\nEMPTY=\nnot a line\n",
+             export FILES_ROOT='/DATA'\nEMPTY=\nnot a line\nPASSWORD=\"ab\\\"cd\\\\e\" # note\n",
         );
         assert_eq!(env["DATABASE_URL"], "postgresql://u:p@127.0.0.1:5432/home_server");
         assert_eq!(env["STORE_STACKS_ROOT"], "/var/lib/home-server/stacks");
         assert_eq!(env["FILES_ROOT"], "/DATA");
         assert_eq!(env["EMPTY"], "");
-        assert_eq!(env.len(), 4);
+        assert_eq!(env["PASSWORD"], "ab\"cd\\e");
+        assert_eq!(env.len(), 5);
     }
 
     #[test]

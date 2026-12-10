@@ -8,12 +8,20 @@ use super::homeio_env::interpolate;
 
 /// Fills the variables the app's `.env` gave Compose, then pins every named volume
 /// to the volume Docker already made for `project`, so data carries over.
+///
+/// Errors never quote the file: compose files often hold passwords, and errors reach the log.
 pub fn adapt(compose: &str, project: &str, vars: &HashMap<String, String>) -> Result<String, String> {
-    let text = interpolate(compose, vars);
-    let mut doc: Value = serde_saphyr::from_str(&text).map_err(|e| e.to_string())?;
+    let mut doc: Value = serde_saphyr::from_str(compose).map_err(|e| match e.location() {
+        Some(at) => format!("invalid YAML at line {}, column {}", at.line(), at.column()),
+        None => "invalid YAML".to_owned(),
+    })?;
     if !doc.is_object() {
         return Err("compose file is not a mapping".into());
     }
+    // Filled after parsing, so a value with quotes or colons cannot break the YAML.
+    // shortcut: filled values stay strings; a field Compose types as a number (e.g. `replicas: ${N}`)
+    // then reaches it quoted. Convert by field if an app ever needs it.
+    fill(&mut doc, vars);
     if let Some(volumes) = doc.get_mut("volumes").and_then(Value::as_object_mut) {
         let project = project.to_lowercase();
         for (key, definition) in volumes.iter_mut() {
@@ -29,7 +37,16 @@ pub fn adapt(compose: &str, project: &str, vars: &HashMap<String, String>) -> Re
             *definition = json!({ "external": true, "name": name });
         }
     }
-    serde_saphyr::to_string(&doc).map_err(|e| e.to_string())
+    serde_saphyr::to_string(&doc).map_err(|_| "could not write the compose file".to_owned())
+}
+
+fn fill(value: &mut Value, vars: &HashMap<String, String>) {
+    match value {
+        Value::String(text) => *text = interpolate(text, vars),
+        Value::Array(items) => items.iter_mut().for_each(|v| fill(v, vars)),
+        Value::Object(fields) => fields.values_mut().for_each(|v| fill(v, vars)),
+        _ => {}
+    }
 }
 
 #[cfg(test)]
@@ -76,8 +93,17 @@ volumes:
     }
 
     #[test]
-    fn rejects_what_is_not_a_compose_file() {
+    fn values_with_quotes_stay_valid_yaml() {
+        let compose = "services:\n  db:\n    environment:\n      PASSWORD: \"${PASSWORD}\"\n";
+        let vars = HashMap::from([("PASSWORD".to_owned(), "a\"b: c".to_owned())]);
+        let doc: Value = serde_saphyr::from_str(&adapt(compose, "p", &vars).unwrap()).unwrap();
+        assert_eq!(doc["services"]["db"]["environment"]["PASSWORD"], "a\"b: c");
+    }
+
+    #[test]
+    fn rejects_what_is_not_a_compose_file_without_quoting_it() {
         assert!(adapt("- just\n- a list\n", "p", &HashMap::new()).is_err());
-        assert!(adapt("services: [unclosed\n", "p", &HashMap::new()).is_err());
+        let error = adapt("services:\n  db: [secret-value\n", "p", &HashMap::new()).unwrap_err();
+        assert!(!error.contains("secret-value"), "{error}");
     }
 }
