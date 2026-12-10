@@ -20,6 +20,10 @@ describe("paginate", () => {
     expect(spots.map((s) => [s.id, s.page, s.row])).toEqual([["big", 0, 0], ["wide", 1, 0], ["a", 0, 2]]);
     expect(pageCount(spots)).toBe(2);
   });
+  it("starts a page at a hand-placed break, and later items never go back before it", () => {
+    const spots = paginate([icon("a"), { ...icon("b"), newPage: true }, icon("c")], 4, 3);
+    expect(spots.map((s) => [s.id, s.page])).toEqual([["a", 0], ["b", 1], ["c", 1]]);
+  });
   it("clamps items larger than a page and always has one page", () => {
     expect(paginate([{ id: "x", w: 9, h: 9 }], 4, 3)[0]).toMatchObject({ w: 4, h: 3 });
     expect(pageCount([])).toBe(1);

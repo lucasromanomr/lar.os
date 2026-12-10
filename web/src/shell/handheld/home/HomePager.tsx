@@ -1,4 +1,4 @@
-import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { cx } from "@/design";
 import { t } from "@/i18n";
 import { gridFor, pageCount, paginate } from "./pages";
@@ -11,10 +11,15 @@ const GAP = 12;
 /** Wider than any grid: takes the whole row. */
 export const FULL = 99;
 
+/** What a drag needs from the pager: turn the page, and tell whether it is on the spare page. */
+export type PagerControl = { flip: (direction: -1 | 1) => boolean; onSparePage: () => boolean };
+
 export type PagerItem = {
   id: string;
   w: number;
   h: number;
+  /** A page break placed by hand: this item starts a page. */
+  newPage?: boolean;
   node: ReactNode;
   /** Items of one group drag to reorder among themselves while editing. */
   sort?: { group: string; index: number; begin: (index: number) => (event: PointerEvent<HTMLElement>) => void; lifted: boolean };
@@ -27,22 +32,39 @@ type Props = {
   sorting: boolean;
   onBackground: () => void;
   label: string;
+  controlRef?: RefObject<PagerControl | null>;
 };
 
 /**
  * The home screen between the header and the Dock: a grid sized to the screen, split into
- * pages that swipe sideways and snap, with page dots under them.
+ * pages that swipe sideways and snap, with page dots under them. While editing there is one
+ * spare empty page at the end: an app dropped there starts a page of its own.
  */
-export function HomePager({ items, editing, sorting, onBackground, label }: Props) {
+export function HomePager({ items, editing, sorting, onBackground, label, controlRef }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const { width, height } = useBoxSize(scroller);
   const [current, setCurrent] = useState(0);
   const { cols, rows } = gridFor(width, height, GAP);
   const spots = width > 0 ? paginate(items, cols, rows) : [];
-  const total = pageCount(spots);
+  const used = pageCount(spots);
+  const total = editing ? used + 1 : used;
   const byId = new Map(items.map((item) => [item.id, item]));
   const grid = { "--cols": cols, "--rows": rows, "--gap": `${GAP}px` } as CSSProperties;
   const go = (page: number) => scroller.current?.scrollTo({ left: page * (scroller.current?.clientWidth ?? 0), behavior: "smooth" });
+  const pageNow = () => Math.round((scroller.current?.scrollLeft ?? 0) / Math.max(1, scroller.current?.clientWidth ?? 1));
+  useImperativeHandle(controlRef, () => ({
+    flip: (direction) => {
+      const next = pageNow() + direction;
+      if (next < 0 || next >= total) return false;
+      go(next);
+      return true;
+    },
+    onSparePage: () => editing && pageNow() === used,
+  }));
+  // Leaving edit mode drops the spare page; don't stay scrolled onto it.
+  useEffect(() => {
+    if (current >= total) go(total - 1);
+  });
 
   return (
     <>
