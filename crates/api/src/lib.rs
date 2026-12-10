@@ -89,7 +89,7 @@ fn with_api_not_found(app: Router) -> Router {
 }
 
 async fn api_not_found() -> ApiError {
-    ApiError(lar_domain::DomainError::NotFound("no such API route".into()))
+    ApiError(lar_domain::DomainError::NotFound("API route".into()))
 }
 
 /// Puts `routes` behind the session check: no valid `lar_session` cookie, 401.
