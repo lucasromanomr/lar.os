@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTransport } from "@/api/client";
 import type { SettingsDto } from "@/api/generated/SettingsDto";
 import { getAppearance } from "@/design";
@@ -50,5 +50,41 @@ describe("server settings store", () => {
     setTransport(() => reply(200, { ...SETTINGS, accent: "pink" }));
     await patchServerSettings({ accent: "pink" });
     expect(getAppearance().accent).toBe("pink");
+  });
+
+  it("sends changes one at a time and keeps a newer change over an older answer", async () => {
+    setTransport(() => reply(200, SETTINGS));
+    await loadServerSettings();
+    const answers: Array<(response: Promise<Response>) => void> = [];
+    setTransport(() => new Promise<Response>((resolve) => answers.push((response) => void response.then(resolve))));
+    const theme = patchServerSettings({ theme: "light" });
+    const accent = patchServerSettings({ accent: "pink" });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(answers).toHaveLength(1); // the second waits for the first
+    answers[0]?.(reply(200, { ...SETTINGS, theme: "light" }));
+    await theme;
+    expect(getAppearance()).toMatchObject({ theme: "light", accent: "pink" });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(reply(200, { ...SETTINGS, theme: "light", accent: "pink" }));
+    await accent;
+    expect(getServerSettings()).toMatchObject({ theme: "light", accent: "pink" });
+  });
+
+  it("takes back only the refused change", async () => {
+    setTransport(() => reply(200, SETTINGS));
+    await loadServerSettings();
+    const answers: Array<(response: Promise<Response>) => void> = [];
+    setTransport(() => new Promise<Response>((resolve) => answers.push((response) => void response.then(resolve))));
+    const theme = patchServerSettings({ theme: "light" });
+    const accent = patchServerSettings({ accent: "pink" });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]?.(reply(400, { error: "no", code: "invalid" }));
+    await expect(theme).rejects.toMatchObject({ code: "invalid" });
+    expect(getAppearance()).toMatchObject({ theme: "dark", accent: "pink" });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(reply(200, { ...SETTINGS, accent: "pink" }));
+    await accent;
+    expect(getServerSettings()).toMatchObject({ theme: "dark", accent: "pink" });
   });
 });

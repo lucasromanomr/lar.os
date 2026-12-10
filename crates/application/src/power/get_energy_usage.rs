@@ -27,6 +27,8 @@ pub struct EnergyUsage {
     pub cost: f64,
     pub settings: EnergySettings,
     pub source: PowerSource,
+    /// Offset the days and months were cut at, so clients label them in the same calendar.
+    pub utc_offset: UtcOffset,
 }
 
 /// Use case: energy used per hour, day or month, with its cost.
@@ -102,6 +104,7 @@ impl GetEnergyUsage {
             total_kwh,
             settings,
             source: self.meter.source(),
+            utc_offset: offset,
         })
     }
 }
@@ -164,6 +167,7 @@ mod tests {
         assert!((usage.total_kwh - 0.525).abs() < 1e-9);
         assert!((usage.cost - 0.42).abs() < 1e-9, "0.525 kWh at 0.80");
         assert_eq!(usage.settings.currency().as_str(), "BRL");
+        assert_eq!(usage.utc_offset, UtcOffset::UTC);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

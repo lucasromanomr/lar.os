@@ -3,12 +3,15 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { SharePage } from "./apps/files/public/SharePage";
 import { shareTokenFrom } from "./apps/files/public/shareToken";
-import { initAppearance, initMotion } from "./design";
+import { initAppearance, initMotion, setAppearanceChooser } from "./design";
 import { locale } from "./i18n";
+import { changeAppearance } from "./shell/common/serverSettings";
 import "./design/base/index.css";
 
 document.documentElement.lang = locale;
 initAppearance();
+// Theme and accent picked anywhere (Control Center, menus, palette) are stored on the server too.
+setAppearanceChooser(changeAppearance);
 initMotion();
 
 const shareToken = shareTokenFrom(window.location.pathname);

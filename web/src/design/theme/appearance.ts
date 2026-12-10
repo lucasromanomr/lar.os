@@ -79,6 +79,21 @@ export function setAppearance(change: Partial<Appearance>): void {
   for (const listener of listeners) listener();
 }
 
+let choose: (change: Partial<Appearance>) => void = setAppearance;
+
+/**
+ * Sets where a change the user makes goes. The design system only applies it on this device; the
+ * app replaces this once, at start, with a function that also stores it (on the server).
+ */
+export function setAppearanceChooser(handler: (change: Partial<Appearance>) => void): void {
+  choose = handler;
+}
+
+/** A change made by the user (the setter of `useAppearance`), as opposed to one applied from storage. */
+export function chooseAppearance(change: Partial<Appearance>): void {
+  choose(change);
+}
+
 export function subscribeAppearance(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
