@@ -11,7 +11,9 @@ use lar_api::auth::AuthState;
 use lar_api::cloudflare::{self, CloudflareState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_application::cloudflare::{GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, Unpublish};
+use lar_application::cloudflare::{
+    GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
+};
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
 use lar_domain::auth::{
@@ -206,14 +208,15 @@ fn world() -> World {
     let store = Arc::new(Store::default());
     let connector = Arc::new(Connector::default());
     let trust = ProxyTrust::default();
+    let lock = TunnelLock::default();
     let api = Arc::new(Api::default());
     let tokens = Arc::new(Tokens);
     let publications = Arc::new(Publications::default());
     let routes = Arc::new(NoRoutes);
     let state = CloudflareState {
         get_tunnel: GetTunnel::new(store.clone(), connector.clone(), tokens.clone(), api.clone()),
-        set_tunnel: SetTunnel::new(store.clone(), connector.clone(), trust.clone()),
-        remove_tunnel: RemoveTunnel::new(store.clone(), connector.clone(), trust.clone()),
+        set_tunnel: SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone()),
+        remove_tunnel: RemoveTunnel::new(store.clone(), connector.clone(), trust.clone(), lock),
         list_publications: ListPublications::new(publications.clone()),
         publish: Publish::new(
             api.clone(),
