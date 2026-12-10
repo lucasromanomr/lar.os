@@ -21,7 +21,7 @@ let certificates: CertificateDto[] = [
   { id: "acme-home.example.com", source: "acme", names: ["home.example.com"], notAfter: inDays(71), status: "active", lastError: null },
 ];
 let acme: AcmeOverviewDto = { domain: "home.example.com", email: null, staging: false, method: "dns01", cloudflareTokenSaved: true };
-const tailscale: TailscaleStatusDto = {
+let tailscale: TailscaleStatusDto = {
   state: "running", authUrl: null, hostname: "laros", dnsName: "laros.tail1234.ts.net", ips: ["100.101.102.103", "fd7a:115c:a1e0::1"],
   tailnet: "tail1234.ts.net", httpsEnabled: true,
   peers: [
@@ -66,6 +66,8 @@ function tailscaleRoute(method: string, path: string, body: Body): Response | un
   }
   const exposure = /^\/api\/v1\/tailscale\/exposures\/(\d+)$/.exec(path);
   if (exposure) return (exposures = exposures.filter((e) => e.id !== Number(exposure[1]))), noContent();
+  if (path === "/api/v1/tailscale/down") tailscale = { ...tailscale, state: "stopped" };
+  if (path === "/api/v1/tailscale/up") tailscale = { ...tailscale, state: "running" };
   if (path.startsWith("/api/v1/tailscale/")) return noContent();
   return undefined;
 }
