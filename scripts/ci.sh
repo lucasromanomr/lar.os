@@ -33,4 +33,4 @@ web() {
 
 [[ $part == web ]] || server
 [[ $part == server ]] || web
-echo "✓ all $part checks passed"
+echo "✓ all checks passed ($part)"
