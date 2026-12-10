@@ -129,7 +129,7 @@
   "files.cloud.help.console": "Abrir o console do Google Cloud",
   "files.cloud.help.guide": "Guia detalhado (rclone)",
   "files.cloud.help.project": "No console do Google Cloud, crie um projeto (qualquer nome).",
-  "files.cloud.help.publish": "Em Público-alvo, escolha Publicar app. Senão o Google remove o acesso depois de 7 dias. No login, o Google avisa que o app não é verificado: escolha Avançado → Acessar….",
+  "files.cloud.help.publish": "Em Público-alvo, escolha Publicar app. Senão o Google remove o acesso depois de 7 dias. No login, o Google avisa que o app não é verificado: escolha Avançado → Acessar …",
   "files.cloud.help.scope": "Em Acesso a dados, adicione o escopo https://www.googleapis.com/auth/drive.",
   "files.cloud.help.title": "Como criar o cliente",
   "files.cloud.method": "Como concluir",

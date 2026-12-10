@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { SharePage } from "./SharePage";
 import { SharedFile } from "./SharedFile";
 import { UnlockForm } from "./UnlockForm";
 
@@ -17,5 +18,12 @@ describe("UnlockForm", () => {
     const html = renderToStaticMarkup(<UnlockForm token="tok" onUnlocked={vi.fn()} />);
     expect(html).toContain('type="password"');
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+  });
+});
+
+describe("SharePage", () => {
+  it("asks search engines not to index the page", () => {
+    const html = renderToStaticMarkup(<SharePage token="tok" />);
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow"/>');
   });
 });

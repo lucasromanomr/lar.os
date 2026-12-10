@@ -376,6 +376,9 @@ async fn visitors_open_and_download_a_file() {
     .await;
     assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(part.body, "world");
+    // A HEAD probe is refused, so it never uses up a download.
+    let head = send(&app, "HEAD", &public(&token, "/download"), &[], None).await;
+    assert_eq!(head.status, StatusCode::METHOD_NOT_ALLOWED);
     // A file link has no inner paths and no listing.
     let inner = send(&app, "GET", &public(&token, "/download?path=x"), &[], None).await;
     assert_eq!(inner.status, StatusCode::BAD_REQUEST);
