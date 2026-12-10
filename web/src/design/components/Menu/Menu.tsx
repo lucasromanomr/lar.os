@@ -2,6 +2,7 @@ import { Check } from "../../icons";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import type { KeyboardEvent, ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { holdToOpen } from "../../lib/holdToOpen";
 import styles from "./Menu.module.css";
 
 /** One entry of a menu. A `separator` draws a line; `danger` paints the item red. */
@@ -73,11 +74,11 @@ function openFromKeyboard(event: KeyboardEvent<HTMLElement>): void {
   event.target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at }));
 }
 
-/** Right-click, touch-hold or Shift+F10 menu over `children`. */
+/** Right-click, touch-hold (also on draggable children, see `holdToOpen`) or Shift+F10 menu over `children`. */
 export function ContextMenuArea({ items, children }: ContextMenuAreaProps) {
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger asChild onKeyDown={openFromKeyboard}>{children}</ContextMenu.Trigger>
+      <ContextMenu.Trigger asChild onKeyDown={openFromKeyboard} onPointerDownCapture={holdToOpen}>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className={cx(styles.menu, "material-thick")} collisionPadding={12}>
           <Items parts={ContextMenu} items={items} />
