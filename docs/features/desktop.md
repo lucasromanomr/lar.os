@@ -28,7 +28,9 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - Pointer at the **top** edge: fill the work area.
 - **Left** or **right** edge: that half.
 - Within 96 px of a **corner** along a side edge: that quarter.
+- **Snap bar**: when the pointer or finger comes within 24 px of the top, a bar of layout pictures slides in at the top centre: halves, thirds, two-thirds + third, third + two-thirds, quarters and full screen. Each picture is split into its parts; the part under the pointer lights up in the accent colour and dropping there snaps the window into that zone. Gaps inside a picture count for the nearest part. The bar stays while the pointer is less than 48 px below it, and grows 1.4× for touch. Away from the pictures, the top edge still maximises.
 - A translucent preview shows the target before release.
+- **Resizing**: every edge and corner resizes the window, with mouse or finger (touch areas are bigger, see `web-shell.md`). Resizing a snapped window frees it from its zone.
 - Dragging a snapped window restores its previous size and keeps the pointer at the same proportion of the title bar.
 - Holding Alt (Option) while dragging turns snapping off.
 - Keyboard: Ctrl+Alt+←/→ snap left/right, Ctrl+Alt+↑ maximises, Ctrl+Alt+↓ restores, Ctrl+Alt+W closes the front window.
