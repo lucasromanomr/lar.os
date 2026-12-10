@@ -1,20 +1,27 @@
 import { useState } from "react";
-import { jobsApi, type AppNetworkDto, type AppSettingsDto, type RestartPolicyDto } from "@/api/appJobs";
+import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type RestartPolicyDto } from "@/api/appJobs";
 import { ApiError } from "@/api/client";
 import { Button, ListGroup, ListRow, Section, Segmented, TextField, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
-import { draftOf, patchOf, restartsApp, toggleReadOnly, type SettingsDraft } from "./draft";
+import { draftOf, gpuSummary, patchOf, restartsApp, type SettingsDraft } from "./draft";
+import { ReadOnlyFolders } from "./ReadOnlyFolders";
 import styles from "./AppSettings.module.css";
 
-type Props = { appId: string; initial: AppSettingsDto; busy: boolean };
+type Props = {
+  appId: string;
+  initial: AppSettingsDto;
+  /** The server's GPU hardware; `null` while unknown. */
+  gpu: GpuDto | null;
+  busy: boolean;
+};
 
 const RESTARTS: readonly RestartPolicyDto[] = ["file", "no", "always", "unless-stopped", "on-failure"];
 const NETWORKS: readonly AppNetworkDto[] = ["default", "host", "shared"];
 
 /** The settings form of one app, starting from `initial`. */
-export function SettingsForm({ appId, initial, busy }: Props) {
+export function SettingsForm({ appId, initial, gpu, busy }: Props) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
   const [sending, setSending] = useState(false);
@@ -62,6 +69,18 @@ export function SettingsForm({ appId, initial, busy }: Props) {
             />
           }
         />
+        <ListRow
+          title={t("installed.settings.gpu")}
+          subtitle={gpu?.available ? t("installed.settings.gpuFound", { devices: gpuSummary(gpu) }) : t("installed.settings.gpuNone")}
+          trailing={
+            <Toggle
+              label={t("installed.settings.gpu")}
+              checked={draft.gpu === "auto"}
+              disabled={!gpu?.available && draft.gpu !== "auto"}
+              onChange={(on) => set("gpu", on ? "auto" : "none")}
+            />
+          }
+        />
       </ListGroup>
       <div className={styles.choice}>
         <span className={styles.label}>{t("installed.settings.restart")}</span>
@@ -74,20 +93,7 @@ export function SettingsForm({ appId, initial, busy }: Props) {
         <Segmented label={t("installed.settings.network")} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
         <span className={styles.hint}>{t(`installed.networkHint.${draft.network}`)}</span>
       </div>
-      {saved.binds.length > 0 && (
-        <div className={styles.choice}>
-          <span className={styles.label}>{t("installed.settings.readOnly")}</span>
-          <ListGroup>
-            {saved.binds.map((path) => (
-              <ListRow
-                key={path}
-                title={<span className={styles.path}>{path}</span>}
-                trailing={<Toggle label={t("installed.settings.readOnlyFolder", { path })} checked={draft.readOnly.includes(path)} onChange={(on) => set("readOnly", toggleReadOnly(draft.readOnly, path, on))} />}
-              />
-            ))}
-          </ListGroup>
-        </div>
-      )}
+      <ReadOnlyFolders binds={saved.binds} readOnly={draft.readOnly} onChange={(readOnly) => set("readOnly", readOnly)} />
       <div className={styles.footer}>
         {changed && restartsApp(patch) && <span className={styles.hint}>{t("installed.settings.restartNote")}</span>}
         {error && <span className={styles.error} role="alert">{error}</span>}

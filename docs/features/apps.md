@@ -63,7 +63,9 @@ Each installed app has settings kept in the `apps_settings` table; an app withou
 - **Read-only folders**: any of the app's bind mounts (host paths) can be mounted `:ro`.
 - **Network**: the project's own network (default); the host network (`network_mode: host`, ports and networks removed); or shared, which adds the external network `lar-shared` (created on demand) next to the networks each service already uses, so apps reach each other by service name.
 
-The app's original file is kept as `docker-compose.base.yml`; the file it runs from (`docker-compose.yml`) is that file with the settings applied, so turning a setting off leaves no trace and updates start from the original. Apps installed before settings existed get their base file the first time a setting changes. Changing anything but automatic updates runs a `reconfigure` job: write the new file, `up --wait`, and if the app does not start, the previous settings are saved and applied again and the job fails with the reason. Restart, memory and network apply to every service of the app (a known shortcut).
+- **GPU**: `none` (the app's file as written) or `auto`. Lar looks for DRM render nodes (`/dev/dri/renderD*`), the V4L2 codec nodes where the Raspberry Pi's hardware decoders and encoders live (`/dev/video10` and up; `video0`..`video9` are cameras and capture cards and are left out) and media controllers (`/dev/media*`), plus the NVIDIA runtime in `docker info`. `auto` adds each node as a device, the groups that own them (as numbers, so they work whatever the image's `/etc/group` says) through `group_add`, and with NVIDIA a `deploy.resources.reservations.devices` entry for all GPUs. The hardware is looked up again every time the app starts. `GET /gpu` shows what was found; the switch is off when nothing was.
+
+The app's original file is kept as `docker-compose.base.yml`; the file it runs from (`docker-compose.yml`) is that file with the settings applied, so turning a setting off leaves no trace and updates start from the original. Apps installed before settings existed get their base file the first time a setting changes. Changing anything but automatic updates runs a `reconfigure` job: write the new file, `up --wait`, and if the app does not start, the previous settings are saved and applied again and the job fails with the reason. Restart, memory, network and GPU apply to every service of the app (a known shortcut).
 
 ### Removing
 `docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`.
@@ -84,7 +86,8 @@ The app's original file is kept as `docker-compose.base.yml`; the file it runs f
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
 | `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
-| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), binds }` |
+| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), binds }` |
+| `GET /api/v1/apps/gpu` | `{ renderNodes, videoDevices, groups, nvidia, available }` |
 | `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate` changed |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
@@ -106,3 +109,4 @@ The app's original file is kept as `docker-compose.base.yml`; the file it runs f
 - **Slice 4 (done)**: Store and Apps screens in the UI.
 - **Slice 5a**: custom apps from a link, a `docker run` command or a form, with a review step.
 - **Slice 5b**: per-app settings (automatic updates, restart, memory, read-only folders, network) with a `reconfigure` job.
+- **Slice 5c**: GPU for apps (render nodes, Raspberry Pi V4L2 codecs, NVIDIA).

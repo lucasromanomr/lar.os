@@ -3,9 +3,19 @@
 import type { AppSettingsDto } from "./generated/AppSettingsDto";
 import type { AppSettingsPatch } from "./generated/AppSettingsPatch";
 import type { AppSettingsSaved } from "./generated/AppSettingsSaved";
+import type { GpuDto } from "./generated/GpuDto";
 import { startMockJob } from "./mockJobs";
 
 const saved = new Map<string, AppSettingsDto>();
+
+/** A Raspberry Pi 5: its render node and hardware codec nodes. */
+const GPU: GpuDto = {
+  renderNodes: ["/dev/dri/renderD128"],
+  videoDevices: ["/dev/video19", "/dev/media0"],
+  groups: [44, 993],
+  nvidia: false,
+  available: true,
+};
 
 const initial = (id: string): AppSettingsDto => ({
   autoUpdate: false,
@@ -13,6 +23,7 @@ const initial = (id: string): AppSettingsDto => ({
   memoryMib: null,
   readOnly: [],
   network: "default",
+  gpu: "none",
   binds: id === "movie-night" ? ["/DATA/Media/Movies", "/DATA/AppData/movie-night/config"] : [`/DATA/AppData/${id}`],
 });
 
@@ -31,6 +42,7 @@ function patch(id: string, body: AppSettingsPatch): AppSettingsSaved {
 
 /** Answers `/api/v1/apps/{id}/settings`, or `undefined` for anything else. */
 export function settingsMockRoute(method: string, url: URL, body: unknown): unknown {
+  if (url.pathname === "/api/v1/apps/gpu") return GPU;
   const id = url.pathname.match(/^\/api\/v1\/apps\/([^/]+)\/settings$/)?.[1];
   if (id === undefined) return undefined;
   if (method === "PATCH") return patch(id, body as AppSettingsPatch);
