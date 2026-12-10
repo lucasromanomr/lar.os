@@ -7,8 +7,7 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use lar_api::system::SystemState;
-use lar_api::{AppState, router};
+use lar_api::system::{self, SystemState};
 use lar_application::system::GetSystemSummary;
 use lar_domain::DomainError;
 use lar_domain::system::{LoadAverage, Memory, SystemProbe, SystemSummary};
@@ -24,11 +23,10 @@ impl SystemProbe for Fixed {
 }
 
 fn app(probe: Fixed) -> axum::Router {
-    router(AppState {
-        system: SystemState {
-            get_summary: GetSystemSummary::new(Arc::new(probe)),
-        },
-    })
+    let state = SystemState {
+        get_summary: GetSystemSummary::new(Arc::new(probe)),
+    };
+    axum::Router::new().nest("/api/v1/system", system::routes(state))
 }
 
 async fn get(app: axum::Router, uri: &str) -> (StatusCode, serde_json::Value) {
