@@ -6,6 +6,7 @@ mod backup_check;
 mod config;
 mod disks_monitor;
 mod energy_sampler;
+mod exposure_listeners;
 mod https;
 mod imports_worker;
 mod migrate;
@@ -80,8 +81,9 @@ use lar_application::shares::{
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
-    ConnectTailscale, DisconnectTailscale, GetTailscaleStatus, InstallTailscale, LogoutTailscale,
-    RefreshTailscaleCertificate, StartTailscaleService,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
+    StartTailscaleService,
 };
 use lar_application::terminal::OpenTerminal;
 use lar_application::volumes::ListVolumes;
@@ -118,7 +120,7 @@ use lar_infrastructure::shares::{
     FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
 };
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
-use lar_infrastructure::tailscale::TailscaleCli;
+use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use lar_infrastructure::volumes::StatvfsSpaceProbe;
 use tokio_util::sync::CancellationToken;
@@ -403,6 +405,7 @@ async fn main() -> anyhow::Result<()> {
     );
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
+    let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
     let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -415,6 +418,30 @@ async fn main() -> anyhow::Result<()> {
         sessions.clone(),
         clock.clone(),
         tokens.clone(),
+    );
+
+    let gateway_state = GatewayState {
+        list: ListRoutes::new(routes.clone()),
+        create: CreateRoute::new(routes.clone()),
+        update: UpdateRoute::new(routes.clone()),
+        delete: DeleteRoute::new(routes.clone()),
+        resolve: ResolveRoute::new(routes.clone()),
+        // Same limiter as the main sign-in: one budget per client address.
+        login: login.clone(),
+        logout: Logout::new(sessions.clone()),
+        authenticate: authenticate.clone(),
+        upstreams: Upstreams::default(),
+    };
+    // Loopback listeners Tailscale forwards published apps to; each serves one route.
+    let exposure_listeners = Arc::new(exposure_listeners::LoopbackListeners::new(
+        gateway_state.clone(),
+        shutdown.clone(),
+    ));
+    let restore_exposures = RestoreExposures::new(
+        exposures.clone(),
+        tailscale.clone(),
+        exposure_listeners.clone(),
+        routes.clone(),
     );
 
     let state_store_refresh = store.refresh.clone();
@@ -471,18 +498,7 @@ async fn main() -> anyhow::Result<()> {
         share_links,
         volumes: volumes_state,
         imports,
-        gateway: GatewayState {
-            list: ListRoutes::new(routes.clone()),
-            create: CreateRoute::new(routes.clone()),
-            update: UpdateRoute::new(routes.clone()),
-            delete: DeleteRoute::new(routes.clone()),
-            resolve: ResolveRoute::new(routes),
-            // Same limiter as the main sign-in: one budget per client address.
-            login,
-            logout: Logout::new(sessions),
-            authenticate,
-            upstreams: Upstreams::default(),
-        },
+        gateway: gateway_state,
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
@@ -500,10 +516,24 @@ async fn main() -> anyhow::Result<()> {
             start_service: StartTailscaleService::new(tailscale.clone()),
             connect: ConnectTailscale::new(tailscale.clone()),
             disconnect: DisconnectTailscale::new(tailscale.clone()),
-            logout: LogoutTailscale::new(tailscale),
+            logout: LogoutTailscale::new(tailscale.clone()),
+            list_exposures: ListExposures::new(exposures.clone(), tailscale.clone()),
+            create_exposure: CreateExposure::new(
+                exposures.clone(),
+                tailscale.clone(),
+                exposure_listeners.clone(),
+                routes,
+            ),
+            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners),
         },
     };
     let gateway = state.gateway.clone();
+    match restore_exposures.execute().await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(count = n, "tailscale exposures served again"),
+        // Startup goes on: the exposures stay stored and show as inactive.
+        Err(e) => tracing::warn!(error = %e, "tailscale exposures not restored"),
+    }
     let renew_local = RenewLocalCertificate::new(local_issuer);
     spawn_every("local certificate", HOUR, shutdown.clone(), move || {
         let job = renew_local.clone();
