@@ -507,7 +507,7 @@ async fn main() -> anyhow::Result<()> {
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
-            disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
+            disable_local: DisableLocalHttps::new(local_issuer.clone()),
             local_ca: GetLocalCa::new(cert_store.clone(), identity),
             acme_settings: GetAcmeSettings::new(acme_settings.clone()),
             configure_acme: ConfigureAcme::new(acme_settings.clone()),
@@ -563,7 +563,7 @@ async fn main() -> anyhow::Result<()> {
 
     let https = match config.https_addr {
         Some(addr) => Some(tokio::spawn(https::serve(
-            addr,
+            https::bind(addr).await?,
             serving.server_config()?,
             app.clone(),
             shutdown.clone(),
