@@ -2,10 +2,13 @@
 //! (Samba), plus one Time Machine destination for Macs.
 //!
 //! LarOS owns a single Samba include file and renders it entirely from its
-//! database ([`render_config`]); the user's own `smb.conf` is never edited.
+//! database ([`render_config`]). The only change it makes to Samba's own
+//! `smb.conf` is adding the `include =` line for that file ([`with_include`]).
 
 mod config_value;
 mod include_check;
+mod include_setup;
+mod main_conf;
 mod render;
 mod samba_config;
 mod samba_service;
@@ -20,9 +23,10 @@ mod time_machine;
 
 pub use config_value::ConfigValue;
 pub use include_check::includes_file;
+pub use include_setup::with_include;
 pub use render::{ResolvedShare, ResolvedTimeMachine, render_config};
-pub use samba_config::SambaConfig;
-pub use samba_service::{SambaService, SambaStatus};
+pub use samba_config::{IncludeChange, SambaConfig};
+pub use samba_service::{SambaService, SambaSetup, SambaStatus};
 pub use samba_users::SambaUsers;
 pub use share::{Share, ShareId, SharePatch, ShareSpec};
 pub use share_folders::ShareFolders;

@@ -5,6 +5,7 @@ import type { SharesOverviewDto } from "@/api/generated/SharesOverviewDto";
 import type { TimeMachineDto } from "@/api/generated/TimeMachineDto";
 import { sharesApi } from "@/api/shares";
 import type { MessageKey } from "@/i18n";
+import { type SetupFailure, setupFailure, setupOutcome } from "./sambaCard";
 import { type ShareForm, requestFromForm } from "./shareForm";
 
 export type SharesData =
@@ -72,5 +73,16 @@ export function useShares() {
     removeShare: (id: number) => after(() => sharesApi.remove(id)),
     setPassword: (username: string, password: string) => attempt(() => sharesApi.setPassword(username, password)),
     saveTimeMachine: (body: SetTimeMachineRequest) => after(() => sharesApi.setTimeMachine(body)),
+    /** Runs the Samba setup and reloads the status; resolves to why it failed, or `null`. */
+    setUpSamba: async (): Promise<SetupFailure | null> => {
+      let failure: SetupFailure | null;
+      try {
+        failure = setupOutcome(await sharesApi.setUpSamba());
+      } catch (error) {
+        failure = setupFailure(error);
+      }
+      await refresh();
+      return failure;
+    },
   };
 }
