@@ -33,6 +33,7 @@ use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
+use lar_api::media::MediaState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
@@ -51,7 +52,7 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
+    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -68,6 +69,7 @@ use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
 use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
+use lar_application::media::{GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
@@ -93,7 +95,7 @@ use lar_application::shares::{
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
-    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
     InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
     StartTailscaleService,
 };
@@ -123,6 +125,7 @@ use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
 use lar_infrastructure::links::SqliteLinkStore;
+use lar_infrastructure::media::FfmpegTranscoder;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
@@ -174,6 +177,11 @@ async fn main() -> anyhow::Result<()> {
     )?);
     let sidebar = Arc::new(SqliteSidebarStore::new(db.clone()));
     let archiver = Arc::new(LocalArchiver::open(&config.files_root)?);
+    let transcoder = Arc::new(FfmpegTranscoder::open(&config.files_root)?);
+    let media = MediaState {
+        video_info: GetVideoInfo::new(transcoder.clone()),
+        stream_video: StreamVideo::new(transcoder),
+    };
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -289,7 +297,9 @@ async fn main() -> anyhow::Result<()> {
         mount: MountRemote::new(remote_deps.clone()),
         unmount: UnmountRemote::new(remote_deps.clone()),
         discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
+        tasks: tokio_util::task::TaskTracker::new(),
     };
+    let remote_tasks = remote_mounts.tasks.clone();
     let auto_mount = AutoMountRemotes::new(remote_deps);
     // Cloud drives (rclone) mount under the same volumes folder; tokens live under the data directory.
     let cloud = cloud_drives_wiring::build(db.clone(), &config.data_dir, &volumes, &shutdown)?;
@@ -499,7 +509,13 @@ async fn main() -> anyhow::Result<()> {
     // cloudflared runs on the host network and hands every published name to the gateway.
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
-    let restore_tunnel = RestoreTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone());
+    let tunnel_lock = TunnelLock::default();
+    let restore_tunnel = RestoreTunnel::new(
+        tunnel_store.clone(),
+        connector.clone(),
+        proxy_trust.clone(),
+        tunnel_lock.clone(),
+    );
     let gateway_state = GatewayState {
         list: ListRoutes::new(routes.clone()),
         create: CreateRoute::new(routes.clone()),
@@ -518,11 +534,13 @@ async fn main() -> anyhow::Result<()> {
         gateway_state.clone(),
         shutdown.clone(),
     ));
+    let exposure_lock = ExposureLock::default();
     let restore_exposures = RestoreExposures::new(
         exposures.clone(),
         tailscale.clone(),
         exposure_listeners.clone(),
         routes.clone(),
+        exposure_lock.clone(),
     );
 
     let state_store_refresh = store.refresh.clone();
@@ -565,6 +583,7 @@ async fn main() -> anyhow::Result<()> {
             trial: config.trial,
         },
         files,
+        media,
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
@@ -590,8 +609,13 @@ async fn main() -> anyhow::Result<()> {
                 acme_settings.clone(),
                 tunnel_api.clone(),
             ),
-            set_tunnel: SetTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone()),
-            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust),
+            set_tunnel: SetTunnel::new(
+                tunnel_store.clone(),
+                connector.clone(),
+                proxy_trust.clone(),
+                tunnel_lock.clone(),
+            ),
+            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust, tunnel_lock),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
                 tunnel_api.clone(),
@@ -643,8 +667,9 @@ async fn main() -> anyhow::Result<()> {
                 tailscale.clone(),
                 exposure_listeners.clone(),
                 routes,
+                exposure_lock.clone(),
             ),
-            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners),
+            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners, exposure_lock),
         },
         trial: config.trial,
     };
@@ -698,13 +723,18 @@ async fn main() -> anyhow::Result<()> {
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
-    let schedule = power_schedule::spawn(
-        get_power_schedule,
-        request_power,
-        power_clock,
-        power_schedule::BOOT_GRACE,
-        shutdown.child_token(),
-    );
+    // Trial mode never powers the host off; a saved schedule waits for normal mode.
+    let schedule = if config.trial {
+        tokio::spawn(async {})
+    } else {
+        power_schedule::spawn(
+            get_power_schedule,
+            request_power,
+            power_clock,
+            power_schedule::BOOT_GRACE,
+            shutdown.child_token(),
+        )
+    };
     let import_worker = imports_worker::spawn(
         import_jobs,
         RunImport::new(import_deps.clone()),
@@ -752,8 +782,11 @@ async fn main() -> anyhow::Result<()> {
         }
     })
     .await;
-    // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
+    // Mounts in progress (boot and user requests) finish within their own
+    // timeouts: dropping one midway could leave credentials or a stray mount.
+    let _ = remote_boot.await;
+    remote_tasks.close();
+    remote_tasks.wait().await;
     // rclone processes: each mount is detached lazily, then the process gets a grace period.
     let _ = tokio::time::timeout(std::time::Duration::from_secs(10), async {
         let _ = cloud_boot.await;

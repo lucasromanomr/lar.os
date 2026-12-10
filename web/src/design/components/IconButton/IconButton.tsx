@@ -1,9 +1,10 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./IconButton.module.css";
 
 export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** Accessible name; also shown as the native tooltip. */
+  /** Accessible name; also shown as a tooltip on hover and keyboard focus. */
   label: string;
   children: ReactNode;
   size?: "sm" | "md" | "lg";
@@ -15,11 +16,10 @@ export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 /** Round icon-only button. Always has an accessible label. */
 export function IconButton({ label, size = "md", variant = "filled", pressed, className, children, type = "button", ...rest }: IconButtonProps) {
-  return (
+  const button = (
     <button
       type={type}
       aria-label={label}
-      title={label}
       aria-pressed={pressed}
       className={cx(styles.button, styles[size], styles[variant], className)}
       {...rest}
@@ -27,4 +27,6 @@ export function IconButton({ label, size = "md", variant = "filled", pressed, cl
       {children}
     </button>
   );
+  // A disabled button gets no pointer events, so a tooltip could never close: skip it.
+  return rest.disabled ? button : <Tooltip content={label}>{button}</Tooltip>;
 }

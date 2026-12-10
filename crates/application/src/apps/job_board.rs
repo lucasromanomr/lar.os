@@ -46,9 +46,8 @@ impl JobBoard {
         let job = {
             let mut state = self.lock();
             if !state.busy.insert(app.clone()) {
-                return Err(DomainError::Conflict(format!(
-                    "{app} is busy with another operation"
-                )));
+                let message = format!("{app} is busy with another operation");
+                return Err(DomainError::conflict("app_busy", message).with("app", app));
             }
             tracing::info!(app = %app, kind = ?kind, "app job started");
             let job = Job {
@@ -61,6 +60,8 @@ impl JobBoard {
                 bytes_total: 0,
                 message: String::new(),
                 error: None,
+                error_code: None,
+                error_params: Vec::new(),
             };
             state.jobs.push_back(job.clone());
             prune(&mut state.jobs);
@@ -177,6 +178,10 @@ impl JobHandle {
                 Err(e) => {
                     j.phase = JobPhase::Failed;
                     j.error = Some(e.to_string());
+                    if let DomainError::Rule { code, params, .. } = e {
+                        j.error_code = Some(code);
+                        j.error_params = params;
+                    }
                 }
             }
             true
@@ -191,6 +196,7 @@ impl Drop for JobHandle {
             if unfinished {
                 j.phase = JobPhase::Failed;
                 j.error = Some("the job was interrupted".into());
+                j.error_code = Some("app_job_interrupted");
             }
             unfinished
         });
@@ -213,7 +219,7 @@ mod tests {
         let first = board.start(&id("a"), JobKind::Install).unwrap();
         assert!(matches!(
             board.start(&id("a"), JobKind::Remove),
-            Err(DomainError::Conflict(_))
+            Err(DomainError::Rule { code: "app_busy", .. })
         ));
         let other = board.start(&id("b"), JobKind::Install).unwrap();
         first.finish(Ok(()));
@@ -232,6 +238,20 @@ mod tests {
                 ("a".into(), JobPhase::Done)
             ]
         );
+    }
+
+    #[test]
+    fn failures_keep_the_rule_code_and_params() {
+        let board = JobBoard::new(Arc::new(Events::default()));
+        let rule = DomainError::conflict("app_port_in_use", "port 80 is in use").with("port", 80);
+        board.start(&id("a"), JobKind::Install).unwrap().finish(Err(rule));
+        drop(board.start(&id("b"), JobKind::Install).unwrap());
+        let jobs = board.list();
+        let of = |app: &str| jobs.iter().find(|j| j.app_id.as_str() == app).unwrap();
+        assert_eq!(of("a").error.as_deref(), Some("port 80 is in use"));
+        assert_eq!(of("a").error_code, Some("app_port_in_use"));
+        assert_eq!(of("a").error_params, [("port", "80".to_owned())]);
+        assert_eq!(of("b").error_code, Some("app_job_interrupted"));
     }
 
     #[test]

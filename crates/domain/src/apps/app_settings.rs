@@ -71,7 +71,13 @@ impl RestartPolicy {
         [Self::No, Self::Always, Self::UnlessStopped, Self::OnFailure]
             .into_iter()
             .find(|p| p.as_str() == raw)
-            .ok_or_else(|| DomainError::Invalid(format!("{raw} is not a restart policy")))
+            .ok_or_else(|| {
+                DomainError::invalid(
+                    "app_restart_policy_unknown",
+                    format!("{raw} is not a restart policy"),
+                )
+                .with("policy", raw)
+            })
     }
 }
 
@@ -86,16 +92,15 @@ impl AppSettings {
         if let Some(mib) = self.memory_mib
             && !(Self::MIN_MEMORY_MIB..=Self::MAX_MEMORY_MIB).contains(&mib)
         {
-            return Err(DomainError::Invalid(format!(
-                "the memory limit must be between {} MiB and {} MiB",
-                Self::MIN_MEMORY_MIB,
-                Self::MAX_MEMORY_MIB
-            )));
+            let (min, max) = (Self::MIN_MEMORY_MIB, Self::MAX_MEMORY_MIB);
+            let message = format!("the memory limit must be between {min} MiB and {max} MiB");
+            return Err(DomainError::invalid("app_memory_limit_range", message)
+                .with("min", min)
+                .with("max", max));
         }
         if let Some(path) = self.read_only.iter().find(|p| !binds.contains(p)) {
-            return Err(DomainError::Invalid(format!(
-                "{path} is not a folder this app mounts"
-            )));
+            let message = format!("{path} is not a folder this app mounts");
+            return Err(DomainError::invalid("app_folder_not_mounted", message).with("path", path));
         }
         if let Some(name) = &self.display_name
             && (name.trim() != name
@@ -103,15 +108,14 @@ impl AppSettings {
                 || name.chars().count() > 64
                 || name.chars().any(char::is_control))
         {
-            return Err(DomainError::Invalid(
-                "the name must have 1 to 64 characters".into(),
-            ));
+            return Err(name_length());
         }
         if let Some(icon) = &self.icon_url
             && !is_icon_url(icon)
         {
-            return Err(DomainError::Invalid(
-                "the icon must be an http(s) link or a path starting with /".into(),
+            return Err(DomainError::invalid(
+                "app_icon_invalid",
+                "the icon must be an http(s) link or a path starting with /",
             ));
         }
         Ok(())
@@ -147,6 +151,11 @@ pub trait AppSettingsRepository: Send + Sync {
     async fn save(&self, id: &AppId, settings: &AppSettings) -> Result<(), DomainError>;
     /// Forgets the app's settings.
     async fn delete(&self, id: &AppId) -> Result<(), DomainError>;
+}
+
+/// Display names are 1 to 64 characters, for store and custom apps alike.
+pub(crate) fn name_length() -> DomainError {
+    DomainError::invalid("app_name_length", "the name must have 1 to 64 characters").with("max", 64)
 }
 
 #[cfg(test)]
@@ -215,7 +224,7 @@ mod tests {
             },
         ] {
             assert!(
-                matches!(bad.check(&binds), Err(DomainError::Invalid(_))),
+                matches!(bad.check(&binds), Err(DomainError::Rule { .. })),
                 "{bad:?}"
             );
         }

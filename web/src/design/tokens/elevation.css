@@ -1,6 +1,7 @@
 /*
  * Shadows and materials. A material is a translucent surface that blurs what is behind it
- * (Dock, widgets, window chrome, menus). `--material-*` is the tint, `--blur-*` the filter.
+ * (Dock, widgets, window chrome, menus). `--material-*` is the tint, `--blur-*` the filter,
+ * `--material-sheen` the highlight across its top. `--blur-scrim` frosts what is behind a modal (dimmed by `--scrim`).
  */
 :root {
   --shadow-xs: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4));
@@ -16,6 +17,10 @@
   --material-edge: light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.12));
   --blur-regular: blur(30px) saturate(180%);
   --blur-thick: blur(50px) saturate(190%);
+  /* Light catching the top of a glass pane: a soft white wash that fades out by mid-height. */
+  --material-sheen: linear-gradient(180deg, light-dark(rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.06)), transparent 55%);
+  /* Slight blur behind dialogs, sheets and the command palette, on top of the --scrim tint. */
+  --blur-scrim: blur(6px) saturate(120%);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -25,6 +30,8 @@
     --material-thin: var(--surface);
     --blur-regular: none;
     --blur-thick: none;
+    --material-sheen: none;
+    --blur-scrim: none;
   }
 }
 
@@ -35,4 +42,6 @@
   --material-thin: var(--surface);
   --blur-regular: none;
   --blur-thick: none;
+  --material-sheen: none;
+  --blur-scrim: none;
 }

@@ -58,7 +58,7 @@
 }
 
 .rows > li .row[aria-pressed="true"] {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--label-on-accent);
 }
 
@@ -120,4 +120,10 @@
   .row > [data-col="size"],
   .row > [data-col="type"] { display: none; }
   .details { display: block; }
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }

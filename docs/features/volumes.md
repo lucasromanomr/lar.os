@@ -11,8 +11,10 @@ each kind comes from.
 - **SMB / NFS**: every saved remote mount (see `remote-mounts.md`). A mount
   counts as mounted only when its mount point is in the live mount table, so a
   stale record after a reboot shows as not mounted. Sizes come from
-  `statvfs(2)`, run off the async threads with a 2-second deadline: a dead
-  network server must not hang the list, it just shows no size.
+  `statvfs(2)`, run on its own thread with a 2-second deadline: a dead
+  network server must not hang the list, it just shows no size. A call stuck
+  in the kernel keeps its thread, so a path is never asked again while its
+  call hangs and at most 8 calls are outstanding; past that, sizes are unknown.
 - **Cloud**: every saved cloud drive (see `cloud-drives.md`). It counts as
   mounted only when its rclone mount is in the live mount table *and* its
   rclone process is running (a FUSE mount left by a dead process is not

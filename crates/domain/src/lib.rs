@@ -15,6 +15,7 @@ pub mod files;
 pub mod gateway;
 pub mod imports;
 pub mod links;
+pub mod media;
 pub mod migration;
 pub mod network;
 pub mod power;
@@ -28,4 +29,4 @@ pub mod tailscale;
 pub mod terminal;
 pub mod volumes;
 
-pub use error::DomainError;
+pub use error::{DomainError, RuleKind};

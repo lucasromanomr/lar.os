@@ -1,14 +1,16 @@
 import { useState } from "react";
 import type { FileEntry } from "@/api/files";
+import { sharesApi } from "@/api/shares";
 import { t } from "@/i18n";
 import { playAudio } from "@/shell/common/player";
 import type { EntryHandlers } from "../components/entryMenu";
 import { useClip } from "../lib/clipboard";
 import { addPlace } from "../lib/sidebarPlaces";
-import { isAudio, isPreviewable } from "../lib/fileType";
+import { isAudio, isPreviewable, isVideo } from "../lib/fileType";
 import type { EntryOps } from "./useEntryOps";
 import type { FileActions } from "./useFileActions";
 import type { HistoryNav } from "./useHistoryNav";
+import { refreshShared, shareMarkOf } from "./useShared";
 import { savePlaces, useSidebarPlaces } from "./useSidebarPlaces";
 
 /** A sheet about one item: public link, network share or Get Info. */
@@ -23,7 +25,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
   const handlers: EntryHandlers = {
     onOpen: (entry) => {
       if (entry.kind === "dir") nav.go({ kind: "dir", path: entry.path });
-      else if (isPreviewable(entry)) setPreview(entry.path);
+      else if (isPreviewable(entry) || isVideo(entry)) setPreview(entry.path);
       else if (isAudio(entry)) playAudio(entry, entries.filter(isAudio));
       else actions.download([entry]);
     },
@@ -40,6 +42,10 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     onCut: ops.cut,
     onAddToSidebar: (dir) => savePlaces(addPlace(places, dir.path), () => onError(t("files.sidebar.saveFailed"))),
     isPinned: (path) => places.includes(path),
+    stopNetworkFor: (path) => {
+      const share = shareMarkOf(path)?.network;
+      return share ? () => void sharesApi.remove(share.id).then(refreshShared, () => onError(t("files.shared.stopFailed"))) : undefined;
+    },
     onPasteInto: clip ? (dir) => void ops.paste(dir.path) : undefined,
   };
   return { handlers, sheet, setSheet, preview, setPreview, canPaste: clip !== null };

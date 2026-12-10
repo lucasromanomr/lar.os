@@ -17,6 +17,11 @@ const MAX_FILE_BYTES: u64 = 1024 * 1024;
 /// Largest uncompressed `.tar.gz` stream, against compression bombs. The
 /// whole CasaOS repository, images included, is about 300 MB.
 const MAX_UNPACKED_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// Most Compose and list files kept from one archive, and their total size.
+/// The CasaOS store has a few hundred apps of a few KB each; the budgets stop
+/// a small but highly compressed archive from filling the Pi's memory.
+const MAX_FILES: usize = 5_000;
+const MAX_RETAINED_BYTES: u64 = 64 * 1024 * 1024;
 const WHAT: &str = "app catalog";
 
 /// Builds the catalog from an archive, read from its start. Broken apps are skipped and logged; an
@@ -47,10 +52,25 @@ pub(crate) fn read_catalog<R: Read + Seek>(
 }
 
 /// The files of interest found so far, by path inside the archive.
-#[derive(Default)]
 struct Files {
     composes: Vec<(String, String)>,
     lists: Vec<(String, String)>,
+    /// Bytes kept so far, and the budgets for count and bytes.
+    retained: u64,
+    max_files: usize,
+    max_bytes: u64,
+}
+
+impl Default for Files {
+    fn default() -> Self {
+        Self {
+            composes: Vec::new(),
+            lists: Vec::new(),
+            retained: 0,
+            max_files: MAX_FILES,
+            max_bytes: MAX_RETAINED_BYTES,
+        }
+    }
 }
 
 impl Files {
@@ -79,21 +99,34 @@ impl Files {
         }
     }
 
-    fn add(&mut self, path: &str, size: u64, content: impl Read) {
+    /// Keeps one wanted file. Past the archive-wide budgets the whole refresh
+    /// fails, so a partial catalog never replaces the saved one.
+    fn add(&mut self, path: &str, size: u64, content: impl Read) -> Result<(), DomainError> {
         if size > MAX_FILE_BYTES {
             tracing::warn!(path, size, "catalog file too big, skipped");
-            return;
+            return Ok(());
+        }
+        if self.composes.len() + self.lists.len() >= self.max_files {
+            return Err(DomainError::external(WHAT, "archive has too many catalog files"));
         }
         let mut text = String::new();
         if let Err(e) = content.take(MAX_FILE_BYTES).read_to_string(&mut text) {
             tracing::warn!(path, error = %e, "catalog file unreadable, skipped");
-            return;
+            return Ok(());
+        }
+        self.retained += text.len() as u64;
+        if self.retained > self.max_bytes {
+            return Err(DomainError::external(
+                WHAT,
+                "archive's catalog files are too big in total",
+            ));
         }
         if Self::app_dir(path).is_some() {
             self.composes.push((path.to_owned(), text));
         } else {
             self.lists.push((path.to_owned(), text));
         }
+        Ok(())
     }
 
     /// The list called `name` closest to the archive root.
@@ -183,7 +216,7 @@ fn read_tar_gz(archive: impl Read, files: &mut Files) -> Result<(), DomainError>
         };
         if Files::wants(&path) {
             let size = entry.size();
-            files.add(&path, size, entry);
+            files.add(&path, size, entry)?;
         }
     }
     Ok(())
@@ -207,7 +240,7 @@ fn read_zip(archive: impl Read + Seek, files: &mut Files) -> Result<(), DomainEr
             continue;
         }
         let size = entry.size();
-        files.add(&path, size, entry);
+        files.add(&path, size, entry)?;
     }
     Ok(())
 }
@@ -317,6 +350,35 @@ pub(crate) mod tests {
         let c = read(zip_of(&files)).unwrap();
         assert!(c.apps().iter().all(|a| a.id.as_str() != "rdtclient"));
         assert_eq!(c.apps().len(), 3);
+    }
+
+    #[test]
+    fn archive_wide_budgets_fail_the_whole_read() {
+        let compose = "services: {}";
+        let mut few = Files {
+            max_files: 2,
+            ..Files::default()
+        };
+        few.add("Apps/a/docker-compose.yml", 12, compose.as_bytes())
+            .unwrap();
+        few.add("Apps/b/docker-compose.yml", 12, compose.as_bytes())
+            .unwrap();
+        assert!(
+            few.add("Apps/c/docker-compose.yml", 12, compose.as_bytes())
+                .is_err()
+        );
+        let mut small = Files {
+            max_bytes: 20,
+            ..Files::default()
+        };
+        small
+            .add("Apps/a/docker-compose.yml", 12, compose.as_bytes())
+            .unwrap();
+        assert!(
+            small
+                .add("Apps/b/docker-compose.yml", 12, compose.as_bytes())
+                .is_err()
+        );
     }
 
     #[test]

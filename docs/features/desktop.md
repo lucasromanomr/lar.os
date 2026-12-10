@@ -16,7 +16,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
 - **Widgets** as separate blocks: storage, system, network and uptime. By default they form a column at the top right; each one can be dragged anywhere on the wallpaper and snaps to an 8 px grid when dropped. Spots are saved on the server with the app icons (`/api/v1/desktop/layout`, ids `widget:*`), so every device shows the same arrangement. A saved spot that no longer fits a smaller screen is pulled back inside it. Widgets are always shown (they used to hide under 1180 × 640 px, which hid them on an 11" iPad in landscape); they sit under windows.
 - **Isolation.** Links, icons, widgets, the Dock and the clock each render inside their own error boundary: if one of them throws, only that part disappears (and logs to the console) instead of leaving a half-drawn desktop.
-- The **Dock** sits at the bottom centre: a launcher button first (opens a searchable grid of every app), then pinned apps and any open app. Open apps show a dot. Clicking opens the app, brings it forward, or minimises it when it is already in front.
+- The **Dock** sits at the bottom centre: a launcher button first (opens a searchable grid of every app), then pinned apps and any open app. Open apps show a dot. Clicking opens the app, brings it forward, or minimises it when it is already in front; the right-click menu's Show always brings it forward. The launcher is modal: focus stays inside it, Enter in its search field opens the first match, and closing it returns focus to what opened it.
 
 ## Windows
 - A title bar with the app icon and name on the left and round minimise, maximise and close buttons on the right. The window in front has a stronger shadow.
@@ -35,6 +35,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - Dragging a snapped window restores its previous size and keeps the pointer at the same proportion of the title bar.
 - Holding Alt (Option) while dragging turns snapping off.
 - Keyboard: Ctrl+Alt+←/→ snap left/right, Ctrl+Alt+↑ maximises, Ctrl+Alt+↓ restores, Ctrl+Alt+W closes the front window.
+- Every snap position is also in the title bar's **Position** menu (a button reachable with Tab, opened with Enter or Space, items moved with the arrow keys), so snapping never depends on dragging or on shortcuts that a screen reader may take (VoiceOver uses Ctrl+Option with the arrows). The menu also has **Restore**.
 - Snapped windows keep an 8 px gap from the edges.
 
 ## Edge cases
@@ -45,8 +46,9 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 ## Mission Control
 - Ctrl+↑, F3 or the Mission Control button in the Dock shows every window that is not minimised at once, shrunk into a grid over a dimmed wallpaper, with the app name under each one.
 - The grid keeps the opening order, so tiles do not jump around. It tries every column count and keeps the one where the windows stay biggest. Windows are never enlarged, keep their aspect ratio, and short rows are centred.
-- Windows glide between their place and their tile (no motion with `prefers-reduced-motion`). While shrunk, an app cannot be used: a click anywhere on it brings it to the front and leaves Mission Control.
-- Escape, the same shortcut again or a click on the background leaves without changing anything. Ctrl+Alt+↑ still maximises the front window.
+- Windows glide between their place and their tile (no motion with `prefers-reduced-motion`). While shrunk, an app and its title bar cannot be used: a completed click on the tile brings it to the front, leaves Mission Control and focuses that window.
+- Escape, the same shortcut again or a click on the background leaves without changing anything and gives focus back to where it was. A held shortcut toggles once. Ctrl+Alt+↑ still maximises the front window.
+- Mission Control and the launcher never show together: entering Mission Control closes the launcher, and opening an app from anywhere (launcher, menu, ⌘K) closes the launcher and leaves Mission Control first.
 - The layout is a pure function (`web/src/shell/wm/overview.ts`) with unit tests.
 
 ## Search (⌘K)

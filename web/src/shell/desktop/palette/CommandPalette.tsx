@@ -1,6 +1,6 @@
 import { Search } from "@/design/icons";
 import { Dialog } from "radix-ui";
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useState } from "react";
 import { AppIcon, cx } from "@/design";
 import { t } from "@/i18n";
 import type { Command } from "./commands";
@@ -19,6 +19,11 @@ export function CommandPalette({ open, onOpenChange, commands }: Props) {
   const listId = useId();
   const results = rank(commands, query);
   const current = Math.min(active, Math.max(results.length - 1, 0));
+  const activeId = results[current] ? `${listId}-${results[current].id}` : undefined;
+  // Focus stays in the input, so the list does not scroll by itself: keep the highlighted row visible.
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeId]);
 
   const run = (command: Command | undefined) => {
     if (!command) return;
@@ -35,13 +40,8 @@ export function CommandPalette({ open, onOpenChange, commands }: Props) {
       run(results[current]);
     }
   };
-  const change = (next: boolean) => {
-    if (!next) setQuery("");
-    onOpenChange(next);
-  };
-
   return (
-    <Dialog.Root open={open} onOpenChange={change}>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={cx(styles.palette, "sq", "material-thick")} aria-describedby={undefined}>
@@ -53,7 +53,7 @@ export function CommandPalette({ open, onOpenChange, commands }: Props) {
               role="combobox"
               aria-expanded="true"
               aria-controls={listId}
-              aria-activedescendant={results[current] ? `${listId}-${results[current].id}` : undefined}
+              aria-activedescendant={activeId}
               aria-label={t("palette.title")}
               placeholder={t("palette.placeholder")}
               value={query}

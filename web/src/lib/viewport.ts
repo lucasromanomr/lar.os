@@ -29,12 +29,30 @@ export function settleViewport(win: Window = window): boolean {
   return true;
 }
 
+/**
+ * Undoes a page zoom that slipped through (iOS lets a pinch start before script can stop it,
+ * and keeps the zoom after a rotation). Rewriting the viewport tag makes Safari snap back to
+ * scale 1. Skipped while a text field has focus, where the keyboard may pan the view.
+ */
+export function resetZoom(win: Window = window): boolean {
+  const scale = win.visualViewport?.scale ?? 1;
+  if (Math.abs(scale - 1) < 0.01 || editing(win.document)) return false;
+  const meta = win.document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (!meta) return false;
+  const content = meta.content;
+  // A different value first, then the real one: setting the same text again is ignored.
+  meta.content = `${content}, minimum-scale=1`;
+  meta.content = content;
+  return true;
+}
+
 /** Settles now and a few more times while the browser finishes a rotation or resize. */
 function settleSoon(win: Window, timers: Set<number>): void {
   for (const delay of SETTLE_DELAYS) {
     const timer = win.setTimeout(() => {
       timers.delete(timer);
       settleViewport(win);
+      resetZoom(win);
     }, delay);
     timers.add(timer);
   }
@@ -53,6 +71,8 @@ export function watchViewport(win: Window = window): () => void {
   win.addEventListener("pageshow", settle);
   win.document.addEventListener("focusout", blurred);
   vv?.addEventListener("resize", settle);
+  // iOS pans the visual viewport (keyboard, a pinch that got through) without a window scroll.
+  vv?.addEventListener("scroll", settle);
   settle();
   return () => {
     win.removeEventListener("resize", settle);
@@ -61,6 +81,7 @@ export function watchViewport(win: Window = window): () => void {
     win.removeEventListener("pageshow", settle);
     win.document.removeEventListener("focusout", blurred);
     vv?.removeEventListener("resize", settle);
+    vv?.removeEventListener("scroll", settle);
     for (const timer of timers) win.clearTimeout(timer);
   };
 }

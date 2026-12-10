@@ -26,7 +26,7 @@ function energy(range: EnergyDto["range"]): EnergyDto {
   const totalKwh = points.reduce((sum, p) => sum + p.kwh, 0);
   return {
     range, points, totalKwh, cost: Math.round(totalKwh * settings.tariffPerKwh * 100) / 100, currency: settings.currency,
-    tariffPerKwh: settings.tariffPerKwh, source: "piPmic", includesPeripherals: false,
+    tariffPerKwh: settings.tariffPerKwh, source: "piPmic", includesPeripherals: false, utcOffset: -10_800,
   };
 }
 

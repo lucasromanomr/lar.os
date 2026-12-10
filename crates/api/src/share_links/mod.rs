@@ -16,7 +16,7 @@ mod public_open;
 mod public_unlock;
 
 use axum::Router;
-use axum::http::{HeaderValue, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::map_response;
 use axum::response::Response;
 use axum::routing::{delete, get, post};
@@ -61,7 +61,11 @@ pub fn public_routes(state: ShareLinksState) -> Router {
         .route("/{token}", get(public_open::handle))
         .route("/{token}/unlock", post(public_unlock::handle))
         .route("/{token}/list", get(public_list::handle))
-        .route("/{token}/download", get(public_download::handle))
+        // Axum would answer HEAD by running the GET handler, which counts a download.
+        .route(
+            "/{token}/download",
+            get(public_download::handle).head(|| async { StatusCode::METHOD_NOT_ALLOWED }),
+        )
         .with_state(state)
         .layer(map_response(public_headers))
 }

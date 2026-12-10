@@ -14,6 +14,7 @@ const handlers: EntryHandlers = {
   onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onDuplicate: vi.fn(),
   onCompress: vi.fn(), onExtract: vi.fn(), onCopy: vi.fn(), onCut: vi.fn(), onShareNetwork: vi.fn(),
   onAddToSidebar: vi.fn(), isPinned: (path) => path === "Docs/Pinned",
+  stopNetworkFor: (path) => (path === "Docs/Shared" ? vi.fn() : undefined),
 };
 const selection: Selection = { paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
 const labels = (items: MenuItem[]) => items.map((i) => (i.kind === "separator" ? "—" : i.label));
@@ -28,6 +29,8 @@ describe("entry menu", () => {
       "Open", "Get Info", "Rename…", "—", edit[0], "Compress “Photos”", ...edit.slice(1), "Paste into Folder", "—", "Share Link…", "Share on Network…", "Add to Sidebar", "—", "Move to Trash",
     ]);
     expect(labels(entryItems(entry("Pinned", "dir"), [], handlers))).not.toContain("Add to Sidebar");
+    expect(labels(entryItems(entry("Shared", "dir"), [], handlers))).toContain("Stop Sharing on Network");
+    expect(labels(entryItems(entry("Photos", "dir"), [], handlers))).not.toContain("Stop Sharing on Network");
   });
 
   it("offers Extract only for archives the server can unpack", () => {

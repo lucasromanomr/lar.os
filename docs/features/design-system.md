@@ -25,7 +25,7 @@ design/
 - **Names by role**, not by hue: `--label`, `--label-2`, `--fill`, `--surface`, `--panel`, `--accent`.
 - **Light and dark** through `light-dark()`: each token carries both values and the theme only switches `color-scheme` on `<html>` (`data-theme="light|dark"`; no attribute follows the system).
 - **Reduce transparency** (`data-transparency="reduced"`) turns materials solid, like the system preference; **Dock magnification** off (`data-dock-magnification="off"`) keeps Dock icons still under the pointer. Both, with theme and accent, are stored by the settings API and cached in localStorage for the first paint.
-- **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite.
+- **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite. Filled controls (primary buttons, highlighted rows and menu items) use `--accent-fill` and `--accent-fill-hover` with `--label-on-accent`: one value per accent for both themes, chosen so the text keeps at least 4.5:1 contrast (yellow takes dark text). `--accent` itself stays for indicators, links and rings.
 - **Squircle**: the `sq` class plus `--sq-r` set to the radius the element should look like. Chromium uses `corner-shape: squircle` with the radius ×1.6. In Safari, elements that also carry `sq-clip` (icons, thumbnails: things without an outer shadow) get a 9-slice SVG mask with the same curve (`public/images/squircle-mask.svg`, generated as an exponent-4 superellipse).
 - **Materials**: `.material` and `.material-thick` for glass (Dock, widgets, menus, dialogs). With "reduce transparency" on, they turn solid. The glass is painted by a `::before` layer behind the content (Safari loses the rounded clip of a `backdrop-filter` once a child gets its own layer), so a component using a material must not use `::before` itself.
 - **Scrollbars** (`base/scrollbars.css`): thin rounded thumb on a transparent track that stops short of the corners, so a scrolling rounded panel never shows a square tip at its bottom-right corner (Safari with "always show scrollbars").
@@ -35,6 +35,11 @@ design/
 - **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
+## Glass
+- Glass surfaces (`.material`, `.material-thick`, window frames, the Dock, menus, widgets) blur and tint what is behind them and carry a soft highlight across the top (`--material-sheen`), like light catching a pane.
+- Dialogs, sheets and the command palette sit over a dimmed and slightly blurred backdrop (`--scrim` + `--blur-scrim`), so the page behind reads as out of focus, not just darker.
+- Reduce transparency (system setting or Settings > Appearance) turns every blur and sheen off and uses solid panels instead.
+
 ## Icons
 - One catalog, `web/src/design/icons/catalog.ts`, imported as `@/design/icons`. Screens never import an icon package directly; a new icon is one line in the catalog.
 - The glyphs are Hugeicons' free stroke-rounded set (`@hugeicons/core-free-icons`, MIT). The paid styles (solid, duotone, bulk...) are not used. Stroke width 1.75 by default.
@@ -43,10 +48,19 @@ design/
 - **Motion**: an icon can declare a hover motion (`spin`, `down`, `up`, `forward`, `back`, `wiggle`, `pop`, `pulse`). It plays when the control that holds it (button, link, menu item, option, tab, or any `data-icon-host` element) is hovered or focused, once and briefly, and never with reduced motion. Pick a motion only when it says something: settings turn, downloads drop, trash wiggles, add pops. CSS in `base/icon-motion.css`.
 - App icons stay `AppIcon`: a squircle with the app's gradient and a white glyph from the catalog.
 
+## Fonts
+- Three choices in Settings > Appearance: **Nunito** (default), **Inter** and the **system** font. The choice is device-local (`localStorage` key `lar.font`) and applied as `data-font` on `<html>`; Nunito sets nothing.
+- Nunito and Inter ship inside the build as variable fonts from `@fontsource-variable/*` (SIL OFL 1.1, see `CREDITS.md`). No font is ever loaded from a CDN.
+- Components use only `var(--font)` and `var(--font-display)`, never a family name. Code in `design/theme/fonts.ts`, tokens in `design/tokens/typography.css`.
+
 ## Component notes
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
 - `Sheet`: the large sibling of `Dialog`, for forms that need room. Fixed header with a close button, a body that scrolls (a size container, so forms inside lay out by the width they really get), an optional section list (`nav`: a column on the left, a sideways strip on phones) and a footer bar that `SheetFooter` fills from inside the body, so the actions stay in reach. `SheetPage` keeps a section mounted but hidden, and only the visible page's footer shows. Sizes: `md` (720 px) and `lg` (960 px wide, 85% of the height); nearly full width below 900 px, full screen inside the safe areas below 640 px, where it rises from the bottom.
-- `AppIcon`: with `src` it shows the logo on a white tile; if the image fails to load it falls back to the glyph and tone, and tries again when `src` changes.
+- `Sheet` section list: each section's glyph is drawn in the accent colour and turns white on the selected row; apps pass bare glyphs.
+- `AppIcon`: with `src` it shows the logo on a white tile; if the image fails to load it falls back to the glyph and tone, and tries again when `src` changes. `size` takes px or any CSS length (`clamp(...)` for a size that follows the screen); the corner radius follows it. `shadow` lifts the tile with a soft drop shadow, drawn on a wrapper because the Safari squircle mask would cut it.
+- `Tooltip`: a small dark bubble after 500 ms of hover or on keyboard focus, never on touch. `IconButton` always shows its label in one (no native `title`), except while disabled. Other controls wrap themselves in `<Tooltip content=...>` only when their visible label is shorter than what they do.
+- `Skeleton`: grey placeholder with a slow sheen (stopped when motion is off) shaped like what loads: `line` (default), `circle` or `block` (squircle, radius from `--sq-r`). The loading region carries `role="status"` and the label; skeletons themselves are hidden from screen readers. Prefer it to a spinner when the shape of the result is known.
+- `PageHeader`: with no eyebrow, title or subtitle it renders no heading and shrinks to a slim toolbar row (leading control and actions only), for detail pages that bring their own banner.
 - `TextArea`: the multi-line sibling of `TextField`, same label and error wiring, resizable vertically; `code` makes it monospaced.
 
 ## Macro components
@@ -60,3 +74,5 @@ design/
 - TypeScript 7 (native `tsc`) for type checking.
 - oxlint (Rust) instead of ESLint: typescript-eslint still requires TypeScript below 6.1, and oxlint does not depend on the `typescript` package. Rules in `web/.oxlintrc.json` (React, hooks, TypeScript, accessibility, no import cycles, no `export default`).
 - `npm run check` = types + lint + tests.
+- **Charts**: `Sparkline` draws smooth (non-overshooting) curves over a soft gradient fill, faint dashed guides and a pulsing dot on the newest reading; lines glide to new values where the browser animates `d` (Chromium). `Ring` has a gradient arc with a soft glow and sweeps in from empty; `ProgressBar` fills with a gradient and grows in. The pulse stops with reduced motion or Animations off.
+- **Micro-interactions are built into the primitives.** Every pressable primitive has hover (pointer devices only), press and keyboard focus states with the motion tokens: Button and IconButton spring down when pressed and the primary button is lightly raised (top highlight, accent shadow); a clickable ListRow lights up as a soft pill and its chevron nudges; Sidebar items press down and the selected page's icon hops; Toggle's thumb stretches while held; Segmented options press; interactive Cards lift on hover; a success Badge's dot breathes. Screens get all of this by using the primitives instead of styling raw buttons.

@@ -3,6 +3,8 @@
   inset: 0;
   z-index: 9000;
   background: var(--scrim);
+  -webkit-backdrop-filter: var(--blur-scrim);
+  backdrop-filter: var(--blur-scrim);
   animation: fade var(--duration-fast) var(--ease-out);
 }
 
@@ -68,7 +70,7 @@
 }
 
 .row[aria-selected="true"] {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--label-on-accent);
 }
 

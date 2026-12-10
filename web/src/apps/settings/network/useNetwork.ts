@@ -12,6 +12,8 @@ export type NetworkData =
 
 /** How long NetworkManager takes to fill in a new scan before the list is read again. */
 const SCAN_SETTLE_MS = 4000;
+/** How often the page reads again while a change (maybe from another browser) awaits confirmation. */
+const PENDING_POLL_MS = 3000;
 
 /** Status and visible Wi-Fi networks. 503 means there is no NetworkManager on this machine. */
 export function useNetwork() {
@@ -55,6 +57,15 @@ export function useNetwork() {
       live.current = false;
     };
   }, [refresh]);
+
+  // Until a pending change is kept or rolled back, its countdown and the temporary state on screen
+  // are only right if read again; nothing else tells this page when another browser's change ends.
+  const pending = data.kind === "ready" && data.status.pending !== null;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => void refresh(), PENDING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [pending, refresh]);
 
   return { data, refresh, scan, scanning };
 }

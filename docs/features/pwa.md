@@ -16,6 +16,6 @@ LarOS installs on a phone, tablet or computer and then behaves like an app: its 
 - No worker in development or in the mock build.
 
 ## Feels like an app
-- No zoom: the viewport tag sets `maximum-scale=1, user-scalable=no`. iOS ignores that, so pinch gestures (`gesture*`, two-finger `touchmove`) and Ctrl+wheel (trackpad pinch) are stopped in `pwa/noZoom.ts`. An element marked `data-allow-zoom` (an image viewer) keeps its own gestures.
+- No zoom: the viewport tag sets `maximum-scale=1, user-scalable=no`. iOS ignores that, so pinch gestures (`gesture*`, two-finger `touchmove`) and Ctrl+wheel (trackpad pinch) are stopped in `pwa/noZoom.ts`. An element marked `data-allow-zoom` (an image viewer) keeps its own gestures. Double-tap is off everywhere and a zoom that slips through is reset (see `web-shell.md`).
 - No long-press callout and no selecting the interface itself; fields and running text stay selectable (`design/base/app-feel.css`).
 - `apple-mobile-web-app-*` tags, `viewport-fit=cover` and safe-area padding keep the standalone window clear of the status bar and home indicator.

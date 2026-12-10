@@ -1,15 +1,12 @@
 import { useState } from "react";
 import { jobsApi, type AppSettingsDto, type AppSettingsPatch, type JobTicketDto } from "@/api/appJobs";
-import { ApiError } from "@/api/client";
-import { t } from "@/i18n";
+import { apiErrorText } from "@/api/errorKey";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
 
-/** What the person reads when a change is refused: the server's reason for a broken rule. */
+/** What the person reads when a change is refused: the broken rule, in their language. */
 export function failureText(e: unknown): string {
-  if (e instanceof ApiError && e.code === "conflict") return t("installed.advanced.conflict", { detail: e.message });
-  if (e instanceof ApiError && e.code === "invalid") return t("installed.advanced.invalid", { detail: e.message });
-  return t("installed.actionFailed");
+  return apiErrorText(e, { conflict: "installed.advanced.conflict", invalid: "installed.advanced.invalid" }, "installed.actionFailed");
 }
 
 /** Shows a started job's progress right away, before the event stream reports it. */

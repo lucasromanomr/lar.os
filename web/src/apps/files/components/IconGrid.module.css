@@ -29,7 +29,7 @@
 }
 
 .tile[aria-pressed="true"] .name {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--label-on-accent);
 }
 
@@ -53,4 +53,10 @@
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
     padding: var(--space-3);
   }
+}
+
+/* Holds the icon and its sharing badge. */
+.iconBox {
+  position: relative;
+  display: inline-flex;
 }

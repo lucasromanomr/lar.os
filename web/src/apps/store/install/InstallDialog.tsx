@@ -1,8 +1,8 @@
 import { ShieldAlert, TriangleAlert } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type InstallPreviewDto } from "@/api/appJobs";
-import { ApiError } from "@/api/client";
-import { Button, Sheet, SheetFooter } from "@/design";
+import { apiErrorText } from "@/api/errorKey";
+import { Button, Sheet, SheetFooter, Skeleton } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
@@ -31,7 +31,7 @@ function PlanSkeleton() {
   return (
     <div className={styles.skeleton} role="status" aria-label={t("common.loading")}>
       {[70, 90, 55, 80].map((width) => (
-        <span key={width} className={styles.ghost} style={{ width: `${width}%` }} />
+        <Skeleton key={width} width={`${width}%`} height={14} />
       ))}
     </div>
   );
@@ -48,7 +48,7 @@ function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; nam
     setError(null);
     jobsApi.install({ storeId: plan.appId, ports: changedChoices(plan.ports, choices) }).then(
       (ticket) => (noteStarted(queuedJob(ticket, "install")), onOpenChange(false)),
-      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.status === 409 ? t("apps.store.install.conflict") : t("apps.store.install.failed"))),
+      (e: unknown) => (setSending(false), setError(apiErrorText(e, { conflict: "apps.store.install.conflict" }, "apps.store.install.failed"))),
     );
   };
 

@@ -50,6 +50,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn closes_connections_to_the_removed_share_only() {
+        let world = World::new();
+        let id = world.add_share("Media", "Media", &["lucas"]);
+        world.add_share("Docs", "Docs", &["lucas"]);
+        crate::shares::SyncShares::new(world.coordinator())
+            .execute()
+            .await
+            .unwrap();
+        DeleteShare::new(world.coordinator()).execute(id).await.unwrap();
+        assert_eq!(world.service.closed(), ["Media"]);
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_is_repaired_by_the_next_request() {
+        let world = World::new();
+        let id = world.add_share("Media", "Media", &["lucas"]);
+        crate::shares::SyncShares::new(world.coordinator())
+            .execute()
+            .await
+            .unwrap();
+        let delete = DeleteShare::new(world.coordinator());
+        world.config.fail_install(true);
+        assert!(delete.execute(id).await.is_err());
+        assert!(world.config.last_installed().unwrap().contains("[Media]"));
+        world.config.fail_install(false);
+        // The retry finds the share gone, but the file is rewritten first.
+        assert!(matches!(delete.execute(id).await, Err(DomainError::NotFound(_))));
+        assert!(!world.config.last_installed().unwrap().contains("[Media]"));
+    }
+
+    #[tokio::test]
     async fn unknown_id_is_not_found() {
         let world = World::new();
         let err = DeleteShare::new(world.coordinator())

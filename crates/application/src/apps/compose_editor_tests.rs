@@ -1,6 +1,5 @@
 //! Reading, checking, saving and resetting an app's compose file.
 
-use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppOverrides, AppSettings, EnvOverride, JobPhase};
 
 use super::fakes::{World, installed_store_app, store_app};
@@ -23,12 +22,14 @@ async fn checks_without_changing_anything() {
     assert!(ok.errors.is_empty() && ok.permissions.privileged);
     let broken = check.execute(&id, "services: [").await.unwrap();
     assert_eq!(broken.errors.len(), 1);
+    assert_eq!(broken.errors[0].code, "compose_file_broken");
     world.taken(&[9000]);
     let busy = check
         .execute(&id, "services:\n  web:\n    image: x\n    ports: ['9000:80']\n")
         .await
         .unwrap();
-    assert!(busy.errors[0].contains("9000"), "{:?}", busy.errors);
+    assert_eq!(busy.errors[0].code, "app_port_in_use", "{:?}", busy.errors);
+    assert_eq!(busy.errors[0].params[0], ("port", "9000".to_owned()));
     assert_eq!(world.compose_of("web").as_deref(), Some(FILE));
 }
 
@@ -51,7 +52,7 @@ async fn saves_an_edit_and_resets_to_the_original() {
     assert!(!world.compose_of("web").unwrap().contains("redis"));
     assert!(!get.execute(&id).await.unwrap().edited);
     let again = ResetAppCompose::new(world.runtime()).execute(&id).await;
-    assert!(matches!(again, Err(DomainError::Invalid(_))));
+    assert_eq!(again.unwrap_err().code(), Some("app_compose_not_edited"));
 }
 
 #[tokio::test]
@@ -95,7 +96,7 @@ async fn refuses_an_edit_that_drops_a_service_the_settings_use() {
     );
     let other = "services:\n  app:\n    image: nginx:1\n";
     let refused = EditAppCompose::new(world.runtime()).execute(&id, other).await;
-    assert!(matches!(refused, Err(DomainError::Invalid(_))));
+    assert_eq!(refused.unwrap_err().code(), Some("app_service_unknown"));
 }
 
 #[tokio::test]

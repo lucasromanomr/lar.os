@@ -1,0 +1,182 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  color-scheme: dark;
+  background: color-mix(in srgb, var(--canvas) 94%, transparent);
+  -webkit-backdrop-filter: var(--blur-regular);
+  backdrop-filter: var(--blur-regular);
+  animation: fade var(--duration-base) var(--ease-out);
+}
+
+.content {
+  position: fixed;
+  inset: 0;
+  z-index: 9001;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  color-scheme: dark;
+  color: var(--label);
+  outline: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.title {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+}
+
+.position {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: fade var(--duration-base) var(--ease-out);
+}
+
+.image {
+  cursor: zoom-in;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.zoomed {
+  cursor: zoom-out;
+  transform: scale(2);
+}
+
+.stage {
+  overflow: hidden;
+}
+
+.prev,
+.next {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.prev { left: var(--space-4); }
+.next { right: var(--space-4); }
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+/* Video: the stage and, beside it (below on narrow screens), the folder's playlist. */
+.player {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) 280px;
+}
+
+.player .stage {
+  padding-inline-end: var(--space-2);
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: black;
+  animation: fade var(--duration-base) var(--ease-out);
+  border-radius: var(--radius-sm);
+}
+
+.unplayable {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  /* Keeps the text clear of the previous/next buttons over the stage. */
+  padding-inline: calc(var(--space-10) + var(--space-4));
+  color: var(--label-2);
+}
+
+.playlist {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-4) var(--space-4) var(--space-2);
+}
+
+.playlist ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playlistTitle {
+  margin: 0 0 var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.track {
+  --sq-r: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-align: start;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.track:hover {
+  background: var(--fill-2);
+}
+
+.current {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+@media (max-width: 760px) {
+  .player {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  .player .stage {
+    padding-inline-end: var(--space-4);
+  }
+
+  .playlist {
+    max-height: 38vh;
+    padding-inline: var(--space-4);
+  }
+}

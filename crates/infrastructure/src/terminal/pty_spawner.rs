@@ -1,13 +1,21 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::terminal::{Shell, ShellSpawner, TerminalSize};
+use lar_domain::terminal::{MAX_PENDING_INPUT, Shell, ShellSpawner, TerminalSize};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError, mpsc, watch};
+
+/// What each queued input chunk costs on top of its bytes, so a flood of
+/// one-byte frames cannot hold far more memory than the budget says.
+const CHUNK_OVERHEAD: usize = 64;
+
+/// Input on its way to the terminal, holding its share of the input budget
+/// until the writer thread has written it.
+type Input = (Vec<u8>, OwnedSemaphorePermit);
 
 /// Starts shells in a real pseudo-terminal through `portable-pty`.
 ///
@@ -61,7 +69,9 @@ impl PtyShellSpawner {
         let reader = pair.master.try_clone_reader().map_err(pty_err)?;
         let writer = pair.master.take_writer().map_err(pty_err)?;
         let (out_tx, out_rx) = mpsc::channel(64);
-        let (in_tx, in_rx) = mpsc::channel(64);
+        // Unbounded by count, bounded by bytes: every chunk holds permits of
+        // `input_budget` (see `PtyShell::write`).
+        let (in_tx, in_rx) = mpsc::unbounded_channel();
         let (exit_tx, exit_rx) = watch::channel(None);
 
         let started = thread("lar-pty-wait", move || {
@@ -78,6 +88,7 @@ impl PtyShellSpawner {
             killer: Mutex::new(killer),
             output: tokio::sync::Mutex::new(out_rx),
             input: in_tx,
+            input_budget: Arc::new(Semaphore::new(MAX_PENDING_INPUT)),
             exit: exit_rx,
         };
         // On a failed thread start, dropping `shell` ends what already started.
@@ -109,6 +120,10 @@ fn pty_err(e: impl std::fmt::Display) -> DomainError {
     DomainError::external("pty", e)
 }
 
+fn gone() -> DomainError {
+    DomainError::Conflict("the shell has exited".into())
+}
+
 fn thread(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), DomainError> {
     std::thread::Builder::new()
         .name(name.into())
@@ -127,8 +142,9 @@ fn read_loop(mut reader: Box<dyn Read + Send>, out: mpsc::Sender<Vec<u8>>) {
     }
 }
 
-fn write_loop(mut writer: Box<dyn Write + Send>, mut input: mpsc::Receiver<Vec<u8>>) {
-    while let Some(bytes) = input.blocking_recv() {
+fn write_loop(mut writer: Box<dyn Write + Send>, mut input: mpsc::UnboundedReceiver<Input>) {
+    // The permit goes back to the budget only once its bytes are written.
+    while let Some((bytes, _permit)) = input.blocking_recv() {
         if writer.write_all(&bytes).and_then(|()| writer.flush()).is_err() {
             break;
         }
@@ -139,7 +155,9 @@ struct PtyShell {
     master: Mutex<Box<dyn MasterPty + Send>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     output: tokio::sync::Mutex<mpsc::Receiver<Vec<u8>>>,
-    input: mpsc::Sender<Vec<u8>>,
+    input: mpsc::UnboundedSender<Input>,
+    /// Bytes of input not yet written to the terminal, at most `MAX_PENDING_INPUT`.
+    input_budget: Arc<Semaphore>,
     exit: watch::Receiver<Option<Option<i32>>>,
 }
 
@@ -149,11 +167,17 @@ impl Shell for PtyShell {
         self.output.lock().await.recv().await
     }
 
-    async fn write(&self, bytes: Vec<u8>) -> Result<(), DomainError> {
-        self.input
-            .send(bytes)
-            .await
-            .map_err(|_| DomainError::Conflict("the shell has exited".into()))
+    fn write(&self, bytes: Vec<u8>) -> Result<(), DomainError> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        let cost = u32::try_from(bytes.len().saturating_add(CHUNK_OVERHEAD)).unwrap_or(u32::MAX);
+        let permit = match Arc::clone(&self.input_budget).try_acquire_many_owned(cost) {
+            Ok(permit) => permit,
+            Err(TryAcquireError::NoPermits) => return Err(DomainError::RateLimited),
+            Err(TryAcquireError::Closed) => return Err(gone()),
+        };
+        self.input.send((bytes, permit)).map_err(|_| gone())
     }
 
     fn resize(&self, size: TerminalSize) -> Result<(), DomainError> {
@@ -235,12 +259,34 @@ mod tests {
         shell.resize(TerminalSize::new(132, 43).unwrap()).unwrap();
         shell
             .write(b"stty size; echo typed-$((40+2)); exit 3\n".to_vec())
-            .await
             .unwrap();
         let out = output_until_closed(shell.as_ref()).await;
         assert!(out.contains("43 132"), "{out}");
         assert!(out.contains("typed-42"), "{out}");
         assert_eq!(shell.wait().await, Some(3));
+    }
+
+    #[tokio::test]
+    async fn input_a_program_never_reads_is_capped() {
+        let shell = PtyShellSpawner::with_command("/bin/sh", ["-c", "sleep 60"])
+            .spawn(TerminalSize::default())
+            .await
+            .unwrap();
+        let chunk = b"typed but never read\n".repeat(3000);
+        // The kernel's terminal buffers take a little; the budget takes the rest.
+        let mut sent = 0;
+        let refused = loop {
+            match shell.write(chunk.clone()) {
+                Ok(()) => sent += chunk.len(),
+                Err(e) => break e,
+            }
+            assert!(sent < 4 * MAX_PENDING_INPUT, "input was never refused");
+        };
+        assert!(matches!(refused, DomainError::RateLimited), "{refused}");
+        assert!(matches!(
+            shell.write(vec![b'x'; MAX_PENDING_INPUT + 1]),
+            Err(DomainError::RateLimited)
+        ));
     }
 
     #[tokio::test]

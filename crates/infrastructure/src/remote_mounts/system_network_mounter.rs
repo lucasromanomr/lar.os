@@ -46,13 +46,14 @@ impl SystemNetworkMounter {
     }
 
     /// An earlier folder of ours is used again only if it is still an empty
-    /// plain directory directly under the volumes directory, with nothing
-    /// mounted on it. Anything else gets a fresh folder.
+    /// plain directory directly under the volumes directory (itself a plain
+    /// directory, not a link leading elsewhere), with nothing mounted on it.
+    /// Anything else gets a fresh folder.
     async fn reusable(&self, dir: &Path) -> bool {
         if !self.owns(dir) {
             return false;
         }
-        let plain_dir = tokio::fs::symlink_metadata(dir).await.is_ok_and(|m| m.is_dir());
+        let plain_dir = is_plain_dir(&self.volumes).await && is_plain_dir(dir).await;
         if !plain_dir || self.table.is_mount_point(dir).await.unwrap_or(true) {
             return false;
         }
@@ -106,6 +107,11 @@ impl SystemNetworkMounter {
         }
         let _ = tokio::fs::remove_dir(dir).await;
     }
+}
+
+/// A directory itself, not a symlink to one.
+async fn is_plain_dir(path: &Path) -> bool {
+    tokio::fs::symlink_metadata(path).await.is_ok_and(|m| m.is_dir())
 }
 
 /// First line of a tool message, capped, for the status shown to the user.
@@ -261,6 +267,16 @@ mod tests {
         std::fs::create_dir_all(tmp.path().join("elsewhere")).unwrap();
         assert!(!m.reusable(&tmp.path().join("elsewhere")).await);
         assert!(!m.reusable(Path::new("/")).await);
+    }
+
+    #[tokio::test]
+    async fn does_not_reuse_through_a_symlinked_volumes_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let m = mounter(tmp.path(), None);
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir_all(outside.join("NAS")).unwrap();
+        std::os::unix::fs::symlink(&outside, tmp.path().join("Volumes")).unwrap();
+        assert!(!m.reusable(&tmp.path().join("Volumes/NAS")).await);
     }
 
     #[tokio::test]

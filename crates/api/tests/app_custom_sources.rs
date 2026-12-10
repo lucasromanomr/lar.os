@@ -61,14 +61,23 @@ async fn converts_links_forms_and_pasted_files() {
 
 #[tokio::test]
 async fn rejects_bad_sources() {
-    for bad in [
-        json!({"kind": "url", "url": "http://example.com/app.yml"}),
-        json!({"kind": "dockerRun", "command": "docker run --bogus x"}),
-        json!({"kind": "compose", "compose": "services: ["}),
+    for (bad, code) in [
+        (
+            json!({"kind": "url", "url": "http://example.com/app.yml"}),
+            "compose_url_not_https",
+        ),
+        (
+            json!({"kind": "dockerRun", "command": "docker run --bogus x"}),
+            "custom_flags_unsupported",
+        ),
+        (
+            json!({"kind": "compose", "compose": "services: ["}),
+            "compose_file_broken",
+        ),
     ] {
         let (status, body) = convert(bad).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
-        assert_eq!(body["code"], "invalid");
+        assert_eq!(body["code"], code);
     }
     let (status, _) = convert(json!({"kind": "url", "url": "https://example.com/missing.yml"})).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
