@@ -11,7 +11,9 @@ use lar_application::migration::{LarSide, PreviewMigration};
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppRepository, InstalledApp};
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
-use lar_domain::migration::{MigrationSource, Snapshot, SourceAccount, SourceApp, SourceKind};
+use lar_domain::migration::{
+    LegacyStacks, MigrationSource, RunningImage, Snapshot, SourceAccount, SourceApp, SourceKind,
+};
 use lar_domain::shares::{Share, ShareId, ShareSpec, ShareStore, TimeMachine};
 use tower::ServiceExt;
 
@@ -87,6 +89,26 @@ impl ShareStore for NoShares {
     }
 }
 
+/// The old project runs an image built on the machine: nothing to pin it to.
+struct LocalBuild;
+
+#[async_trait]
+impl LegacyStacks for LocalBuild {
+    async fn park(&self, _: &str) -> Result<usize, DomainError> {
+        Err(DomainError::Forbidden)
+    }
+    async fn restore(&self, _: &str) -> Result<(), DomainError> {
+        Err(DomainError::Forbidden)
+    }
+    async fn images(&self, _: &str) -> Result<Vec<RunningImage>, DomainError> {
+        Ok(vec![RunningImage {
+            service: "web".into(),
+            image: "jellyfin/jellyfin:10.9".into(),
+            repo_digests: vec![],
+        }])
+    }
+}
+
 async fn get(snapshot: Option<Snapshot>) -> (StatusCode, serde_json::Value) {
     let state = MigrationState {
         preview_homeio: PreviewMigration::new(
@@ -97,6 +119,7 @@ async fn get(snapshot: Option<Snapshot>) -> (StatusCode, serde_json::Value) {
                 shares: Arc::new(NoShares),
                 files_root: "/DATA".into(),
             },
+            Arc::new(LocalBuild),
         ),
     };
     let res = axum::Router::new()
@@ -127,7 +150,7 @@ async fn preview_lists_items_without_secrets() {
             icon: None,
             web_port: Some(8096),
             project: "jellyfin".into(),
-            compose: Some("services: {}".into()),
+            compose: Some("services:\n  web:\n    image: jellyfin/jellyfin:10.9\n".into()),
         }],
         ..Snapshot::default()
     };
@@ -141,7 +164,7 @@ async fn preview_lists_items_without_secrets() {
     assert_eq!(items[1]["note"], "accountExists");
     assert_eq!(items[2]["name"], "Jellyfin");
     assert_eq!(items[2]["action"], "import");
-    assert!(items[2]["note"].is_null());
+    assert_eq!(items[2]["note"], "imageNotPinned");
     assert!(!json.to_string().contains("scrypt"));
 }
 

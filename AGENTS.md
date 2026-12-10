@@ -193,7 +193,7 @@ A new variable: add the field to `Config`, a row to this table and a default tha
 - API calls only through `web/src/api/` (thin `fetch` client) using the generated types.
 - Works in three form factors: desktop with windows, iPad and iPhone (touch, safe areas, virtual keyboard). Check at 390, 820 and 1440 px wide.
 - All text through translation keys in `en` and `pt-BR` (section 1).
-- Scripts in `web/package.json`: `dev`, `build`, `typecheck`, `lint`, `test` and `check` (the last three together).
+- Scripts in `web/package.json`: `dev`, `build`, `typecheck`, `lint`, `test`, `coverage` (tests with the coverage floor) and `check` (typecheck, lint and coverage together).
 
 ## 8. Tests
 
@@ -203,12 +203,14 @@ A new variable: add the field to `Config`, a row to this table and a default tha
 | application | Use cases with fake ports (structs that implement the trait) |
 | infrastructure | Real fixtures: `tempfile`, fake `/proc`, `db::memory()`; no file-system mocks |
 | libs | Unit tests in the crate, fixtures under `libs/<name>/tests/fixtures/` |
-| api | `crates/api/tests/<feature>.rs` mounting only `<feature>::routes(state)` with `oneshot`, covering success and validation errors; the missing-session check lives in the router tests that install the auth middleware (`lar_api::router(...)`) |
+| api | `crates/api/tests/<feature>.rs` mounting only `<feature>::routes(state)` with `oneshot`, covering success and validation errors; the missing-session check lives in the tests that install the auth middleware (`lar_api::protect`, `crates/api/tests/support/no_session.rs`) |
 | web logic | Vitest for pure functions and hooks |
 | web components | Vitest + Testing Library for every design-system primitive and app component with behaviour (rendering states, keyboard, accessibility roles) |
 | web layout | Playwright screenshots at the three widths when a layout changes |
 
 Non-trivial new logic (loop, parser, security rule, money, file path) always ships with a test. Trivial changes don't need one.
+
+How tests are organised, the current coverage and the web coverage floor are in [`docs/testing.md`](docs/testing.md). `scripts/test.sh` runs the server and web tests only (fast feedback); `scripts/coverage.sh` produces both coverage reports.
 
 ## 9. Workflow
 

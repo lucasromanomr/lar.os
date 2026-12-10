@@ -22,6 +22,7 @@ anyhow = "1"
 argon2 = "0.6"
 base64 = "0.23"
 bollard = "0.22"
+command-fds = { version = "0.3", features = ["tokio"] }
 getrandom = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -37,11 +38,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 http-body-util = "0.1"
 if-addrs = "0.16"
 instant-acme = { version = "0.8", default-features = false, features = ["hyper-rustls", "rcgen", "ring", "time"] }
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 kamadak-exif = "0.6"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "mount", "process"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "migrate", "macros"] }
 ts-rs = "12"
 portable-pty = "0.9"
@@ -60,8 +62,10 @@ time = { version = "0.3", features = ["formatting"] }
 tokio-util = { version = "0.7", features = ["io"] }
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
+xattr = "1.7"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 zbus = { version = "6", default-features = false, features = ["tokio"] }
+zune-jpeg = "0.5"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

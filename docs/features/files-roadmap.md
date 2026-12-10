@@ -30,10 +30,10 @@ folder's playlist and server conversion (GPU when present), audio in the shell p
 | # | Gap | Who has it | Plan |
 |---|---|---|---|
 | 8 | Recursive search with filters | Finder, Synology, Home io | Server endpoint walking the root with limits; filters by kind, size, date; results view. |
-| 9 | Column view and gallery view | Finder | Column view on desktop; gallery for photo folders. |
-| 10 | Tags / colours and Favourites by file | Finder, iOS Files | Colour tags stored on the server, sidebar Tags section. |
+| 9 | Column view and gallery view | Finder | Column view done (parent columns + preview). Gallery for photo folders still open. |
+| 10 | Tags / colours and Favourites by file | Finder, iOS Files | Done: colour tags kept with the file (xattr), Tags… dialog, dots in lists, sidebar Tags section. |
 | 11 | Recents | Finder, iOS Files | Recently opened and changed files. |
-| 12 | Folder upload and resumable uploads | Synology, Home io | Upload whole folders, resume after a dropped connection (chunked). |
+| 12 | Folder upload and resumable uploads | Synology, Home io | Folder upload done (drop and picker). Resuming after a dropped connection (chunked) still open. |
 | 13 | Background tasks panel | Synology, Home io | Copy/move/compress/extract run as jobs with progress, cancel, and a tasks list. |
 | 14 | Conflict dialog | Finder, Synology | Keep both / replace / skip, apply to all, on paste and upload. |
 | 15 | Quick Look (space bar) | Finder | Space opens the preview of the selection; arrows move through it. |

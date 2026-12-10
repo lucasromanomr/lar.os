@@ -62,9 +62,9 @@ use lar_application::disks::{
     UnmountPartition,
 };
 use lar_application::files::{
-    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
-    GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, SearchFiles, SetSidebar, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, FindTagged,
+    GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListFolderTags, ListTrash,
+    MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -120,7 +120,7 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{
     ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileSearcher, LocalFileStore,
-    LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore,
+    LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore, XattrTagStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -128,7 +128,7 @@ use lar_infrastructure::imports::{
 };
 use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::media::FfmpegTranscoder;
-use lar_infrastructure::migration::HomeioSource;
+use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
 };
@@ -184,6 +184,7 @@ async fn main() -> anyhow::Result<()> {
         video_info: GetVideoInfo::new(transcoder.clone()),
         stream_video: StreamVideo::new(transcoder),
     };
+    let tags = Arc::new(XattrTagStore::open(&config.files_root)?);
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -206,6 +207,9 @@ async fn main() -> anyhow::Result<()> {
         extract: ExtractArchive::new(store, archiver),
         identify: IdentifyFile::new(Arc::new(ContentIdentifier::open(&config.files_root)?)),
         search: SearchFiles::new(Arc::new(LocalFileSearcher::open(&config.files_root)?)),
+        folder_tags: ListFolderTags::new(tags.clone()),
+        set_tags: SetTags::new(tags.clone()),
+        find_tagged: FindTagged::new(tags),
         info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
         get_sidebar: GetSidebar::new(sidebar.clone()),
         set_sidebar: SetSidebar::new(sidebar),
@@ -455,6 +459,7 @@ async fn main() -> anyhow::Result<()> {
                 shares: Arc::new(SqliteShareStore::new(db.clone())),
                 files_root: files_root.to_string_lossy().into_owned(),
             },
+            Arc::new(DockerLegacyStacks::connect()),
         ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));

@@ -5,7 +5,7 @@ import { AppIcon, Badge, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
 import { AppMenuArea, type AppMenuContext } from "./menu/AppMenuArea";
 import { activeJob, phaseKey, type JobsByApp } from "@/lib/appJobs/jobs";
-import { statusKey, statusTone } from "./status";
+import { presenceBadge } from "@/lib/appJobs/presence";
 import styles from "./Installed.module.css";
 
 type Props = {
@@ -63,7 +63,7 @@ export function AppTrailing({ app, updates, jobs, full }: { app: AppDto; updates
         </span>
       );
     }
-    return <span className={styles.dot} data-status={statusTone(app.status)} role="img" aria-label={t(statusKey(app.status))} />;
+    return <span className={styles.dot} data-status={presenceBadge(app.presence).tone} role="img" aria-label={t(presenceBadge(app.presence).labelKey)} />;
   }
   if (job) {
     return (
@@ -74,5 +74,6 @@ export function AppTrailing({ app, updates, jobs, full }: { app: AppDto; updates
     );
   }
   if (update) return <Badge tone="accent">{t("installed.updateBadge")}</Badge>;
-  return <Badge tone={statusTone(app.status)} dot>{t(statusKey(app.status))}</Badge>;
+  const badge = presenceBadge(app.presence);
+  return <Badge tone={badge.tone} dot>{t(badge.labelKey)}</Badge>;
 }

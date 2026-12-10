@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { back, current, forward, startHistory, visit } from "./history";
+import { back, current, forward, sameLocation, startHistory, visit } from "./history";
 
 const dir = (path: string) => ({ kind: "dir", path }) as const;
 
@@ -21,5 +21,13 @@ describe("history", () => {
     expect(h.stack).toEqual([dir(""), dir("a"), { kind: "trash" }]);
     expect(visit(h, { kind: "trash" })).toBe(h);
     expect(back(startHistory())).toEqual(startHistory());
+  });
+});
+
+describe("sameLocation", () => {
+  it("tells tag colours apart", () => {
+    expect(sameLocation({ kind: "tag", color: "red" }, { kind: "tag", color: "red" })).toBe(true);
+    expect(sameLocation({ kind: "tag", color: "red" }, { kind: "tag", color: "blue" })).toBe(false);
+    expect(sameLocation({ kind: "recents" }, { kind: "recents" })).toBe(true);
   });
 });

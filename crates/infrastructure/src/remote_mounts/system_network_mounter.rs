@@ -8,8 +8,9 @@ use lar_domain::remote_mounts::{
 };
 
 use super::{CredentialsDir, ProcMountTable};
-use crate::disks::command::run;
-use crate::disks::system_mounter::claim_dir;
+use crate::disks::command::run_pinned;
+use crate::disks::detach::{Detach, detach};
+use crate::disks::pinned_dir::{CHILD_TARGET, PinnedDir, remove_dir};
 
 /// `mount` gets this long to reach the server; past it the attempt fails.
 const MOUNT_LIMIT: Duration = Duration::from_secs(30);
@@ -20,8 +21,10 @@ const HELPER_DIRS: [&str; 4] = ["/usr/sbin", "/sbin", "/usr/bin", "/bin"];
 /// Longest tool message kept for the status.
 const MAX_MESSAGE: usize = 300;
 
-/// Mounts CIFS and NFS shares with `mount`/`umount` under the volumes
-/// directory shared with USB disks (`<files root>/Volumes`).
+/// Mounts CIFS and NFS shares with `mount` (and detaches them with `umount2`)
+/// under the volumes directory shared with USB disks (`<files root>/Volumes`),
+/// holding the folder by descriptor in between (see
+/// [`crate::disks::pinned_dir`]).
 #[derive(Debug)]
 pub struct SystemNetworkMounter {
     volumes: PathBuf,
@@ -49,21 +52,15 @@ impl SystemNetworkMounter {
     /// plain directory directly under the volumes directory (itself a plain
     /// directory, not a link leading elsewhere), with nothing mounted on it.
     /// Anything else gets a fresh folder.
-    async fn reusable(&self, dir: &Path) -> bool {
-        if !self.owns(dir) {
-            return false;
+    async fn reusable(&self, dir: &Path) -> Option<PinnedDir> {
+        if self.table.is_mount_point(dir).await.unwrap_or(true) {
+            return None;
         }
-        let plain_dir = is_plain_dir(&self.volumes).await && is_plain_dir(dir).await;
-        if !plain_dir || self.table.is_mount_point(dir).await.unwrap_or(true) {
-            return false;
-        }
-        match tokio::fs::read_dir(dir).await {
-            Ok(mut entries) => matches!(entries.next_entry().await, Ok(None)),
-            Err(_) => false,
-        }
+        let pinned = PinnedDir::reopen(&self.volumes, dir).await?;
+        pinned.is_empty().await.then_some(pinned)
     }
 
-    async fn run_mount(&self, mount: &RemoteMount, dir: &Path) -> Result<(), DomainError> {
+    async fn run_mount(&self, mount: &RemoteMount, dir: &PinnedDir) -> Result<(), DomainError> {
         let spec = &mount.spec;
         let credentials = match &spec.protocol {
             Protocol::Smb {
@@ -74,15 +71,18 @@ impl SystemNetworkMounter {
         let result = async {
             let options = mount_options(spec, credentials.as_deref())?;
             let source = mount_source(spec);
-            let args = [
+            // The folder is the descriptor the child inherits; `--no-canonicalize`
+            // keeps `mount` from turning it back into a path.
+            let args: [&std::ffi::OsStr; 7] = [
+                "--no-canonicalize".as_ref(),
                 "-t".as_ref(),
                 spec.kind().fs_type().as_ref(),
                 "-o".as_ref(),
                 options.as_ref(),
                 source.as_ref(),
-                dir.as_os_str(),
+                CHILD_TARGET.as_ref(),
             ];
-            let out = run("mount", args, MOUNT_LIMIT).await?;
+            let out = run_pinned("mount", args, MOUNT_LIMIT, dir.fd()).await?;
             if out.code == Some(0) {
                 Ok(())
             } else {
@@ -101,17 +101,12 @@ impl SystemNetworkMounter {
 
     /// Undoes a failed attempt: a mount the kernel finished after `mount`
     /// was killed is detached, then the (empty) folder goes.
-    async fn clean_up(&self, dir: &Path) {
-        if self.table.is_mount_point(dir).await.unwrap_or(false) {
-            let _ = run("umount", ["-l".as_ref(), dir.as_os_str()], UNMOUNT_LIMIT).await;
+    async fn clean_up(&self, dir: PinnedDir) {
+        if self.table.is_mount_point(dir.path()).await.unwrap_or(false) {
+            let _ = detach(&self.volumes, dir.path(), true, UNMOUNT_LIMIT).await;
         }
-        let _ = tokio::fs::remove_dir(dir).await;
+        dir.remove().await;
     }
-}
-
-/// A directory itself, not a symlink to one.
-async fn is_plain_dir(path: &Path) -> bool {
-    tokio::fs::symlink_metadata(path).await.is_ok_and(|m| m.is_dir())
 }
 
 /// First line of a tool message, capped, for the status shown to the user.
@@ -139,14 +134,18 @@ impl NetworkMounter for SystemNetworkMounter {
         if !self.helper_installed(kind).await {
             return Err(DomainError::Unavailable(kind.helper()));
         }
-        let dir = match reuse {
-            Some(dir) if self.reusable(dir).await => dir.to_path_buf(),
-            _ => claim_dir(&self.volumes, mount.spec.name.as_str()).await?,
+        let reused = match reuse {
+            Some(dir) => self.reusable(dir).await,
+            None => None,
+        };
+        let dir = match reused {
+            Some(dir) => dir,
+            None => PinnedDir::claim(&self.volumes, mount.spec.name.as_str()).await?,
         };
         match self.run_mount(mount, &dir).await {
-            Ok(()) => Ok(dir),
+            Ok(()) => Ok(dir.path().to_path_buf()),
             Err(e) => {
-                self.clean_up(&dir).await;
+                self.clean_up(dir).await;
                 Err(e)
             }
         }
@@ -156,13 +155,10 @@ impl NetworkMounter for SystemNetworkMounter {
         if !self.owns(at) {
             return Err(DomainError::Forbidden);
         }
-        let stuck = match run("umount", [at], UNMOUNT_LIMIT).await {
-            Ok(out) if out.code == Some(0) => false,
-            Ok(out) if out.stderr.contains("busy") => true,
-            Ok(out) => return Err(DomainError::external("umount", short(&out.stderr))),
+        let stuck = match detach(&self.volumes, at, false, UNMOUNT_LIMIT).await? {
+            Detach::Done => false,
             // No answer in time: a dead server; same treatment as busy.
-            Err(DomainError::External { .. }) => true,
-            Err(e) => return Err(e),
+            Detach::Busy | Detach::NoAnswer => true,
         };
         if stuck {
             if !force {
@@ -171,13 +167,12 @@ impl NetworkMounter for SystemNetworkMounter {
                 ));
             }
             // Lazy: detached now, cleaned up by the kernel once nothing uses it.
-            let out = run("umount", ["-l".as_ref(), at.as_os_str()], UNMOUNT_LIMIT).await?;
-            if out.code != Some(0) {
-                return Err(DomainError::external("umount", short(&out.stderr)));
+            if detach(&self.volumes, at, true, UNMOUNT_LIMIT).await? != Detach::Done {
+                return Err(DomainError::external("umount", "the share could not be detached"));
             }
         }
         // Only an empty directory goes; anything left in it stays for a person to look at.
-        let _ = tokio::fs::remove_dir(at).await;
+        remove_dir(&self.volumes, at).await;
         Ok(())
     }
 }
@@ -259,14 +254,14 @@ mod tests {
         let m = mounter(tmp.path(), None);
         let volumes = tmp.path().join("Volumes");
         std::fs::create_dir_all(volumes.join("NAS")).unwrap();
-        assert!(m.reusable(&volumes.join("NAS")).await);
+        assert!(m.reusable(&volumes.join("NAS")).await.is_some());
         std::fs::write(volumes.join("NAS/file"), "x").unwrap();
-        assert!(!m.reusable(&volumes.join("NAS")).await);
+        assert!(m.reusable(&volumes.join("NAS")).await.is_none());
         std::os::unix::fs::symlink("/etc", volumes.join("Link")).unwrap();
-        assert!(!m.reusable(&volumes.join("Link")).await);
+        assert!(m.reusable(&volumes.join("Link")).await.is_none());
         std::fs::create_dir_all(tmp.path().join("elsewhere")).unwrap();
-        assert!(!m.reusable(&tmp.path().join("elsewhere")).await);
-        assert!(!m.reusable(Path::new("/")).await);
+        assert!(m.reusable(&tmp.path().join("elsewhere")).await.is_none());
+        assert!(m.reusable(Path::new("/")).await.is_none());
     }
 
     #[tokio::test]
@@ -276,7 +271,7 @@ mod tests {
         let outside = tmp.path().join("outside");
         std::fs::create_dir_all(outside.join("NAS")).unwrap();
         std::os::unix::fs::symlink(&outside, tmp.path().join("Volumes")).unwrap();
-        assert!(!m.reusable(&tmp.path().join("Volumes/NAS")).await);
+        assert!(m.reusable(&tmp.path().join("Volumes/NAS")).await.is_none());
     }
 
     #[tokio::test]

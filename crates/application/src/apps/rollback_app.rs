@@ -24,7 +24,8 @@ impl RollbackApp {
             .await?
             .ok_or_else(|| DomainError::NotFound(format!("previous version of {id}")))?;
         let previous = ComposeFile::parse(&text)?;
-        let job = self.rt.board.start(id, JobKind::Rollback)?;
+        let label = self.rt.label_of(&record).await?;
+        let job = self.rt.board.start(id, JobKind::Rollback, label)?;
         let ticket = JobTicket {
             job_id: job.id(),
             app_id: id.clone(),

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, request, setTransport, setUnauthorizedHandler } from "./client";
+import { ApiError, api, request, setTransport, setUnauthorizedHandler, subscribeMetrics } from "./client";
+import type { SystemMetrics } from "./contracts";
 
 function respond(status: number, body?: unknown) {
   return vi.fn(async () =>
@@ -67,5 +68,73 @@ describe("request", () => {
     setTransport(respond(401, { error: "invalid credentials", code: "unauthorized" }));
     await expect(api.login({ username: "a", password: "b" })).rejects.toMatchObject({ status: 401 });
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("subscribeMetrics", () => {
+  const metrics = { cpuPercent: 12 } as unknown as SystemMetrics;
+
+  /** Stand-in for EventSource that the test drives by hand. */
+  class FakeSource {
+    static last: FakeSource;
+    closed = false;
+    onerror: (() => void) | null = null;
+    listeners = new Map<string, (event: MessageEvent<string>) => void>();
+    constructor(readonly url: string) {
+      FakeSource.last = this;
+    }
+    addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
+      this.listeners.set(type, listener);
+    }
+    close() {
+      this.closed = true;
+    }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("reads the live stream while it works", () => {
+    vi.stubGlobal("EventSource", FakeSource);
+    const onMetrics = vi.fn();
+    const stop = subscribeMetrics(onMetrics);
+    expect(FakeSource.last.url).toBe("/api/v1/system/stream");
+    FakeSource.last.listeners.get("metrics")?.(new MessageEvent("metrics", { data: JSON.stringify(metrics) }));
+    expect(onMetrics).toHaveBeenCalledWith(metrics);
+    stop();
+    expect(FakeSource.last.closed).toBe(true);
+  });
+
+  it("falls back to polling every 3 s when the stream breaks, and reports failed polls", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("EventSource", FakeSource);
+    const transport = vi.fn(async () => new Response(JSON.stringify(metrics), { status: 200 }));
+    setTransport(transport);
+    const onMetrics = vi.fn();
+    const onFailure = vi.fn();
+    const stop = subscribeMetrics(onMetrics, onFailure);
+    FakeSource.last.onerror?.();
+    expect(FakeSource.last.closed).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onMetrics).toHaveBeenCalledWith(metrics);
+    transport.mockImplementation(async () => new Response(null, { status: 503 }));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(onFailure).toHaveBeenCalledOnce();
+    stop();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it("polls straight away where there is no EventSource", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("EventSource", undefined);
+    setTransport(vi.fn(async () => new Response(JSON.stringify(metrics), { status: 200 })));
+    const onMetrics = vi.fn();
+    const stop = subscribeMetrics(onMetrics);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onMetrics).toHaveBeenCalledOnce();
+    stop();
   });
 });

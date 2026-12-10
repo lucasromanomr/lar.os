@@ -34,11 +34,12 @@
 }
 
 /* Items step aside smoothly while another one is held over them. */
-[data-sorting] > * {
+[data-sorting] > *,
+[data-sorting] [data-sort-group] {
   transition: translate var(--duration-base) var(--ease-spring);
 }
 
-[data-sorting] > .lifted {
+[data-sorting] .lifted {
   z-index: 2;
   transition: none;
   animation: none;
@@ -96,4 +97,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wiggle { animation: none; }
+}
+
+/* An app icon while editing: the badge sits on the icon's corner, not the cell's. */
+.tile {
+  position: relative;
+  justify-self: center;
+  align-self: start;
+
+  & > .remove {
+    top: -6px;
+    left: calc(50% - 31px - 10px);
+  }
 }

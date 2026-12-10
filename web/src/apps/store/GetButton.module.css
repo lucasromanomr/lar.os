@@ -6,7 +6,7 @@
 
 /* A running job: the pill gives way to a ring (rows) or a bar (app page) with a springy entrance. */
 .ring,
-.bar {
+.progress {
   animation: morph var(--duration-base) var(--ease-spring);
 }
 
@@ -17,9 +17,24 @@
   height: var(--control-sm);
 }
 
-.bar {
-  display: block;
-  width: min(220px, 100%);
+/* The app page: ring, phase and percent, then the link to the live log. */
+.progress {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.phase {
+  display: grid;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--label);
+}
+
+.percent {
+  color: var(--label-3);
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes morph {

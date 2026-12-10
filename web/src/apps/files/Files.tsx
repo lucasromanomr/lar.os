@@ -17,6 +17,7 @@ import { useNotice } from "./hooks/useNotice";
 import { useImports } from "./hooks/useImports";
 import { useUploads } from "./hooks/useUploads";
 import type { Location } from "./lib/history";
+import { readFolder, pickedFolder, type FolderContents, type FsEntry } from "./lib/dropped";
 import { locationTitle } from "./lib/places";
 import styles from "./Files.module.css";
 
@@ -26,6 +27,9 @@ const NARROW_PX = 640;
 const COMPACT_PX = 720;
 /** Sidebar column plus the gaps around the panel. */
 const SIDEBAR_PX = 220;
+
+/** Makes a file input pick a whole folder; React has no typed prop for it. */
+const FOLDER_PICKER = { webkitdirectory: "" } as Record<string, string>;
 
 /** The Files app: a Finder-style browser for the server's files root. */
 export function Files() {
@@ -41,6 +45,7 @@ export function Files() {
   const [notice, setNotice] = useNotice();
   const [refreshKey, setRefreshKey] = useState(0);
   const picker = useRef<HTMLInputElement>(null);
+  const folderPicker = useRef<HTMLInputElement>(null);
 
   const { location } = nav;
   const dir = location.kind === "dir" ? location.path : null;
@@ -58,9 +63,18 @@ export function Files() {
     nav.go(to);
     setSidebar((s) => ({ ...s, narrowOpen: false }));
   }, [nav]);
-  const addFiles = (files: File[], skippedFolders = false) => {
-    if (dir !== null) uploads.add(files, dir);
-    if (skippedFolders) setNotice(t("files.drop.foldersSkipped"));
+  const addFolder = (contents: FolderContents, to: string) =>
+    uploads.addFolder(contents, to).catch(() => setNotice(t("files.upload.folderFailed")));
+  const addFiles = (files: File[], folders: FsEntry[] = []) => {
+    if (dir === null) return;
+    uploads.add(files, dir);
+    // The drop target is remembered: reading a big folder may outlast a change of folder.
+    for (const folder of folders) {
+      readFolder(folder).then(
+        (contents) => addFolder(contents, dir),
+        (error: unknown) => setNotice(t(error instanceof Error && error.message === "too_many" ? "files.upload.tooMany" : "files.upload.folderFailed")),
+      );
+    }
   };
 
   const title = locationTitle(location);
@@ -72,8 +86,11 @@ export function Files() {
           {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "cloud" && <CloudView leading={leading} notice={notice} onNotice={setNotice} onOpen={(path) => select({ kind: "dir", path })} />}
+          {(location.kind === "recents" || location.kind === "tag") && (
+            <FolderView key={title} collection={location.kind === "tag" ? { kind: "tag", color: location.color } : { kind: "recents" }} path="" title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => undefined} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
+          )}
           {dir !== null && (
-            <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
+            <FolderView path={dir} roomForColumns={!narrow} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onPickFolder={() => folderPicker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
           )}
         </DropZone>
       </SplitView>
@@ -91,6 +108,17 @@ export function Files() {
         hidden
         onChange={(event) => {
           addFiles(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
+        }}
+      />
+      <input
+        ref={folderPicker}
+        type="file"
+        hidden
+        {...FOLDER_PICKER}
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          if (dir !== null && files.length > 0) void addFolder(pickedFolder(files), dir);
           event.currentTarget.value = "";
         }}
       />

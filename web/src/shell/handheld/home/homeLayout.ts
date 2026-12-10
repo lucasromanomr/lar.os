@@ -20,7 +20,15 @@ export const WIDGET_INFO = {
 export type WidgetInfo = (typeof WIDGET_INFO)[WidgetKind][number];
 
 export type HomeWidget = { id: string; kind: WidgetKind; size: WidgetSize; info: WidgetInfo[] };
-export type HomeLayout = { widgets: HomeWidget[]; apps: string[] };
+/**
+ * `apps` is the saved order of home screen apps, with `PAGE_BREAK` where a page was started by
+ * hand; `hidden` are apps removed from the home screen (still in Add); `dock` the Dock's apps in
+ * order, or null for the catalogue's pinned apps.
+ */
+export type HomeLayout = { widgets: HomeWidget[]; apps: string[]; hidden: string[]; dock: string[] | null };
+
+/** Marks, in the app order, that the next app starts a new page. */
+export const PAGE_BREAK = "|";
 
 /** Most widgets one home screen holds; plenty for a phone and a bound on what is stored. */
 export const MAX_WIDGETS = 12;
@@ -35,6 +43,8 @@ function newWidget(kind: WidgetKind, id: string): HomeWidget {
 export const DEFAULT_LAYOUT: HomeLayout = {
   widgets: [newWidget("storage", "storage"), newWidget("system", "system"), newWidget("network", "network")],
   apps: [],
+  hidden: [],
+  dock: null,
 };
 
 const isKind = (value: unknown): value is WidgetKind => WIDGET_KINDS.includes(value as WidgetKind);
@@ -52,14 +62,22 @@ function parseWidget(raw: unknown): HomeWidget | null {
 /** A stored layout, cleaned: unknown entries and repeated ids are dropped; anything unreadable gives the default. */
 export function parseLayout(raw: unknown): HomeLayout {
   if (typeof raw !== "object" || raw === null) return DEFAULT_LAYOUT;
-  const { widgets, apps } = raw as Record<string, unknown>;
+  const { widgets, apps, hidden, dock } = raw as Record<string, unknown>;
   if (!Array.isArray(widgets) || !Array.isArray(apps)) return DEFAULT_LAYOUT;
   const kept: HomeWidget[] = [];
   for (const widget of widgets.map(parseWidget)) {
     if (widget && !kept.some((w) => w.id === widget.id)) kept.push(widget);
   }
-  const order = [...new Set(apps.filter((id): id is string => typeof id === "string"))];
-  return { widgets: kept.slice(0, MAX_WIDGETS), apps: order };
+  const strings = (list: unknown[]) => list.filter((id): id is string => typeof id === "string" && id.length <= 96);
+  // Page breaks may repeat; app ids may not.
+  const seen = new Set<string>();
+  const order = strings(apps).filter((id) => id === PAGE_BREAK || (!seen.has(id) && Boolean(seen.add(id))));
+  return {
+    widgets: kept.slice(0, MAX_WIDGETS),
+    apps: order,
+    hidden: Array.isArray(hidden) ? [...new Set(strings(hidden))] : [],
+    dock: Array.isArray(dock) ? [...new Set(strings(dock).filter((id) => id !== PAGE_BREAK))] : null,
+  };
 }
 
 /** `items` in the saved order; ids the layout does not know yet keep their catalogue order at the end. */

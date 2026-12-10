@@ -1,6 +1,11 @@
 /// Largest wallpaper accepted: 20 MiB.
 pub const MAX_WALLPAPER_BYTES: u64 = 20 * 1024 * 1024;
 
+/// Widest and tallest wallpaper accepted, in pixels: room for an 8K screen
+/// and a 48-megapixel phone photo, while decoding stays within a few hundred
+/// MB on the Pi.
+pub const MAX_WALLPAPER_SIDE: u32 = 8192;
+
 /// Image formats accepted as wallpaper, told apart by their first bytes,
 /// never by a name or a header the client sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

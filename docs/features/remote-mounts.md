@@ -67,7 +67,7 @@ A failed mount is not an HTTP error: create answers `201` and mount answers `200
 
 ### Where shares are mounted
 - Under `<LAR_FILES_ROOT>/Volumes/<name>`, the same folder USB disks use, so the Files app shows both.
-- The folder is always a brand-new directory created with an atomic `create_dir`; if the name is taken (by a USB disk, a leftover folder or a symlink) LarOS tries `<name> 2` … `<name> 99`. The USB mounter uses the same function, so a USB disk and a network share can never end up in the same folder.
+- The folder is always a brand-new directory created with an atomic `mkdirat` and held by descriptor until the mount (see "Mount folders held by descriptor" in `disks.md`); if the name is taken (by a USB disk, a leftover folder or a symlink) LarOS tries `<name> 2` … `<name> 99`. The USB mounter uses the same function, so a USB disk and a network share can never end up in the same folder.
 - After a reboot, the folder of an earlier mount is used again only if it is still an empty plain directory directly under `Volumes/` (itself a plain directory, not a link), with nothing mounted on it. Renaming an entry that is not mounted forgets its old folder, so the next mount uses the new name. This avoids `NAS 2`, `NAS 3` … piling up after each reboot.
 - On unmount, and after a failed attempt, the folder is removed if it is empty. If the kernel finished a mount after `mount` timed out, it is detached lazily before the folder goes.
 
@@ -87,8 +87,8 @@ A failed mount is not an HTTP error: create answers `201` and mount answers `200
 - **Passwords are stored in plain text** in the `remote_mounts_entries` table of `lar.db`. This is on purpose: `mount.cifs` needs the real password at every mount (after a reboot, for auto-mount), exactly like the credentials files people reference from `/etc/fstab`. Hashing is impossible and encrypting with a key stored next to it would add nothing. The protection is the same as for those files: LarOS runs as root and sets `LAR_DATA_DIR` to mode `0700` at startup, so only root can read the database. The API never returns a password, and the domain type that holds it prints `[redacted]` in logs.
 
 ### Unmounting
-- `umount <folder>`, 15-second limit. The folder must be directly under `Volumes/` and be the recorded, live mount point of that entry; anything else is refused.
-- If the share is busy, or the server does not answer within the limit, the answer is `409` unless `force=true`, in which case LarOS runs `umount -l` (lazy: detached now, cleaned up by the kernel once nothing uses it).
+- `umount2` with `UMOUNT_NOFOLLOW` on the folder, reached through the held `Volumes` descriptor, 15-second limit. The folder must be directly under `Volumes/` and be the recorded, live mount point of that entry; anything else is refused.
+- If the share is busy, or the server does not answer within the limit, the answer is `409` unless `force=true`, in which case LarOS detaches it lazily (`MNT_DETACH`: detached now, cleaned up by the kernel once nothing uses it).
 
 ### Auto-mount at startup
 - A background task mounts every entry with `autoMount` that is not mounted yet, one at a time.
