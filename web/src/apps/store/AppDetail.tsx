@@ -1,0 +1,87 @@
+import { CircleAlert } from "lucide-react";
+import { storeApi, type StoreAppDto } from "@/api/apps";
+import { Button, Card, EmptyState, Section, Spinner } from "@/design";
+import { t } from "@/i18n";
+import { GetButton } from "./GetButton";
+import { paragraphs } from "./logic";
+import { StoreAppIcon } from "./StoreAppIcon";
+import { useAsync } from "@/lib/useAsync";
+import styles from "./Detail.module.css";
+
+/** Product page of one app: header, screenshots, description, what's new and facts. */
+export function AppDetail({ id }: { id: string }) {
+  const app = useAsync(id, () => storeApi.app(id));
+  if (app.failed) {
+    return <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={app.reload}>{t("common.retry")}</Button>} />;
+  }
+  if (!app.data) return <Spinner label={t("common.loading")} className={styles.spinner} />;
+  return <DetailBody app={app.data} />;
+}
+
+function DetailBody({ app }: { app: StoreAppDto }) {
+  return (
+    <article className={styles.detail}>
+      <header className={styles.hero}>
+        <StoreAppIcon src={app.icon || null} category={app.category} size={112} />
+        <div className={styles.heroText}>
+          <h2 className={styles.name}>{app.name}</h2>
+          <p className={styles.tagline}>{app.tagline}</p>
+          <p className={styles.developer}>{app.developer || app.author}</p>
+          <div className={styles.heroActions}>
+            <GetButton app={app} size="md" />
+          </div>
+        </div>
+      </header>
+
+      {app.screenshots.length > 0 && (
+        <ul className={styles.shots} aria-label={t("apps.store.screenshots")}>
+          {app.screenshots.map((src) => (
+            <li key={src} className={`${styles.shot} sq`}>
+              <img src={src} alt="" loading="lazy" />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {app.description && (
+        <Section title={t("apps.store.about")}>
+          <div className={styles.prose}>
+            {paragraphs(app.description).map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {app.releaseNotes && (
+        <Section title={t("apps.store.whatsNew")}>
+          <Card>
+            <p className={styles.version}>{t("apps.store.versionN", { version: app.version })}</p>
+            <p className={styles.notes}>{app.releaseNotes}</p>
+          </Card>
+        </Section>
+      )}
+
+      <Section title={t("apps.store.information")}>
+        <dl className={styles.facts}>
+          <Fact label={t("apps.store.developer")} value={app.developer || app.author} />
+          <Fact label={t("apps.store.category")} value={app.category} />
+          <Fact label={t("apps.store.version")} value={app.version} />
+          <Fact label={t("apps.store.updated")} value={app.updatedAt ?? ""} />
+          <Fact label={t("apps.store.architectures")} value={app.architectures.join(", ") || t("apps.store.anyArch")} />
+          <Fact label={t("apps.store.webPort")} value={app.webPort === null ? t("apps.store.noWebPage") : String(app.webPort)} />
+        </dl>
+      </Section>
+    </article>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  if (!value) return null;
+  return (
+    <div className={styles.fact}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
