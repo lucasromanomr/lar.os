@@ -158,7 +158,7 @@ impl SharesCoordinator {
         }
     }
 
-    /// Where Lar's include file lives.
+    /// Where LarOS's include file lives.
     pub(super) fn config_path(&self) -> &str {
         self.inner.config.path()
     }

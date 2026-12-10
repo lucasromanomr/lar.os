@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full backup of a native Home io 2.0 install, taken before Lar touches anything.
+# Full backup of a native Home io 2.0 install, taken before LarOS touches anything.
 #
 #   sudo scripts/backup-homeio.sh <destination> [--all-data] [--live]
 #
@@ -179,7 +179,7 @@ cat >"$OUT/RESTORE.md" <<EOF
 
 Taken $(date -u +%Y-%m-%dT%H:%M:%SZ) from $(hostname) ($ENV_FILE).
 
-1. Stop Lar and Home io: \`systemctl stop lar home-server\`.
+1. Stop LarOS and Home io: \`systemctl stop lar home-server\`.
 2. Database: \`pg_restore --clean --if-exists --no-owner -d "<DATABASE_URL from .env>" database.dump\`.
 3. Configuration: \`tar -xzf config.tar.gz --absolute-names\` (puts back .env, stacks, /etc/homeio, Samba, units).
 4. App data: stop the apps, then \`tar -xf appdata.tar --absolute-names\`.

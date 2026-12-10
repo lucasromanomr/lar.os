@@ -3,7 +3,7 @@ use std::time::SystemTime;
 use super::{AppId, AppSource};
 use crate::DomainError;
 
-/// An app the Lar manages: its record, not its containers.
+/// An app the LarOS manages: its record, not its containers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InstalledApp {
     pub id: AppId,
@@ -29,7 +29,7 @@ pub struct CustomApp {
     pub icon: Option<String>,
     pub web_port: Option<u16>,
     pub web_path: String,
-    /// The Compose YAML, written as given apart from the Lar's own substitutions.
+    /// The Compose YAML, written as given apart from the LarOS's own substitutions.
     pub compose: String,
     pub source: AppSource,
 }

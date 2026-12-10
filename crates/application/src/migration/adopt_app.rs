@@ -5,7 +5,7 @@ use lar_domain::apps::{AppSource, CustomApp};
 use lar_domain::migration::{AppInstaller, LegacyStacks, SourceApp, SourceKind};
 
 /// Use case: take one app over from the old system. Its containers are parked
-/// (stopped and renamed, never deleted), Lar installs the adapted compose file
+/// (stopped and renamed, never deleted), LarOS installs the adapted compose file
 /// under its own project, and if that fails the old containers are put back.
 #[derive(Clone)]
 pub struct AdoptApp {
