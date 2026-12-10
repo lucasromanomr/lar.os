@@ -44,17 +44,24 @@ pub(super) async fn move_path(from: &Path, to: &Path) -> Result<(), MoveError> {
 /// `rename` that refuses to replace an existing `to`, even one that appears
 /// after the caller checked.
 fn rename_noreplace(from: &Path, to: &Path) -> io::Result<()> {
-    match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
-        Ok(()) => Ok(()),
-        // Some filesystems (FAT, exFAT, older FUSE) lack the flag; check, then rename.
-        Err(e) if e == rustix::io::Errno::INVAL => {
-            if std::fs::symlink_metadata(to).is_ok() {
-                return Err(io::ErrorKind::AlreadyExists.into());
-            }
-            std::fs::rename(from, to)
+    renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE).map_err(|e| {
+        if e == rustix::io::Errno::INVAL {
+            no_replace_refused()
+        } else {
+            e.into()
         }
-        Err(e) => Err(e.into()),
-    }
+    })
+}
+
+/// `EINVAL` from a no-replace rename: the filesystem lacks the flag (FAT,
+/// exFAT, older FUSE) or the move itself is invalid (a folder into itself).
+/// A plain rename could overwrite an item that appears after a check, so the
+/// move fails closed instead.
+fn no_replace_refused() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Unsupported,
+        "rename refused: the filesystem cannot rename without replacing, or the move is invalid",
+    )
 }
 
 fn copy_then_remove(from: &Path, to: &Path) -> Result<(), MoveError> {
@@ -152,6 +159,18 @@ mod tests {
         assert_eq!(fs::read_to_string(dst.join("b")).unwrap(), "theirs");
         assert!(src.join("a").exists());
         assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 2, "no staging left");
+    }
+
+    #[test]
+    fn an_invalid_no_replace_rename_fails_closed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("dir");
+        fs::create_dir(&dir).unwrap();
+        // Moving a folder into itself is one way to get EINVAL on any filesystem.
+        let err = rename_noreplace(&dir, &dir.join("inside")).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Unsupported);
+        assert!(dir.is_dir());
+        assert!(!dir.join("inside").exists());
     }
 
     #[tokio::test]
