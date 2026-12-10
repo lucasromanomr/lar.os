@@ -61,7 +61,7 @@ The database is opened with a single connection, for a few seconds, in a read-on
 | `app_stacks` (status other than `not_installed`) + compose on disk | installed app (`apps_installed`, `<LAR_DATA_DIR>/apps/<id>/`) | `later` until the apps feature is on `main`; `import` after that. |
 | `custom_store_apps.compose_content` | same | Used when the compose file on disk is gone. |
 | `container_customizations` (containers Home io did not create) | loose containers | `keep`: they keep running and show up as loose in LarOS. |
-| `desktop_links` | link shortcuts | `later` (LarOS has no shortcuts yet). |
+| `desktop_links` | link shortcuts | `later` (LarOS has no shortcuts yet). When imported, each address is stored exactly as Home io kept it (often with the LAN IP); the UI opens addresses of this server through the current one, see [`links.md`](links.md#opening-from-any-address). |
 | `files_local_shares` (folders shared over SMB) | shares | `import` (see "Shares" below). |
 | `files_network_shares` (mounted network folders) | mounts | `manual`: the password is encrypted with Home io's secret and is not read; the user types it again. |
 | `settings.timezone` | Settings › time zone | `later` (stage 3c). |

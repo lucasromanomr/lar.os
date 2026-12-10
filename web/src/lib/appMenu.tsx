@@ -10,7 +10,7 @@ import { noteStarted, snapshot } from "@/lib/appJobs/appEvents";
 import { activeJob } from "@/lib/appJobs/jobs";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { type AppMenuAction, type AppMenuState, appMenuEntries } from "./appMenuEntries";
-import { appUrl } from "./appUrl";
+import { appAddress } from "./serverUrl/serverAddresses";
 
 export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
   /** Asks before removing the app. */
@@ -21,9 +21,9 @@ export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
   onFailed?: () => void;
 };
 
-/** Address of the app's web page, or null when it has none. */
+/** Address of the app's web page from this page's host (see `appOpenUrl`), or null when it has none. */
 export function appPage(app: AppDto): string | null {
-  return appUrl(app.webPort, app.webPath, location.hostname);
+  return appAddress(app);
 }
 
 export function openAppPage(app: AppDto): void {
