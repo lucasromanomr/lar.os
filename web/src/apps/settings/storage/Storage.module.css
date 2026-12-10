@@ -1,0 +1,98 @@
+.note {
+  margin-top: calc(var(--space-2) * -1);
+  padding: 0 var(--space-5);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.banner {
+  --sq-r: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font-weight: var(--weight-medium);
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.partition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: 2px;
+  white-space: normal;
+}
+
+.partitionGlyph {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+
+.partitionGlyph::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--label-3);
+}
+
+.issue {
+  font-weight: var(--weight-medium);
+  white-space: normal;
+}
+
+.issueIcon {
+  width: 30px;
+  height: 18px;
+  color: var(--label-2);
+}
+
+.issueIcon[data-severity="warning"] { color: var(--warning); }
+.issueIcon[data-severity="failing"] { color: var(--danger); }
+
+.warningText { color: var(--warning); }
+.errorText { color: var(--danger); font-size: var(--text-footnote); }
+
+.hint {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.browser {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chips > button {
+  background: var(--fill);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.toggleLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: var(--weight-medium);
+}
