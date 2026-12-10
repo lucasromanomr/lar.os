@@ -62,3 +62,46 @@
   gap: var(--space-3);
   padding-bottom: var(--space-3);
 }
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+.setupError {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--danger);
+  font-size: var(--text-footnote);
+}
+
+.setupError > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+.setupActions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.manual {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.manual > summary {
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.manual > p {
+  margin-top: var(--space-2);
+}

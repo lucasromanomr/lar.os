@@ -105,7 +105,7 @@ sudo /opt/lar/uninstall.sh --purge  # also removes settings and data
 | `LAR_DATA_DIR` | `/var/lib/lar` | LarOS's own state | same |
 | `LAR_WEB_DIR` | `/opt/lar/web` | the installed UI | same |
 | `LAR_FILES_ROOT` | `/var/lib/lar/files` | nothing LarOS's Files app does (rename, move, trash, upload) can reach Home io's `/DATA` | `/DATA` |
-| `LAR_SAMBA_CONF` | `/var/lib/lar/samba/lar.conf` | LarOS writes its share list here; Samba ignores it because `smb.conf` has no `include` for it | `/etc/samba/lar.conf`, plus `include = /etc/samba/lar.conf` in `smb.conf` |
+| `LAR_SAMBA_CONF` | `/var/lib/lar/samba/lar.conf` | LarOS writes its share list here; Samba ignores it because `smb.conf` has no `include` for it | `/etc/samba/lar.conf`; LarOS adds `include = /etc/samba/lar.conf` to `smb.conf` itself once trial mode is off |
 | `LAR_HOMEIO_ENV` | `/opt/home-server/.env` | read only, for the migration preview | same, until Home io is removed |
 | `LAR_TRIAL` | `1` | refuses machine-wide changes (see "Trial mode limits") | `0` |
 | `RUST_LOG` | `info` | | same |
@@ -115,7 +115,7 @@ sudo /opt/lar/uninstall.sh --purge  # also removes settings and data
 Do this after the migration is applied and Home io is stopped (`sudo systemctl disable --now home-server`), never while both serve the same files or ports.
 
 1. Edit `/etc/lar/lar.env`: `LAR_TRIAL=0`, `LAR_ADDR=0.0.0.0:80`, `LAR_HTTPS_ADDR=0.0.0.0:443`, `LAR_FILES_ROOT=/DATA`, `LAR_SAMBA_CONF=/etc/samba/lar.conf`.
-2. If Samba shares should be served by LarOS: add `include = /etc/samba/lar.conf` to the `[global]` section of `/etc/samba/smb.conf` and remove Home io's share sections (the backup holds the old file).
+2. If Samba shares should be served by LarOS: remove Home io's share sections from `/etc/samba/smb.conf` (the backup holds the old file). LarOS adds its own `include =` line by itself when it starts outside trial mode (see `shares.md`, "Setting Samba up").
 3. Files uploaded during the trial are in `/var/lib/lar/files`; move what you want to keep into `/DATA`.
 4. `sudo systemctl restart lar`.
 
