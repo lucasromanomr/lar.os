@@ -1,4 +1,6 @@
 .zone {
+  /* The content panel is the container the grid and list adapt to. */
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;

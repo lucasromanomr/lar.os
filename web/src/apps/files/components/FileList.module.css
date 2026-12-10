@@ -99,8 +99,21 @@
   .row { min-height: var(--tap); }
 }
 
-@container (max-width: 640px) {
-  .list { --cols: minmax(0, 1fr); padding: var(--space-2); }
+/* Trash: name, original location, date deleted, size. */
+.list.trash {
+  --cols: minmax(0, 1fr) 160px 170px 80px;
+}
+
+@container (max-width: 760px) {
+  .list { --cols: minmax(0, 1fr) 150px 80px; }
+  .list.trash { --cols: minmax(0, 1fr) 130px 150px; }
+  .header > [data-col="type"],
+  .row > [data-col="type"] { display: none; }
+}
+
+@container (max-width: 520px) {
+  .list,
+  .list.trash { --cols: minmax(0, 1fr); padding: var(--space-2); }
   .header { display: none; }
   .row { min-height: 52px; }
   .row > [data-col="modified"],

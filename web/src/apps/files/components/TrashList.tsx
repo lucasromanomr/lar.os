@@ -1,5 +1,4 @@
 import { RotateCcw, Trash2 } from "lucide-react";
-import type { CSSProperties } from "react";
 import { ContextMenuArea, type MenuItem } from "@/design";
 import type { TrashItem } from "@/api/files";
 import { t } from "@/i18n";
@@ -8,9 +7,6 @@ import { parentPath } from "../lib/path";
 import { FileIcon } from "./FileIcon";
 import type { Trash } from "../hooks/useTrash";
 import styles from "./FileList.module.css";
-
-// Name, original location, date deleted, size.
-const TRASH_COLUMNS = { "--cols": "minmax(0, 1fr) 160px 170px 80px" } as CSSProperties;
 
 function items(item: TrashItem, trash: Trash): MenuItem[] {
   return [
@@ -24,7 +20,7 @@ function items(item: TrashItem, trash: Trash): MenuItem[] {
 export function TrashList({ entries, trash }: { entries: TrashItem[]; trash: Trash }) {
   const headers = [t("files.sort.name"), t("files.trash.from"), t("files.trash.trashedAt"), t("files.sort.size")];
   return (
-    <div className={styles.list} style={TRASH_COLUMNS} role="group" aria-label={t("files.trash")}>
+    <div className={`${styles.list} ${styles.trash}`} role="group" aria-label={t("files.trash")}>
       <div className={styles.header}>
         {headers.map((label) => (
           <span key={label} className={styles.column}>{label}</span>

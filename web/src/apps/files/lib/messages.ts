@@ -30,7 +30,7 @@ export function countText(n: number): string {
   return n === 1 ? t("files.count.one") : t("files.count.many", { n });
 }
 
-const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+const dates = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
 
 export function dateText(iso: string): string {
   const date = new Date(iso);
