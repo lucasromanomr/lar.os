@@ -5,6 +5,7 @@
 
 pub mod auth;
 pub mod error;
+pub mod files;
 pub mod system;
 
 pub use error::DomainError;

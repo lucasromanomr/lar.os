@@ -9,12 +9,18 @@ use std::sync::Arc;
 use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
+use lar_api::files::FilesState;
 use lar_api::system::SystemState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
+use lar_application::files::{
+    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
+    RestoreFromTrash, TrashEntry, UploadFile,
+};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
+use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
@@ -30,6 +36,24 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("create {}", config.data_dir.display()))?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
 
+    let store = Arc::new(LocalFileStore::open(&config.files_root)?);
+    let trash = Arc::new(LocalTrash::open(
+        &config.files_root,
+        config.data_dir.join("trash"),
+        db.clone(),
+    )?);
+    let files = FilesState {
+        list: ListDirectory::new(store.clone()),
+        download: DownloadFile::new(store.clone()),
+        upload: UploadFile::new(store.clone()),
+        create_dir: CreateDirectory::new(store.clone()),
+        rename: RenameEntry::new(store.clone()),
+        move_entry: MoveEntry::new(store),
+        trash: TrashEntry::new(trash.clone()),
+        list_trash: ListTrash::new(trash.clone()),
+        restore: RestoreFromTrash::new(trash.clone()),
+        delete_from_trash: DeleteFromTrash::new(trash),
+    };
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -56,6 +80,7 @@ async fn main() -> anyhow::Result<()> {
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
         },
+        files,
     };
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).

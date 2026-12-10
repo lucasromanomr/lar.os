@@ -3,6 +3,7 @@
 
 pub mod auth;
 pub mod db;
+pub mod files;
 pub mod system;
 
 pub use sqlx::SqlitePool;

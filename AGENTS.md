@@ -127,6 +127,7 @@ Tudo por variáveis `LAR_*`, lidas uma vez em `crates/server/src/config.rs`:
 | `LAR_ADDR` | `0.0.0.0:3000` | Endereço HTTP |
 | `LAR_DATA_DIR` | `./data` (produção: `/var/lib/lar`) | Banco e estado |
 | `LAR_WEB_DIR` | `web/dist` | Interface compilada |
+| `LAR_FILES_ROOT` | `./data/files` (produção: `/DATA`) | Raiz do recurso de arquivos; nada fora dela é acessível |
 | `RUST_LOG` | `info` | Nível de log (`tracing`) |
 
 Variável nova: adicione o campo em `Config`, uma linha nesta tabela e um padrão que funcione em desenvolvimento.

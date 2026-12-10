@@ -15,10 +15,13 @@ getrandom.workspace = true
 sha2.workspace = true
 tokio.workspace = true
 sqlx.workspace = true
+bytes.workspace = true
 rustix.workspace = true
+tempfile.workspace = true
+tokio-util.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
+futures-util.workspace = true
 
 [lints]
 workspace = true

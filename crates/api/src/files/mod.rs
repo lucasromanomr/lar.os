@@ -1,0 +1,63 @@
+mod create_dir;
+mod delete_from_trash;
+mod download;
+mod entry;
+mod list;
+mod list_trash;
+mod move_entry;
+mod rename;
+mod restore_from_trash;
+mod trash;
+mod upload;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::routing::{delete, get, post};
+use lar_application::files::{
+    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
+    RestoreFromTrash, TrashEntry, UploadFile,
+};
+
+pub use create_dir::CreateDirRequest;
+pub use entry::{EntryDto, EntryKindDto};
+pub use list::ListingDto;
+pub use list_trash::TrashItemDto;
+pub use move_entry::MoveRequest;
+pub use rename::RenameRequest;
+pub use trash::{TrashRequest, TrashedDto};
+
+/// Use cases of the files feature.
+#[derive(Debug, Clone)]
+pub struct FilesState {
+    pub list: ListDirectory,
+    pub download: DownloadFile,
+    pub upload: UploadFile,
+    pub create_dir: CreateDirectory,
+    pub rename: RenameEntry,
+    pub move_entry: MoveEntry,
+    pub trash: TrashEntry,
+    pub list_trash: ListTrash,
+    pub restore: RestoreFromTrash,
+    pub delete_from_trash: DeleteFromTrash,
+}
+
+/// Routes under `/api/v1/files`.
+pub fn routes(state: FilesState) -> Router {
+    Router::new()
+        .route("/list", get(list::handle))
+        .route("/download", get(download::handle))
+        // Uploads stream to disk, so the default 2 MB body limit does not apply here.
+        .route("/upload", post(upload::handle).layer(DefaultBodyLimit::disable()))
+        .route("/mkdir", post(create_dir::handle))
+        .route("/rename", post(rename::handle))
+        .route("/move", post(move_entry::handle))
+        .route("/trash", post(trash::handle).get(list_trash::handle))
+        .route("/trash/{id}/restore", post(restore_from_trash::handle))
+        .route("/trash/{id}", delete(delete_from_trash::handle))
+        .with_state(state)
+}
+
+/// Query flags such as `inline=1` or `overwrite=1`.
+fn flag(value: Option<&str>) -> bool {
+    matches!(value, Some("1" | "true"))
+}

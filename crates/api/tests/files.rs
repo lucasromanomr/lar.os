@@ -1,0 +1,542 @@
+#![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
+
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use async_trait::async_trait;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use bytes::Bytes;
+use futures_util::{StreamExt, stream};
+use http_body_util::BodyExt;
+use lar_api::files::{self, FilesState};
+use lar_application::files::{
+    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
+    RestoreFromTrash, TrashEntry, UploadFile,
+};
+use lar_domain::DomainError;
+use lar_domain::files::{
+    ByteRange, ByteStream, Download, Entry, EntryKind, FileName, FileStore, RelativePath, Trash, TrashItem,
+};
+use tower::ServiceExt;
+
+const CONTENT: &str = "hello world";
+
+/// Answers by path: `escape...` is a link out of the root, `missing...` does
+/// not exist, `exists...` is taken; anything else works.
+struct Fake;
+
+fn entry(path: RelativePath, kind: EntryKind, size_bytes: u64) -> Entry {
+    Entry {
+        name: path.name().unwrap_or_default().to_owned(),
+        path,
+        kind,
+        size_bytes,
+        modified: SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+    }
+}
+
+fn check(path: &RelativePath) -> Result<(), DomainError> {
+    match path.as_str() {
+        p if p.starts_with("escape") => Err(DomainError::Forbidden),
+        p if p.starts_with("missing") => Err(DomainError::NotFound(p.to_owned())),
+        p if p.ends_with("exists") || p.ends_with("exists.txt") => {
+            Err(DomainError::Conflict(format!("{p} already exists")))
+        }
+        _ => Ok(()),
+    }
+}
+
+#[async_trait]
+impl FileStore for Fake {
+    async fn list(&self, dir: &RelativePath) -> Result<Vec<Entry>, DomainError> {
+        check(dir)?;
+        let child = |n: &str| dir.child(&FileName::parse(n).unwrap());
+        Ok(vec![
+            entry(child("b.txt"), EntryKind::File, 3),
+            entry(child("Photos"), EntryKind::Dir, 4096),
+            entry(child("a.txt"), EntryKind::File, 11),
+        ])
+    }
+
+    async fn download(&self, path: &RelativePath, range: Option<ByteRange>) -> Result<Download, DomainError> {
+        check(path)?;
+        let entry = entry(path.clone(), EntryKind::File, CONTENT.len() as u64);
+        let body = |s: &'static str| ByteStream::new(stream::iter([Ok(Bytes::from_static(s.as_bytes()))]));
+        Ok(match range {
+            None => Download::Full {
+                entry,
+                body: body(CONTENT),
+            },
+            Some(r) => match r.resolve(entry.size_bytes) {
+                None => Download::RangeNotSatisfiable {
+                    size: entry.size_bytes,
+                },
+                Some((first, last)) => {
+                    let part = &CONTENT[first as usize..=last as usize];
+                    Download::Partial {
+                        entry,
+                        first,
+                        last,
+                        body: body(part),
+                    }
+                }
+            },
+        })
+    }
+
+    async fn upload(
+        &self,
+        dir: &RelativePath,
+        name: &FileName,
+        overwrite: bool,
+        body: ByteStream,
+    ) -> Result<Entry, DomainError> {
+        let path = dir.child(name);
+        if !overwrite {
+            check(&path)?;
+        }
+        let size: usize = body
+            .map(|c| c.unwrap().len())
+            .collect::<Vec<_>>()
+            .await
+            .iter()
+            .sum();
+        Ok(entry(path, EntryKind::File, size as u64))
+    }
+
+    async fn create_dir(&self, path: &RelativePath) -> Result<Entry, DomainError> {
+        check(path)?;
+        Ok(entry(path.clone(), EntryKind::Dir, 0))
+    }
+
+    async fn rename(&self, path: &RelativePath, new_name: &FileName) -> Result<Entry, DomainError> {
+        check(path)?;
+        Ok(entry(path.parent().unwrap().child(new_name), EntryKind::File, 1))
+    }
+
+    async fn move_into(&self, from: &RelativePath, to_dir: &RelativePath) -> Result<Entry, DomainError> {
+        check(from)?;
+        check(to_dir)?;
+        let name = FileName::parse(from.name().unwrap()).unwrap();
+        Ok(entry(to_dir.child(&name), EntryKind::File, 1))
+    }
+}
+
+#[async_trait]
+impl Trash for Fake {
+    async fn put(&self, path: &RelativePath) -> Result<TrashItem, DomainError> {
+        check(path)?;
+        Ok(item(path.clone()))
+    }
+
+    async fn list(&self) -> Result<Vec<TrashItem>, DomainError> {
+        Ok(vec![item(RelativePath::parse("docs/old.txt").unwrap())])
+    }
+
+    async fn restore(&self, id: i64) -> Result<Entry, DomainError> {
+        match id {
+            7 => Ok(entry(
+                RelativePath::parse("docs/old.txt").unwrap(),
+                EntryKind::File,
+                5,
+            )),
+            8 => Err(DomainError::Conflict("docs/old.txt already exists".into())),
+            _ => Err(DomainError::NotFound(format!("trash item {id}"))),
+        }
+    }
+
+    async fn purge(&self, id: i64) -> Result<(), DomainError> {
+        if id == 7 {
+            Ok(())
+        } else {
+            Err(DomainError::NotFound(format!("trash item {id}")))
+        }
+    }
+}
+
+fn item(path: RelativePath) -> TrashItem {
+    TrashItem {
+        id: 7,
+        name: path.name().unwrap_or_default().to_owned(),
+        original_path: path,
+        kind: EntryKind::File,
+        size_bytes: 5,
+        trashed_at: SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+    }
+}
+
+fn app() -> axum::Router {
+    let store = Arc::new(Fake);
+    let state = FilesState {
+        list: ListDirectory::new(store.clone()),
+        download: DownloadFile::new(store.clone()),
+        upload: UploadFile::new(store.clone()),
+        create_dir: CreateDirectory::new(store.clone()),
+        rename: RenameEntry::new(store.clone()),
+        move_entry: MoveEntry::new(store.clone()),
+        trash: TrashEntry::new(store.clone()),
+        list_trash: ListTrash::new(store.clone()),
+        restore: RestoreFromTrash::new(store.clone()),
+        delete_from_trash: DeleteFromTrash::new(store),
+    };
+    axum::Router::new().nest("/api/v1/files", files::routes(state))
+}
+
+struct Reply {
+    status: StatusCode,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+}
+
+impl Reply {
+    fn json(&self) -> serde_json::Value {
+        serde_json::from_slice(&self.body).unwrap_or(serde_json::Value::Null)
+    }
+
+    fn header(&self, name: header::HeaderName) -> &str {
+        self.headers.get(name).map_or("", |v| v.to_str().unwrap())
+    }
+
+    fn code(&self) -> String {
+        self.json()["code"].as_str().unwrap_or_default().to_owned()
+    }
+}
+
+async fn send(req: Request<Body>) -> Reply {
+    let res = app().oneshot(req).await.unwrap();
+    let status = res.status();
+    let headers = res.headers().clone();
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    Reply {
+        status,
+        headers,
+        body,
+    }
+}
+
+async fn get(uri: &str) -> Reply {
+    send(Request::get(uri).body(Body::empty()).unwrap()).await
+}
+
+async fn get_range(uri: &str, range: &str) -> Reply {
+    send(
+        Request::get(uri)
+            .header(header::RANGE, range)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await
+}
+
+async fn post_json(uri: &str, json: serde_json::Value) -> Reply {
+    let req = Request::post(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(json.to_string()))
+        .unwrap();
+    send(req).await
+}
+
+async fn post_bytes(uri: &str, body: Vec<u8>) -> Reply {
+    send(Request::post(uri).body(Body::from(body)).unwrap()).await
+}
+
+#[tokio::test]
+async fn list_returns_folders_first_in_camel_case() {
+    let r = get("/api/v1/files/list?path=docs").await;
+    assert_eq!(r.status, StatusCode::OK);
+    let json = r.json();
+    assert_eq!(json["path"], "docs");
+    let names: Vec<_> = json["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["name"].clone())
+        .collect();
+    assert_eq!(names, ["Photos", "a.txt", "b.txt"]);
+    let a = &json["entries"][1];
+    assert_eq!(a["path"], "docs/a.txt");
+    assert_eq!(a["kind"], "file");
+    assert_eq!(a["sizeBytes"], 11);
+    assert_eq!(a["modified"], "2023-11-14T22:13:20Z");
+    assert_eq!(json["entries"][0]["kind"], "dir");
+}
+
+#[tokio::test]
+async fn list_defaults_to_the_root() {
+    let r = get("/api/v1/files/list").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["path"], "");
+    assert_eq!(r.json()["entries"][1]["path"], "a.txt");
+}
+
+#[tokio::test]
+async fn traversal_attempts_are_rejected() {
+    for uri in [
+        "/api/v1/files/list?path=..",
+        "/api/v1/files/list?path=../etc",
+        "/api/v1/files/list?path=docs/../../etc",
+        "/api/v1/files/list?path=%2Fetc",
+        "/api/v1/files/list?path=a%00b",
+        "/api/v1/files/list?path=a//b",
+        "/api/v1/files/download?path=../../etc/shadow",
+        "/api/v1/files/download?path=/etc/shadow",
+    ] {
+        let r = get(uri).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(r.code(), "invalid", "{uri}");
+    }
+    let r = get("/api/v1/files/list?path=escape").await;
+    assert_eq!(
+        (r.status, r.code().as_str()),
+        (StatusCode::FORBIDDEN, "forbidden")
+    );
+    let r = get("/api/v1/files/download?path=escape/secret").await;
+    assert_eq!(
+        (r.status, r.code().as_str()),
+        (StatusCode::FORBIDDEN, "forbidden")
+    );
+    let r = get("/api/v1/files/list?path=missing").await;
+    assert_eq!(
+        (r.status, r.code().as_str()),
+        (StatusCode::NOT_FOUND, "not_found")
+    );
+}
+
+#[tokio::test]
+async fn download_streams_the_whole_file() {
+    let r = get("/api/v1/files/download?path=docs/relat%C3%B3rio.txt").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.body, CONTENT);
+    assert_eq!(r.header(header::CONTENT_TYPE), "text/plain");
+    assert_eq!(r.header(header::CONTENT_LENGTH), "11");
+    assert_eq!(r.header(header::ACCEPT_RANGES), "bytes");
+    assert_eq!(
+        r.header(header::CONTENT_DISPOSITION),
+        "attachment; filename=\"relat_rio.txt\"; filename*=UTF-8''relat%C3%B3rio.txt"
+    );
+    assert_eq!(r.header(header::X_CONTENT_TYPE_OPTIONS), "nosniff");
+    assert_eq!(r.header(header::CONTENT_SECURITY_POLICY), "sandbox");
+
+    let r = get("/api/v1/files/download?path=movie.mp4&inline=1").await;
+    assert_eq!(r.header(header::CONTENT_TYPE), "video/mp4");
+    assert!(r.header(header::CONTENT_DISPOSITION).starts_with("inline; "));
+    let r = get("/api/v1/files/download?path=blob.unknownext").await;
+    assert_eq!(r.header(header::CONTENT_TYPE), "application/octet-stream");
+}
+
+#[tokio::test]
+async fn download_serves_single_ranges() {
+    let uri = "/api/v1/files/download?path=a.txt";
+    let r = get_range(uri, "bytes=0-4").await;
+    assert_eq!(r.status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(r.body, "hello");
+    assert_eq!(r.header(header::CONTENT_RANGE), "bytes 0-4/11");
+    assert_eq!(r.header(header::CONTENT_LENGTH), "5");
+
+    let r = get_range(uri, "bytes=-5").await;
+    assert_eq!(
+        (r.status, &r.body[..]),
+        (StatusCode::PARTIAL_CONTENT, &b"world"[..])
+    );
+    assert_eq!(r.header(header::CONTENT_RANGE), "bytes 6-10/11");
+
+    let r = get_range(uri, "bytes=6-999").await;
+    assert_eq!(r.header(header::CONTENT_RANGE), "bytes 6-10/11");
+
+    let r = get_range(uri, "bytes=11-").await;
+    assert_eq!(r.status, StatusCode::RANGE_NOT_SATISFIABLE);
+    assert_eq!(r.header(header::CONTENT_RANGE), "bytes */11");
+
+    // Several ranges or nonsense: the whole file.
+    for range in ["bytes=0-1,3-4", "bytes=x-y", "lines=1-2"] {
+        let r = get_range(uri, range).await;
+        assert_eq!(
+            (r.status, &r.body[..]),
+            (StatusCode::OK, CONTENT.as_bytes()),
+            "{range}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn upload_creates_and_refuses_to_clobber() {
+    let r = post_bytes("/api/v1/files/upload?dir=docs&name=new.txt", b"abc".to_vec()).await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    assert_eq!(r.json()["path"], "docs/new.txt");
+    assert_eq!(r.json()["sizeBytes"], 3);
+
+    let r = post_bytes("/api/v1/files/upload?dir=docs&name=exists.txt", b"abc".to_vec()).await;
+    assert_eq!((r.status, r.code().as_str()), (StatusCode::CONFLICT, "conflict"));
+    let r = post_bytes(
+        "/api/v1/files/upload?dir=docs&name=exists.txt&overwrite=1",
+        b"abc".to_vec(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CREATED);
+
+    let r = post_bytes("/api/v1/files/upload?name=root.txt", b"x".to_vec()).await;
+    assert_eq!(r.json()["path"], "root.txt");
+}
+
+#[tokio::test]
+async fn upload_has_no_body_limit() {
+    let big = vec![7u8; 5 * 1024 * 1024];
+    let r = post_bytes("/api/v1/files/upload?dir=&name=big.bin", big).await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    assert_eq!(r.json()["sizeBytes"], 5 * 1024 * 1024);
+}
+
+#[tokio::test]
+async fn upload_rejects_bad_names_and_dirs() {
+    for uri in [
+        "/api/v1/files/upload?dir=docs&name=a%2Fb",
+        "/api/v1/files/upload?dir=docs&name=..",
+        "/api/v1/files/upload?dir=docs&name=",
+        "/api/v1/files/upload?dir=..&name=x",
+    ] {
+        let r = post_bytes(uri, b"x".to_vec()).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{uri}");
+    }
+    let r = post_bytes("/api/v1/files/upload?dir=escape&name=x", b"x".to_vec()).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn mkdir_creates_folders() {
+    let r = post_json("/api/v1/files/mkdir", serde_json::json!({ "path": "docs/new" })).await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    assert_eq!(r.json()["kind"], "dir");
+    let r = post_json(
+        "/api/v1/files/mkdir",
+        serde_json::json!({ "path": "docs/exists" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    let r = post_json("/api/v1/files/mkdir", serde_json::json!({ "path": "../x" })).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn rename_takes_a_single_name() {
+    let r = post_json(
+        "/api/v1/files/rename",
+        serde_json::json!({ "path": "docs/a.txt", "newName": "b.txt" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["path"], "docs/b.txt");
+    for body in [
+        serde_json::json!({ "path": "docs/a.txt", "newName": "x/y" }),
+        serde_json::json!({ "path": "docs/a.txt", "newName": ".." }),
+        serde_json::json!({ "path": "", "newName": "root" }),
+    ] {
+        let r = post_json("/api/v1/files/rename", body.clone()).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{body}");
+    }
+}
+
+#[tokio::test]
+async fn move_keeps_the_name() {
+    let r = post_json(
+        "/api/v1/files/move",
+        serde_json::json!({ "from": "docs/a.txt", "toDir": "archive" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["path"], "archive/a.txt");
+    let r = post_json(
+        "/api/v1/files/move",
+        serde_json::json!({ "from": "", "toDir": "archive" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = post_json(
+        "/api/v1/files/move",
+        serde_json::json!({ "from": "a", "toDir": "escape" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    let r = post_json(
+        "/api/v1/files/move",
+        serde_json::json!({ "from": "a", "toDir": "dir/exists" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn trash_round_trip() {
+    let r = post_json(
+        "/api/v1/files/trash",
+        serde_json::json!({ "path": "docs/old.txt" }),
+    )
+    .await;
+    assert_eq!(
+        (r.status, r.json()),
+        (StatusCode::OK, serde_json::json!({ "id": 7 }))
+    );
+    let r = post_json("/api/v1/files/trash", serde_json::json!({ "path": "" })).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+
+    let r = get("/api/v1/files/trash").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(
+        r.json(),
+        serde_json::json!([{
+            "id": 7,
+            "originalPath": "docs/old.txt",
+            "name": "old.txt",
+            "kind": "file",
+            "sizeBytes": 5,
+            "trashedAt": "2023-11-14T22:13:20Z",
+        }])
+    );
+
+    let r = send(
+        Request::post("/api/v1/files/trash/7/restore")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        (r.status, r.json()["path"].clone()),
+        (StatusCode::OK, "docs/old.txt".into())
+    );
+    let r = send(
+        Request::post("/api/v1/files/trash/8/restore")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    let r = send(
+        Request::post("/api/v1/files/trash/9/restore")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+
+    let r = send(
+        Request::delete("/api/v1/files/trash/7")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    let r = send(
+        Request::delete("/api/v1/files/trash/9")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = send(
+        Request::delete("/api/v1/files/trash/abc")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
