@@ -1,0 +1,82 @@
+# Gateway (ports 80 and 443, reverse proxy and sign-in gate)
+
+## Goal
+Be the server's only HTTP entry point: serve Lar's UI, give each app its own address, terminate HTTPS and stop anyone who has not signed in before they reach a published app. Why this lives in the binary: [ADR 0004](../adr/0004-built-in-gateway.md).
+
+## Listening
+| Variable | Development default | Production | Use |
+|---|---|---|---|
+| `LAR_ADDR` | `0.0.0.0:3000` | `0.0.0.0:80` | HTTP (already exists) |
+| `LAR_HTTPS_ADDR` | empty (no HTTPS) | `0.0.0.0:443` | HTTPS; a handshake for a name with no certificate is refused |
+
+- Both listeners serve the same app. HTTPS picks the certificate by the requested name (SNI), as described in [`certificates.md`](certificates.md).
+- Over HTTP, `/.well-known/acme-challenge/<token>` answers the pending ACME challenge and nothing else; an unknown token is a 404.
+- "Force HTTPS" (a setting, off by default): HTTP requests for a name with a valid certificate get a 308 to `https://`. Requests by IP, or for a name without a certificate, stay on HTTP so nobody gets locked out.
+
+## Routes by name
+A route links a host name to a target.
+
+| Field | Rule |
+|---|---|
+| `hostname` | Full name in lowercase, labels of 1 to 63 characters (`a-z`, `0-9`, `-`, not starting or ending with `-`), at most 253 in total, at least two labels. No wildcard, no port, no IP. Unique among routes. |
+| `target` | `http://` + host + port. The host may only be `127.0.0.1`, `::1`, `localhost` or a private IP on the home network; never an outside name (so Lar never becomes an open proxy). |
+| `gate` | Lar's sign-in gate in front of the app. Default: on. |
+| `appId` | The app that owns the route, when the store created it. Removing the app removes the route. |
+| `enabled` | Turning it off keeps the route but stops serving it. |
+
+How a request is resolved:
+1. The request host (`Host` header, or `:authority` in HTTP/2) is normalised: lowercase, no port, no trailing dot.
+2. If it matches an enabled route, the request goes to the app.
+3. Otherwise it is Lar's UI and API, as before.
+
+Forwarding to the app:
+- Method, path, query, body and headers go through as they came, streamed, never buffering a body in memory.
+- Hop-by-hop headers (`Connection`, `Keep-Alive`, `Transfer-Encoding`, `Upgrade` outside WebSocket, `Proxy-*`, `TE`, `Trailer`, and anything listed in `Connection`) are dropped.
+- Lar writes `X-Forwarded-For` (the client IP, per the rule below), `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Real-IP`, discarding whatever the client sent, and drops `Forwarded`.
+- Lar's cookies (`lar_session`, `lar_gate`) are removed before the request reaches the app.
+- WebSocket goes through (an `Upgrade: websocket` request becomes a two-way tunnel).
+- App down: 502 with a simple Lar page. No response headers within 60 s: 504. Bodies and streams have no time limit.
+
+## Sign-in gate
+For routes with `gate` on:
+- The gateway lets the request through when it carries that host's `lar_gate` cookie and the token matches a valid session.
+- Otherwise a browser `GET` gets a 302 to `/.lar/login?next=<path>` on the app's own host; other requests get a 401.
+- `/.lar/login` is a small page served by Lar (not the app). The form posts user and password to `/.lar/login`, uses the account's normal sign-in with the same per-IP attempt limit and, on success, sets `lar_gate` for that host only (`HttpOnly`, `SameSite=Lax` so the redirect works, `Secure` over HTTPS, 30 days) and redirects to `next`.
+- `next` only accepts a local path starting with a single `/`; anything else becomes `/`.
+- `/.lar/logout` ends the gate session.
+- Signing out of Lar's main UI does not end gate sessions; the session list (stage 5d) will show each one.
+
+## Client IP
+- By default it is the TCP peer address.
+- Only when the connection comes from the machine itself (loopback) and the Cloudflare tunnel is on does Lar use `CF-Connecting-IP`. Only when it comes from Tailscale serve (loopback, with an active exposure) does it use the right-most `X-Forwarded-For`. No other IP header is trusted.
+- This IP is what the sign-in attempt limit counts.
+
+## Security headers
+On every response from Lar's own UI and API (never on an app's):
+- `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`;
+- `X-Content-Type-Options: nosniff`;
+- `Referrer-Policy: same-origin`;
+- `Strict-Transport-Security: max-age=31536000` when the response went out over HTTPS with a public certificate (Let's Encrypt, Tailscale). Never with the local certificate, so a device is not locked out if the authority is replaced;
+- `Cache-Control: no-store` on everything under `/api/`.
+
+## Limits
+- Headers up to 64 KiB; beyond that, 431.
+- A connection that sends no headers for 30 s is closed.
+- HTTP/1.1 and HTTP/2 (via ALPN over HTTPS).
+
+## API
+All under `/api/v1/gateway`, with a session.
+
+| Route | What it does |
+|---|---|
+| `GET /routes` | List routes |
+| `POST /routes` | Create `{ hostname, target, gate?, appId? }`; 409 if the name is taken |
+| `PATCH /routes/{id}` | Change `target`, `gate` or `enabled` |
+| `DELETE /routes/{id}` | Remove |
+| `GET /status`, `PUT /settings` | Listeners and `{ forceHttps }` (with the certificates slice) |
+
+## Edge cases
+- Two requests creating the same name at once: one wins, the other gets 409 (unique constraint in the database).
+- A route name equal to Lar's main name: refused (400), or the UI would disappear.
+- Changing a route applies to the next request, without a restart.
+- A request with no `Host`: goes to Lar.

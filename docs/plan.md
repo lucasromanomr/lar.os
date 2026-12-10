@@ -58,8 +58,15 @@ Fase B, depois da fase A integrada:
 - 4e Interface dessas telas.
 
 ## Etapa 5: Acesso e dados ⏳
-- 5a HTTPS com domínio próprio (`instant-acme`, `rustls`).
-- 5b Acesso remoto: Cloudflare Tunnel e Tailscale.
+Remote access and HTTPS started early, on 2026-12-10, at Lucas's request (its own thread). Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-in-gateway.md`.
+
+| Trilha | Branch | Entrega | Arquivos próprios |
+|---|---|---|---|
+| 5a.1 Gateway ✅ | `feature/gateway` | Name-based reverse proxy inside the binary, sign-in gate, security headers, real client IP | `gateway` module, `gateway_*` migration |
+| 5a.2 Certificates | `feature/certificates` | HTTPS listener (`rustls`), local authority with an iOS profile, Let's Encrypt (`instant-acme`) via HTTP-01 and DNS-01 on Cloudflare, renewal | `certificates` module, `certificates_*` migration |
+| 5b.1 Tailscale | `feature/tailscale` | Install, sign-in by link or key, `up` options, `ts.net` certificate, `serve`/`funnel` exposures | `tailscale` module, `tailscale_*` migration |
+| 5b.2 Cloudflare Tunnel | `feature/cloudflare-tunnel` | Connector in a container, hostnames published through the API (ingress + DNS) | `cloudflare` module, `cloudflare_*` migration |
+| 5e.1 Screens | `feature/remote-access-ui` | Settings › Network › Remote access, exposure panel | `web/` (only this feature's screens) |
 - 5c Backup criptografado e agendado, com restauração.
 - 5d Segurança da conta: 2FA (TOTP), dispositivos, vários usuários com permissões por pasta.
 - 5e Interface dessas telas.

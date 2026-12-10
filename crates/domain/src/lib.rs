@@ -6,7 +6,9 @@
 pub mod auth;
 pub mod error;
 pub mod files;
+pub mod gateway;
 pub mod migration;
+pub mod settings;
 pub mod system;
 pub mod terminal;
 
