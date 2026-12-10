@@ -1,0 +1,71 @@
+/* Under the server pill, above the Dock; fills down then wraps into a new column. */
+.column {
+  position: absolute;
+  top: 76px;
+  left: var(--space-4);
+  bottom: 100px;
+  z-index: 5;
+}
+
+.list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(auto-fill, 96px);
+  grid-auto-columns: 88px;
+  gap: var(--space-2);
+  height: 100%;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 88px;
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--radius-md);
+  color: var(--on-wallpaper);
+  text-decoration: none;
+  transition: background-color var(--duration-fast);
+}
+
+.tile:hover {
+  background: color-mix(in srgb, var(--on-wallpaper) 14%, transparent);
+}
+
+.label {
+  max-width: 100%;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  text-shadow: var(--on-wallpaper-shadow);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The add tile stays quiet until hovered, so an empty desktop does not shout. */
+.add {
+  opacity: 0.7;
+}
+
+.add:hover,
+.add:focus-visible {
+  opacity: 1;
+}
+
+.plus {
+  --sq-r: 12px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px dashed color-mix(in srgb, var(--on-wallpaper) 70%, transparent);
+  border-radius: 12px;
+}
+
+.plus svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(var(--on-wallpaper-shadow));
+}

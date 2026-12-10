@@ -4,6 +4,7 @@
 
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
+import { mockLinks } from "./mockLinks";
 
 const GiB = 1024 ** 3;
 const USER_KEY = "lar.mock.user";
@@ -113,6 +114,7 @@ function route(method: string, url: URL, body: unknown): Response {
     const limit = Number(url.searchParams.get("limit") ?? 50);
     return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
   }
+  if (path.startsWith("/api/v1/links")) return mockLinks(method, path, body);
   return json(404, { error: "not found", code: "not_found" });
 }
 

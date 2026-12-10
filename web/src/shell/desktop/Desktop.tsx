@@ -9,6 +9,7 @@ import type { SnapZone } from "../wm/snap";
 import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
+import { DesktopLinks } from "./links/DesktopLinks";
 import { MissionControl } from "./mission/MissionControl";
 import { useMissionControl } from "./mission/useMissionControl";
 import { SnapPreview } from "./SnapPreview";
@@ -47,6 +48,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
     <div className={styles.desktop}>
       <Wallpaper />
       <StatusPill hostname={summary?.hostname ?? ""} online={summary !== null} />
+      <DesktopLinks />
       <Widgets summary={summary} />
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
         {bounds && <SnapPreview zone={preview} bounds={bounds} />}

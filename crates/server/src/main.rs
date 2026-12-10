@@ -24,6 +24,7 @@ use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::links::LinksState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
@@ -48,6 +49,7 @@ use lar_application::files::{
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
 use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
@@ -82,6 +84,7 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
@@ -354,6 +357,7 @@ async fn main() -> anyhow::Result<()> {
         cert_store.clone(),
         Arc::new(SystemClock),
     );
+    let links = Arc::new(SqliteLinkStore::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
@@ -422,6 +426,12 @@ async fn main() -> anyhow::Result<()> {
             issue_acme,
             set_cloudflare_token: SetCloudflareToken::new(cloudflare, acme_settings),
             answer_challenge: AnswerHttpChallenge::new(http01),
+        },
+        links: LinksState {
+            list: ListLinks::new(links.clone()),
+            add: AddLink::new(links.clone()),
+            update: UpdateLink::new(links.clone()),
+            remove: RemoveLink::new(links),
         },
     };
     let gateway = state.gateway.clone();

@@ -46,5 +46,8 @@ On a computer, Lar should feel like a polished desktop: a wallpaper, a column of
 - Escape, the same shortcut again or a click on the background leaves without changing anything. Ctrl+Alt+↑ still maximises the front window.
 - The layout is a pure function (`web/src/shell/wm/overview.ts`) with unit tests.
 
+## Link shortcuts
+A column of link tiles under the server pill opens web pages in a new tab; see `links.md`.
+
 ## Later
-A ⌘K search, link shortcuts on the desktop and a first-run wizard are planned in `docs/plan.md`.
+A first-run wizard is planned in `docs/plan.md`.
