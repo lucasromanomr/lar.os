@@ -11,6 +11,11 @@ const ZONES: { zone: SnapZone; key: MessageKey }[] = [
   { zone: "top-right", key: "window.position.topRight" },
   { zone: "bottom-left", key: "window.position.bottomLeft" },
   { zone: "bottom-right", key: "window.position.bottomRight" },
+  { zone: "left-third", key: "window.position.leftThird" },
+  { zone: "center-third", key: "window.position.centerThird" },
+  { zone: "right-third", key: "window.position.rightThird" },
+  { zone: "left-two-thirds", key: "window.position.leftTwoThirds" },
+  { zone: "right-two-thirds", key: "window.position.rightTwoThirds" },
 ];
 
 type Props = {

@@ -13,7 +13,7 @@ describe("PositionMenu", () => {
     const onSnap = vi.fn();
     render(<PositionMenu zone={null} onSnap={onSnap} onRestore={vi.fn()} />);
     open();
-    expect(await screen.findAllByRole("menuitemcheckbox")).toHaveLength(7);
+    expect(await screen.findAllByRole("menuitemcheckbox")).toHaveLength(12);
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Left half" }));
     expect(onSnap).toHaveBeenCalledWith("left");
   });
