@@ -1,67 +1,67 @@
 # Tailscale
 
-## Objetivo
-Entrar no Lar de qualquer lugar pelos aparelhos do próprio tailnet, sem abrir porta no roteador, com HTTPS válido, e publicar apps no tailnet ou, por escolha explícita, na internet (Funnel). Tudo pela interface; o Lar nunca pede a senha da conta Tailscale.
+## Goal
+Reach Lar from anywhere through the devices on the owner's tailnet, without opening a port on the router, with valid HTTPS, and publish apps on the tailnet or, by explicit choice, on the internet (Funnel). Everything from the UI; Lar never asks for the Tailscale account password.
 
-## Peças
-- O Lar usa o cliente oficial (`tailscale` e `tailscaled`) como programa externo. Nada é embutido.
-- Comandos sempre com argumentos separados. O Lar lê o estado com `tailscale status --json` e `tailscale serve status --json`.
+## Pieces
+- Lar uses the official client (`tailscale` and `tailscaled`) as an external program. Nothing is embedded.
+- Commands always take separate arguments. Lar reads state with `tailscale status --json` and `tailscale serve status --json`.
 
-## Estados
-| Estado | Quando | O que a interface mostra |
+## States
+| State | When | What the UI shows |
 |---|---|---|
-| `not_installed` | Não existe `tailscale` no PATH | Botão Instalar |
-| `service_down` | Instalado, `tailscaled` não responde | Botão Iniciar serviço |
-| `missing_tun` | `/dev/net/tun` não existe | Explicação (contêiner sem TUN); sem botão |
-| `needs_login` | Serviço de pé, sem login | Link de login e QR code |
-| `running` | Conectado | Nome no tailnet, IPs `100.x`, nome `*.ts.net`, aparelhos do tailnet |
-| `stopped` | Logado mas desligado (`tailscale down`) | Botão Ligar |
+| `not_installed` | No `tailscale` on the PATH | Install button |
+| `service_down` | Installed, `tailscaled` not answering | Start service button |
+| `missing_tun` | `/dev/net/tun` does not exist | Explanation (container without TUN); no button |
+| `needs_login` | Service up, not signed in | Sign-in link and QR code |
+| `running` | Connected | Tailnet name, `100.x` IPs, `*.ts.net` name, devices on the tailnet |
+| `stopped` | Signed in but down (`tailscale down`) | Turn on button |
 
-O estado é lido sob demanda, com cache de 5 s; não há tarefa de fundo só para isso.
+State is read on demand, cached for 5 s; no background task exists only for this.
 
-## Instalar
-- Baixa o instalador oficial de `https://tailscale.com/install.sh` por HTTPS para um arquivo temporário e o executa com `sh <arquivo>`, depois `systemctl enable --now tailscaled`.
-- Uma instalação por vez (trava na memória); a segunda chamada recebe 409.
-- Saída do instalador vai para o log, não para a resposta.
+## Install
+- Downloads the official installer from `https://tailscale.com/install.sh` over HTTPS into a temporary file and runs it with `sh <file>`, then `systemctl enable --now tailscaled`.
+- One install at a time (in-memory lock); a second call gets 409.
+- Installer output goes to the log, not to the response.
 
-## Login
-Dois caminhos:
-1. **Link** (padrão): o Lar roda `tailscale up` sem chave, em segundo plano, e lê a URL de login no estado (`AuthURL`). A interface mostra o link e um QR code para abrir no celular. Quando o estado vira `running`, a tela avança sozinha.
-2. **Chave de autenticação**: o dono cola uma chave `tskey-auth-…`. O Lar grava a chave num arquivo `0600` temporário e passa `--auth-key=file:<arquivo>`, para a chave não aparecer na lista de processos; o arquivo é apagado em seguida, com sucesso ou erro. A chave não é guardada.
+## Sign-in
+Two ways:
+1. **Link** (default): Lar runs `tailscale up` without a key, in the background, and reads the sign-in URL from the state (`AuthURL`). The UI shows the link and a QR code to open on the phone. When the state becomes `running`, the screen moves on by itself.
+2. **Auth key**: the owner pastes a `tskey-auth-…` key. Lar writes it to a temporary `0600` file and passes `--auth-key=file:<file>`, so the key never shows in the process list; the file is deleted right after, on success or failure. The key is not kept.
 
-Opções enviadas no `up` (todas desligadas por padrão): `--hostname` (padrão: nome do servidor), `--ssh` (Tailscale SSH), `--advertise-exit-node` (o Lar vira saída para a internet de casa) e `--advertise-routes=<rede local>` (alcançar outros aparelhos de casa pelo tailnet). As duas últimas ainda precisam ser aprovadas no painel da Tailscale; a interface diz isso.
+Options sent with `up` (all off by default): `--hostname` (default: server name), `--ssh` (Tailscale SSH), `--advertise-exit-node` (Lar becomes an exit to the home internet) and `--advertise-routes=<home network>` (reach other home devices through the tailnet). The last two still need approval in the Tailscale admin console; the UI says so.
 
-Sair: `tailscale logout`, com confirmação.
+Sign out: `tailscale logout`, with confirmation.
 
-## HTTPS no tailnet
-- Com o HTTPS habilitado no tailnet (painel da Tailscale, MagicDNS + HTTPS), o Lar pede o certificado do nome `*.ts.net` da máquina com `tailscale cert --cert-file … --key-file …` dentro de `LAR_DATA_DIR/certificates/tailscale/` e o entrega ao gateway. O endereço fica `https://<máquina>.<tailnet>.ts.net`.
-- Pedido de novo todo dia (o próprio Tailscale só renova quando falta pouco).
-- HTTPS desabilitado no tailnet: estado `https_disabled` com o link do painel.
+## HTTPS on the tailnet
+- With HTTPS enabled on the tailnet (Tailscale admin console, MagicDNS + HTTPS), Lar requests the certificate for the machine's `*.ts.net` name with `tailscale cert --cert-file … --key-file …` into `LAR_DATA_DIR/certificates/tailscale/` and hands it to the gateway. The address becomes `https://<machine>.<tailnet>.ts.net`.
+- Requested again every day (Tailscale only renews when close to expiry).
+- HTTPS disabled on the tailnet: state `https_disabled`, with a link to the admin console.
 
-## Publicar um app
-Cada exposição liga uma rota do gateway (ver [`gateway.md`](gateway.md)) a uma porta HTTPS do nome `*.ts.net`.
+## Publishing an app
+Each exposure links a gateway route (see [`gateway.md`](gateway.md)) to an HTTPS port on the `*.ts.net` name.
 
-| Modo | Quem alcança | Portas |
+| Mode | Who can reach it | Ports |
 |---|---|---|
-| `tailnet` | Só aparelhos do tailnet | qualquer porta livre (sugestão a partir de 8443) |
-| `funnel` | Internet | só 443, 8443 e 10000 (limite do Funnel) |
+| `tailnet` | Only tailnet devices | any free port (suggested from 8443) |
+| `funnel` | The internet | only 443, 8443 and 10000 (Funnel limit) |
 
-- O gateway abre, para cada exposição, um ouvinte só em `127.0.0.1` preso àquela rota (portão de login incluído). O Lar roda `tailscale serve --bg --https=<porta> http://127.0.0.1:<porta interna>`, ou `tailscale funnel --bg …` no modo Funnel. Assim o tráfego sempre passa pelo portão do Lar.
-- Funnel pede confirmação em vermelho com o endereço público e o nome do app. Funnel nunca vem herdado de outra exposição.
-- As exposições ficam no banco (`tailscale_exposures`). Na partida o Lar confere o `serve status` e refaz só o que falta, sem duplicar.
-- Remover o app remove a exposição.
-- Com o Tailscale fora do ar, as exposições ficam marcadas como inativas e não somem.
+- For each exposure the gateway opens a listener on `127.0.0.1` bound to that route (sign-in gate included). Lar runs `tailscale serve --bg --https=<port> http://127.0.0.1:<internal port>`, or `tailscale funnel --bg …` in Funnel mode. So traffic always goes through Lar's gate.
+- Funnel asks for a red confirmation naming the public address and the app. Funnel is never inherited from another exposure.
+- Exposures are stored (`tailscale_exposures`). At startup Lar checks `serve status` and redoes only what is missing, without duplicates.
+- Removing the app removes the exposure.
+- With Tailscale down, exposures are marked inactive and are not deleted.
 
 ## API
-`/api/v1/tailscale`, com sessão.
+`/api/v1/tailscale`, with a session.
 
-| Rota | O que faz |
+| Route | What it does |
 |---|---|
-| `GET /status` | Estado, nome, IPs, nome `ts.net`, HTTPS do tailnet, URL de login quando houver |
-| `POST /install` | Instala (202) |
+| `GET /status` | State, name, IPs, `ts.net` name, tailnet HTTPS, sign-in URL when there is one |
+| `POST /install` | Install (202) |
 | `POST /up` | `{ authKey?, hostname?, ssh, exitNode, advertiseLan }` |
-| `POST /down`, `POST /logout` | Desliga / sai |
+| `POST /down`, `POST /logout` | Turn off / sign out |
 | `GET /exposures`, `POST /exposures`, `DELETE /exposures/{id}` | `{ routeId, mode, port }` |
 
-## Depois
-- "SSH só pelo tailnet": restringir o `sshd` ao IP `100.x`, com volta automática se a conexão cair. Fica para a etapa de rede (4c), que já tem o mecanismo de volta automática.
+## Later
+- "SSH only over the tailnet": bind `sshd` to the `100.x` IP, with automatic rollback if the connection drops. Belongs to the network stage (4c), which already has the rollback mechanism.
