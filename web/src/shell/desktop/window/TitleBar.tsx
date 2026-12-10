@@ -1,4 +1,4 @@
-import { Maximize2, Minimize2, Minus, X } from "lucide-react";
+import { Maximize2, Minimize2, Minus, X } from "@/design/icons";
 import type { PointerEvent } from "react";
 import type { AppManifest } from "@/apps/types";
 import { AppIcon, IconButton } from "@/design";

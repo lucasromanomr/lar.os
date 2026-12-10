@@ -1,4 +1,4 @@
-import { CircleAlert, Unplug } from "lucide-react";
+import { CircleAlert, Unplug } from "@/design/icons";
 import { useCallback, useState } from "react";
 import type { WifiNetworkDto } from "@/api/generated/WifiNetworkDto";
 import { networkApi } from "@/api/network";

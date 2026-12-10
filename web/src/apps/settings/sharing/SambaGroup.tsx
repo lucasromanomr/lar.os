@@ -1,4 +1,4 @@
-import { Server } from "lucide-react";
+import { Server } from "@/design/icons";
 import type { SambaStatusDto } from "@/api/generated/SambaStatusDto";
 import { AppIcon, Badge, type BadgeTone, ListGroup, ListRow } from "@/design";
 import { type MessageKey, t } from "@/i18n";

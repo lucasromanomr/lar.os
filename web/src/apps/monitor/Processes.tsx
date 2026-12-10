@@ -4,7 +4,7 @@ import type { ProcessInfo, ProcessSort } from "@/api/contracts";
 import { Card, EmptyState, Segmented, Spinner } from "@/design";
 import { locale, t } from "@/i18n";
 import { formatBytes, formatPercent } from "@/lib/format";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/design/icons";
 import styles from "./Monitor.module.css";
 
 const LIMIT = 50;

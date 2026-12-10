@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "@/design/icons";
 import { Popover } from "radix-ui";
 import { locale, t } from "@/i18n";
 import { useNow } from "../common/useNow";

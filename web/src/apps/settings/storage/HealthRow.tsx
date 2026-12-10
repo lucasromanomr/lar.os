@@ -1,4 +1,4 @@
-import { HeartPulse, TriangleAlert } from "lucide-react";
+import { HeartPulse, TriangleAlert } from "@/design/icons";
 import type { PhysicalDiskDto } from "@/api/generated/PhysicalDiskDto";
 import { AppIcon, Button, ListRow } from "@/design";
 import { locale, t } from "@/i18n";

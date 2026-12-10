@@ -1,4 +1,4 @@
-import { ChevronLeft, PanelLeft } from "lucide-react";
+import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { Suspense, useState } from "react";
 import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery } from "@/design";
 import { t } from "@/i18n";

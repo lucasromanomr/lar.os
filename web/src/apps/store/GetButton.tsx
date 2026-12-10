@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink } from "@/design/icons";
 import { useState } from "react";
 import type { StoreAppSummaryDto } from "@/api/apps";
 import { Button } from "@/design";

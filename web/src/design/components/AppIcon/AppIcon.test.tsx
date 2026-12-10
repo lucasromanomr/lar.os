@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { fireEvent, render } from "@testing-library/react";
-import { Box } from "lucide-react";
+import { Box } from "../../icons";
 import { describe, expect, it } from "vitest";
 import { AppIcon } from "./AppIcon";
 

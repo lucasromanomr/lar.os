@@ -1,4 +1,4 @@
-import { Route } from "lucide-react";
+import { Route } from "@/design/icons";
 import type { NetworkStatusDto } from "@/api/generated/NetworkStatusDto";
 import { AppIcon, ListGroup, ListRow, Segmented } from "@/design";
 import { t } from "@/i18n";
