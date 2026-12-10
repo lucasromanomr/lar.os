@@ -1,19 +1,4 @@
-/* Placeholders shaped like what loads; a slow sheen moves across them unless motion is off. */
-.ghost {
-  background: linear-gradient(100deg, var(--fill-2) 30%, var(--fill) 50%, var(--fill-2) 70%) 0 0 / 300% 100%;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) .ghost {
-    animation: sheen 1.6s var(--ease-in-out) infinite;
-  }
-}
-
-@keyframes sheen {
-  from { background-position: 100% 0; }
-  to { background-position: 0 0; }
-}
-
+/* Sizes of the placeholders; their look and sheen come from the design system's Skeleton. */
 .card {
   --sq-r: var(--radius-xl);
   aspect-ratio: 2 / 1.3;
@@ -26,20 +11,8 @@
   flex: none;
 }
 
-.line,
-.lineShort {
-  height: 10px;
-  border-radius: var(--radius-full);
-}
-
-.line { width: 70%; }
-.lineShort { width: 45%; }
-
 .pill {
-  width: 64px;
-  height: var(--control-sm);
   flex: none;
-  border-radius: var(--radius-full);
 }
 
 .lines {
