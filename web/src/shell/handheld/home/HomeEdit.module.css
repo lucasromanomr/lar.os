@@ -34,8 +34,7 @@
 }
 
 /* Items step aside smoothly while another one is held over them. */
-[data-sorting] > *,
-[data-sorting] [data-sort-group] {
+[data-sorting] > * {
   transition: translate var(--duration-base) var(--ease-spring);
 }
 
@@ -45,6 +44,15 @@
   animation: none;
   scale: 1.06;
   filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.3));
+}
+
+/* The cell a held item would land in, outlined while it moves. */
+.target {
+  --sq-r: var(--radius-2xl);
+  border: 2px dashed color-mix(in srgb, white 70%, transparent);
+  background: color-mix(in srgb, white 14%, transparent);
+  pointer-events: none;
+  animation: pop var(--duration-fast) var(--ease-spring);
 }
 
 .overlay {
