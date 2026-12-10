@@ -5,6 +5,7 @@
 
 pub mod auth;
 pub mod error;
+pub mod files;
 mod state;
 pub mod system;
 
@@ -19,7 +20,9 @@ pub use state::AppState;
 pub fn router(state: AppState) -> Router {
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
     let protected = protect(
-        Router::new().nest("/api/v1/system", system::routes(state.system)),
+        Router::new()
+            .nest("/api/v1/system", system::routes(state.system))
+            .nest("/api/v1/files", files::routes(state.files)),
         state.auth.clone(),
     );
 

@@ -12,6 +12,8 @@ pub struct Config {
     pub data_dir: PathBuf,
     /// `LAR_WEB_DIR`, default `web/dist`. The built web UI, served for every non-API path.
     pub web_dir: PathBuf,
+    /// `LAR_FILES_ROOT`, default `./data/files`. Everything the files feature can reach; production uses `/DATA`.
+    pub files_root: PathBuf,
 }
 
 impl Config {
@@ -23,6 +25,7 @@ impl Config {
                 .context("LAR_ADDR must look like 0.0.0.0:3000")?,
             data_dir: var("LAR_DATA_DIR", "./data").into(),
             web_dir: var("LAR_WEB_DIR", "web/dist").into(),
+            files_root: var("LAR_FILES_ROOT", "./data/files").into(),
         })
     }
 }
