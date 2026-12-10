@@ -17,14 +17,16 @@ mod settings_dto;
 mod settings_patch;
 mod update;
 mod updates;
+mod versions;
 
 use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{delete, get, post};
 use lar_application::apps::{
-    CheckUpdates, ConvertCustomApp, GetAppSettings, GetGpu, InstallCustomApp, InstallStoreApp, ListJobs,
-    PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
+    CheckUpdates, ConvertCustomApp, GetAppSettings, GetAppVersions, GetGpu, InstallCustomApp,
+    InstallStoreApp, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings,
+    WatchAppEvents,
 };
 
 pub use convert::{ConvertRequest, ConvertedAppDto};
@@ -35,9 +37,12 @@ pub use form::{AppFormDto, EnvVarDto, FormPortDto, FormVolumeDto};
 pub use gpu::GpuDto;
 pub use install::InstallRequest;
 pub use plan::{InstallPreviewDto, PermissionsDto, PlannedPortDto};
-pub use settings_dto::{AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuModeDto, RestartPolicyDto};
+pub use settings_dto::{
+    AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuModeDto, ImagePolicyDto, RestartPolicyDto,
+};
 pub use settings_patch::AppSettingsSaved;
 pub use updates::AppUpdateDto;
+pub use versions::{AppVersionsDto, ServiceImageDto, UpdateKindDto};
 
 /// Use cases behind the job routes.
 #[derive(Debug, Clone)]
@@ -54,6 +59,7 @@ pub struct AppJobsState {
     pub gpu: GetGpu,
     pub jobs: ListJobs,
     pub updates: Arc<CheckUpdates>,
+    pub versions: GetAppVersions,
     pub events: WatchAppEvents,
 }
 
@@ -71,6 +77,7 @@ pub fn job_routes(state: AppJobsState) -> Router {
         .route("/{id}", delete(remove::handle))
         .route("/{id}/update", post(update::handle))
         .route("/{id}/rollback", post(rollback::handle))
+        .route("/{id}/versions", get(versions::handle))
         .route(
             "/{id}/settings",
             get(settings::handle).patch(settings_patch::handle),

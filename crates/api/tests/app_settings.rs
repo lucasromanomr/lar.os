@@ -37,7 +37,7 @@ async fn reads_default_settings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "binds": []})
+        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "binds": []})
     );
     let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -103,4 +103,33 @@ async fn lists_the_gpu_hardware() {
         (body["groups"].clone(), body["available"].clone()),
         (json!([44, 993]), json!(true))
     );
+}
+
+#[tokio::test]
+async fn shows_running_versions_and_pins_the_build() {
+    let world = World::new();
+    world.install("web");
+    let app = app(&world);
+    let (status, body) = send(&app, "GET", "/api/v1/apps/web/versions", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({"pinned": false, "services": [{
+            "service": "web", "image": "nginx", "tag": "1", "moving": false, "pinned": false,
+            "currentVersion": "1", "currentDigest": "sha256:1", "builtAt": null,
+            "kind": null, "availableVersion": null, "availableDigest": null
+        }]})
+    );
+    let pin = json!({"imagePolicy": "pinned"});
+    let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(pin)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["settings"]["imagePolicy"], "pinned");
+    assert_eq!(body["job"]["appId"], "web", "pinning recreates the containers");
+    let (_, body) = send(&app, "GET", "/api/v1/apps/web/versions", None).await;
+    assert_eq!(
+        (&body["pinned"], &body["services"][0]["pinned"]),
+        (&json!(true), &json!(true))
+    );
+    let (status, _) = send(&app, "GET", "/api/v1/apps/ghost/versions", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

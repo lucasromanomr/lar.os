@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::ComposeFile;
-use crate::apps::{AppNetwork, AppSettings, GpuDevices, GpuMode, RestartPolicy};
+use crate::apps::{AppNetwork, AppSettings, GpuDevices, GpuMode, ImagePolicy, ImageRef, RestartPolicy};
 
 const FILE: &str = "services:
   web:
@@ -147,4 +147,24 @@ fn gpu_auto_adds_devices_groups_or_nvidia() {
         file(),
         "off by default"
     );
+}
+
+#[test]
+fn pinning_runs_the_digest_and_following_runs_the_tag() {
+    let pins = std::collections::BTreeMap::from([
+        ("web".to_owned(), ImageRef::parse("nginx@sha256:aa")),
+        ("db".to_owned(), ImageRef::parse("postgres:16@sha256:bb")),
+    ]);
+    let pinned = AppSettings {
+        image_policy: ImagePolicy::Pinned(pins),
+        ..AppSettings::default()
+    };
+    let out = file().with_settings(&pinned, &gpu());
+    let images: Vec<String> = out.images().into_iter().map(|(_, i)| i.to_string()).collect();
+    assert_eq!(
+        images,
+        ["nginx@sha256:aa", "postgres"],
+        "a pin for another tag is ignored"
+    );
+    assert_eq!(file().with_settings(&AppSettings::default(), &gpu()), file());
 }

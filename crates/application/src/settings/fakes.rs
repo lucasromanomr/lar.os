@@ -91,6 +91,7 @@ pub struct FakeTimezone {
     applied: Mutex<Vec<String>>,
     fail: bool,
     slow: bool,
+    running: Option<String>,
 }
 
 impl FakeTimezone {
@@ -98,6 +99,14 @@ impl FakeTimezone {
         Self {
             known: zones.iter().map(|z| (*z).to_owned()).collect(),
             ..Self::default()
+        }
+    }
+
+    /// The zone `current` reports, as if the machine ran on it.
+    pub fn running(self, zone: &str) -> Self {
+        Self {
+            running: Some(zone.to_owned()),
+            ..self
         }
     }
 
@@ -132,5 +141,9 @@ impl SystemTimezone for FakeTimezone {
             return Err(DomainError::Unavailable("timedatectl"));
         }
         Ok(())
+    }
+
+    async fn current(&self) -> Result<Option<Timezone>, DomainError> {
+        Ok(self.running.as_deref().map(|z| Timezone::parse(z).unwrap()))
     }
 }

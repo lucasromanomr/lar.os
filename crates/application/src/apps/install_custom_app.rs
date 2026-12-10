@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::time::SystemTime;
 
 use lar_domain::DomainError;
-use lar_domain::apps::{ComposeFile, CustomApp, InstalledApp, RenderSettings, plan_ports};
+use lar_domain::apps::{AppSource, ComposeFile, CustomApp, InstalledApp, RenderSettings, plan_ports};
 
 use super::install_store_app::install;
 use super::{AppsRuntime, JobTicket};
@@ -25,9 +25,12 @@ impl InstallCustomApp {
     pub async fn execute(&self, app: CustomApp) -> Result<JobTicket, DomainError> {
         app.check()?;
         let defaults = &self.rt.defaults;
+        // An app taken over from another system already points at its real host
+        // folders (`/DATA/...`); moving them under the Files root would start it empty.
+        let imported = matches!(app.source, AppSource::Imported { .. });
         let settings = RenderSettings {
             vars: defaults.vars(&app.id),
-            data_root: Some(defaults.files_root.clone()),
+            data_root: (!imported).then(|| defaults.files_root.clone()),
             port_moves: BTreeMap::new(),
         };
         let file = ComposeFile::render(&app.compose, &settings)?;
@@ -112,6 +115,24 @@ mod tests {
             .filter(|c| c.starts_with("pull"))
             .collect();
         assert_eq!(pulls, ["pull redis:7"]);
+    }
+
+    #[tokio::test]
+    async fn imported_apps_keep_their_host_folders() {
+        let world = World::new(vec![]);
+        let file =
+            "services:\n  app:\n    image: busybox:1.36\n    volumes: ['/DATA/Apps/old/config:/config']\n";
+        InstallCustomApp::new(world.runtime())
+            .execute(custom(file))
+            .await
+            .unwrap();
+        world.settle().await;
+        assert!(
+            world
+                .compose_of("old-app")
+                .unwrap()
+                .contains("/DATA/Apps/old/config:/config")
+        );
     }
 
     #[tokio::test]
