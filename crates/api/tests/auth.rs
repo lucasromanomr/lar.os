@@ -143,15 +143,30 @@ fn app() -> axum::Router {
 
 struct Reply {
     status: StatusCode,
-    set_cookie: Option<String>,
+    /// Every `Set-Cookie` header, in order.
+    set_cookies: Vec<String>,
     json: serde_json::Value,
 }
 
 impl Reply {
-    /// The `name=value` part of `Set-Cookie`, ready to send back as `Cookie`.
+    /// The session cookie (the one scoped to `/api`).
+    fn session_set(&self) -> &str {
+        self.set_cookies
+            .iter()
+            .find(|c| c.contains("; Path=/api;"))
+            .unwrap()
+    }
+
+    /// The `name=value` part of the session cookie, ready to send back as `Cookie`.
     fn cookie(&self) -> String {
-        let set = self.set_cookie.as_deref().unwrap();
-        set.split(';').next().unwrap().to_owned()
+        self.session_set().split(';').next().unwrap().to_owned()
+    }
+
+    /// Whether the response removes the session cookie older versions set on `Path=/`.
+    fn clears_the_root_cookie(&self) -> bool {
+        self.set_cookies
+            .iter()
+            .any(|c| c.starts_with("lar_session=;") && c.contains("; Path=/;") && c.contains("Max-Age=0"))
     }
 }
 
@@ -175,14 +190,16 @@ async fn send(
     };
     let res = app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
     let status = res.status();
-    let set_cookie = res
+    let set_cookies = res
         .headers()
-        .get(header::SET_COOKIE)
-        .map(|v| v.to_str().unwrap().to_owned());
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap().to_owned())
+        .collect();
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
     Reply {
         status,
-        set_cookie,
+        set_cookies,
         json: serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
     }
 }
@@ -213,17 +230,18 @@ async fn setup_sets_cookie_and_status_sees_the_user() {
     .await;
     assert_eq!(setup.status, StatusCode::CREATED);
     assert_eq!(setup.json["username"], "lucas");
-    let set = setup.set_cookie.clone().unwrap();
+    let set = setup.session_set();
     for part in [
         "lar_session=",
         "HttpOnly",
         "SameSite=Strict",
-        "Path=/",
+        "; Path=/api;",
         "Max-Age=2592000",
     ] {
         assert!(set.contains(part), "{set}");
     }
     assert!(!set.contains("Secure"));
+    assert!(setup.clears_the_root_cookie());
 
     let after = send(&app, "GET", "/api/v1/auth/status", Some(&setup.cookie()), None).await;
     assert_eq!(
@@ -284,7 +302,8 @@ async fn login_ok_and_failure() {
     .await;
     assert_eq!(ok.status, StatusCode::OK);
     assert_eq!(ok.json, serde_json::json!({ "username": "lucas" }));
-    assert!(ok.set_cookie.is_some());
+    assert!(ok.session_set().contains("Max-Age=2592000"));
+    assert!(ok.clears_the_root_cookie());
 
     let wrong = send(
         &app,
@@ -305,7 +324,7 @@ async fn login_ok_and_failure() {
     for reply in [wrong, unknown] {
         assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
         assert_eq!(reply.json["code"], "unauthorized");
-        assert!(reply.set_cookie.is_none());
+        assert!(reply.set_cookies.is_empty());
     }
 }
 
@@ -358,7 +377,8 @@ async fn logout_ends_the_session() {
 
     let out = send(&app, "POST", "/api/v1/auth/logout", Some(&cookie), None).await;
     assert_eq!(out.status, StatusCode::NO_CONTENT);
-    assert!(out.set_cookie.unwrap().contains("Max-Age=0"));
+    assert!(out.session_set().contains("Max-Age=0"));
+    assert!(out.clears_the_root_cookie());
 
     let status = send(&app, "GET", "/api/v1/auth/status", Some(&cookie), None).await;
     assert_eq!(status.json["user"], serde_json::Value::Null);
@@ -420,5 +440,30 @@ async fn malformed_bodies_get_the_json_error_envelope() {
         let no_body = send(&app, "POST", uri, None, None).await;
         assert_eq!(no_body.status, StatusCode::BAD_REQUEST, "{uri}");
         assert_eq!(no_body.json["code"], "invalid", "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn status_moves_a_signed_in_browser_to_the_api_cookie() {
+    let app = app();
+    let setup = send(
+        &app,
+        "POST",
+        "/api/v1/auth/setup",
+        None,
+        creds("lucas", "secret-pass"),
+    )
+    .await;
+    // A browser still holding the cookie an older version set on `Path=/`.
+    let status = send(&app, "GET", "/api/v1/auth/status", Some(&setup.cookie()), None).await;
+    assert_eq!(status.cookie(), setup.cookie(), "same session, new scope");
+    assert!(status.clears_the_root_cookie());
+
+    for cookie in [
+        None,
+        Some("lar_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+    ] {
+        let anonymous = send(&app, "GET", "/api/v1/auth/status", cookie, None).await;
+        assert!(anonymous.set_cookies.is_empty(), "no session, nothing to rescope");
     }
 }
