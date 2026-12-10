@@ -8,6 +8,7 @@ pub struct AppState {
     pub terminal: crate::terminal::TerminalState,
     pub network: crate::network::NetworkState,
     pub disks: crate::disks::DisksState,
+    pub remote_mounts: crate::remote_mounts::RemoteMountsState,
     pub settings: crate::settings::SettingsState,
     pub gateway: crate::gateway::GatewayState,
 }
