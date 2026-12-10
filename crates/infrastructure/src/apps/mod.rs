@@ -1,5 +1,6 @@
 mod bollard_engine;
 mod broadcast_app_events;
+mod compose_sources;
 mod docker_cli;
 mod docker_compose_cli;
 mod docker_convert;
@@ -9,11 +10,13 @@ mod docker_pull;
 mod host;
 mod local_app_files;
 mod proc_host_ports;
+mod public_https;
 mod sqlite_app_repository;
 mod tokio_task_runner;
 
 pub use bollard_engine::BollardEngine;
 pub use broadcast_app_events::BroadcastAppEvents;
+pub use compose_sources::LarComposeSources;
 pub use docker_compose_cli::DockerComposeCli;
 pub use host::{docker_arch, host_timezone};
 pub use local_app_files::LocalAppFiles;

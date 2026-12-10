@@ -1409,6 +1409,7 @@ dependencies = [
  "getrandom 0.4.4",
  "if-addrs",
  "instant-acme",
+ "lar-compose",
  "lar-domain",
  "portable-pty",
  "rcgen",

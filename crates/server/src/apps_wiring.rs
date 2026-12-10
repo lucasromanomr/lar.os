@@ -7,15 +7,16 @@ use std::time::Duration;
 use anyhow::Context;
 use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
-    AppsRuntime, CheckUpdates, ControlApp, GetAppLogs, GetAppStats, InstallCustomApp, InstallStoreApp,
-    JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp, WatchAppEvents,
+    AppsRuntime, CheckUpdates, ControlApp, ConvertCustomApp, GetAppLogs, GetAppStats, InstallCustomApp,
+    InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp,
+    WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::{
-    BollardEngine, BroadcastAppEvents, DockerComposeCli, LocalAppFiles, ProcHostPorts, SqliteAppRepository,
-    TokioTaskRunner, docker_arch, host_timezone,
+    BollardEngine, BroadcastAppEvents, DockerComposeCli, LarComposeSources, LocalAppFiles, ProcHostPorts,
+    SqliteAppRepository, TokioTaskRunner, docker_arch, host_timezone,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -76,6 +77,7 @@ pub fn build(
             plan: PlanInstall::new(rt.clone()),
             install: InstallStoreApp::new(rt.clone()),
             custom: InstallCustomApp::new(rt.clone()),
+            convert: ConvertCustomApp::new(rt.clone(), Arc::new(LarComposeSources)),
             update: UpdateApp::new(rt.clone()),
             rollback: RollbackApp::new(rt.clone()),
             remove: RemoveApp::new(rt.clone()),
