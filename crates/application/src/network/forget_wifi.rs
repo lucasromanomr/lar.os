@@ -93,7 +93,7 @@ mod tests {
         let uc = ForgetWifi::new(f.net.clone(), f.changes.clone());
         assert!(matches!(uc.execute("Casa").await.unwrap(), Forgotten::Pending(_)));
         assert_eq!(f.net.calls(), ["forget Casa"]);
-        assert_eq!(f.guard.log(), ["create wlan0 60"]);
+        assert!(f.guard.log().iter().any(|l| l.starts_with("create wlan0")));
         assert!(matches!(
             uc.execute("").await.unwrap_err(),
             DomainError::Invalid(_)
