@@ -46,7 +46,9 @@ impl TunnelToken {
             return Err(invalid());
         }
         Ok(Self {
-            raw: raw.to_owned(),
+            // cloudflared only reads padded base64: a token pasted without its
+            // padding is stored with it put back.
+            raw: STANDARD.encode(&bytes),
             account_id: account_id.to_owned(),
             tunnel_id: tunnel_id.to_ascii_lowercase(),
         })
@@ -93,7 +95,11 @@ fn extract(pasted: &str) -> Option<&str> {
         .position(|w| *w == "--token")
         .and_then(|i| words.get(i + 1))
         .copied();
-    let inline = words.iter().find_map(|w| w.strip_prefix("--token="));
+    // `--token="…"` kept its closing quote out but its opening one in.
+    let inline = words
+        .iter()
+        .find_map(|w| w.strip_prefix("--token="))
+        .map(|v| v.trim_matches(|c| c == '"' || c == '\''));
     after_flag.or(inline).or_else(|| words.last().copied())
 }
 
@@ -123,6 +129,9 @@ mod tests {
             format!("cloudflared tunnel --no-autoupdate run --token {t}"),
             format!("docker run cloudflare/cloudflared:latest tunnel --no-autoupdate run --token \"{t}\""),
             format!("cloudflared tunnel run --token={t}"),
+            format!("cloudflared tunnel run --token=\"{t}\""),
+            format!("cloudflared tunnel run --token='{t}'"),
+            t.trim_end_matches('=').to_owned(),
         ] {
             let parsed = TunnelToken::parse(&pasted).unwrap();
             assert_eq!(parsed.tunnel_id(), ID, "{pasted}");

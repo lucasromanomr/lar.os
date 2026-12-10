@@ -35,7 +35,7 @@ impl SetTimeMachine {
             .name()
             .ensure_free(current.iter().map(|s| s.spec.name()))?;
         if time_machine.enabled() {
-            self.shares.check_folder(time_machine.path()).await?;
+            self.shares.check_time_machine_folder(time_machine.path()).await?;
         }
         let specs: Vec<ShareSpec> = current.into_iter().map(|s| s.spec).collect();
         let prepared = self.shares.prepare(&specs, &time_machine).await?;
@@ -91,5 +91,20 @@ mod tests {
         // Disabled, the folder may not exist yet.
         set.execute(tm(false, "Backups", "Nope")).await.unwrap();
         assert_eq!(world.store.time_machine_now(), tm(false, "Backups", "Nope"));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_folder_that_leads_to_the_files_root() {
+        let world = World::new();
+        let set = SetTimeMachine::new(world.coordinator(), world.users());
+        let err = set.execute(tm(true, "Backups", "RootLink")).await.unwrap_err();
+        assert!(matches!(err, DomainError::Invalid(_)), "{err:?}");
+        // A saved one is left out of the file instead.
+        let prepared = world
+            .coordinator()
+            .prepare(&[], &tm(true, "Backups", "RootLink"))
+            .await
+            .unwrap();
+        assert!(!format!("{prepared:?}").contains("[Backups]"));
     }
 }

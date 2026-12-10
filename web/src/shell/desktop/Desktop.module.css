@@ -176,7 +176,7 @@
 }
 
 .themeTile[aria-checked="true"] {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--label-on-accent);
 }
 

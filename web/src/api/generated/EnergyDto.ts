@@ -9,4 +9,8 @@ export type EnergyDto = { range: "day" | "week" | "month" | "year", points: Arra
 /**
  * `totalKwh × tariffPerKwh`, rounded to cents.
  */
-cost: number, currency: string, tariffPerKwh: number, source: PowerSourceDto, includesPeripherals: boolean, };
+cost: number, currency: string, tariffPerKwh: number, source: PowerSourceDto, includesPeripherals: boolean, 
+/**
+ * Seconds east of UTC at which days and months were cut; label points in this calendar.
+ */
+utcOffset: number, };

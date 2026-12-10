@@ -68,7 +68,7 @@ A failed mount is not an HTTP error: create answers `201` and mount answers `200
 ### Where shares are mounted
 - Under `<LAR_FILES_ROOT>/Volumes/<name>`, the same folder USB disks use, so the Files app shows both.
 - The folder is always a brand-new directory created with an atomic `create_dir`; if the name is taken (by a USB disk, a leftover folder or a symlink) LarOS tries `<name> 2` … `<name> 99`. The USB mounter uses the same function, so a USB disk and a network share can never end up in the same folder.
-- After a reboot, the folder of an earlier mount is used again only if it is still an empty plain directory directly under `Volumes/`, with nothing mounted on it. This avoids `NAS 2`, `NAS 3` … piling up after each reboot.
+- After a reboot, the folder of an earlier mount is used again only if it is still an empty plain directory directly under `Volumes/` (itself a plain directory, not a link), with nothing mounted on it. Renaming an entry that is not mounted forgets its old folder, so the next mount uses the new name. This avoids `NAS 2`, `NAS 3` … piling up after each reboot.
 - On unmount, and after a failed attempt, the folder is removed if it is empty. If the kernel finished a mount after `mount` timed out, it is detached lazily before the folder goes.
 
 ### The mount command
@@ -82,7 +82,7 @@ A failed mount is not an HTTP error: create answers `201` and mount answers `200
 
 ### SMB credentials
 - The login is passed to `mount.cifs` through a credentials file (`username=` and `password=` lines), never on the command line, where any user could read it with `ps`.
-- The file is `<LAR_DATA_DIR>/remote-mounts/<id>.credentials`, in a directory set to `0700` (a symlink in its place is refused). It is written atomically: a fresh temporary file created with mode `0600` (an old temporary file is deleted first, never reused) and renamed into place.
+- The file is `<LAR_DATA_DIR>/remote-mounts/<id>.credentials`, in a directory set to `0700` (a symlink in its place is refused). It is written atomically: a fresh temporary file created with mode `0600` (an old temporary file is deleted first, never reused) and renamed into place. If writing or renaming fails, the temporary file is deleted too.
 - The file exists only while `mount` runs: the kernel keeps the login for reconnects, so LarOS deletes the file right after, whether the mount worked or not.
 - **Passwords are stored in plain text** in the `remote_mounts_entries` table of `lar.db`. This is on purpose: `mount.cifs` needs the real password at every mount (after a reboot, for auto-mount), exactly like the credentials files people reference from `/etc/fstab`. Hashing is impossible and encrypting with a key stored next to it would add nothing. The protection is the same as for those files: LarOS runs as root and sets `LAR_DATA_DIR` to mode `0700` at startup, so only root can read the database. The API never returns a password, and the domain type that holds it prints `[redacted]` in logs.
 
@@ -94,7 +94,7 @@ A failed mount is not an HTTP error: create answers `201` and mount answers `200
 - A background task mounts every entry with `autoMount` that is not mounted yet, one at a time.
 - The network may not be ready at boot, so entries that fail are tried again: three passes, 30 seconds apart. After that the state shows the error and the user can retry.
 - It takes the same lock as user actions, one entry at a time, and reads each entry again under the lock, so an entry changed or deleted meanwhile is handled correctly.
-- On shutdown it stops between entries and between passes. A mount already running is allowed to finish (bounded by its own timeout) so it never leaves a half-made folder.
+- On shutdown it stops between entries and between passes, and checks again once it holds the lock. A mount already running is allowed to finish (bounded by its own timeout) so it never leaves a half-made folder; the server waits for it, and for mounts started by requests, before it exits.
 
 ### Mount helpers
 - LarOS looks for `mount.cifs` / `mount.nfs` in `/usr/sbin`, `/sbin`, `/usr/bin` and `/bin`. When one is missing, mounting that kind gives state `helperMissing` and the list reports `smbAvailable` / `nfsAvailable: false`. Install with `apt install cifs-utils` or `apt install nfs-common`.

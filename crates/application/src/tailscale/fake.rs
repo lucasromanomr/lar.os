@@ -18,6 +18,12 @@ pub struct FakeClient {
     pub status: Arc<Mutex<TailscaleStatus>>,
     pub log: Arc<Mutex<Vec<String>>>,
     pub served: Arc<Mutex<Vec<ServedPort>>>,
+    /// Ports Tailscale serves for something other than LarOS.
+    pub foreign: Arc<Mutex<Vec<u16>>>,
+    /// `unserve` fails while set.
+    pub unserve_fails: Arc<Mutex<bool>>,
+    /// `serve` fails for these ports.
+    pub serve_fails: Arc<Mutex<Vec<u16>>>,
 }
 
 impl FakeClient {
@@ -26,6 +32,9 @@ impl FakeClient {
             status: Arc::new(Mutex::new(TailscaleStatus::only(state))),
             log: Arc::default(),
             served: Arc::default(),
+            foreign: Arc::default(),
+            unserve_fails: Arc::default(),
+            serve_fails: Arc::default(),
         }
     }
 
@@ -67,11 +76,27 @@ impl TailscaleClient for FakeClient {
     async fn served(&self) -> Result<Vec<ServedPort>, DomainError> {
         Ok(self.served.lock().unwrap().clone())
     }
+    async fn ports_in_use(&self) -> Result<Vec<u16>, DomainError> {
+        let served = self
+            .served
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|s| s.port)
+            .collect::<Vec<_>>();
+        Ok(served
+            .into_iter()
+            .chain(self.foreign.lock().unwrap().iter().copied())
+            .collect())
+    }
     async fn serve(&self, entry: &ServedPort) -> Result<(), DomainError> {
         self.note(format!(
             "serve {}->{} funnel={}",
             entry.port, entry.target_port, entry.funnel
         ));
+        if self.serve_fails.lock().unwrap().contains(&entry.port) {
+            return Err(DomainError::external("tailscale", "refused"));
+        }
         let mut served = self.served.lock().unwrap();
         served.retain(|s| s.port != entry.port);
         served.push(*entry);
@@ -79,6 +104,9 @@ impl TailscaleClient for FakeClient {
     }
     async fn unserve(&self, port: u16) -> Result<(), DomainError> {
         self.note(format!("unserve {port}"));
+        if *self.unserve_fails.lock().unwrap() {
+            return Err(DomainError::external("tailscale", "still served"));
+        }
         self.served.lock().unwrap().retain(|s| s.port != port);
         Ok(())
     }

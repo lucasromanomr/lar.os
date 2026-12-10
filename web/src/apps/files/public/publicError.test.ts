@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/client";
-import { isMissing, publicErrorKey } from "./publicError";
+import { isMissing, needsReopen, publicErrorKey } from "./publicError";
 
 describe("publicErrorKey", () => {
   it("maps known codes", () => {
@@ -18,5 +18,14 @@ describe("publicErrorKey", () => {
   it("falls back to a generic message", () => {
     expect(publicErrorKey(new ApiError(500, "internal", "x"))).toBe("share.public.generic");
     expect(publicErrorKey(new Error("boom"))).toBe("share.public.generic");
+  });
+});
+
+describe("needsReopen", () => {
+  it("reopens the link for an expired grant or a gone link only", () => {
+    expect(needsReopen("unauthorized")).toBe(true);
+    expect(needsReopen("not_found")).toBe(true);
+    expect(needsReopen("network")).toBe(false);
+    expect(needsReopen("internal")).toBe(false);
   });
 });

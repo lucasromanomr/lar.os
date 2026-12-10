@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Badge, PageHeader, Panel, Segmented, Spinner } from "@/design";
+import { CloudOff } from "@/design/icons";
+import { Badge, EmptyState, PageHeader, Panel, Segmented, Spinner } from "@/design";
 import { t } from "@/i18n";
-import { useMetrics } from "@/shell/common/useMetrics";
+import { useMetrics, useMetricsFailing } from "@/shell/common/useMetrics";
 import { Disks } from "./Disks";
 import { healthOf } from "./health";
 import { Overview } from "./Overview";
@@ -15,13 +16,21 @@ const BADGE = { ok: "success", warning: "warning", critical: "danger" } as const
 /** Activity monitor: a plain-language health line, live charts, processes and disks. */
 export function Monitor() {
   const metrics = useMetrics();
+  // Polling keeps retrying; meanwhile say the numbers are missing or old instead of looking live.
+  const failing = useMetricsFailing();
   const [tab, setTab] = useState<Tab>("overview");
   const health = metrics ? healthOf(metrics) : null;
   return (
     <Panel>
       <PageHeader
-        title={health ? t(health.key) : t("common.loading")}
-        subtitle={health && <Badge tone={BADGE[health.level]} dot>{t(`monitor.level.${health.level}`)}</Badge>}
+        title={health ? t(health.key) : t(failing ? "monitor.unreachable" : "common.loading")}
+        subtitle={
+          failing && health ? (
+            <Badge tone="warning" dot>{t("monitor.stale")}</Badge>
+          ) : (
+            health && <Badge tone={BADGE[health.level]} dot>{t(`monitor.level.${health.level}`)}</Badge>
+          )
+        }
         actions={
           <Segmented
             label={t("apps.monitor")}
@@ -35,7 +44,9 @@ export function Monitor() {
           />
         }
       />
-      {!metrics ? (
+      {!metrics && failing ? (
+        <EmptyState icon={CloudOff} title={t("monitor.unreachable")} description={t("monitor.retrying")} />
+      ) : !metrics ? (
         <Spinner label={t("common.loading")} className={styles.spinner} />
       ) : tab === "overview" ? (
         <Overview metrics={metrics} />

@@ -42,7 +42,8 @@ export function ShareDialog({ entry, onClose }: ShareDialogProps) {
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      // While the link is being made its once-only address must not be lost: no closing.
+      onOpenChange={(open) => !open && !busy && onClose()}
       title={t("files.share.title", { name: entry.name })}
       description={created ? t("files.share.readyHint") : t("files.share.hint")}
       actions={
@@ -50,7 +51,7 @@ export function ShareDialog({ entry, onClose }: ShareDialogProps) {
           <Button variant="primary" onClick={onClose}>{t("files.share.done")}</Button>
         ) : (
           <>
-            <Button onClick={onClose}>{t("files.dialog.cancel")}</Button>
+            <Button disabled={busy} onClick={onClose}>{t("files.dialog.cancel")}</Button>
             <Button variant="primary" disabled={busy || Boolean(problem) || incomplete} onClick={() => void create()}>
               {t("files.share.create")}
             </Button>

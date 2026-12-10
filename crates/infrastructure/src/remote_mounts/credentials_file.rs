@@ -46,23 +46,11 @@ impl CredentialsDir {
         let path = self.path(id);
         let tmp = self.dir.join(format!("{id}.credentials.tmp"));
         remove_if_there(&tmp).await?;
-        let mut file = tokio::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&tmp)
-            .await
-            .map_err(io)?;
-        // Validated values hold no line breaks, so each stays on its own line.
-        let body = format!(
-            "username={}\npassword={}\n",
-            login.username.as_str(),
-            login.password.expose()
-        );
-        file.write_all(body.as_bytes()).await.map_err(io)?;
-        file.sync_all().await.map_err(io)?;
-        drop(file);
-        tokio::fs::rename(&tmp, &path).await.map_err(io)?;
+        if let Err(e) = write_new(&tmp, &path, login).await {
+            // Best effort: the temporary file may hold the password.
+            let _ = remove_if_there(&tmp).await;
+            return Err(e);
+        }
         Ok(path)
     }
 
@@ -74,6 +62,27 @@ impl CredentialsDir {
     fn path(&self, id: RemoteMountId) -> PathBuf {
         self.dir.join(format!("{id}.credentials"))
     }
+}
+
+/// Writes the login to the fresh file `tmp` and renames it to `path`.
+async fn write_new(tmp: &Path, path: &Path, login: &SmbLogin) -> Result<(), DomainError> {
+    let mut file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(tmp)
+        .await
+        .map_err(io)?;
+    // Validated values hold no line breaks, so each stays on its own line.
+    let body = format!(
+        "username={}\npassword={}\n",
+        login.username.as_str(),
+        login.password.expose()
+    );
+    file.write_all(body.as_bytes()).await.map_err(io)?;
+    file.sync_all().await.map_err(io)?;
+    drop(file);
+    tokio::fs::rename(tmp, path).await.map_err(io)
 }
 
 async fn remove_if_there(path: &Path) -> Result<(), DomainError> {
@@ -134,6 +143,16 @@ mod tests {
             0o600
         );
         assert!(!stale.exists());
+    }
+
+    #[tokio::test]
+    async fn a_failed_rename_leaves_no_temporary_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("remote-mounts");
+        // A directory where the file goes makes the rename fail.
+        std::fs::create_dir_all(dir.join("7.credentials/x")).unwrap();
+        assert!(CredentialsDir::new(dir.clone()).write(7, &login()).await.is_err());
+        assert!(!dir.join("7.credentials.tmp").exists());
     }
 
     #[tokio::test]

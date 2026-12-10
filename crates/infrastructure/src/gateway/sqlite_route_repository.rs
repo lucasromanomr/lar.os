@@ -15,6 +15,9 @@ pub struct SqliteRouteRepository {
     pool: SqlitePool,
     // Readers clone the `Arc` and drop the lock at once; writers swap in a new table.
     enabled: RwLock<Option<Table>>,
+    // Reloads take turns, query to publish, so an older read can never be
+    // published over a newer one (a gate just turned on staying off, say).
+    reloading: tokio::sync::Mutex<()>,
 }
 
 impl SqliteRouteRepository {
@@ -22,6 +25,7 @@ impl SqliteRouteRepository {
         Self {
             pool,
             enabled: RwLock::new(None),
+            reloading: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -38,6 +42,7 @@ impl SqliteRouteRepository {
     }
 
     async fn reload(&self) -> Result<Table, DomainError> {
+        let _turn = self.reloading.lock().await;
         let table: Table = Arc::new(
             self.list()
                 .await?
@@ -234,5 +239,14 @@ mod tests {
         let host = Hostname::parse("tv.example.com").unwrap();
         assert!(repo.find_enabled(&host).await.unwrap().is_none());
         assert!(matches!(repo.delete(id).await, Err(DomainError::NotFound(_))));
+    }
+
+    #[tokio::test]
+    async fn a_deleted_id_is_never_handed_out_again() {
+        let repo = repo().await;
+        let first = repo.insert(new("tv.example.com")).await.unwrap().id;
+        repo.delete(first).await.unwrap();
+        let next = repo.insert(new("films.example.com")).await.unwrap().id;
+        assert!(next > first, "{next} reused {first}");
     }
 }

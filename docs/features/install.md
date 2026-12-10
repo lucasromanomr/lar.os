@@ -75,7 +75,13 @@ Running `install.sh` again with a newer release upgrades in place; settings and 
 
 ## 5. Open
 
-Open the printed address, for example `http://192.168.1.20:3100`, create the account (or run `sudo /opt/lar/bin/lar migrate homeio` first to preview what would come over from Home io; see "Trial mode limits" before using `--apply`).
+Open the printed address, for example `http://192.168.1.20:3100`, create the account, or first preview what would come over from Home io. The command needs the service's settings (`/etc/lar/lar.env`, which systemd loads for the service but `sudo` does not); without them it would look at `./data` instead of `/var/lib/lar`:
+
+```sh
+sudo bash -c 'set -a; . /etc/lar/lar.env; cd /var/lib/lar && exec /opt/lar/bin/lar migrate homeio'
+```
+
+Adding `--apply --backup <dir>` (same command) takes Home io's apps over right away; read "Trial mode limits" first.
 
 Useful commands:
 
@@ -92,7 +98,7 @@ sudo /opt/lar/uninstall.sh          # removes the service and /opt/lar; keeps /e
 sudo /opt/lar/uninstall.sh --purge  # also removes settings and data
 ```
 
-`--purge` refuses to run while anything is mounted under `/var/lib/lar` (disks or shares mounted through LarOS), because deleting the folder would delete their contents. Home io is never touched.
+`--purge` first stops LarOS (and stops there if it does not stop, so a mount it is still making cannot appear later), then refuses to go on while anything is mounted at or under `/var/lib/lar` (disks or shares mounted through LarOS), because deleting the folder would delete their contents. Unmount and run it again. Home io is never touched.
 
 ## Trial settings
 
@@ -105,7 +111,7 @@ sudo /opt/lar/uninstall.sh --purge  # also removes settings and data
 | `LAR_DATA_DIR` | `/var/lib/lar` | LarOS's own state | same |
 | `LAR_WEB_DIR` | `/opt/lar/web` | the installed UI | same |
 | `LAR_FILES_ROOT` | `/var/lib/lar/files` | nothing LarOS's Files app does (rename, move, trash, upload) can reach Home io's `/DATA` | `/DATA` |
-| `LAR_SAMBA_CONF` | `/var/lib/lar/samba/lar.conf` | LarOS writes its share list here; Samba ignores it because `smb.conf` has no `include` for it | `/etc/samba/lar.conf`, plus `include = /etc/samba/lar.conf` in `smb.conf` |
+| `LAR_SAMBA_CONF` | `/var/lib/lar/samba/lar.conf` | LarOS writes its share list here; Samba ignores it because `smb.conf` has no `include` for it | `/etc/samba/lar.conf`; LarOS adds `include = /etc/samba/lar.conf` to `smb.conf` itself once trial mode is off |
 | `LAR_HOMEIO_ENV` | `/opt/home-server/.env` | read only, for the migration preview | same, until Home io is removed |
 | `LAR_TRIAL` | `1` | refuses machine-wide changes (see "Trial mode limits") | `0` |
 | `RUST_LOG` | `info` | | same |
@@ -115,7 +121,7 @@ sudo /opt/lar/uninstall.sh --purge  # also removes settings and data
 Do this after the migration is applied and Home io is stopped (`sudo systemctl disable --now home-server`), never while both serve the same files or ports.
 
 1. Edit `/etc/lar/lar.env`: `LAR_TRIAL=0`, `LAR_ADDR=0.0.0.0:80`, `LAR_HTTPS_ADDR=0.0.0.0:443`, `LAR_FILES_ROOT=/DATA`, `LAR_SAMBA_CONF=/etc/samba/lar.conf`.
-2. If Samba shares should be served by LarOS: add `include = /etc/samba/lar.conf` to the `[global]` section of `/etc/samba/smb.conf` and remove Home io's share sections (the backup holds the old file).
+2. If Samba shares should be served by LarOS: remove Home io's share sections from `/etc/samba/smb.conf` (the backup holds the old file). LarOS adds its own `include =` line by itself when it starts outside trial mode (see `shares.md`, "Setting Samba up").
 3. Files uploaded during the trial are in `/var/lib/lar/files`; move what you want to keep into `/DATA`.
 4. `sudo systemctl restart lar`.
 
@@ -128,7 +134,7 @@ Settings keep LarOS's **files, Samba include, ports and HTTPS** away from Home i
 Refused in trial mode (one list, `crates/api/src/trial.rs`, plus the time-zone rule in the settings use case):
 
 - **Network**: every write: Wi-Fi connect, disconnect, forget, Wi-Fi on/off, primary link and confirm. A Wi-Fi scan (`POST /api/v1/network/wifi/scan`) only asks the radio for a fresh list and stays allowed.
-- **Power**: restart, shut down and changing the power schedule. Wake-on-LAN devices and energy prices are LarOS's own records and stay allowed.
+- **Power**: restart, shut down and changing the power schedule. A schedule saved before trial mode does not run either; it is kept for normal mode. Wake-on-LAN devices and energy prices are LarOS's own records and stay allowed.
 - **Shares**: every write. Creating, changing or deleting a share and Time Machine settings make Samba reload its whole configuration (Home io's too); the SMB password route writes the system Samba user database Home io shares. Listing shares stays allowed.
 - **Settings › time zone**: `PATCH /api/v1/settings` with a `timezone` different from both the saved one and the zone the machine already runs on (`/etc/localtime`). The other fields, the same zone sent again and the machine's own zone still save (so the first-run wizard works), and the machine's zone is never touched.
 
@@ -140,7 +146,7 @@ What trial mode does not block, and why:
 | Apps | LarOS lists every Docker container, Home io's included, as loose containers. Start/stop/restart only work for apps installed through LarOS, so Home io's containers are read-only today. | Not today; revisit when loose-container controls land. |
 | Disks | USB partitions can be mounted under `/var/lib/lar/files/Volumes`. Already mounted partitions (Home io's `/DATA` disk) are refused, but in trial mode `/DATA` is not on the protected list, which only covers `/`, the data folder and the Files root. | Only if a disk Home io expects is unmounted at the time. |
 | Certificates | Let's Encrypt HTTP-01 needs port 80, which Home io holds, so only the Cloudflare DNS-01 challenge works in trial mode. The local CA works. | No. |
-| Migration `--apply` | `lar migrate homeio --apply --backup <dir>` creates LarOS's account from Home io's; it also takes every Home io app over: its containers are stopped and renamed (never deleted) and the app is started under LarOS with the same images, volumes and `/DATA` folders. | Yes, once apps are imported: that is the switch, not the trial. The preview (without `--apply`) only reads. |
+| Migration `--apply` | `lar migrate homeio --apply --backup <dir>` creates LarOS's account from Home io's; it also takes every Home io app over: its containers are stopped and renamed (never deleted) and the app is started under LarOS with the same images, volumes and `/DATA` folders. | Yes, at once: every Home io app stops running under Home io. `LAR_TRIAL` does not block this command, because it is the switch, not the trial. While trying LarOS out, run only the preview (without `--apply`), which only reads. |
 | Tailscale | Installing or starting Tailscale adds a system package and service. | Only its own service; Home io does not use Tailscale. |
 | Memory limits | Terminal sessions are children of the service and count against `MemoryHigh`/`MemoryMax`. | No. |
 

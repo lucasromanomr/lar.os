@@ -51,7 +51,7 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
+    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -88,12 +88,12 @@ use lar_application::share_links::{
     ShareAccess, UnlockShare,
 };
 use lar_application::shares::{
-    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SyncShares,
-    UpdateShare,
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
+    SyncShares, UpdateShare,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
-    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
     InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
     StartTailscaleService,
 };
@@ -115,8 +115,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer,
-    SqliteSidebarStore,
+    FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer,
+    PdftoppmThumbnailer, SqliteSidebarStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -177,10 +177,16 @@ async fn main() -> anyhow::Result<()> {
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
-        thumbnail: GetThumbnail::new(Arc::new(PdftoppmThumbnailer::open(
-            &config.files_root,
-            config.data_dir.join("thumbnails"),
-        )?)),
+        thumbnail: GetThumbnail::new(
+            Arc::new(PdftoppmThumbnailer::open(
+                &config.files_root,
+                config.data_dir.join("thumbnails"),
+            )?),
+            Arc::new(FfmpegThumbnailer::open(
+                &config.files_root,
+                config.data_dir.join("thumbnails"),
+            )?),
+        ),
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
@@ -283,7 +289,9 @@ async fn main() -> anyhow::Result<()> {
         mount: MountRemote::new(remote_deps.clone()),
         unmount: UnmountRemote::new(remote_deps.clone()),
         discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
+        tasks: tokio_util::task::TaskTracker::new(),
     };
+    let remote_tasks = remote_mounts.tasks.clone();
     let auto_mount = AutoMountRemotes::new(remote_deps);
     // Cloud drives (rclone) mount under the same volumes folder; tokens live under the data directory.
     let cloud = cloud_drives_wiring::build(db.clone(), &config.data_dir, &volumes, &shutdown)?;
@@ -396,10 +404,17 @@ async fn main() -> anyhow::Result<()> {
         set_password: SetSmbPassword::new(share_changes.clone(), users.clone(), Arc::new(SmbpasswdUsers)),
         get_time_machine: GetTimeMachine::new(share_changes.clone()),
         set_time_machine: SetTimeMachine::new(share_changes.clone(), users.clone()),
+        setup: SetUpSamba::new(share_changes.clone()),
     };
-    // Rewrites Samba's include file from the database once at start (nothing without Samba).
-    // Cancelling midway is safe: the file is swapped in by a single rename.
-    let sync_shares = SyncShares::new(share_changes);
+    // Rewrites Samba's include file from the database once at start (nothing without Samba)
+    // and, outside trial mode, adds its include line to smb.conf when missing, so installs
+    // and updates need no manual step. In trial mode Home io serves from the same smb.conf.
+    // Cancelling midway is safe: both files are swapped in by a single rename.
+    let sync_shares = if config.trial {
+        SyncShares::new(share_changes)
+    } else {
+        SyncShares::new(share_changes).setting_up_samba()
+    };
     let shares_sync_stop = shutdown.child_token();
     tokio::spawn(async move {
         tokio::select! {
@@ -486,7 +501,13 @@ async fn main() -> anyhow::Result<()> {
     // cloudflared runs on the host network and hands every published name to the gateway.
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
-    let restore_tunnel = RestoreTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone());
+    let tunnel_lock = TunnelLock::default();
+    let restore_tunnel = RestoreTunnel::new(
+        tunnel_store.clone(),
+        connector.clone(),
+        proxy_trust.clone(),
+        tunnel_lock.clone(),
+    );
     let gateway_state = GatewayState {
         list: ListRoutes::new(routes.clone()),
         create: CreateRoute::new(routes.clone()),
@@ -505,11 +526,13 @@ async fn main() -> anyhow::Result<()> {
         gateway_state.clone(),
         shutdown.clone(),
     ));
+    let exposure_lock = ExposureLock::default();
     let restore_exposures = RestoreExposures::new(
         exposures.clone(),
         tailscale.clone(),
         exposure_listeners.clone(),
         routes.clone(),
+        exposure_lock.clone(),
     );
 
     let state_store_refresh = store.refresh.clone();
@@ -577,8 +600,13 @@ async fn main() -> anyhow::Result<()> {
                 acme_settings.clone(),
                 tunnel_api.clone(),
             ),
-            set_tunnel: SetTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone()),
-            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust),
+            set_tunnel: SetTunnel::new(
+                tunnel_store.clone(),
+                connector.clone(),
+                proxy_trust.clone(),
+                tunnel_lock.clone(),
+            ),
+            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust, tunnel_lock),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
                 tunnel_api.clone(),
@@ -630,8 +658,9 @@ async fn main() -> anyhow::Result<()> {
                 tailscale.clone(),
                 exposure_listeners.clone(),
                 routes,
+                exposure_lock.clone(),
             ),
-            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners),
+            delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners, exposure_lock),
         },
         trial: config.trial,
     };
@@ -685,13 +714,18 @@ async fn main() -> anyhow::Result<()> {
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
-    let schedule = power_schedule::spawn(
-        get_power_schedule,
-        request_power,
-        power_clock,
-        power_schedule::BOOT_GRACE,
-        shutdown.child_token(),
-    );
+    // Trial mode never powers the host off; a saved schedule waits for normal mode.
+    let schedule = if config.trial {
+        tokio::spawn(async {})
+    } else {
+        power_schedule::spawn(
+            get_power_schedule,
+            request_power,
+            power_clock,
+            power_schedule::BOOT_GRACE,
+            shutdown.child_token(),
+        )
+    };
     let import_worker = imports_worker::spawn(
         import_jobs,
         RunImport::new(import_deps.clone()),
@@ -739,8 +773,11 @@ async fn main() -> anyhow::Result<()> {
         }
     })
     .await;
-    // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
+    // Mounts in progress (boot and user requests) finish within their own
+    // timeouts: dropping one midway could leave credentials or a stray mount.
+    let _ = remote_boot.await;
+    remote_tasks.close();
+    remote_tasks.wait().await;
     // rclone processes: each mount is detached lazily, then the process gets a grace period.
     let _ = tokio::time::timeout(std::time::Duration::from_secs(10), async {
         let _ = cloud_boot.await;

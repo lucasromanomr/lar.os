@@ -1,9 +1,9 @@
 import { type FormEvent, useId, useState } from "react";
 import { apiErrorKey } from "@/api/errorKey";
 import type { SettingsDto as Settings } from "@/api/generated/SettingsDto";
-import { settingsApi } from "@/api/settings";
 import { TextField } from "@/design";
 import { t } from "@/i18n";
+import { getServerSettings, patchServerSettings } from "@/shell/common/serverSettings";
 import { deviceTimezone, timezoneLabel, timezoneList } from "./timezones";
 import styles from "./Welcome.module.css";
 
@@ -11,6 +11,8 @@ type Props = {
   settings: Settings | null;
   /** Trial mode (`LAR_TRIAL`): the machine's time zone belongs to Home io, so it is only shown. */
   trialMode: boolean;
+  /** The step was saved before: the stored zone is the user's choice, even UTC. */
+  saved: boolean;
   formId: string;
   onSaved: (settings: Settings) => void;
   onBusy: (busy: boolean) => void;
@@ -21,9 +23,11 @@ type Props = {
  * and the clock). The zone starts at this device's own, except in trial mode, where the
  * server's zone is shown read-only and never sent.
  */
-export function ServerStep({ settings, trialMode, formId, onSaved, onBusy }: Props) {
+export function ServerStep({ settings, trialMode, saved, formId, onSaved, onBusy }: Props) {
   const [name, setName] = useState(settings?.name ?? "lar");
-  const [zone, setZone] = useState(() => (settings && settings.timezone !== "UTC" ? settings.timezone : deviceTimezone()));
+  // UTC is the server's untouched default, so this device's zone is offered instead, but only
+  // until the user has saved a zone here.
+  const [zone, setZone] = useState(() => (settings && (saved || settings.timezone !== "UTC") ? settings.timezone : deviceTimezone()));
   const [error, setError] = useState<string>();
   const zoneId = useId();
 
@@ -33,7 +37,10 @@ export function ServerStep({ settings, trialMode, formId, onSaved, onBusy }: Pro
     setError(undefined);
     try {
       const patch = trialMode ? { name: name.trim() } : { name: name.trim(), timezone: zone };
-      onSaved(await settingsApi.patch(patch));
+      // Through the shared store, so the desktop, the page title and Settings get the new values.
+      await patchServerSettings(patch);
+      const next = getServerSettings();
+      if (next) onSaved(next);
     } catch (caught) {
       setError(t(apiErrorKey(caught, { invalid: "welcome.server.invalid" }, "welcome.error")));
     } finally {

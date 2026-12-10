@@ -20,3 +20,12 @@ export function publicErrorKey(error: unknown): MessageKey {
 export function isMissing(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }
+
+/**
+ * A folder listing failed because the link itself no longer opens: the unlock
+ * grant expired (`unauthorized`) or the link was revoked or used up (`not_found`).
+ * Retrying the listing cannot help; the page has to open the link again.
+ */
+export function needsReopen(code: string): boolean {
+  return code === "unauthorized" || code === "not_found";
+}

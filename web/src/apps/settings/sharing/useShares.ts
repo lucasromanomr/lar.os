@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
+import { apiErrorKey } from "@/api/errorKey";
 import type { SetTimeMachineRequest } from "@/api/generated/SetTimeMachineRequest";
 import type { SharesOverviewDto } from "@/api/generated/SharesOverviewDto";
 import type { TimeMachineDto } from "@/api/generated/TimeMachineDto";
 import { sharesApi } from "@/api/shares";
 import type { MessageKey } from "@/i18n";
+import { type SetupFailure, setupFailure, setupOutcome } from "./sambaCard";
 import { type ShareForm, requestFromForm } from "./shareForm";
 
 export type SharesData =
@@ -12,14 +14,16 @@ export type SharesData =
   | { kind: "error" }
   | { kind: "ready"; overview: SharesOverviewDto; timeMachine: TimeMachineDto; user: string | null };
 
-/** Translation key for a failed change, from the API error `code`. */
+const SHARES_BY_CODE: Partial<Record<string, MessageKey>> = {
+  invalid: "settings.sharing.error.rejected",
+  conflict: "settings.sharing.error.nameTaken",
+  not_found: "settings.sharing.error.notFound",
+  unavailable: "settings.sharing.error.sambaMissing",
+};
+
+/** Translation key for a failed change, from the API error `code` (trial mode included). */
 export function sharesErrorKey(error: unknown): MessageKey {
-  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-  if (code === "invalid") return "settings.sharing.error.rejected";
-  if (code === "conflict") return "settings.sharing.error.nameTaken";
-  if (code === "not_found") return "settings.sharing.error.notFound";
-  if (code === "unavailable") return "settings.sharing.error.sambaMissing";
-  return "settings.sharing.error.generic";
+  return apiErrorKey(error, SHARES_BY_CODE, "settings.sharing.error.generic");
 }
 
 /** Runs a change and gives back `null`, or the key of the message to show. */
@@ -72,5 +76,16 @@ export function useShares() {
     removeShare: (id: number) => after(() => sharesApi.remove(id)),
     setPassword: (username: string, password: string) => attempt(() => sharesApi.setPassword(username, password)),
     saveTimeMachine: (body: SetTimeMachineRequest) => after(() => sharesApi.setTimeMachine(body)),
+    /** Runs the Samba setup and reloads the status; resolves to why it failed, or `null`. */
+    setUpSamba: async (): Promise<SetupFailure | null> => {
+      let failure: SetupFailure | null;
+      try {
+        failure = setupOutcome(await sharesApi.setUpSamba());
+      } catch (error) {
+        failure = setupFailure(error);
+      }
+      await refresh();
+      return failure;
+    },
   };
 }

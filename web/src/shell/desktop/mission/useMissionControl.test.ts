@@ -27,3 +27,32 @@ describe("useMissionControl", () => {
     expect(result.current.phase).toBe("off");
   });
 });
+
+describe("useMissionControl focus and repeats", () => {
+  it("ignores auto-repeated shortcut presses", () => {
+    const { result } = renderHook(() => useMissionControl());
+    press({ key: "F3" });
+    press({ key: "F3", repeat: true });
+    press({ key: "F3", repeat: true });
+    expect(result.current.active).toBe(true);
+  });
+
+  it("gives focus back on cancel, or to the picked window", () => {
+    const before = document.createElement("button");
+    const picked = document.createElement("section");
+    picked.tabIndex = -1;
+    document.body.append(before, picked);
+    before.focus();
+    const { result } = renderHook(() => useMissionControl());
+    press({ key: "F3" });
+    picked.focus();
+    press({ key: "Escape" });
+    expect(document.activeElement).toBe(before);
+
+    press({ key: "F3" });
+    act(() => result.current.pick(picked));
+    expect(document.activeElement).toBe(picked);
+    before.remove();
+    picked.remove();
+  });
+});

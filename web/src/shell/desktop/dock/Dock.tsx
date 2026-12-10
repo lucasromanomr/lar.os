@@ -58,7 +58,7 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
             else wm.focus(app.id);
           };
           return (
-            <DockItem key={app.id} app={app} running={Boolean(win)} active={active} onActivate={activate} onClose={() => wm.close(app.id)} />
+            <DockItem key={app.id} app={app} running={Boolean(win)} active={active} onActivate={activate} onShow={() => wm.open(app.id)} onClose={() => wm.close(app.id)} />
           );
         })}
       </ul>

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setTransport } from "@/api/client";
 import { settingsMock } from "@/api/mocks/settings";
+import { getServerSettings, resetServerSettings } from "@/shell/common/serverSettings";
 import { storeStep, storedStep } from "./steps";
 import { Welcome } from "./Welcome";
 
@@ -29,6 +30,8 @@ describe("Welcome", () => {
   // ended on. Clearing before that let a late effect leave "appearance" for the next test.
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
+    resetServerSettings();
     storeStep(null);
     patches.length = 0;
     trial = false;
@@ -50,7 +53,7 @@ describe("Welcome", () => {
   it("walks through every step, saving as it goes", async () => {
     const onDone = vi.fn();
     render(<Welcome onDone={onDone} />);
-    fireEvent.click(await screen.findByRole("radio", { name: /English/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /English/ }));
     expect(await screen.findByLabelText("Server name")).toBeTruthy();
     await waitFor(() => expect(storedStep()).toBe("server"));
 
@@ -59,6 +62,7 @@ describe("Welcome", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Pick a look")).toBeTruthy();
     expect(patches).toContainEqual({ name: "Casa", timezone: "America/Sao_Paulo" });
+    expect(getServerSettings()?.name).toBe("Casa"); // the shell sees it too
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(await screen.findByRole("button", { name: "Start using LarOS" }));
@@ -90,5 +94,29 @@ describe("Welcome", () => {
     render(<Welcome onDone={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(patches).toHaveLength(0);
+  });
+
+  it("keeps UTC once chosen, even on a device in another zone", async () => {
+    const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...real.call(this), timeZone: "Europe/Lisbon" };
+    });
+    storeStep("server");
+    render(<Welcome onDone={vi.fn()} />);
+    const zone = (await screen.findByLabelText("Time zone")) as HTMLSelectElement;
+    fireEvent.change(zone, { target: { value: "UTC" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Pick a look")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(((await screen.findByLabelText("Time zone")) as HTMLSelectElement).value).toBe("UTC");
+  });
+
+  it("marks the current language and keeps Skip off while the choice is saved", async () => {
+    render(<Welcome onDone={vi.fn()} />);
+    const english = screen.getByRole("button", { name: /English/ });
+    expect(english.getAttribute("aria-current")).toBe("true");
+    fireEvent.click(english);
+    expect((screen.getByRole("button", { name: "Skip" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByLabelText("Server name")).toBeTruthy();
   });
 });

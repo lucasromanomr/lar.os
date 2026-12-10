@@ -39,7 +39,8 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   Wake-on-LAN devices and energy prices are LarOS's own records.
 /// - **Shares**: every write. Share changes rewrite LarOS's include file and
 ///   make Samba reload its whole configuration (Home io's included); the SMB
-///   password route writes the system Samba user database Home io shares.
+///   password route writes the system Samba user database Home io shares; and
+///   `POST /api/v1/shares/setup` edits the `smb.conf` Home io serves from.
 /// - **Tailscale**: every write. The client and its `serve` config belong to
 ///   the machine, and Home io can drive the same `tailscaled`.
 pub fn is_machine_wide(method: &Method, path: &str) -> bool {
@@ -115,6 +116,7 @@ mod tests {
             "/api/v1/shares/users/lucas/password"
         ));
         assert!(is_machine_wide(&Method::PUT, "/api/v1/shares/time-machine"));
+        assert!(is_machine_wide(&Method::POST, "/api/v1/shares/setup"));
     }
 
     #[test]

@@ -36,19 +36,27 @@ export function setUnauthorizedHandler(handler: () => void): void {
   onUnauthorized = handler;
 }
 
+/** Reports a 401 from a call made outside `request` (uploads use XMLHttpRequest). */
+export function notifyUnauthorized(): void {
+  onUnauthorized();
+}
+
 /** Test seam: swap the network for a fake. */
 export function setTransport(next: FetchLike): void {
   transport = next;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** One API call. `signal` aborts it; an aborted call rejects like a lost connection (status 0). */
+export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
     response = await transport(`/api${path}`, {
       method,
+      signal,
       credentials: "same-origin",
-      headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: requestHeaders(body),
+      // A Blob (an uploaded image) goes as raw bytes; anything else as JSON.
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch (cause) {
     throw new ApiError(0, "network", cause instanceof Error ? cause.message : String(cause));
@@ -62,6 +70,12 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   // 204, and 202 from the power actions, carry no body.
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function requestHeaders(body: unknown): Record<string, string> {
+  if (body === undefined) return { Accept: "application/json" };
+  const type = body instanceof Blob ? "application/octet-stream" : "application/json";
+  return { Accept: "application/json", "Content-Type": type };
 }
 
 async function readError(response: Response): Promise<ApiError> {
@@ -101,16 +115,21 @@ export const api = {
 
 /**
  * Live metrics: the SSE stream, or polling `/metrics` every 3 s when the stream fails
- * (or in mock mode). Returns a function that stops everything.
+ * (or in mock mode). `onFailure` runs each time a poll fails, so the screen can say the data
+ * is missing or out of date while the polling keeps retrying. Returns a function that stops everything.
  */
-export function subscribeMetrics(onMetrics: (metrics: SystemMetrics) => void): () => void {
+export function subscribeMetrics(onMetrics: (metrics: SystemMetrics) => void, onFailure: () => void = () => {}): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setInterval> | undefined;
   let source: EventSource | undefined;
 
   const poll = () => {
     if (stopped || timer) return;
-    const tick = () => api.metrics().then((m) => !stopped && onMetrics(m), () => {});
+    const tick = () =>
+      api.metrics().then(
+        (m) => !stopped && onMetrics(m),
+        () => !stopped && onFailure(),
+      );
     tick();
     timer = setInterval(tick, 3000);
   };

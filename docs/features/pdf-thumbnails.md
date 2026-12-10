@@ -1,4 +1,4 @@
-# PDF thumbnails
+# Thumbnails (PDF, photos and videos)
 
 Files shows a picture of the first page for PDF documents in the icon grid, instead of the generic document icon, so a folder of invoices or manuals can be scanned by eye.
 
@@ -35,3 +35,14 @@ Files shows a picture of the first page for PDF documents in the icon grid, inst
 ## Install
 
 Raspberry Pi OS and Debian: `apt install poppler-utils`. Without it the endpoint answers `503` and the grid keeps the document icon.
+
+## Photos and videos
+
+The same endpoint draws photos and videos too (`ThumbnailSource` picks by extension), answering a JPEG (`Content-Type: image/jpeg`) at most 256 pixels on its longer side.
+
+- Photos: avif, bmp, gif, heic, heif, jpeg, jpg, png, tif, tiff, webp (HEIC from iPhones included, which browsers cannot show by themselves). Pictures over 200 MB keep their icon.
+- Videos: 3gp, avi, flv, m2ts, m4v, mkv, mov, mp4, mpeg, mpg, mts, webm, wmv (not `.ts`, which is usually TypeScript). The frame is taken one second in (skips black intros); a video shorter than that uses its first frame.
+- Drawn by the external program `ffmpeg` (LGPL/GPL builds are fine: it is only started, never linked), run as `nobody` like `pdftoppm`. LarOS opens the file and hands it to `ffmpeg` as standard input through FFmpeg's seekable `fd:` input (FFmpeg 6 or newer; older versions fail and the icon stays). Two drawings at a time, 30 seconds each, output capped at 2 MB.
+- Cached next to the PDF pictures as `<key>.jpg`. Decoding one frame is cheap on the CPU, so thumbnails do not use the GPU; hardware acceleration is for video playback.
+- The web grid asks for these thumbnails instead of loading the original photo, and shows a small play badge on video frames. SVGs under 1 MB still load as they are, since the browser draws them.
+- `ffmpeg` missing: `503 unavailable`, the icon stays.

@@ -264,6 +264,11 @@ impl TailscaleClient for TailscaleCli {
         super::serve_json::parse(json.as_bytes())
     }
 
+    async fn ports_in_use(&self) -> Result<Vec<u16>, DomainError> {
+        let json = run("tailscale", &self.program, ["serve", "status", "--json"], QUICK).await?;
+        super::serve_json::ports(json.as_bytes())
+    }
+
     async fn serve(&self, entry: &ServedPort) -> Result<(), DomainError> {
         let command = if entry.funnel { "funnel" } else { "serve" };
         let args = [
