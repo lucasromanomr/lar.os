@@ -3,7 +3,7 @@ import { extension } from "./path";
 
 export type FileType = "folder" | "image" | "video" | "audio" | "archive" | "document" | "code" | "other";
 
-const BY_EXTENSION: Record<string, FileType> = {};
+const BY_EXTENSION = new Map<string, FileType>();
 const GROUPS: Record<Exclude<FileType, "folder" | "other">, string> = {
   image: "jpg jpeg png gif webp avif bmp svg heic tif tiff",
   video: "mp4 mkv mov avi webm m4v",
@@ -13,7 +13,7 @@ const GROUPS: Record<Exclude<FileType, "folder" | "other">, string> = {
   code: "json yaml yml toml xml html css js ts tsx rs py sh go c h cpp conf ini env",
 };
 for (const [type, list] of Object.entries(GROUPS)) {
-  for (const ext of list.split(" ")) BY_EXTENSION[ext] = type as FileType;
+  for (const ext of list.split(" ")) BY_EXTENSION.set(ext, type as FileType);
 }
 
 /** Images a browser shows by itself, so the preview can open them. */
@@ -21,7 +21,7 @@ const PREVIEWABLE = new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "bmp",
 
 export function fileType(entry: Pick<FileEntry, "kind" | "name">): FileType {
   if (entry.kind === "dir") return "folder";
-  return BY_EXTENSION[extension(entry.name)] ?? "other";
+  return BY_EXTENSION.get(extension(entry.name)) ?? "other";
 }
 
 export function isPreviewable(entry: Pick<FileEntry, "kind" | "name">): boolean {

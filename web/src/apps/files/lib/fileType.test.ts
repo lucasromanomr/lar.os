@@ -21,6 +21,11 @@ describe("fileType", () => {
     expect(isPreviewable(entry("a.heic"))).toBe(false);
     expect(isPreviewable(entry("x.png", "dir"))).toBe(false);
   });
+
+  it("ignores names that match inherited object keys", () => {
+    expect(fileType(entry("note.constructor"))).toBe("other");
+    expect(fileType(entry("x.__proto__"))).toBe("other");
+  });
 });
 
 describe("sortEntries", () => {

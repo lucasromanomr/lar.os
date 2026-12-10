@@ -11,14 +11,16 @@ export type FolderKeyActions = {
   trash: (entries: FileEntry[]) => void;
 };
 
-/** Finder-like shortcuts for the folder content. Returns the onKeyDown handler. */
+/**
+ * Finder-like shortcuts for the folder content. Returns the onKeyDown handler. Enter is left to
+ * the focused button (an item opens itself, a column header sorts).
+ */
 export function folderKeyHandler({ path, selected, nav, open, trash }: FolderKeyActions) {
   return (event: KeyboardEvent) => {
     const mod = event.metaKey || event.ctrlKey;
     const single = selected.length === 1 ? selected[0] : undefined;
     let handled = true;
-    if (event.key === "Enter" && single) open(single);
-    else if (selected.length > 0 && (event.key === "Delete" || (mod && event.key === "Backspace"))) trash(selected);
+    if (selected.length > 0 && (event.key === "Delete" || (mod && event.key === "Backspace"))) trash(selected);
     else if (mod && event.key === "ArrowUp" && path) nav.go({ kind: "dir", path: parentPath(path) });
     else if (mod && event.key === "ArrowDown" && single) open(single);
     else if (mod && event.key === "[") nav.goBack();

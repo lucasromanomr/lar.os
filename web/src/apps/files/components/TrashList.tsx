@@ -18,12 +18,18 @@ function items(item: TrashItem, trash: Trash): MenuItem[] {
 
 /** Trashed items with where they came from; their menu puts them back or deletes them. */
 export function TrashList({ entries, trash }: { entries: TrashItem[]; trash: Trash }) {
-  const headers = [t("files.sort.name"), t("files.trash.from"), t("files.trash.trashedAt"), t("files.sort.size")];
+  // Same data-col names as the cells, so the narrow layouts hide header and cell together.
+  const headers = [
+    { col: "name", label: t("files.sort.name") },
+    { col: "modified", label: t("files.trash.from") },
+    { col: "size", label: t("files.trash.trashedAt") },
+    { col: "type", label: t("files.sort.size") },
+  ];
   return (
     <div className={`${styles.list} ${styles.trash}`} role="group" aria-label={t("files.trash")}>
       <div className={styles.header}>
-        {headers.map((label) => (
-          <span key={label} className={styles.column}>{label}</span>
+        {headers.map(({ col, label }) => (
+          <span key={col} className={styles.column} data-col={col}>{label}</span>
         ))}
       </div>
       <ul className={styles.rows}>

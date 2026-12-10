@@ -38,8 +38,17 @@ export function useUploads(onUploaded: (dir: string) => void) {
         const code = error instanceof ApiError ? error.code : "";
         dispatch({ type: code === "conflict" ? "conflict" : code === "aborted" ? "cancel" : "failed", id: next.id });
       })
-      .finally(() => controllers.current.delete(next.id));
+      .finally(() => {
+        controllers.current.delete(next.id);
+        attempts.current.delete(attempt);
+      });
   }, [next]);
+
+  // The queue lives with the app: closing it cancels what is still being sent.
+  useEffect(() => {
+    const live = controllers.current;
+    return () => live.forEach((controller) => controller.abort());
+  }, []);
 
   // A batch that ended without problems tidies itself away after a moment.
   const allDone = tasks.length > 0 && tasks.every((t) => t.status === "done" || t.status === "cancelled");

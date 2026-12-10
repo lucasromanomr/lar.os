@@ -21,7 +21,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 
 ## Selection and keyboard
 - Click selects one item; Cmd/Ctrl + click adds or removes; clicking empty space clears.
-- Enter or Cmd/Ctrl + Down opens, Delete or Cmd/Ctrl + Backspace moves to the Trash, Cmd/Ctrl + Up goes to the enclosing folder, Cmd/Ctrl + [ and ] go back and forward.
+- Enter on the focused item or Cmd/Ctrl + Down opens, Delete or Cmd/Ctrl + Backspace moves to the Trash, Cmd/Ctrl + Up goes to the enclosing folder, Cmd/Ctrl + [ and ] go back and forward.
 
 ## Context menus
 - On an item: Open, Download (files only), Rename, Move to Trash. When the item is part of a larger selection, Download and Move to Trash apply to the whole selection and Open/Rename are left out.

@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import type { FileEntry } from "@/api/files";
 import type { Selection } from "../hooks/useSelection";
 import type { EntryHandlers } from "./entryMenu";
@@ -21,6 +21,11 @@ export function pressProps(entry: FileEntry, { selection, tapOpens, handlers }: 
       else selection.click(entry.path, event);
     },
     onDoubleClick: () => !tapOpens && handlers.onOpen(entry),
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      handlers.onOpen(entry);
+    },
     onContextMenu: (event: MouseEvent) => {
       event.stopPropagation();
       selection.ensure(entry.path);
