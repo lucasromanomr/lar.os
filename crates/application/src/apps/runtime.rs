@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppFiles, AppId, AppRepository, ComposeFile, ComposeRunner, ContainerEngine, HostPorts, ImageRef,
-    ImageStore, InstallDefaults, JobPhase, TaskRunner,
+    AppFiles, AppId, AppNetwork, AppNetworks, AppRepository, AppSettings, AppSettingsRepository, ComposeFile,
+    ComposeRunner, ContainerEngine, HostPorts, ImageRef, ImageStore, InstallDefaults, JobPhase,
+    SHARED_NETWORK, TaskRunner,
 };
 use lar_domain::store::{CatalogCache, StoreApp};
 
@@ -18,6 +19,8 @@ use super::job_board::JobBoard;
 #[derive(Clone)]
 pub struct AppsRuntime {
     pub repo: Arc<dyn AppRepository>,
+    pub settings: Arc<dyn AppSettingsRepository>,
+    pub networks: Arc<dyn AppNetworks>,
     pub engine: Arc<dyn ContainerEngine>,
     pub images: Arc<dyn ImageStore>,
     pub compose: Arc<dyn ComposeRunner>,
@@ -109,10 +112,31 @@ impl AppsRuntime {
         Ok(())
     }
 
-    /// Writes `file` as the app's compose file and brings the app up.
-    pub(super) async fn start(&self, job: &JobHandle, file: &ComposeFile) -> Result<(), DomainError> {
+    /// Keeps `base` as the app's original file, then brings the app up with
+    /// its saved settings applied.
+    pub(super) async fn start(&self, job: &JobHandle, base: &ComposeFile) -> Result<(), DomainError> {
         let id = job.app();
-        let path = self.files.write_compose(id, &file.to_yaml()?).await?;
+        let settings = self.settings.get(id).await?;
+        self.files.write_base(id, &base.to_yaml()?).await?;
+        self.launch(job, base, &settings).await
+    }
+
+    /// Writes `base` with `settings` applied as the file the app runs from and
+    /// brings the app up, creating the shared network first when it is used.
+    pub(super) async fn launch(
+        &self,
+        job: &JobHandle,
+        base: &ComposeFile,
+        settings: &AppSettings,
+    ) -> Result<(), DomainError> {
+        let id = job.app();
+        if settings.network == AppNetwork::Shared {
+            self.networks.ensure_network(SHARED_NETWORK).await?;
+        }
+        let path = self
+            .files
+            .write_compose(id, &base.with_settings(settings).to_yaml()?)
+            .await?;
         job.phase(JobPhase::Starting, "starting containers");
         self.compose.up(&id.project(), &path).await
     }

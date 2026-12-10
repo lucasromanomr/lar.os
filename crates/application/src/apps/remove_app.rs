@@ -38,6 +38,7 @@ impl RemoveApp {
             if delete_data {
                 rt.files.remove_data(&id).await?;
             }
+            rt.settings.delete(&id).await?;
             rt.repo.delete(&id).await.map(drop)
         });
         Ok(ticket)
