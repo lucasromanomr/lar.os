@@ -30,8 +30,8 @@ impl ChangeToken {
             return Err(invalid());
         }
         let mut bytes = [0u8; 32];
-        for (byte, pair) in bytes.iter_mut().zip(raw.as_bytes().chunks_exact(2)) {
-            let pair = std::str::from_utf8(pair).map_err(|_| invalid())?;
+        for (byte, pair) in bytes.iter_mut().zip(raw.as_bytes().as_chunks::<2>().0) {
+            let pair = std::str::from_utf8(pair.as_slice()).map_err(|_| invalid())?;
             *byte = u8::from_str_radix(pair, 16).map_err(|_| invalid())?;
         }
         Ok(Self(bytes))
