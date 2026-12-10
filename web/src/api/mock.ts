@@ -4,6 +4,8 @@
 
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
+import { networkMock } from "./mockNetwork";
+import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
 import { jobsMockRoute } from "./mockJobs";
 
@@ -115,6 +117,8 @@ function route(method: string, url: URL, body: unknown): Response {
     const limit = Number(url.searchParams.get("limit") ?? 50);
     return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
   }
+  const feature = networkMock(method, path, body) ?? sharesMock(method, path, body);
+  if (feature) return feature;
   const answer = jobsMockRoute(method, url, body) ?? appsMockRoute(method, url);
   if (answer === null) return new Response(null, { status: 204 });
   if (answer !== undefined) return json(200, answer);

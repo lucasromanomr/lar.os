@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { LucideIcon } from "lucide-react";
-import { Info, Palette } from "lucide-react";
+import { FolderSync, Info, Palette, Wifi } from "lucide-react";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import type { MessageKey } from "@/i18n";
@@ -20,6 +20,10 @@ export type SettingsPage = {
 export const PAGES: readonly SettingsPage[] = [
   { id: "general", titleKey: "settings.general", icon: Info, tone: "graphite", section: "system",
     Component: lazy(() => import("./GeneralPage").then((m) => ({ default: m.GeneralPage }))) },
+  { id: "network", titleKey: "settings.network", icon: Wifi, tone: "blue", section: "system",
+    Component: lazy(() => import("./network/NetworkPage").then((m) => ({ default: m.NetworkPage }))) },
+  { id: "sharing", titleKey: "settings.sharing", icon: FolderSync, tone: "cyan", section: "system",
+    Component: lazy(() => import("./sharing/SharingPage").then((m) => ({ default: m.SharingPage }))) },
   { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal",
     Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },
 ];
