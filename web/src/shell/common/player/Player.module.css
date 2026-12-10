@@ -1,0 +1,127 @@
+/* Full card (Control Center, home screen). */
+.card {
+  --sq-r: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--fill-2);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.art {
+  --sq-r: var(--radius-md);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--accent);
+  color: var(--label-on-accent);
+}
+
+.art svg {
+  width: 22px;
+  height: 22px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.title,
+.subtitle,
+.miniTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  font-weight: var(--weight-semibold);
+}
+
+.subtitle {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.scrubber {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+/* Compact Dock controls. */
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 220px;
+  height: 36px;
+  margin-left: 2px;
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--separator);
+}
+
+.miniButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  transition: background-color var(--duration-fast);
+}
+
+.miniButton:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.miniButton:disabled {
+  color: var(--label-3);
+}
+
+.miniButton svg {
+  width: 18px;
+  height: 18px;
+}
+
+.miniTitle {
+  position: relative;
+  min-width: 0;
+  padding: 0 var(--space-1) 4px;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.miniBar {
+  position: absolute;
+  inset: auto var(--space-1) 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: scale var(--duration-base) linear;
+}

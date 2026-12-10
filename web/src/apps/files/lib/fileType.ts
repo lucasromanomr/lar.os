@@ -27,3 +27,8 @@ export function fileType(entry: Pick<FileEntry, "kind" | "name">): FileType {
 export function isPreviewable(entry: Pick<FileEntry, "kind" | "name">): boolean {
   return entry.kind !== "dir" && PREVIEWABLE.has(extension(entry.name));
 }
+
+/** Audio the shell player can stream (whether the browser decodes it is checked on play). */
+export function isAudio(entry: Pick<FileEntry, "kind" | "name">): boolean {
+  return fileType(entry) === "audio";
+}
