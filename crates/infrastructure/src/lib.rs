@@ -10,6 +10,7 @@ pub mod files;
 pub mod gateway;
 pub mod migration;
 pub mod network;
+pub mod remote_mounts;
 pub mod settings;
 pub mod shares;
 pub mod system;
