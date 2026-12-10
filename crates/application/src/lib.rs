@@ -3,6 +3,7 @@
 //! Depends only on `lar-domain`. Never on axum, sqlx or any adapter.
 
 pub mod auth;
+pub mod certificates;
 pub mod files;
 pub mod gateway;
 pub mod system;

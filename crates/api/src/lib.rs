@@ -4,6 +4,7 @@
 //! the public contract and never leak domain types to the wire directly.
 
 pub mod auth;
+pub mod certificates;
 pub mod error;
 pub mod files;
 pub mod gateway;
@@ -26,7 +27,8 @@ pub fn router(state: AppState) -> Router {
             .nest("/api/v1/system", system::routes(state.system))
             .nest("/api/v1/files", files::routes(state.files))
             .nest("/api/v1/terminal", terminal::routes(state.terminal))
-            .nest("/api/v1/gateway", gateway::routes(state.gateway)),
+            .nest("/api/v1/gateway", gateway::routes(state.gateway))
+            .nest("/api/v1/certificates", certificates::routes(state.certificates)),
         state.auth.clone(),
     );
 

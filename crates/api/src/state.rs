@@ -7,4 +7,5 @@ pub struct AppState {
     pub files: crate::files::FilesState,
     pub terminal: crate::terminal::TerminalState,
     pub gateway: crate::gateway::GatewayState,
+    pub certificates: crate::certificates::CertificatesState,
 }
