@@ -1040,5 +1040,11 @@
   "settings.general.timezoneTrial": "Definido pelo Home io enquanto o LarOS roda em modo de teste.",
   "settings.appearance.motion": "Movimento",
   "settings.appearance.animations": "Animações",
-  "settings.appearance.animations.hint": "Janelas, menus e páginas se movem suavemente. Vale só neste aparelho; a opção de reduzir movimento do sistema sempre tem prioridade."
+  "settings.appearance.animations.hint": "Janelas, menus e páginas se movem suavemente. Vale só neste aparelho; a opção de reduzir movimento do sistema sempre tem prioridade.",
+  "appMenu.settings": "Ajustes do app",
+  "appMenu.compose": "Editar Compose",
+  "appMenu.ports": "Mudar porta",
+  "appMenu.env": "Variáveis de ambiente",
+  "appMenu.remove": "Remover…",
+  "desktop.icons": "Apps na área de trabalho"
 }

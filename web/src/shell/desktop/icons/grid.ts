@@ -1,0 +1,87 @@
+// Desktop icon grid: icons sit in cells like on a Mac desktop. New icons fill the first free
+// cell, column by column; a dropped icon goes to the nearest free cell. Positions are stored
+// in pixels so a different screen size keeps them, and are fitted back into the grid on load.
+
+/** Cell size and where the grid starts, in CSS px; matches the link column. */
+export const CELL = { w: 96, h: 104 };
+export const ORIGIN = { x: 16, y: 76 };
+/** Space kept free under the grid for the Dock. */
+const BOTTOM = 100;
+
+export type Point = { x: number; y: number };
+export type Cell = { col: number; row: number };
+export type Grid = { cols: number; rows: number };
+
+/** How many cells fit on a desktop of this size (at least one of each). */
+export function gridFor(width: number, height: number): Grid {
+  return {
+    cols: Math.max(1, Math.floor((width - ORIGIN.x) / CELL.w)),
+    rows: Math.max(1, Math.floor((height - ORIGIN.y - BOTTOM) / CELL.h)),
+  };
+}
+
+export const cellToPoint = ({ col, row }: Cell): Point => ({ x: ORIGIN.x + col * CELL.w, y: ORIGIN.y + row * CELL.h });
+
+/** The cell a point falls nearest to, kept inside the grid. */
+export function pointToCell({ x, y }: Point, grid: Grid): Cell {
+  const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max - 1);
+  return { col: clamp(Math.round((x - ORIGIN.x) / CELL.w), grid.cols), row: clamp(Math.round((y - ORIGIN.y) / CELL.h), grid.rows) };
+}
+
+const key = ({ col, row }: Cell) => `${col}:${row}`;
+
+/** The free cell closest to `wanted` (ties: earlier column, then earlier row), or null when the grid is full. */
+export function nearestFree(wanted: Cell, taken: ReadonlySet<string>, grid: Grid): Cell | null {
+  let best: Cell | null = null;
+  let bestDistance = Infinity;
+  for (let col = 0; col < grid.cols; col++) {
+    for (let row = 0; row < grid.rows; row++) {
+      if (taken.has(key({ col, row }))) continue;
+      const distance = Math.hypot(col - wanted.col, row - wanted.row);
+      if (distance < bestDistance) {
+        best = { col, row };
+        bestDistance = distance;
+      }
+    }
+  }
+  return best;
+}
+
+/** The first `count` cells in column order: what the link shortcuts take. */
+export function firstCells(count: number, grid: Grid): Cell[] {
+  return Array.from({ length: count }, (_, i) => ({ col: Math.floor(i / grid.rows), row: i % grid.rows }));
+}
+
+/**
+ * Places every icon: saved ones at their saved spot (fitted into the grid, moved aside if the
+ * cell is taken), new ones in the first free cell. Icons beyond a full grid are left out.
+ */
+export function placeIcons(ids: readonly string[], saved: ReadonlyMap<string, Point>, reserved: readonly Cell[], grid: Grid): Map<string, Cell> {
+  const taken = new Set(reserved.map(key));
+  const placed = new Map<string, Cell>();
+  const put = (id: string, wanted: Cell) => {
+    const cell = nearestFree(wanted, taken, grid);
+    if (!cell) return;
+    taken.add(key(cell));
+    placed.set(id, cell);
+  };
+  for (const id of ids) {
+    const point = saved.get(id);
+    if (point) put(id, pointToCell(point, grid));
+  }
+  for (const id of ids) {
+    if (placed.has(id) || saved.has(id)) continue;
+    const free = firstCells(grid.cols * grid.rows, grid).find((cell) => !taken.has(key(cell)));
+    if (free) put(id, free);
+  }
+  return placed;
+}
+
+/** Moves one icon to the free cell nearest the drop point; the others stay. */
+export function dropIcon(id: string, drop: Point, placed: ReadonlyMap<string, Cell>, reserved: readonly Cell[], grid: Grid): Map<string, Cell> {
+  const taken = new Set([...reserved.map(key), ...[...placed].filter(([other]) => other !== id).map(([, cell]) => key(cell))]);
+  const cell = nearestFree(pointToCell(drop, grid), taken, grid);
+  const next = new Map(placed);
+  if (cell) next.set(id, cell);
+  return next;
+}
