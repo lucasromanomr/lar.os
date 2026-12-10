@@ -19,3 +19,10 @@ check lar-application   "$WEB|$IO|lar-infrastructure|lar-api"
 # HTTP clients (bollard, reqwest) bring hyper and tower; only the web framework is off limits here.
 check lar-infrastructure "axum|axum-core|tower-http|lar-application|lar-api"
 check lar-api           "lar-infrastructure|sqlx|bollard|zbus"
+
+# Reusable libraries (libs/*) must not know about the app crates (ADR 0005).
+for manifest in libs/*/Cargo.toml; do
+  [[ -f "$manifest" ]] || continue
+  name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -1)
+  check "$name" "lar-domain|lar-application|lar-infrastructure|lar-api|lar-server"
+done
