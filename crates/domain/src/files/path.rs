@@ -199,7 +199,7 @@ mod tests {
             assert!(FileName::parse(raw).is_err(), "{raw:?} should be rejected");
         }
         assert!(FileName::parse(&"x".repeat(255)).is_ok());
-        assert!(FileName::parse("relatório final.pdf").is_ok());
+        assert!(FileName::parse("résumé final.pdf").is_ok());
         assert!(FileName::parse("..x").is_ok());
     }
 }

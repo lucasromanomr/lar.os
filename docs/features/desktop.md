@@ -1,63 +1,63 @@
-# Área de trabalho estilo macOS
+# macOS-style desktop
 
-Descrição própria do Lar. A referência de experiência é o macOS (Sonoma/Sequoia em diante); nada de código, CSS, ícones ou textos de outros projetos.
+Lar's own description. The experience reference is macOS (Sonoma/Sequoia onwards); no code, CSS, icons or text from other projects.
 
-## Objetivo
-Quem abre o Lar num computador deve sentir que está num Mac: barra de menus no topo, Dock embaixo, janelas com os três botões coloridos, materiais translúcidos e cantos contínuos. No iPhone e no iPad, a mesma identidade vira uma tela inicial com grade de ícones e apps em tela cheia.
+## Goal
+Anyone who opens Lar on a computer should feel they are on a Mac: menu bar at the top, Dock at the bottom, windows with the three coloured buttons, translucent materials and continuous corners. On iPhone and iPad, the same identity becomes a home screen with an icon grid and full-screen apps.
 
-## Linguagem visual
-- **Cantos contínuos (squircle)**: todo elemento arredondado usa curva contínua, não arco de círculo. No Chromium, `corner-shape: squircle` com raio cerca de 1,6× o raio comum. No Safari/WebKit, máscara SVG de 9 fatias com a mesma curva; elementos com sombra grande levam a sombra num invólucro (`filter: drop-shadow`) para a máscara não cortá-la. Uma única utilidade CSS (`.sq`, com variável `--sq-r`) aplica isso.
-- **Materiais**: barra de menus, Dock, menus, barras laterais e painéis usam vidro (`backdrop-filter: blur() saturate()`) com tonalidade clara ou escura e uma borda interna fina de 1 px. Sem vidro quando o usuário pede menos transparência.
-- **Tipografia**: pilha do sistema (`-apple-system`, `BlinkMacSystemFont`, `"SF Pro"`, Inter, sans-serif), 13 px como tamanho base de controles, títulos de janela em 13 px seminegrito.
-- **Cores**: tema claro e escuro por variáveis, com cor de destaque escolhida pelo usuário (azul padrão; também roxo, rosa, vermelho, laranja, amarelo, verde, grafite). Seleções, foco e botões primários usam o destaque.
-- **Movimento**: molas curtas (`linear()` de mola) para abrir, minimizar e encaixar; respeita `prefers-reduced-motion`.
-- **Ícones**: ícones de app em squircle com gradiente próprio de cada app; ícones de interface do `lucide-react`.
+## Visual language
+- **Continuous corners (squircle)**: every rounded element uses a continuous curve, not a circular arc. In Chromium, `corner-shape: squircle` with a radius about 1.6× the usual radius. In Safari/WebKit, a 9-slice SVG mask with the same curve; elements with a large shadow carry the shadow on a wrapper (`filter: drop-shadow`) so the mask does not clip it. A single CSS utility (`.sq`, with the `--sq-r` variable) applies this.
+- **Materials**: menu bar, Dock, menus, sidebars and panels use glass (`backdrop-filter: blur() saturate()`) with a light or dark tint and a thin 1 px inner border. No glass when the user asks for reduced transparency.
+- **Typography**: system stack (`-apple-system`, `BlinkMacSystemFont`, `"SF Pro"`, Inter, sans-serif), 13 px as the base control size, window titles at 13 px semibold.
+- **Colours**: light and dark theme through variables, with an accent colour chosen by the user (blue by default; also purple, pink, red, orange, yellow, green, graphite). Selections, focus and primary buttons use the accent.
+- **Motion**: short springs (spring `linear()`) for opening, minimising and snapping; respects `prefers-reduced-motion`.
+- **Icons**: app icons in a squircle with each app's own gradient; interface icons from `lucide-react`.
 
-## Barra de menus
-- Faixa de 28 px no topo, vidro.
-- À esquerda: logo do Lar (abre menu com "Sobre este servidor", "Ajustes…", "Reiniciar…", "Desligar…", "Sair"), nome do app em foco em negrito e os menus desse app (cada app declara os seus: Arquivo, Editar, Visualizar, Janela, Ajuda).
-- À direita: ícones de estado (rede, uso de CPU opcional), Central de Controle, data e hora no formato local.
+## Menu bar
+- 28 px strip at the top, glass.
+- On the left: Lar logo (opens a menu with "About This Server", "Settings…", "Restart…", "Shut Down…", "Log Out"), the focused app's name in bold and that app's menus (each app declares its own: File, Edit, View, Window, Help).
+- On the right: status icons (network, optional CPU usage), Control Centre, date and time in the local format.
 
 ## Dock
-- Centralizado embaixo, vidro, cantos contínuos. Ícones de 48 px com ampliação suave ao passar o mouse (desligável nos Ajustes).
-- Ponto embaixo do ícone de apps abertos. Clique abre ou traz para frente; em app já em foco, minimiza.
-- Separador antes da Lixeira e das janelas minimizadas.
-- Menu de contexto no ícone: Abrir, Manter no Dock, Sair.
+- Centred at the bottom, glass, continuous corners. 48 px icons with smooth magnification on hover (can be turned off in Settings).
+- A dot under the icon of open apps. Clicking opens the app or brings it to the front; on an app already in focus, it minimises.
+- Separator before the Trash and the minimised windows.
+- Context menu on the icon: Open, Keep in Dock, Quit.
 
-## Janelas
-- Barra de título integrada ao conteúdo (estilo "unified toolbar"): semáforos à esquerda (fechar vermelho, minimizar amarelo, zoom verde), símbolos só aparecem ao passar o mouse sobre o grupo; janelas fora de foco têm semáforos cinza.
-- Cantos de 12 px contínuos, sombra maior na janela em foco.
-- Redimensionar pelas quatro bordas e quatro cantos, com tamanho mínimo por app.
-- Duplo clique na barra de título maximiza ou restaura.
-- Minimizar anima para o Dock; fechar remove; foco traz para frente.
-- Posição e tamanho de cada app ficam salvos no navegador.
+## Windows
+- Title bar integrated with the content ("unified toolbar" style): traffic lights on the left (close red, minimise yellow, zoom green), symbols only appear when hovering over the group; unfocused windows have grey traffic lights.
+- Continuous 12 px corners, larger shadow on the focused window.
+- Resize from the four edges and four corners, with a minimum size per app.
+- Double-clicking the title bar maximises or restores.
+- Minimise animates into the Dock; close removes; focus brings to the front.
+- Each app's position and size are saved in the browser.
 
-## Encaixe ao arrastar
-Ao arrastar a janela pela barra de título:
-- Ponteiro encostado na borda **superior**: preenche a área útil (entre barra de menus e Dock).
-- Borda **esquerda** ou **direita**: metade da tela daquele lado.
-- **Cantos** da tela: um quarto naquele canto.
-- Uma prévia translúcida com cantos contínuos mostra a área antes de soltar; soltar aplica com animação de mola.
-- Arrastar uma janela encaixada a desencaixa, voltando ao tamanho anterior, mantendo o ponteiro na mesma proporção da barra de título.
-- Segurar Option (Alt) ao arrastar desliga o encaixe.
-- Atalhos: Ctrl+Option+← / → / ↑ / ↓ encaixam à esquerda, à direita, maximizam e restauram.
-- Margem de 8 px entre janelas encaixadas e as bordas.
+## Snapping while dragging
+When dragging a window by its title bar:
+- Pointer touching the **top** edge: fills the usable area (between menu bar and Dock).
+- **Left** or **right** edge: half of the screen on that side.
+- Screen **corners**: a quarter in that corner.
+- A translucent preview with continuous corners shows the area before releasing; releasing applies it with a spring animation.
+- Dragging a snapped window unsnaps it, returning it to its previous size, keeping the pointer at the same proportion along the title bar.
+- Holding Option (Alt) while dragging disables snapping.
+- Shortcuts: Ctrl+Option+← / → / ↑ / ↓ snap left, snap right, maximise and restore.
+- 8 px margin between snapped windows and the edges.
 
 ## Mission Control
-Ctrl+↑ ou gesto de três dedos no trackpad (quando disponível) mostra todas as janelas lado a lado; clique escolhe uma.
+Ctrl+↑ or a three-finger trackpad gesture (when available) shows all windows side by side; clicking picks one.
 
-## iPhone e iPad
-- Largura menor que 900 px ou ponteiro de toque: tela inicial com papel de parede, grade de ícones (4 colunas no iPhone, 6 no iPad), Dock de vidro com 4 apps.
-- Apps abrem em tela cheia com barra de navegação grande no estilo iOS e botão de voltar; gesto de deslizar da borda esquerda volta.
-- Respeita safe areas, teclado virtual e rotação; nada de zoom por toque.
+## iPhone and iPad
+- Width under 900 px or a touch pointer: home screen with wallpaper, icon grid (4 columns on iPhone, 6 on iPad), glass Dock with 4 apps.
+- Apps open full screen with a large iOS-style navigation bar and a back button; swiping from the left edge goes back.
+- Respects safe areas, the virtual keyboard and rotation; no pinch zoom.
 
 ## Apps
-- **Finder (Arquivos)**: barra lateral com Favoritos (Início, Documentos, Downloads, Mídia, Lixeira) e locais; barra de ferramentas com voltar/avançar, caminho, modos ícones/lista/colunas, busca. Lista com colunas ordenáveis (nome, data, tamanho, tipo). Duplo clique abre pasta; arrastar para mover; enviar arrastando do computador; menu de contexto (abrir, baixar, renomear, mover para a lixeira, nova pasta). Usa a API de `files`.
-- **Terminal**: xterm.js ligado ao WebSocket do `terminal`, fonte monoespaçada do sistema, abas.
-- **Monitor**: o Monitor de Atividade atual, no novo visual.
-- **Ajustes**, **Loja** e **Apps** chegam na fase B (ver `docs/plan.md`).
+- **Finder (Files)**: sidebar with Favourites (Home, Documents, Downloads, Media, Trash) and locations; toolbar with back/forward, path, icon/list/column views, search. List with sortable columns (name, date, size, kind). Double-click opens a folder; drag to move; upload by dragging from the computer; context menu (open, download, rename, move to trash, new folder). Uses the `files` API.
+- **Terminal**: xterm.js connected to the `terminal` WebSocket, the system monospaced font, tabs.
+- **Monitor**: the current Activity Monitor, in the new look.
+- **Settings**, **Store** and **Apps** arrive in phase B (see `docs/plan.md`).
 
-## Casos de borda
-- Janela nunca fica totalmente fora da tela: ao redimensionar o navegador, é trazida de volta.
-- Encaixe usa a área útil real (descontando barra de menus e Dock).
-- Tema automático segue `prefers-color-scheme`.
+## Edge cases
+- A window is never completely off screen: when the browser is resized, it is brought back.
+- Snapping uses the real usable area (excluding menu bar and Dock).
+- Automatic theme follows `prefers-color-scheme`.
