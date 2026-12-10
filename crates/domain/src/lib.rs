@@ -4,10 +4,11 @@
 //! live next to the entities they serve; adapters implement them elsewhere.
 
 pub mod auth;
+pub mod disks;
 pub mod error;
 pub mod files;
-pub mod settings;
 pub mod gateway;
+pub mod settings;
 pub mod system;
 pub mod terminal;
 
