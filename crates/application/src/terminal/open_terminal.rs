@@ -92,7 +92,7 @@ mod tests {
         async fn read(&self) -> Option<Vec<u8>> {
             None
         }
-        async fn write(&self, _: Vec<u8>) -> Result<(), DomainError> {
+        fn write(&self, _: Vec<u8>) -> Result<(), DomainError> {
             Ok(())
         }
         fn resize(&self, _: TerminalSize) -> Result<(), DomainError> {
