@@ -24,6 +24,7 @@ pub mod store;
 pub mod system;
 pub mod tailscale;
 pub mod terminal;
+pub mod trial;
 pub mod volumes;
 
 use axum::routing::get;
@@ -38,38 +39,38 @@ pub fn router(state: AppState) -> Router {
     // Let's Encrypt fetches HTTP-01 proofs without a session.
     let acme_challenges = certificates::challenge_routes(state.certificates.answer_challenge.clone());
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
-    let protected = protect(
-        Router::new()
-            .nest("/api/v1/system", system::routes(state.system))
-            .nest("/api/v1/files", files::routes(state.files))
-            .nest("/api/v1/store", store::routes(state.store))
-            .nest(
-                "/api/v1/apps",
-                apps::routes(state.apps).merge(apps::job_routes(state.app_jobs)),
-            )
-            .nest("/api/v1/settings", settings::routes(state.settings))
-            .nest("/api/v1/terminal", terminal::routes(state.terminal))
-            .nest("/api/v1/gateway", gateway::routes(state.gateway))
-            .nest("/api/v1/certificates", certificates::routes(state.certificates))
-            .nest("/api/v1/cloudflare", cloudflare::routes(state.cloudflare))
-            .nest("/api/v1/tailscale", tailscale::routes(state.tailscale))
-            .nest("/api/v1/migration", migration::routes(state.migration))
-            .nest("/api/v1/disks", disks::routes(state.disks))
-            .nest("/api/v1/network", network::routes(state.network))
-            .nest("/api/v1/shares", shares::routes(state.shares))
-            .nest(
-                "/api/v1/remote-mounts",
-                remote_mounts::routes(state.remote_mounts),
-            )
-            .nest("/api/v1/power", power::routes(state.power))
-            .nest("/api/v1/volumes", volumes::routes(state.volumes))
-            .nest("/api/v1/imports", imports::routes(state.imports))
-            .nest(
-                "/api/v1/share-links",
-                share_links::routes(state.share_links.clone()),
-            ),
-        state.auth.clone(),
-    );
+    let routes = Router::new()
+        .nest("/api/v1/system", system::routes(state.system))
+        .nest("/api/v1/files", files::routes(state.files))
+        .nest("/api/v1/store", store::routes(state.store))
+        .nest(
+            "/api/v1/apps",
+            apps::routes(state.apps).merge(apps::job_routes(state.app_jobs)),
+        )
+        .nest("/api/v1/settings", settings::routes(state.settings))
+        .nest("/api/v1/terminal", terminal::routes(state.terminal))
+        .nest("/api/v1/gateway", gateway::routes(state.gateway))
+        .nest("/api/v1/certificates", certificates::routes(state.certificates))
+        .nest("/api/v1/cloudflare", cloudflare::routes(state.cloudflare))
+        .nest("/api/v1/tailscale", tailscale::routes(state.tailscale))
+        .nest("/api/v1/migration", migration::routes(state.migration))
+        .nest("/api/v1/disks", disks::routes(state.disks))
+        .nest("/api/v1/network", network::routes(state.network))
+        .nest("/api/v1/shares", shares::routes(state.shares))
+        .nest(
+            "/api/v1/remote-mounts",
+            remote_mounts::routes(state.remote_mounts),
+        )
+        .nest("/api/v1/power", power::routes(state.power))
+        .nest("/api/v1/volumes", volumes::routes(state.volumes))
+        .nest("/api/v1/imports", imports::routes(state.imports))
+        .nest(
+            "/api/v1/share-links",
+            share_links::routes(state.share_links.clone()),
+        );
+    // Trial mode refuses what would change the machine Home io also runs on.
+    let routes = if state.trial { trial::guard(routes) } else { routes };
+    let protected = protect(routes, state.auth.clone());
 
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
