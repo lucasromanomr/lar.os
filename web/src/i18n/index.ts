@@ -31,9 +31,15 @@ export function parseLanguagePreference(raw: string | null): LanguagePreference 
   return raw === "en" || raw === "pt-BR" ? raw : "auto";
 }
 
-export const languagePreference: LanguagePreference = parseLanguagePreference(
-  globalThis.localStorage?.getItem(LANGUAGE_KEY) ?? null,
-);
+function readStoredLanguage(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(LANGUAGE_KEY) ?? null;
+  } catch {
+    return null; // storage blocked: follow the browser
+  }
+}
+
+export const languagePreference: LanguagePreference = parseLanguagePreference(readStoredLanguage());
 
 /** The UI language, fixed for the page's lifetime: English and Portuguese (Brazil) for now. */
 export const locale: Locale =
@@ -41,8 +47,12 @@ export const locale: Locale =
 
 /** Stores the choice and reloads, since every string is read once at render time. */
 export function setLanguagePreference(preference: LanguagePreference): void {
-  if (preference === "auto") localStorage.removeItem(LANGUAGE_KEY);
-  else localStorage.setItem(LANGUAGE_KEY, preference);
+  try {
+    if (preference === "auto") localStorage.removeItem(LANGUAGE_KEY);
+    else localStorage.setItem(LANGUAGE_KEY, preference);
+  } catch {
+    return; // nothing would change after the reload
+  }
   location.reload();
 }
 

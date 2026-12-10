@@ -14,4 +14,16 @@ describe("Segmented", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Second" }));
     expect(onChange).toHaveBeenCalledWith("b");
   });
+
+  it("keeps one Tab stop and moves the selection with the arrow keys", () => {
+    const onChange = vi.fn();
+    render(<Segmented label="View" options={options} value="a" onChange={onChange} />);
+    const first = screen.getByRole("radio", { name: "First" });
+    expect(first.tabIndex).toBe(0);
+    expect(screen.getByRole("radio", { name: "Second" }).tabIndex).toBe(-1);
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenCalledWith("b");
+    fireEvent.keyDown(first, { key: "ArrowLeft" });
+    expect(onChange).toHaveBeenLastCalledWith("b");
+  });
 });

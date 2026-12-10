@@ -19,4 +19,18 @@ describe("ListGroup and ListRow", () => {
     fireEvent.click(screen.getByRole("button", { name: /Network/ }));
     expect(onClick).toHaveBeenCalledOnce();
   });
+
+  it("keeps a trailing control separate from the row action", () => {
+    const onRow = vi.fn();
+    const onTrailing = vi.fn();
+    render(
+      <ListGroup>
+        <ListRow title="Share" onClick={onRow} trailing={<button type="button" onClick={onTrailing}>Copy</button>} />
+      </ListGroup>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(onTrailing).toHaveBeenCalledOnce();
+    expect(onRow).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Share/ }).contains(screen.getByRole("button", { name: "Copy" }))).toBe(false);
+  });
 });
