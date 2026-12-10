@@ -17,7 +17,7 @@ const converted: ConvertedAppDto = {
     supported: true,
     installed: false,
     webPort: 8080,
-    permissions: { hostNetwork: false, privileged: true, hostProcesses: false, dockerSocket: false, devices: [], capabilities: [], sharedFolders: [], systemPaths: [], elevated: true },
+    permissions: { hostNetwork: false, privileged: true, hostProcesses: false, dockerSocket: false, devices: [], capabilities: [], sharedFolders: [], systemPaths: [], securityOptions: [], elevated: true },
     ports: [{ service: "web", port: 8080, target: 80, protocol: "tcp", hostPort: 8080, inUse: true, suggestion: 8081 }],
   },
 };
@@ -47,6 +47,21 @@ describe("CustomAppDialog", () => {
     expect((screen.getByLabelText("ID") as HTMLInputElement).value).toBe("web");
     expect((screen.getByLabelText("Web port") as HTMLInputElement).value).toBe("8080");
     expect(screen.getByText("In use: change it in the file")).toBeTruthy();
+  });
+
+  it("installs an elevated file only once its permissions are allowed, and sends them back", async () => {
+    api.convert.mockResolvedValue(converted);
+    api.custom.mockResolvedValue({ jobId: 1, appId: "web" });
+    open();
+    fireEvent.change(screen.getByLabelText("Docker Compose file"), { target: { value: converted.compose } });
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    const install = (await screen.findByRole("button", { name: "Install" })) as HTMLButtonElement;
+    expect(install.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("switch", { name: "Allow these permissions" }));
+    expect(install.disabled).toBe(false);
+    fireEvent.click(install);
+    await waitFor(() => expect(api.custom).toHaveBeenCalled());
+    expect(api.custom.mock.calls[0]?.[0]).toMatchObject({ id: "web", approved: converted.preview.permissions });
   });
 
   it("explains a refused conversion in the person's language", async () => {

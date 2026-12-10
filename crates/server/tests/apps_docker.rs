@@ -47,7 +47,7 @@ async fn install_update_with_rollback_and_remove() {
     let id = AppId::parse("e2e-web").unwrap();
 
     let ticket = InstallStoreApp::new(rt.clone())
-        .execute(&id, &Default::default())
+        .execute(&id, &Default::default(), None)
         .await
         .unwrap();
     let job = docker.finished(ticket.job_id).await;
@@ -56,7 +56,7 @@ async fn install_update_with_rollback_and_remove() {
     assert!(files_root.join("AppData/e2e-web/html").is_dir());
 
     cache.save(catalog(MISSING, "2")).await.unwrap();
-    let ticket = UpdateApp::new(rt.clone()).execute(&id).await.unwrap();
+    let ticket = UpdateApp::new(rt.clone()).execute(&id, None).await.unwrap();
     let job = docker.finished(ticket.job_id).await;
     assert_eq!(job.phase, JobPhase::Failed, "update: {job:?}");
     let error = job.error.unwrap();

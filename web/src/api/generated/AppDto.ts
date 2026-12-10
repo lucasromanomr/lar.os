@@ -23,7 +23,11 @@ customName: boolean,
 /**
  * Whether `icon` is the user's choice.
  */
-customIcon: boolean, webPort: number | null, webPath: string, source: AppSourceDto, version: string | null, 
+customIcon: boolean, webPort: number | null, webPath: string, 
+/**
+ * How the web page is opened: `http` (most apps) or `https`.
+ */
+webScheme: "http" | "https", source: AppSourceDto, version: string | null, 
 /**
  * RFC 3339, UTC.
  */

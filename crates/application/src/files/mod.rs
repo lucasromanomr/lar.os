@@ -1,3 +1,5 @@
+mod append_upload;
+mod cancel_upload;
 mod compress_entries;
 mod copy_entry;
 mod create_directory;
@@ -18,12 +20,16 @@ mod restore_from_trash;
 mod search_files;
 mod set_sidebar;
 mod set_tags;
+mod start_upload;
 mod trash_entry;
 mod upload_file;
+mod upload_status;
 
 #[cfg(test)]
 mod fake;
 
+pub use append_upload::{AppendUpload, UploadProgress};
+pub use cancel_upload::CancelUpload;
 pub use compress_entries::CompressEntries;
 pub use copy_entry::CopyEntry;
 pub use create_directory::CreateDirectory;
@@ -44,5 +50,7 @@ pub use restore_from_trash::RestoreFromTrash;
 pub use search_files::SearchFiles;
 pub use set_sidebar::SetSidebar;
 pub use set_tags::SetTags;
+pub use start_upload::StartUpload;
 pub use trash_entry::TrashEntry;
 pub use upload_file::UploadFile;
+pub use upload_status::UploadStatus;

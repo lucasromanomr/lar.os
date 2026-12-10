@@ -10,7 +10,9 @@ import { loadLinks, useLinks } from "../../common/links/linksStore";
 import { useMetrics } from "../../common/useMetrics";
 import { ServerCard } from "../ServerCard";
 import { AppTile } from "./AppTile";
-import { addToDock, dockIds, hideApp, homeEntries } from "./homeApps";
+import { InstalledTile } from "./InstalledTile";
+import { useAppIcons } from "../../common/presence/useAppIcons";
+import { addToDock, dockIds, hideApp, homeEntries, installedId } from "./homeApps";
 import { FULL, type PagerItem } from "./HomePager";
 import type { Pin } from "./homeLayout";
 import { updateHome, useHomeLayout } from "./homeStore";
@@ -52,6 +54,7 @@ export function useHomeItems(options: Options): { items: PagerItem[]; target: (P
   }, []);
   const dock = dockIds(layout, KNOWN, PINNED, dockMax);
   const entries = homeEntries(layout, KNOWN, dock);
+  const installed = (useAppIcons() ?? []).filter((entry) => !layout.hidden.includes(installedId(entry.appId)));
   const grid = useGridDrag(pager, (pins) => updateHome((l) => ({ ...l, pins })));
   const drag = (id: string) => ({ begin: grid.begin(id), lifted: grid.dragging === id });
 
@@ -100,6 +103,10 @@ export function useHomeItems(options: Options): { items: PagerItem[]; target: (P
     })),
     ...(playing ? [{ id: "player", w: FULL, h: 2, node: <NowPlaying className="material" />, drag: drag("player") }] : []),
     ...appItems,
+    ...installed.map((entry) => {
+      const id = installedId(entry.appId);
+      return { id, w: 1, h: 1, node: <InstalledTile entry={entry} editing={editing} onEditHome={onEditHome} onHide={() => updateHome((l) => hideApp(l, id))} />, drag: drag(id) };
+    }),
     ...links.map((link) => ({ id: `link:${link.id}`, w: 1, h: 1, node: <LinkTile link={link} onEdit={onEditLink} />, drag: drag(`link:${link.id}`) })),
   ];
   return { items, target: grid.target, dock: apps(dock) };

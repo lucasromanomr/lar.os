@@ -19,11 +19,13 @@ export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
   onChanged?: () => void;
   /** An action failed. */
   onFailed?: () => void;
+  /** Starts the update another way (asking for approval first); without it the update starts at once. */
+  onUpdate?: (app: AppDto) => void;
 };
 
 /** Address of the app's web page, or null when it has none. */
 export function appPage(app: AppDto): string | null {
-  return appUrl(app.webPort, app.webPath, location.hostname);
+  return appUrl(app.webScheme, app.webPort, app.webPath, location.hostname);
 }
 
 export function openAppPage(app: AppDto): void {
@@ -61,6 +63,7 @@ export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[]
       case "settings":
         return openAppSettings(app.id, action.section);
       case "update":
+        if (handlers.onUpdate) return handlers.onUpdate(app);
         return void jobsApi.update(app.id).then((ticket) => noteStarted(queuedJob(ticket, "update")), onFailed);
       case "remove":
         return onRemove(app);

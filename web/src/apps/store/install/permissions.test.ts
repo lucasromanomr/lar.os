@@ -11,6 +11,7 @@ const none: PermissionsDto = {
   capabilities: [],
   sharedFolders: [],
   systemPaths: [],
+  securityOptions: [],
   elevated: false,
 };
 
@@ -34,5 +35,10 @@ describe("permissionLines", () => {
   it("marks system paths as elevated", () => {
     const [line] = permissionLines({ ...none, systemPaths: ["/etc"] });
     expect(line).toEqual({ key: "apps.store.perm.systemPaths", elevated: true, detail: "/etc" });
+  });
+
+  it("lists unconfined security options as elevated", () => {
+    const [line] = permissionLines({ ...none, securityOptions: ["seccomp:unconfined"] });
+    expect(line).toEqual({ key: "apps.store.perm.securityOptions", elevated: true, detail: "seccomp:unconfined" });
   });
 });

@@ -33,11 +33,14 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [allowed, setAllowed] = useState(false);
+  const permissions = converted?.preview.permissions;
 
   const close = (next: boolean) => {
     if (!next) {
       setDraft(EMPTY_SOURCE);
       setConverted(null);
+      setAllowed(false);
       setTried(false);
       setError(null);
     }
@@ -63,7 +66,8 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
     if (Object.keys(validateCustom(form)).length > 0) return;
     setSending(true);
     setError(null);
-    jobsApi.custom(toRequest(form)).then(
+    const approval = permissions?.elevated ? { approved: permissions } : {};
+    jobsApi.custom({ ...toRequest(form), ...approval }).then(
       (ticket) => (noteStarted(queuedJob(ticket, "install")), setSending(false), onStarted(ticket.appId), close(false)),
       (e: unknown) => (setSending(false), setError(failure(e))),
     );
@@ -76,10 +80,10 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
   );
   const footer = converted ? (
     <SheetFooter start={problem}>
-      <Button variant="plain" onClick={() => (setConverted(null), setError(null))}>
+      <Button variant="plain" onClick={() => (setConverted(null), setAllowed(false), setError(null))}>
         {t("installed.custom.back")}
       </Button>
-      <Button variant="primary" disabled={sending} onClick={install}>
+      <Button variant="primary" disabled={sending || (permissions?.elevated === true && !allowed)} onClick={install}>
         {t("installed.custom.install")}
       </Button>
     </SheetFooter>
@@ -98,6 +102,8 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
           form={form}
           errors={tried ? validateCustom(form) : {}}
           onChange={(key, value) => setForm((old) => ({ ...old, [key]: value }))}
+          allowed={allowed}
+          onAllowed={setAllowed}
         />
       ) : (
         <SourceStep kind={kind} onKind={(next) => (setKind(next), setError(null))} draft={draft} onDraft={setDraft} />

@@ -14,7 +14,7 @@ function check(yaml: string): ComposeCheckDto {
   const privileged = /privileged:\s*true/.test(yaml);
   return {
     errors,
-    permissions: { hostNetwork: /network_mode:\s*host/.test(yaml), privileged, hostProcesses: false, dockerSocket: yaml.includes("docker.sock"), devices: [], capabilities: [], sharedFolders: [], systemPaths: [], elevated: privileged },
+    permissions: { hostNetwork: /network_mode:\s*host/.test(yaml), privileged, hostProcesses: false, dockerSocket: yaml.includes("docker.sock"), devices: [], capabilities: [], sharedFolders: [], systemPaths: [], securityOptions: [], elevated: privileged },
   };
 }
 

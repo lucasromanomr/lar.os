@@ -34,6 +34,7 @@ fn app(id: &str, name: &str, category: &str, archs: &[&str]) -> StoreApp {
         main_service: id.into(),
         web_port: Some(8096),
         web_path: "/web".into(),
+        web_scheme: Default::default(),
         version: "10.9".into(),
         updated_at: Some("2026-10-09".into()),
         compose: format!("services:\n  {id}:\n    image: acme/{id}\n"),

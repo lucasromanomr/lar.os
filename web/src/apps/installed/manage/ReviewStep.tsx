@@ -1,4 +1,5 @@
 import type { ConvertedAppDto } from "@/api/appJobs";
+import { PermissionConsent } from "@/apps/store/install/PermissionConsent";
 import { PermissionList } from "@/apps/store/install/PermissionList";
 import { Badge, TextArea, TextField } from "@/design";
 import { t } from "@/i18n";
@@ -10,10 +11,13 @@ type Props = {
   form: CustomForm;
   errors: CustomFormErrors;
   onChange: (key: keyof CustomForm, value: string) => void;
+  /** The user allowed the file's host-level permissions (shown only when it asks for any). */
+  allowed: boolean;
+  onAllowed: (allowed: boolean) => void;
 };
 
 /** Second step of "Add custom app": what will be installed, with the file still editable. */
-export function ReviewStep({ converted, form, errors, onChange }: Props) {
+export function ReviewStep({ converted, form, errors, onChange, allowed, onAllowed }: Props) {
   const { preview, warnings } = converted;
   const shown = (key: keyof CustomForm) => (errors[key] ? t(errors[key]) : undefined);
   return (
@@ -33,6 +37,7 @@ export function ReviewStep({ converted, form, errors, onChange }: Props) {
         )}
         <h3 className={styles.heading}>{t("apps.store.perm.title")}</h3>
         <PermissionList permissions={preview.permissions} />
+        {preview.permissions.elevated && <PermissionConsent checked={allowed} onChange={onAllowed} />}
         {preview.ports.length > 0 && (
           <>
             <h3 className={styles.heading}>{t("apps.store.ports.title")}</h3>

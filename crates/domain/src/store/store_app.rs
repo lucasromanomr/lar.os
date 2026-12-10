@@ -27,8 +27,10 @@ pub struct StoreApp {
     pub main_service: String,
     /// Host port of the web page, if the app has one.
     pub web_port: Option<u16>,
-    /// Path of the web page on that port, always starting with `/`.
+    /// Path of the web page on that port, always starting with one `/`.
     pub web_path: String,
+    /// Whether the web page answers HTTP or HTTPS (CasaOS `scheme`).
+    pub web_scheme: crate::apps::WebScheme,
     pub version: String,
     /// When the catalog last changed the app, as the catalog wrote it (usually `YYYY-MM-DD`).
     pub updated_at: Option<String>,
@@ -75,6 +77,7 @@ pub(crate) mod tests {
             main_service: id.into(),
             web_port: None,
             web_path: "/".into(),
+            web_scheme: Default::default(),
             version: "1".into(),
             updated_at: None,
             compose: String::new(),
