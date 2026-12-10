@@ -68,7 +68,11 @@ pub(super) fn install(
     rt.run(job, move |rt, job| async move {
         let existed = rt.files.ensure_data_dir(&record.id).await?;
         let outcome = async {
-            rt.pull_all(&job, &file).await?;
+            if matches!(record.source, AppSource::Imported { .. }) {
+                rt.pull_missing(&job, &file).await?;
+            } else {
+                rt.pull_all(&job, &file).await?;
+            }
             rt.start(&job, &file).await?;
             rt.repo.save(&record).await
         }

@@ -92,7 +92,7 @@ For each app:
 Apps are taken over one at a time, after the account. For each one:
 1. The details Lar will store (name, icon, web path) are checked first, so a bad value never stops the old app.
 2. **Park** the old containers (label `com.docker.compose.project=<stack_name>`): set their restart policy to `no` (otherwise Docker would start an `always` container again when it restarts), stop the running ones, newest first, and rename each to `<name>.homeio-parked.<old restart policy>`. Renaming frees names set with `container_name:`, which the Lar copy reuses. Nothing is deleted.
-3. **Install** through `apps::InstallCustomApp` with `source = Imported { from: "homeio" }`, under project `lar-<id>`, and wait for the install job (checked every second, at most one hour).
+3. **Install** through `apps::InstallCustomApp` with `source = Imported { from: "homeio" }`, under project `lar-<id>`, and wait for the install job (checked every second, at most one hour). Images already on the machine are used as they are, not pulled again, so the app keeps the exact version it ran with and works offline; only missing images are downloaded.
 4. If the install fails, **restore**: each parked container gets its name and restart policy back and is started. The item becomes `manual` with note `adoptionFailed` and the reason, and the migration goes on with the next app.
 
 Parked containers stay until someone removes them; once the app works in Lar, `docker container prune` or Docker's own tools clean them up. Shortcut: restoring starts every parked container, also ones that were already stopped before parking.
