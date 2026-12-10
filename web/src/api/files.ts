@@ -27,6 +27,11 @@ export function downloadUrl(path: string, inline = false): string {
   return `/api/v1/files/download?path=${q(path)}${inline ? "&inline=1" : ""}`;
 }
 
+/** PNG of a PDF's first page (`docs/features/pdf-thumbnails.md`). */
+export function thumbnailUrl(path: string): string {
+  return `/api/v1/files/thumbnail?path=${q(path)}`;
+}
+
 export type UploadOptions = {
   overwrite?: boolean;
   signal?: AbortSignal;
