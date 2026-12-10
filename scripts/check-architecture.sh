@@ -16,8 +16,13 @@ WEB='axum|axum-core|hyper|tower|tower-http|reqwest'
 IO='tokio|sqlx|bollard|zbus'
 check lar-domain        "$WEB|$IO|lar-application|lar-infrastructure|lar-api"
 check lar-application   "$WEB|$IO|lar-infrastructure|lar-api"
-# HTTP clients (bollard, reqwest) bring hyper, tower and tower-http; only the web framework is off limits here.
+# HTTP clients (bollard, reqwest) bring hyper and tower, and reqwest always brings tower-http
+# (redirects); only the web framework is off limits here, and tower-http as a direct dependency.
 check lar-infrastructure "axum|axum-core|lar-application|lar-api"
+if cargo tree -p lar-infrastructure -e normal --depth 1 --prefix none --format '{p}' | grep -q '^tower-http '; then
+  echo "✗ lar-infrastructure must not depend on tower-http directly"
+  exit 1
+fi
 check lar-api           "lar-infrastructure|sqlx|bollard|zbus"
 
 # Reusable libraries (libs/*) must not know about the app crates (ADR 0005).
