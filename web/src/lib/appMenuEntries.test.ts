@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import type { AppDto } from "@/api/apps";
+import { appMenuEntries, type AppMenuEntry } from "./appMenuEntries";
+
+const app = (status: AppDto["status"]) => ({ id: "web", name: "Web", status }) as AppDto;
+const keys = (entries: AppMenuEntry[]) => entries.filter((e) => e !== "separator").map((e) => e.key);
+const find = (entries: AppMenuEntry[], key: string) => entries.find((e) => e !== "separator" && e.key === key);
+
+describe("app context menu", () => {
+  it("offers stop for a running app and start for a stopped one", () => {
+    expect(keys(appMenuEntries(app("running"), { url: "http://x", updatable: false, locked: false }))).toEqual([
+      "installed.open", "installed.stop", "installed.restart", "installed.menu.settings", "installed.menu.compose", "appMenu.ports", "appMenu.env", "installed.logs", "installed.menu.uninstall",
+    ]);
+    expect(keys(appMenuEntries(app("stopped"), { url: null, updatable: false, locked: false }))).toContain("installed.start");
+  });
+
+  it("adds Update only when there is one", () => {
+    expect(find(appMenuEntries(app("running"), { url: null, updatable: true, locked: false }), "installed.updateBadge")).toBeTruthy();
+  });
+
+  it("locks every change while a job runs, but keeps settings and logs reachable", () => {
+    const entries = appMenuEntries(app("running"), { url: null, updatable: true, locked: true });
+    for (const key of ["installed.stop", "installed.restart", "installed.updateBadge", "installed.menu.uninstall"]) {
+      expect(find(entries, key)).toMatchObject({ disabled: true });
+    }
+    expect(find(entries, "installed.menu.settings")).toMatchObject({ disabled: false });
+    expect(find(entries, "installed.open")).toMatchObject({ disabled: true });
+  });
+});

@@ -14,7 +14,8 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 
 ## Layout
 - No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
-- A **widgets column** on the right: storage, system, network and uptime. It hides when the window is narrower than 1180 px or shorter than 640 px, so windows get the room.
+- **Widgets** as separate blocks: storage, system, network and uptime. By default they form a column at the top right; each one can be dragged anywhere on the wallpaper and snaps to an 8 px grid when dropped. Spots are saved on the server with the app icons (`/api/v1/desktop/layout`, ids `widget:*`), so every device shows the same arrangement. A saved spot that no longer fits a smaller screen is pulled back inside it. Widgets are always shown (they used to hide under 1180 × 640 px, which hid them on an 11" iPad in landscape); they sit under windows.
+- **Isolation.** Links, icons, widgets, the Dock and the clock each render inside their own error boundary: if one of them throws, only that part disappears (and logs to the console) instead of leaving a half-drawn desktop.
 - The **Dock** sits at the bottom centre: a launcher button first (opens a searchable grid of every app), then pinned apps and any open app. Open apps show a dot. Clicking opens the app, brings it forward, or minimises it when it is already in front.
 
 ## Windows

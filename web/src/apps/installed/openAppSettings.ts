@@ -1,0 +1,31 @@
+// Opening the Apps window straight at one app's settings, for the desktop icon's context menu.
+import { useSyncExternalStore } from "react";
+import { requestOpenApp } from "../openRequests";
+
+/** Parts of an app's page that can be opened directly. */
+export type AppSettingsSection = "general" | "runtime" | "ports" | "env" | "volumes" | "labels" | "compose" | "logs";
+
+/** The latest request; `seq` tells two requests for the same place apart. */
+export type AppSettingsTarget = { appId: string; section: AppSettingsSection | undefined; seq: number };
+
+let target: AppSettingsTarget | null = null;
+const listeners = new Set<() => void>();
+
+/** Opens the Apps window at app `appId`, scrolled to `section` when given. */
+export function openAppSettings(appId: string, section?: AppSettingsSection): void {
+  target = { appId, section, seq: (target?.seq ?? 0) + 1 };
+  for (const listener of listeners) listener();
+  requestOpenApp("installed");
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The latest `openAppSettings` request, or `null` before the first. */
+export function useAppSettingsTarget(): AppSettingsTarget | null {
+  return useSyncExternalStore(subscribe, () => target, () => target);
+}

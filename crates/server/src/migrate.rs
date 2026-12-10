@@ -2,6 +2,7 @@
 //! would do and, with `--apply`, does it. Runs on the server as root, before anyone
 //! can sign in. Applying needs a verified backup made by `scripts/backup-homeio.sh`.
 
+use lar_infrastructure::files::LocalTrash;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -47,7 +48,12 @@ pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Re
         let (_, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
         let shares = shares_wiring::coordinator(config, db.clone(), &files_root)?;
         let create_share = CreateShare::new(shares, lar.users.clone());
-        let wired = apps_wiring::build(config, db, catalog, &shutdown)?;
+        let trash = Arc::new(LocalTrash::open(
+            &files_root,
+            config.data_dir.join("trash"),
+            db.clone(),
+        )?);
+        let wired = apps_wiring::build(config, db, catalog, trash, &shutdown)?;
         let installer = JobInstaller::new(wired.jobs.custom, wired.jobs.jobs);
         let adopt = AdoptApp::new(Arc::new(DockerLegacyStacks::connect()), Arc::new(installer));
         let plan = RunMigration::new(source, lar, adopt, create_share)

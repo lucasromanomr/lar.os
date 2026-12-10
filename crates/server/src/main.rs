@@ -27,6 +27,7 @@ use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
+use lar_api::desktop::DesktopState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
@@ -52,13 +53,15 @@ use lar_application::certificates::{
 use lar_application::cloudflare::{
     GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
 };
+use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
 };
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, GetThumbnail, ListDirectory, ListTrash, MoveEntry,
-    RenameEntry, RestoreFromTrash, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
+    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
+    TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -107,10 +110,14 @@ use lar_infrastructure::certificates::{
 use lar_infrastructure::cloudflare::{
     CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
 };
+use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
-use lar_infrastructure::files::{LocalFileStore, LocalTrash, PdftoppmThumbnailer};
+use lar_infrastructure::files::{
+    LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer,
+    SqliteSidebarStore,
+};
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
@@ -165,6 +172,8 @@ async fn main() -> anyhow::Result<()> {
         config.data_dir.join("trash"),
         db.clone(),
     )?);
+    let sidebar = Arc::new(SqliteSidebarStore::new(db.clone()));
+    let archiver = Arc::new(LocalArchiver::open(&config.files_root)?);
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -175,11 +184,17 @@ async fn main() -> anyhow::Result<()> {
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
-        move_entry: MoveEntry::new(store),
+        move_entry: MoveEntry::new(store.clone()),
+        copy: CopyEntry::new(store.clone(), Arc::new(LocalCopier::open(&config.files_root)?)),
+        compress: CompressEntries::new(store.clone(), archiver.clone()),
+        extract: ExtractArchive::new(store, archiver),
+        info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
+        get_sidebar: GetSidebar::new(sidebar.clone()),
+        set_sidebar: SetSidebar::new(sidebar),
         trash: TrashEntry::new(trash.clone()),
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
-        delete_from_trash: DeleteFromTrash::new(trash),
+        delete_from_trash: DeleteFromTrash::new(trash.clone()),
     };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
@@ -202,7 +217,7 @@ async fn main() -> anyhow::Result<()> {
     };
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
-    let apps = apps_wiring::build(&config, db.clone(), catalog, &shutdown)?;
+    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, &shutdown)?;
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,
@@ -228,8 +243,19 @@ async fn main() -> anyhow::Result<()> {
     let disks = DisksState {
         list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
         health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
-        mount: MountPartition::new(disk_probe.clone(), mounter.clone(), mount_lock.clone(), protected),
-        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes.clone()),
+        mount: MountPartition::new(
+            disk_probe.clone(),
+            mounter.clone(),
+            mount_lock.clone(),
+            protected.clone(),
+        ),
+        unmount: UnmountPartition::new(
+            disk_probe.clone(),
+            mounter,
+            mount_lock,
+            volumes.clone(),
+            protected,
+        ),
         list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
         dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
     };
@@ -433,6 +459,7 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(SystemClock),
     );
     let links = Arc::new(SqliteLinkStore::new(db.clone()));
+    let desktop_layout = Arc::new(SqliteDesktopLayoutStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
@@ -521,6 +548,7 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            shutdown: shutdown.child_token(),
             trial: config.trial,
         },
         files,
@@ -571,7 +599,7 @@ async fn main() -> anyhow::Result<()> {
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
-            disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
+            disable_local: DisableLocalHttps::new(local_issuer.clone()),
             local_ca: GetLocalCa::new(cert_store.clone(), identity),
             acme_settings: GetAcmeSettings::new(acme_settings.clone()),
             configure_acme: ConfigureAcme::new(acme_settings.clone()),
@@ -584,6 +612,10 @@ async fn main() -> anyhow::Result<()> {
             add: AddLink::new(links.clone()),
             update: UpdateLink::new(links.clone()),
             remove: RemoveLink::new(links),
+        },
+        desktop: DesktopState {
+            get: GetDesktopLayout::new(desktop_layout.clone()),
+            save: SaveDesktopLayout::new(desktop_layout),
         },
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),
@@ -642,7 +674,7 @@ async fn main() -> anyhow::Result<()> {
 
     let https = match config.https_addr {
         Some(addr) => Some(tokio::spawn(https::serve(
-            addr,
+            https::bind(addr).await?,
             serving.server_config()?,
             app.clone(),
             shutdown.clone(),
@@ -681,9 +713,17 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.addr))?;
     tracing::info!(addr = %config.addr, "lar listening");
+    // SIGTERM is what systemd sends on stop, reboot and poweroff (including the
+    // power feature's own actions): both signals shut down gracefully, so the
+    // energy hour in progress is flushed.
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .context("listen for SIGTERM")?;
     let stop = shutdown.clone();
     tokio::spawn(async move {
-        let _ = tokio::signal::ctrl_c().await;
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = sigterm.recv() => {}
+        }
         stop.cancel();
     });
     // Peer addresses feed the sign-in rate limit.

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setTransport } from "@/api/client";
 import { settingsMock } from "@/api/mocks/settings";
 import { storeStep, storedStep } from "./steps";
@@ -25,11 +25,15 @@ setTransport(async (input, init) => {
 });
 
 describe("Welcome", () => {
+  // Unmount first: unmounting flushes the last pending effect, which stores the step the test
+  // ended on. Clearing before that let a late effect leave "appearance" for the next test.
   afterEach(() => {
+    cleanup();
     storeStep(null);
     patches.length = 0;
     trial = false;
   });
+  beforeEach(() => storeStep(null));
 
   it("in trial mode shows the server's time zone read-only and sends only the name", async () => {
     trial = true;
@@ -46,7 +50,7 @@ describe("Welcome", () => {
   it("walks through every step, saving as it goes", async () => {
     const onDone = vi.fn();
     render(<Welcome onDone={onDone} />);
-    fireEvent.click(screen.getByRole("radio", { name: /English/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /English/ }));
     expect(await screen.findByLabelText("Server name")).toBeTruthy();
     await waitFor(() => expect(storedStep()).toBe("server"));
 

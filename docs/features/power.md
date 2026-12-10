@@ -56,8 +56,13 @@ One schedule at most. Shape of `GET` / `PUT`:
   the run can be one hour off for that one day; the background task re-reads the offset at least once
   a minute, which corrects it before the run in almost every case.
 - The background task wakes at the next run or after at most one minute, whichever is first, and
-  re-reads the schedule each time. Right before firing it checks that the stored schedule still
-  points at that same moment, so a schedule disabled at the last second does not fire.
+  re-reads the schedule each time. It keeps the run it is waiting for across those wake-ups, so a
+  slow read never steps over it, and fires only once the wall clock has reached it (a clock set back
+  while waiting keeps it waiting). A run noticed more than five minutes late (suspend, clock jump) is
+  skipped. Right before firing it checks that the stored schedule still points at that same moment,
+  so a schedule disabled at the last second does not fire.
+- If the UTC offset cannot be read, the screen shows the schedule computed in UTC, but the
+  background task does not run anything: an action never fires at a guessed local time.
 - Boot loop guard: a scheduled action never fires during the first ten minutes after LarOS starts.
   A Raspberry Pi without a real-time clock battery can boot with a clock a few minutes behind and
   would otherwise restart again and again at the scheduled minute.
@@ -97,8 +102,9 @@ Chosen once at start by a probe, in this order:
   30 seconds, so a suspended machine or a stalled task does not invent energy) to the minute bucket
   of the current hour, kept in memory.
 - When the hour changes, the finished hour's total in Wh is added to `power_energy_hourly` (keyed by
-  the hour's start in Unix seconds, UTC). On shutdown the partial hour is written too; writes add to
-  an existing row, so a restart in the middle of an hour keeps both parts.
+  the hour's start in Unix seconds, UTC). On shutdown (SIGINT, or the SIGTERM systemd sends on stop,
+  reboot and poweroff) the partial hour is written too; writes add to an existing row, so a restart
+  in the middle of an hour keeps both parts.
 - A failed write keeps the hour in memory and retries on the next hour.
 - Rows older than 400 days are deleted after each hourly write.
 - The in-memory hour and the database are read under the same lock, so a query never counts an hour
@@ -120,7 +126,9 @@ Chosen once at start by a probe, in this order:
 | `month` | 30 daily points |
 | `year` | 12 monthly points (local calendar months), the last one is this month |
 
-The current, unfinished hour is included. Cost is `totalKwh × tariff` with the tariff saved now
+The current, unfinished hour is included. Days and months follow local midnight; when that falls
+inside a UTC hour (offsets such as UTC+05:30), the hour is split between both sides in proportion to
+the minutes on each, as if used evenly. Cost is `totalKwh × tariff` with the tariff saved now
 (changing the tariff re-prices the past) and is rounded to cents.
 
 ### Settings

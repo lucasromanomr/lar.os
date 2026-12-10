@@ -87,3 +87,43 @@
   width: 16px;
   height: 16px;
 }
+
+.problemText {
+  color: var(--red);
+}
+
+/* What the app may do on the left, its ports on the right, when the sheet is wide enough. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.columns section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@container (min-width: 600px) {
+  .columns:has(> section + section) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.ghost {
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+  animation: shimmer 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes shimmer {
+  50% { opacity: 0.45; }
+}

@@ -25,9 +25,15 @@ if cargo tree -p lar-infrastructure -e normal --depth 1 --prefix none --format '
 fi
 check lar-api           "lar-infrastructure|sqlx|bollard|zbus"
 
-# Reusable libraries (libs/*) must not know about the app crates (ADR 0005).
+# Reusable libraries (libs/*) must not know about the app crates, and the domain must not
+# depend on them: only infrastructure adapters wrap a library (ADR 0005).
+LIBS=''
 for manifest in libs/*/Cargo.toml; do
   [[ -f "$manifest" ]] || continue
   name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -1)
   check "$name" "lar-domain|lar-application|lar-infrastructure|lar-api|lar-server"
+  LIBS="${LIBS:+$LIBS|}$name"
 done
+if [[ -n "$LIBS" ]]; then
+  check lar-domain "$LIBS"
+fi

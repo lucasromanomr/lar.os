@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useOpenAppRequests } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { t } from "@/i18n";
+import { Isolate } from "../common/Isolate";
 import { Wallpaper } from "../common/Wallpaper";
 import { useServerSettings } from "../common/useServerSettings";
 import { useSummary } from "../common/useSummary";
@@ -10,7 +12,9 @@ import type { DragPreview } from "../wm/snapBar";
 import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
+import { DesktopIcons } from "./icons/DesktopIcons";
 import { DesktopLinks } from "./links/DesktopLinks";
+import { useLinks } from "../common/links/linksStore";
 import { CommandPalette } from "./palette/CommandPalette";
 import { usePaletteCommands } from "./palette/usePaletteCommands";
 import { usePaletteShortcut } from "./palette/usePaletteShortcut";
@@ -37,6 +41,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const [launcher, setLauncher] = useState(false);
   const [palette, setPalette] = useState(false);
   const mission = useMissionControl();
+  const { links } = useLinks();
   useDesktopShortcuts(wm);
   usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
 
@@ -52,14 +57,22 @@ export function Desktop({ user, onSignOut }: ShellProps) {
     wm.open(id);
   };
 
+  useOpenAppRequests(wm.open);
   const commands = usePaletteCommands({ openApp: wm.open, showMissionControl: mission.show, signOut: onSignOut });
 
   return (
     <div className={styles.desktop}>
       <Wallpaper />
       <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
-      <DesktopLinks />
-      <Widgets summary={summary} />
+      <Isolate name="links">
+        <DesktopLinks />
+      </Isolate>
+      <Isolate name="icons">
+        <DesktopIcons bounds={bounds} linkCount={links.length} />
+      </Isolate>
+      <Isolate name="widgets">
+        <Widgets summary={summary} />
+      </Isolate>
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
         {bounds && <SnapPreview zone={preview?.zone ?? null} bounds={bounds} />}
         {bounds && <SnapBar bounds={bounds} visible={preview?.bar ?? false} active={preview?.cell ?? null} />}
@@ -87,14 +100,18 @@ export function Desktop({ user, onSignOut }: ShellProps) {
             ) : null;
           })}
       </div>
-      <Dock
-        wm={wm}
-        launcherOpen={launcher}
-        onLauncher={() => setLauncher((v) => !v)}
-        missionOpen={mission.active}
-        onMission={mission.toggle}
-      />
-      <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
+      <Isolate name="dock">
+        <Dock
+          wm={wm}
+          launcherOpen={launcher}
+          onLauncher={() => setLauncher((v) => !v)}
+          missionOpen={mission.active}
+          onMission={mission.toggle}
+        />
+      </Isolate>
+      <Isolate name="clock">
+        <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
+      </Isolate>
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
       <CommandPalette open={palette} onOpenChange={setPalette} commands={commands} />
     </div>

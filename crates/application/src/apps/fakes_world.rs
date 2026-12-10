@@ -59,7 +59,8 @@ pub fn installed_store_app(id: &str) -> InstalledApp {
 pub(super) struct Machine {
     records: HashMap<String, InstalledApp>,
     composes: HashMap<String, String>,
-    bases: HashMap<String, String>,
+    pub(super) bases: HashMap<String, String>,
+    pub(super) originals: HashMap<String, String>,
     pub(super) settings: HashMap<String, AppSettings>,
     pub(super) networks: Vec<String>,
     previous: HashMap<String, String>,
@@ -295,6 +296,16 @@ impl AppFiles for World {
     async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError> {
         Ok(self.with(|m| m.bases.get(id.as_str()).cloned()))
     }
+    async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| m.originals.get(id.as_str()).cloned()))
+    }
+    async fn write_original(&self, id: &AppId, yaml: Option<&str>) -> Result<(), DomainError> {
+        self.with(|m| match yaml {
+            Some(yaml) => m.originals.insert(id.to_string(), yaml.into()),
+            None => m.originals.remove(id.as_str()),
+        });
+        Ok(())
+    }
     async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
         self.call(format!("save-previous {id}"));
         let current = self
@@ -314,7 +325,11 @@ impl AppFiles for World {
     }
     async fn remove_app(&self, id: &AppId) -> Result<(), DomainError> {
         self.call(format!("remove-app {id}"));
-        self.with(|m| (m.composes.remove(id.as_str()), m.bases.remove(id.as_str())));
+        self.with(|m| {
+            m.composes.remove(id.as_str());
+            m.bases.remove(id.as_str());
+            m.originals.remove(id.as_str());
+        });
         Ok(())
     }
     async fn remove_data(&self, id: &AppId) -> Result<(), DomainError> {

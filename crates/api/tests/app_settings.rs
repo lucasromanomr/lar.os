@@ -37,7 +37,9 @@ async fn reads_default_settings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "binds": []})
+        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "binds": [],
+            "displayName": null, "iconUrl": null, "ports": [], "env": [], "volumes": [], "labels": [],
+            "services": ["web"], "filePorts": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8080}]})
     );
     let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -76,7 +78,16 @@ async fn rejects_bad_settings() {
     let world = World::new();
     world.install("web");
     let app = app(&world);
-    for bad in [json!({"memoryMib": 4}), json!({"readOnly": ["/etc"]})] {
+    for bad in [
+        json!({"memoryMib": 4}),
+        json!({"readOnly": ["/etc"]}),
+        json!({"displayName": "   "}),
+        json!({"iconUrl": "javascript:x"}),
+        json!({"env": [{"service": "web", "name": "1X", "value": ""}]}),
+        json!({"volumes": [{"service": "web", "hostPath": "/etc", "containerPath": "/x", "readOnly": false}]}),
+        json!({"labels": [{"service": "web", "key": "lar.component", "value": "x"}]}),
+        json!({"ports": [{"service": "ghost", "containerPort": 80, "protocol": "tcp", "hostPort": 81}]}),
+    ] {
         let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(bad)).await;
         assert_eq!(
             (status, &body["code"]),
@@ -132,4 +143,49 @@ async fn shows_running_versions_and_pins_the_build() {
     );
     let (status, _) = send(&app, "GET", "/api/v1/apps/ghost/versions", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn names_apps_without_a_job_and_adds_ports_and_variables_with_one() {
+    let world = World::new();
+    world.install("web");
+    let app = app(&world);
+    let name = json!({"displayName": "  Blog  ", "iconUrl": "/icons/blog.png"});
+    let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(name)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        (&body["settings"]["displayName"], &body["job"]),
+        (&json!("Blog"), &Value::Null)
+    );
+    let extra = json!({
+        "ports": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8081}],
+        "env": [{"service": "web", "name": "TOKEN", "value": "s3cret"}],
+        "volumes": [{"service": "web", "hostPath": "/files/Media", "containerPath": "/media", "readOnly": true}],
+        "labels": [{"service": "web", "key": "traefik.enable", "value": "true"}]
+    });
+    let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(extra)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["job"]["appId"], "web");
+    assert_eq!(body["settings"]["ports"][0]["hostPort"], 8081);
+    assert_eq!(
+        body["settings"]["displayName"], "Blog",
+        "fields left out are kept"
+    );
+    let clear = json!({"displayName": null});
+    let (_, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(clear)).await;
+    assert_eq!(body["settings"]["displayName"], Value::Null);
+}
+
+#[tokio::test]
+async fn refuses_a_host_port_in_use() {
+    let world = World::new();
+    world.install("web");
+    world.taken.lock().unwrap().insert(9000);
+    let taken =
+        json!({"ports": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 9000}]});
+    let (status, body) = send(&app(&world), "PATCH", "/api/v1/apps/web/settings", Some(taken)).await;
+    assert_eq!(
+        (status, &body["code"]),
+        (StatusCode::CONFLICT, &json!("conflict"))
+    );
 }

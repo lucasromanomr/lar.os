@@ -8,6 +8,7 @@ pub mod auth;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
+pub mod desktop;
 pub mod disks;
 pub mod error;
 pub mod files;
@@ -29,7 +30,7 @@ pub mod terminal;
 pub mod trial;
 pub mod volumes;
 
-use axum::routing::get;
+use axum::routing::{any, get};
 use axum::{Router, middleware};
 use tower_http::trace::TraceLayer;
 
@@ -66,6 +67,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/cloud-drives", cloud_drives::routes(state.cloud_drives))
         .nest("/api/v1/power", power::routes(state.power))
         .nest("/api/v1/links", links::routes(state.links))
+        .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest(
@@ -76,7 +78,7 @@ pub fn router(state: AppState) -> Router {
     let routes = if state.trial { trial::guard(routes) } else { routes };
     let protected = protect(routes, state.auth.clone());
 
-    Router::new()
+    let app = Router::new()
         .route("/api/health", get(|| async { "ok" }))
         .merge(acme_challenges)
         .nest("/api/v1/auth", auth::routes(state.auth))
@@ -85,11 +87,58 @@ pub fn router(state: AppState) -> Router {
             share_links::PUBLIC_PREFIX,
             share_links::public_routes(state.share_links),
         )
-        .merge(protected)
-        .layer(TraceLayer::new_for_http())
+        .merge(protected);
+    with_api_not_found(app).layer(TraceLayer::new_for_http())
+}
+
+/// Unknown paths under `/api` answer a JSON 404, never the web UI's
+/// `index.html` the server falls back to for every other path.
+fn with_api_not_found(app: Router) -> Router {
+    app.route("/api/{*rest}", any(api_not_found))
+}
+
+async fn api_not_found() -> ApiError {
+    ApiError(lar_domain::DomainError::NotFound("API route".into()))
 }
 
 /// Puts `routes` behind the session check: no valid `lar_session` cookie, 401.
 pub fn protect(routes: Router, auth: auth::AuthState) -> Router {
     routes.route_layer(middleware::from_fn_with_state(auth, auth::require_session))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+
+    use super::*;
+
+    async fn status(app: Router, uri: &str) -> StatusCode {
+        app.oneshot(Request::get(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .status()
+    }
+
+    #[tokio::test]
+    async fn unknown_api_paths_are_404_not_the_ui() {
+        let api = Router::new().nest(
+            "/api/v1/system",
+            Router::new().route("/summary", get(|| async { "ok" })),
+        );
+        let app = with_api_not_found(api).fallback(|| async { "index.html" });
+        assert_eq!(
+            status(app.clone(), "/api/v1/system/summary").await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            status(app.clone(), "/api/v1/system/missing").await,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(status(app.clone(), "/api/v2").await, StatusCode::NOT_FOUND);
+        assert_eq!(status(app, "/files/some/folder").await, StatusCode::OK);
+    }
 }

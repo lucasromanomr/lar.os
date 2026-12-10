@@ -1,0 +1,21 @@
+# Installable app (PWA)
+
+## Goal
+LarOS installs on a phone, tablet or computer and then behaves like an app: its own icon, its own window without browser bars, no page zoom, and it opens even when the server is briefly unreachable.
+
+## Install
+- `public/manifest.webmanifest`: name LarOS, `display: standalone`, `id`/`start_url`/`scope` `/`, theme and background colours, regular and maskable icons (192 and 512 px; the maskable art keeps the house inside the 80 % safe zone), and home screen shortcuts for Files, Apps and Settings (`/?open=<app>`, opened by the shell once and then removed from the address).
+- **Android, Chrome, Edge**: the browser's `beforeinstallprompt` is kept and a small card at the top offers "Install". The button opens the browser's own install dialog.
+- **iPhone and iPad (Safari)**: there is no install event, so the card opens a three-step guide: Share, Add to Home Screen, Add. iOS is recognised by `navigator.standalone`, which only iOS Safari has.
+- "Not now" hides the card for 30 days (`localStorage` `lar.install.dismissedAt`). Nothing is offered once LarOS runs installed (`display-mode: standalone`).
+
+## Offline and updates
+- `sw/sw.js` is emitted as `/sw.js` by a small Vite plugin that stamps a build id, so every build is a new worker.
+- Pages: network first, the last good page when offline. `/assets/*` (hashed names): cache first, at most 300 files. Icons, wallpapers, fonts and the manifest: cache, refreshed in the background. `/api/*` is never cached.
+- When a new version is installed while LarOS is open, a card says so with a Reload button; the page reloads once the new worker takes over. The app also checks for a new version every hour.
+- No worker in development or in the mock build.
+
+## Feels like an app
+- No zoom: the viewport tag sets `maximum-scale=1, user-scalable=no`. iOS ignores that, so pinch gestures (`gesture*`, two-finger `touchmove`) and Ctrl+wheel (trackpad pinch) are stopped in `pwa/noZoom.ts`. An element marked `data-allow-zoom` (an image viewer) keeps its own gestures.
+- No long-press callout and no selecting the interface itself; fields and running text stay selectable (`design/base/app-feel.css`).
+- `apple-mobile-web-app-*` tags, `viewport-fit=cover` and safe-area padding keep the standalone window clear of the status bar and home indicator.

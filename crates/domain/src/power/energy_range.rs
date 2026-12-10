@@ -121,16 +121,29 @@ fn months(now: OffsetDateTime, offset: UtcOffset, count: usize) -> Vec<Span> {
         .collect()
 }
 
-/// Wh per span: each hour counts in the span holding its start; hours
-/// outside every span are ignored. `spans` must be sorted and contiguous.
+/// Length of one stored energy row.
+pub const HOUR_SECONDS: i64 = 3600;
+
+/// Wh per span. Each hour is split over the spans it overlaps, as if used
+/// evenly within the hour: a local midnight at :30 (UTC+05:30) gives half of
+/// that hour to each day. Parts outside every span are ignored. `spans` must
+/// be sorted and contiguous. Callers read hours from one hour before the first
+/// span starts, so the hour that crosses into it is counted.
 pub fn sum_into(spans: &[Span], hours: &[HourEnergy]) -> Vec<f64> {
     let mut totals = vec![0.0; spans.len()];
     for h in hours {
-        let i = spans.partition_point(|s| s.end <= h.hour_start);
-        if let Some(span) = spans.get(i)
-            && span.start <= h.hour_start
-        {
-            totals[i] += h.wh;
+        let (start, end) = (h.hour_start, h.hour_start + HOUR_SECONDS);
+        let first = spans.partition_point(|s| s.end <= start);
+        for (i, span) in spans.iter().enumerate().skip(first) {
+            if span.start >= end {
+                break;
+            }
+            let overlap = span.end.min(end) - span.start.max(start);
+            if overlap > 0 {
+                #[allow(clippy::cast_precision_loss)] // at most 3600
+                let share = overlap as f64 / HOUR_SECONDS as f64;
+                totals[i] += h.wh * share;
+            }
         }
     }
     totals
@@ -247,5 +260,27 @@ mod tests {
         ];
         assert_eq!(sum_into(&spans, &hours), vec![3.0, 4.5]);
         assert_eq!(sum_into(&[], &hours), Vec::<f64>::new());
+    }
+
+    #[test]
+    fn splits_an_hour_across_a_local_midnight() {
+        // UTC+05:30: local midnight falls at :30 of a UTC hour.
+        let ist = UtcOffset::from_hms(5, 30, 0).unwrap();
+        let spans = EnergyRange::Week.spans(at(2026, Month::December, 10, 12, 0), ist);
+        let midnight = spans[6].start;
+        assert_eq!(midnight.rem_euclid(3600), 1800);
+        // 60 W from 23:30 to 00:30 local, as one UTC hour, then 15 minutes more.
+        let hours = [
+            HourEnergy {
+                hour_start: midnight - 1800,
+                wh: 60.0,
+            },
+            HourEnergy {
+                hour_start: midnight + 1800,
+                wh: 15.0,
+            },
+        ];
+        let wh = sum_into(&spans, &hours);
+        assert_eq!((wh[5], wh[6]), (30.0, 45.0));
     }
 }

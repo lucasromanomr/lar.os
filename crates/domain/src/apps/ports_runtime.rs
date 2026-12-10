@@ -41,6 +41,11 @@ pub trait AppFiles: Send + Sync {
     /// The original compose file, if one was written (apps installed before
     /// settings existed only have the compose file they run from).
     async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// The file the app came with, kept aside while the user's own edit of
+    /// it is the original file; `None` when the user never edited it.
+    async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Keeps `yaml` as the file the app came with, or forgets it (`None`).
+    async fn write_original(&self, id: &AppId, yaml: Option<&str>) -> Result<(), DomainError>;
     /// Keeps a copy of the original compose file (or, without one, the
     /// running one) as the previous version.
     async fn save_previous(&self, id: &AppId) -> Result<(), DomainError>;

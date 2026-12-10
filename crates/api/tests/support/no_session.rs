@@ -1,5 +1,4 @@
-//! Auth ports with no users and no sessions, so every protected request is
-//! anonymous: for checking that routes refuse callers without a session.
+//! An auth layer that knows no session, to check routes refuse visitors.
 
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -13,8 +12,21 @@ use lar_domain::auth::{
     UserRepository, Username,
 };
 
-/// Every auth port, knowing no one.
-pub struct NoOne;
+/// `router` behind the session check, with nobody signed in.
+pub fn without_session(router: axum::Router) -> axum::Router {
+    let no = Arc::new(NoOne);
+    let authenticate = Authenticate::new(no.clone(), no.clone());
+    let auth = AuthState {
+        status: GetAuthStatus::new(no.clone(), authenticate.clone()),
+        setup: SetupAdmin::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
+        login: Login::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
+        logout: Logout::new(no),
+        authenticate,
+    };
+    lar_api::protect(router, auth)
+}
+
+struct NoOne;
 
 #[async_trait]
 impl UserRepository for NoOne {
@@ -22,7 +34,7 @@ impl UserRepository for NoOne {
         Ok(true)
     }
     async fn create_first(&self, _: &Username, _: &str) -> Result<User, DomainError> {
-        Err(DomainError::Conflict("already set up".into()))
+        Err(DomainError::Conflict("x".into()))
     }
     async fn find_credentials(&self, _: &Username) -> Result<Option<Credentials>, DomainError> {
         Ok(None)
@@ -67,18 +79,5 @@ impl Clock for NoOne {
 impl TokenSource for NoOne {
     fn new_token(&self) -> Result<SessionToken, DomainError> {
         Ok(SessionToken::from_bytes([1; 32]))
-    }
-}
-
-/// Auth state over [`NoOne`], ready for `lar_api::protect`.
-pub fn auth_state() -> AuthState {
-    let no = Arc::new(NoOne);
-    let authenticate = Authenticate::new(no.clone(), no.clone());
-    AuthState {
-        status: GetAuthStatus::new(no.clone(), authenticate.clone()),
-        setup: SetupAdmin::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
-        login: Login::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
-        logout: Logout::new(no),
-        authenticate,
     }
 }

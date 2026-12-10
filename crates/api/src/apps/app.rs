@@ -135,8 +135,14 @@ impl From<AppContainer> for ContainerDto {
 #[ts(export)]
 pub struct AppDto {
     pub id: String,
+    /// The name the user chose, or the app's own.
     pub name: String,
+    /// The icon the user chose, or the app's own.
     pub icon: Option<String>,
+    /// Whether `name` is the user's choice.
+    pub custom_name: bool,
+    /// Whether `icon` is the user's choice.
+    pub custom_icon: bool,
     pub web_port: Option<u16>,
     pub web_path: String,
     pub source: AppSourceDto,
@@ -154,6 +160,8 @@ impl From<AppView> for AppDto {
             id: a.id.to_string(),
             name: a.name,
             icon: a.icon,
+            custom_name: v.custom_name,
+            custom_icon: v.custom_icon,
             web_port: a.web_port,
             web_path: a.web_path,
             source: a.source.into(),
