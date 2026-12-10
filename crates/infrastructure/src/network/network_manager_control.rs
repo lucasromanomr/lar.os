@@ -4,8 +4,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::network::{
-    InterfaceKind, InterfaceName, NetworkControl, NetworkInterface, NetworkSnapshot, PrimaryLink, Ssid,
-    WifiBand, WifiNetwork, WifiPassword, WifiSecurity,
+    CHANGE_LIMIT, InterfaceKind, InterfaceName, NetworkControl, NetworkInterface, NetworkSnapshot,
+    PrimaryLink, Ssid, WifiBand, WifiNetwork, WifiPassword, WifiSecurity,
 };
 use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
 
@@ -14,8 +14,8 @@ use super::nm_bus::{
     NmBus, Props, SETTINGS_PATH, Settings, prop, setting,
 };
 use super::nm_mapping::{
-    ACTIVE_ACTIVATED, ACTIVE_DEACTIVATED, DEVICE_ACTIVATED, LinkMetrics, interface_kind, is_listed, key_mgmt,
-    link_state, metric_plan, primary_interface, security,
+    ACTIVE_ACTIVATED, ACTIVE_DEACTIVATED, DEVICE_ACTIVATED, FAMILIES, LinkMetrics, interface_kind, is_listed,
+    key_mgmt, link_state, metric_plan, primary_interface, security,
 };
 
 const IFACE_IP4: &str = "org.freedesktop.NetworkManager.IP4Config";
@@ -25,6 +25,18 @@ const IFACE_AP: &str = "org.freedesktop.NetworkManager.AccessPoint";
 /// How long a Wi-Fi join may take before it counts as failed (wrong password, out of range).
 const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(30);
 const ACTIVATION_POLL: Duration = Duration::from_millis(500);
+
+/// Gives a change up once [`CHANGE_LIMIT`] passes. Dropping the future sends
+/// nothing more, so no call reaches NetworkManager after its restore point
+/// rolled back; a call already sent lands before that and is undone with it.
+async fn within_limit<F>(change: F) -> Result<(), DomainError>
+where
+    F: Future<Output = Result<(), DomainError>>,
+{
+    tokio::time::timeout(CHANGE_LIMIT, change)
+        .await
+        .unwrap_or(Err(DomainError::Unavailable("NetworkManager")))
+}
 
 /// `NetworkControl` over NetworkManager's D-Bus API.
 ///
@@ -87,13 +99,23 @@ impl NetworkManagerControl {
             .ok_or(DomainError::Unavailable("Wi-Fi"))
     }
 
-    async fn ip_info(&self, path: Option<OwnedObjectPath>, iface: &str, default_dest: &str) -> IpInfo {
+    async fn ip_info(
+        &self,
+        path: Option<OwnedObjectPath>,
+        iface: &str,
+        default_dest: &str,
+    ) -> Result<IpInfo, DomainError> {
         let Some(path) = path else {
-            return IpInfo::default();
+            return Ok(IpInfo::default());
         };
-        // shortcut: a vanished config (device going down mid-read) just reads as empty.
-        let Ok(props) = self.bus.get_all(path.as_str(), iface).await else {
-            return IpInfo::default();
+        let props = match self.bus.get_all(path.as_str(), iface).await {
+            Ok(props) => props,
+            // The config vanished (device going down mid-read): NetworkManager answers
+            // "no such object", which `map_err` reads as `Unavailable`.
+            Err(DomainError::Unavailable(_) | DomainError::NotFound(_)) => return Ok(IpInfo::default()),
+            // Anything else (a timeout) must not read as "no gateway": the use cases
+            // decide from it whether cutting a link would lock the user out.
+            Err(e) => return Err(e),
         };
         let entries = |name| prop::<Vec<HashMap<String, OwnedVariant>>>(&props, name).unwrap_or_default();
         let addresses = entries("AddressData")
@@ -115,11 +137,11 @@ impl NetworkManagerControl {
             .filter_map(|r| prop::<u32>(r, "metric"))
             .min();
         let gateway = prop::<String>(&props, "Gateway").filter(|g| !g.is_empty());
-        IpInfo {
+        Ok(IpInfo {
             addresses,
             gateway,
             default_metric,
-        }
+        })
     }
 
     /// Saved Wi-Fi profiles: (settings path, SSID bytes).
@@ -194,8 +216,8 @@ impl NetworkManagerControl {
         let metrics = LinkMetrics {
             name: device.name(),
             kind: interface_kind(device.device_type()),
-            profile: setting::<i64>(&profile, "ipv4", "route-metric").unwrap_or(-1),
-            applied: setting::<i64>(&applied, "ipv4", "route-metric").unwrap_or(-1),
+            profile: FAMILIES.map(|f| setting::<i64>(&profile, f, "route-metric").unwrap_or(-1)),
+            applied: FAMILIES.map(|f| setting::<i64>(&applied, f, "route-metric").unwrap_or(-1)),
         };
         Ok(Some((metrics, applied, version)))
     }
@@ -212,8 +234,8 @@ impl NetworkControl for NetworkManagerControl {
             }
             let v4 = self
                 .ip_info(device.object("Ip4Config"), IFACE_IP4, "0.0.0.0")
-                .await;
-            let v6 = self.ip_info(device.object("Ip6Config"), IFACE_IP6, "::").await;
+                .await?;
+            let v6 = self.ip_info(device.object("Ip6Config"), IFACE_IP6, "::").await?;
             let connection = match device.object("ActiveConnection") {
                 Some(active) => self
                     .bus
@@ -236,16 +258,25 @@ impl NetworkControl for NetworkManagerControl {
                 connection,
                 is_primary: false,
             };
-            rows.push((iface, v4.default_metric));
+            rows.push((iface, v4.default_metric, v6.default_metric));
         }
-        let routes: Vec<_> = rows
-            .iter()
-            .map(|(i, metric)| (i.name.as_str(), metric.filter(|_| i.has_default_route())))
-            .collect();
-        let primary = primary_interface(&routes).map(str::to_owned);
+        let routes = |family: fn(&(NetworkInterface, Option<u32>, Option<u32>)) -> Option<u32>| -> Vec<_> {
+            rows.iter()
+                .map(|row| {
+                    (
+                        row.0.name.as_str(),
+                        family(row).filter(|_| row.0.has_default_route()),
+                    )
+                })
+                .collect()
+        };
+        // IPv4 decides; an IPv6-only network falls back to its default routes.
+        let primary = primary_interface(&routes(|r| r.1))
+            .or_else(|| primary_interface(&routes(|r| r.2)))
+            .map(str::to_owned);
         let interfaces = rows
             .into_iter()
-            .map(|(mut i, _)| {
+            .map(|(mut i, _, _)| {
                 i.is_primary = primary.as_deref() == Some(i.name.as_str());
                 i
             })
@@ -316,158 +347,173 @@ impl NetworkControl for NetworkManagerControl {
         password: Option<&WifiPassword>,
         hidden: bool,
     ) -> Result<(), DomainError> {
-        let device = self.wifi_device().await?;
-        let no_object = ObjectPath::try_from(NO_PATH).map_err(super::nm_bus::map_err)?;
-        let saved = self
-            .wifi_profiles()
-            .await?
-            .into_iter()
-            .find(|(_, s)| s.as_slice() == ssid.as_bytes());
-        let active: OwnedObjectPath = if let Some((profile, _)) = saved {
-            self.bus
-                .call(
-                    NM_PATH,
-                    NM,
-                    "ActivateConnection",
-                    &(&*profile, &*device.path, &no_object),
-                )
+        within_limit(async {
+            let device = self.wifi_device().await?;
+            let no_object = ObjectPath::try_from(NO_PATH).map_err(super::nm_bus::map_err)?;
+            let saved = self
+                .wifi_profiles()
                 .await?
-        } else {
-            // The strongest access point with this name, so NetworkManager can read its security.
-            let mut best: Option<(OwnedObjectPath, u8, WifiSecurity)> = None;
-            if !hidden {
-                let aps: Vec<OwnedObjectPath> = self
-                    .bus
-                    .call(device.path.as_str(), IFACE_WIRELESS, "GetAllAccessPoints", &())
-                    .await?;
-                for ap in aps {
-                    let Ok(props) = self.bus.get_all(ap.as_str(), IFACE_AP).await else {
-                        continue;
-                    };
-                    if prop::<Vec<u8>>(&props, "Ssid").as_deref() != Some(ssid.as_bytes()) {
-                        continue;
-                    }
-                    let strength = prop::<u8>(&props, "Strength").unwrap_or(0);
-                    let sec = security(
-                        prop(&props, "Flags").unwrap_or(0),
-                        prop(&props, "WpaFlags").unwrap_or(0),
-                        prop(&props, "RsnFlags").unwrap_or(0),
-                    );
-                    if best.as_ref().is_none_or(|(_, s, _)| strength > *s) {
-                        best = Some((ap, strength, sec));
+                .into_iter()
+                .find(|(_, s)| s.as_slice() == ssid.as_bytes());
+            let active: OwnedObjectPath = if let Some((profile, _)) = saved {
+                self.bus
+                    .call(
+                        NM_PATH,
+                        NM,
+                        "ActivateConnection",
+                        &(&*profile, &*device.path, &no_object),
+                    )
+                    .await?
+            } else {
+                // The strongest access point with this name, so NetworkManager can read its security.
+                let mut best: Option<(OwnedObjectPath, u8, WifiSecurity)> = None;
+                if !hidden {
+                    let aps: Vec<OwnedObjectPath> = self
+                        .bus
+                        .call(device.path.as_str(), IFACE_WIRELESS, "GetAllAccessPoints", &())
+                        .await?;
+                    for ap in aps {
+                        let Ok(props) = self.bus.get_all(ap.as_str(), IFACE_AP).await else {
+                            continue;
+                        };
+                        if prop::<Vec<u8>>(&props, "Ssid").as_deref() != Some(ssid.as_bytes()) {
+                            continue;
+                        }
+                        let strength = prop::<u8>(&props, "Strength").unwrap_or(0);
+                        let sec = security(
+                            prop(&props, "Flags").unwrap_or(0),
+                            prop(&props, "WpaFlags").unwrap_or(0),
+                            prop(&props, "RsnFlags").unwrap_or(0),
+                        );
+                        if best.as_ref().is_none_or(|(_, s, _)| strength > *s) {
+                            best = Some((ap, strength, sec));
+                        }
                     }
                 }
-            }
-            let mut connection: HashMap<&str, Variant<'_>> = HashMap::new();
-            connection.insert("id", Variant::from(ssid.to_display()));
-            connection.insert("type", Variant::from("802-11-wireless"));
-            let mut wireless: HashMap<&str, Variant<'_>> = HashMap::new();
-            wireless.insert("ssid", Variant::from(ssid.as_bytes().to_vec()));
-            wireless.insert("mode", Variant::from("infrastructure"));
-            if hidden {
-                wireless.insert("hidden", Variant::from(true));
-            }
-            let mut settings: HashMap<&str, HashMap<&str, Variant<'_>>> = HashMap::new();
-            settings.insert("connection", connection);
-            settings.insert("802-11-wireless", wireless);
-            if let Some(password) = password {
-                let mut sec: HashMap<&str, Variant<'_>> = HashMap::new();
-                sec.insert("key-mgmt", Variant::from(key_mgmt(best.as_ref().map(|b| b.2))));
-                sec.insert("psk", Variant::from(password.expose()));
-                settings.insert("802-11-wireless-security", sec);
-            }
-            let specific = match &best {
-                Some((ap, _, _)) => &**ap,
-                None => &no_object,
+                let mut connection: HashMap<&str, Variant<'_>> = HashMap::new();
+                connection.insert("id", Variant::from(ssid.to_display()));
+                connection.insert("type", Variant::from("802-11-wireless"));
+                let mut wireless: HashMap<&str, Variant<'_>> = HashMap::new();
+                wireless.insert("ssid", Variant::from(ssid.as_bytes().to_vec()));
+                wireless.insert("mode", Variant::from("infrastructure"));
+                if hidden {
+                    wireless.insert("hidden", Variant::from(true));
+                }
+                let mut settings: HashMap<&str, HashMap<&str, Variant<'_>>> = HashMap::new();
+                settings.insert("connection", connection);
+                settings.insert("802-11-wireless", wireless);
+                if let Some(password) = password {
+                    let mut sec: HashMap<&str, Variant<'_>> = HashMap::new();
+                    sec.insert("key-mgmt", Variant::from(key_mgmt(best.as_ref().map(|b| b.2))));
+                    sec.insert("psk", Variant::from(password.expose()));
+                    settings.insert("802-11-wireless-security", sec);
+                }
+                let specific = match &best {
+                    Some((ap, _, _)) => &**ap,
+                    None => &no_object,
+                };
+                let (_profile, active): (OwnedObjectPath, OwnedObjectPath) = self
+                    .bus
+                    .call(
+                        NM_PATH,
+                        NM,
+                        "AddAndActivateConnection",
+                        &(settings, &*device.path, specific),
+                    )
+                    .await?;
+                active
             };
-            let (_profile, active): (OwnedObjectPath, OwnedObjectPath) = self
-                .bus
-                .call(
-                    NM_PATH,
-                    NM,
-                    "AddAndActivateConnection",
-                    &(settings, &*device.path, specific),
-                )
-                .await?;
-            active
-        };
-        self.wait_activated(&active).await
+            self.wait_activated(&active).await
+        })
+        .await
     }
 
     async fn disconnect_wifi(&self) -> Result<(), DomainError> {
-        let device = self.wifi_device().await?;
-        self.bus
-            .call_unit(device.path.as_str(), IFACE_DEVICE, "Disconnect", &())
-            .await
-            .map_err(|e| match e {
-                DomainError::Invalid(_) => DomainError::Conflict("Wi-Fi is not connected".into()),
-                other => other,
-            })
+        within_limit(async {
+            let device = self.wifi_device().await?;
+            self.bus
+                .call_unit(device.path.as_str(), IFACE_DEVICE, "Disconnect", &())
+                .await
+                .map_err(|e| match e {
+                    DomainError::Invalid(_) => DomainError::Conflict("Wi-Fi is not connected".into()),
+                    other => other,
+                })
+        })
+        .await
     }
 
     async fn forget_wifi(&self, ssid: &Ssid) -> Result<(), DomainError> {
-        let matching: Vec<_> = self
-            .wifi_profiles()
-            .await?
-            .into_iter()
-            .filter(|(_, s)| s.as_slice() == ssid.as_bytes())
-            .collect();
-        if matching.is_empty() {
-            return Err(DomainError::NotFound("saved Wi-Fi network".into()));
-        }
-        for (path, _) in matching {
-            self.bus
-                .call_unit(path.as_str(), IFACE_CONNECTION, "Delete", &())
-                .await?;
-        }
-        Ok(())
+        within_limit(async {
+            let matching: Vec<_> = self
+                .wifi_profiles()
+                .await?
+                .into_iter()
+                .filter(|(_, s)| s.as_slice() == ssid.as_bytes())
+                .collect();
+            if matching.is_empty() {
+                return Err(DomainError::NotFound("saved Wi-Fi network".into()));
+            }
+            for (path, _) in matching {
+                self.bus
+                    .call_unit(path.as_str(), IFACE_CONNECTION, "Delete", &())
+                    .await?;
+            }
+            Ok(())
+        })
+        .await
     }
 
     async fn set_wifi_enabled(&self, enabled: bool) -> Result<(), DomainError> {
-        self.bus
-            .set(NM_PATH, NM, "WirelessEnabled", Variant::from(enabled))
-            .await
+        within_limit(async {
+            self.bus
+                .set(NM_PATH, NM, "WirelessEnabled", Variant::from(enabled))
+                .await
+        })
+        .await
     }
 
     async fn apply_primary(&self, link: &PrimaryLink) -> Result<(), DomainError> {
-        let mut active = Vec::new();
-        for device in self.devices().await? {
-            if let Some((metrics, applied, version)) = self.link_metrics(&device).await? {
-                active.push((device, metrics, applied, version));
+        within_limit(async {
+            let mut active = Vec::new();
+            for device in self.devices().await? {
+                if let Some((metrics, applied, version)) = self.link_metrics(&device).await? {
+                    active.push((device, metrics, applied, version));
+                }
             }
-        }
-        let links: Vec<_> = active.iter().map(|(_, m, _, _)| m.clone()).collect();
-        for (name, metric) in metric_plan(&links, link) {
-            let Some((device, _, applied, version)) = active.iter().find(|(_, m, _, _)| m.name == name)
-            else {
-                continue;
-            };
-            let mut applied: HashMap<&str, HashMap<&str, Variant<'_>>> = applied
-                .iter()
-                .map(|(group, fields)| {
-                    let fields = fields
-                        .iter()
-                        .filter_map(|(k, v)| Some((k.as_str(), Variant::from(v.try_clone().ok()?))))
-                        .collect();
-                    (group.as_str(), fields)
-                })
-                .collect();
-            for family in ["ipv4", "ipv6"] {
-                applied
-                    .entry(family)
-                    .or_default()
-                    .insert("route-metric", Variant::from(metric));
+            let links: Vec<_> = active.iter().map(|(_, m, _, _)| m.clone()).collect();
+            for (name, metrics) in metric_plan(&links, link)? {
+                let Some((device, _, applied, version)) = active.iter().find(|(_, m, _, _)| m.name == name)
+                else {
+                    continue;
+                };
+                let mut applied: HashMap<&str, HashMap<&str, Variant<'_>>> = applied
+                    .iter()
+                    .map(|(group, fields)| {
+                        let fields = fields
+                            .iter()
+                            .filter_map(|(k, v)| Some((k.as_str(), Variant::from(v.try_clone().ok()?))))
+                            .collect();
+                        (group.as_str(), fields)
+                    })
+                    .collect();
+                for (family, metric) in FAMILIES.into_iter().zip(metrics) {
+                    applied
+                        .entry(family)
+                        .or_default()
+                        .insert("route-metric", Variant::from(metric));
+                }
+                // Runtime only: the saved profile (netplan's, under /run) stays as it is.
+                self.bus
+                    .call_unit(
+                        device.path.as_str(),
+                        IFACE_DEVICE,
+                        "Reapply",
+                        &(applied, *version, 0u32),
+                    )
+                    .await?;
             }
-            // Runtime only: the saved profile (netplan's, under /run) stays as it is.
-            self.bus
-                .call_unit(
-                    device.path.as_str(),
-                    IFACE_DEVICE,
-                    "Reapply",
-                    &(applied, *version, 0u32),
-                )
-                .await?;
-        }
-        Ok(())
+            Ok(())
+        })
+        .await
     }
 }
