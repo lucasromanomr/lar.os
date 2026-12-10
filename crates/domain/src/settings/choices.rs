@@ -50,7 +50,7 @@ choice!(
     }
 );
 choice!(
-    /// Which releases the updater follows (the updater itself comes later).
+    /// Which releases the updater follows (`docs/features/updates.md`).
     UpdateChannel, "update channel", { Stable => "stable", Beta => "beta" }
 );
 

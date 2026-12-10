@@ -10,6 +10,8 @@ pub struct Settings {
     pub wallpaper: Wallpaper,
     pub timezone: Timezone,
     pub update_channel: UpdateChannel,
+    /// Install new versions of the channel on their own, at night (`docs/features/updates.md`).
+    pub auto_install_updates: bool,
     pub reduce_transparency: bool,
     pub dock_magnification: bool,
 }
@@ -24,6 +26,7 @@ impl Default for Settings {
             wallpaper: Wallpaper::default(),
             timezone: Timezone::default(),
             update_channel: UpdateChannel::default(),
+            auto_install_updates: false,
             reduce_transparency: false,
             dock_magnification: true,
         }
@@ -40,6 +43,7 @@ pub struct SettingsPatch {
     pub wallpaper: Option<Wallpaper>,
     pub timezone: Option<Timezone>,
     pub update_channel: Option<UpdateChannel>,
+    pub auto_install_updates: Option<bool>,
     pub reduce_transparency: Option<bool>,
     pub dock_magnification: Option<bool>,
 }
@@ -55,6 +59,7 @@ impl SettingsPatch {
             wallpaper,
             timezone,
             update_channel,
+            auto_install_updates,
             reduce_transparency,
             dock_magnification,
         } = self;
@@ -70,6 +75,7 @@ impl SettingsPatch {
         set(&mut settings.wallpaper, wallpaper);
         set(&mut settings.timezone, timezone);
         set(&mut settings.update_channel, update_channel);
+        set(&mut settings.auto_install_updates, auto_install_updates);
         set(&mut settings.reduce_transparency, reduce_transparency);
         set(&mut settings.dock_magnification, dock_magnification);
     }
@@ -89,6 +95,7 @@ mod tests {
         assert_eq!(s.wallpaper, Wallpaper::Builtin("default".into()));
         assert_eq!(s.timezone.as_str(), "UTC");
         assert_eq!(s.update_channel, UpdateChannel::Stable);
+        assert!(!s.auto_install_updates);
         assert!(!s.reduce_transparency);
         assert!(s.dock_magnification);
     }
