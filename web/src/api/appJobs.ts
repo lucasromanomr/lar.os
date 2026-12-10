@@ -6,6 +6,8 @@ import type { AppSettingsDto } from "./generated/AppSettingsDto";
 import type { AppSettingsPatch } from "./generated/AppSettingsPatch";
 import type { AppSettingsSaved } from "./generated/AppSettingsSaved";
 import type { ContainerEventDto } from "./generated/ContainerEventDto";
+import type { GpuDto } from "./generated/GpuDto";
+import type { GpuModeDto } from "./generated/GpuModeDto";
 import type { ConvertRequest } from "./generated/ConvertRequest";
 import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { CustomAppRequest } from "./generated/CustomAppRequest";
@@ -18,7 +20,7 @@ import type { PlannedPortDto } from "./generated/PlannedPortDto";
 import type { RestartPolicyDto } from "./generated/RestartPolicyDto";
 import { request } from "./client";
 
-export type { AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, RestartPolicyDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
+export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, RestartPolicyDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
 
 const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
 
@@ -28,6 +30,7 @@ export const jobsApi = {
   custom: (body: CustomAppRequest) => request<JobTicketDto>("POST", "/v1/apps/custom", body),
   convert: (body: ConvertRequest) => request<ConvertedAppDto>("POST", "/v1/apps/custom/convert", body),
   update: (id: string) => request<JobTicketDto>("POST", `${app(id)}/update`),
+  gpu: () => request<GpuDto>("GET", "/v1/apps/gpu"),
   settings: (id: string) => request<AppSettingsDto>("GET", `${app(id)}/settings`),
   saveSettings: (id: string, body: AppSettingsPatch) => request<AppSettingsSaved>("PATCH", `${app(id)}/settings`, body),
   rollback: (id: string) => request<JobTicketDto>("POST", `${app(id)}/rollback`),

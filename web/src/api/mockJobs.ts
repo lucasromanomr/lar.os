@@ -23,14 +23,14 @@ const mockUpdated = new Set<string>();
 /** Starts a fake job that runs with the clock. */
 export function startMockJob(appId: string, kind: JobKindDto): { jobId: number; appId: string } {
   const id = nextId++;
-  started.push({ job: { id, appId, kind, bytesTotal: kind === "remove" ? 0 : 180 * MiB }, at: Date.now() });
+  started.push({ job: { id, appId, kind, bytesTotal: kind === "remove" || kind === "reconfigure" ? 0 : 180 * MiB }, at: Date.now() });
   return { jobId: id, appId };
 }
 
 /** Where a fake job is now: pulling for 70% of its time, then starting, then done. */
 export function snapshot({ job, at }: Started, now = Date.now()): JobDto {
   const progress = Math.min(1, (now - at) / RUN_MS);
-  const phase = progress >= 1 ? "done" : job.kind === "remove" ? "removing" : progress < 0.7 ? "pulling" : "starting";
+  const phase = progress >= 1 ? "done" : job.kind === "remove" ? "removing" : job.kind === "reconfigure" ? "starting" : progress < 0.7 ? "pulling" : "starting";
   if (phase === "done" && job.kind === "install") mockInstalled.add(job.appId);
   if (phase === "done" && job.kind === "remove") {
     mockInstalled.delete(job.appId);

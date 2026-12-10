@@ -73,6 +73,7 @@ impl World {
             repo: self.clone(),
             settings: self.clone(),
             networks: self.clone(),
+            gpu: self.clone(),
             engine: self.clone(),
             images: self.clone(),
             compose: self.clone(),

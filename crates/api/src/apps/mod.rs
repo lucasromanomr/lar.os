@@ -13,8 +13,8 @@ pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDt
 pub use jobs::{
     AppFormDto, AppJobsState, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved,
     AppUpdateDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, EnvVarDto,
-    FormPortDto, FormVolumeDto, InstallPreviewDto, InstallRequest, JobDto, JobKindDto, JobPhaseDto,
-    JobTicketDto, PermissionsDto, PlannedPortDto, RestartPolicyDto, job_routes,
+    FormPortDto, FormVolumeDto, GpuDto, GpuModeDto, InstallPreviewDto, InstallRequest, JobDto, JobKindDto,
+    JobPhaseDto, JobTicketDto, PermissionsDto, PlannedPortDto, RestartPolicyDto, job_routes,
 };
 pub use list::AppsOverviewDto;
 pub use logs::{LogLineDto, LogSourceDto};

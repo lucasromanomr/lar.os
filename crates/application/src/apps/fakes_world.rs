@@ -97,6 +97,7 @@ impl World {
             repo: me.clone(),
             settings: me.clone(),
             networks: me.clone(),
+            gpu: me.clone(),
             engine: Arc::new(Engine {
                 containers: Some(vec![]),
                 ..Default::default()

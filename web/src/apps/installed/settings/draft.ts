@@ -1,5 +1,5 @@
 // An app's settings as the form holds them, and the smallest PATCH that saves the changes.
-import type { AppNetworkDto, AppSettingsDto, AppSettingsPatch, RestartPolicyDto } from "@/api/appJobs";
+import type { AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuDto, GpuModeDto, RestartPolicyDto } from "@/api/appJobs";
 
 /** Mirrors the server: below this most apps do not start. */
 export const MIN_MEMORY_MIB = 32;
@@ -11,11 +11,12 @@ export type SettingsDraft = {
   memoryMib: string;
   readOnly: string[];
   network: AppNetworkDto;
+  gpu: GpuModeDto;
 };
 
 /** The form's starting values. */
 export function draftOf(s: AppSettingsDto): SettingsDraft {
-  return { autoUpdate: s.autoUpdate, restart: s.restart, memoryMib: s.memoryMib === null ? "" : String(s.memoryMib), readOnly: s.readOnly, network: s.network };
+  return { autoUpdate: s.autoUpdate, restart: s.restart, memoryMib: s.memoryMib === null ? "" : String(s.memoryMib), readOnly: s.readOnly, network: s.network, gpu: s.gpu };
 }
 
 /** The memory field as a number (0 = no limit), or `null` when it is not a valid limit. */
@@ -39,12 +40,19 @@ export function patchOf(saved: AppSettingsDto, draft: SettingsDraft): AppSetting
   if (memory !== (saved.memoryMib ?? 0)) patch.memoryMib = memory;
   if (!sameSet(draft.readOnly, saved.readOnly)) patch.readOnly = draft.readOnly;
   if (draft.network !== saved.network) patch.network = draft.network;
+  if (draft.gpu !== saved.gpu) patch.gpu = draft.gpu;
   return patch;
 }
 
 /** Whether saving `patch` restarts the app (anything beyond the auto-update switch). */
 export function restartsApp(patch: AppSettingsPatch): boolean {
   return Object.keys(patch).some((key) => key !== "autoUpdate");
+}
+
+/** The hardware an app would get, in short: `renderD128, video19, media0` or `NVIDIA`. */
+export function gpuSummary(gpu: GpuDto): string {
+  const nodes = [...gpu.renderNodes, ...gpu.videoDevices].map((p) => p.slice(p.lastIndexOf("/") + 1));
+  return [...(gpu.nvidia ? ["NVIDIA"] : []), ...nodes].join(", ");
 }
 
 /** `readOnly` with `path` added or removed. */
