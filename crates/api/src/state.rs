@@ -3,4 +3,5 @@
 #[derive(Debug, Clone)]
 pub struct AppState {
     pub system: crate::system::SystemState,
+    pub files: crate::files::FilesState,
 }

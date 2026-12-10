@@ -4,6 +4,7 @@
 //! live next to the entities they serve; adapters implement them elsewhere.
 
 pub mod error;
+pub mod files;
 pub mod system;
 
 pub use error::DomainError;

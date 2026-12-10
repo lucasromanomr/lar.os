@@ -4,6 +4,7 @@
 //! the public contract and never leak domain types to the wire directly.
 
 pub mod error;
+pub mod files;
 mod state;
 pub mod system;
 
@@ -19,5 +20,6 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
         .nest("/api/v1/system", system::routes(state.system))
+        .nest("/api/v1/files", files::routes(state.files))
         .layer(TraceLayer::new_for_http())
 }

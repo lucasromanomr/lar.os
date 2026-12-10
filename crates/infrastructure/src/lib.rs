@@ -2,6 +2,7 @@
 //! outside systems. Each adapter implements one domain port, one per file.
 
 pub mod db;
+pub mod files;
 pub mod system;
 
 pub use sqlx::SqlitePool;
