@@ -1,6 +1,7 @@
 //! Composition of the apps feature: its use cases, and the two background
 //! loops it needs (the daily update check and Docker's container events).
 
+use lar_domain::files::Trash;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -36,6 +37,7 @@ pub fn build(
     config: &Config,
     db: SqlitePool,
     catalog: Arc<dyn CatalogCache>,
+    trash: Arc<dyn Trash>,
     shutdown: &CancellationToken,
 ) -> anyhow::Result<Apps> {
     let repo = Arc::new(SqliteAppRepository::new(db.clone()));
@@ -51,7 +53,7 @@ pub fn build(
         engine: engine.clone(),
         images: engine.clone(),
         compose: Arc::new(DockerComposeCli::default()),
-        files: Arc::new(LocalAppFiles::new(&config.data_dir.join("apps"), &files_root)?),
+        files: Arc::new(LocalAppFiles::new(&config.data_dir.join("apps"), &files_root)?.with_trash(trash)),
         host_ports: Arc::new(ProcHostPorts::default()),
         tasks: Arc::new(TokioTaskRunner::new(shutdown.child_token())),
         catalog,
