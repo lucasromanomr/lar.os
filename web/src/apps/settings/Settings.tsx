@@ -3,6 +3,7 @@ import { Suspense, useState } from "react";
 import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
+import { useSettingsRequest } from "./navigation";
 import { PageList } from "./PageList";
 import { PAGES, SECTIONS } from "./pages";
 
@@ -14,7 +15,14 @@ export function Settings() {
   const host = useAppHost();
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
-  const [pageId, setPageId] = useState<string | null>(stacked ? null : "general");
+  const requested = useSettingsRequest();
+  const [pageId, setPageId] = useState<string | null>(requested.pageId ?? (stacked ? null : "general"));
+  // A page asked for while Settings is already open (adjusting state during render, no effect).
+  const [seenRequest, setSeenRequest] = useState(requested.seq);
+  if (requested.seq !== seenRequest) {
+    setSeenRequest(requested.seq);
+    setPageId(requested.pageId);
+  }
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const page = PAGES.find((p) => p.id === pageId) ?? (stacked ? undefined : PAGES[0]);
 
