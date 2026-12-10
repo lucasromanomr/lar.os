@@ -7,10 +7,20 @@ import { storeStep, storedStep } from "./steps";
 import { Welcome } from "./Welcome";
 
 const patches: unknown[] = [];
+/** Trial mode as the summary reports it, and whether the server refuses a zone change. */
+let trial = false;
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 setTransport(async (input, init) => {
+  const url = new URL(String(input), "http://lar.test");
   const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
-  if (init?.method === "PATCH") patches.push(body);
-  const answer = settingsMock(init?.method ?? "GET", new URL(String(input), "http://lar.test"), body);
+  if (url.pathname === "/api/v1/system/summary") return trial ? json(200, { trial: true }) : new Response(null, { status: 404 });
+  if (init?.method === "PATCH") {
+    patches.push(body);
+    if (trial && body && typeof body === "object" && "timezone" in body) {
+      return json(403, { error: "disabled in trial mode", code: "trial_mode" });
+    }
+  }
+  const answer = settingsMock(init?.method ?? "GET", url, body);
   return answer ?? new Response(null, { status: 404 });
 });
 
@@ -18,6 +28,19 @@ describe("Welcome", () => {
   afterEach(() => {
     storeStep(null);
     patches.length = 0;
+    trial = false;
+  });
+
+  it("in trial mode shows the server's time zone read-only and sends only the name", async () => {
+    trial = true;
+    storeStep("server");
+    render(<Welcome onDone={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("Server name"), { target: { value: "LarOS" } });
+    expect(screen.getByLabelText("Time zone").tagName).toBe("OUTPUT");
+    expect(screen.getByText(/Trial mode: Home io manages/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Pick a look")).toBeTruthy();
+    expect(patches).toEqual([{ name: "LarOS" }]);
   });
 
   it("walks through every step, saving as it goes", async () => {

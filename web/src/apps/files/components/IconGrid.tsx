@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ContextMenuArea, cx } from "@/design";
 import { FileIcon } from "./FileIcon";
 import { entryItems } from "./entryMenu";
@@ -9,8 +10,8 @@ export function IconGrid(props: EntriesViewProps) {
   const { entries, selected, handlers } = props;
   return (
     <ul className={styles.grid}>
-      {entries.map((entry) => (
-        <li key={entry.path}>
+      {entries.map((entry, index) => (
+        <li key={entry.path} className="enter-stagger" style={{ "--i": index } as CSSProperties}>
           <ContextMenuArea items={entryItems(entry, selected, handlers)}>
             <button type="button" className={cx(styles.tile, "sq")} {...pressProps(entry, props)}>
               <FileIcon entry={entry} size={64} thumbnail />

@@ -70,6 +70,21 @@ function SearchResults() {
 - **Automatic pending state**: No need to manually manage `setIsLoading(true/false)`
 - **Error resilience**: Pending state correctly resets even if the transition throws
 - **Better responsiveness**: Keeps the UI responsive during updates
-- **Interrupt handling**: New transitions automatically cancel pending ones
+- **Interrupt handling**: A new transition takes over the pending state, but it does **not** cancel earlier async work
+
+**Caveat: out-of-order responses.** Starting a new transition does not abort the previous request. In the example above, an old search that resolves after a newer one still runs `setResults(data)` and overwrites the current results. Ignore stale responses (compare against the latest query, e.g. a ref) or abort the previous request with an `AbortController`:
+
+```tsx
+const latest = useRef(0)
+
+const handleSearch = (value: string) => {
+  setQuery(value)
+  const id = ++latest.current
+  startTransition(async () => {
+    const data = await fetchResults(value)
+    if (id === latest.current) setResults(data) // drop responses that arrived late
+  })
+}
+```
 
 Reference: [useTransition](https://react.dev/reference/react/useTransition)

@@ -10,4 +10,6 @@ pub trait SystemTimezone: Send + Sync {
     async fn exists(&self, zone: &Timezone) -> Result<bool, DomainError>;
     /// Makes `zone` the machine's time zone. `Unavailable` where that cannot be done.
     async fn apply(&self, zone: &Timezone) -> Result<(), DomainError>;
+    /// The zone the machine runs on now, or `None` when it cannot be told.
+    async fn current(&self) -> Result<Option<Timezone>, DomainError>;
 }

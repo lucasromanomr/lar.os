@@ -44,7 +44,20 @@ The server runs as root, so a badly resolved path would be an open door to the w
 - `POST /mkdir { path }`: creates a folder (the parent must exist). `201` with the entry; `409` if it already exists.
 - `POST /rename { path, newName }`: changes the name within the same folder. `200` with the entry; `409` if the name is taken.
 - `POST /move { from, toDir }`: moves to another folder keeping the name. `200` with the entry; `409` if the name is taken at the destination; `400` when trying to move a folder into itself.
-- The root cannot be renamed, moved or sent to the trash (`400`).
+- `POST /copy { from, toDir }`: copies a file, link or whole folder into `toDir`. Links are copied as links, never followed. When `toDir` already has that name the copy is called "name copy.ext", then "name copy 2.ext" and so on (folders keep their dots, so "v1.2" becomes "v1.2 copy"). Setting `toDir` to the item's own folder is "Duplicate". `201` with the new entry; `400` when copying a folder into itself (also through a link that leads back inside it); `404` when the source is gone. A failed copy removes what it had written.
+- `GET /info?path=`: "Get Info" numbers: `{ files, folders, bytes, truncated }`. Links count as files of their own size; the item itself is not counted as a folder. The walk stops after 200,000 items and sets `truncated` so a huge folder cannot keep the Pi busy. Unreadable sub-folders are skipped.
+- The root cannot be renamed, moved, copied or sent to the trash (`400`).
+
+## Compress and extract
+- `POST /compress { paths }`: zips 1 to 1,000 items that share one folder into a new `.zip` in that folder: "<name>.zip" for one item, "Archive.zip" for several, with " copy" added when the name is taken. Folders go in whole and links go in as links. Media and archives (jpg, mp4, mp3, zip...) are stored as they are, everything else is deflated, so the Pi does not spend CPU on files that will not shrink. `201` with the new entry; `400` for an empty list, repeats, the root or items from different folders.
+- `POST /extract { path }`: unpacks a `.zip`, `.tar`, `.tar.gz` or `.tgz` into a new folder next to it named after the archive ("Trip.zip" → "Trip", or "Trip copy" when taken). `201` with the folder; `400` for other files, damaged or encrypted archives, and archives that do not fit.
+- Every name inside an archive is hostile: only plain relative names are written, so `../x` or `/etc/x` entries are skipped and nothing lands outside the new folder. Links, devices and other special entries are skipped too; files keep default permissions. At most 200,000 entries, and the bytes written stop at the disk's free space minus 256 MB, so a zip bomb cannot fill the disk.
+- A failed compress or extract removes what it had written.
+
+## Sidebar
+- The folders pinned in the Files sidebar are kept on the server so every device shows the same list (table `files_sidebar`, one row with a JSON array).
+- `GET /sidebar` answers `{ places: string[] | null }`; `null` means the list was never changed and the UI shows its own defaults.
+- `PUT /sidebar { places }` replaces the whole list, in order. At most 32 folders, no repeats, every path checked like any other (`400` otherwise). A pinned folder that is later deleted stays in the list; the UI shows it as missing and lets the person remove it.
 
 ## Trash
 - `POST /trash { path }`: takes the item out of the root and stores it in `<LAR_DATA_DIR>/trash/<id>`, recording it in the database (table `files_trash`: id, original path, name, kind, size and when it was trashed). Answers `{ id }`. A folder's size is the sum of the files inside it.
@@ -60,4 +73,5 @@ LarOS's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 confli
 
 ## Known limits
 - Between the path check and the operation there is a short window in which a link could be swapped on disk. Only someone who can already write inside the root could do this; acceptable for a one-person server.
+- Copies, compress and extract run inside the request: copying a very large folder keeps the request open until it ends.
 - Rename and move check whether the destination is free and then rename; two simultaneous requests for the same name may make one overwrite the other.

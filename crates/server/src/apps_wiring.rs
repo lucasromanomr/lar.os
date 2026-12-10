@@ -7,16 +7,17 @@ use std::time::Duration;
 use anyhow::Context;
 use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
-    AppsRuntime, CheckUpdates, ControlApp, ConvertCustomApp, GetAppLogs, GetAppStats, InstallCustomApp,
-    InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp,
-    WatchAppEvents,
+    AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckUpdates, ControlApp, ConvertCustomApp, EditAppCompose,
+    GetAppCompose, GetAppLogs, GetAppSettings, GetAppStats, GetAppVersions, GetGpu, InstallCustomApp,
+    InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp,
+    UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::{
-    BollardEngine, BroadcastAppEvents, DockerComposeCli, LarComposeSources, LocalAppFiles, ProcHostPorts,
-    SqliteAppRepository, TokioTaskRunner, docker_arch, host_timezone,
+    BollardEngine, BroadcastAppEvents, DockerComposeCli, HostGpuProbe, LarComposeSources, LocalAppFiles,
+    ProcHostPorts, SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch, host_timezone,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -37,13 +38,16 @@ pub fn build(
     catalog: Arc<dyn CatalogCache>,
     shutdown: &CancellationToken,
 ) -> anyhow::Result<Apps> {
-    let repo = Arc::new(SqliteAppRepository::new(db));
+    let repo = Arc::new(SqliteAppRepository::new(db.clone()));
     let engine = Arc::new(BollardEngine::connect());
     let events = Arc::new(BroadcastAppEvents::default());
     let files_root = std::fs::canonicalize(&config.files_root)
         .with_context(|| format!("resolve {}", config.files_root.display()))?;
     let rt = AppsRuntime {
         repo: repo.clone(),
+        settings: Arc::new(SqliteAppSettings::new(db)),
+        networks: engine.clone(),
+        gpu: Arc::new(HostGpuProbe::new("/dev", engine.as_ref().clone())),
         engine: engine.clone(),
         images: engine.clone(),
         compose: Arc::new(DockerComposeCli::default()),
@@ -63,12 +67,15 @@ pub fn build(
     let updates = Arc::new(CheckUpdates::new(rt.clone()));
     let watch = WatchAppEvents::new(events, engine.clone());
     let background = vec![
-        tokio::spawn(check_updates_daily(updates.clone(), shutdown.child_token())),
+        tokio::spawn(check_updates_daily(
+            AutoUpdateApps::new(rt.clone(), updates.clone(), UpdateApp::new(rt.clone())),
+            shutdown.child_token(),
+        )),
         tokio::spawn(forward_docker_events(watch.clone(), shutdown.child_token())),
     ];
     Ok(Apps {
         state: AppsState {
-            list: ListApps::new(repo.clone(), engine.clone()),
+            list: ListApps::new(repo.clone(), engine.clone(), rt.settings.clone()),
             control: ControlApp::new(repo.clone(), engine.clone()),
             logs: GetAppLogs::new(repo.clone(), engine.clone()),
             stats: GetAppStats::new(repo, engine),
@@ -81,7 +88,15 @@ pub fn build(
             update: UpdateApp::new(rt.clone()),
             rollback: RollbackApp::new(rt.clone()),
             remove: RemoveApp::new(rt.clone()),
+            settings: GetAppSettings::new(rt.clone()),
+            update_settings: UpdateAppSettings::new(rt.clone()),
+            compose: GetAppCompose::new(rt.clone()),
+            check_compose: CheckAppCompose::new(rt.clone()),
+            edit_compose: EditAppCompose::new(rt.clone()),
+            reset_compose: ResetAppCompose::new(rt.clone()),
+            gpu: GetGpu::new(rt.gpu.clone()),
             jobs: ListJobs::new(rt.board.clone()),
+            versions: GetAppVersions::new(rt.clone(), updates.clone()),
             updates,
             events: watch,
         },
@@ -90,8 +105,8 @@ pub fn build(
 }
 
 /// Looks for app updates a few minutes after start (the catalog is fresh by
-/// then) and once a day after that.
-async fn check_updates_daily(updates: Arc<CheckUpdates>, shutdown: CancellationToken) {
+/// then) and once a day after that, installing the ones set to update themselves.
+async fn check_updates_daily(round: AutoUpdateApps, shutdown: CancellationToken) {
     const FIRST: Duration = Duration::from_secs(5 * 60);
     const PERIOD: Duration = Duration::from_secs(24 * 60 * 60);
     let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + FIRST, PERIOD);
@@ -103,8 +118,13 @@ async fn check_updates_daily(updates: Arc<CheckUpdates>, shutdown: CancellationT
         }
         tokio::select! {
             () = shutdown.cancelled() => return,
-            result = updates.execute() => match result {
-                Ok(found) => tracing::info!(apps = found.len(), "app update check done"),
+            result = round.execute() => match result {
+                Ok(r) => tracing::info!(
+                    found = r.found.len(),
+                    started = r.started.len(),
+                    held = r.held.len(),
+                    "app update check done"
+                ),
                 Err(e) => tracing::warn!(error = %e, "app update check failed"),
             },
         }

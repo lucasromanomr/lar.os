@@ -13,8 +13,8 @@ use lar_domain::DomainError;
 use lar_domain::apps::{
     AppContainer, AppEvent, AppEvents, AppFiles, AppId, AppRepository, BackgroundTask, ComposeProject,
     ComposeRunner, ContainerAction, ContainerEngine, ContainerEvent, ContainerEvents, ContainerUsage,
-    EventStream, HostPorts, ImageRef, ImageStore, InstallDefaults, InstalledApp, LogLines, LogQuery,
-    PullProgress, TaskRunner,
+    EventStream, HostPorts, ImageRef, ImageStore, InstallDefaults, InstalledApp, LocalImage, LogLines,
+    LogQuery, PullProgress, TaskRunner,
 };
 use lar_domain::store::{Catalog, CatalogCache, LocalizedText, StoreApp};
 use tokio::sync::broadcast;
@@ -27,6 +27,10 @@ pub struct World {
     pub taken: Mutex<BTreeSet<u16>>,
     pub previous: Mutex<Option<String>>,
     pub tasks: Mutex<Vec<BackgroundTask>>,
+    pub settings: Mutex<lar_domain::apps::AppSettings>,
+    /// The original compose file (`docker-compose.base.yml`) and the store's copy kept aside.
+    pub base: Mutex<Option<String>>,
+    pub original: Mutex<Option<String>>,
     catalog: Arc<Catalog>,
     events: broadcast::Sender<AppEvent>,
 }
@@ -61,6 +65,9 @@ impl World {
             taken: Mutex::default(),
             previous: Mutex::default(),
             tasks: Mutex::default(),
+            settings: Mutex::default(),
+            base: Mutex::default(),
+            original: Mutex::default(),
             catalog: Arc::new(catalog),
             events: broadcast::channel(64).0,
         })
@@ -69,6 +76,9 @@ impl World {
     pub fn runtime(self: &Arc<Self>) -> AppsRuntime {
         AppsRuntime {
             repo: self.clone(),
+            settings: self.clone(),
+            networks: self.clone(),
+            gpu: self.clone(),
             engine: self.clone(),
             images: self.clone(),
             compose: self.clone(),
@@ -149,8 +159,12 @@ impl ImageStore for World {
     async fn exists(&self, _: &ImageRef) -> Result<bool, DomainError> {
         Ok(true)
     }
-    async fn local_digests(&self, _: &ImageRef) -> Result<Vec<String>, DomainError> {
-        Ok(vec![])
+    async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError> {
+        Ok(Some(LocalImage {
+            repo_digests: vec![format!("{}@sha256:1", image.repository)],
+            version: None,
+            created: None,
+        }))
     }
     async fn remote_digest(&self, _: &ImageRef) -> Result<String, DomainError> {
         Ok("sha256:1".into())
@@ -177,6 +191,20 @@ impl AppFiles for World {
     }
     fn compose_path(&self, id: &AppId) -> PathBuf {
         PathBuf::from(format!("/apps/{id}/docker-compose.yml"))
+    }
+    async fn write_base(&self, _: &AppId, yaml: &str) -> Result<(), DomainError> {
+        *self.base.lock().unwrap() = Some(yaml.to_owned());
+        Ok(())
+    }
+    async fn read_base(&self, _: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.base.lock().unwrap().clone())
+    }
+    async fn read_original(&self, _: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.original.lock().unwrap().clone())
+    }
+    async fn write_original(&self, _: &AppId, yaml: Option<&str>) -> Result<(), DomainError> {
+        *self.original.lock().unwrap() = yaml.map(str::to_owned);
+        Ok(())
     }
     async fn save_previous(&self, _: &AppId) -> Result<(), DomainError> {
         Ok(())
@@ -241,39 +269,5 @@ impl AppEvents for World {
 impl ContainerEvents for World {
     async fn container_events(&self) -> Result<EventStream<ContainerEvent>, DomainError> {
         Ok(EventStream::new(stream::empty()))
-    }
-}
-
-/// Custom sources answered from fixed text: the routes' mapping is what is tested.
-#[async_trait]
-impl lar_domain::apps::ComposeSources for World {
-    async fn fetch(&self, url: &lar_domain::apps::ComposeUrl) -> Result<String, DomainError> {
-        match url.as_str() {
-            "https://example.com/app.yml" => Ok(STORE_COMPOSE.into()),
-            _ => Err(DomainError::Unavailable("the file could not be downloaded")),
-        }
-    }
-
-    fn convert_docker_run(&self, command: &str) -> Result<lar_domain::apps::ConvertedCompose, DomainError> {
-        if command.contains("--bogus") {
-            return Err(DomainError::Invalid("unsupported options: --bogus".into()));
-        }
-        Ok(lar_domain::apps::ConvertedCompose {
-            compose: "services:\n  demo:\n    image: busybox\n    privileged: true\n    ports: ['9000:80']\n"
-                .into(),
-            name: Some("demo".into()),
-            warnings: vec!["--rm is ignored".into()],
-        })
-    }
-
-    fn convert_form(
-        &self,
-        form: &lar_domain::apps::AppForm,
-    ) -> Result<lar_domain::apps::ConvertedCompose, DomainError> {
-        Ok(lar_domain::apps::ConvertedCompose {
-            compose: format!("services:\n  {}:\n    image: {}\n", form.name, form.image),
-            name: None,
-            warnings: vec![],
-        })
     }
 }

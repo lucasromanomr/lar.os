@@ -27,3 +27,13 @@ export function fileType(entry: Pick<FileEntry, "kind" | "name">): FileType {
 export function isPreviewable(entry: Pick<FileEntry, "kind" | "name">): boolean {
   return entry.kind !== "dir" && PREVIEWABLE.has(extension(entry.name));
 }
+
+/** Audio the shell player can stream (whether the browser decodes it is checked on play). */
+export function isAudio(entry: Pick<FileEntry, "kind" | "name">): boolean {
+  return fileType(entry) === "audio";
+}
+
+/** PDFs, whose first page the server can draw as a thumbnail. */
+export function isPdf(entry: Pick<FileEntry, "kind" | "name">): boolean {
+  return entry.kind !== "dir" && extension(entry.name) === "pdf";
+}

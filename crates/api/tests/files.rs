@@ -11,12 +11,15 @@ use futures_util::{StreamExt, stream};
 use http_body_util::BodyExt;
 use lar_api::files::{self, FilesState};
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
+    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
+    TrashEntry, UploadFile,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
-    ByteRange, ByteStream, Download, Entry, EntryKind, FileName, FileStore, RelativePath, Trash, TrashItem,
+    ArchiveKind, Archiver, ByteRange, ByteStream, Download, Entry, EntryKind, FileCopier, FileName,
+    FileStore, RelativePath, SidebarPlaces, SidebarStore, Thumbnailer, Trash, TrashItem, TreeInfo,
+    TreeMeasurer,
 };
 use tower::ServiceExt;
 
@@ -166,15 +169,83 @@ fn item(path: RelativePath) -> TrashItem {
     }
 }
 
+#[async_trait]
+impl Thumbnailer for Fake {
+    async fn pdf_first_page(&self, path: &RelativePath) -> Result<Vec<u8>, DomainError> {
+        match path.as_str() {
+            p if p.starts_with("missing") => Err(DomainError::NotFound(p.to_owned())),
+            p if p.starts_with("broken") => Err(DomainError::Invalid("the PDF could not be drawn".into())),
+            _ => Ok(b"\x89PNG".to_vec()),
+        }
+    }
+}
+
+#[async_trait]
+impl FileCopier for Fake {
+    async fn copy(&self, from: &RelativePath, to: &RelativePath) -> Result<Entry, DomainError> {
+        check(from)?;
+        check(to)?;
+        Ok(entry(to.clone(), EntryKind::File, 11))
+    }
+}
+
+#[async_trait]
+impl TreeMeasurer for Fake {
+    async fn measure(&self, path: &RelativePath) -> Result<TreeInfo, DomainError> {
+        check(path)?;
+        Ok(TreeInfo {
+            files: 3,
+            folders: 1,
+            bytes: 5_000_000_000,
+            truncated: false,
+        })
+    }
+}
+
+#[async_trait]
+impl Archiver for Fake {
+    async fn compress(&self, items: &[RelativePath], to: &RelativePath) -> Result<Entry, DomainError> {
+        items.iter().try_for_each(check)?;
+        Ok(entry(to.clone(), EntryKind::File, 42))
+    }
+    async fn extract(
+        &self,
+        archive: &RelativePath,
+        _: ArchiveKind,
+        to: &RelativePath,
+    ) -> Result<Entry, DomainError> {
+        check(archive)?;
+        Ok(entry(to.clone(), EntryKind::Dir, 0))
+    }
+}
+
+/// Never saved: every request builds a new app, so `GET` always sees the defaults.
+#[async_trait]
+impl SidebarStore for Fake {
+    async fn load(&self) -> Result<Option<SidebarPlaces>, DomainError> {
+        Ok(None)
+    }
+    async fn save(&self, _: &SidebarPlaces) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
 fn app() -> axum::Router {
     let store = Arc::new(Fake);
     let state = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
+        thumbnail: GetThumbnail::new(store.clone()),
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
         move_entry: MoveEntry::new(store.clone()),
+        copy: CopyEntry::new(store.clone(), store.clone()),
+        compress: CompressEntries::new(store.clone(), store.clone()),
+        extract: ExtractArchive::new(store.clone(), store.clone()),
+        info: GetEntryInfo::new(store.clone()),
+        get_sidebar: GetSidebar::new(store.clone()),
+        set_sidebar: SetSidebar::new(store.clone()),
         trash: TrashEntry::new(store.clone()),
         list_trash: ListTrash::new(store.clone()),
         restore: RestoreFromTrash::new(store.clone()),
@@ -466,6 +537,105 @@ async fn move_keeps_the_name() {
 }
 
 #[tokio::test]
+async fn copy_picks_a_free_name() {
+    let copy = |from: &str, to_dir: &str| {
+        post_json(
+            "/api/v1/files/copy",
+            serde_json::json!({ "from": from, "toDir": to_dir }),
+        )
+    };
+    let r = copy("docs/a.txt", "docs").await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    assert_eq!(r.json()["path"], "docs/a copy.txt");
+    let r = copy("docs/Photos", "archive").await;
+    assert_eq!(r.json()["path"], "archive/Photos copy");
+    assert_eq!(copy("docs/c.txt", "archive").await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        copy("docs/Photos", "docs/Photos/x").await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(copy("../a", "docs").await.status, StatusCode::BAD_REQUEST);
+    assert_eq!(copy("docs/a.txt", "escape").await.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn compress_and_extract_name_their_results() {
+    let r = post_json(
+        "/api/v1/files/compress",
+        serde_json::json!({ "paths": ["docs/a.txt", "docs/b.txt"] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    assert_eq!(r.json()["path"], "docs/Archive.zip");
+    let r = post_json(
+        "/api/v1/files/compress",
+        serde_json::json!({ "paths": ["docs/a.txt", "x/b.txt"] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = post_json(
+        "/api/v1/files/compress",
+        serde_json::json!({ "paths": ["escape/a"] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+
+    let r = post_json(
+        "/api/v1/files/extract",
+        serde_json::json!({ "path": "docs/Photos.tar.gz" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    assert_eq!(r.json()["path"], "docs/Photos copy");
+    let r = post_json(
+        "/api/v1/files/extract",
+        serde_json::json!({ "path": "docs/a.txt" }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn info_reports_large_sizes_as_numbers() {
+    let r = get("/api/v1/files/info?path=docs").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(
+        r.json(),
+        serde_json::json!({ "files": 3, "folders": 1, "bytes": 5_000_000_000_u64, "truncated": false })
+    );
+    assert_eq!(
+        get("/api/v1/files/info?path=missing").await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn sidebar_defaults_to_null_and_validates_puts() {
+    assert_eq!(
+        get("/api/v1/files/sidebar").await.json(),
+        serde_json::json!({ "places": null })
+    );
+    let put = |places: serde_json::Value| {
+        let req = Request::put("/api/v1/files/sidebar")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::json!({ "places": places }).to_string()))
+            .unwrap();
+        send(req)
+    };
+    let r = put(serde_json::json!(["Media", ""])).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json(), serde_json::json!({ "places": ["Media", ""] }));
+    assert_eq!(
+        put(serde_json::json!(["Media", "Media"])).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        put(serde_json::json!(["../etc"])).await.status,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[tokio::test]
 async fn trash_round_trip() {
     let r = post_json(
         "/api/v1/files/trash",
@@ -538,5 +708,26 @@ async fn trash_round_trip() {
             .unwrap(),
     )
     .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn thumbnail_is_a_cached_png_of_pdfs_only() {
+    let r = get("/api/v1/files/thumbnail?path=docs/Invoice.pdf").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.header(header::CONTENT_TYPE), "image/png");
+    assert_eq!(r.header(header::CACHE_CONTROL), "private, max-age=86400");
+    assert_eq!(&r.body[..], b"\x89PNG");
+
+    let r = get("/api/v1/files/thumbnail?path=docs/a.txt").await;
+    assert_eq!(
+        (r.status, r.code().as_str()),
+        (StatusCode::BAD_REQUEST, "invalid")
+    );
+    let r = get("/api/v1/files/thumbnail?path=broken.pdf").await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = get("/api/v1/files/thumbnail?path=missing.pdf").await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = get("/api/v1/files/thumbnail?path=../etc/x.pdf").await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }

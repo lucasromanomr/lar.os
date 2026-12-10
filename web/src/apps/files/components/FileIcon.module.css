@@ -74,3 +74,22 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* A PDF's first page: a portrait sheet of paper, not a cropped square. */
+.page {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+
+/* Sizes from --size: a percentage would resolve against the image's own grid track. */
+.page img {
+  width: auto;
+  height: auto;
+  max-width: var(--size);
+  max-height: var(--size);
+  object-fit: contain;
+  border-radius: 2px;
+  background: white;
+  box-shadow: 0 0 0 0.5px var(--border), var(--shadow-sm);
+}

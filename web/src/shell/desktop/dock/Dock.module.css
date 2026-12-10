@@ -1,7 +1,7 @@
 .dock {
   --sq-r: var(--radius-2xl);
   position: absolute;
-  bottom: 12px;
+  bottom: calc(12px + var(--safe-bottom));
   left: 50%;
   translate: -50% 0;
   z-index: 5000;
@@ -56,13 +56,21 @@
   transition: transform var(--duration-base) var(--ease-spring), background-color var(--duration-fast);
 }
 
-.button:hover {
-  transform: translateY(-4px) scale(1.08);
-}
+/* Only with a real hover: on touch, :hover sticks after a tap and would leave an icon raised. */
+@media (hover: hover) {
+  .button:hover {
+    transform: translateY(-4px) scale(1.08);
+  }
 
-/* Settings > Appearance > Dock magnification off: icons stay put under the pointer. */
-:global(html[data-dock-magnification="off"]) .button:hover {
-  transform: none;
+  /* Settings > Appearance > Dock magnification off: icons stay put under the pointer. */
+  :global(html[data-dock-magnification="off"]) .button:hover {
+    transform: none;
+  }
+
+  .button:hover .tooltip {
+    opacity: 1;
+    translate: -50% 0;
+  }
 }
 
 .button:active {
@@ -108,7 +116,6 @@
   transition: opacity var(--duration-fast), translate var(--duration-fast) var(--ease-out);
 }
 
-.button:hover .tooltip,
 .button:focus-visible .tooltip {
   opacity: 1;
   translate: -50% 0;

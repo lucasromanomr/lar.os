@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { APPS } from "@/apps/registry";
 import { AppIcon, SearchField } from "@/design";
 import { t } from "@/i18n";
@@ -33,8 +33,8 @@ export function Launcher({ onOpen, onClose }: Props) {
         autoFocus
       />
       <ul className={styles.grid}>
-        {apps.map((app) => (
-          <li key={app.id}>
+        {apps.map((app, index) => (
+          <li key={app.id} className="enter-stagger" style={{ "--i": index } as CSSProperties}>
             <button type="button" className={styles.app} onClick={() => onOpen(app.id)}>
               <AppIcon icon={app.icon} tone={app.tone} size={72} />
               <span>{t(app.titleKey)}</span>

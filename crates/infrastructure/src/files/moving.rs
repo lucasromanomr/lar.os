@@ -74,7 +74,7 @@ fn copy_then_remove(from: &Path, to: &Path) -> Result<(), MoveError> {
 
 /// Copies files, folders and symlinks (as links, never followed). Folders are
 /// created private and get the source's mode only once their content is in.
-fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
+pub(super) fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     let meta = std::fs::symlink_metadata(from)?;
     let file_type = meta.file_type();
     if file_type.is_symlink() {

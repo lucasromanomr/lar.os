@@ -5,10 +5,8 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  background: var(--material-thick);
-  -webkit-backdrop-filter: var(--blur-thick);
-  backdrop-filter: var(--blur-thick);
-  box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-window-inactive);
+  isolation: isolate;
+  box-shadow: var(--shadow-window-inactive);
   outline: none;
   animation: open var(--duration-slow) var(--ease-spring);
   transition: box-shadow var(--duration-base);
@@ -19,8 +17,27 @@
   outline: none;
 }
 
+/*
+ * The glass lives on a layer of its own. WebKit drops the rounded clip of a backdrop filter
+ * when a child sticks out of the box (the resize areas do), which showed square, sharp
+ * corners of blurred wallpaper; on a pseudo-element the corners stay round.
+ */
+.window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: var(--blur-thick);
+  backdrop-filter: var(--blur-thick);
+  box-shadow: inset 0 0 0 0.5px var(--material-edge);
+  pointer-events: none;
+}
+
 .focused {
-  box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-window);
+  box-shadow: var(--shadow-window);
 }
 
 /* Snapping animates into place; free dragging must follow the pointer with no lag. */
@@ -54,6 +71,24 @@
   .gliding {
     transition: none;
   }
+}
+
+/* Closing shrinks and fades; minimizing drops towards the Dock. Neither takes clicks meanwhile. */
+.window[data-leaving] {
+  pointer-events: none;
+}
+
+.window[data-leaving="close"] {
+  animation: open var(--duration-base) var(--ease-out) reverse forwards;
+}
+
+.window[data-leaving="minimize"] {
+  transform-origin: 50% 100%;
+  animation: minimize var(--duration-slow) var(--ease-in-out) forwards;
+}
+
+@keyframes minimize {
+  to { opacity: 0; scale: 0.2; translate: 0 60vh; }
 }
 
 @keyframes open {
@@ -117,3 +152,17 @@
 .handle[data-edge="sw"] { bottom: -4px; left: -4px; width: 20px; height: 20px; cursor: nesw-resize; }
 .handle[data-edge="nw"] { top: -4px; left: -4px; width: 20px; height: 20px; cursor: nwse-resize; }
 .handle[data-edge="se"] { bottom: -4px; right: -4px; width: 20px; height: 20px; cursor: nwse-resize; }
+
+/* Touch (iPad in windowed mode): finger-sized grab areas and a visible corner grabber. */
+@media (pointer: coarse) {
+  .handle[data-edge="n"] { top: -12px; left: 28px; right: 28px; height: 24px; }
+  .handle[data-edge="s"] { bottom: -12px; left: 28px; right: 28px; height: 24px; }
+  .handle[data-edge="e"] { right: -12px; top: 28px; bottom: 28px; width: 24px; }
+  .handle[data-edge="w"] { left: -12px; top: 28px; bottom: 28px; width: 24px; }
+  .handle:is([data-edge="ne"], [data-edge="nw"], [data-edge="se"], [data-edge="sw"]) { width: 44px; height: 44px; }
+  .handle[data-edge="ne"] { top: -14px; right: -14px; }
+  .handle[data-edge="nw"] { top: -14px; left: -14px; }
+  .handle[data-edge="se"] { bottom: -14px; right: -14px; }
+  .handle[data-edge="sw"] { bottom: -14px; left: -14px; }
+
+}

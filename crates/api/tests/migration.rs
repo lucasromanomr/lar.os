@@ -7,11 +7,12 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use lar_api::migration::{self, MigrationState};
-use lar_application::migration::PreviewMigration;
+use lar_application::migration::{LarSide, PreviewMigration};
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppRepository, InstalledApp};
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
 use lar_domain::migration::{MigrationSource, Snapshot, SourceAccount, SourceApp, SourceKind};
+use lar_domain::shares::{Share, ShareId, ShareSpec, ShareStore, TimeMachine};
 use tower::ServiceExt;
 
 struct Source(Option<Snapshot>);
@@ -61,12 +62,41 @@ impl AppRepository for NoApps {
     }
 }
 
+/// LarOS shares nothing yet.
+struct NoShares;
+
+#[async_trait]
+impl ShareStore for NoShares {
+    async fn list(&self) -> Result<Vec<Share>, DomainError> {
+        Ok(Vec::new())
+    }
+    async fn insert(&self, _: &ShareSpec) -> Result<Share, DomainError> {
+        Err(DomainError::Forbidden)
+    }
+    async fn update(&self, _: &Share) -> Result<(), DomainError> {
+        Err(DomainError::Forbidden)
+    }
+    async fn delete(&self, _: ShareId) -> Result<(), DomainError> {
+        Err(DomainError::Forbidden)
+    }
+    async fn time_machine(&self) -> Result<TimeMachine, DomainError> {
+        Ok(TimeMachine::default())
+    }
+    async fn save_time_machine(&self, _: &TimeMachine) -> Result<(), DomainError> {
+        Err(DomainError::Forbidden)
+    }
+}
+
 async fn get(snapshot: Option<Snapshot>) -> (StatusCode, serde_json::Value) {
     let state = MigrationState {
         preview_homeio: PreviewMigration::new(
             Arc::new(Source(snapshot)),
-            Arc::new(OneUser),
-            Arc::new(NoApps),
+            LarSide {
+                users: Arc::new(OneUser),
+                apps: Arc::new(NoApps),
+                shares: Arc::new(NoShares),
+                files_root: "/DATA".into(),
+            },
         ),
     };
     let res = axum::Router::new()

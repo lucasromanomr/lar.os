@@ -56,13 +56,18 @@ pub fn installed_store_app(id: &str) -> InstalledApp {
 }
 
 #[derive(Default)]
-struct Machine {
+pub(super) struct Machine {
     records: HashMap<String, InstalledApp>,
     composes: HashMap<String, String>,
+    pub(super) bases: HashMap<String, String>,
+    pub(super) originals: HashMap<String, String>,
+    pub(super) settings: HashMap<String, AppSettings>,
+    pub(super) networks: Vec<String>,
     previous: HashMap<String, String>,
     data: HashSet<String>,
     images: HashSet<String>,
     digests: HashMap<String, (String, String)>,
+    labels: HashMap<String, String>,
     taken: BTreeSet<u16>,
     fail_up: bool,
     fail_pull: Option<String>,
@@ -92,6 +97,9 @@ impl World {
         let me = Arc::new(self.clone());
         AppsRuntime {
             repo: me.clone(),
+            settings: me.clone(),
+            networks: me.clone(),
+            gpu: me.clone(),
             engine: Arc::new(Engine {
                 containers: Some(vec![]),
                 ..Default::default()
@@ -113,11 +121,11 @@ impl World {
         }
     }
 
-    fn with<T>(&self, f: impl FnOnce(&mut Machine) -> T) -> T {
+    pub(super) fn with<T>(&self, f: impl FnOnce(&mut Machine) -> T) -> T {
         f(&mut self.m.lock().unwrap())
     }
 
-    fn call(&self, text: String) {
+    pub(super) fn call(&self, text: String) {
         self.with(|m| m.calls.push(text));
     }
 
@@ -148,6 +156,9 @@ impl World {
     }
     pub fn digests(&self, image: &str, local: &str, remote: &str) {
         self.with(|m| m.digests.insert(image.into(), (local.into(), remote.into())));
+    }
+    pub fn label(&self, image: &str, version: &str) {
+        self.with(|m| m.labels.insert(image.into(), version.into()));
     }
     pub fn set_version(&self, id: &str, version: &str) {
         self.with(|m| m.records.get_mut(id).unwrap().version = Some(version.into()));
@@ -208,6 +219,12 @@ impl ImageStore for World {
         }
         progress(PullProgress { done: 10, total: 10 });
         self.image(&name);
+        // The pull brings the build the registry serves now.
+        self.with(|m| {
+            if let Some(d) = m.digests.get_mut(&name) {
+                d.0 = format!("{}@{}", image.repository, d.1);
+            }
+        });
         Ok(())
     }
     async fn tag(&self, source: &ImageRef, target: &ImageRef) -> Result<(), DomainError> {
@@ -218,12 +235,20 @@ impl ImageStore for World {
     async fn exists(&self, image: &ImageRef) -> Result<bool, DomainError> {
         Ok(self.with(|m| m.images.contains(&image.to_string())))
     }
-    async fn local_digests(&self, image: &ImageRef) -> Result<Vec<String>, DomainError> {
+    async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError> {
+        let name = image.to_string();
         Ok(self.with(|m| {
-            m.digests
-                .get(&image.to_string())
-                .map(|d| vec![d.0.clone()])
-                .unwrap_or_default()
+            let digests = match (m.digests.get(&name), &image.digest) {
+                (Some(d), _) => vec![d.0.clone()],
+                (None, Some(digest)) => vec![format!("{}@{digest}", image.repository)],
+                (None, None) if m.images.contains(&name) => vec![],
+                (None, None) => return None,
+            };
+            Some(LocalImage {
+                repo_digests: digests,
+                version: m.labels.get(&name).cloned(),
+                created: None,
+            })
         }))
     }
     async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError> {
@@ -264,9 +289,28 @@ impl AppFiles for World {
     fn compose_path(&self, id: &AppId) -> PathBuf {
         PathBuf::from(format!("/apps/{id}/docker-compose.yml"))
     }
+    async fn write_base(&self, id: &AppId, yaml: &str) -> Result<(), DomainError> {
+        self.with(|m| m.bases.insert(id.to_string(), yaml.into()));
+        Ok(())
+    }
+    async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| m.bases.get(id.as_str()).cloned()))
+    }
+    async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| m.originals.get(id.as_str()).cloned()))
+    }
+    async fn write_original(&self, id: &AppId, yaml: Option<&str>) -> Result<(), DomainError> {
+        self.with(|m| match yaml {
+            Some(yaml) => m.originals.insert(id.to_string(), yaml.into()),
+            None => m.originals.remove(id.as_str()),
+        });
+        Ok(())
+    }
     async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
         self.call(format!("save-previous {id}"));
-        let current = self.compose_of(id.as_str());
+        let current = self
+            .with(|m| m.bases.get(id.as_str()).cloned())
+            .or_else(|| self.compose_of(id.as_str()));
         self.with(|m| current.map(|c| m.previous.insert(id.to_string(), c)));
         Ok(())
     }
@@ -281,7 +325,11 @@ impl AppFiles for World {
     }
     async fn remove_app(&self, id: &AppId) -> Result<(), DomainError> {
         self.call(format!("remove-app {id}"));
-        self.with(|m| m.composes.remove(id.as_str()));
+        self.with(|m| {
+            m.composes.remove(id.as_str());
+            m.bases.remove(id.as_str());
+            m.originals.remove(id.as_str());
+        });
         Ok(())
     }
     async fn remove_data(&self, id: &AppId) -> Result<(), DomainError> {
