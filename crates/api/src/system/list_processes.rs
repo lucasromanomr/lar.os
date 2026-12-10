@@ -1,4 +1,5 @@
 use axum::Json;
+use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use lar_application::system::ListProcesses;
 use lar_domain::DomainError;
@@ -46,8 +47,9 @@ impl From<ProcessInfo> for ProcessDto {
 
 pub async fn handle(
     State(state): State<SystemState>,
-    Query(q): Query<ProcessesQuery>,
+    q: Result<Query<ProcessesQuery>, QueryRejection>,
 ) -> Result<Json<Vec<ProcessDto>>, ApiError> {
+    let Query(q) = q?;
     let sort = q.sort.as_deref().map_or(Ok(ProcessSort::default()), str::parse)?;
     let limit = match q.limit.as_deref() {
         None => ListProcesses::DEFAULT_LIMIT,

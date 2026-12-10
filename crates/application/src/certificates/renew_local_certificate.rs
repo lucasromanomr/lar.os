@@ -18,6 +18,7 @@ impl RenewLocalCertificate {
 
     /// `true` when a new certificate was issued.
     pub async fn execute(&self) -> Result<bool, DomainError> {
+        let _turn = self.issuer.take_turn().await;
         let Some(ca) = self.issuer.store.load_ca().await? else {
             return Ok(false);
         };

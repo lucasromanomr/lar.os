@@ -60,7 +60,10 @@ pub fn assess(data: &SmartData, rotational: bool) -> Health {
     };
     let mut issues = Vec::new();
     let mut attributes = Vec::new();
-    if report.passed == Some(false) {
+    // smartctl sets `passed = false` for any NVMe critical-warning bit, so with an
+    // NVMe log the bits decide (a temperature or spare bit is a warning, not a failure).
+    let nvme = matches!(report.details, SmartDetails::Nvme(_));
+    if report.passed == Some(false) && !nvme {
         issues.push(HealthIssue::SmartFailed);
     }
     match &report.details {
@@ -161,9 +164,11 @@ mod tests {
     }
 
     fn nvme(log: NvmeLog) -> Health {
+        // smartctl reports `passed: false` whenever a critical-warning bit is set.
+        let passed = log.critical_warning == 0;
         assess(
             &SmartData::Supported(SmartReport {
-                passed: Some(true),
+                passed: Some(passed),
                 temperature_celsius: Some(40),
                 power_on_hours: Some(10),
                 details: SmartDetails::Nvme(log),
@@ -266,6 +271,13 @@ mod tests {
             ..healthy_log()
         };
         assert_eq!(nvme(spare_bit).status, HealthStatus::Warning);
+        let hot_bit = NvmeLog {
+            critical_warning: 0b0010,
+            ..healthy_log()
+        };
+        let hot = nvme(hot_bit);
+        assert_eq!(hot.status, HealthStatus::Warning);
+        assert!(!hot.issues.contains(&HealthIssue::SmartFailed));
         let degraded = NvmeLog {
             critical_warning: 0b0100,
             ..healthy_log()
