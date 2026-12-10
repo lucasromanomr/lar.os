@@ -43,6 +43,11 @@ design/
 - **Motion**: an icon can declare a hover motion (`spin`, `down`, `up`, `forward`, `back`, `wiggle`, `pop`, `pulse`). It plays when the control that holds it (button, link, menu item, option, tab, or any `data-icon-host` element) is hovered or focused, once and briefly, and never with reduced motion. Pick a motion only when it says something: settings turn, downloads drop, trash wiggles, add pops. CSS in `base/icon-motion.css`.
 - App icons stay `AppIcon`: a squircle with the app's gradient and a white glyph from the catalog.
 
+## Fonts
+- Three choices in Settings > Appearance: **Nunito** (default), **Inter** and the **system** font. The choice is device-local (`localStorage` key `lar.font`) and applied as `data-font` on `<html>`; Nunito sets nothing.
+- Nunito and Inter ship inside the build as variable fonts from `@fontsource-variable/*` (SIL OFL 1.1, see `CREDITS.md`). No font is ever loaded from a CDN.
+- Components use only `var(--font)` and `var(--font-display)`, never a family name. Code in `design/theme/fonts.ts`, tokens in `design/tokens/typography.css`.
+
 ## Component notes
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
 - `Sheet`: the large sibling of `Dialog`, for forms that need room. Fixed header with a close button, a body that scrolls (a size container, so forms inside lay out by the width they really get), an optional section list (`nav`: a column on the left, a sideways strip on phones) and a footer bar that `SheetFooter` fills from inside the body, so the actions stay in reach. `SheetPage` keeps a section mounted but hidden, and only the visible page's footer shows. Sizes: `md` (720 px) and `lg` (960 px wide, 85% of the height); nearly full width below 900 px, full screen inside the safe areas below 640 px, where it rises from the bottom.
@@ -61,3 +66,4 @@ design/
 - oxlint (Rust) instead of ESLint: typescript-eslint still requires TypeScript below 6.1, and oxlint does not depend on the `typescript` package. Rules in `web/.oxlintrc.json` (React, hooks, TypeScript, accessibility, no import cycles, no `export default`).
 - `npm run check` = types + lint + tests.
 - **Charts**: `Sparkline` draws smooth (non-overshooting) curves over a soft gradient fill, faint dashed guides and a pulsing dot on the newest reading; lines glide to new values where the browser animates `d` (Chromium). `Ring` has a gradient arc with a soft glow and sweeps in from empty; `ProgressBar` fills with a gradient and grows in. The pulse stops with reduced motion or Animations off.
+- **Micro-interactions are built into the primitives.** Every pressable primitive has hover (pointer devices only), press and keyboard focus states with the motion tokens: Button and IconButton spring down when pressed and the primary button is lightly raised (top highlight, accent shadow); a clickable ListRow lights up as a soft pill and its chevron nudges; Sidebar items press down and the selected page's icon hops; Toggle's thumb stretches while held; Segmented options press; interactive Cards lift on hover; a success Badge's dot breathes. Screens get all of this by using the primitives instead of styling raw buttons.

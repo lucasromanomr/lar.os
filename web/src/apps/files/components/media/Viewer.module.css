@@ -100,8 +100,12 @@
   padding-inline-end: var(--space-2);
 }
 
-.player .image {
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   background: black;
+  animation: fade var(--duration-base) var(--ease-out);
   border-radius: var(--radius-sm);
 }
 

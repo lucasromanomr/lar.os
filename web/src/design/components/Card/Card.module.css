@@ -20,14 +20,25 @@
 .padLg { padding: var(--space-6); }
 
 .interactive {
-  transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast), background-color var(--duration-fast);
+  transition: translate var(--duration-base) var(--ease-spring), scale var(--duration-base) var(--ease-spring),
+    box-shadow var(--duration-base) var(--ease-out), background-color var(--duration-fast);
 }
 
-.interactive:hover {
-  background: var(--surface-hover);
-  box-shadow: var(--shadow-sm), 0 0 0 0.5px var(--border);
+@media (hover: hover) {
+  .interactive:hover {
+    translate: 0 -1px;
+    background: var(--surface-hover);
+    box-shadow: var(--shadow-md), 0 0 0 0.5px var(--border);
+  }
 }
 
 .interactive:active {
-  transform: scale(0.985);
+  translate: 0 0;
+  scale: 0.985;
+  transition-duration: var(--duration-fast);
+}
+
+.interactive:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

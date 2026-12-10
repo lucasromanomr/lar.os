@@ -33,6 +33,7 @@ use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
+use lar_api::media::MediaState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
@@ -68,6 +69,7 @@ use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
 use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
+use lar_application::media::{GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
@@ -123,6 +125,7 @@ use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
 use lar_infrastructure::links::SqliteLinkStore;
+use lar_infrastructure::media::FfmpegTranscoder;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
@@ -174,6 +177,11 @@ async fn main() -> anyhow::Result<()> {
     )?);
     let sidebar = Arc::new(SqliteSidebarStore::new(db.clone()));
     let archiver = Arc::new(LocalArchiver::open(&config.files_root)?);
+    let transcoder = Arc::new(FfmpegTranscoder::open(&config.files_root)?);
+    let media = MediaState {
+        video_info: GetVideoInfo::new(transcoder.clone()),
+        stream_video: StreamVideo::new(transcoder),
+    };
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -575,6 +583,7 @@ async fn main() -> anyhow::Result<()> {
             trial: config.trial,
         },
         files,
+        media,
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
