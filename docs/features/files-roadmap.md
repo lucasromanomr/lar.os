@@ -30,7 +30,7 @@ folder's playlist and server conversion (GPU when present), audio in the shell p
 | # | Gap | Who has it | Plan |
 |---|---|---|---|
 | 8 | Recursive search with filters | Finder, Synology, Home io | Server endpoint walking the root with limits; filters by kind, size, date; results view. |
-| 9 | Column view and gallery view | Finder | Column view on desktop; gallery for photo folders. |
+| 9 | Column view and gallery view | Finder | Column view done (parent columns + preview). Gallery for photo folders still open. |
 | 10 | Tags / colours and Favourites by file | Finder, iOS Files | Done: colour tags kept with the file (xattr), Tags… dialog, dots in lists, sidebar Tags section. |
 | 11 | Recents | Finder, iOS Files | Recently opened and changed files. |
 | 12 | Folder upload and resumable uploads | Synology, Home io | Upload whole folders, resume after a dropped connection (chunked). |

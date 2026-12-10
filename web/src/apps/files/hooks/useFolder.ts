@@ -10,9 +10,8 @@ import { useFilesPrefs } from "./useFilesPrefs";
 import { useListing } from "./useListing";
 import { useSelection } from "./useSelection";
 
-export type ViewMode = "icons" | "list";
+export type ViewMode = "icons" | "list" | "columns";
 
-/** Everything one open folder needs: its items, the search, the sort and the selection. */
 /** Items gathered from many folders instead of one: Recents, or everything of one tag colour. */
 export type Collection = { kind: "recents" } | { kind: "tag"; color: TagColor };
 
@@ -22,6 +21,7 @@ function loader(path: string, collection: Collection | undefined): () => Promise
   return () => filesApi.list(path).then((l) => l.entries);
 }
 
+/** Everything one open folder needs: its items, the search, the sort and the selection. */
 export function useFolder(path: string, refreshKey: number, collection?: Collection) {
   const recents = collection?.kind === "recents";
   // The path is the listing's identity; `refreshKey` only reloads it, keeping the items on screen.

@@ -76,7 +76,7 @@ export function Files() {
             <FolderView key={title} collection={location.kind === "tag" ? { kind: "tag", color: location.color } : { kind: "recents" }} path="" title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => undefined} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
           )}
           {dir !== null && (
-            <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
+            <FolderView path={dir} roomForColumns={!narrow} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
           )}
         </DropZone>
       </SplitView>
