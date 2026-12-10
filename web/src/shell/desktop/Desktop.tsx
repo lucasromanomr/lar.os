@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useOpenAppRequests } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { t } from "@/i18n";
 import { Wallpaper } from "../common/Wallpaper";
@@ -51,6 +52,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
     wm.open(id);
   };
 
+  useOpenAppRequests(wm.open);
   const commands = usePaletteCommands({ openApp: wm.open, showMissionControl: mission.show, signOut: onSignOut });
 
   return (
