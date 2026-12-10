@@ -5,7 +5,7 @@ use std::time::SystemTime;
 
 use async_trait::async_trait;
 
-use super::KeyMaterial;
+use super::{AcmeEnvironment, KeyMaterial};
 use crate::DomainError;
 use crate::gateway::Hostname;
 
@@ -58,6 +58,15 @@ impl AcmeSettings {
             staging,
             method,
         })
+    }
+
+    /// The Let's Encrypt environment these settings issue from.
+    pub fn environment(&self) -> AcmeEnvironment {
+        if self.staging {
+            AcmeEnvironment::Staging
+        } else {
+            AcmeEnvironment::Production
+        }
     }
 
     /// Names the certificate covers: the domain, plus `*.<domain>` when DNS-01 allows it.
