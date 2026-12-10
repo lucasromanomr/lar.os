@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use futures_util::lock::Mutex;
 use lar_domain::DomainError;
 use lar_domain::store::{CatalogCache, CatalogSource};
 
@@ -17,10 +18,16 @@ pub struct RefreshOutcome {
 
 /// Use case: download the app catalog again if it changed, and keep it.
 /// A failed download never touches the catalog already held.
+///
+/// Refreshes run one at a time across clones (the daily task and the API
+/// share one), so a slow download can never save an older catalog over one a
+/// later refresh already saved: the next one starts from the saved catalog
+/// and its ETag.
 #[derive(Clone)]
 pub struct RefreshCatalog {
     source: Arc<dyn CatalogSource>,
     cache: Arc<dyn CatalogCache>,
+    running: Arc<Mutex<()>>,
 }
 
 impl std::fmt::Debug for RefreshCatalog {
@@ -31,10 +38,15 @@ impl std::fmt::Debug for RefreshCatalog {
 
 impl RefreshCatalog {
     pub fn new(source: Arc<dyn CatalogSource>, cache: Arc<dyn CatalogCache>) -> Self {
-        Self { source, cache }
+        Self {
+            source,
+            cache,
+            running: Arc::default(),
+        }
     }
 
     pub async fn execute(&self) -> Result<RefreshOutcome, DomainError> {
+        let _running = self.running.lock().await;
         // After a restart the memory is empty: read the disk first, so the
         // store works offline and the download can be skipped when unchanged.
         let held = match self.cache.current() {
@@ -79,6 +91,23 @@ mod tests {
         assert_eq!(out.app_count, 4);
         assert_eq!(*source.asked_with.lock().unwrap(), [Some("v1".to_owned())]);
         assert_eq!(cache.current().unwrap().source_etag(), Some("v2"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn overlapping_refreshes_run_one_after_the_other() {
+        let source = Arc::new(FakeSource::new(Ok(Some("v2"))));
+        let cache = Arc::new(FakeCache::with(catalog("v1")));
+        let a = refresh(&source, &cache);
+        let b = a.clone();
+        let (ra, rb) = tokio::join!(a.execute(), b.execute());
+        ra.unwrap();
+        rb.unwrap();
+        assert_eq!(source.max_parallel.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // The second one starts from what the first one saved.
+        assert_eq!(
+            *source.asked_with.lock().unwrap(),
+            [Some("v1".to_owned()), Some("v2".to_owned())]
+        );
     }
 
     #[tokio::test]

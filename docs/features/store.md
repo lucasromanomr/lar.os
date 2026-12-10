@@ -38,10 +38,11 @@ Rules for the catalog as a whole:
 - At start, a background task loads the disk cache (`<LAR_DATA_DIR>/store/catalog.json`) and then asks the source for the catalog; after that it repeats every 24 h. It stops when the server shuts down.
 - The request carries `If-None-Match` with the stored catalog's ETag; a `304` answer means "nothing changed" and nothing is downloaded or converted.
 - The download streams into an unnamed temporary file in `<LAR_DATA_DIR>/store/` (it disappears on its own), never fully in memory, with a 512 MB limit; conversion runs on a blocking thread.
-- Limits against hostile archives: at most 1 MiB per `docker-compose.yml` or list (bigger ones are skipped with a log warning), 2 GiB uncompressed for `.tar.gz`, 20 s to connect, 60 s without data and 15 min in total.
+- Limits against hostile archives: at most 1 MiB per `docker-compose.yml` or list (bigger ones are skipped with a log warning), 2 GiB uncompressed for `.tar.gz`, at most 5,000 kept files and 64 MiB of kept text for the whole archive (past either, the whole read fails and the last good catalog stays), 20 s to connect, 60 s without data and 15 min in total.
 - Invalid compose: the app is skipped and logged; the rest of the catalog goes on. An archive without any valid app (error page, wrong URL) counts as a failure.
 - A network or conversion failure never deletes or replaces the cache: the store keeps the last good catalog, and `POST /api/v1/store/refresh` answers with an error.
-- The cache is written atomically (temporary file and `rename`), one write at a time, and kept in memory. When read, each app goes through the domain rules again; an unreadable cache or an old format is ignored and downloaded again.
+- The cache is written atomically (temporary file and `rename`), one write at a time, and kept in memory. When read, each app goes through the domain rules again; an unreadable cache, an old format or a cache with no valid app is treated as missing (with a log warning) and downloaded again.
+- Refreshes run one at a time: a manual refresh that arrives during the scheduled one waits for it, so two downloads never race to write the cache.
 - The store lists only apps for the server's architecture (`arm64` on the Pi); an app's detail by `id` works for any of them.
 
 ## API
