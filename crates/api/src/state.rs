@@ -21,5 +21,6 @@ pub struct AppState {
     pub imports: crate::imports::ImportsState,
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,
+    pub cloudflare: crate::cloudflare::CloudflareState,
     pub tailscale: crate::tailscale::TailscaleState,
 }
