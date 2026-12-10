@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { openSettingsPage } from "@/apps/settings/navigation";
-import { setAppearance } from "@/design/theme/appearance";
+import { chooseAppearance } from "@/design/theme/appearance";
 import { type Command, buildCommands } from "./commands";
 
 type Options = { openApp: (id: string) => void; showMissionControl: () => void; signOut: () => void };
@@ -15,7 +15,7 @@ export function usePaletteCommands({ openApp, showMissionControl, signOut }: Opt
           openSettingsPage(pageId);
           openApp("settings");
         },
-        setTheme: (theme) => setAppearance({ theme }),
+        setTheme: (theme) => chooseAppearance({ theme }),
         showMissionControl,
         signOut,
       }),

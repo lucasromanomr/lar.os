@@ -9,7 +9,7 @@
   transition: transform var(--duration-base) var(--ease-spring);
 }
 
-:where(button, a, label, summary, [role="button"], [role="menuitem"], [role="option"], [role="tab"], [role="radio"], [data-icon-host]):is(:hover, :focus-visible) {
+:where(button, a, label, summary, [role="button"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="tab"], [role="radio"], [data-icon-host]):is(:hover, :focus-visible) {
   & [data-motion="spin"] { transform: rotate(90deg); transition-duration: var(--duration-slow); }
   & [data-motion="down"] { animation: icon-down 520ms ease-in-out; }
   & [data-motion="up"] { animation: icon-up 520ms ease-in-out; }
