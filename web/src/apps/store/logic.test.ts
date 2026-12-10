@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppDto } from "@/api/apps";
 import { appUrl } from "@/lib/appUrl";
-import { categoryGlyph, installedByStoreId, paragraphs, searchTerm } from "./logic";
+import { categoryGlyph, categoryName, installedByStoreId, paragraphs, searchTerm } from "./logic";
 
 function app(id: string, source: AppDto["source"]): AppDto {
   return { id, name: id, icon: null, customName: false, customIcon: false, webPort: null, webPath: "/", source, version: null, installedAt: "", status: "running", containers: [] };
@@ -38,5 +38,13 @@ describe("text helpers", () => {
   it("falls back to a neutral glyph", () => {
     expect(categoryGlyph(" MEDIA ").tone).toBe("pink");
     expect(categoryGlyph("Unheard of").tone).toBe("graphite");
+  });
+});
+
+describe("categoryName", () => {
+  it("translates known catalog categories and keeps unknown ones", () => {
+    expect(categoryName("Home Automation")).toBe("Home Automation");
+    expect(categoryName("media")).toBe("Media");
+    expect(categoryName("Quantum")).toBe("Quantum");
   });
 });
