@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOpenAppRequests } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { Wallpaper } from "../common/Wallpaper";
 import { useSummary } from "../common/useSummary";
@@ -10,6 +11,7 @@ import { HomeScreen } from "./HomeScreen";
 export function Handheld({ user, onSignOut }: ShellProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const summary = useSummary();
+  useOpenAppRequests(setOpenId);
   const app = openId ? findApp(openId) : undefined;
   return (
     <>

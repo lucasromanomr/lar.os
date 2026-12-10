@@ -1,4 +1,5 @@
 mod app_id;
+mod app_overrides;
 mod app_repository;
 mod app_settings;
 mod app_source;
@@ -21,6 +22,7 @@ mod ports_runtime;
 mod status;
 
 pub use app_id::{AppId, ComposeProject};
+pub use app_overrides::{AppOverrides, EnvOverride, LabelOverride, PortOverride, VolumeOverride};
 pub use app_repository::AppRepository;
 pub use app_settings::{AppNetwork, AppSettings, AppSettingsRepository, RestartPolicy, SHARED_NETWORK};
 pub use app_source::AppSource;

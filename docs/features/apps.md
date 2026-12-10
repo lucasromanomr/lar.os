@@ -67,6 +67,23 @@ Each installed app has settings kept in the `apps_settings` table; an app withou
 
 The app's original file is kept as `docker-compose.base.yml`; the file it runs from (`docker-compose.yml`) is that file with the settings applied, so turning a setting off leaves no trace and updates start from the original. Apps installed before settings existed get their base file the first time a setting changes. Changing anything but automatic updates runs a `reconfigure` job: write the new file, `up --wait`, and if the app does not start, the previous settings are saved and applied again and the job fails with the reason. Restart, memory, network and GPU apply to every service of the app (a known shortcut).
 
+### Advanced settings and compose editor
+Next to restart, memory and network, an app's settings hold what the user adds to its containers, comparable to what CasaOS, umbrelOS and Portainer offer. The desktop opens them from an app icon's context menu straight at a section.
+
+- **Name and icon** (`displayName`, `iconUrl`): replace the app's own in the app list and on the desktop. A name has 1 to 64 characters after trimming; an icon is an `http(s)` link or a server path starting with `/` (not `//`), at most 2048 bytes. `null` goes back to the app's own. Changing them never restarts the app.
+- **Ports**: per service, a container port and protocol published on another host port. The entry rewrites the file's own mapping of that container port (keeping its address) or publishes it when the file does not. Host ports are 1 to 65535, used once per protocol, and must be free: ports the app publishes now are its own, anything else listening or published by another container is refused with `conflict` and a suggestion.
+- **Environment**: per service, variables set or replaced in `environment` (map or list form). Names match `[A-Za-z_][A-Za-z0-9_]*`; values are at most 4096 bytes and are never written to logs.
+- **Folders**: per service, extra bind mounts in long form. The host path must be absolute, without `.`, `..` or empty parts, and inside the files root or the app's own data folder; everything else (`/`, `/etc`, the Docker socket) is refused. The container path is absolute and not `/`.
+- **Labels**: per service, extra container labels. Keys use letters, digits and `. - _ /`; keys starting with `com.docker.`, `lar.` or `io.lar.` are reserved.
+
+Each list holds at most 128 entries and must name services the file has. Values are written with `$` doubled so Compose takes them literally. The lists live in a JSON column (`overrides`) of `apps_settings`; like restart and memory they are applied when the running file is rendered, before the network (so host networking still drops every published port), and any change runs the `reconfigure` job with rollback.
+
+**Compose editor.** The user can edit the app's original file (`docker-compose.base.yml`); settings keep applying on top of it. A check parses the file with the LarOS's variables filled in and `/DATA` moved like at install, makes sure the saved settings still fit it (services, read-only folders) and that new host ports are free, and answers the permissions it asks for, without changing anything. Saving runs a `reconfigure` job: the first edit keeps the file the app came with aside (`docker-compose.original.yml`), writes the new original, pulls missing images and starts the app; if it does not start, the previous files come back and the app starts from them. Resetting puts the kept file back the same way and forgets it. `edited` is true while the kept file differs from the original.
+
+**Updates of an edited app.** A store app whose file the user edited keeps that file on update: the update only pulls its images again, like a custom app, and the store's new file is not applied. Resetting the compose file brings the app back on the store's track, and the next update moves it to the store's current file. This never overwrites the user's work and keeps the rollback simple; the store's version keeps showing as available until then.
+
+Known limits: folder paths are checked as text, so a link inside the files root that points elsewhere is followed by Docker; the compose editor accepts any file a custom app accepts, so the permissions shown by the check are the safety net, as at install.
+
 ### Moving tags and image versions
 **Why `latest` shows an update that is not a bug.** A tag like `latest` is a pointer the image's publisher moves whenever they push a new build. Docker resolves it once, when the image is pulled, and the container keeps running that exact build (its digest) until someone pulls again and recreates the container. So "the app runs `latest`" says nothing about what runs: a month later the registry's `latest` is a different image from the one on the server. Systems that only compare digests show a generic "update available" for these apps, which people read as an error because the tag did not change. LarOS shows instead which build runs and that the tag moved.
 
@@ -101,7 +118,7 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 ## API
 | Route | What it does |
 |---|---|
-| `GET /api/v1/apps` | Installed apps with state and containers, plus `otherContainers` and `dockerAvailable` |
+| `GET /api/v1/apps` | Installed apps with state and containers (`name` and `icon` are the user's when set, with `customName` and `customIcon`), plus `otherContainers` and `dockerAvailable` |
 | `POST /api/v1/apps/{id}/start` · `stop` · `restart` | Acts on all the app's containers; 204 |
 | `GET /api/v1/apps/{id}/logs?tail=200` | Last lines as JSON; with `follow=true`, SSE with one `log` event per line |
 | `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
@@ -109,10 +126,14 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
 | `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
-| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), imagePolicy ("follow", "pinned"), binds }` |
+| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), imagePolicy ("follow", "pinned"), binds, displayName, iconUrl, ports, env, volumes, labels, services, filePorts }`; `ports` and `filePorts` are `{ service, containerPort, protocol ("tcp", "udp"), hostPort }`, `env` `{ service, name, value }`, `volumes` `{ service, hostPath, containerPath, readOnly }`, `labels` `{ service, key, value }` |
+| `GET /api/v1/apps/{id}/compose` | `{ yaml, edited }` |
+| `POST /api/v1/apps/{id}/compose/check` | `{ yaml }` → `{ errors: string[], permissions }`; changes nothing |
+| `PUT /api/v1/apps/{id}/compose` | `{ yaml }` → 202 `{ jobId, appId }` (`reconfigure` with rollback); 400 `invalid` or 409 `conflict` when the check fails |
+| `DELETE /api/v1/apps/{id}/compose` | Back to the file the app came with → 202 `{ jobId, appId }`; 400 `invalid` when it was never edited |
 | `GET /api/v1/apps/{id}/versions` | `{ pinned, services: ServiceImageDto[] }`: per service `image`, `tag`, `moving`, `pinned`, `currentVersion`, `currentDigest`, `builtAt`, and from the last check `kind` (`"version"`, `"newBuild"` or `null`), `availableVersion`, `availableDigest` |
 | `GET /api/v1/apps/gpu` | `{ renderNodes, videoDevices, groups, nvidia, available }` |
-| `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate` changed |
+| `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit, `displayName: null` and `iconUrl: null` go back to the app's own, each list replaces the whole list) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate`, the name or the icon changed |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/jobs` | Running and recent jobs, newest first |
@@ -134,3 +155,4 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 - **Slice 5a**: custom apps from a link, a `docker run` command or a form, with a review step.
 - **Slice 5b**: per-app settings (automatic updates, restart, memory, read-only folders, network) with a `reconfigure` job.
 - **Slice 5c**: GPU for apps (render nodes, Raspberry Pi V4L2 codecs, NVIDIA).
+- **Slice 5d**: advanced settings (name, icon, ports, environment, folders, labels) and the compose editor.

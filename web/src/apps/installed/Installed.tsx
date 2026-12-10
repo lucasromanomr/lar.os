@@ -11,6 +11,7 @@ import { AppList } from "./AppList";
 import { AppPane } from "./AppPane";
 import { InstalledSidebar } from "./InstalledSidebar";
 import { CustomAppDialog } from "./manage/CustomAppDialog";
+import { useAppSettingsTarget } from "./openAppSettings";
 import { OtherContainers } from "./OtherContainers";
 import styles from "./Installed.module.css";
 
@@ -26,8 +27,13 @@ export function Installed() {
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [selection, setSelection] = useState<Selection>(null);
+  // The person's choice, and the `openAppSettings` request it was made after: a newer request wins.
+  const [chosen, setChosen] = useState<{ selection: Selection; seq: number }>({ selection: null, seq: 0 });
   const [adding, setAdding] = useState(false);
+  const target = useAppSettingsTarget();
+  const seq = target?.seq ?? 0;
+  const selection: Selection = target && chosen.seq < seq ? { kind: "app", id: target.appId } : chosen.selection;
+  const setSelection = (next: Selection) => setChosen({ selection: next, seq });
   const overview = useAsync("apps", appsApi.overview);
   const updatesLoad = useAsync("apps:updates", jobsApi.updates);
   useReloadOnAppChanges(overview.reload);
@@ -63,7 +69,7 @@ export function Installed() {
       <PageHeader leading={leading} title={title} actions={stacked && selected ? undefined : add} />
       {!data.dockerAvailable && <p className={styles.warning}>{t("installed.noDocker")}</p>}
       {selected?.kind === "app" ? (
-        <AppPane key={selected.app.id} app={selected.app} update={updates.find((u) => u.appId === selected.app.id)} onChanged={overview.reload} />
+        <AppPane key={selected.app.id} app={selected.app} update={updates.find((u) => u.appId === selected.app.id)} onChanged={overview.reload} target={target?.appId === selected.app.id ? target : undefined} />
       ) : selected?.kind === "other" ? (
         <OtherContainers containers={data.otherContainers} />
       ) : data.apps.length === 0 ? (
