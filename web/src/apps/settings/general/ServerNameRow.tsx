@@ -1,4 +1,4 @@
-import { PencilLine } from "lucide-react";
+import { PencilLine } from "@/design/icons";
 import { useState } from "react";
 import { AppIcon, ListRow, TextField } from "@/design";
 import { t } from "@/i18n";

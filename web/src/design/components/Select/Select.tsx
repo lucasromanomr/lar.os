@@ -1,4 +1,4 @@
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown } from "../../icons";
 import { useId } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./Select.module.css";

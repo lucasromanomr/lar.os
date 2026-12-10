@@ -19,7 +19,7 @@ impl InstallCustomApp {
         Self { rt }
     }
 
-    /// Fills in the Lar's variables and moves `/DATA` paths like a store file;
+    /// Fills in the LarOS's variables and moves `/DATA` paths like a store file;
     /// named volumes (including `external` ones a migration keeps) stay as written.
     /// Ports are not moved: a clash is reported as `Conflict`.
     pub async fn execute(&self, app: CustomApp) -> Result<JobTicket, DomainError> {

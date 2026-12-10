@@ -2,11 +2,11 @@ use super::{FeatureKind, LeftoverKind, Snapshot, SourceKind};
 use crate::apps::AppId;
 use crate::auth::Username;
 
-/// What Lar already has, which changes what can be brought over.
+/// What LarOS already has, which changes what can be brought over.
 #[derive(Debug, Clone, Default)]
 pub struct Target {
     pub has_account: bool,
-    /// Apps Lar already runs; an old app with the same id is not taken over again.
+    /// Apps LarOS already runs; an old app with the same id is not taken over again.
     pub installed_apps: Vec<AppId>,
 }
 
@@ -27,13 +27,13 @@ pub enum ItemKind {
 /// What happens to an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    /// Lar brings it over when the migration is applied.
+    /// LarOS brings it over when the migration is applied.
     Import,
     /// Brought over by this run.
     Done,
     /// Stays where it is and keeps working.
     Keep,
-    /// Lar does not have this feature yet; brought over once it does.
+    /// LarOS does not have this feature yet; brought over once it does.
     Later,
     /// The user has to redo it by hand.
     Manual,
@@ -59,7 +59,7 @@ pub enum Note {
     WaitingForShares,
     PasswordNeeded,
     WaitingForSettings,
-    /// Lar does not have this feature yet; its secrets will have to be typed again.
+    /// LarOS does not have this feature yet; its secrets will have to be typed again.
     WaitingForFeature,
     NotInLar,
 }

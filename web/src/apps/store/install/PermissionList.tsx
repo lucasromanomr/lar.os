@@ -1,10 +1,10 @@
-import { Container, Cpu, FolderOpen, KeyRound, Network, ShieldAlert, ShieldCheck, Usb, type LucideIcon } from "lucide-react";
+import { Container, Cpu, FolderOpen, KeyRound, Network, ShieldAlert, ShieldCheck, Usb, type IconComponent } from "@/design/icons";
 import type { PermissionsDto } from "@/api/appJobs";
 import { t } from "@/i18n";
 import { permissionLines, type PermissionKey } from "./permissions";
 import styles from "./Install.module.css";
 
-const ICONS: Record<PermissionKey, LucideIcon> = {
+const ICONS: Record<PermissionKey, IconComponent> = {
   "apps.store.perm.privileged": ShieldAlert,
   "apps.store.perm.dockerSocket": Container,
   "apps.store.perm.hostNetwork": Network,

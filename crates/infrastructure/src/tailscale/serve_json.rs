@@ -1,4 +1,4 @@
-//! Reads `tailscale serve status --json` into the entries Lar manages.
+//! Reads `tailscale serve status --json` into the entries LarOS manages.
 
 use std::collections::HashMap;
 
@@ -30,7 +30,7 @@ struct Handler {
 }
 
 /// The loopback port of a `http://127.0.0.1:<port>` proxy target; other targets
-/// were not set up by Lar.
+/// were not set up by LarOS.
 fn loopback_port(proxy: &str) -> Option<u16> {
     proxy
         .strip_prefix("http://127.0.0.1:")?

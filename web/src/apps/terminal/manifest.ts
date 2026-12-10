@@ -1,4 +1,4 @@
-import { SquareTerminal } from "lucide-react";
+import { SquareTerminal } from "@/design/icons";
 import { lazy } from "react";
 import type { AppManifest } from "../types";
 

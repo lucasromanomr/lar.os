@@ -1,38 +1,59 @@
-import { useId, useState } from "react";
-import { jobsApi } from "@/api/appJobs";
+import { useState } from "react";
+import { jobsApi, type ConvertedAppDto } from "@/api/appJobs";
 import { ApiError } from "@/api/client";
-import { Button, Dialog, TextField } from "@/design";
+import { Button, Dialog } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
-import { idFromName, toRequest, validateCustom, type CustomForm } from "./customForm";
+import { ReviewStep } from "./ReviewStep";
+import { SourceStep } from "./SourceStep";
+import { toRequest, validateCustom, type CustomForm } from "./customForm";
+import { EMPTY_SOURCE, convertRequest, type SourceKind } from "./customSource";
 import styles from "./Manage.module.css";
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onStarted: (appId: string) => void };
 
-const EMPTY: CustomForm = { id: "", name: "", webPort: "", compose: "" };
+/** The problem to show for a failed call: a translated line, plus the server's detail for bad input. */
+function failure(e: unknown): { text: string; detail?: string } {
+  if (e instanceof ApiError && e.code === "invalid") return { text: t("installed.custom.error.convert"), detail: e.message };
+  if (e instanceof ApiError && e.code === "unavailable") return { text: t("installed.custom.error.download") };
+  if (e instanceof ApiError && e.code === "conflict") return { text: t("installed.custom.error.conflict"), detail: e.message };
+  return { text: t("installed.actionFailed") };
+}
 
-/** Installs an app from the user's own Docker Compose file. */
+/** Installs an app from a Compose file, a link to one, a `docker run` command or a form. */
 export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
-  const [form, setForm] = useState(EMPTY);
-  const [idTouched, setIdTouched] = useState(false);
+  const [kind, setKind] = useState<SourceKind>("compose");
+  const [draft, setDraft] = useState(EMPTY_SOURCE);
+  const [converted, setConverted] = useState<ConvertedAppDto | null>(null);
+  const [form, setForm] = useState<CustomForm>({ id: "", name: "", webPort: "", compose: "" });
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const composeId = useId();
-  const errors = tried ? validateCustom(form) : {};
-  const shown = (key: keyof CustomForm) => (errors[key] ? t(errors[key]) : undefined);
-  const set = (key: keyof CustomForm, value: string) =>
-    setForm((old) => ({ ...old, [key]: value, ...(key === "name" && !idTouched ? { id: idFromName(value) } : {}) }));
+  const [error, setError] = useState<{ text: string; detail?: string } | null>(null);
 
   const close = (next: boolean) => {
     if (!next) {
-      setForm(EMPTY);
-      setIdTouched(false);
+      setDraft(EMPTY_SOURCE);
+      setConverted(null);
       setTried(false);
       setError(null);
     }
     onOpenChange(next);
+  };
+  const preview = () => {
+    const body = convertRequest(kind, draft);
+    if (typeof body === "string") return setError({ text: t(body) });
+    setSending(true);
+    setError(null);
+    jobsApi.convert(body).then(
+      (result) => {
+        setSending(false);
+        setConverted(result);
+        const { appId, name, webPort } = result.preview;
+        setForm({ id: appId, name, webPort: webPort === null ? "" : String(webPort), compose: result.compose });
+      },
+      (e: unknown) => (setSending(false), setError(failure(e))),
+    );
   };
   const install = () => {
     setTried(true);
@@ -41,54 +62,47 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
     setError(null);
     jobsApi.custom(toRequest(form)).then(
       (ticket) => (noteStarted(queuedJob(ticket, "install")), setSending(false), onStarted(ticket.appId), close(false)),
-      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.status < 500 ? e.message : t("installed.actionFailed"))),
+      (e: unknown) => (setSending(false), setError(failure(e))),
     );
   };
 
+  const actions = converted ? (
+    <>
+      <Button variant="plain" onClick={() => (setConverted(null), setError(null))}>
+        {t("installed.custom.back")}
+      </Button>
+      <Button variant="primary" disabled={sending} onClick={install}>
+        {t("installed.custom.install")}
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button variant="plain" onClick={() => close(false)}>
+        {t("common.cancel")}
+      </Button>
+      <Button variant="primary" disabled={sending} onClick={preview}>
+        {t("installed.custom.review")}
+      </Button>
+    </>
+  );
   return (
-    <Dialog
-      open={open}
-      onOpenChange={close}
-      title={t("installed.custom.title")}
-      description={t("installed.custom.description")}
-      actions={
-        <>
-          <Button variant="plain" onClick={() => close(false)}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant="primary" disabled={sending} onClick={install}>
-            {t("installed.custom.install")}
-          </Button>
-        </>
-      }
-    >
-      <div className={styles.form}>
-        <TextField label={t("installed.custom.name")} value={form.name} error={shown("name")} onChange={(e) => set("name", e.currentTarget.value)} />
-        <div className={styles.pair}>
-          <TextField
-            label={t("installed.custom.id")}
-            value={form.id}
-            error={shown("id")}
-            spellCheck={false}
-            onChange={(e) => (setIdTouched(true), set("id", e.currentTarget.value))}
-          />
-          <TextField label={t("installed.custom.webPort")} inputMode="numeric" value={form.webPort} error={shown("webPort")} onChange={(e) => set("webPort", e.currentTarget.value)} />
-        </div>
-        <label htmlFor={composeId} className={styles.label}>
-          {t("installed.custom.compose")}
-        </label>
-        <textarea
-          id={composeId}
-          className={styles.compose}
-          value={form.compose}
-          spellCheck={false}
-          placeholder={"services:\n  web:\n    image: nginx:alpine\n    ports:\n      - \"8080:80\""}
-          aria-invalid={errors.compose ? true : undefined}
-          onChange={(e) => set("compose", e.currentTarget.value)}
+    <Dialog open={open} onOpenChange={close} title={t("installed.custom.title")} description={t("installed.custom.description")} actions={actions}>
+      {converted ? (
+        <ReviewStep
+          converted={converted}
+          form={form}
+          errors={tried ? validateCustom(form) : {}}
+          onChange={(key, value) => setForm((old) => ({ ...old, [key]: value }))}
         />
-        {errors.compose && <p className={styles.error}>{t(errors.compose)}</p>}
-        {error && <p className={styles.error}>{error}</p>}
-      </div>
+      ) : (
+        <SourceStep kind={kind} onKind={(next) => (setKind(next), setError(null))} draft={draft} onDraft={setDraft} />
+      )}
+      {error && (
+        <p className={styles.error} role="alert">
+          {error.text}
+          {error.detail && <code className={styles.detail}>{error.detail}</code>}
+        </p>
+      )}
     </Dialog>
   );
 }

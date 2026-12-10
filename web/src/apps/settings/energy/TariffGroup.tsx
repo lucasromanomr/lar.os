@@ -1,4 +1,4 @@
-import { Receipt } from "lucide-react";
+import { Receipt } from "@/design/icons";
 import { useCallback, useState } from "react";
 import { powerApi } from "@/api/power";
 import { AppIcon, Button, ListGroup, ListRow, TextField } from "@/design";

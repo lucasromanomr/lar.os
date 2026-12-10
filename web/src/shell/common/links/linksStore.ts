@@ -41,6 +41,8 @@ export function loadLinks(): Promise<void> {
 async function change<T>(request: () => Promise<T>, apply: (result: T) => readonly Link[]): Promise<T> {
   const started = generation;
   await loading?.catch(() => undefined);
+  // Signed out while waiting: never send the change with whatever session comes next.
+  if (started !== generation) throw new Error("session changed");
   const result = await request();
   if (started === generation) set(apply(result));
   return result;

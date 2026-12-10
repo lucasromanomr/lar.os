@@ -10,14 +10,14 @@ import { FolderBody } from "./FolderBody";
 import { UploadRow } from "./UploadRow";
 
 const entry = (name: string, kind: FileEntry["kind"] = "file"): FileEntry => ({ name, path: `Docs/${name}`, kind, sizeBytes: 2048, modified: "2026-12-10T12:00:00Z" });
-const handlers: EntryHandlers = { onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn() };
+const handlers: EntryHandlers = { onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn() };
 const selection: Selection = { paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
 const labels = (items: MenuItem[]) => items.map((i) => (i.kind === "separator" ? "—" : i.label));
 
 describe("entry menu", () => {
   it("offers single-item actions for one item", () => {
-    expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual(["Open", "Download", "Rename…", "—", "Move to Trash"]);
-    expect(labels(entryItems(entry("Photos", "dir"), [], handlers))).toEqual(["Open", "Rename…", "—", "Move to Trash"]);
+    expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual(["Open", "Download", "Rename…", "Share Link…", "—", "Move to Trash"]);
+    expect(labels(entryItems(entry("Photos", "dir"), [], handlers))).toEqual(["Open", "Rename…", "Share Link…", "—", "Move to Trash"]);
   });
 
   it("acts on the whole selection when the item is part of it", () => {

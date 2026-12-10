@@ -9,7 +9,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** primary = filled accent, secondary = grey fill, plain = text only, danger = red text on fill. */
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Glyph before the label (a lucide icon element). */
+  /** Glyph before the label (an icon from @/design/icons). */
   icon?: ReactNode;
 };
 

@@ -1,7 +1,7 @@
 //! Network shares: folders of the files root offered on the LAN over SMB
 //! (Samba), plus one Time Machine destination for Macs.
 //!
-//! Lar owns a single Samba include file and renders it entirely from its
+//! LarOS owns a single Samba include file and renders it entirely from its
 //! database ([`render_config`]); the user's own `smb.conf` is never edited.
 
 mod config_value;

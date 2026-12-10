@@ -1,7 +1,7 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/design/icons";
 import styles from "./FileIcon.module.css";
 
-/** A folder drawn for Lar: back sheet with a tab, lighter front sheet. Colours come from the tone. */
+/** A folder drawn for LarOS: back sheet with a tab, lighter front sheet. Colours come from the tone. */
 export function FolderGlyph() {
   return (
     <svg viewBox="0 0 64 52" className={styles.folder} aria-hidden="true">
@@ -12,7 +12,7 @@ export function FolderGlyph() {
 }
 
 /** A sheet of paper with a folded corner and the kind's glyph in the middle. */
-export function DocumentGlyph({ icon: Icon }: { icon: LucideIcon }) {
+export function DocumentGlyph({ icon: Icon }: { icon: IconComponent }) {
   return (
     <span className={styles.document}>
       <svg viewBox="0 0 48 60" className={styles.paper} aria-hidden="true">

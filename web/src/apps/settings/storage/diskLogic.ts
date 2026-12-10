@@ -29,7 +29,7 @@ export function isEjectable(disk: PhysicalDiskDto): boolean {
 export function partitionAction(disk: PhysicalDiskDto, partition: PartitionDto): "mount" | "unmount" | null {
   if (!isEjectable(disk)) return null;
   if (partition.mountPoint === null) return partition.fsType !== null && MOUNTABLE.has(partition.fsType) ? "mount" : null;
-  // Only mounts Lar made (under Volumes/) can be undone from here.
+  // Only mounts LarOS made (under Volumes/) can be undone from here.
   return partition.mountPoint.includes("/Volumes/") ? "unmount" : null;
 }
 

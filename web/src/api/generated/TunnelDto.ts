@@ -4,4 +4,13 @@ import type { ConnectorStateDto } from "./ConnectorStateDto";
 /**
  * The tunnel screen's data. The token never comes back.
  */
-export type TunnelDto = { configured: boolean, tunnelId: string | null, connector: ConnectorStateDto, };
+export type TunnelDto = { configured: boolean, tunnelId: string | null, connector: ConnectorStateDto, 
+/**
+ * A Cloudflare API token is saved (`PUT /api/v1/certificates/dns/cloudflare`),
+ * so host names can be published.
+ */
+apiTokenConfigured: boolean, 
+/**
+ * Open connections to Cloudflare, when the API could tell.
+ */
+connections: number | null, };

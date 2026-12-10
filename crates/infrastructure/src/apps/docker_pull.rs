@@ -1,4 +1,4 @@
-//! Pull progress: Docker reports bytes per layer; the Lar shows one bar.
+//! Pull progress: Docker reports bytes per layer; the LarOS shows one bar.
 
 use std::collections::HashMap;
 

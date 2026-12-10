@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { X } from "@/design/icons";
 import { Button, IconButton, ProgressBar } from "@/design";
 import { locale, t } from "@/i18n";
 import { formatBytes, usagePercent } from "@/lib/format";

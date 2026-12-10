@@ -8,7 +8,7 @@ import type { TransportDto } from "./TransportDto";
  */
 export type PhysicalDiskDto = { name: string, model: string | null, serial: string | null, sizeBytes: number, transport: TransportDto, rotational: boolean, removable: boolean, 
 /**
- * Holds `/`, the Lar's data or the files root; never mountable from the UI.
+ * Holds `/`, the LarOS's data or the files root; never mountable from the UI.
  */
 system: boolean, partitions: Array<PartitionDto>, 
 /**

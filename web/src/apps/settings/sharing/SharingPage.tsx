@@ -1,4 +1,4 @@
-import { CircleAlert, KeyRound } from "lucide-react";
+import { CircleAlert, KeyRound } from "@/design/icons";
 import { useState } from "react";
 import type { ShareDto } from "@/api/generated/ShareDto";
 import { AppIcon, Button, EmptyState, ListGroup, ListRow, Spinner } from "@/design";

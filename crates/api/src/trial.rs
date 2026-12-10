@@ -1,7 +1,7 @@
-//! Trial mode (`LAR_TRIAL`): Lar runs next to Home io on the same machine, so
+//! Trial mode (`LAR_TRIAL`): LarOS runs next to Home io on the same machine, so
 //! every request that would change the machine itself is refused with
-//! `403 { "code": "trial_mode" }`. Changes that stay inside Lar's own data
-//! (files, apps installed through Lar, settings other than the time zone,
+//! `403 { "code": "trial_mode" }`. Changes that stay inside LarOS's own data
+//! (files, apps installed through LarOS, settings other than the time zone,
 //! Wake-on-LAN devices, energy prices) keep working.
 //!
 //! The time zone is the one rule that is not about a whole route: `PATCH
@@ -36,8 +36,8 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   primary link, confirm) changes NetworkManager for the whole machine. A
 ///   Wi-Fi scan only asks the radio for a fresh list, so it stays allowed.
 /// - **Power**: restart, shut down and the power schedule act on the machine.
-///   Wake-on-LAN devices and energy prices are Lar's own records.
-/// - **Shares**: every write. Share changes rewrite Lar's include file and
+///   Wake-on-LAN devices and energy prices are LarOS's own records.
+/// - **Shares**: every write. Share changes rewrite LarOS's include file and
 ///   make Samba reload its whole configuration (Home io's included); the SMB
 ///   password route writes the system Samba user database Home io shares.
 /// - **Tailscale**: every write. The client and its `serve` config belong to
@@ -124,7 +124,7 @@ mod tests {
         assert!(!is_machine_wide(&Method::GET, "/api/v1/tailscale/status"));
         assert!(
             !is_machine_wide(&Method::PUT, "/api/v1/cloudflare/tunnel"),
-            "Lar's own container"
+            "LarOS's own container"
         );
     }
 

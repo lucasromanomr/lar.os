@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "@/design/icons";
 import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import { dateText, kindText, sizeText } from "../lib/messages";

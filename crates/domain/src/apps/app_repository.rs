@@ -3,7 +3,7 @@ use async_trait::async_trait;
 use super::{AppId, InstalledApp};
 use crate::DomainError;
 
-/// Port: the record of apps the Lar installed.
+/// Port: the record of apps the LarOS installed.
 #[async_trait]
 pub trait AppRepository: Send + Sync {
     /// All apps, by name.
