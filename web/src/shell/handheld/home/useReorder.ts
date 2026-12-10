@@ -6,6 +6,19 @@ import { slotAt, slotWhileMoving } from "./reorder";
 const THRESHOLD = 6;
 
 /**
+ * The items `el` is sorted among: every `[data-sort-group]` of its group inside the nearest
+ * `[data-sort-root]` (they may sit on different pages), in `data-sort-index` order, or else
+ * its parent's children.
+ */
+function sortSiblings(el: HTMLElement): HTMLElement[] {
+  const group = el.dataset.sortGroup;
+  const root = el.closest("[data-sort-root]");
+  const found = group && root ? root.querySelectorAll(`[data-sort-group="${CSS.escape(group)}"]`) : (el.parentElement?.children ?? []);
+  const items = [...found].filter((item): item is HTMLElement => item instanceof HTMLElement);
+  return group ? items.sort((a, b) => Number(a.dataset.sortIndex) - Number(b.dataset.sortIndex)) : items;
+}
+
+/**
  * Drag to reorder the children of one list or grid. The held item follows the finger and the
  * others step aside (CSS `translate`, so nothing moves in the DOM and the pointer stays on its
  * element); on release `onMove(from, to)` commits the new order and the shifts are cleared in
@@ -18,7 +31,7 @@ export function useReorder(onMove: (from: number, to: number) => void) {
 
   const begin = (from: number) => (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || !event.isPrimary) return;
-    const items = [...(event.currentTarget.parentElement?.children ?? [])].filter((el): el is HTMLElement => el instanceof HTMLElement);
+    const items = sortSiblings(event.currentTarget);
     const slots = items.map((item) => item.getBoundingClientRect());
     const { pointerId, clientX: x0, clientY: y0 } = event;
     let to = from;

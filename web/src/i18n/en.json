@@ -1516,5 +1516,6 @@
   "wallpaper.cosmicCliffs": "Cosmic Cliffs",
   "wallpaper.pillars": "Pillars of Creation",
   "wallpaper.deepField": "Deep field",
-  "wallpaper.saturnShadow": "Saturn's shadow"
+  "wallpaper.saturnShadow": "Saturn's shadow",
+  "home.page": "Page {n} of {total}"
 }
