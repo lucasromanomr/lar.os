@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { FilesSidebar } from "./components/FilesSidebar";
 import { FolderView } from "./components/FolderView";
 import { NavButtons } from "./components/NavButtons";
+import { CloudView } from "./components/cloud/CloudView";
 import { LinksView } from "./components/share/LinksView";
 import { TrashView } from "./components/TrashView";
 import { ImportPanel } from "./components/imports/ImportPanel";
@@ -68,6 +69,7 @@ export function Files() {
         <DropZone target={dir === null ? null : title || t("files.home")} onFiles={addFiles}>
           {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}
+          {location.kind === "cloud" && <CloudView leading={leading} notice={notice} onNotice={setNotice} onOpen={(path) => select({ kind: "dir", path })} />}
           {dir !== null && (
             <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} />
           )}
