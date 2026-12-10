@@ -4,7 +4,7 @@ use crate::auth::Username;
 /// System accounts that must never get a share password.
 const SYSTEM_ACCOUNTS: [&str; 3] = ["root", "nobody", "daemon"];
 
-/// Checks that a Lar username can also be a Samba (and Unix) account name:
+/// Checks that a LarOS username can also be a Samba (and Unix) account name:
 /// it must start with a letter or digit (a leading `-` or `.` would read as an
 /// option or a hidden name to the system tools) and must not be a system account.
 pub fn ensure_smb_user(user: &Username) -> Result<(), DomainError> {

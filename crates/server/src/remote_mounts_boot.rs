@@ -1,4 +1,4 @@
-//! Mounts the remote shares marked "auto mount" when the Lar starts.
+//! Mounts the remote shares marked "auto mount" when the LarOS starts.
 //!
 //! The network may not be up yet at boot (DHCP, Wi-Fi), so entries that
 //! fail are tried again a few times, then left to the user (the status

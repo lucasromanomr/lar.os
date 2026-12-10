@@ -68,7 +68,7 @@ impl UserRepository for MemoryUsers {
     }
 }
 
-/// Stands in for the old system's Docker projects and Lar's installer, logging each call.
+/// Stands in for the old system's Docker projects and LarOS's installer, logging each call.
 #[derive(Default)]
 pub struct Recorder {
     pub calls: Mutex<Vec<String>>,
@@ -104,7 +104,7 @@ impl AppInstaller for Recorder {
     }
 }
 
-/// Lar's installed apps.
+/// LarOS's installed apps.
 #[derive(Default)]
 pub struct Apps(pub Vec<InstalledApp>);
 

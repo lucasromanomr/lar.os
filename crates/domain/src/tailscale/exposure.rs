@@ -12,20 +12,20 @@ pub enum ExposureMode {
     Funnel,
 }
 
-/// The HTTPS port on the `ts.net` name. Port 443 stays Lar's own address, and
+/// The HTTPS port on the `ts.net` name. Port 443 stays LarOS's own address, and
 /// Funnel only accepts 8443 and 10000 besides it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ExposurePort(u16);
 
 impl ExposurePort {
-    /// Ports Funnel accepts, minus 443 which Lar keeps for itself.
+    /// Ports Funnel accepts, minus 443 which LarOS keeps for itself.
     pub const FUNNEL: [u16; 2] = [8443, 10000];
 
     /// Checks `port` for `mode`.
     pub fn new(port: u16, mode: ExposureMode) -> Result<Self, DomainError> {
         if port == 443 {
             return Err(DomainError::Invalid(
-                "port 443 is Lar's own address on the tailnet".into(),
+                "port 443 is LarOS's own address on the tailnet".into(),
             ));
         }
         if port < 1024 && mode == ExposureMode::Tailnet {
@@ -46,7 +46,7 @@ impl ExposurePort {
 }
 
 /// A stored exposure: route `route_id` answers on `port` of the `ts.net` name,
-/// through Lar's loopback listener on `internal_port`.
+/// through LarOS's loopback listener on `internal_port`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Exposure {
     pub id: i64,
@@ -56,7 +56,7 @@ pub struct Exposure {
     pub internal_port: u16,
 }
 
-/// One entry of Tailscale's serve configuration, as Lar reads and writes it.
+/// One entry of Tailscale's serve configuration, as LarOS reads and writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServedPort {
     /// HTTPS port on the `ts.net` name.

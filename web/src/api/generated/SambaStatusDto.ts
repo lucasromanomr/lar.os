@@ -10,6 +10,6 @@ export type SambaStatusDto = { installed: boolean, running: boolean,
  */
 needsInclude: boolean, 
 /**
- * Lar's include file.
+ * LarOS's include file.
  */
 configPath: string, };

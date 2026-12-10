@@ -74,7 +74,7 @@ impl ShareSpec {
         self.guest_access
     }
 
-    /// Lar users allowed to sign in to the share.
+    /// LarOS users allowed to sign in to the share.
     pub fn users(&self) -> &[Username] {
         &self.users
     }

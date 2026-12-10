@@ -77,7 +77,7 @@ pub struct PhysicalDiskDto {
     pub transport: TransportDto,
     pub rotational: bool,
     pub removable: bool,
-    /// Holds `/`, the Lar's data or the files root; never mountable from the UI.
+    /// Holds `/`, the LarOS's data or the files root; never mountable from the UI.
     pub system: bool,
     pub partitions: Vec<PartitionDto>,
     /// `null` until the background monitor has read this disk.

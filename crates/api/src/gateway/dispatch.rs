@@ -1,4 +1,4 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 
 use axum::Router;
 use axum::body::Body;
@@ -18,7 +18,7 @@ use super::{GatewayState, gate};
 pub struct ServedOverHttps;
 
 /// Wraps the whole app (API and web UI): requests for a routed host name go to
-/// that app; everything else reaches Lar with its security headers added.
+/// that app; everything else reaches LarOS with its security headers added.
 /// Apply it last, after the web fallback, so it sees every request.
 pub fn front(app: Router, state: GatewayState) -> Router {
     app.layer(middleware::from_fn_with_state(state, dispatch))
@@ -31,9 +31,17 @@ async fn dispatch(
     req: Request,
     next: Next,
 ) -> Response<Body> {
-    let client = ClientInfo {
-        ip: peer.ip(),
-        https: req.extensions().get::<ServedOverHttps>().is_some(),
+    let mut req = req;
+    let client = match cloudflare_visitor(&state, peer, req.headers()) {
+        Some(ip) => {
+            // Everything downstream (sign-in limits included) sees the visitor, not loopback.
+            req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
+            ClientInfo { ip, https: true }
+        }
+        None => ClientInfo {
+            ip: peer.ip(),
+            https: req.extensions().get::<ServedOverHttps>().is_some(),
+        },
     };
     let host = req
         .headers()
@@ -45,9 +53,8 @@ async fn dispatch(
     match state.resolve.execute(host).await {
         Ok(Some(route)) => serve_route(&state, &route, client, req).await,
         Ok(None) => {
-            let mut req = req;
             if client.https {
-                // Lar's own handlers read the scheme from here (e.g. the `Secure` cookie flag).
+                // LarOS's own handlers read the scheme from here (e.g. the `Secure` cookie flag).
                 req.headers_mut()
                     .insert("x-forwarded-proto", HeaderValue::from_static("https"));
             }
@@ -92,10 +99,10 @@ pub fn single_route(state: GatewayState, route_id: RouteId) -> Router {
     Router::new().fallback(move |ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request| {
         let state = state.clone();
         async move {
-            let client = ClientInfo {
-                ip: peer.ip(),
-                https: true,
-            };
+            let mut req = req;
+            let ip = tailscale_client(req.headers()).unwrap_or(peer.ip());
+            req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
+            let client = ClientInfo { ip, https: true };
             // shortcut: reads the route list per request; fine for the handful of routes a home has.
             match state.list.execute().await {
                 Ok(routes) => match routes.into_iter().find(|r| r.id == route_id && r.enabled) {
@@ -114,7 +121,31 @@ pub fn single_route(state: GatewayState, route_id: RouteId) -> Router {
     })
 }
 
-/// Headers on every response Lar itself sends (never on an app's).
+/// The visitor's address from `CF-Connecting-IP`, only for connections from
+/// this machine while a Cloudflare tunnel is configured (the connector runs on
+/// the host network and is the only proxy that sends it). The tunnel only
+/// serves visitors over HTTPS.
+fn cloudflare_visitor(state: &GatewayState, peer: SocketAddr, headers: &HeaderMap) -> Option<IpAddr> {
+    if !peer.ip().is_loopback() || !state.trust.cloudflare() {
+        return None;
+    }
+    headers
+        .get("cf-connecting-ip")?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// The client address Tailscale serve adds as the right-most `X-Forwarded-For`
+/// entry. Only read on the loopback listeners that Tailscale alone forwards to.
+fn tailscale_client(headers: &HeaderMap) -> Option<IpAddr> {
+    let last = headers.get_all("x-forwarded-for").iter().next_back()?;
+    last.to_str().ok()?.rsplit(',').next()?.trim().parse().ok()
+}
+
+/// Headers on every response LarOS itself sends (never on an app's).
 fn add_security_headers(h: &mut HeaderMap, api: bool) {
     let mut set = |name: header::HeaderName, value: &'static str| {
         h.entry(name).or_insert(HeaderValue::from_static(value));

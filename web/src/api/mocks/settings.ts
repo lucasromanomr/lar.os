@@ -4,7 +4,7 @@ import type { SettingsPatchDto } from "../generated/SettingsPatchDto";
 import { json, type MockRoute } from "./respond";
 
 let settings: SettingsDto = {
-  name: "Lar",
+  name: "LarOS",
   language: "pt-BR",
   theme: "auto",
   accent: "blue",

@@ -1,4 +1,4 @@
-// Public surface of the Lar design system. Apps import from "@/design" only, never from a
+// Public surface of the LarOS design system. Apps import from "@/design" only, never from a
 // component's own file, so components can move or split without touching their users.
 // Styles: import "@/design/base/index.css" once in main.tsx.
 
@@ -23,6 +23,7 @@ export { SidebarItem, type SidebarItemProps } from "./components/Sidebar/Sidebar
 export { Sparkline, type SparklineProps, type SparklineSeries } from "./components/Sparkline/Sparkline";
 export { Spinner } from "./components/Spinner/Spinner";
 export { SearchField, type SearchFieldProps } from "./components/TextField/SearchField";
+export { TextArea, type TextAreaProps } from "./components/TextField/TextArea";
 export { TextField, type TextFieldProps } from "./components/TextField/TextField";
 export { Toggle, type ToggleProps } from "./components/Toggle/Toggle";
 

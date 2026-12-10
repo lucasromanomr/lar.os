@@ -17,6 +17,7 @@ import { ImagePreview } from "./ImagePreview";
 import { NameDialog } from "./NameDialog";
 import { Notice } from "./Notice";
 import { PathTitle } from "./PathTitle";
+import { ShareDialog } from "./share/ShareDialog";
 import { Toolbar } from "./Toolbar";
 import styles from "./FolderView.module.css";
 
@@ -40,6 +41,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const actions = useFileActions(path, folder.listing.reload, onNotice);
   const tapOpens = useMediaQuery("(pointer: coarse)");
   const [preview, setPreview] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<FileEntry | null>(null);
   const images = useMemo(() => folder.entries.filter(isPreviewable), [folder.entries]);
 
   const handlers: EntryHandlers = {
@@ -51,6 +53,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
     onDownload: actions.download,
     onRename: (entry) => actions.setDialog({ mode: "rename", entry }),
     onTrash: actions.trash,
+    onShare: setSharing,
   };
   const background = { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload };
   const { selection, selected, total } = folder;
@@ -76,6 +79,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       </ContextMenuArea>
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
+      {sharing && <ShareDialog entry={sharing} onClose={() => setSharing(null)} />}
       {previewIndex >= 0 && (
         <ImagePreview images={images} index={previewIndex} onIndex={(i) => setPreview(images[i]?.path ?? null)} onClose={() => setPreview(null)} onDownload={(e) => actions.download([e])} />
       )}

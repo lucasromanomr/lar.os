@@ -12,7 +12,7 @@ pub struct LocalCaDownload {
     pub apple_profile: String,
 }
 
-/// Use case: what a device needs to trust Lar's local HTTPS. `NotFound` while it is off.
+/// Use case: what a device needs to trust LarOS's local HTTPS. `NotFound` while it is off.
 #[derive(Clone)]
 pub struct GetLocalCa {
     store: Arc<dyn CertificateStore>,
@@ -58,6 +58,6 @@ mod tests {
         EnableLocalHttps::new(f.issuer()).execute().await.unwrap();
         let download = get.execute().await.unwrap();
         assert_eq!(download.der, b"ca-der");
-        assert!(download.apple_profile.contains("Lar lar (local)"));
+        assert!(download.apple_profile.contains("LarOS lar (local)"));
     }
 }

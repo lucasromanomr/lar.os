@@ -2,7 +2,7 @@ use async_trait::async_trait;
 
 use crate::DomainError;
 
-/// Port: the old system's Docker Compose projects, set aside while Lar takes an
+/// Port: the old system's Docker Compose projects, set aside while LarOS takes an
 /// app over and put back if that fails.
 #[async_trait]
 pub trait LegacyStacks: Send + Sync {
