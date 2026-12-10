@@ -127,7 +127,10 @@ mod tests {
         });
         let result = adopt(&world).execute(SourceKind::Homeio, &jellyfin(None)).await;
         assert!(matches!(result, Err(DomainError::Conflict(_))));
-        assert_eq!(*world.calls.lock().unwrap(), ["park jellyfin", "restore jellyfin"]);
+        assert_eq!(
+            *world.calls.lock().unwrap(),
+            ["park jellyfin", "restore jellyfin"]
+        );
     }
 
     #[tokio::test]
