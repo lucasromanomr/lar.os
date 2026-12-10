@@ -33,7 +33,25 @@ export function applyAppearance(root: HTMLElement, { theme, accent }: Appearance
   else root.dataset.accent = accent;
 }
 
-let current: Appearance = parseAppearance(globalThis.localStorage?.getItem(STORAGE_KEY) ?? null);
+/** Storage can be blocked (private mode, policy) and then even reading it throws. */
+function readStored(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Saving is best effort: a full or blocked storage must not stop the change. */
+function writeStored(value: Appearance): void {
+  try {
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // The preference still applies for this visit.
+  }
+}
+
+let current: Appearance = parseAppearance(readStored());
 const listeners = new Set<() => void>();
 
 export function getAppearance(): Appearance {
@@ -42,7 +60,7 @@ export function getAppearance(): Appearance {
 
 export function setAppearance(change: Partial<Appearance>): void {
   current = { ...current, ...change };
-  globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(current));
+  writeStored(current);
   applyAppearance(document.documentElement, current);
   for (const listener of listeners) listener();
 }

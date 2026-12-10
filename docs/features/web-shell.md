@@ -1,40 +1,36 @@
-# Web interface (shell)
+# Web shell
 
-Lar's interface is a single-page application in `web/` (Vite + React + strict TypeScript), served by the server itself from `web/dist`. It has two layouts, chosen by the device, and for now two apps: Monitor and About.
+The Lar interface is a single-page app in `web/` (Vite + React + strict TypeScript 7), served by the server from `web/dist`. It picks one of two layouts from the device.
 
-## Entry
-- On opening, the interface asks the server (`GET /api/v1/auth/status`) whether an account already exists.
-- Without an account (`setupRequired`), **Create your account** appears: username, password and confirmation. If the passwords do not match, the error shows right there, without going to the server.
-- With an account and no session, **Sign in** appears. Errors show below the fields: wrong username or password (`unauthorized`), too many attempts (`rate_limited`), server down or a generic error.
-- Fields at 16 px (so Safari on iPhone does not zoom) and the right `autocomplete` (`username`, `current-password`, `new-password`), for password managers.
-- Any 401 response outside `/api/v1/auth/*` (session expired) goes back to the sign-in screen. "Sign out" calls `POST /api/v1/auth/logout` and goes back to the same screen.
+## Sign-in
+- On load the UI asks `GET /api/v1/auth/status` whether an account exists.
+- Without an account (`setupRequired`) it shows **Create your account** (user, password, confirmation). Mismatched passwords are caught before calling the server.
+- With an account and no session it shows **Sign in**. Errors appear under the fields: wrong user or password (`unauthorized`), too many attempts (`rate_limited`), server unreachable, or a generic error.
+- Inputs use 16 px text (no iOS zoom) and the right `autocomplete` values for password managers.
+- Any 401 outside `/api/v1/auth/*` returns to the sign-in screen. Sign out calls `POST /api/v1/auth/logout`.
 
-## Desktop layout
-Applies when the window is at least 900 px wide **and** the primary pointer is precise (mouse or trackpad).
-
-- Lar's own wallpaper, made only with CSS gradients: a warm sunrise in the light theme, dusk with an amber glow in the dark theme (follows `prefers-color-scheme`).
-- Translucent top bar: server name (from the system summary), clock and account menu (About, Sign out). `Esc` closes the menu.
-- Dock at the bottom with one icon per app and a dot on open apps. Clicking opens the app; if the window is already in front, it minimises; if it is behind or minimised, it comes to the front.
-- Each app opens in a window: drag by the title bar, resize from the edges and corners, click or focus to bring to the front, minimise to the dock, maximise and restore (also by double-clicking the bar), close.
-- Windows never vanish from the screen: the title bar always stays inside the usable area and at least 96 px of the width remain visible; minimum size 320 × 220. When the browser is resized, all of them are repositioned.
-- Each app's position, size and maximised state are kept in `localStorage` (`lar.windows.v1`) and used the next time the app opens.
-- Keyboard: focus goes to the window opened from the dock; on close or minimise, it goes to the window left in front. Title bar buttons have labels.
-
-## Handheld layout (iPhone, iPad, iPad in split view)
-Applies to everything that is not desktop: a narrow screen or touch as the primary pointer.
-
-- Home screen over the wallpaper: date, server name, account menu, icon grid with names and a translucent dock with the pinned apps (today, Monitor).
-- Tapping an icon opens the app full screen, sliding in from the right, with a header (back to Home + title). With `prefers-reduced-motion`, no animation.
-- Respects safe areas (`env(safe-area-inset-*)`, `viewport-fit=cover`), uses `100dvh`, has no horizontal scrolling and every touch target is at least 44 px.
-- Can be added to the home screen (web manifest, icons, `apple-mobile-web-app-capable`).
+## Layouts
+- **Desktop** when the viewport is at least 900 px wide and the main pointer is fine (mouse or trackpad). See `desktop.md`.
+- **Handheld** otherwise (iPhone, iPad, iPad split view):
+  - Home screen over the wallpaper: date, a server card (name, health, storage), a grid of app icons and a glass Dock with pinned apps. A menu holds About and sign out.
+  - Apps open full screen with a centred title and a close button; a swipe from the left edge closes them.
+  - Respects safe areas (`env(safe-area-inset-*)`, `viewport-fit=cover`), uses `100dvh`, never scrolls sideways, and every touch target is at least 44 px.
+  - Layouts adapt by container queries, so the same app works in a narrow window and on a phone.
 
 ## Apps
-- **Monitor**: total and per-core CPU, temperature (when present), memory and swap, disks with a usage bar, network rate per interface and a process table (top 50, sortable by CPU or memory, refreshed every 5 s). Live numbers arrive over SSE (`/api/v1/system/stream`, `metrics` event); if the stream drops, the interface falls back to polling `/api/v1/system/metrics` every 3 s. Bars turn amber above 80 % and red above 90 %. In narrow windows or screens the table hides command, user and PID.
-- **About**: server name, interface version and uptime.
+Every app is an `AppManifest` (`web/src/apps/types.ts`) listed in `web/src/apps/registry.ts`: id, name key, icon, tone, default window size, whether it is pinned to the Dock, and a lazy component. Inside an app, `useAppHost()` tells it whether it runs in a window or full screen and gives it `close()`.
+
+- **Monitor**: a plain-language health headline (for example "A disk is almost full"), then Overview (CPU, memory, temperature, network with sparklines), Processes (sortable) and Disks. Live numbers come from one shared SSE subscription (`/api/v1/system/stream`) with a 60-sample history.
+- **Settings**: a sidebar of pages grouped as System and Personal; on a phone the list comes first and each page has a back button. Pages are registered in `web/src/apps/settings/pages.ts`. Today: General (server, language, hardware) and Appearance (theme and accent).
+- **Terminal**: xterm.js over the terminal WebSocket with binary frames; follows the theme without restarting the session and can reconnect.
+- **About**: server name, version and uptime.
+
+## Language
+- English and Brazilian Portuguese. English is the default.
+- The preference is Auto (follow the browser: `pt*` gives Portuguese, anything else English), English or Português. It is stored in `localStorage` (`lar.language`) and changed in Settings > General; the page reloads to apply it.
+- All text comes from `t(key)` with the `en` and `pt-BR` catalogues in `web/src/i18n/`. A missing key falls back to English and then to the key itself.
 
 ## General rules
-- All text comes from `t(key)`, with `pt-BR` and `en` catalogues; the language follows the browser (`pt*` → Portuguese, everything else → English). A key without a translation falls back to English and, finally, to the key itself.
-- Bytes in multiples of 1024 and numbers in the language's format (decimal comma in Portuguese).
-- Lar's own look in CSS variables (`web/src/styles/tokens.css`): colours, radii, spacing, shadows, system font. `squircle` corners where the browser supports `corner-shape`, a regular radius elsewhere. Glass surfaces with `backdrop-filter` when supported, a solid colour when not.
-- API calls only through `web/src/api/client.ts`. Types generated by Rust in `api/generated/`; those that do not exist yet live in `api/contracts.ts` until the backend track generates its own.
-- `VITE_MOCK=1` swaps the network for sample data (`api/mock.ts`): any password signs in, `wrong` gives 401, `toomany` gives 429, and `?setup` in the URL shows first access.
+- Visuals come only from the design system (`web/src/design`, imported as `@/design`); see `design-system.md`.
+- API calls only through `web/src/api/`, with types generated from Rust in `web/src/api/generated/`.
+- `VITE_MOCK=1` swaps the network for sample data (`web/src/api/mock.ts`): any password signs in, `wrong` gives 401, `toomany` gives 429, and `?setup` in the URL shows the first-run screen.

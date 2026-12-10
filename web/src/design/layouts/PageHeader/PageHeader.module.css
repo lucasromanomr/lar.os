@@ -47,4 +47,6 @@
 
 @container (max-width: 520px) {
   .header { padding: var(--space-4) var(--space-4) var(--space-3); flex-wrap: wrap; }
+  .title { white-space: normal; font-size: var(--text-title2); }
+  .actions { flex-basis: 100%; flex-wrap: wrap; }
 }

@@ -18,11 +18,13 @@ export { Ring, type RingProps } from "./components/Progress/Ring";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented/Segmented";
 export { Sidebar, SidebarSection, type SidebarProps } from "./components/Sidebar/Sidebar";
 export { SidebarItem, type SidebarItemProps } from "./components/Sidebar/SidebarItem";
+export { Sparkline, type SparklineProps, type SparklineSeries } from "./components/Sparkline/Sparkline";
 export { Spinner } from "./components/Spinner/Spinner";
 export { SearchField, type SearchFieldProps } from "./components/TextField/SearchField";
 export { TextField, type TextFieldProps } from "./components/TextField/TextField";
 export { Toggle, type ToggleProps } from "./components/Toggle/Toggle";
 
+export { Panel } from "./layouts/Panel/Panel";
 export { PageHeader, type PageHeaderProps } from "./layouts/PageHeader/PageHeader";
 export { Section, type SectionProps } from "./layouts/Section/Section";
 export { SplitView, type SplitViewProps } from "./layouts/SplitView/SplitView";

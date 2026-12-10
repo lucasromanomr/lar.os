@@ -41,7 +41,8 @@
     border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
   }
 
-  .split {
-    padding-left: var(--space-3);
+  /* A container query sizes against an ancestor container, so the rule targets the panel. */
+  .panel {
+    margin-left: var(--space-3);
   }
 }
