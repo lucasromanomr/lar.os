@@ -4,21 +4,24 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::shares::{SambaConfig, includes_file};
+use lar_domain::shares::{IncludeChange, SambaConfig, includes_file};
 use tokio::io::AsyncWriteExt;
 
-use super::command::run;
+use super::command::run_at;
+use super::smb_conf_include;
 
 /// How long `testparm` may take on a small file.
 const TESTPARM_LIMIT: Duration = Duration::from_secs(15);
 
 /// LarOS's Samba include file (`LAR_SAMBA_CONF`), checked with `testparm` and
-/// replaced atomically; and the main `smb.conf`, which is only ever read.
+/// replaced atomically; and the main `smb.conf`, which LarOS only reads, except
+/// to add the one `include =` line for its file (see `smb_conf_include`).
 #[derive(Debug, Clone)]
 pub struct SambaConfFile {
     path: PathBuf,
     shown: String,
     main: PathBuf,
+    testparm: PathBuf,
 }
 
 impl SambaConfFile {
@@ -30,7 +33,18 @@ impl SambaConfFile {
             .to_str()
             .ok_or_else(|| DomainError::Invalid("the Samba config path must be UTF-8".into()))?
             .to_owned();
-        Ok(Self { path, shown, main })
+        Ok(Self {
+            path,
+            shown,
+            main,
+            testparm: "testparm".into(),
+        })
+    }
+
+    /// Checks configurations with this program instead of `testparm` from `PATH`.
+    pub fn with_testparm(mut self, testparm: PathBuf) -> Self {
+        self.testparm = testparm;
+        self
     }
 
     /// A sibling of the include file, so the final rename stays on one filesystem.
@@ -56,7 +70,7 @@ fn io_error(e: io::Error) -> DomainError {
 }
 
 /// The reason Samba gave, short enough for a message.
-fn reason(stderr: &str) -> String {
+pub(super) fn reason(stderr: &str) -> String {
     let line = stderr
         .lines()
         .rev()
@@ -70,8 +84,9 @@ impl SambaConfig for SambaConfFile {
     async fn validate(&self, text: &str) -> Result<(), DomainError> {
         let candidate = self.sibling("check");
         self.write_new(&candidate, text).await.map_err(io_error)?;
-        let outcome = run(
+        let outcome = run_at(
             "testparm",
+            &self.testparm,
             ["-s".as_ref(), "--suppress-prompt".as_ref(), candidate.as_os_str()],
             None,
             TESTPARM_LIMIT,
@@ -113,6 +128,10 @@ impl SambaConfig for SambaConfFile {
             }),
         }
     }
+
+    async fn add_include(&self) -> Result<IncludeChange, DomainError> {
+        smb_conf_include::add_include(&self.main, &self.shown, &self.testparm).await
+    }
 }
 
 #[cfg(test)]
@@ -144,6 +163,16 @@ mod tests {
         let line = format!("[global]\n   include = {}\n", conf.path());
         std::fs::write(tmp.path().join("smb.conf"), line).unwrap();
         assert!(conf.is_included().await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn add_include_uses_our_path_and_then_reads_as_included() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("smb.conf"), "[global]\n   workgroup = HOME\n").unwrap();
+        let conf = conf(tmp.path()).with_testparm("true".into());
+        assert_eq!(conf.add_include().await.unwrap(), IncludeChange::Added);
+        assert!(conf.is_included().await.unwrap());
+        assert_eq!(conf.add_include().await.unwrap(), IncludeChange::AlreadyPresent);
     }
 
     #[test]

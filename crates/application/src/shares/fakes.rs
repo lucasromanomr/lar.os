@@ -10,8 +10,8 @@ use lar_domain::DomainError;
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
 use lar_domain::files::RelativePath;
 use lar_domain::shares::{
-    SambaConfig, SambaService, SambaUsers, Share, ShareFolders, ShareId, ShareName, ShareSpec, ShareStore,
-    SmbPassword, TimeMachine,
+    IncludeChange, SambaConfig, SambaService, SambaUsers, Share, ShareFolders, ShareId, ShareName, ShareSpec,
+    ShareStore, SmbPassword, TimeMachine,
 };
 
 use super::SharesCoordinator;
@@ -178,6 +178,8 @@ pub struct FakeConfig {
     validations: AtomicUsize,
     reject: AtomicBool,
     included: AtomicBool,
+    include_writes: AtomicUsize,
+    fail_include: AtomicBool,
     slow: AtomicBool,
     in_flight: AtomicUsize,
     max_parallel: AtomicUsize,
@@ -186,6 +188,16 @@ pub struct FakeConfig {
 impl FakeConfig {
     pub fn set_included(&self, yes: bool) {
         self.included.store(yes, Ordering::SeqCst);
+    }
+
+    /// `smb.conf` cannot be found, so adding the include fails.
+    pub fn fail_include(&self, yes: bool) {
+        self.fail_include.store(yes, Ordering::SeqCst);
+    }
+
+    /// How many times `smb.conf` was rewritten.
+    pub fn include_writes(&self) -> usize {
+        self.include_writes.load(Ordering::SeqCst)
     }
 
     pub fn reject_next(&self) {
@@ -236,6 +248,18 @@ impl SambaConfig for FakeConfig {
     async fn is_included(&self) -> Result<bool, DomainError> {
         Ok(self.included.load(Ordering::SeqCst))
     }
+    async fn add_include(&self) -> Result<IncludeChange, DomainError> {
+        if self.fail_include.load(Ordering::SeqCst) {
+            return Err(DomainError::NotFound("/etc/samba/smb.conf".into()));
+        }
+        if self.included.load(Ordering::SeqCst) {
+            return Ok(IncludeChange::AlreadyPresent);
+        }
+        self.busy().await;
+        self.include_writes.fetch_add(1, Ordering::SeqCst);
+        self.included.store(true, Ordering::SeqCst);
+        Ok(IncludeChange::Added)
+    }
 }
 
 /// Samba's server: installed or not, counts reloads.
@@ -243,7 +267,9 @@ impl SambaConfig for FakeConfig {
 pub struct FakeService {
     installed: bool,
     reloads: AtomicUsize,
+    restarts: AtomicUsize,
     fail_reload: AtomicBool,
+    fail_restart: AtomicBool,
 }
 
 impl FakeService {
@@ -253,6 +279,14 @@ impl FakeService {
 
     pub fn fail_reload(&self) {
         self.fail_reload.store(true, Ordering::SeqCst);
+    }
+
+    pub fn restarts(&self) -> usize {
+        self.restarts.load(Ordering::SeqCst)
+    }
+
+    pub fn fail_restart(&self) {
+        self.fail_restart.store(true, Ordering::SeqCst);
     }
 }
 
@@ -268,6 +302,13 @@ impl SambaService for FakeService {
         self.reloads.fetch_add(1, Ordering::SeqCst);
         if self.fail_reload.load(Ordering::SeqCst) {
             return Err(DomainError::external("smbcontrol", "smbd not running"));
+        }
+        Ok(())
+    }
+    async fn restart(&self) -> Result<(), DomainError> {
+        self.restarts.fetch_add(1, Ordering::SeqCst);
+        if self.fail_restart.load(Ordering::SeqCst) {
+            return Err(DomainError::external("systemctl", "smbd failed to start"));
         }
         Ok(())
     }
