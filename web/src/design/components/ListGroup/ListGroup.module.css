@@ -61,8 +61,35 @@
   border-radius: var(--radius-sm);
 }
 
-.inner:has(.main:hover) .rowTitle {
-  color: var(--accent);
+/* A clickable row lights up as a soft pill under the pointer and darkens while pressed. */
+.inner:has(.main) {
+  isolation: isolate;
+}
+
+.inner:has(.main)::before {
+  content: "";
+  position: absolute;
+  inset: 2px calc(-1 * var(--space-3));
+  z-index: -1;
+  border-radius: var(--radius-md);
+  background: var(--fill-2);
+  opacity: 0;
+  scale: 0.98;
+  transition: opacity var(--duration-fast), scale var(--duration-base) var(--ease-spring), background-color var(--duration-fast);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .inner:has(.main:hover)::before {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.inner:has(.main:active)::before {
+  opacity: 1;
+  scale: 1;
+  background: var(--fill);
 }
 
 .selected .rowTitle {
@@ -113,6 +140,12 @@
   width: 16px;
   height: 16px;
   color: var(--label-3);
+  transition: translate var(--duration-base) var(--ease-spring), color var(--duration-fast);
+}
+
+.inner:has(.main:hover) .chevron {
+  translate: 2px 0;
+  color: var(--label-2);
 }
 
 .footer {

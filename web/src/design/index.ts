@@ -23,12 +23,14 @@ export { SheetFooter, SheetPage, type SheetFooterProps } from "./components/Shee
 export type { SheetNavItem, SheetNavProps } from "./components/Sheet/SheetNav";
 export { Sidebar, SidebarSection, type SidebarProps } from "./components/Sidebar/Sidebar";
 export { SidebarItem, type SidebarItemProps } from "./components/Sidebar/SidebarItem";
+export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Sparkline, type SparklineProps, type SparklineSeries } from "./components/Sparkline/Sparkline";
 export { Spinner } from "./components/Spinner/Spinner";
 export { SearchField, type SearchFieldProps } from "./components/TextField/SearchField";
 export { TextArea, type TextAreaProps } from "./components/TextField/TextArea";
 export { TextField, type TextFieldProps } from "./components/TextField/TextField";
 export { Toggle, type ToggleProps } from "./components/Toggle/Toggle";
+export { Tooltip, type TooltipProps } from "./components/Tooltip/Tooltip";
 
 export { Panel } from "./layouts/Panel/Panel";
 export { PageHeader, type PageHeaderProps } from "./layouts/PageHeader/PageHeader";
@@ -39,6 +41,8 @@ export { useElementWidth } from "./hooks/useElementWidth";
 export { useMediaQuery } from "./hooks/useMediaQuery";
 export { cx } from "./lib/cx";
 export { radioGroupItems, type RadioItemProps } from "./lib/radioGroup";
+export { dropTargetProps, type DropTarget } from "./lib/dropTarget";
 export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
 export { animationsEnabled, initMotion, setAnimationsEnabled, useAnimations } from "./theme/motion";
+export { FONTS, type FontChoice, currentFont, initFont, setFont, useFont } from "./theme/fonts";

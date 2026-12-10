@@ -1,5 +1,9 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
+mod support {
+    pub mod no_session;
+}
+
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -264,4 +268,27 @@ async fn stats_sum_containers() {
     assert_eq!(json["cpuPercent"], 12.5);
     assert_eq!(json["memoryBytes"], 300);
     assert_eq!(json["containers"][0]["memoryLimitBytes"], 8000);
+}
+
+#[tokio::test]
+async fn every_route_needs_a_session() {
+    let (routes, engine) = app_with(true);
+    let app = support::no_session::without_session(routes);
+    for (method, uri) in [
+        ("GET", "/api/v1/apps"),
+        ("POST", "/api/v1/apps/jellyfin/start"),
+        ("POST", "/api/v1/apps/jellyfin/stop"),
+        ("POST", "/api/v1/apps/jellyfin/restart"),
+        ("GET", "/api/v1/apps/jellyfin/logs?tail=50"),
+        ("GET", "/api/v1/apps/jellyfin/logs?follow=true"),
+        ("GET", "/api/v1/apps/jellyfin/stats"),
+    ] {
+        let (status, _, json) = send(&app, method, uri).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+        assert_eq!(json["code"], "unauthorized");
+    }
+    assert!(
+        engine.calls.lock().unwrap().is_empty(),
+        "the engine was never reached"
+    );
 }

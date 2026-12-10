@@ -1,7 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { downloadUrl, filesApi, type FileEntry } from "@/api/files";
 import { errorText } from "../lib/messages";
+import { filesPrefs } from "./useFilesPrefs";
 import { joinPath } from "../lib/path";
+
+const NONE: ReadonlySet<string> = new Set();
 
 export type NameDialogState = { mode: "newFolder" } | { mode: "rename"; entry: FileEntry } | null;
 
@@ -37,14 +40,29 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
     [dialog, dir, reload],
   );
 
-  const trash = useCallback(
+  // Paths fading out while the server moves them; a failure brings them back.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(NONE);
+  const moveToTrash = useCallback(
     async (entries: readonly FileEntry[]) => {
+      setLeaving(new Set(entries.map((e) => e.path)));
       const results = await Promise.allSettled(entries.map((e) => filesApi.trash(e.path)));
       const failed = results.find((r) => r.status === "rejected");
       if (failed) setNotice(errorText(failed.reason));
       reload();
+      setLeaving(NONE);
     },
     [reload, setNotice],
+  );
+
+  // Items waiting for "Move to Trash?" when Settings > Files asks to confirm.
+  const [pendingTrash, setPendingTrash] = useState<readonly FileEntry[] | null>(null);
+  const trash = useCallback(
+    (entries: readonly FileEntry[]) => (filesPrefs().confirmTrash ? setPendingTrash(entries) : void moveToTrash(entries)),
+    [moveToTrash],
+  );
+  const confirmTrash = useMemo(
+    () => pendingTrash && { entries: pendingTrash, confirm: () => void moveToTrash(pendingTrash), cancel: () => setPendingTrash(null) },
+    [pendingTrash, moveToTrash],
   );
 
   const download = useCallback((entries: readonly FileEntry[]) => {
@@ -52,8 +70,8 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
   }, []);
 
   return useMemo(
-    () => ({ dialog, setDialog, submitName, trash, download }),
-    [dialog, submitName, trash, download],
+    () => ({ dialog, setDialog, submitName, trash, confirmTrash, leaving, download }),
+    [dialog, submitName, trash, confirmTrash, leaving, download],
   );
 }
 

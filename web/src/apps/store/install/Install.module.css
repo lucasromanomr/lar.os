@@ -116,14 +116,3 @@
   gap: var(--space-3);
   padding: var(--space-2) 0;
 }
-
-.ghost {
-  height: 14px;
-  border-radius: var(--radius-full);
-  background: var(--fill);
-  animation: shimmer 1.4s var(--ease-in-out) infinite;
-}
-
-@keyframes shimmer {
-  50% { opacity: 0.45; }
-}

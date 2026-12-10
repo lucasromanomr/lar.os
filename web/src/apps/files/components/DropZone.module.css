@@ -24,9 +24,23 @@
   font-size: var(--text-headline);
   font-weight: var(--weight-semibold);
   pointer-events: none;
+  animation: dropIn var(--duration-base) var(--ease-spring);
 }
 
 .icon {
   width: 44px;
   height: 44px;
+}
+
+.icon {
+  animation: nudge 1.2s var(--ease-in-out, ease-in-out) infinite alternate;
+}
+
+@keyframes dropIn {
+  from { opacity: 0; scale: 0.97; }
+}
+
+/* The arrow bobs gently while files hover over the folder. */
+@keyframes nudge {
+  to { translate: 0 4px; }
 }

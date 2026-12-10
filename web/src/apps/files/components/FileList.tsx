@@ -1,9 +1,11 @@
+import type { CSSProperties } from "react";
 import { ChevronDown, ChevronUp } from "@/design/icons";
 import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import { dateText, kindText, sizeText } from "../lib/messages";
 import type { Sort, SortKey } from "../lib/sort";
 import { FileIcon } from "./FileIcon";
+import { ShareBadge } from "./ShareBadge";
 import { SORT_KEYS } from "./folderMenus";
 import { entryItems } from "./entryMenu";
 import { pressProps, type EntriesViewProps } from "./entryPress";
@@ -31,14 +33,17 @@ export function FileList(props: FileListProps) {
         ))}
       </div>
       <ul className={styles.rows}>
-        {entries.map((entry) => (
-          <li key={entry.path}>
+        {entries.map((entry, index) => (
+          <li key={entry.path} className="enter-stagger" style={{ "--i": index } as CSSProperties}>
             <ContextMenuArea items={entryItems(entry, selected, handlers)}>
               <button type="button" className={styles.row} {...pressProps(entry, props)}>
                 <span className={styles.name} data-col="name">
                   <FileIcon entry={entry} size={20} />
                   <span className={styles.text}>
-                    <span className="truncate">{entry.name}</span>
+                    <span className={styles.nameLine}>
+                      <span className="truncate">{entry.name}</span>
+                      <ShareBadge path={entry.path} placement="inline" />
+                    </span>
                     <span className={styles.details}>{`${dateText(entry.modified)} · ${sizeText(entry)}`}</span>
                   </span>
                 </span>

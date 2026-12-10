@@ -19,11 +19,11 @@ function compare(a: FileEntry, b: FileEntry, key: SortKey): number {
   }
 }
 
-/** Folders always first; then by `key` (name breaks ties), in the chosen direction. */
-export function sortEntries(entries: readonly FileEntry[], sort: Sort): FileEntry[] {
+/** Folders first (unless `foldersFirst` is off); then by `key` (name breaks ties), in the chosen direction. */
+export function sortEntries(entries: readonly FileEntry[], sort: Sort, foldersFirst = true): FileEntry[] {
   const sign = sort.ascending ? 1 : -1;
   return [...entries].sort((a, b) => {
-    const folders = Number(b.kind === "dir") - Number(a.kind === "dir");
+    const folders = foldersFirst ? Number(b.kind === "dir") - Number(a.kind === "dir") : 0;
     if (folders !== 0) return folders;
     return sign * (compare(a, b, sort.key) || collator.compare(a.name, b.name));
   });

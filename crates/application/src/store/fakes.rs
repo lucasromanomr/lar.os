@@ -110,6 +110,9 @@ impl CatalogCache for FakeCache {
 pub struct FakeSource {
     pub reply: Result<Option<String>, &'static str>,
     pub asked_with: Mutex<Vec<Option<String>>>,
+    /// Fetches running right now, and the most ever at once.
+    pub in_flight: std::sync::atomic::AtomicUsize,
+    pub max_parallel: std::sync::atomic::AtomicUsize,
 }
 
 impl FakeSource {
@@ -118,6 +121,8 @@ impl FakeSource {
         Self {
             reply: reply.map(|e| e.map(str::to_owned)),
             asked_with: Mutex::default(),
+            in_flight: Default::default(),
+            max_parallel: Default::default(),
         }
     }
 }
@@ -125,7 +130,12 @@ impl FakeSource {
 #[async_trait]
 impl CatalogSource for FakeSource {
     async fn fetch(&self, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
+        use std::sync::atomic::Ordering::SeqCst;
         self.asked_with.lock().unwrap().push(etag.map(str::to_owned));
+        let now = self.in_flight.fetch_add(1, SeqCst) + 1;
+        self.max_parallel.fetch_max(now, SeqCst);
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        self.in_flight.fetch_sub(1, SeqCst);
         match &self.reply {
             Ok(Some(new_etag)) => Ok(Some(catalog(new_etag))),
             Ok(None) => Ok(None),

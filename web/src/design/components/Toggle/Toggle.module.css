@@ -6,8 +6,22 @@
   margin: 0;
   border-radius: var(--radius-full);
   background: var(--fill-strong);
-  transition: background-color var(--duration-base) var(--ease-out);
+  transition: background-color var(--duration-base) var(--ease-out), box-shadow var(--duration-fast);
   flex: none;
+}
+
+.toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* Held down, the thumb stretches toward where it will go, like a physical switch. */
+.toggle:active:not(:disabled)::after {
+  width: 26px;
+}
+
+.toggle:checked:active:not(:disabled)::after {
+  transform: translateX(10px);
 }
 
 .toggle::after {
@@ -20,7 +34,7 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-  transition: transform var(--duration-base) var(--ease-spring);
+  transition: transform var(--duration-base) var(--ease-spring), width var(--duration-base) var(--ease-spring);
 }
 
 .toggle:checked {
@@ -39,4 +53,6 @@
   .toggle { width: 51px; height: 31px; }
   .toggle::after { width: 27px; height: 27px; }
   .toggle:checked::after { transform: translateX(20px); }
+  .toggle:active:not(:disabled)::after { width: 34px; }
+  .toggle:checked:active:not(:disabled)::after { transform: translateX(13px); }
 }

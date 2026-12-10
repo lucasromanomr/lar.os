@@ -54,3 +54,54 @@
     padding: var(--space-3);
   }
 }
+
+/* Holds the icon and its sharing badge. */
+.iconBox {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Motion: hover and selection fade, a press sinks the tile, a selected icon lifts a little. */
+.tile {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out);
+}
+
+.tile:active {
+  scale: 0.96;
+}
+
+.iconBox {
+  transition: scale var(--duration-base) var(--ease-spring);
+}
+
+.tile[aria-pressed="true"] .iconBox {
+  scale: 1.04;
+}
+
+.name {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+/* On its way to the Trash: shrinks away while the server moves it. */
+.tile[data-leaving] {
+  pointer-events: none;
+  animation: leave var(--duration-base) var(--ease-out) forwards;
+}
+
+@keyframes leave {
+  to { opacity: 0; scale: 0.85; }
+}
+
+/* A folder under dragged items. */
+.tile[data-drop-over] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tile[data-drop-over] .iconBox {
+  scale: 1.1;
+}
