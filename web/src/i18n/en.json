@@ -1541,7 +1541,7 @@
   "home.info.memory": "Memory",
   "home.info.temperature": "Temperature",
   "home.info.chart": "Chart",
-  "home.add.title": "Add a widget",
+  "home.add.title": "Add to Home Screen",
   "home.add.full": "The home screen holds up to {n} widgets. Remove one to add another.",
   "wallpaper.group.laros": "LarOS",
   "wallpaper.group.abstract": "Abstract",
@@ -1565,5 +1565,14 @@
   "wallpaper.pillars": "Pillars of Creation",
   "wallpaper.deepField": "Deep field",
   "wallpaper.saturnShadow": "Saturn's shadow",
-  "home.page": "Page {n} of {total}"
+  "home.page": "Page {n} of {total}",
+  "home.addToDock": "Add to Dock",
+  "home.removeApp": "Remove from Home Screen",
+  "home.removeAppNamed": "Remove {name} from the Home Screen",
+  "home.removeFromDock": "Remove from Dock",
+  "home.removeFromDockNamed": "Remove {name} from the Dock",
+  "home.dockEmpty": "Add apps here from their menu",
+  "home.add.apps": "Removed apps",
+  "home.add.widgets": "Widgets",
+  "home.add": "Add"
 }

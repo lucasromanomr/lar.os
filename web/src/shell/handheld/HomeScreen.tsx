@@ -1,15 +1,14 @@
 import { LayoutGrid, Link2, Pencil, Plus } from "@/design/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import type { Link } from "@/api/links";
-import { APPS } from "@/apps/registry";
-import { Button, ContextMenuArea } from "@/design";
+import { Button, ContextMenuArea, useMediaQuery } from "@/design";
 import { locale, t } from "@/i18n";
 import { LinkDialog } from "../common/links/LinkDialog";
 import { useNow } from "../common/useNow";
-import { AppGrid } from "./AppGrid";
 import { AddWidget } from "./home/AddWidget";
-import { HomePager } from "./home/HomePager";
+import { HomeDock } from "./home/HomeDock";
+import { HomePager, type PagerControl } from "./home/HomePager";
 import { useHomeItems } from "./home/useHomeItems";
 import { WidgetSettings } from "./home/WidgetSettings";
 import { HomeMenu } from "./HomeMenu";
@@ -41,7 +40,10 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
   const [customizing, setCustomizing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const editHome = () => setEditing(true);
-  const { items, sorting } = useHomeItems({ summary, editing, onOpen, onEditHome: editHome, onCustomize: setCustomizing, onEditLink: setEditingLink });
+  const pagerRef = useRef<PagerControl | null>(null);
+  // A phone Dock holds four apps, like iOS; a tablet's has room for more.
+  const dockMax = useMediaQuery("(min-width: 700px)") ? 8 : 4;
+  const { items, sorting, dock } = useHomeItems({ summary, editing, onOpen, onEditHome: editHome, onCustomize: setCustomizing, onEditLink: setEditingLink, pager: pagerRef, dockMax });
 
   useEffect(() => {
     if (!editing) return;
@@ -62,7 +64,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
       <div className={styles.home} inert={hidden} data-editing={editing || undefined}>
         {editing ? (
           <header className={edit.bar}>
-            <Button size="sm" icon={<Plus />} onClick={() => setAdding(true)}>{t("home.addWidget")}</Button>
+            <Button size="sm" icon={<Plus />} onClick={() => setAdding(true)}>{t("home.add")}</Button>
             <Button size="sm" variant="primary" onClick={() => setEditing(false)}>{t("home.done")}</Button>
           </header>
         ) : (
@@ -71,10 +73,8 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
             <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditingLink("new")} onEditHome={editHome} />
           </header>
         )}
-        <HomePager items={items} editing={editing} sorting={sorting} onBackground={() => setEditing(false)} label={t("shell.apps")} />
-        <nav className={`${styles.dock} material sq`} aria-label={t("shell.dock")}>
-          <AppGrid apps={APPS.filter((app) => app.pinned)} onOpen={onOpen} label={t("shell.dock")} compact />
-        </nav>
+        <HomePager items={items} editing={editing} sorting={sorting} onBackground={() => setEditing(false)} label={t("shell.apps")} controlRef={pagerRef} />
+        <HomeDock apps={dock} onOpen={onOpen} editing={editing} onEditHome={editHome} />
         {editingLink && <LinkDialog link={editingLink === "new" ? undefined : editingLink} onClose={() => setEditingLink(null)} />}
         {customizing && <WidgetSettings id={customizing} onClose={() => setCustomizing(null)} />}
         {adding && <AddWidget onClose={() => setAdding(false)} />}

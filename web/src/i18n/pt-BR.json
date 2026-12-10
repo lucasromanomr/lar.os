@@ -1541,7 +1541,7 @@
   "home.info.memory": "Memória",
   "home.info.temperature": "Temperatura",
   "home.info.chart": "Gráfico",
-  "home.add.title": "Adicionar um painel",
+  "home.add.title": "Adicionar à tela inicial",
   "home.add.full": "A tela inicial comporta até {n} painéis. Remova um para adicionar outro.",
   "wallpaper.group.laros": "LarOS",
   "wallpaper.group.abstract": "Abstratos",
@@ -1565,5 +1565,14 @@
   "wallpaper.pillars": "Pilares da Criação",
   "wallpaper.deepField": "Campo profundo",
   "wallpaper.saturnShadow": "Sombra de Saturno",
-  "home.page": "Página {n} de {total}"
+  "home.page": "Página {n} de {total}",
+  "home.addToDock": "Adicionar ao Dock",
+  "home.removeApp": "Remover da tela inicial",
+  "home.removeAppNamed": "Remover {name} da tela inicial",
+  "home.removeFromDock": "Remover do Dock",
+  "home.removeFromDockNamed": "Remover {name} do Dock",
+  "home.dockEmpty": "Adicione apps aqui pelo menu deles",
+  "home.add.apps": "Apps removidos",
+  "home.add.widgets": "Painéis",
+  "home.add": "Adicionar"
 }
