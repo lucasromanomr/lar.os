@@ -54,7 +54,7 @@ fn db(e: sqlx::Error) -> DomainError {
 }
 
 /// Writes through a temporary file and renames, so a crash never leaves half a key.
-async fn write_private(path: &Path, contents: &[u8]) -> Result<(), DomainError> {
+pub(super) async fn write_private(path: &Path, contents: &[u8]) -> Result<(), DomainError> {
     let tmp = path.with_extension("tmp");
     let mut file = tokio::fs::OpenOptions::new()
         .write(true)
@@ -143,6 +143,33 @@ fn status_str(s: CertificateStatus) -> &'static str {
     }
 }
 
+/// Inserts or replaces the metadata row of `cert`.
+async fn upsert(pool: &SqlitePool, cert: &Certificate) -> Result<(), DomainError> {
+    let not_after = cert
+        .not_after
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_err(|e| DomainError::external("certificate date", e))?
+        .as_secs();
+    let names =
+        serde_json::to_string(&cert.names).map_err(|e| DomainError::external("certificate names", e))?;
+    sqlx::query(
+        "INSERT INTO certificates_items (id, source, names, not_after, status, last_error)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET source = excluded.source, names = excluded.names,
+                not_after = excluded.not_after, status = excluded.status, last_error = excluded.last_error",
+    )
+    .bind(cert.id.as_str())
+    .bind(source_str(cert.source))
+    .bind(names)
+    .bind(i64::try_from(not_after).map_err(|e| DomainError::external("certificate date", e))?)
+    .bind(status_str(cert.status))
+    .bind(&cert.last_error)
+    .execute(pool)
+    .await
+    .map_err(db)?;
+    Ok(())
+}
+
 const SELECT: &str = "SELECT id, source, names, not_after, status, last_error FROM certificates_items";
 
 #[async_trait]
@@ -217,29 +244,12 @@ impl CertificateStore for SqliteCertificateStore {
             .map_err(io("create certificate folder"))?;
         write_private(&folder.join("key.pem"), material.key_pem.as_bytes()).await?;
         write_private(&folder.join("cert.pem"), material.chain_pem.as_bytes()).await?;
-        let not_after = cert
-            .not_after
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map_err(|e| DomainError::external("certificate date", e))?
-            .as_secs();
-        let names =
-            serde_json::to_string(&cert.names).map_err(|e| DomainError::external("certificate names", e))?;
-        sqlx::query(
-            "INSERT INTO certificates_items (id, source, names, not_after, status, last_error)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (id) DO UPDATE SET source = excluded.source, names = excluded.names,
-                not_after = excluded.not_after, status = excluded.status, last_error = excluded.last_error",
-        )
-        .bind(cert.id.as_str())
-        .bind(source_str(cert.source))
-        .bind(names)
-        .bind(i64::try_from(not_after).map_err(|e| DomainError::external("certificate date", e))?)
-        .bind(status_str(cert.status))
-        .bind(&cert.last_error)
-        .execute(&self.pool)
-        .await
-        .map_err(db)?;
-        Ok(())
+        upsert(&self.pool, cert).await
+    }
+
+    async fn record(&self, cert: &Certificate) -> Result<(), DomainError> {
+        self.folder(&cert.id)?;
+        upsert(&self.pool, cert).await
     }
 
     async fn delete(&self, id: &CertificateId) -> Result<(), DomainError> {

@@ -28,6 +28,8 @@ pub use state::AppState;
 
 /// Builds the whole HTTP app. The server crate decides where it listens.
 pub fn router(state: AppState) -> Router {
+    // Let's Encrypt fetches HTTP-01 proofs without a session.
+    let acme_challenges = certificates::challenge_routes(state.certificates.answer_challenge.clone());
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
     let protected = protect(
         Router::new()
@@ -51,6 +53,7 @@ pub fn router(state: AppState) -> Router {
 
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
+        .merge(acme_challenges)
         .nest("/api/v1/auth", auth::routes(state.auth))
         .merge(protected)
         .layer(TraceLayer::new_for_http())
