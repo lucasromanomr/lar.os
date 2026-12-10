@@ -1,0 +1,31 @@
+import { Info, LogOut, Moon, Settings, Sun, SunMoon } from "lucide-react";
+import { Menu, useAppearance } from "@/design";
+import { t } from "@/i18n";
+import styles from "./Handheld.module.css";
+
+type Props = { username: string; onOpen: (id: string) => void; onSignOut: () => void };
+
+/** Round avatar with the account initial; opens settings, theme and sign-out. */
+export function HomeMenu({ username, onOpen, onSignOut }: Props) {
+  const [appearance, setAppearance] = useAppearance();
+  return (
+    <Menu
+      align="end"
+      trigger={
+        <button type="button" className={styles.avatar} aria-label={t("shell.account", { user: username })}>
+          {username.slice(0, 1).toUpperCase()}
+        </button>
+      }
+      items={[
+        { label: t("apps.settings"), icon: <Settings />, onSelect: () => onOpen("settings") },
+        { label: t("apps.about"), icon: <Info />, onSelect: () => onOpen("about") },
+        { kind: "separator" },
+        { label: t("settings.theme.auto"), icon: <SunMoon />, checked: appearance.theme === "auto", onSelect: () => setAppearance({ theme: "auto" }) },
+        { label: t("settings.theme.light"), icon: <Sun />, checked: appearance.theme === "light", onSelect: () => setAppearance({ theme: "light" }) },
+        { label: t("settings.theme.dark"), icon: <Moon />, checked: appearance.theme === "dark", onSelect: () => setAppearance({ theme: "dark" }) },
+        { kind: "separator" },
+        { label: t("shell.signOut", { user: username }), icon: <LogOut />, danger: true, onSelect: onSignOut },
+      ]}
+    />
+  );
+}

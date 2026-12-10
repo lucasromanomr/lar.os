@@ -1,0 +1,30 @@
+// Settings pages, grouped in sidebar sections. Adding a page: a component in this folder (or
+// in the feature's own folder) and one entry here.
+
+import type { LucideIcon } from "lucide-react";
+import { Info, Palette } from "lucide-react";
+import { type ComponentType, lazy } from "react";
+import type { Tone } from "@/design";
+import type { MessageKey } from "@/i18n";
+
+export type SettingsPage = {
+  id: string;
+  titleKey: MessageKey;
+  icon: LucideIcon;
+  tone: Tone;
+  /** Sidebar group the page sits in. */
+  section: "system" | "personal";
+  Component: ComponentType;
+};
+
+export const PAGES: readonly SettingsPage[] = [
+  { id: "general", titleKey: "settings.general", icon: Info, tone: "graphite", section: "system",
+    Component: lazy(() => import("./GeneralPage").then((m) => ({ default: m.GeneralPage }))) },
+  { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal",
+    Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },
+];
+
+export const SECTIONS = [
+  { id: "system", titleKey: "settings.section.system" },
+  { id: "personal", titleKey: "settings.section.personal" },
+] as const satisfies ReadonlyArray<{ id: SettingsPage["section"]; titleKey: MessageKey }>;
