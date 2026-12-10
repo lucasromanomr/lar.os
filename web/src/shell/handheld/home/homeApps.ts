@@ -30,28 +30,6 @@ export function homeEntries(layout: HomeLayout, known: readonly string[], dock: 
   return raw.filter((entry, i) => entry.kind === "app" || (raw[i - 1]?.kind === "app" && raw.slice(i + 1).some((next) => next.kind === "app")));
 }
 
-const tokens = (entries: readonly AppEntry[]) => entries.map((e) => (e.kind === "app" ? e.id : PAGE_BREAK));
-const appIds = (entries: readonly AppEntry[]) => entries.flatMap((e) => (e.kind === "app" ? [e.id] : []));
-
-/** Moves the app at `from` (counting apps only) to where the app at `to` is; breaks stay with their neighbours. */
-export function moveApp(entries: readonly AppEntry[], from: number, to: number): string[] {
-  const ids = appIds(entries);
-  const moving = ids[from];
-  const target = ids[to];
-  if (moving === undefined || target === undefined || from === to) return tokens(entries);
-  const rest = tokens(entries).filter((token) => token !== moving);
-  const at = rest.indexOf(target);
-  rest.splice(from < to ? at + 1 : at, 0, moving);
-  return rest;
-}
-
-/** Moves the app at `from` to a page of its own after the last one. */
-export function moveToNewPage(entries: readonly AppEntry[], from: number): string[] {
-  const moving = appIds(entries)[from];
-  if (moving === undefined) return tokens(entries);
-  return [...tokens(entries).filter((token) => token !== moving), PAGE_BREAK, moving];
-}
-
 /** Removes an app from the home screen; it stays in Add to bring back. */
 export function hideApp(layout: HomeLayout, id: string): HomeLayout {
   return { ...layout, hidden: [...new Set([...layout.hidden, id])] };
