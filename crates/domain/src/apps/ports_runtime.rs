@@ -7,7 +7,7 @@ use std::pin::Pin;
 
 use async_trait::async_trait;
 
-use super::{AppEvent, AppId, ComposeProject, EventStream, ImageRef};
+use super::{AppEvent, AppId, ComposeProject, EventStream, ImageRef, LocalImage};
 use crate::DomainError;
 
 /// Port: `docker compose`, for what only Compose does well (networks,
@@ -89,8 +89,8 @@ pub trait ImageStore: Send + Sync {
     async fn tag(&self, source: &ImageRef, target: &ImageRef) -> Result<(), DomainError>;
     /// Whether `image` is on this machine.
     async fn exists(&self, image: &ImageRef) -> Result<bool, DomainError>;
-    /// Registry digests of the local image (`repo@sha256:…`).
-    async fn local_digests(&self, image: &ImageRef) -> Result<Vec<String>, DomainError>;
+    /// What Docker knows about the local image; `None` when it is not here.
+    async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError>;
     /// Digest the registry serves for `image` now (`sha256:…`).
     async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError>;
 }

@@ -17,7 +17,7 @@ We studied three systems before writing ours.
 4. **One job per operation.** Install, update and remove run as background jobs. Each app has a lock: a second operation on the same app answers `Conflict` until the first one ends. Progress goes out on a broadcast channel and reaches the UI over SSE at `/api/v1/apps/events`.
 5. **Updates that roll back.** Before updating, every image in use gets the tag `lar-rollback/<id>-<service>:prev` and the current compose is copied to `docker-compose.prev.yml`. If the app does not come up (`--wait` fails or times out), LarOS goes back to the previous compose and images on its own. The last previous version is kept for a **Roll back** button. Known limit: if the app migrated its own database in the new version, restoring the image does not undo that migration.
 6. **Permissions before installing.** The compose file is read and the user sees what the app asks for: host network, privileged mode, devices (`/dev/...`), access to the Docker socket, folders outside `AppData`, and published ports.
-7. **Knowing when an update exists.** For store apps, the installed version is compared with the catalog's. For moving tags (`latest`, `stable`, `main`...), the local digest is compared with the registry's once a day in the background.
+7. **Knowing when an update exists.** For store apps, the installed version is compared with the catalog's. For moving tags (`latest`, `stable`, `main`...), the local digest is compared with the registry's once a day in the background, and the result says it is a new build of the same tag, not a new version.
 8. **State from events, not polling.** The app list reads Docker when it is requested; for live updates LarOS listens to Docker events (started, stopped, died, health) and forwards them on the same event stream, instead of polling every few seconds.
 
 ## Where things live
@@ -44,7 +44,7 @@ We studied three systems before writing ours.
 - Store apps move to the catalog's current file, keeping the host ports the user chose (matched by service, container port and protocol). Other apps pull their images again (useful for moving tags).
 - Before anything changes, every image in use is tagged `lar-rollback/<id>-<service>:prev` and the compose file is copied to `docker-compose.prev.yml`. If pulling or starting fails, the job goes to `rollingBack`, the images get their names back, the old file goes up again, and the job ends `failed` with "the update failed and the previous version is back: ...".
 - `POST /{id}/rollback` does the same by hand with `docker-compose.prev.yml` (404 when there is none).
-- Update check: once a day (first run 5 minutes after start), store apps compare their version with the catalog's, and images on moving tags (`latest`, `stable`, `main`, `master`, `nightly`, `edge`, `release`, `lts`) compare their local digests with the registry's. An unreachable registry only skips that image. `GET /updates` answers the last result.
+- Update check: once a day (first run 5 minutes after start), store apps compare their version with the catalog's, and images on moving tags (see [Moving tags and image versions](#moving-tags-and-image-versions)) compare their local digests with the registry's, unless the app is pinned. An unreachable registry only skips that image. `GET /updates` answers the last result.
 
 ### Custom app sources
 "Add custom app" accepts four things and always ends in a Compose file that the user reviews before `POST /custom`:
@@ -67,6 +67,29 @@ Each installed app has settings kept in the `apps_settings` table; an app withou
 
 The app's original file is kept as `docker-compose.base.yml`; the file it runs from (`docker-compose.yml`) is that file with the settings applied, so turning a setting off leaves no trace and updates start from the original. Apps installed before settings existed get their base file the first time a setting changes. Changing anything but automatic updates runs a `reconfigure` job: write the new file, `up --wait`, and if the app does not start, the previous settings are saved and applied again and the job fails with the reason. Restart, memory, network and GPU apply to every service of the app (a known shortcut).
 
+### Moving tags and image versions
+**Why `latest` shows an update that is not a bug.** A tag like `latest` is a pointer the image's publisher moves whenever they push a new build. Docker resolves it once, when the image is pulled, and the container keeps running that exact build (its digest) until someone pulls again and recreates the container. So "the app runs `latest`" says nothing about what runs: a month later the registry's `latest` is a different image from the one on the server. Systems that only compare digests show a generic "update available" for these apps, which people read as an error because the tag did not change. LarOS shows instead which build runs and that the tag moved.
+
+**Moving or fixed.** A tag with no digit in it names a channel, not a release, and is treated as moving: `latest`, `stable`, `main`, `master`, `nightly`, `edge`, `beta`, `dev`, `alpine`, or no tag at all (Docker reads that as `latest`). A tag with a number (`1.27`, `v2-alpine`, `2024.10.1`) is fixed. A reference with a digest (`image@sha256:...`) never moves.
+
+**The version in use**, for each service, from what is on the machine (`docker image inspect`):
+1. the image's `org.opencontainers.image.version` label, when it has one;
+2. otherwise the tag, when it is fixed;
+3. otherwise the short registry digest (`sha256:ab12cd34`), shown with the tag and the build date when the image records it: "latest · build sha256:ab12cd34, 12 days ago".
+
+**What is newer**, per service, from the daily check:
+- `version`: the store's file names another image for the service. The new version is the new tag when it is fixed, else the store's version ("Update to 1.3.0").
+- `newBuild`: the service is on a moving tag and the registry's digest for it is not among the local image's digests. The new build's short digest is shown ("New build of latest available"). Its version label or build date cannot be known without downloading the image, so none is shown.
+
+**Image policy** (per app, in Settings → Image updates):
+- `follow` (default): the app runs what its tags point to; new builds are reported, and installing the update (by hand, or by the daily round when automatic updates are on) pulls the tag again and recreates the containers on the new build.
+- `pinned`: the exact builds running when the policy was set are written in the settings (service → `repository:tag@sha256:...`) and the running file names each image by digest (`image: repository@sha256:...`); the original file keeps its tags. No new builds are looked for, so automatic updates never move a pinned app. A store version update still shows; installing any update by hand pulls the new images and moves the pins to them. A pin made for another image (the app moved to another tag since) is ignored. Images built on the machine have no registry digest and cannot be pinned; an app where no image can be pinned is refused with `invalid`.
+- Going back to `follow` drops the pins and renders the original file again, so the app runs whatever its tags point to on the machine (normally the build it was pinned to, until the next update).
+
+Changing the policy is a settings change: it runs the `reconfigure` job, which goes back to the previous settings when the app does not start. Nothing recreates an app outside the update and reconfigure jobs, and both roll back on failure.
+
+Known limit: pins are taken from the image the tag names on the machine. LarOS only pulls inside update jobs, which recreate the containers right away, so that is the running build unless someone pulled the tag by hand outside LarOS.
+
 ### Removing
 `docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`.
 
@@ -86,13 +109,14 @@ The app's original file is kept as `docker-compose.base.yml`; the file it runs f
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
 | `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
-| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), binds }` |
+| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), imagePolicy ("follow", "pinned"), binds }` |
+| `GET /api/v1/apps/{id}/versions` | `{ pinned, services: ServiceImageDto[] }`: per service `image`, `tag`, `moving`, `pinned`, `currentVersion`, `currentDigest`, `builtAt`, and from the last check `kind` (`"version"`, `"newBuild"` or `null`), `availableVersion`, `availableDigest` |
 | `GET /api/v1/apps/gpu` | `{ renderNodes, videoDevices, groups, nvidia, available }` |
 | `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate` changed |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/jobs` | Running and recent jobs, newest first |
-| `GET /api/v1/apps/updates` | Apps with an update, from the last daily check |
+| `GET /api/v1/apps/updates` | Apps with an update, from the last daily check: `appId`, `currentVersion`, `storeVersion`, `newerImages` and `services` (as in `/versions`) |
 | `GET /api/v1/apps/events` | SSE: `job` and `app` events, with keep-alive |
 
 ## Edge cases

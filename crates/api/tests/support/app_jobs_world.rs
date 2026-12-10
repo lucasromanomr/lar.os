@@ -13,8 +13,8 @@ use lar_domain::DomainError;
 use lar_domain::apps::{
     AppContainer, AppEvent, AppEvents, AppFiles, AppId, AppRepository, BackgroundTask, ComposeProject,
     ComposeRunner, ContainerAction, ContainerEngine, ContainerEvent, ContainerEvents, ContainerUsage,
-    EventStream, HostPorts, ImageRef, ImageStore, InstallDefaults, InstalledApp, LogLines, LogQuery,
-    PullProgress, TaskRunner,
+    EventStream, HostPorts, ImageRef, ImageStore, InstallDefaults, InstalledApp, LocalImage, LogLines,
+    LogQuery, PullProgress, TaskRunner,
 };
 use lar_domain::store::{Catalog, CatalogCache, LocalizedText, StoreApp};
 use tokio::sync::broadcast;
@@ -154,8 +154,12 @@ impl ImageStore for World {
     async fn exists(&self, _: &ImageRef) -> Result<bool, DomainError> {
         Ok(true)
     }
-    async fn local_digests(&self, _: &ImageRef) -> Result<Vec<String>, DomainError> {
-        Ok(vec![])
+    async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError> {
+        Ok(Some(LocalImage {
+            repo_digests: vec![format!("{}@sha256:1", image.repository)],
+            version: None,
+            created: None,
+        }))
     }
     async fn remote_digest(&self, _: &ImageRef) -> Result<String, DomainError> {
         Ok("sha256:1".into())

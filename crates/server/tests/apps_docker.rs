@@ -9,13 +9,11 @@ mod support {
     pub mod real_docker;
 }
 
-use std::time::SystemTime;
-
 use lar_application::apps::{InstallStoreApp, RemoveApp, RollbackApp, UpdateApp};
 use lar_domain::apps::{AppId, ContainerEngine, JobPhase};
-use lar_domain::store::{Catalog, CatalogCache, LocalizedText, StoreApp};
+use lar_domain::store::{Catalog, CatalogCache};
 use lar_infrastructure::apps::BollardEngine;
-use support::real_docker::RealDocker;
+use support::real_docker::{RealDocker, one_app_catalog};
 
 const IMAGE: &str = "public.ecr.aws/docker/library/nginx:alpine";
 const MISSING: &str = "public.ecr.aws/docker/library/nginx:lar-e2e-does-not-exist";
@@ -27,29 +25,7 @@ fn compose(image: &str) -> String {
 }
 
 fn catalog(image: &str, version: &str) -> Catalog {
-    let app = StoreApp {
-        id: AppId::parse("e2e-web").unwrap(),
-        store_id: "e2e".into(),
-        source_app_id: None,
-        name: "E2E web".into(),
-        tagline: LocalizedText::default(),
-        description: LocalizedText::default(),
-        release_notes: LocalizedText::default(),
-        category: "Tools".into(),
-        developer: String::new(),
-        author: String::new(),
-        icon: String::new(),
-        thumbnail: None,
-        screenshots: vec![],
-        architectures: vec![],
-        main_service: "web".into(),
-        web_port: Some(18089),
-        web_path: "/".into(),
-        version: version.into(),
-        updated_at: None,
-        compose: compose(image),
-    };
-    Catalog::new(vec![app], vec![], vec![], vec![], SystemTime::now(), None)
+    one_app_catalog("e2e-web", compose(image), 18089, version)
 }
 
 async fn running_images(engine: &BollardEngine) -> Vec<String> {

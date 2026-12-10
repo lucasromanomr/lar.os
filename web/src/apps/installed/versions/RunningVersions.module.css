@@ -1,0 +1,4 @@
+/* What is newer for a service reads in the accent colour, like the update badges. */
+.available {
+  color: var(--accent);
+}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type RestartPolicyDto } from "@/api/appJobs";
+import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type ImagePolicyDto, type RestartPolicyDto } from "@/api/appJobs";
 import { ApiError } from "@/api/client";
 import { Button, ListGroup, ListRow, Section, Segmented, TextField, Toggle } from "@/design";
 import { t } from "@/i18n";
@@ -19,6 +19,7 @@ type Props = {
 
 const RESTARTS: readonly RestartPolicyDto[] = ["file", "no", "always", "unless-stopped", "on-failure"];
 const NETWORKS: readonly AppNetworkDto[] = ["default", "host", "shared"];
+const IMAGE_POLICIES: readonly ImagePolicyDto[] = ["follow", "pinned"];
 
 /** The settings form of one app, starting from `initial`. */
 export function SettingsForm({ appId, initial, gpu, busy }: Props) {
@@ -94,6 +95,13 @@ export function SettingsForm({ appId, initial, gpu, busy }: Props) {
           <Segmented label={t("installed.settings.network")} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
         </div>
         <span className={styles.hint}>{t(`installed.networkHint.${draft.network}`)}</span>
+      </div>
+      <div className={styles.choice}>
+        <span className={styles.label}>{t("installed.settings.imageUpdates")}</span>
+        <div className={styles.scroll}>
+          <Segmented label={t("installed.settings.imageUpdates")} options={IMAGE_POLICIES.map((value) => ({ value, label: t(`installed.imagePolicy.${value}`) }))} value={draft.imagePolicy} onChange={(v) => set("imagePolicy", v)} />
+        </div>
+        <span className={styles.hint}>{t(`installed.imagePolicyHint.${draft.imagePolicy}`)}</span>
       </div>
       <ReadOnlyFolders binds={saved.binds} readOnly={draft.readOnly} onChange={(readOnly) => set("readOnly", readOnly)} />
       <div className={styles.footer}>

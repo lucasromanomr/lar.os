@@ -108,4 +108,28 @@ mod tests {
         assert!(world.compose_of("web").unwrap().contains("nginx:2"));
         assert!(world.compose_of("blog").unwrap().contains("ghost:1"));
     }
+
+    #[tokio::test]
+    async fn pulls_new_builds_of_moving_tags() {
+        const LATEST: &str = "services:\n  web:\n    image: nginx:latest\n";
+        let world = World::new(vec![store_app("web", LATEST)]);
+        world.install(installed_store_app("web"), LATEST);
+        world.set_version("web", "2.0");
+        world.digests("nginx:latest", "nginx@sha256:old", "sha256:new");
+        world.set_settings(
+            "web",
+            AppSettings {
+                auto_update: true,
+                ..AppSettings::default()
+            },
+        );
+        let r = round(&world).execute().await.unwrap();
+        assert_eq!(r.started.len(), 1);
+        world.settle().await;
+        assert!(world.calls().contains(&"pull nginx:latest".to_owned()));
+        assert!(
+            round(&world).execute().await.unwrap().found.is_empty(),
+            "the new build is in use"
+        );
+    }
 }
