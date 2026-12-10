@@ -59,6 +59,7 @@ export const FolderOpen = glyph(H.FolderOpenIcon);
 export const FolderOutput = glyph(H.FolderZipIcon);
 export const FolderPin = glyph(H.FolderPinIcon, "pop");
 export const FolderPlus = glyph(H.FolderAddIcon, "pop");
+export const FolderUp = glyph(H.FolderUploadIcon, "up");
 export const FolderShared = glyph(H.FolderShared01Icon);
 export const FolderSync = glyph(H.FolderSyncIcon);
 export const FolderX = glyph(H.FolderRemoveIcon);
