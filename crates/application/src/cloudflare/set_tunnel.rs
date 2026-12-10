@@ -43,7 +43,7 @@ impl SetTunnel {
 mod tests {
     use lar_domain::cloudflare::ConnectorState;
 
-    use super::super::fake::{FakeConnector, FakeStore, ID, token};
+    use super::super::fake::{FakeApi, FakeConnector, FakeStore, FakeTokens, ID, token};
     use super::super::{GetTunnel, RemoveTunnel};
     use super::*;
 
@@ -52,8 +52,14 @@ mod tests {
         let store = Arc::new(FakeStore::default());
         let connector = Arc::new(FakeConnector::default());
         let trust = ProxyTrust::default();
-        let get = GetTunnel::new(store.clone(), connector.clone());
-        assert_eq!(get.execute().await.unwrap().tunnel_id, None);
+        let get = GetTunnel::new(
+            store.clone(),
+            connector.clone(),
+            Arc::new(FakeTokens::with_token()),
+            Arc::new(FakeApi::default()),
+        );
+        let off = get.execute().await.unwrap();
+        assert_eq!((off.tunnel_id, off.connections), (None, None));
 
         SetTunnel::new(store.clone(), connector.clone(), trust.clone())
             .execute(token())
@@ -64,6 +70,7 @@ mod tests {
             (on.tunnel_id.as_deref(), on.connector),
             (Some(ID), ConnectorState::Running)
         );
+        assert_eq!((on.api_token_configured, on.connections), (true, Some(4)));
         assert!(trust.cloudflare());
 
         RemoveTunnel::new(store.clone(), connector.clone(), trust.clone())
