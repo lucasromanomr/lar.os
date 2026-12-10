@@ -14,6 +14,8 @@ pub struct Config {
     pub web_dir: PathBuf,
     /// `LAR_FILES_ROOT`, default `./data/files`. Everything the files feature can reach; production uses `/DATA`.
     pub files_root: PathBuf,
+    /// `LAR_STORE_URL`, default the CasaOS AppStore `main` branch as `.tar.gz`. A `file://` URL reads a local archive.
+    pub store_url: String,
 }
 
 impl Config {
@@ -26,6 +28,10 @@ impl Config {
             data_dir: var("LAR_DATA_DIR", "./data").into(),
             web_dir: var("LAR_WEB_DIR", "web/dist").into(),
             files_root: var("LAR_FILES_ROOT", "./data/files").into(),
+            store_url: var(
+                "LAR_STORE_URL",
+                "https://codeload.github.com/IceWhaleTech/CasaOS-AppStore/tar.gz/refs/heads/main",
+            ),
         })
     }
 }
