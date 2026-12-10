@@ -1390,5 +1390,8 @@
   "settings.appearance.font.hint": "Só neste aparelho.",
   "settings.font.nunito": "Nunito",
   "settings.font.inter": "Inter",
-  "settings.font.system": "Do sistema"
+  "settings.font.system": "Do sistema",
+  "shell.appFailed": "Não foi possível abrir este app.",
+  "shell.appFailed.hint": "O LarOS pode ter sido atualizado enquanto esta página estava aberta. Recarregue para usar a versão nova.",
+  "shell.reload": "Recarregar"
 }

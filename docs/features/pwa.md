@@ -15,6 +15,8 @@ LarOS installs on a phone, tablet or computer and then behaves like an app: its 
 - When a new version is installed while LarOS is open, a card says so with a Reload button; the page reloads once the new worker takes over. The app also checks for a new version every hour.
 - No worker in development or in the mock build.
 
+- A page left open across a server update still asks for the old build's code files, which are gone. When an app's code cannot be fetched (`vite:preloadError`, or the browser's "dynamically imported module" errors caught by the app's error boundary), the page reloads once into that app (`/?open=<id>`); a second failure within 30 s shows "This app could not open" with a Reload button instead of looping. Any other crash inside an app shows the same message in its window or screen and leaves the rest of the shell running (`lib/staleBuild.ts`, `shell/common/Isolate.tsx`).
+
 ## Feels like an app
 - No zoom: the viewport tag sets `maximum-scale=1, user-scalable=no`. iOS ignores that, so pinch gestures (`gesture*`, two-finger `touchmove`) and Ctrl+wheel (trackpad pinch) are stopped in `pwa/noZoom.ts`. An element marked `data-allow-zoom` (an image viewer) keeps its own gestures. Double-tap is off everywhere and a zoom that slips through is reset (see `web-shell.md`).
 - No long-press callout and no selecting the interface itself; fields and running text stay selectable (`design/base/app-feel.css`).
