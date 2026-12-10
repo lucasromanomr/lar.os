@@ -38,5 +38,12 @@ export default defineConfig({
   test: {
     environment: "node",
     setupFiles: ["src/test/setup.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/api/generated/**", "src/**/*.d.ts", "src/main.tsx"],
+      reporter: ["text-summary", "html", "lcov", "json-summary"],
+      reportsDirectory: "coverage",
+    },
   },
 });
