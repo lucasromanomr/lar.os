@@ -1,6 +1,7 @@
 // Fake Store and Apps backend for `VITE_MOCK=1`. Made-up apps with made-up texts; icons are
 // drawn by the UI from the category when `icon` is empty.
 
+import type { AppDto } from "./generated/AppDto";
 import type { AppsOverviewDto } from "./generated/AppsOverviewDto";
 import type { AppUsageDto } from "./generated/AppUsageDto";
 import type { ContainerDto } from "./generated/ContainerDto";
@@ -9,6 +10,7 @@ import type { StoreAppDto } from "./generated/StoreAppDto";
 import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
 import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
 import type { StoreHomeDto } from "./generated/StoreHomeDto";
+import { mockInstalled, mockRemoved } from "./mockJobs";
 
 type Seed = [id: string, name: string, category: string, tagline: string, webPort: number | null];
 
@@ -69,6 +71,14 @@ const overview = (): AppsOverviewDto => ({
   otherContainers: [container("portainer", "running", 9000)],
 });
 
+/** Adds the apps the fake job backend installed, so the Store flips to "Open". */
+function withMockInstalls(data: AppsOverviewDto): AppsOverviewDto {
+  const extra = [...mockInstalled]
+    .filter((id) => !data.apps.some((a) => a.id === id))
+    .map((id) => ({ ...data.apps[0], id, name: APPS.find((a) => a.id === id)?.name ?? id, source: { kind: "store", storeId: id }, version: "1.4.2", status: "running" }) as AppDto);
+  return { ...data, apps: [...data.apps, ...extra].filter((a) => !mockRemoved.has(a.id) || mockInstalled.has(a.id)) };
+}
+
 function container(name: string, state: "running" | "exited", port: number | null): ContainerDto {
   return { id: `${name}-0123456789ab`, name, project: null, service: name, image: `example/${name}:latest`, state, status: state === "running" ? "Up 2 hours" : "Exited (0) 5 minutes ago", ports: port ? [{ hostPort: port, containerPort: port, protocol: "tcp" }] : [] };
 }
@@ -97,7 +107,7 @@ export function appsMockRoute(method: string, url: URL): unknown {
     const app = APPS.find((a) => a.id === storeApp[1]);
     return app ? detail(app) : undefined;
   }
-  if (path === "/api/v1/apps") return overview();
+  if (path === "/api/v1/apps") return withMockInstalls(overview());
   if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return usage();
   if (/^\/api\/v1\/apps\/[^/]+\/logs$/.test(path)) return logs();
   if (method === "POST" && /^\/api\/v1\/apps\/[^/]+\/(start|stop|restart)$/.test(path)) return null;
