@@ -132,6 +132,10 @@
   animation: pop var(--duration-base) var(--ease-spring);
 }
 
+.popover[data-state="closed"] {
+  animation: pop var(--duration-fast) var(--ease-out) reverse forwards;
+}
+
 @keyframes pop {
   from { opacity: 0; scale: 0.96; translate: 0 6px; }
 }

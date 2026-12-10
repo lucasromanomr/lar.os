@@ -56,6 +56,24 @@
   }
 }
 
+/* Closing shrinks and fades; minimizing drops towards the Dock. Neither takes clicks meanwhile. */
+.window[data-leaving] {
+  pointer-events: none;
+}
+
+.window[data-leaving="close"] {
+  animation: open var(--duration-base) var(--ease-out) reverse forwards;
+}
+
+.window[data-leaving="minimize"] {
+  transform-origin: 50% 100%;
+  animation: minimize var(--duration-slow) var(--ease-in-out) forwards;
+}
+
+@keyframes minimize {
+  to { opacity: 0; scale: 0.2; translate: 0 60vh; }
+}
+
 @keyframes open {
   from { opacity: 0; scale: 0.94; }
 }
