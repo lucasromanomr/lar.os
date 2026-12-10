@@ -4,8 +4,8 @@ use std::time::Duration;
 use lar_domain::DomainError;
 use lar_domain::auth::{Clock, TokenSource};
 use lar_domain::network::{
-    ChangeGuard, ChangeKind, ChangeToken, Checkpoint, InterfaceName, PendingChange, PrimaryLink,
-    PrimaryLinkStore,
+    CHANGE_LIMIT, ChangeGuard, ChangeKind, ChangeToken, Checkpoint, InterfaceName, PendingChange,
+    PrimaryLink, PrimaryLinkStore,
 };
 
 /// How long the browser has to confirm a change before the network manager undoes it.
@@ -180,7 +180,14 @@ impl std::fmt::Debug for Reservation {
 
 impl Reservation {
     /// Creates a restore point over `devices`, runs `change`, and leaves it pending.
-    /// If `change` fails the restore point is rolled back at once.
+    /// If `change` fails, or ends after [`CHANGE_LIMIT`], the restore point is
+    /// rolled back at once.
+    ///
+    /// The network manager's timer covers [`CHANGE_LIMIT`] plus [`ROLLBACK_AFTER`]
+    /// and the control port stops sending at [`CHANGE_LIMIT`], so nothing it does
+    /// lands after the rollback. The browser then gets the full
+    /// [`ROLLBACK_AFTER`] from the end of the change, which still closes before
+    /// that timer fires.
     pub async fn apply<F>(
         self,
         kind: ChangeKind,
@@ -193,14 +200,23 @@ impl Reservation {
     {
         // Drawn first so nothing can fail between applying and handing out the token.
         let token = ChangeToken::from_bytes(*self.inner.tokens.new_token()?.as_bytes());
-        // Taken before the restore point exists, so this window always closes
-        // before the network manager's own timer fires.
-        let expires_at = self.inner.clock.now() + ROLLBACK_AFTER;
-        let checkpoint = self.inner.guard.create(devices, ROLLBACK_AFTER).await?;
-        if let Err(e) = change.await {
+        // Taken before the restore point exists, so the window below always
+        // closes before the network manager's own timer fires.
+        let started = self.inner.clock.now();
+        let checkpoint = self
+            .inner
+            .guard
+            .create(devices, CHANGE_LIMIT + ROLLBACK_AFTER)
+            .await?;
+        let result = change.await;
+        let now = self.inner.clock.now();
+        let late = now.duration_since(started).is_ok_and(|took| took > CHANGE_LIMIT);
+        if result.is_err() || late {
             let _ = self.inner.guard.rollback(&checkpoint).await;
-            return Err(e);
+            result?;
+            return Err(DomainError::Unavailable("NetworkManager"));
         }
+        let expires_at = now + ROLLBACK_AFTER;
         *self.inner.slot() = Slot::Pending(Held {
             token: token.clone(),
             kind,
@@ -212,6 +228,7 @@ impl Reservation {
             token,
             kind,
             expires_at,
+            expires_in: ROLLBACK_AFTER,
         })
     }
 }
@@ -222,5 +239,53 @@ impl Drop for Reservation {
         if matches!(*slot, Slot::Busy) {
             *slot = Slot::Idle;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network::fakes::Fakes;
+
+    fn wlan0() -> Vec<InterfaceName> {
+        vec![InterfaceName::parse("wlan0").unwrap()]
+    }
+
+    #[tokio::test]
+    async fn a_change_past_the_limit_is_rolled_back() {
+        let f = Fakes::default();
+        let reservation = f.changes.begin().await.unwrap();
+        let clock = f.clock.clone();
+        let slow = async move {
+            clock.advance(CHANGE_LIMIT + Duration::from_secs(1));
+            Ok(())
+        };
+        let err = reservation
+            .apply(ChangeKind::WifiOn, &wlan0(), None, slow)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DomainError::Unavailable(_)));
+        assert_eq!(f.guard.log(), ["create wlan0 105", "rollback /cp/1"]);
+        assert!(f.changes.pending().is_none());
+    }
+
+    #[tokio::test]
+    async fn the_window_starts_when_the_change_ends() {
+        let f = Fakes::default();
+        let reservation = f.changes.begin().await.unwrap();
+        let clock = f.clock.clone();
+        let started = Clock::now(&*f.clock);
+        let took = Duration::from_secs(30);
+        let change = async move {
+            clock.advance(took);
+            Ok(())
+        };
+        let p = reservation
+            .apply(ChangeKind::WifiOn, &wlan0(), None, change)
+            .await
+            .unwrap();
+        assert_eq!(p.expires_at, started + took + ROLLBACK_AFTER);
+        assert_eq!(p.expires_in, ROLLBACK_AFTER);
+        assert_eq!(f.changes.pending().map(|(_, left)| left), Some(ROLLBACK_AFTER));
     }
 }

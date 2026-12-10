@@ -19,7 +19,7 @@ export function SourceStep({ kind, onKind, draft, onDraft }: Props) {
   const options = SOURCE_KINDS.map((value) => ({ value, label: t(`installed.custom.kind.${value}`) }));
   const text = kind === "compose" ? draft.compose : draft.command;
   return (
-    <div className={styles.form}>
+    <div className={`${styles.form} enter`} key={kind}>
       <div className={styles.scroll}>
         <Segmented label={t("installed.custom.kindLabel")} options={options} value={kind} onChange={onKind} />
       </div>
@@ -35,9 +35,11 @@ export function SourceStep({ kind, onKind, draft, onDraft }: Props) {
       )}
       {(kind === "compose" || kind === "dockerRun") && (
         <TextArea
+          className={kind === "compose" ? styles.code : styles.command}
           label={t(kind === "compose" ? "installed.custom.compose" : "installed.custom.command")}
           code
-          rows={8}
+          rows={kind === "compose" ? 18 : 8}
+          wrap={kind === "compose" ? "off" : undefined}
           value={text}
           spellCheck={false}
           placeholder={kind === "compose" ? COMPOSE_EXAMPLE : RUN_EXAMPLE}

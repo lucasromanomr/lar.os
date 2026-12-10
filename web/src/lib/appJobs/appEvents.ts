@@ -2,7 +2,7 @@
 // EventSource while anyone listens, reloads `/jobs` whenever the stream (re)opens or breaks,
 // and retries with a growing delay. In mock mode, where there is no stream, it polls `/jobs`.
 import { canStreamEvents, jobsApi, streamAppEvents, type JobDto } from "@/api/appJobs";
-import { anyActive, applyJob, fromList, isFinished, type JobsByApp } from "./jobs";
+import { anyActive, applyJob, fromList, isFinished, mergeList, type JobsByApp } from "./jobs";
 
 /** What listeners see: jobs per app, and a counter that moves whenever installed apps may have changed. */
 export type AppEventsState = { jobs: JobsByApp; appsVersion: number };
@@ -10,6 +10,10 @@ export type AppEventsState = { jobs: JobsByApp; appsVersion: number };
 let state: AppEventsState = { jobs: new Map(), appsVersion: 0 };
 const listeners = new Set<() => void>();
 let stop: (() => void) | null = null;
+// When each app last got a live job update, on a counter that moves with every update: a `/jobs`
+// answer must not undo updates that arrived while it was on its way.
+let clock = 0;
+const updatedAt = new Map<string, number>();
 
 function publish(next: AppEventsState): void {
   state = next;
@@ -17,14 +21,18 @@ function publish(next: AppEventsState): void {
 }
 
 function onJob(job: JobDto): void {
+  updatedAt.set(job.appId, ++clock);
   const before = state.jobs.get(job.appId);
   const finishedNow = isFinished(job.phase) && (!before || before.id !== job.id || !isFinished(before.phase));
   publish({ jobs: applyJob(state.jobs, job), appsVersion: state.appsVersion + (finishedNow ? 1 : 0) });
 }
 
 async function reloadJobs(): Promise<void> {
+  const since = clock;
   try {
-    const next = fromList(await jobsApi.jobs());
+    const answer = fromList(await jobsApi.jobs());
+    const touched = new Set([...updatedAt].filter(([, at]) => at > since).map(([appId]) => appId));
+    const next = mergeList(state.jobs, answer, touched);
     const wasActive = [...state.jobs.values()].filter((job) => !isFinished(job.phase));
     const ended = wasActive.some((job) => isFinished(next.get(job.appId)?.phase ?? "done"));
     publish({ jobs: next, appsVersion: state.appsVersion + (ended ? 1 : 0) });
@@ -37,12 +45,16 @@ function connectStream(): () => void {
   let closeSource: (() => void) | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let delay = 1_000;
+  let opened = false;
   const open = () => {
     closeSource = streamAppEvents({
       onJob,
       onApp: () => publish({ ...state, appsVersion: state.appsVersion + 1 }),
       onOpen: () => {
         delay = 1_000;
+        // After a break, containers may have changed unseen: installed apps reload too.
+        if (opened) publish({ ...state, appsVersion: state.appsVersion + 1 });
+        opened = true;
         void reloadJobs();
       },
       onError: () => {
@@ -61,12 +73,17 @@ function connectStream(): () => void {
 
 function connectPolling(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
   const tick = async () => {
     await reloadJobs();
-    timer = setTimeout(tick, anyActive(state.jobs) ? 500 : 2_000);
+    // The last listener may have left while the request was out: no new round then.
+    if (!stopped) timer = setTimeout(tick, anyActive(state.jobs) ? 500 : 2_000);
   };
   void tick();
-  return () => clearTimeout(timer);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
 }
 
 /** Subscribes to changes; the feed runs while at least one subscriber is left. */

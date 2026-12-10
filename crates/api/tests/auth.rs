@@ -402,3 +402,23 @@ async fn protected_routes_need_a_session() {
     let health = send(&app, "GET", "/api/health", None, None).await;
     assert_eq!(health.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn malformed_bodies_get_the_json_error_envelope() {
+    let app = app();
+    for uri in ["/api/v1/auth/setup", "/api/v1/auth/login"] {
+        let missing = send(
+            &app,
+            "POST",
+            uri,
+            None,
+            Some(serde_json::json!({ "username": "lucas" })),
+        )
+        .await;
+        assert_eq!(missing.status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(missing.json["code"], "invalid", "{uri}");
+        let no_body = send(&app, "POST", uri, None, None).await;
+        assert_eq!(no_body.status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(no_body.json["code"], "invalid", "{uri}");
+    }
+}

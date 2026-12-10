@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use lar_domain::DomainError;
 use lar_domain::certificates::{
-    AcmeClient, AcmeSettingsStore, Certificate, CertificateSource, CertificateStatus, CertificateStore,
-    ChallengeResponder, DnsProvider, ServingCertificates,
+    AcmeClient, AcmeSettings, AcmeSettingsStore, Certificate, CertificateSource, CertificateStatus,
+    CertificateStore, ChallengeResponder, DnsProvider, ServingCertificates,
 };
 
 use super::Http01Tokens;
@@ -40,6 +40,18 @@ impl Drop for Running {
     }
 }
 
+/// An issuance reserved by [`IssueAcmeCertificate::prepare`]. Hand it to
+/// [`IssueAcmeCertificate::run`]; dropping it unused frees the reservation.
+pub struct IssueTicket {
+    _running: Running,
+}
+
+impl std::fmt::Debug for IssueTicket {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IssueTicket").finish_non_exhaustive()
+    }
+}
+
 impl IssueAcmeCertificate {
     pub fn new(
         acme: Arc<dyn AcmeClient>,
@@ -60,59 +72,59 @@ impl IssueAcmeCertificate {
         }
     }
 
-    /// Checks what an issuance needs and marks it started. The caller runs
-    /// [`Self::execute`] next, usually in the background.
-    pub async fn prepare(&self) -> Result<(), DomainError> {
+    /// Checks what an issuance needs and reserves it, so a second request gets
+    /// `Conflict` right away instead of a background failure. The caller then
+    /// passes the ticket to [`Self::run`], usually in the background.
+    pub async fn prepare(&self) -> Result<IssueTicket, DomainError> {
         if self.settings.load().await?.is_none() {
             return Err(DomainError::Invalid("set up a domain first".into()));
         }
-        if self.running.load(Ordering::SeqCst) {
-            return Err(DomainError::Conflict(
-                "a certificate is already being issued".into(),
-            ));
-        }
-        Ok(())
-    }
-
-    pub async fn execute(&self) -> Result<Certificate, DomainError> {
         if self.running.swap(true, Ordering::SeqCst) {
             return Err(DomainError::Conflict(
                 "a certificate is already being issued".into(),
             ));
         }
-        let _running = Running(self.running.clone());
+        Ok(IssueTicket {
+            _running: Running(self.running.clone()),
+        })
+    }
+
+    /// Whether an issuance is under way in this process.
+    pub(super) fn is_running(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+
+    /// [`Self::prepare`] then [`Self::run`].
+    pub async fn execute(&self) -> Result<Certificate, DomainError> {
+        let ticket = self.prepare().await?;
+        self.run(ticket).await
+    }
+
+    pub async fn run(&self, ticket: IssueTicket) -> Result<Certificate, DomainError> {
+        let _running = ticket;
         let settings = self
             .settings
             .load()
             .await?
             .ok_or_else(|| DomainError::Invalid("set up a domain first".into()))?;
-        let previous = self.store.load(&settings.certificate_id()).await?.map(|(c, _)| c);
+        let id = settings.certificate_id();
+        let previous = self.store.load(&id).await?.map(|(c, _)| c);
+        // Until the new certificate is stored, the row keeps describing the
+        // files on disk: the previous names and end date (or none at all).
         let mut cert = Certificate {
-            id: settings.certificate_id(),
+            id,
             source: CertificateSource::Acme,
-            names: settings.names(),
-            // Until it is issued, the old end date (or "now") is the honest answer.
+            names: previous
+                .as_ref()
+                .map_or_else(|| settings.names(), |c| c.names.clone()),
             not_after: previous.as_ref().map_or(std::time::UNIX_EPOCH, |c| c.not_after),
             status: CertificateStatus::Pending,
             last_error: None,
         };
         self.store.record(&cert).await?;
-
-        let responder = Responder::new(
-            self.tokens.clone(),
-            self.dns.clone(),
-            self.settings.load_cloudflare_token().await?,
-        );
-        let issued = self.acme.issue(&settings, &responder).await;
-        responder.clean_up().await;
-        match issued {
-            Ok(issued) => {
-                cert.not_after = issued.not_after;
-                cert.status = CertificateStatus::Active;
-                self.store.save(&cert, &issued.material).await?;
-                self.serving.install(&cert, &issued.material)?;
-                Ok(cert)
-            }
+        // Every failure after the pending row lands in `failed` with its reason.
+        match self.attempt(&settings, &mut cert).await {
+            Ok(()) => Ok(cert),
             Err(e) => {
                 // The previous certificate, if any, keeps being served until it ends.
                 cert.status = CertificateStatus::Failed;
@@ -122,11 +134,33 @@ impl IssueAcmeCertificate {
             }
         }
     }
+
+    /// Orders, stores and serves. `cert` takes the new names and end date only
+    /// once the new files are stored, so it always matches what is on disk.
+    async fn attempt(&self, settings: &AcmeSettings, cert: &mut Certificate) -> Result<(), DomainError> {
+        let responder = Responder::new(
+            self.tokens.clone(),
+            self.dns.clone(),
+            self.settings.load_cloudflare_token().await?,
+        );
+        let issued = self.acme.issue(settings, &responder).await;
+        responder.clean_up().await;
+        let issued = issued?;
+        let stored = Certificate {
+            names: settings.names(),
+            not_after: issued.not_after,
+            status: CertificateStatus::Active,
+            ..cert.clone()
+        };
+        self.store.save(&stored, &issued.material).await?;
+        *cert = stored;
+        self.serving.install(cert, &issued.material)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use lar_domain::certificates::{AcmeSettings, ApiToken, ChallengeMethod, needs_renewal};
+    use lar_domain::certificates::{ApiToken, ChallengeMethod, needs_renewal};
     use lar_domain::gateway::Hostname;
 
     use super::super::fake::Fakes;
@@ -208,5 +242,32 @@ mod tests {
             f.calls().contains(&"dns delete".to_owned()),
             "records are cleaned after a failure too"
         );
+    }
+
+    #[tokio::test]
+    async fn a_second_request_is_refused_while_the_first_is_reserved() {
+        let f = Fakes::default();
+        configured(&f, ChallengeMethod::Dns01).await;
+        let issue = f.issue_acme();
+        let ticket = issue.prepare().await.unwrap();
+        assert!(matches!(issue.prepare().await, Err(DomainError::Conflict(_))));
+        issue.run(ticket).await.unwrap();
+        assert!(issue.prepare().await.is_ok(), "the reservation ends with the run");
+    }
+
+    #[tokio::test]
+    async fn a_failed_change_keeps_the_names_of_the_stored_certificate() {
+        let f = Fakes::default();
+        configured(&f, ChallengeMethod::Http01).await;
+        let first = f.issue_acme().execute().await.unwrap();
+        assert_eq!(first.names, ["home.example.com"]);
+
+        configured(&f, ChallengeMethod::Dns01).await;
+        f.fail_acme();
+        assert!(f.issue_acme().execute().await.is_err());
+        let listed = f.store.list().await.unwrap();
+        assert_eq!(listed[0].status, CertificateStatus::Failed);
+        assert_eq!(listed[0].names, first.names);
+        assert_eq!(listed[0].not_after, first.not_after);
     }
 }

@@ -1,10 +1,25 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import pkg from "./package.json" with { type: "json" };
 
+/** Emits `sw.js` with a build id, so every build is a new service worker (see sw/sw.js). */
+function pwaServiceWorker(): Plugin {
+  return {
+    name: "laros-service-worker",
+    apply: "build",
+    generateBundle() {
+      const build = `${pkg.version}-${Date.now().toString(36)}`;
+      const source = readFileSync(new URL("./sw/sw.js", import.meta.url), "utf8").replaceAll("__BUILD__", build);
+      this.emitFile({ type: "asset", fileName: "sw.js", source });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pwaServiceWorker()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
@@ -16,7 +31,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": { target: "http://localhost:3000", changeOrigin: true, ws: true },
+      // Host stays the dev server's, matching the page's Origin (the terminal WebSocket checks it).
+      "/api": { target: "http://localhost:3000", changeOrigin: false, ws: true },
     },
   },
   test: {

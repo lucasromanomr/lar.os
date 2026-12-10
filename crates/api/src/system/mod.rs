@@ -6,6 +6,7 @@ mod stream_metrics;
 use axum::Router;
 use axum::routing::get;
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
+use tokio_util::sync::CancellationToken;
 
 /// Use cases of the system feature.
 #[derive(Debug, Clone)]
@@ -13,6 +14,8 @@ pub struct SystemState {
     pub get_summary: GetSystemSummary,
     pub get_metrics: GetSystemMetrics,
     pub list_processes: ListProcesses,
+    /// Fires on server shutdown so open metric streams end and the drain can finish.
+    pub shutdown: CancellationToken,
     /// Whether LarOS runs in trial mode (`LAR_TRIAL`), reported in the summary
     /// so the UI can explain why machine-wide actions are refused.
     pub trial: bool,

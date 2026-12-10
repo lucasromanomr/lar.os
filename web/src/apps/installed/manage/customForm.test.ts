@@ -18,6 +18,12 @@ describe("custom app form", () => {
     });
   });
 
+  it("limits the name to the server's 64 characters", () => {
+    expect(validateCustom({ ...good, name: "a".repeat(64) })).toEqual({});
+    expect(validateCustom({ ...good, name: "ã".repeat(64) })).toEqual({});
+    expect(validateCustom({ ...good, name: "a".repeat(65) }).name).toBe("installed.custom.error.name");
+  });
+
   it("allows no web port", () => {
     expect(validateCustom({ ...good, webPort: "" })).toEqual({});
     expect(toRequest({ ...good, webPort: "" })).not.toHaveProperty("webPort");

@@ -8,52 +8,128 @@
   color: var(--danger);
 }
 
-.list {
+.empty {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--fill-2);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  text-align: center;
+}
+
+/* Name and icon side by side when there is room. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+
+/*
+ * Ports, variables, folders and labels. Narrow: each entry is a card with its fields stacked.
+ * Wide (the sheet's body is a size container): one line per entry on shared columns, with the
+ * labels shown once, above the first line, like a table header.
+ */
+.table {
   display: grid;
   gap: var(--space-3);
 }
 
-/* One entry: its fields wrap on narrow screens, the remove button stays at the end. */
+.item {
+  display: grid;
+  gap: var(--space-1);
+  animation: arrive var(--duration-base) var(--ease-out);
+}
+
 .row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  --sq-r: var(--radius-md);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--sq-r);
+  background: var(--fill-2);
 }
 
 .field {
-  flex: 1 1 140px;
   min-width: 0;
 }
 
-.narrow {
-  flex: 0 1 96px;
+.remove {
+  justify-self: end;
+}
+
+@container (min-width: 560px) {
+  /* One grid for the whole list (rows are subgrids), so `auto` columns line up across rows. */
+  .table {
+    grid-template-columns: var(--cols);
+    column-gap: var(--space-2);
+    row-gap: var(--space-2);
+  }
+
+  .item,
+  .row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .item > :not(.row) { grid-column: 1 / -1; }
+  .empty { grid-column: 1 / -1; }
+
+  .row {
+    align-items: end;
+    padding: 0;
+    background: none;
+  }
+
+  .item:not(:first-child) .row label,
+  .item:not(:first-child) .toggleText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .remove { align-self: end; margin-bottom: 2px; }
 }
 
 .toggle {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 36px;
   font-size: var(--text-footnote);
   color: var(--label-2);
-  min-height: 36px;
+  white-space: nowrap;
 }
 
-.footer {
+.tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--space-3);
 }
 
-.spacer {
-  flex: 1;
-}
+
 
 .errors {
   margin: 0;
   padding-left: var(--space-4);
   font-size: var(--text-footnote);
   color: var(--danger);
+}
+
+/* The compose file gets the room of the sheet: tall, monospaced, one line per line. */
+.compose textarea {
+  min-height: max(320px, 52dvh);
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  resize: vertical;
+}
+
+@keyframes arrive {
+  from { opacity: 0; translate: 0 4px; }
 }

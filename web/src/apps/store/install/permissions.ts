@@ -1,7 +1,10 @@
 // Turns the powers an app asks for into a short list the install dialog can show.
 import type { PermissionsDto } from "@/api/appJobs";
 
-/** One line of the list: a translation key, whether it reaches the whole server, and an optional detail. */
+/**
+ * One line of the list: a translation key, whether it reaches the whole server (the same powers
+ * as the server's `Permissions::is_elevated`), and an optional detail.
+ */
 export type PermissionLine = { key: PermissionKey; elevated: boolean; detail?: string };
 
 export type PermissionKey =
@@ -26,8 +29,8 @@ export function permissionLines(p: PermissionsDto): PermissionLine[] {
   add(p.hostNetwork, "apps.store.perm.hostNetwork", true);
   add(p.hostProcesses, "apps.store.perm.hostProcesses", true);
   add(p.systemPaths.length > 0, "apps.store.perm.systemPaths", true, p.systemPaths);
-  add(p.devices.length > 0, "apps.store.perm.devices", false, p.devices);
-  add(p.capabilities.length > 0, "apps.store.perm.capabilities", false, p.capabilities);
+  add(p.devices.length > 0, "apps.store.perm.devices", true, p.devices);
+  add(p.capabilities.length > 0, "apps.store.perm.capabilities", true, p.capabilities);
   add(p.sharedFolders.length > 0, "apps.store.perm.sharedFolders", false, p.sharedFolders);
   return lines.length > 0 ? lines : [{ key: "apps.store.perm.isolated", elevated: false }];
 }

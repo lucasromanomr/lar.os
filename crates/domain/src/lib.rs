@@ -8,6 +8,7 @@ pub mod auth;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
+pub mod desktop;
 pub mod disks;
 pub mod error;
 pub mod files;

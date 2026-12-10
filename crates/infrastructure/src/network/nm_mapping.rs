@@ -1,6 +1,7 @@
 //! Pure translations between NetworkManager's numbers and the domain. No D-Bus
 //! here, so all of it is unit-tested.
 
+use lar_domain::DomainError;
 use lar_domain::network::{InterfaceKind, LinkState, PrimaryLink, WifiSecurity};
 
 // NMDeviceType
@@ -83,18 +84,25 @@ pub fn primary_interface<'a>(default_routes: &[(&'a str, Option<u32>)]) -> Optio
         .map(|(name, _)| name)
 }
 
+/// The `route-metric` of each IP family, IPv4 first; -1 means "device default".
+pub type FamilyMetrics = [i64; 2];
+
+/// The setting groups `FamilyMetrics` maps to, in the same order.
+pub const FAMILIES: [&str; 2] = ["ipv4", "ipv6"];
+
 /// An active link as seen when planning metrics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkMetrics {
     pub name: String,
     pub kind: InterfaceKind,
-    /// `ipv4.route-metric` in the saved profile; -1 means "device default".
-    pub profile: i64,
-    /// The same field in the running (applied) connection.
-    pub applied: i64,
+    /// The metrics in the saved profile.
+    pub profile: FamilyMetrics,
+    /// The same fields in the running (applied) connection.
+    pub applied: FamilyMetrics,
 }
 
-/// What -1 turns into for a device kind (NetworkManager's defaults).
+/// What -1 turns into for a device kind (NetworkManager's defaults, the same
+/// for both families).
 fn effective(kind: InterfaceKind, metric: i64) -> i64 {
     if metric >= 0 {
         return metric;
@@ -106,30 +114,47 @@ fn effective(kind: InterfaceKind, metric: i64) -> i64 {
     }
 }
 
-/// The links whose running metric must change, with the metric to apply.
-/// The primary gets one below every other link; the rest go back to their profile.
-pub fn metric_plan(links: &[LinkMetrics], primary: &PrimaryLink) -> Vec<(String, i64)> {
+/// The metric the primary gets in one family: one below every other link.
+/// `None` when another link already sits at 0, so nothing can beat it.
+fn primary_metric(others: &[&LinkMetrics], family: usize) -> Option<i64> {
+    match others.iter().map(|l| effective(l.kind, l.profile[family])).min() {
+        None => Some(PRIMARY_METRIC),
+        Some(0) => None,
+        Some(low) => Some(PRIMARY_METRIC.min(low - 1)),
+    }
+}
+
+/// The links whose running metrics must change, with the metrics to apply.
+/// The primary gets one below every other link in each family; the rest go
+/// back to their profile. `Conflict` when another link has metric 0, since a
+/// tie would not make the chosen link win.
+pub fn metric_plan(
+    links: &[LinkMetrics],
+    primary: &PrimaryLink,
+) -> Result<Vec<(String, FamilyMetrics)>, DomainError> {
     let primary_name = match primary {
         PrimaryLink::Automatic => None,
         PrimaryLink::Interface(name) => Some(name.as_str()),
     };
-    let lowest_other = links
-        .iter()
-        .filter(|l| Some(l.name.as_str()) != primary_name)
-        .map(|l| effective(l.kind, l.profile))
-        .min();
-    let primary_metric = lowest_other.map_or(PRIMARY_METRIC, |low| PRIMARY_METRIC.min(low - 1).max(0));
-    links
+    let is_primary = |l: &LinkMetrics| Some(l.name.as_str()) == primary_name;
+    let others: Vec<_> = links.iter().filter(|l| !is_primary(l)).collect();
+    let mut chosen = [PRIMARY_METRIC; 2];
+    if links.iter().any(is_primary) {
+        for (family, metric) in chosen.iter_mut().enumerate() {
+            *metric = primary_metric(&others, family).ok_or_else(|| {
+                DomainError::Conflict(
+                    "another connection already has route metric 0; it cannot be outranked".into(),
+                )
+            })?;
+        }
+    }
+    Ok(links
         .iter()
         .filter_map(|l| {
-            let wanted = if Some(l.name.as_str()) == primary_name {
-                primary_metric
-            } else {
-                l.profile
-            };
+            let wanted = if is_primary(l) { chosen } else { l.profile };
             (wanted != l.applied).then(|| (l.name.clone(), wanted))
         })
-        .collect()
+        .collect())
 }
 
 #[cfg(test)]
@@ -193,19 +218,19 @@ mod tests {
     }
 
     fn pi(eth_applied: i64, wlan_applied: i64) -> Vec<LinkMetrics> {
-        // Netplan writes explicit metrics: eth0 100, wlan0 600.
+        // Netplan writes explicit metrics: eth0 100, wlan0 600, the same for IPv6.
         vec![
             LinkMetrics {
                 name: "eth0".into(),
                 kind: InterfaceKind::Ethernet,
-                profile: 100,
-                applied: eth_applied,
+                profile: [100, 100],
+                applied: [eth_applied; 2],
             },
             LinkMetrics {
                 name: "wlan0".into(),
                 kind: InterfaceKind::Wifi,
-                profile: 600,
-                applied: wlan_applied,
+                profile: [600, 600],
+                applied: [wlan_applied; 2],
             },
         ]
     }
@@ -214,34 +239,72 @@ mod tests {
         PrimaryLink::Interface(InterfaceName::parse(name).unwrap())
     }
 
+    fn plan(links: &[LinkMetrics], primary: &PrimaryLink) -> Vec<(String, FamilyMetrics)> {
+        metric_plan(links, primary).unwrap()
+    }
+
     #[test]
     fn plan_for_wifi_primary_on_the_pi() {
         assert_eq!(
-            metric_plan(&pi(100, 600), &link("wlan0")),
-            [("wlan0".to_owned(), 50)]
+            plan(&pi(100, 600), &link("wlan0")),
+            [("wlan0".to_owned(), [50, 50])]
         );
         // Already applied: nothing to do, so re-applying is harmless.
-        assert!(metric_plan(&pi(100, 50), &link("wlan0")).is_empty());
+        assert!(plan(&pi(100, 50), &link("wlan0")).is_empty());
         // Switching back to the cable restores Wi-Fi's own metric.
         assert_eq!(
-            metric_plan(&pi(100, 50), &link("eth0")),
-            [("eth0".to_owned(), 50), ("wlan0".to_owned(), 600)]
+            plan(&pi(100, 50), &link("eth0")),
+            [("eth0".to_owned(), [50, 50]), ("wlan0".to_owned(), [600, 600])]
         );
         assert_eq!(
-            metric_plan(&pi(50, 600), &PrimaryLink::Automatic),
-            [("eth0".to_owned(), 100)]
+            plan(&pi(50, 600), &PrimaryLink::Automatic),
+            [("eth0".to_owned(), [100, 100])]
         );
+    }
+
+    #[test]
+    fn families_are_planned_and_restored_apart() {
+        let mut links = pi(100, 600);
+        links[0].profile = [100, 700];
+        links[0].applied = [50, 50];
+        // Back to automatic: each family returns to its own profile value.
+        assert_eq!(
+            plan(&links, &PrimaryLink::Automatic),
+            [("eth0".to_owned(), [100, 700])]
+        );
+        // A difference in IPv6 alone is still a change.
+        links[0].applied = [100, 50];
+        assert_eq!(
+            plan(&links, &PrimaryLink::Automatic),
+            [("eth0".to_owned(), [100, 700])]
+        );
+        // The primary goes below the others in each family.
+        links[0].applied = [100, 700];
+        links[1].profile = [600, 20];
+        links[1].applied = [600, 20];
+        assert_eq!(plan(&links, &link("eth0")), [("eth0".to_owned(), [50, 19])]);
     }
 
     #[test]
     fn primary_goes_below_low_profiles() {
         let mut links = pi(100, 600);
-        links[0].profile = 20;
-        links[0].applied = 20;
-        assert_eq!(metric_plan(&links, &link("wlan0")), [("wlan0".to_owned(), 19)]);
-        links[0].profile = 0;
-        links[0].applied = 0;
-        assert_eq!(metric_plan(&links, &link("wlan0")), [("wlan0".to_owned(), 0)]);
+        links[0].profile = [20, 20];
+        links[0].applied = [20, 20];
+        assert_eq!(plan(&links, &link("wlan0")), [("wlan0".to_owned(), [19, 19])]);
+    }
+
+    #[test]
+    fn a_metric_zero_elsewhere_cannot_be_outranked() {
+        let mut links = pi(100, 600);
+        links[0].profile = [0, 100];
+        links[0].applied = [0, 100];
+        assert!(matches!(
+            metric_plan(&links, &link("wlan0")),
+            Err(DomainError::Conflict(_))
+        ));
+        // Automatic, or a primary that is the zero link itself, is fine.
+        assert!(plan(&links, &PrimaryLink::Automatic).is_empty());
+        assert_eq!(plan(&links, &link("eth0")), [("eth0".to_owned(), [50, 50])]);
     }
 
     #[test]
@@ -250,19 +313,19 @@ mod tests {
             LinkMetrics {
                 name: "eth0".into(),
                 kind: InterfaceKind::Ethernet,
-                profile: -1,
-                applied: -1,
+                profile: [-1, -1],
+                applied: [-1, -1],
             },
             LinkMetrics {
                 name: "wlan0".into(),
                 kind: InterfaceKind::Wifi,
-                profile: -1,
-                applied: -1,
+                profile: [-1, -1],
+                applied: [-1, -1],
             },
         ];
-        assert_eq!(metric_plan(&links, &link("wlan0")), [("wlan0".to_owned(), 50)]);
-        assert!(metric_plan(&links, &PrimaryLink::Automatic).is_empty());
+        assert_eq!(plan(&links, &link("wlan0")), [("wlan0".to_owned(), [50, 50])]);
+        assert!(plan(&links, &PrimaryLink::Automatic).is_empty());
         // The primary link is not among the active links: others keep their profile.
-        assert!(metric_plan(&links, &link("usb0")).is_empty());
+        assert!(plan(&links, &link("usb0")).is_empty());
     }
 }

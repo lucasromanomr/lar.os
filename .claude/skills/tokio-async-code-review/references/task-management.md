@@ -79,9 +79,9 @@ tokio::spawn(async move {
         tokio::select! {
             _ = child.cancelled() => break,
             item = rx.recv() => {
-                if let Some(item) = item {
-                    process(item).await;
-                }
+                // `None`: every sender is gone and the queue is empty, so stop.
+                let Some(item) = item else { break };
+                process(item).await;
             }
         }
     }
