@@ -3,6 +3,7 @@ import { Button, EmptyState, Spinner } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";
 import { nextSort } from "../lib/sort";
+import { ColumnView } from "./columns/ColumnView";
 import { FileList } from "./FileList";
 import { IconGrid } from "./IconGrid";
 import type { EntriesViewProps } from "./entryPress";
@@ -12,10 +13,12 @@ export type FolderBodyProps = Omit<EntriesViewProps, "entries" | "selection" | "
   folder: Folder;
   /** Shown when a sidebar favourite does not exist on disk yet. */
   onCreateMissing?: () => void;
+  /** Given where the column view fits (wide panels, real folders); elsewhere it shows as a list. */
+  onOpenDir?: (path: string) => void;
 };
 
 /** What fills the panel: the items, or a loading / empty / error state. */
-export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps) {
+export function FolderBody({ folder, onCreateMissing, onOpenDir, ...view }: FolderBodyProps) {
   const { listing, entries } = folder;
   if (listing.status === "error") {
     if (listing.code === "not_found" && onCreateMissing) {
@@ -43,9 +46,11 @@ export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps
   if ((folder.deep.active && folder.deep.entries) || folder.collection?.kind === "tag") {
     return <FileList {...props} sort={folder.sort} onSort={(key) => folder.setSort(nextSort(folder.sort, key))} searchBase={folder.path} />;
   }
-  return folder.view === "icons" ? (
-    <IconGrid {...props} />
-  ) : (
+  if (folder.view === "icons") return <IconGrid {...props} />;
+  if (folder.view === "columns" && onOpenDir && !folder.collection) {
+    return <ColumnView {...props} path={folder.path} sort={folder.sort} onOpenDir={onOpenDir} />;
+  }
+  return (
     <FileList {...props} sort={folder.sort} onSort={(key) => folder.setSort(nextSort(folder.sort, key))} />
   );
 }

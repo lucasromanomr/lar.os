@@ -438,6 +438,7 @@
   "files.uploads.skip": "Skip",
   "files.uploads.summary": "{done} of {total} done",
   "files.uploads.title": "Uploads",
+  "files.view.columns": "Columns",
   "files.view.icons": "Icons",
   "files.view.label": "View",
   "files.view.list": "List",

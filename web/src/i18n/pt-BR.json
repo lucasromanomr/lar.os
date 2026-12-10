@@ -438,6 +438,7 @@
   "files.uploads.skip": "Pular",
   "files.uploads.summary": "{done} de {total} concluídos",
   "files.uploads.title": "Envios",
+  "files.view.columns": "Colunas",
   "files.view.icons": "Ícones",
   "files.view.label": "Visualização",
   "files.view.list": "Lista",
