@@ -20,4 +20,19 @@ describe("Sidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Media" }));
     expect(onSelect).toHaveBeenCalledOnce();
   });
+
+  it("announces an unavailable item and ignores activation", () => {
+    const onSelect = vi.fn();
+    render(
+      <Sidebar label="Places">
+        <SidebarSection>
+          <SidebarItem label="Camera" disabled onSelect={onSelect} />
+        </SidebarSection>
+      </Sidebar>,
+    );
+    const item = screen.getByRole("button", { name: "Camera" });
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(item);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });
