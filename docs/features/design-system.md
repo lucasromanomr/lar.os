@@ -12,7 +12,7 @@ design/
   theme/       theme and accent colour (appearance.ts) and the useAppearance hook
   components/  small parts: Button, IconButton, AppIcon, Card, ListGroup/ListRow, Toggle,
                Segmented, Select, TextField/SearchField, Badge, ProgressBar/Ring, Sparkline,
-               BarChart, Spinner, Menu, Dialog, EmptyState, Sidebar/SidebarItem
+               BarChart, Spinner, Menu, Dialog, Sheet, EmptyState, Sidebar/SidebarItem
   layouts/     whole-screen parts: SplitView, Panel, PageHeader, Section
   hooks/       useMediaQuery
   lib/         cx (class name join)
@@ -43,6 +43,7 @@ design/
 
 ## Component notes
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
+- `Sheet`: the large sibling of `Dialog`, for forms that need room. Fixed header with a close button, a body that scrolls (a size container, so forms inside lay out by the width they really get), an optional section list (`nav`: a column on the left, a sideways strip on phones) and a footer bar that `SheetFooter` fills from inside the body, so the actions stay in reach. `SheetPage` keeps a section mounted but hidden, and only the visible page's footer shows. Sizes: `md` (720 px) and `lg` (960 px wide, 85% of the height); nearly full width below 900 px, full screen inside the safe areas below 640 px, where it rises from the bottom.
 - `AppIcon`: with `src` it shows the logo on a white tile; if the image fails to load it falls back to the glyph and tone, and tries again when `src` changes.
 - `TextArea`: the multi-line sibling of `TextField`, same label and error wiring, resizable vertically; `code` makes it monospaced.
 
