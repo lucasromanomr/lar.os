@@ -8,6 +8,6 @@ mod snapshot;
 pub use migration_source::MigrationSource;
 pub use plan::{Action, ItemKind, MigrationPlan, Note, PlanItem, Target};
 pub use snapshot::{
-    Leftover, LeftoverKind, Snapshot, SourceAccount, SourceApp, SourceKind, SourceLink, SourceMount,
-    SourceShare,
+    FeatureKind, Leftover, LeftoverKind, Snapshot, SourceAccount, SourceApp, SourceFeature, SourceKind,
+    SourceLink, SourceMount, SourceShare,
 };

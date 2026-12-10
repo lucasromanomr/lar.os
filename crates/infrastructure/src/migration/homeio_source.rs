@@ -12,11 +12,13 @@ use lar_domain::migration::{
 use sqlx::postgres::{PgConnectOptions, PgConnection};
 use sqlx::{ConnectOptions as _, Connection as _};
 
-use super::{homeio_compose, homeio_env, homeio_password};
+use super::{homeio_compose, homeio_env, homeio_features, homeio_password};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Postgres SQLSTATE for a table that does not exist.
 const UNDEFINED_TABLE: &str = "42P01";
+/// Postgres SQLSTATE for a column that does not exist.
+const UNDEFINED_COLUMN: &str = "42703";
 const DEFAULT_STACKS_ROOT: &str = "/var/lib/home-server/stacks";
 
 /// Reads a native Home io 2.0 install: its `.env`, its Postgres database (read-only
@@ -75,7 +77,8 @@ impl MigrationSource for HomeioSource {
             .get("STORE_STACKS_ROOT")
             .map_or(DEFAULT_STACKS_ROOT, String::as_str);
         let mut db = self.connect(&env).await?;
-        let snapshot = read_snapshot(&mut db, Path::new(stacks_root)).await;
+        let store_url = env.get("STORE_TEMPLATE_URL").map(String::as_str);
+        let snapshot = read_snapshot(&mut db, Path::new(stacks_root), store_url).await;
         let _ = db.close().await;
         snapshot
     }
@@ -102,7 +105,11 @@ struct AppRow {
     custom_compose: Option<String>,
 }
 
-async fn read_snapshot(db: &mut PgConnection, stacks_root: &Path) -> Result<Snapshot, DomainError> {
+async fn read_snapshot(
+    db: &mut PgConnection,
+    stacks_root: &Path,
+    store_url: Option<&str>,
+) -> Result<Snapshot, DomainError> {
     let users: Vec<UserRow> =
         sqlx::query_as("SELECT username, password_hash, totp_enabled FROM users ORDER BY created_at")
             .fetch_all(&mut *db)
@@ -142,6 +149,18 @@ async fn read_snapshot(db: &mut PgConnection, stacks_root: &Path) -> Result<Snap
         .fetch_optional(&mut *db)
         .await
         .map_err(failed)?;
+
+    // Older 2.0 builds lack some of these columns: then no optional features are reported.
+    let feature_row = match sqlx::query_as::<_, homeio_features::FeatureRow>(homeio_features::QUERY)
+        .fetch_optional(&mut *db)
+        .await
+    {
+        Ok(row) => row.unwrap_or_default(),
+        Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some(UNDEFINED_COLUMN) => {
+            homeio_features::FeatureRow::default()
+        }
+        Err(e) => return Err(failed(e)),
+    };
 
     let mut leftovers = Vec::new();
     for (kind, sql) in [
@@ -198,6 +217,7 @@ async fn read_snapshot(db: &mut PgConnection, stacks_root: &Path) -> Result<Snap
             })
             .collect(),
         timezone: timezone.flatten().filter(|tz| !tz.is_empty()),
+        features: homeio_features::features(&feature_row, store_url),
         leftovers,
     })
 }

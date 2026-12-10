@@ -15,6 +15,8 @@ pub struct Snapshot {
     pub shares: Vec<SourceShare>,
     pub network_mounts: Vec<SourceMount>,
     pub timezone: Option<String>,
+    /// Settings of features Lar will have later (tunnel, mail, backup...), without their secrets.
+    pub features: Vec<SourceFeature>,
     /// Kinds of data Lar has no place for, with how many there are.
     pub leftovers: Vec<Leftover>,
 }
@@ -83,4 +85,24 @@ pub enum LeftoverKind {
 pub struct Leftover {
     pub kind: LeftoverKind,
     pub count: usize,
+}
+
+/// A configured feature of the old system that Lar brings over once it has its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FeatureKind {
+    RemoteAccess,
+    Notifications,
+    BackupSettings,
+    Domains,
+    WakeDevices,
+    ExtraStores,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceFeature {
+    pub kind: FeatureKind,
+    /// Something to recognise it by, never a secret (a domain, a mail server). May be empty.
+    pub detail: String,
+    /// How many, for lists (devices, stores).
+    pub count: Option<usize>,
 }

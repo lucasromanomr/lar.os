@@ -1,6 +1,8 @@
 use axum::Json;
 use axum::extract::State;
-use lar_domain::migration::{Action, ItemKind, LeftoverKind, MigrationPlan, Note, PlanItem, SourceKind};
+use lar_domain::migration::{
+    Action, FeatureKind, ItemKind, LeftoverKind, MigrationPlan, Note, PlanItem, SourceKind,
+};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -48,6 +50,12 @@ pub enum ItemKindDto {
     Share,
     NetworkMount,
     Timezone,
+    RemoteAccess,
+    Notifications,
+    BackupSettings,
+    Domains,
+    WakeDevices,
+    ExtraStores,
     PublicLinks,
     Photos,
     AiKeys,
@@ -83,6 +91,7 @@ pub enum NoteDto {
     WaitingForShares,
     PasswordNeeded,
     WaitingForSettings,
+    WaitingForFeature,
     NotInLar,
 }
 
@@ -120,6 +129,12 @@ impl From<ItemKind> for ItemKindDto {
             ItemKind::Share => Self::Share,
             ItemKind::NetworkMount => Self::NetworkMount,
             ItemKind::Timezone => Self::Timezone,
+            ItemKind::Feature(FeatureKind::RemoteAccess) => Self::RemoteAccess,
+            ItemKind::Feature(FeatureKind::Notifications) => Self::Notifications,
+            ItemKind::Feature(FeatureKind::BackupSettings) => Self::BackupSettings,
+            ItemKind::Feature(FeatureKind::Domains) => Self::Domains,
+            ItemKind::Feature(FeatureKind::WakeDevices) => Self::WakeDevices,
+            ItemKind::Feature(FeatureKind::ExtraStores) => Self::ExtraStores,
             ItemKind::Leftover(LeftoverKind::PublicLinks) => Self::PublicLinks,
             ItemKind::Leftover(LeftoverKind::Photos) => Self::Photos,
             ItemKind::Leftover(LeftoverKind::AiKeys) => Self::AiKeys,
@@ -157,6 +172,7 @@ impl From<Note> for NoteDto {
             Note::WaitingForShares => Self::WaitingForShares,
             Note::PasswordNeeded => Self::PasswordNeeded,
             Note::WaitingForSettings => Self::WaitingForSettings,
+            Note::WaitingForFeature => Self::WaitingForFeature,
             Note::NotInLar => Self::NotInLar,
         }
     }

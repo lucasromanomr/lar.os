@@ -1,6 +1,7 @@
 //! Refuses to apply a migration without a finished backup of the old system,
 //! as written by `scripts/backup-homeio.sh`.
 
+use std::io::Read;
 use std::path::Path;
 
 use anyhow::{Context, bail};
@@ -8,7 +9,8 @@ use sha2::{Digest, Sha256};
 
 const HEADER: &str = "lar-backup homeio 1";
 /// Files a usable Home io backup cannot lack; their checksums are verified.
-const REQUIRED: [&str; 2] = ["./database.dump", "./config.tar.gz"];
+/// `volumes.txt` is only written once Docker answered, so app volumes were copied.
+const REQUIRED: [&str; 3] = ["./database.dump", "./config.tar.gz", "./system/volumes.txt"];
 
 /// Ok when `dir` holds a complete backup whose database and settings match their checksums.
 pub fn verify(dir: &Path) -> anyhow::Result<()> {
@@ -33,16 +35,27 @@ pub fn verify(dir: &Path) -> anyhow::Result<()> {
         else {
             bail!("the backup manifest does not list {name}");
         };
-        let bytes = std::fs::read(dir.join(name)).with_context(|| format!("read {name} from the backup"))?;
-        let actual: String = Sha256::digest(&bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let actual = sha256_file(&dir.join(name)).with_context(|| format!("read {name} from the backup"))?;
         if actual != expected {
             bail!("{name} in the backup is damaged (checksum differs)");
         }
     }
     Ok(())
+}
+
+/// Hex SHA-256 of a file, read in fixed-size chunks: dumps can be larger than the Pi's memory.
+fn sha256_file(path: &Path) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1 << 16];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 #[cfg(test)]
@@ -59,10 +72,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("database.dump"), b"dump").unwrap();
         std::fs::write(dir.path().join("config.tar.gz"), b"config").unwrap();
+        std::fs::create_dir(dir.path().join("system")).unwrap();
+        std::fs::write(dir.path().join("system/volumes.txt"), b"vol\n").unwrap();
         let manifest = format!(
-            "{manifest_header}\ncreated 2026-12-10T00:00:00Z\n{}  ./config.tar.gz\n{}  ./database.dump\n",
+            "{manifest_header}\ncreated 2026-12-10T00:00:00Z\n{}  ./config.tar.gz\n{}  ./database.dump\n{}  ./system/volumes.txt\n",
             sum(b"config"),
-            sum(b"dump")
+            sum(b"dump"),
+            sum(b"vol\n")
         );
         std::fs::write(dir.path().join("MANIFEST"), manifest).unwrap();
         dir

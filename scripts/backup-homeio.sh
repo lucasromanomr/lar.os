@@ -13,10 +13,15 @@
 #   RESTORE.md       how to put it back
 #   MANIFEST         written last; sha256 of every file. No MANIFEST = incomplete backup.
 #
+# Docker must be reachable: without it app volumes cannot be copied and the backup
+# would be incomplete, so the script stops instead of writing a MANIFEST.
+#
 # By default running containers are stopped while app data is copied (so app
 # databases are consistent) and started again at the end, even on failure.
 # --live copies without stopping them.
 set -euo pipefail
+# The backup holds .env files, app secrets and container variables: only root may read it.
+umask 077
 
 usage() { echo "usage: sudo $0 <destination> [--all-data] [--live]" >&2; exit 2; }
 say() { printf '\n== %s\n' "$*"; }
@@ -68,7 +73,7 @@ done
 
 # The backup must not land inside what it copies, or tar would read its own output.
 inside() { [[ $1/ == "$2"/* ]]; }
-for dir in "${APPDATA_DIRS[@]}" /var/lib/docker/volumes; do
+for dir in "${APPDATA_DIRS[@]}" "$(realpath -m "$STACKS_ROOT")" /var/lib/docker/volumes; do
   inside "$DEST_ROOT" "$dir" && fail "destination $DEST_ROOT is inside $dir, which is being copied"
 done
 if [[ $ALL_DATA -eq 1 ]] && inside "$DEST_ROOT" "$(realpath "$FILES_ROOT")"; then
@@ -88,26 +93,30 @@ done
 free=$(df -B1 --output=avail "$DEST_ROOT" | tail -n1 | tr -d ' ')
 (( free > need + need / 10 )) || fail "not enough space at $DEST_ROOT: need about $((need / 1024 / 1024)) MB, $((free / 1024 / 1024)) MB free"
 
-mkdir -p "$OUT/system" "$OUT/volumes"
+command -v docker >/dev/null && docker info >/dev/null 2>&1 ||
+  fail "Docker is not reachable; start it (systemctl start docker) so app volumes can be backed up"
+mkdir -m 700 "$OUT"
+mkdir "$OUT/system" "$OUT/volumes"
 echo "backing up to $OUT"
 
 say "system facts"
 { hostname; uname -a; cat /etc/os-release 2>/dev/null; } >"$OUT/system/os.txt"
 crontab -l >"$OUT/system/crontab.txt" 2>/dev/null || true
 systemctl list-unit-files 'home*' 'homeio*' --no-pager >"$OUT/system/units.txt" 2>/dev/null || true
-HAVE_DOCKER=0
-if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
-  HAVE_DOCKER=1
-  docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Label "com.docker.compose.project"}}' >"$OUT/system/containers.tsv"
-  docker volume ls -q >"$OUT/system/volumes.txt"
-  ids=$(docker ps -aq)
-  [[ -z $ids ]] || docker inspect $ids >"$OUT/system/containers.json"
-else
-  echo "docker not reachable: containers and volumes are skipped" | tee "$OUT/system/docker-missing.txt" >&2
-fi
+docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Label "com.docker.compose.project"}}' >"$OUT/system/containers.tsv"
+docker volume ls -q >"$OUT/system/volumes.txt"
+ids=$(docker ps -aq)
+[[ -z $ids ]] || docker inspect $ids >"$OUT/system/containers.json"
 
 say "database"
-pg_dump --format=custom --no-owner --file="$OUT/database.dump" "$DATABASE_URL"
+# The password goes through the environment (readable only by root on Linux), not the
+# command line, where ps would show it. Percent-encoding in the URL is decoded.
+DB_URL=$DATABASE_URL DB_PASSWORD=
+if [[ $DATABASE_URL =~ ^(postgres(ql)?://[^:/@]+):([^@]*)@(.*)$ ]]; then
+  DB_URL="${BASH_REMATCH[1]}@${BASH_REMATCH[4]}"
+  DB_PASSWORD=$(printf '%b' "${BASH_REMATCH[3]//%/\\x}")
+fi
+PGPASSWORD=$DB_PASSWORD pg_dump --format=custom --no-owner --file="$OUT/database.dump" --dbname="$DB_URL"
 pg_restore --list "$OUT/database.dump" >/dev/null || fail "the database dump does not read back"
 
 say "configuration and compose files"
@@ -127,7 +136,7 @@ restart_apps() {
   fi
 }
 trap restart_apps EXIT
-if [[ $HAVE_DOCKER -eq 1 && $LIVE -eq 0 ]]; then
+if [[ $LIVE -eq 0 ]]; then
   mapfile -t STOPPED < <(docker ps -q)
   if [[ ${#STOPPED[@]} -gt 0 ]]; then
     say "stopping ${#STOPPED[@]} running containers for a consistent copy"
@@ -142,14 +151,12 @@ else
   echo "no app data folder found"
 fi
 
-if [[ $HAVE_DOCKER -eq 1 ]]; then
-  say "docker volumes"
-  while read -r volume; do
-    [[ -n $volume ]] || continue
-    data=$(docker volume inspect --format '{{.Mountpoint}}' "$volume")
-    [[ -d $data ]] && tar -cf "$OUT/volumes/$volume.tar" -C "$data" .
-  done <"$OUT/system/volumes.txt"
-fi
+say "docker volumes"
+while read -r volume; do
+  [[ -n $volume ]] || continue
+  data=$(docker volume inspect --format '{{.Mountpoint}}' "$volume")
+  [[ -d $data ]] && tar -cf "$OUT/volumes/$volume.tar" -C "$data" .
+done <"$OUT/system/volumes.txt"
 
 if [[ $ALL_DATA -eq 1 ]]; then
   say "all files under $FILES_ROOT"

@@ -1,4 +1,4 @@
-use super::{LeftoverKind, Snapshot, SourceKind};
+use super::{FeatureKind, LeftoverKind, Snapshot, SourceKind};
 use crate::auth::Username;
 
 /// What Lar already has, which changes what can be brought over.
@@ -17,6 +17,7 @@ pub enum ItemKind {
     Share,
     NetworkMount,
     Timezone,
+    Feature(FeatureKind),
     Leftover(LeftoverKind),
 }
 
@@ -53,6 +54,8 @@ pub enum Note {
     WaitingForShares,
     PasswordNeeded,
     WaitingForSettings,
+    /// Lar does not have this feature yet; its secrets will have to be typed again.
+    WaitingForFeature,
     NotInLar,
 }
 
@@ -155,6 +158,17 @@ impl MigrationPlan {
                 Note::WaitingForSettings,
             ));
         }
+        for feature in &snapshot.features {
+            items.push(PlanItem {
+                count: feature.count,
+                ..item(
+                    ItemKind::Feature(feature.kind),
+                    &feature.detail,
+                    Action::Later,
+                    Note::WaitingForFeature,
+                )
+            });
+        }
         for leftover in snapshot.leftovers.iter().filter(|l| l.count > 0) {
             items.push(PlanItem {
                 count: Some(leftover.count),
@@ -183,7 +197,7 @@ fn item(kind: ItemKind, name: &str, action: Action, note: Note) -> PlanItem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::{Leftover, SourceAccount, SourceApp, SourceMount};
+    use crate::migration::{Leftover, SourceAccount, SourceApp, SourceFeature, SourceMount};
 
     fn account(name: &str, hash: Option<&str>, two_factor: bool) -> SourceAccount {
         SourceAccount {
@@ -261,6 +275,11 @@ mod tests {
                 share: "media".into(),
                 mount_path: "/DATA/.Network/nas".into(),
             }],
+            features: vec![SourceFeature {
+                kind: FeatureKind::WakeDevices,
+                detail: String::new(),
+                count: Some(2),
+            }],
             leftovers: vec![
                 Leftover {
                     kind: LeftoverKind::Photos,
@@ -278,6 +297,8 @@ mod tests {
         assert_eq!(apps[0].action, Action::Later);
         assert_eq!(apps[1].note, Some(Note::ComposeMissing));
         assert_eq!(find(&plan, ItemKind::NetworkMount)[0].name, "//nas/media");
+        let wake = find(&plan, ItemKind::Feature(FeatureKind::WakeDevices));
+        assert_eq!((wake[0].action, wake[0].count), (Action::Later, Some(2)));
         let photos = find(&plan, ItemKind::Leftover(LeftoverKind::Photos));
         assert_eq!(photos[0].count, Some(3));
         assert!(find(&plan, ItemKind::Leftover(LeftoverKind::AiKeys)).is_empty());
