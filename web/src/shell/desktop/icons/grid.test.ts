@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { CELL, ORIGIN, cellToPoint, dropIcon, firstCells, gridFor, placeIcons, pointToCell } from "./grid";
+
+const grid = { cols: 4, rows: 3 };
+
+describe("gridFor", () => {
+  it("counts whole cells and never returns zero", () => {
+    expect(gridFor(ORIGIN.x + 4 * CELL.w + 5, ORIGIN.y + 100 + 3 * CELL.h)).toEqual({ cols: 4, rows: 3 });
+    expect(gridFor(10, 10)).toEqual({ cols: 1, rows: 1 });
+  });
+});
+
+describe("pointToCell", () => {
+  it("rounds to the nearest cell and stays inside the grid", () => {
+    expect(pointToCell(cellToPoint({ col: 2, row: 1 }), grid)).toEqual({ col: 2, row: 1 });
+    expect(pointToCell({ x: ORIGIN.x + CELL.w * 0.6, y: ORIGIN.y }, grid)).toEqual({ col: 1, row: 0 });
+    expect(pointToCell({ x: 99_999, y: -50 }, grid)).toEqual({ col: 3, row: 0 });
+  });
+});
+
+describe("placeIcons", () => {
+  it("fills free cells column by column after the reserved ones", () => {
+    const placed = placeIcons(["a", "b", "c"], new Map(), firstCells(2, grid), grid);
+    expect([...placed.values()]).toEqual([{ col: 0, row: 2 }, { col: 1, row: 0 }, { col: 1, row: 1 }]);
+  });
+
+  it("keeps saved spots and moves a clash to the nearest free cell", () => {
+    const spot = cellToPoint({ col: 3, row: 2 });
+    const saved = new Map([["a", spot], ["b", spot]]);
+    const placed = placeIcons(["a", "b"], saved, [], grid);
+    expect(placed.get("a")).toEqual({ col: 3, row: 2 });
+    expect(placed.get("b")).toEqual({ col: 2, row: 2 }); // tie with (3,1): earlier column wins
+  });
+
+  it("does not put a saved icon on a link", () => {
+    const placed = placeIcons(["a"], new Map([["a", cellToPoint({ col: 0, row: 0 })]]), firstCells(1, grid), grid);
+    expect(placed.get("a")).toEqual({ col: 0, row: 1 });
+  });
+
+  it("leaves out icons that do not fit", () => {
+    expect(placeIcons(["a", "b"], new Map(), [], { cols: 1, rows: 1 }).size).toBe(1);
+  });
+});
+
+describe("dropIcon", () => {
+  it("moves only the dropped icon and never onto another", () => {
+    const placed = new Map([["a", { col: 0, row: 0 }], ["b", { col: 2, row: 0 }]]);
+    const moved = dropIcon("a", cellToPoint({ col: 2, row: 0 }), placed, [], grid);
+    expect(moved.get("b")).toEqual({ col: 2, row: 0 });
+    expect(moved.get("a")).not.toEqual({ col: 2, row: 0 });
+    expect(dropIcon("a", cellToPoint({ col: 3, row: 2 }), placed, [], grid).get("a")).toEqual({ col: 3, row: 2 });
+  });
+});
