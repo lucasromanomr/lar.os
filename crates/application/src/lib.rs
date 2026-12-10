@@ -5,5 +5,7 @@
 pub mod apps;
 pub mod auth;
 pub mod files;
+pub mod gateway;
+pub mod settings;
 pub mod system;
 pub mod terminal;

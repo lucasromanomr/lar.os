@@ -960,6 +960,8 @@ dependencies = [
  "bytes",
  "futures-util",
  "http-body-util",
+ "hyper",
+ "hyper-util",
  "lar-application",
  "lar-domain",
  "mime_guess",
@@ -983,6 +985,7 @@ dependencies = [
  "futures-util",
  "lar-domain",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1008,6 +1011,7 @@ dependencies = [
  "lar-domain",
  "portable-pty",
  "rustix",
+ "serde_json",
  "sha2",
  "sqlx",
  "tempfile",
