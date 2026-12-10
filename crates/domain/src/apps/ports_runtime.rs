@@ -56,6 +56,11 @@ pub trait AppFiles: Send + Sync {
     /// The original compose file, if one was written (apps installed before
     /// settings existed only have the compose file they run from).
     async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Digest of the compose file the user accepted for the app (see
+    /// [`super::ComposeDigest`]); `None` for apps installed before approvals.
+    async fn read_approval(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Keeps `digest` as the accepted file's digest.
+    async fn write_approval(&self, id: &AppId, digest: &str) -> Result<(), DomainError>;
     /// The file the app came with, kept aside while the user's own edit of
     /// it is the original file; `None` when the user never edited it.
     async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError>;

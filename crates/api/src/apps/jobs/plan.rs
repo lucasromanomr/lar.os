@@ -4,50 +4,18 @@ use axum::Json;
 use axum::extract::{Query, State};
 use lar_application::apps::InstallPreview;
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, Permissions, PortProtocol};
+use lar_domain::apps::{AppId, PortProtocol};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::AppJobsState;
+use super::permissions_dto::PermissionsDto;
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanParams {
     store_id: Option<String>,
-}
-
-/// Powers an app asks for beyond an ordinary isolated container.
-#[derive(Debug, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct PermissionsDto {
-    pub host_network: bool,
-    pub privileged: bool,
-    pub host_processes: bool,
-    pub docker_socket: bool,
-    pub devices: Vec<String>,
-    pub capabilities: Vec<String>,
-    pub shared_folders: Vec<String>,
-    pub system_paths: Vec<String>,
-    /// Any of the above that gives the app power over the whole server.
-    pub elevated: bool,
-}
-
-impl From<Permissions> for PermissionsDto {
-    fn from(p: Permissions) -> Self {
-        Self {
-            elevated: p.is_elevated(),
-            host_network: p.host_network,
-            privileged: p.privileged,
-            host_processes: p.host_processes,
-            docker_socket: p.docker_socket,
-            devices: p.devices,
-            capabilities: p.capabilities,
-            shared_folders: p.shared_folders,
-            system_paths: p.system_paths,
-        }
-    }
 }
 
 /// One published port of the store file and where it would land.

@@ -10,7 +10,20 @@ The LarOS interface is a single-page app in `web/` (Vite + React + strict TypeSc
 - Any 401 outside `/api/v1/auth/*` returns to the sign-in screen. Sign out calls `POST /api/v1/auth/logout`.
 
 ## Layouts
-- **Desktop** (windows) when the viewport is at least 900 px wide and the main pointer is fine (mouse or trackpad), or when it is at least 1024×600 px whatever the pointer: an iPad in landscape (also in Safari, whose bars take about 130 px of height), an iPad Pro in portrait, an opened foldable, a large touch screen. Phones held sideways stay below it. The rule lives in `web/src/shell/desktopQuery.ts`. See `desktop.md`.
+- **Desktop** (windows) when the page's shorter side is at least 600 px, whatever the pointer, or when it is at least 900 px wide with a mouse or trackpad. The rule lives in `web/src/shell/desktopQuery.ts`, with this table as its test. See `desktop.md`.
+
+  | Device (CSS px, upright) | Upright | Sideways |
+  |---|---|---|
+  | iPhone SE 375×667, iPhone 15 393×852, iPhone 15 Pro Max 430×932 | phone | phone |
+  | Galaxy Z Fold cover screen 344×882 | phone | phone |
+  | Surface Duo, one screen 540×720 | phone | phone |
+  | Surface Duo, both screens 1114×720 | desktop | desktop |
+  | Galaxy Z Fold opened about 690×830, Pixel Fold opened 701×841 | desktop | desktop |
+  | iPad mini 744×1133 (about 1063 tall in Safari) | desktop | desktop |
+  | iPad Air 11 820×1180, iPad Pro 13 1032×1376 | desktop | desktop |
+  | iPad in a narrow split view 507×820 | phone | phone |
+
+  Below 1200 px wide the clock pill shows only the time and the Dock centres in the space left of it; below 760 px the Dock shrinks a little.
   - On touch, windows are moved by the title bar and resized from any edge or corner with finger-sized, invisible grab areas (24 px edges, 44 px corners). Dock icons do not lift on tap, because a touch hover sticks.
   - The choice follows size and pointer only, never the user agent, so it switches live when an iPad rotates or enters split view.
 - **Handheld** otherwise (iPhone, iPad in portrait, iPad split view):

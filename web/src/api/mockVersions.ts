@@ -45,6 +45,9 @@ export function mockUpdates(updated: (id: string) => boolean, pinned: (id: strin
     if (!found.some((s) => s.kind !== null)) return [];
     const newer = found.filter((s) => s.kind === "newBuild").map((s) => `${s.image}:${s.tag ?? "latest"}`);
     const storeVersion = id === "movie-night" ? "1.5.0" : null;
-    return [{ appId: id, currentVersion: id === "movie-night" ? "1.4.2" : null, storeVersion, newerImages: newer, services: found }];
+    // The home hub runs on the host network: its new file needs the user's approval.
+    const elevated = id === "home-brain";
+    const permissions = { hostNetwork: elevated, privileged: false, hostProcesses: false, dockerSocket: false, devices: [], capabilities: [], sharedFolders: [], systemPaths: [], securityOptions: [], elevated };
+    return [{ appId: id, currentVersion: id === "movie-night" ? "1.4.2" : null, storeVersion, newerImages: newer, services: found, permissions, approvalRequired: elevated }];
   });
 }

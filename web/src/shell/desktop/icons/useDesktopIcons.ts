@@ -1,38 +1,35 @@
 import { useMemo } from "react";
-import { type AppDto, appsApi } from "@/api/apps";
-import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
-import { useAsync } from "@/lib/useAsync";
+import { type AppIconEntry, useAppIcons } from "../../common/presence/useAppIcons";
 import { type Bounds, desktopReserve } from "../../wm/geometry";
 import { setPart, useLayout } from "../layoutStore";
 import { type Cell, type Point, cellToPoint, dropIcon, firstCells, gridFor, placeIcons } from "./grid";
 
-export type PlacedApp = { id: string; app: AppDto; cell: Cell };
+export type PlacedApp = AppIconEntry & { id: string; cell: Cell };
 
-const iconId = (app: AppDto) => `app:${app.id}`;
+const iconId = (appId: string) => `app:${appId}`;
 
 /**
- * Installed apps as desktop icons: the list follows app events (an install adds an icon at
- * once), positions come from the server and every drop is saved back.
+ * Installed apps as desktop icons, plus a ghost for every app being installed (it keeps its
+ * cell once installed): the list follows app events, positions come from the server and every
+ * drop is saved back.
  */
 export function useDesktopIcons(bounds: Bounds | null, linkCount: number) {
-  const apps = useAsync("desktop:apps", appsApi.overview);
-  useReloadOnAppChanges(apps.reload);
+  const entries = useAppIcons();
   const layout = useLayout();
 
   // The workspace ends above the Dock (84 px); the grid is measured on the whole desktop.
   const grid = useMemo(() => (bounds ? gridFor(bounds.width - desktopReserve(bounds).right, bounds.height + 84) : null), [bounds]);
   const reserved = useMemo(() => (grid ? firstCells(linkCount + 1, grid) : []), [grid, linkCount]); // links + the add tile
-  const list = apps.data?.apps;
   const saved = useMemo(() => layout ?? new Map<string, Point>(), [layout]);
   const placed = useMemo(() => {
     // Wait for the saved layout too, or every icon would first jump to a default cell.
-    if (!grid || !list || !layout) return new Map<string, Cell>();
-    return placeIcons(list.map(iconId), saved, reserved, grid);
-  }, [grid, list, layout, saved, reserved]);
+    if (!grid || !entries || !layout) return new Map<string, Cell>();
+    return placeIcons(entries.map((entry) => iconId(entry.appId)), saved, reserved, grid);
+  }, [grid, entries, layout, saved, reserved]);
 
-  const icons: PlacedApp[] = (list ?? []).flatMap((app) => {
-    const cell = placed.get(iconId(app));
-    return cell ? [{ id: iconId(app), app, cell }] : [];
+  const icons: PlacedApp[] = (entries ?? []).flatMap((entry) => {
+    const cell = placed.get(iconId(entry.appId));
+    return cell ? [{ ...entry, id: iconId(entry.appId), cell }] : [];
   });
 
   /** The cell `id` would land in if dropped at `point`. */

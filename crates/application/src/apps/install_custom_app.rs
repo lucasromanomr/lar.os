@@ -2,8 +2,12 @@ use std::collections::BTreeMap;
 use std::time::SystemTime;
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppSource, ComposeFile, CustomApp, InstalledApp, RenderSettings, plan_ports};
+use lar_domain::apps::{
+    AppSource, ComposeFile, CustomApp, InstalledApp, Permissions, RenderSettings, WebScheme, plan_ports,
+    require_consent,
+};
 
+use super::consent::check_new;
 use super::install_store_app::install;
 use super::{AppsRuntime, JobTicket};
 
@@ -22,7 +26,14 @@ impl InstallCustomApp {
     /// Fills in the LarOS's variables and moves `/DATA` paths like a store file;
     /// named volumes (including `external` ones a migration keeps) stay as written.
     /// Ports are not moved: a clash is reported as an `app_port_in_use` conflict.
-    pub async fn execute(&self, app: CustomApp) -> Result<JobTicket, DomainError> {
+    /// Like a store app, a file that asks for host-level power needs `approved`
+    /// to cover it; an imported app already ran with those powers on this
+    /// server, so it needs none.
+    pub async fn execute(
+        &self,
+        app: CustomApp,
+        approved: Option<&Permissions>,
+    ) -> Result<JobTicket, DomainError> {
         app.check()?;
         let defaults = &self.rt.defaults;
         // An app taken over from another system already points at its real host
@@ -34,6 +45,8 @@ impl InstallCustomApp {
             port_moves: BTreeMap::new(),
         };
         let file = ComposeFile::render(&app.compose, &settings)?;
+        let consent = check_new(&self.rt, &app.id, &file)?;
+        require_consent(consent.needed && !imported, &consent.permissions, approved)?;
         plan_ports(
             &file.published_ports(),
             &self.rt.taken_ports().await?,
@@ -48,6 +61,7 @@ impl InstallCustomApp {
             icon: app.icon,
             web_port: app.web_port,
             web_path: app.web_path,
+            web_scheme: WebScheme::Http,
             source: app.source,
             installed_at: SystemTime::now(),
         };
@@ -81,7 +95,7 @@ mod tests {
         let world = World::new(vec![]);
         let file = "services:\n  app:\n    image: busybox:1.36\n    volumes: ['data:/d']\nvolumes:\n  data: {external: true, name: old_data}\n";
         InstallCustomApp::new(world.runtime())
-            .execute(custom(file))
+            .execute(custom(file), None)
             .await
             .unwrap();
         world.settle().await;
@@ -104,7 +118,7 @@ mod tests {
         world.fail_pull("busybox:1.36");
         let file = "services:\n  app:\n    image: busybox:1.36\n  db:\n    image: redis:7\n";
         InstallCustomApp::new(world.runtime())
-            .execute(custom(file))
+            .execute(custom(file), None)
             .await
             .unwrap();
         world.settle().await;
@@ -123,7 +137,7 @@ mod tests {
         let file =
             "services:\n  app:\n    image: busybox:1.36\n    volumes: ['/DATA/Apps/old/config:/config']\n";
         InstallCustomApp::new(world.runtime())
-            .execute(custom(file))
+            .execute(custom(file), None)
             .await
             .unwrap();
         world.settle().await;
@@ -140,7 +154,7 @@ mod tests {
         let world = World::new(vec![]);
         let install = InstallCustomApp::new(world.runtime());
         assert!(matches!(
-            install.execute(custom("services: [")).await,
+            install.execute(custom("services: ["), None).await,
             Err(DomainError::Rule {
                 code: "compose_file_broken",
                 ..
@@ -148,7 +162,10 @@ mod tests {
         ));
         world.taken(&[8000]);
         let busy = install
-            .execute(custom("services:\n  a:\n    image: x\n    ports: ['8000:80']\n"))
+            .execute(
+                custom("services:\n  a:\n    image: x\n    ports: ['8000:80']\n"),
+                None,
+            )
             .await;
         assert!(matches!(
             busy,
@@ -157,5 +174,30 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[tokio::test]
+    async fn pasted_apps_need_approval_for_host_power_but_imported_ones_do_not() {
+        let world = World::new(vec![]);
+        let install = InstallCustomApp::new(world.runtime());
+        let file = "services:\n  a:\n    image: x\n    network_mode: host\n";
+        let pasted = CustomApp {
+            source: AppSource::Custom,
+            ..custom(file)
+        };
+        let err = install.execute(pasted.clone(), None).await.unwrap_err();
+        assert_eq!(err.code(), Some("app_permissions_unapproved"));
+        let host = Permissions {
+            host_network: true,
+            ..Permissions::default()
+        };
+        install.execute(pasted, Some(&host)).await.unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let imported = CustomApp {
+            id: AppId::parse("imported").unwrap(),
+            ..custom(file)
+        };
+        install.execute(imported, None).await.unwrap();
     }
 }

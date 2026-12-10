@@ -7,6 +7,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::AppJobsState;
+use super::permissions_dto::PermissionsDto;
 use super::versions::ServiceImageDto;
 
 /// An installed app with something newer to install.
@@ -22,6 +23,11 @@ pub struct AppUpdateDto {
     pub newer_images: Vec<String>,
     /// Every service's image, with what is newer for it.
     pub services: Vec<ServiceImageDto>,
+    /// What the updated app would ask for.
+    pub permissions: PermissionsDto,
+    /// The user must approve `permissions` before updating (send them back
+    /// as `approved`); automatic updates wait for it.
+    pub approval_required: bool,
 }
 
 impl From<AppUpdate> for AppUpdateDto {
@@ -32,6 +38,8 @@ impl From<AppUpdate> for AppUpdateDto {
             store_version: u.store_version,
             newer_images: u.newer_images,
             services: u.services.into_iter().map(Into::into).collect(),
+            approval_required: u.consent.needed,
+            permissions: u.consent.permissions.into(),
         }
     }
 }

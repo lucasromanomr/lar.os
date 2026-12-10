@@ -123,6 +123,7 @@ impl AppRepository for World {
                 icon: None,
                 web_port: None,
                 web_path: "/".into(),
+                web_scheme: Default::default(),
                 source: AppSource::Custom,
                 version: None,
                 installed_at: SystemTime::UNIX_EPOCH,
@@ -175,6 +176,12 @@ impl AppFiles for World {
     }
     async fn read_base(&self, _: &AppId) -> Result<Option<String>, DomainError> {
         Ok(None)
+    }
+    async fn read_approval(&self, _: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(None)
+    }
+    async fn write_approval(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
+        Ok(())
     }
     async fn read_original(&self, _: &AppId) -> Result<Option<String>, DomainError> {
         Ok(None)

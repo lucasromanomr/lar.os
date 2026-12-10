@@ -9,3 +9,34 @@
 .error {
   color: var(--danger);
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: min(14rem, 100%);
+}
+
+.notes {
+  max-height: min(60vh, 28rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.notes h4 {
+  margin-top: var(--space-2);
+  font-weight: 600;
+}
+
+.noteItem::before {
+  content: "• ";
+}

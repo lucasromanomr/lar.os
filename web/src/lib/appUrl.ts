@@ -1,14 +1,11 @@
 /**
- * Address of an app's web page on this server: same host name the UI was opened with, the
- * app's own port and path. `null` when the app has no web page.
- *
- * Always `http://`: on its own port the app serves plain HTTP (LarOS's HTTPS listener and
- * certificates cover only LarOS and the gateway), so copying the page's `https:` would break
- * it. Through the gateway the page's scheme is kept instead (see `serverUrl/appOpenUrl.ts`).
+ * Address of an app's web page on this server: the scheme its catalog entry gives (`http` unless
+ * it says `https`), the same host name the UI was opened with, the app's own port and its path
+ * with exactly one leading `/`. `null` when the app has no web page.
  */
-export function appUrl(webPort: number | null, webPath: string, hostname: string): string | null {
+export function appUrl(scheme: "http" | "https", webPort: number | null, webPath: string, hostname: string): string | null {
   if (webPort === null) return null;
-  const path = webPath.startsWith("/") ? webPath : `/${webPath}`;
+  const path = `/${webPath.replace(/^\/+/, "")}`;
   const host = hostname.includes(":") && !hostname.startsWith("[") ? `[${hostname}]` : hostname;
-  return `http://${host}:${webPort}${path}`;
+  return `${scheme}://${host}:${webPort}${path}`;
 }

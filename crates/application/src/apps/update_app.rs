@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 use lar_domain::DomainError;
 use lar_domain::apps::{
     AppId, AppSettings, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobLogLevel, JobPhase,
-    Permissions, carry_ports,
+    Permissions, carry_ports, require_consent,
 };
 
+use super::consent::{ConsentCheck, check_change};
 use super::get_app_compose::is_edited;
 use super::image_versions::repin;
 use super::{AppsRuntime, JobHandle, JobTicket};
@@ -16,7 +17,8 @@ use super::{AppsRuntime, JobHandle, JobTicket};
 ///
 /// Store apps move to the catalog's current file, keeping the ports the user
 /// chose; other apps, and store apps whose file the user edited, pull their
-/// images again (moving tags such as `latest`).
+/// images again (moving tags such as `latest`). A new file that asks for
+/// host-level power, or for more than the user accepted, needs their approval.
 #[derive(Clone, Debug)]
 pub struct UpdateApp {
     rt: AppsRuntime,
@@ -27,11 +29,20 @@ impl UpdateApp {
         Self { rt }
     }
 
-    pub async fn execute(&self, id: &AppId) -> Result<JobTicket, DomainError> {
+    /// Starts the update. `approved` is what the user allowed after seeing
+    /// [`Self::consent`]; without it, an update that needs consent is refused
+    /// with `app_permissions_unapproved`.
+    pub async fn execute(
+        &self,
+        id: &AppId,
+        approved: Option<&Permissions>,
+    ) -> Result<JobTicket, DomainError> {
         let mut record = super::require(self.rt.repo.as_ref(), id).await?;
         let current = current_file(&self.rt, id).await?;
         let edited = is_edited(&self.rt, id, &current).await?;
         let next = self.next_file(&mut record, &current, edited)?;
+        let consent = check_change(&self.rt, id, &next).await?;
+        require_consent(consent.needed, &consent.permissions, approved)?;
         let label = self.rt.label_of(&record).await?;
         let job = self.rt.board.start(id, JobKind::Update, label)?;
         let ticket = JobTicket {
@@ -77,15 +88,14 @@ impl UpdateApp {
         Ok(ticket)
     }
 
-    /// Whether the update asks for nothing the installed version did not
-    /// have, so it can run without asking the user again.
-    pub async fn keeps_permissions(&self, id: &AppId) -> Result<bool, DomainError> {
+    /// What the update would ask for, and whether the user must allow it
+    /// first (automatic updates hold when they must).
+    pub async fn consent(&self, id: &AppId) -> Result<ConsentCheck, DomainError> {
         let mut record = super::require(self.rt.repo.as_ref(), id).await?;
         let current = current_file(&self.rt, id).await?;
         let edited = is_edited(&self.rt, id, &current).await?;
         let next = self.next_file(&mut record, &current, edited)?;
-        let (data, root) = (self.rt.files.data_dir(id), &self.rt.defaults.files_root);
-        Ok(Permissions::of(&next, &data, root).within(&Permissions::of(&current, &data, root)))
+        check_change(&self.rt, id, &next).await
     }
 
     /// The file to update to; sets the record's new version. An app whose
@@ -107,6 +117,7 @@ impl UpdateApp {
         let fresh = ComposeFile::render(&app.compose, &defaults.store_render(&record.id, BTreeMap::new()))?;
         let moves = carry_ports(&current.published_ports(), &fresh.published_ports());
         record.version = Some(app.version.clone());
+        record.web_scheme = app.web_scheme;
         ComposeFile::render(&app.compose, &defaults.store_render(&record.id, moves))
     }
 }
@@ -175,7 +186,10 @@ mod tests {
     #[tokio::test]
     async fn moves_to_the_store_version_keeping_chosen_ports() {
         let world = world();
-        UpdateApp::new(world.runtime()).execute(&id()).await.unwrap();
+        UpdateApp::new(world.runtime())
+            .execute(&id(), None)
+            .await
+            .unwrap();
         world.settle().await;
         assert_eq!(world.last_job().phase, JobPhase::Done);
         let yaml = world.compose_of("web").unwrap();
@@ -196,7 +210,10 @@ mod tests {
     async fn a_failed_update_rolls_back_on_its_own() {
         let world = world();
         world.fail_pull("nginx:2");
-        UpdateApp::new(world.runtime()).execute(&id()).await.unwrap();
+        UpdateApp::new(world.runtime())
+            .execute(&id(), None)
+            .await
+            .unwrap();
         world.settle().await;
         let job = world.last_job();
         assert_eq!(job.phase, JobPhase::Failed);
@@ -218,7 +235,7 @@ mod tests {
     async fn unknown_apps_and_busy_apps_are_refused() {
         let world = world();
         let update = UpdateApp::new(world.runtime());
-        let missing = update.execute(&AppId::parse("nope").unwrap()).await;
+        let missing = update.execute(&AppId::parse("nope").unwrap(), None).await;
         assert!(matches!(missing, Err(DomainError::NotFound(_))));
         let label = lar_domain::apps::AppLabel::default();
         let _busy = world
@@ -227,7 +244,7 @@ mod tests {
             .start(&id(), JobKind::Remove, label)
             .unwrap();
         assert!(matches!(
-            update.execute(&id()).await,
+            update.execute(&id(), None).await,
             Err(DomainError::Rule { code: "app_busy", .. })
         ));
     }
@@ -250,7 +267,10 @@ mod tests {
                 ..AppSettings::default()
             },
         );
-        UpdateApp::new(world.runtime()).execute(&id()).await.unwrap();
+        UpdateApp::new(world.runtime())
+            .execute(&id(), None)
+            .await
+            .unwrap();
         world.settle().await;
         assert_eq!(world.last_job().phase, JobPhase::Done);
         assert_eq!(
@@ -258,5 +278,24 @@ mod tests {
             pin("sha256:new")
         );
         assert!(world.compose_of("web").unwrap().contains("nginx@sha256:new"));
+    }
+
+    #[tokio::test]
+    async fn a_new_elevated_file_needs_approval_but_the_accepted_one_does_not() {
+        const CAM1: &str = "services:\n  web:\n    image: cam:1\n    privileged: true\n";
+        const CAM2: &str = "services:\n  web:\n    image: cam:2\n    privileged: true\n";
+        let world = World::new(vec![store_app("web", CAM2)]);
+        world.install(installed_store_app("web"), CAM1);
+        let update = UpdateApp::new(world.runtime());
+        let consent = update.consent(&id()).await.unwrap();
+        assert!(consent.needed && consent.permissions.privileged);
+        let err = update.execute(&id(), None).await.unwrap_err();
+        assert_eq!(err.code(), Some("app_permissions_unapproved"));
+        update.execute(&id(), Some(&consent.permissions)).await.unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        assert!(world.approval_of("web").is_some());
+        // The file just approved is the accepted one: pulling it again asks nothing.
+        assert!(!update.consent(&id()).await.unwrap().needed);
     }
 }

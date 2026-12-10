@@ -2,6 +2,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use anyhow::Context;
+use lar_domain::updates::UpdateRepo;
 
 /// Settings read once at start, all from `LAR_*` environment variables.
 #[derive(Debug)]
@@ -30,6 +31,9 @@ pub struct Config {
     /// `LAR_TRIAL`, default off; `1` or `true` turns it on. LarOS runs next to
     /// Home io, so actions that change the whole machine are refused.
     pub trial: bool,
+    /// `LAR_UPDATE_REPO`, default `lucasromanomr/lar.os`. The GitHub repository
+    /// LarOS updates itself from; empty turns updates off.
+    pub update_repo: Option<UpdateRepo>,
 }
 
 impl Config {
@@ -70,6 +74,8 @@ impl Config {
             samba_conf: var("LAR_SAMBA_CONF", "./data/samba/lar.conf").into(),
             homeio_env: var("LAR_HOMEIO_ENV", "/opt/home-server/.env").into(),
             trial: is_on(&var("LAR_TRIAL", "")),
+            update_repo: UpdateRepo::parse(&var("LAR_UPDATE_REPO", "lucasromanomr/lar.os"))
+                .context("LAR_UPDATE_REPO must look like owner/name, or be empty")?,
         })
     }
 }

@@ -17,9 +17,10 @@ import { remoteAccessMock } from "./mocks/remoteAccess";
 import { remoteMountsMock } from "./mocks/remoteMounts";
 import type { MockRoute } from "./mocks/respond";
 import { settingsMock } from "./mocks/settings";
+import { updatesMock } from "./mocks/updates";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";

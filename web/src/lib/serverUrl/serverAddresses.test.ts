@@ -36,7 +36,7 @@ describe("server addresses store", () => {
     const routes = vi.spyOn(routesApi, "list");
     await loadServerAddresses();
     expect(routes).not.toHaveBeenCalled();
-    expect(appAddress({ id: "a", webPort: 8080, webPath: "/" })).toBe(`http://${location.hostname}:8080/`);
+    expect(appAddress({ webScheme: "http" as const, id: "a", webPort: 8080, webPath: "/" })).toBe(`http://${location.hostname}:8080/`);
   });
 
   it("reads the gateway when the page uses a published name and opens the app's own name", async () => {
@@ -48,7 +48,7 @@ describe("server addresses store", () => {
       { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
     ]);
     await loadServerAddresses();
-    expect(appAddress({ id: "immich", webPort: 2283, webPath: "/" })).toBe("https://photos.example.com/");
+    expect(appAddress({ webScheme: "http" as const, id: "immich", webPort: 2283, webPath: "/" })).toBe("https://photos.example.com/");
   });
 
   it("survives a gateway that cannot be read", async () => {
@@ -58,6 +58,6 @@ describe("server addresses store", () => {
     vi.spyOn(cloudflareApi, "publications").mockResolvedValue([]);
     await loadServerAddresses();
     expect(routes).toHaveBeenCalledTimes(1);
-    expect(appAddress({ id: "a", webPort: 8080, webPath: "/" })).toBe("http://laros.example.com:8080/");
+    expect(appAddress({ webScheme: "http" as const, id: "a", webPort: 8080, webPath: "/" })).toBe("http://laros.example.com:8080/");
   });
 });

@@ -1,10 +1,13 @@
-import { Boxes } from "@/design/icons";
+import { Boxes, FileText } from "@/design/icons";
 import { type PointerEvent, useRef, useState } from "react";
 import type { AppDto } from "@/api/apps";
 import { AppIcon, ContextMenuArea, cx } from "@/design";
 import { t } from "@/i18n";
 import { appMenuItems, openAppPage } from "@/lib/appMenu";
 import { RemoveDialog } from "@/apps/installed/manage/RemoveDialog";
+import { openAppSettings } from "@/apps/installed/openAppSettings";
+import { PresenceIcon } from "../../common/presence/PresenceIcon";
+import { iconFacts } from "../../common/presence/useAppIcons";
 import type { Bounds } from "../../wm/geometry";
 import { useSettle } from "../settle";
 import { startPointerDrag } from "../window/pointerDrag";
@@ -52,23 +55,31 @@ export function DesktopIcons({ bounds, linkCount }: Props) {
   return (
     <div ref={layer} className={styles.layer} aria-label={t("desktop.icons")} role="group">
       {drag?.cell && <div className={cx(styles.target, "sq")} style={{ left: cellToPoint(drag.cell).x, top: cellToPoint(drag.cell).y }} aria-hidden="true" />}
-      {icons.map(({ id, app, cell }) => {
+      {icons.map((icon) => {
+        const { id, appId, app, cell } = icon;
+        const facts = iconFacts(icon);
         const { x, y } = cellToPoint(cell);
         const moving = drag?.id === id;
         const offset = moving ? `translate(${drag.dx}px, ${drag.dy}px)` : "";
+        const name = facts.name;
+        // A ghost (still installing) has no page yet: it opens the live install log.
+        const open = () => (app ? openAppPage(app) : openAppSettings(appId, "joblog"));
+        const items = app ? appMenuItems(app, { onRemove: setRemoving }) : [{ label: t("appMenu.installLog"), icon: <FileText />, onSelect: open }];
         return (
-          <ContextMenuArea key={id} items={appMenuItems(app, { onRemove: setRemoving })}>
+          <ContextMenuArea key={id} items={items}>
             <button
               type="button"
               data-settle={id}
-              className={cx(styles.tile, moving && styles.dragging, app.status === "stopped" && styles.stopped)}
+              className={cx(styles.tile, moving && styles.dragging)}
               style={{ left: x, top: y, transform: offset }}
               onPointerDown={begin(id)}
-              onClick={() => !dragged.current && openAppPage(app)}
-              title={app.name}
+              onClick={() => !dragged.current && open()}
+              title={name}
             >
-              <AppIcon icon={Boxes} tone="indigo" size={52} src={app.icon ?? undefined} />
-              <span className={styles.label}>{app.name}</span>
+              <PresenceIcon presence={facts.presence} progress={facts.progress} ghost={facts.ghost}>
+                <AppIcon icon={Boxes} tone="indigo" size={52} src={facts.src} />
+              </PresenceIcon>
+              <span className={styles.label}>{name}</span>
             </button>
           </ContextMenuArea>
         );

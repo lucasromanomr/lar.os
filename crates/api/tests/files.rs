@@ -11,16 +11,18 @@ use futures_util::{StreamExt, stream};
 use http_body_util::BodyExt;
 use lar_api::files::{self, FilesState};
 use lar_application::files::{
-    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, FindTagged,
-    GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListFolderTags, ListTrash,
-    MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags, TrashEntry, UploadFile,
+    AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
+    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
+    StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
     ArchiveKind, Archiver, ByteRange, ByteStream, ContentKind, Download, Entry, EntryKind, FileCopier,
     FileIdentifier, FileIdentity, FileName, FileSearcher, FileStore, MediaThumbnailer, RelativePath,
     SearchQuery, SearchResult, SidebarPlaces, SidebarStore, TagColor, TagStore, Tags, ThumbnailSource,
-    Thumbnailer, Trash, TrashItem, TreeInfo, TreeMeasurer,
+    Thumbnailer, Trash, TrashItem, TreeInfo, TreeMeasurer, UploadId, UploadSession, UploadSessions,
+    UploadTarget,
 };
 use tower::ServiceExt;
 
@@ -282,6 +284,60 @@ impl TagStore for Fake {
     }
 }
 
+const UPLOAD_ID: &str = "0123456789abcdef0123456789abcdef";
+
+/// One upload, always half done: 2 of 4 bytes of `docs/big.bin`. Each request builds a new app,
+/// so it cannot remember parts; the routes only need to see both answers.
+#[async_trait]
+impl UploadSessions for Fake {
+    async fn create(&self, target: UploadTarget) -> Result<UploadSession, DomainError> {
+        Ok(UploadSession {
+            id: UploadId::parse(UPLOAD_ID)?,
+            target,
+            received: 0,
+        })
+    }
+    async fn get(&self, id: &UploadId) -> Result<UploadSession, DomainError> {
+        if id.as_str() != UPLOAD_ID {
+            return Err(DomainError::NotFound("upload".into()));
+        }
+        let target = UploadTarget {
+            dir: RelativePath::parse("docs")?,
+            name: FileName::parse("big.bin")?,
+            size: 4,
+            overwrite: false,
+        };
+        Ok(UploadSession {
+            id: id.clone(),
+            target,
+            received: 2,
+        })
+    }
+    async fn append(
+        &self,
+        id: &UploadId,
+        offset: u64,
+        body: ByteStream,
+    ) -> Result<UploadSession, DomainError> {
+        let mut session = UploadSessions::get(self, id).await?;
+        if offset != session.received {
+            return Err(DomainError::conflict("upload_offset", "wrong offset"));
+        }
+        let bytes: Vec<_> = body.collect().await;
+        session.received += bytes
+            .iter()
+            .map(|c| c.as_ref().map_or(0, |b| b.len() as u64))
+            .sum::<u64>();
+        Ok(session)
+    }
+    async fn read(&self, _: &UploadId) -> Result<ByteStream, DomainError> {
+        Ok(ByteStream::new(stream::iter([Ok(Bytes::from_static(b"abcd"))])))
+    }
+    async fn remove(&self, _: &UploadId) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
 /// Never saved: every request builds a new app, so `GET` always sees the defaults.
 #[async_trait]
 impl SidebarStore for Fake {
@@ -300,6 +356,10 @@ fn app() -> axum::Router {
         download: DownloadFile::new(store.clone()),
         thumbnail: GetThumbnail::new(store.clone(), store.clone()),
         upload: UploadFile::new(store.clone()),
+        start_upload: StartUpload::new(store.clone(), store.clone()),
+        upload_status: UploadStatus::new(store.clone()),
+        append_upload: AppendUpload::new(store.clone(), store.clone()),
+        cancel_upload: CancelUpload::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
         move_entry: MoveEntry::new(store.clone()),
@@ -883,4 +943,67 @@ async fn tags_are_read_set_and_found() {
         get("/api/v1/files/tagged?color=pink").await.status,
         StatusCode::BAD_REQUEST
     );
+}
+
+async fn send_body(method: &str, uri: &str, body: &'static str) -> Reply {
+    send(
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body))
+            .unwrap(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn resumable_uploads_start_resume_and_finish() {
+    let req = Request::post("/api/v1/files/uploads")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"dir":"docs","name":"big.bin","size":4}"#))
+        .unwrap();
+    let started = send(req).await;
+    assert_eq!(started.status, StatusCode::CREATED);
+    assert_eq!(
+        (started.json()["id"].as_str(), started.json()["received"].as_u64()),
+        (Some(UPLOAD_ID), Some(0))
+    );
+
+    let taken = Request::post("/api/v1/files/uploads")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"dir":"docs","name":"a.txt","size":4}"#))
+        .unwrap();
+    assert_eq!(send(taken).await.status, StatusCode::CONFLICT);
+
+    let status = get(&format!("/api/v1/files/uploads/{UPLOAD_ID}")).await;
+    assert_eq!(
+        (status.json()["received"].as_u64(), status.json()["size"].as_u64()),
+        (Some(2), Some(4))
+    );
+    assert_eq!(
+        get("/api/v1/files/uploads/..%2Fetc").await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    let wrong = send_body(
+        "PATCH",
+        &format!("/api/v1/files/uploads/{UPLOAD_ID}?offset=0"),
+        "ab",
+    )
+    .await;
+    assert_eq!(
+        (wrong.status, wrong.code()),
+        (StatusCode::CONFLICT, "upload_offset".to_owned())
+    );
+    let done = send_body(
+        "PATCH",
+        &format!("/api/v1/files/uploads/{UPLOAD_ID}?offset=2"),
+        "cd",
+    )
+    .await;
+    assert_eq!(done.status, StatusCode::OK);
+    assert_eq!(done.json()["entry"]["path"], "docs/big.bin");
+
+    let cancelled = send_body("DELETE", &format!("/api/v1/files/uploads/{UPLOAD_ID}"), "").await;
+    assert_eq!(cancelled.status, StatusCode::NO_CONTENT);
 }

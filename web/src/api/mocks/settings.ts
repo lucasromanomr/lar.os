@@ -11,6 +11,7 @@ let settings: SettingsDto = {
   wallpaper: { kind: "builtin", id: "default" },
   timezone: "America/Sao_Paulo",
   updateChannel: "stable",
+  autoInstallUpdates: false,
   reduceTransparency: false,
   dockMagnification: true,
 };
@@ -25,3 +26,8 @@ export const settingsMock: MockRoute = (method, url, body) => {
   if (method === "PATCH") settings = { ...settings, ...(body as SettingsPatchDto) };
   return json(200, settings);
 };
+
+/** The mock's current settings, for other mocks that depend on them (updates). */
+export function getMockSettings(): SettingsDto {
+  return settings;
+}

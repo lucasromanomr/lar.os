@@ -1,0 +1,213 @@
+//! Adapter: downloads a release package to disk and checks its SHA-256.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use lar_domain::DomainError;
+use lar_domain::updates::{PackageFetcher, PackageRef, Progress, UpdateError, parse_checksum};
+use sha2::{Digest, Sha256};
+use tokio::io::AsyncWriteExt;
+
+use super::http::{client, read_limited};
+
+/// Largest package accepted; a LarOS release is a few tens of MB.
+pub const MAX_PACKAGE_BYTES: u64 = 512 * 1024 * 1024;
+/// Largest checksum file read: one line is enough.
+const MAX_CHECKSUM_BYTES: usize = 1024;
+
+/// Streams packages into a folder (`<LAR_DATA_DIR>/updates`), hashing on the way.
+#[derive(Debug, Clone)]
+pub struct HttpPackageFetcher {
+    client: reqwest::Client,
+    dir: PathBuf,
+    max_bytes: u64,
+}
+
+impl HttpPackageFetcher {
+    pub fn new(dir: impl Into<PathBuf>) -> Result<Self, DomainError> {
+        Self::with_limit(dir, MAX_PACKAGE_BYTES)
+    }
+
+    /// Another size limit, for tests.
+    pub fn with_limit(dir: impl Into<PathBuf>, max_bytes: u64) -> Result<Self, DomainError> {
+        Ok(Self {
+            client: client(Duration::from_secs(30 * 60))?,
+            dir: dir.into(),
+            max_bytes,
+        })
+    }
+
+    async fn get(&self, url: &str) -> Result<reqwest::Response, DomainError> {
+        let res = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(UpdateError::download_failed)?;
+        if !res.status().is_success() {
+            return Err(UpdateError::download_failed(format!(
+                "the server answered {}",
+                res.status()
+            )));
+        }
+        Ok(res)
+    }
+
+    /// Writes the body to `to`, returning its SHA-256 as lowercase hex.
+    async fn save(
+        &self,
+        mut res: reqwest::Response,
+        to: &Path,
+        progress: &Progress,
+    ) -> Result<String, DomainError> {
+        let too_big = || UpdateError::download_failed(format!("larger than {} bytes", self.max_bytes));
+        let total = res.content_length();
+        if total.is_some_and(|n| n > self.max_bytes) {
+            return Err(too_big());
+        }
+        let io = |e: std::io::Error| DomainError::external("update download", e);
+        let mut out = tokio::fs::File::create(to).await.map_err(io)?;
+        let mut hash = Sha256::new();
+        let mut written: u64 = 0;
+        while let Some(chunk) = res.chunk().await.map_err(UpdateError::download_failed)? {
+            written += chunk.len() as u64;
+            if written > self.max_bytes {
+                return Err(too_big());
+            }
+            hash.update(&chunk);
+            out.write_all(&chunk).await.map_err(io)?;
+            if let Some(total) = total.filter(|t| *t > 0) {
+                progress(written as f64 / total as f64);
+            }
+        }
+        out.sync_all().await.map_err(io)?;
+        progress(1.0);
+        Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    }
+}
+
+#[async_trait]
+impl PackageFetcher for HttpPackageFetcher {
+    async fn fetch(&self, package: &PackageRef, progress: &Progress) -> Result<PathBuf, DomainError> {
+        let checksum = self.get(&package.checksum_url).await?;
+        let checksum = read_limited(checksum, MAX_CHECKSUM_BYTES)
+            .await
+            .map_err(UpdateError::download_failed)?;
+        let expected = parse_checksum(&String::from_utf8_lossy(&checksum), &package.file_name)?;
+
+        tokio::fs::create_dir_all(&self.dir)
+            .await
+            .map_err(|e| DomainError::external("update download", e))?;
+        let part = self.dir.join(format!("{}.part", package.file_name));
+        let done = self.dir.join(&package.file_name);
+        let res = self.get(&package.archive_url).await?;
+        let actual = match self.save(res, &part, progress).await {
+            Ok(hex) => hex,
+            Err(e) => {
+                let _ = tokio::fs::remove_file(&part).await;
+                return Err(e);
+            }
+        };
+        if actual != expected {
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(UpdateError::checksum_mismatch());
+        }
+        tokio::fs::rename(&part, &done)
+            .await
+            .map_err(|e| DomainError::external("update download", e))?;
+        Ok(done)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use axum::Router;
+    use axum::routing::get;
+    use lar_domain::updates::Version;
+
+    use super::*;
+
+    const BODY: &[u8] = b"pretend this is a gzip archive";
+    const NAME: &str = "lar-0.2.0-aarch64.tar.gz";
+
+    fn sha(bytes: &[u8]) -> String {
+        Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// Serves the package and a checksum file whose line is `line`.
+    async fn serve(line: String) -> String {
+        let app = Router::new()
+            .route("/pkg", get(|| async { BODY }))
+            .route("/sum", get(move || async move { line }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        format!("http://{addr}")
+    }
+
+    fn package(base: &str) -> PackageRef {
+        PackageRef {
+            version: Version::parse("0.2.0").unwrap(),
+            file_name: NAME.into(),
+            top_dir: "lar-0.2.0-aarch64".into(),
+            archive_url: format!("{base}/pkg"),
+            checksum_url: format!("{base}/sum"),
+        }
+    }
+
+    #[tokio::test]
+    async fn downloads_and_verifies() {
+        let base = serve(format!("{}  {NAME}\n", sha(BODY))).await;
+        let dir = tempfile::tempdir().unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let record = seen.clone();
+        let progress = move |share: f64| record.lock().unwrap().push(share);
+        let fetcher = HttpPackageFetcher::new(dir.path().join("updates")).unwrap();
+        let path = fetcher.fetch(&package(&base), &progress).await.unwrap();
+        assert_eq!(path, dir.path().join("updates").join(NAME));
+        assert_eq!(std::fs::read(&path).unwrap(), BODY);
+        assert_eq!(seen.lock().unwrap().last(), Some(&1.0));
+    }
+
+    #[tokio::test]
+    async fn a_wrong_hash_keeps_nothing() {
+        let base = serve(format!("{}  {NAME}\n", sha(b"something else"))).await;
+        let dir = tempfile::tempdir().unwrap();
+        let fetcher = HttpPackageFetcher::new(dir.path()).unwrap();
+        let err = fetcher.fetch(&package(&base), &|_| {}).await.unwrap_err();
+        assert_eq!(err.code(), Some("update_checksum_mismatch"));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[tokio::test]
+    async fn too_large_or_unreachable_is_a_download_failure() {
+        let base = serve(format!("{}  {NAME}\n", sha(BODY))).await;
+        let dir = tempfile::tempdir().unwrap();
+        let small = HttpPackageFetcher::with_limit(dir.path(), 4).unwrap();
+        let err = small.fetch(&package(&base), &|_| {}).await.unwrap_err();
+        assert_eq!(err.code(), Some("update_download_failed"));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+
+        let gone = HttpPackageFetcher::new(dir.path()).unwrap();
+        let err = gone
+            .fetch(&package("http://127.0.0.1:1"), &|_| {})
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), Some("update_download_failed"));
+    }
+
+    #[tokio::test]
+    async fn a_checksum_for_another_file_is_invalid() {
+        let base = serve(format!("{}  other.tar.gz\n", sha(BODY))).await;
+        let dir = tempfile::tempdir().unwrap();
+        let err = HttpPackageFetcher::new(dir.path())
+            .unwrap()
+            .fetch(&package(&base), &|_| {})
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), Some("update_package_invalid"));
+    }
+}

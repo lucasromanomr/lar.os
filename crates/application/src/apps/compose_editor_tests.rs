@@ -107,7 +107,7 @@ async fn store_updates_keep_an_edited_file() {
         .await
         .unwrap();
     world.settle().await;
-    UpdateApp::new(world.runtime()).execute(&id).await.unwrap();
+    UpdateApp::new(world.runtime()).execute(&id, None).await.unwrap();
     world.settle().await;
     let running = world.compose_of("web").unwrap();
     assert!(

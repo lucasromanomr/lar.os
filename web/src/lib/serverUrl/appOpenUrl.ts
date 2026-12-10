@@ -11,7 +11,13 @@ import { type CurrentPage, type ServerAddresses, hostKey, isServerHost } from ".
 export type GatewayView = { readonly routes: readonly RouteDto[]; readonly publications: readonly PublicationDto[] };
 
 /** What an app needs to be opened. */
-export type OpenableApp = { readonly id: string; readonly webPort: number | null; readonly webPath: string };
+export type OpenableApp = {
+  readonly id: string;
+  /** Scheme the app's catalog entry gives for its own port. */
+  readonly webScheme: "http" | "https";
+  readonly webPort: number | null;
+  readonly webPath: string;
+};
 
 /**
  * Whether the page's host may be a gateway publication: not an IP literal, and none of the
@@ -34,13 +40,13 @@ function publishedName(app: OpenableApp, current: CurrentPage, gateway: GatewayV
 
 /**
  * The address that opens `app`, or `null` when it has no web page. Through the gateway the page's
- * own scheme is kept (the tunnel serves HTTPS); otherwise apps are plain HTTP on their own port,
- * because the app itself serves only HTTP there and LarOS's certificate does not cover it.
+ * own scheme is kept (the tunnel serves HTTPS); otherwise the app opens on its own port with the
+ * scheme its catalog entry gives (plain HTTP unless the app serves HTTPS itself).
  */
 export function appOpenUrl(app: OpenableApp, current: CurrentPage, gateway: GatewayView | null): string | null {
   if (app.webPort === null) return null;
   const published = publishedName(app, current, gateway);
-  if (published === null) return appUrl(app.webPort, app.webPath, current.hostname);
+  if (published === null) return appUrl(app.webScheme, app.webPort, app.webPath, current.hostname);
   const path = app.webPath.startsWith("/") ? app.webPath : `/${app.webPath}`;
   return `${current.protocol}//${published}${path}`;
 }

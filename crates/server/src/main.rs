@@ -19,6 +19,7 @@ mod power_schedule;
 mod remote_mounts_boot;
 mod shares_wiring;
 mod store_wiring;
+mod updates_wiring;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -61,9 +62,10 @@ use lar_application::disks::{
     UnmountPartition,
 };
 use lar_application::files::{
-    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, FindTagged,
-    GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListFolderTags, ListTrash,
-    MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags, TrashEntry, UploadFile,
+    AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
+    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
+    StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -119,7 +121,8 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{
     ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileSearcher, LocalFileStore,
-    LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore, XattrTagStore,
+    LocalTrash, LocalTreeMeasurer, LocalUploadSessions, PdftoppmThumbnailer, SqliteSidebarStore,
+    XattrTagStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -186,6 +189,7 @@ async fn main() -> anyhow::Result<()> {
         stream_video: StreamVideo::new(transcoder),
     };
     let tags = Arc::new(XattrTagStore::open(&config.files_root)?);
+    let upload_sessions = Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?);
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -200,6 +204,10 @@ async fn main() -> anyhow::Result<()> {
             )?),
         ),
         upload: UploadFile::new(store.clone()),
+        start_upload: StartUpload::new(store.clone(), upload_sessions.clone()),
+        upload_status: UploadStatus::new(upload_sessions.clone()),
+        append_upload: AppendUpload::new(store.clone(), upload_sessions.clone()),
+        cancel_upload: CancelUpload::new(upload_sessions),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
         move_entry: MoveEntry::new(store.clone()),
@@ -364,8 +372,14 @@ async fn main() -> anyhow::Result<()> {
             }
         },
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
-        get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
+        get_wallpaper: GetWallpaper::new(settings_store.clone(), wallpapers),
     };
+    let (updates, updates_loop) = updates_wiring::build(
+        config.update_repo.as_ref(),
+        &config.data_dir,
+        settings_store,
+        shutdown.child_token(),
+    )?;
     let power_offset = Arc::new(DateOffset::system());
     let power_clock = Arc::new(SystemClock);
     let power_schedules = Arc::new(SqlitePowerScheduleStore::new(db.clone()));
@@ -689,6 +703,7 @@ async fn main() -> anyhow::Result<()> {
             ),
             delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners, exposure_lock),
         },
+        updates,
         trial: config.trial,
     };
     let gateway = state.gateway.clone();
@@ -800,7 +815,8 @@ async fn main() -> anyhow::Result<()> {
             schedule,
             catalog_refresh,
             import_worker,
-            docker_space_weekly
+            docker_space_weekly,
+            updates_loop
         );
         for task in apps.background {
             let _ = task.await;

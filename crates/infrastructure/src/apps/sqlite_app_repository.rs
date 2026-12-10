@@ -2,7 +2,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppRepository, AppSource, InstalledApp};
+use lar_domain::apps::{AppId, AppRepository, AppSource, InstalledApp, WebScheme};
 use sqlx::SqlitePool;
 
 /// Installed apps in the `apps_installed` table.
@@ -24,6 +24,7 @@ struct AppRow {
     icon: Option<String>,
     web_port: Option<i64>,
     web_path: String,
+    web_scheme: String,
     source_kind: String,
     source_ref: Option<String>,
     version: Option<String>,
@@ -50,6 +51,7 @@ impl AppRow {
             icon: self.icon,
             web_port,
             web_path: self.web_path,
+            web_scheme: WebScheme::parse(&self.web_scheme).map_err(|_| bad("web scheme"))?,
             source,
             version: self.version,
             installed_at: UNIX_EPOCH + Duration::from_secs(self.installed_at.max(0).unsigned_abs()),
@@ -77,7 +79,7 @@ fn db(e: sqlx::Error) -> DomainError {
 // A macro, not a const, so `concat!` keeps every query a static string.
 macro_rules! columns {
     () => {
-        "id, name, icon, web_port, web_path, source_kind, source_ref, version, installed_at"
+        "id, name, icon, web_port, web_path, web_scheme, source_kind, source_ref, version, installed_at"
     };
 }
 
@@ -116,13 +118,14 @@ impl AppRepository for SqliteAppRepository {
         sqlx::query(concat!(
             "INSERT OR REPLACE INTO apps_installed (",
             columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ))
         .bind(app.id.as_str())
         .bind(&app.name)
         .bind(&app.icon)
         .bind(app.web_port.map(i64::from))
         .bind(&app.web_path)
+        .bind(app.web_scheme.as_str())
         .bind(kind)
         .bind(reference)
         .bind(&app.version)
@@ -155,6 +158,7 @@ mod tests {
             icon: Some("https://example.com/i.png".into()),
             web_port: Some(8096),
             web_path: "/web".into(),
+            web_scheme: WebScheme::Https,
             source,
             version: Some("10.9".into()),
             installed_at: UNIX_EPOCH + Duration::from_secs(1_765_000_000),
@@ -199,6 +203,7 @@ mod tests {
         repo.save(&a).await.unwrap();
         a.version = Some("2".into());
         a.web_port = None;
+        a.web_scheme = WebScheme::Http;
         repo.save(&a).await.unwrap();
         assert_eq!(repo.list().await.unwrap(), [a.clone()]);
         assert!(repo.delete(&a.id).await.unwrap());

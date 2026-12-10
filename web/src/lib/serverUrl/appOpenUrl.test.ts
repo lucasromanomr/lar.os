@@ -4,7 +4,7 @@ import type { RouteDto } from "@/api/generated/RouteDto";
 import { appOpenUrl, needsGatewayView } from "./appOpenUrl";
 
 const server = { names: ["larpi", "larpi.local", "larpi.tail1.ts.net"], ips: ["192.168.8.181", "100.101.102.103"] };
-const immich = { id: "immich", webPort: 2283, webPath: "/photos" };
+const immich = { webScheme: "http" as const, id: "immich", webPort: 2283, webPath: "/photos" };
 const route = (id: number, appId: string | null, enabled = true): RouteDto => ({ id, hostname: `r${id}.laros.lan`, target: "http://127.0.0.1:1", gate: true, appId, enabled });
 const publication = (id: number, hostname: string, routeId: number | null): PublicationDto => ({ id, hostname, url: `https://${hostname}`, routeId, createdRoute: false, createdDnsRecord: true });
 const gateway = {
@@ -25,10 +25,14 @@ describe("appOpenUrl", () => {
   });
 
   it("falls back to host and port when the app has no publication or its route is off", () => {
-    const jellyfin = { id: "jellyfin", webPort: 8096, webPath: "" };
+    const jellyfin = { webScheme: "http" as const, id: "jellyfin", webPort: 8096, webPath: "" };
     expect(appOpenUrl(jellyfin, page("laros.example.com", "https:"), gateway)).toBe("http://laros.example.com:8096/");
     const off = { ...gateway, routes: [route(1, "immich", false)] };
     expect(appOpenUrl(immich, page("laros.example.com", "https:"), off)).toBe("http://laros.example.com:2283/photos");
+  });
+
+  it("keeps the scheme the app's catalog entry gives on its own port", () => {
+    expect(appOpenUrl({ ...immich, webScheme: "https" }, page("192.168.8.181"), null)).toBe("https://192.168.8.181:2283/photos");
   });
 
   it("ignores publications when the page is not on one", () => {
