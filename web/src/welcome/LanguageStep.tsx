@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "@/design/icons";
 import { type Locale, locale, rememberLanguage, setLanguagePreference, t } from "@/i18n";
 import { settingsApi } from "@/api/settings";
 import { storeStep } from "./steps";

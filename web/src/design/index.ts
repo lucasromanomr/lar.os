@@ -1,4 +1,4 @@
-// Public surface of the Lar design system. Apps import from "@/design" only, never from a
+// Public surface of the LarOS design system. Apps import from "@/design" only, never from a
 // component's own file, so components can move or split without touching their users.
 // Styles: import "@/design/base/index.css" once in main.tsx.
 

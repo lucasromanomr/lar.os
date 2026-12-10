@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/design/icons";
 import { type FormEvent, useState } from "react";
 import { api } from "@/api/client";
 import type { AuthUser } from "@/api/contracts";

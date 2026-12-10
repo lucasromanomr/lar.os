@@ -1,4 +1,4 @@
-//! Moving from another home server into Lar: what the old system holds and
+//! Moving from another home server into LarOS: what the old system holds and
 //! what happens to each piece of it.
 
 mod app_installer;

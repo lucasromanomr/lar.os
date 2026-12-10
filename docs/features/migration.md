@@ -1,23 +1,23 @@
 # Migrating from other systems
 
 ## Goal
-Someone who already runs another home server switches to Lar without reinstalling apps or losing data. Home io 2.0 comes first, since it is what runs on Lucas's Pi today; CasaOS, ZimaOS, umbrelOS and Runtipi follow.
+Someone who already runs another home server switches to LarOS without reinstalling apps or losing data. Home io 2.0 comes first, since it is what runs on Lucas's Pi today; CasaOS, ZimaOS, umbrelOS and Runtipi follow.
 
-Migration happens **on the same machine**: Lar is installed next to the old system, reads its data, takes over its apps, and the old system is then turned off. Nothing is deleted from the old system, so going back is always possible.
+Migration happens **on the same machine**: LarOS is installed next to the old system, reads its data, takes over its apps, and the old system is then turned off. Nothing is deleted from the old system, so going back is always possible.
 
 ## Principles
-1. **Read, never write, the source.** Lar only reads the old system's database and files. The one action on the source is parking an app's containers when Lar takes it over: they are stopped and renamed, never removed, and their volumes are untouched.
+1. **Read, never write, the source.** LarOS only reads the old system's database and files. The one action on the source is parking an app's containers when LarOS takes it over: they are stopped and renamed, never removed, and their volumes are untouched.
 2. **Data stays where it is.** User files and app data are not copied. With `LAR_FILES_ROOT=/DATA`, every `/DATA/...` path keeps working.
 3. **Backup first, preview before applying.** Nothing is applied without a verified backup, and every migration first shows what will happen to each item.
 4. **Every item has a clear outcome**, with a reason code the interface translates:
-   - `import`: Lar brings it over when the migration is applied.
+   - `import`: LarOS brings it over when the migration is applied.
    - `done`: brought over by this run.
    - `keep`: stays as it is and keeps working (files, loose containers).
-   - `later`: Lar does not have the feature yet; it comes over once it does.
+   - `later`: LarOS does not have the feature yet; it comes over once it does.
    - `manual`: the user has to act (for example, retype a password that cannot be read).
    - `skip`: not brought over (with the reason).
-5. **Idempotent.** Running it again duplicates nothing: the account is only created when Lar has none, and apps already in Lar are skipped.
-6. **Formats, not code.** Lar reads the sources' data formats. None of their code is copied (Home io is AGPL, umbrelOS is PolyForm Noncommercial).
+5. **Idempotent.** Running it again duplicates nothing: the account is only created when LarOS has none, and apps already in LarOS are skipped.
+6. **Formats, not code.** LarOS reads the sources' data formats. None of their code is copied (Home io is AGPL, umbrelOS is PolyForm Noncommercial).
 
 ## Step 0: full backup (required)
 For Home io:
@@ -41,7 +41,7 @@ Script rules: requires root; refuses a destination inside what it copies; checks
 `lar migrate homeio --apply --backup <dir>` only applies when the folder has a `MANIFEST` from this script and the database dump and config archive match their checksums.
 
 ## Where it runs
-- From the command line, as root on the server: `lar migrate homeio` shows the preview; `lar migrate homeio --apply --backup <dir>` applies it. This is the installer's path and the only one that can create the account, because before the migration nobody can sign in to Lar yet.
+- From the command line, as root on the server: `lar migrate homeio` shows the preview; `lar migrate homeio --apply --backup <dir>` applies it. This is the installer's path and the only one that can create the account, because before the migration nobody can sign in to LarOS yet.
 - From the API, with a session: `GET /api/v1/migration/homeio` returns the same preview, for the Settings screen.
 
 ## Home io 2.0
@@ -54,19 +54,19 @@ Script rules: requires root; refuses a destination inside what it copies; checks
 The database is opened with a single connection, for a few seconds, in a read-only session.
 
 ### Mapping
-| Home io (table/file) | Lar | Outcome |
+| Home io (table/file) | LarOS | Outcome |
 |---|---|---|
-| `users` (`username`, `password_hash`) | `auth_users` | `import` when Lar has no account yet; the password stays the same (see below). Extra accounts: `skip` (Lar has a single user for now). |
-| `users.totp_enabled` | — | `manual`: Lar has no 2FA yet; turn it on again when it arrives (stage 5d). |
+| `users` (`username`, `password_hash`) | `auth_users` | `import` when LarOS has no account yet; the password stays the same (see below). Extra accounts: `skip` (LarOS has a single user for now). |
+| `users.totp_enabled` | — | `manual`: LarOS has no 2FA yet; turn it on again when it arrives (stage 5d). |
 | `app_stacks` (status other than `not_installed`) + compose on disk | installed app (`apps_installed`, `<LAR_DATA_DIR>/apps/<id>/`) | `later` until the apps feature is on `main`; `import` after that. |
 | `custom_store_apps.compose_content` | same | Used when the compose file on disk is gone. |
-| `container_customizations` (containers Home io did not create) | loose containers | `keep`: they keep running and show up as loose in Lar. |
-| `desktop_links` | link shortcuts | `later` (Lar has no shortcuts yet). |
+| `container_customizations` (containers Home io did not create) | loose containers | `keep`: they keep running and show up as loose in LarOS. |
+| `desktop_links` | link shortcuts | `later` (LarOS has no shortcuts yet). |
 | `files_local_shares` (folders shared over SMB) | shares | `later` (stage 4b). |
 | `files_network_shares` (mounted network folders) | mounts | `manual`: the password is encrypted with Home io's secret and is not read; the user types it again. |
 | `settings.timezone` | Settings › time zone | `later` (stage 3c). |
 | `app_stacks.tunnel_subdomain`, `public_access` + `settings.cloudflare_tunnel_*` | remote access | `later` (stage 5b). Domain and subdomains come over; the tunnel token is encrypted and must be pasted again (`manual`). |
-| `custom_store_apps` with `source_url` (apps imported from a URL) and `STORE_TEMPLATE_URL` | extra stores | `later` (stage 3, phase B): the URLs become Lar stores. |
+| `custom_store_apps` with `source_url` (apps imported from a URL) and `STORE_TEMPLATE_URL` | extra stores | `later` (stage 3, phase B): the URLs become LarOS stores. |
 | `settings.smtp_json`, `webhooks_secret`, `quiet_hours_json`, `do_not_disturb` | notifications | `later` (stage 3e). Server, port and sender come over; the SMTP password and webhooks are encrypted and stay `manual`. |
 | `settings.offsite_json` + backup schedule | backup | `later` (stage 5c). Destination and schedule come over; the destination password is encrypted and stays `manual`. Old backups are not converted: they stay at the destination, restorable through Home io if needed. |
 | `settings.domains_json` | HTTPS with own domain | `later` (stage 5a). |
@@ -77,7 +77,7 @@ The database is opened with a single connection, for a few seconds, in a read-on
 The secrets Home io stores encrypted (network share passwords, Cloudflare tokens, SMTP, backup) use a key derived from its `AUTH_SESSION_SECRET`. The first version does not decrypt them and asks again. Decrypting with the secret from `.env` is possible later if retyping everything turns out to be a nuisance.
 
 ### Password
-Home io stores `salt:hash`, using scrypt (N=16384, r=8, p=1, 64 bytes) with the salt used as text. The importer rewrites it as a PHC string (`$scrypt$ln=14,r=8,p=1$<salt>$<hash>`), and Lar's password check accepts that format next to Argon2id, so the user signs in with the same password. Next step: replace it with Argon2id on the first successful sign-in.
+Home io stores `salt:hash`, using scrypt (N=16384, r=8, p=1, 64 bytes) with the salt used as text. The importer rewrites it as a PHC string (`$scrypt$ln=14,r=8,p=1$<salt>$<hash>`), and LarOS's password check accepts that format next to Argon2id, so the user signs in with the same password. Next step: replace it with Argon2id on the first successful sign-in.
 
 ### Apps
 For each app:
@@ -85,26 +85,26 @@ For each app:
 2. `${NAME}` and `${NAME:-default}` variables are filled from the app folder's `.env` and the database's `env_json`, because the compose file moves to another folder and its `.env` does not follow. Unknown variables are left as they are.
 3. **Named volumes** become `external: true` with their old name (`<project>_<volume>`); otherwise Docker would create new, empty volumes in project `lar-<id>`. Volumes with their own `name:` keep it.
 4. `/DATA/...` paths stay the same.
-5. Lar's id comes from `app_id`, normalized to `[a-z0-9-]` (at most 63 characters); an id with no letter or digit is skipped with a warning. The name is cut to 64 characters, and an icon that is not an http(s) link is dropped (Home io also stores paths inside its own interface).
-6. An app Lar already has (same id) is `skip`; one without a compose file is `manual`; the rest are `import`.
+5. LarOS's id comes from `app_id`, normalized to `[a-z0-9-]` (at most 63 characters); an id with no letter or digit is skipped with a warning. The name is cut to 64 characters, and an icon that is not an http(s) link is dropped (Home io also stores paths inside its own interface).
+6. An app LarOS already has (same id) is `skip`; one without a compose file is `manual`; the rest are `import`.
 
 #### Taking an app over (`--apply`)
 Apps are taken over one at a time, after the account. For each one:
-1. The details Lar will store (name, icon, web path) are checked first, so a bad value never stops the old app.
-2. **Park** the old containers (label `com.docker.compose.project=<stack_name>`): set their restart policy to `no` (otherwise Docker would start an `always` container again when it restarts), stop the running ones, newest first, and rename each to `<name>.homeio-parked.<old restart policy>`. Renaming frees names set with `container_name:`, which the Lar copy reuses. Nothing is deleted.
+1. The details LarOS will store (name, icon, web path) are checked first, so a bad value never stops the old app.
+2. **Park** the old containers (label `com.docker.compose.project=<stack_name>`): set their restart policy to `no` (otherwise Docker would start an `always` container again when it restarts), stop the running ones, newest first, and rename each to `<name>.homeio-parked.<old restart policy>`. Renaming frees names set with `container_name:`, which the LarOS copy reuses. Nothing is deleted.
 3. **Install** through `apps::InstallCustomApp` with `source = Imported { from: "homeio" }`, under project `lar-<id>`, and wait for the install job (checked every second, at most one hour). Images already on the machine are used as they are, not pulled again, so the app keeps the exact version it ran with and works offline; only missing images are downloaded.
 4. If the install fails, **restore**: each parked container gets its name and restart policy back and is started. The item becomes `manual` with note `adoptionFailed` and the reason, and the migration goes on with the next app.
 
-Parked containers stay until someone removes them; once the app works in Lar, `docker container prune` or Docker's own tools clean them up. Shortcut: restoring starts every parked container, also ones that were already stopped before parking.
+Parked containers stay until someone removes them; once the app works in LarOS, `docker container prune` or Docker's own tools clean them up. Shortcut: restoring starts every parked container, also ones that were already stopped before parking.
 
 ## CasaOS and ZimaOS (design)
 ZimaOS is built on CasaOS and keeps the same things in the same places (to be confirmed on a real install before implementing).
 
-| Source | Lar | Outcome |
+| Source | LarOS | Outcome |
 |---|---|---|
-| `/var/lib/casaos/apps/<app>/docker-compose.yml` (project = app name, metadata in `x-casaos`) | installed app | `import`. The format is the one Lar's store reads, so the app is also linked to the catalog (`store_id`). |
+| `/var/lib/casaos/apps/<app>/docker-compose.yml` (project = app name, metadata in `x-casaos`) | installed app | `import`. The format is the one LarOS's store reads, so the app is also linked to the catalog (`store_id`). |
 | `/DATA/AppData/<app>` | same folder | `keep`. |
-| `/var/lib/casaos/db/user.db` (SQLite, MD5 password) | account | `manual`: Lar does not accept MD5; the user sets the password again. Only the name comes over. |
+| `/var/lib/casaos/db/user.db` (SQLite, MD5 password) | account | `manual`: LarOS does not accept MD5; the user sets the password again. Only the name comes over. |
 | `/etc/casaos/*.conf` (port, paths) | — | Only used to find the rest. |
 | Samba shares (CasaOS's `/etc/samba/` files) | shares | `later` (stage 4b). |
 | Network mounts and disks (local storage service) | mounts | `manual`. |
@@ -112,7 +112,7 @@ ZimaOS is built on CasaOS and keeps the same things in the same places (to be co
 Detection: `/var/lib/casaos` exists and the `casaos` service is installed.
 
 ## umbrelOS (design)
-| Source | Lar | Outcome |
+| Source | LarOS | Outcome |
 |---|---|---|
 | `<umbrel root>/umbrel.yaml`: `user.name`, `user.hashedPassword` (bcrypt) | account | `import`: the password check accepts bcrypt as a legacy format, like scrypt. |
 | `user.totpUri` | — | `manual` (no 2FA yet). |
@@ -125,7 +125,7 @@ Detection: `umbrel.yaml` in `/home/umbrel/umbrel` or in umbrelOS 1.x's data root
 ## Runtipi (design)
 Format to be confirmed on a real install before implementing.
 
-| Source | Lar | Outcome |
+| Source | LarOS | Outcome |
 |---|---|---|
 | `runtipi/apps/<store>/<app>/docker-compose.yml` (or `docker-compose.json` in newer versions) + `app.env` | installed app | `import`: the compose uses its own variables (`APP_DATA_DIR`, `APP_PORT`, `ROOT_FOLDER_HOST`), filled from `app.env`; the `tipi_main_network` network and Traefik labels are dropped and the port is published directly. |
 | `runtipi/app-data/<store>/<app>/` | same folder | `keep`. |
@@ -141,20 +141,20 @@ Detection: a `runtipi` folder with `state/` and `.env` (path given by the user w
 - `infrastructure/migration`: `HomeioSource` (reads `.env`, Postgres and compose files; converts the password and compose). A new source is another adapter of the same port.
 - `api/migration`: `GET /api/v1/migration/homeio`.
 - `server`: the `lar migrate homeio [--apply --backup <dir>]` subcommand, the backup check and `LAR_HOMEIO_ENV`.
-- `scripts/backup-homeio.sh`: step 0's backup, in shell because it runs before Lar is installed.
+- `scripts/backup-homeio.sh`: step 0's backup, in shell because it runs before LarOS is installed.
 
 ## Switching Lucas's Pi (runbook)
 1. Backup: `sudo scripts/backup-homeio.sh <external disk>`; copy the folder to the Mac as well.
-2. Install the Lar binary (built off the Pi) with `LAR_FILES_ROOT=/DATA`, on a free port, without turning Home io off yet.
+2. Install the LarOS binary (built off the Pi) with `LAR_FILES_ROOT=/DATA`, on a free port, without turning Home io off yet.
 3. `lar migrate homeio` and check the preview.
 4. `lar migrate homeio --apply --backup <dir>`: account created and apps taken over one by one (each app is down for the time its install takes).
-5. Sign in to Lar, check apps and files; only then stop `home-server`.
+5. Sign in to LarOS, check apps and files; only then stop `home-server`.
 6. Going back: `systemctl start home-server` (and, if needed, the backup's `RESTORE.md`).
 
 ## Edge cases
 - Home io stopped: the database still answers (Postgres is a separate service). Postgres stopped: an "unavailable" error with a hint to start it.
-- A Home io username Lar does not accept (e.g. with a space): `manual`.
-- An app whose port another Lar app already uses: the apps feature refuses it and the item becomes `manual`.
+- A Home io username LarOS does not accept (e.g. with a space): `manual`.
+- An app whose port another LarOS app already uses: the apps feature refuses it and the item becomes `manual`.
 - Running the migration twice: the account already exists (`skip`) and apps already present are skipped.
-- An install that passes the one-hour limit: the old containers are restored, but the Lar job may still finish; remove the app in Lar before trying again.
-- Going back to the old system: stop the app in Lar, rename the parked containers back (drop the `.homeio-parked.<policy>` suffix) and start them; since volumes and folders are the same, nothing is lost.
+- An install that passes the one-hour limit: the old containers are restored, but the LarOS job may still finish; remove the app in LarOS before trying again.
+- Going back to the old system: stop the app in LarOS, rename the parked containers back (drop the `.homeio-parked.<policy>` suffix) and start them; since volumes and folders are the same, nothing is lost.

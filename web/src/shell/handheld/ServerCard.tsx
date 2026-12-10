@@ -1,4 +1,4 @@
-import { Server } from "lucide-react";
+import { Server } from "@/design/icons";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import { AppIcon, Badge, Ring } from "@/design";
 import { t } from "@/i18n";

@@ -45,12 +45,13 @@ export function LinkDialog({ link, onClose }: Props) {
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      // While a save runs the dialog stays open, so its answer can never close a newer one.
+      onOpenChange={(open) => !open && !saving && onClose()}
       title={t(link ? "links.edit" : "links.add")}
       description={t("links.hint")}
       actions={
         <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
           <Button variant="primary" type="submit" form={formId} disabled={saving || !title.trim() || !url.trim()}>
             {t(link ? "common.save" : "links.addButton")}
           </Button>

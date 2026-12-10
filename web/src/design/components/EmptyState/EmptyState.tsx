@@ -1,10 +1,10 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "../../icons";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./EmptyState.module.css";
 
 export type EmptyStateProps = {
-  icon: LucideIcon;
+  icon: IconComponent;
   title: string;
   description?: string;
   /** Buttons that get the user out of the empty state. */

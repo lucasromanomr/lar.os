@@ -1,4 +1,4 @@
-import { ChevronLeft, CircleAlert, PanelLeft } from "lucide-react";
+import { ChevronLeft, CircleAlert, PanelLeft } from "@/design/icons";
 import { useMemo, useState } from "react";
 import { appsApi, storeApi } from "@/api/apps";
 import { Button, EmptyState, IconButton, PageHeader, SearchField, SplitView, useMediaQuery } from "@/design";

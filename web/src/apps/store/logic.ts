@@ -1,9 +1,9 @@
-import { Bot, Briefcase, CircleDollarSign, Code, Film, Gamepad2, House, LayoutGrid, MessagesSquare, Network, Package, Shield, Wrench } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Bot, Briefcase, CircleDollarSign, Code, Film, Gamepad2, House, LayoutGrid, MessagesSquare, Network, Package, Shield, Wrench } from "@/design/icons";
+import type { IconComponent } from "@/design/icons";
 import type { AppDto } from "@/api/apps";
 import type { Tone } from "@/design";
 
-export type Glyph = { icon: LucideIcon; tone: Tone };
+export type Glyph = { icon: IconComponent; tone: Tone };
 
 // Catalog categories name a Material Design icon; we draw our own glyph per category instead.
 const BY_CATEGORY: Record<string, Glyph> = {

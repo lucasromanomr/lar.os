@@ -1,4 +1,4 @@
-import { Check, Ellipsis, Lock, Wifi, WifiHigh, WifiLow, WifiZero } from "lucide-react";
+import { Check, Ellipsis, Lock, Wifi, WifiHigh, WifiLow, WifiZero } from "@/design/icons";
 import type { WifiNetworkDto } from "@/api/generated/WifiNetworkDto";
 import { AppIcon, IconButton, ListRow, Menu, type MenuItem } from "@/design";
 import { t } from "@/i18n";

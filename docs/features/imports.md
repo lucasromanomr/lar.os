@@ -34,7 +34,7 @@ folder, `409` when 32 jobs are already waiting.
 
 1. **Scan** the source, recursively. Only regular files are taken: symlinks are
    never followed (not to folders, not to files), and sockets, devices, names
-   that are not UTF-8 and Lar's own `.lar-import-*` temp files are skipped. An
+   that are not UTF-8 and LarOS's own `.lar-import-*` temp files are skipped. An
    unreadable sub-folder is skipped with a log line. At most 200,000 files.
 2. **Filter**: `media` keeps photos and videos by extension, case-insensitive:
    jpg, jpeg, heic, heif, png, gif, webp, tif, tiff, avif, the raw formats dng,

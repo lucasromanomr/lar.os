@@ -1,4 +1,4 @@
-import { ArrowUpDown, Ellipsis, FolderPlus, LayoutGrid, List, Upload } from "lucide-react";
+import { ArrowUpDown, Ellipsis, FolderPlus, HardDriveDownload, LayoutGrid, List, Upload } from "@/design/icons";
 import { IconButton, Menu, SearchField } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";
@@ -34,6 +34,11 @@ export function FolderActions({ folder, narrow, ...handlers }: FolderActionsProp
         </IconButton>
       </div>
       <Menu align="end" items={sortItems(folder)} trigger={<IconButton label={t("files.sort.label")} variant="ghost"><ArrowUpDown aria-hidden="true" /></IconButton>} />
+      {handlers.onImport && (
+        <IconButton label={t("files.import.menu")} variant="ghost" onClick={handlers.onImport}>
+          <HardDriveDownload aria-hidden="true" />
+        </IconButton>
+      )}
       <IconButton label={t("files.newFolder")} variant="ghost" onClick={handlers.onNewFolder}>
         <FolderPlus aria-hidden="true" />
       </IconButton>

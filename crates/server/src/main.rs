@@ -3,6 +3,7 @@
 
 mod apps_wiring;
 mod backup_check;
+mod cloud_drives_wiring;
 mod config;
 mod disks_monitor;
 mod energy_sampler;
@@ -47,7 +48,9 @@ use lar_application::certificates::{
     GetAcmeSettings, GetLocalCa, Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer,
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
-use lar_application::cloudflare::{GetTunnel, RemoveTunnel, RestoreTunnel, SetTunnel};
+use lar_application::cloudflare::{
+    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
+};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
@@ -100,7 +103,9 @@ use lar_infrastructure::certificates::{
     CloudflareDns, InstantAcmeClient, RcgenAuthority, RustlsCertificates, SqliteAcmeSettings,
     SqliteCertificateStore, SystemNetworkIdentity,
 };
-use lar_infrastructure::cloudflare::{DockerConnector, SqliteTunnelStore};
+use lar_infrastructure::cloudflare::{
+    CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
+};
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
@@ -251,6 +256,9 @@ async fn main() -> anyhow::Result<()> {
         discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
     };
     let auto_mount = AutoMountRemotes::new(remote_deps);
+    // Cloud drives (rclone) mount under the same volumes folder; tokens live under the data directory.
+    let cloud = cloud_drives_wiring::build(db.clone(), &config.data_dir, &volumes, &shutdown)?;
+    let cloud_mounter = cloud.mounter.clone();
     let volumes_state = VolumesState {
         list: ListVolumes::new(
             Arc::new(LsblkProbe),
@@ -259,7 +267,8 @@ async fn main() -> anyhow::Result<()> {
             Arc::new(StatvfsSpaceProbe::default()),
             files_root.clone(),
             volumes.clone(),
-        ),
+        )
+        .with_cloud_drives(cloud.repo.clone(), cloud.mounter.clone()),
     };
 
     // Imports: one worker, jobs queued in a bounded channel. Jobs left open by
@@ -445,7 +454,11 @@ async fn main() -> anyhow::Result<()> {
 
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
+    let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
+    let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
+    // cloudflared runs on the host network and hands every published name to the gateway.
+    let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
     let restore_tunnel = RestoreTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone());
     let gateway_state = GatewayState {
@@ -523,6 +536,7 @@ async fn main() -> anyhow::Result<()> {
         power,
         disks,
         remote_mounts,
+        cloud_drives: cloud.state,
         settings,
         shares,
         share_links,
@@ -530,9 +544,30 @@ async fn main() -> anyhow::Result<()> {
         imports,
         gateway: gateway_state,
         cloudflare: CloudflareState {
-            get_tunnel: GetTunnel::new(tunnel_store.clone(), connector.clone()),
+            get_tunnel: GetTunnel::new(
+                tunnel_store.clone(),
+                connector.clone(),
+                acme_settings.clone(),
+                tunnel_api.clone(),
+            ),
             set_tunnel: SetTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone()),
-            remove_tunnel: RemoveTunnel::new(tunnel_store, connector, proxy_trust),
+            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust),
+            list_publications: ListPublications::new(publication_store.clone()),
+            publish: Publish::new(
+                tunnel_api.clone(),
+                acme_settings.clone(),
+                tunnel_store.clone(),
+                publication_store.clone(),
+                routes.clone(),
+                tunnel_origin,
+            ),
+            unpublish: Unpublish::new(
+                tunnel_api,
+                acme_settings.clone(),
+                tunnel_store,
+                publication_store,
+                routes.clone(),
+            ),
         },
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
@@ -603,7 +638,7 @@ async fn main() -> anyhow::Result<()> {
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
     let app = lar_api::router(state).fallback_service(web);
-    // Outermost: requests for app host names never reach Lar's own routes.
+    // Outermost: requests for app host names never reach LarOS's own routes.
     let app = lar_api::gateway::front(app, gateway);
 
     let https = match config.https_addr {
@@ -637,6 +672,11 @@ async fn main() -> anyhow::Result<()> {
         remote_mounts_boot::RETRY_AFTER,
         shutdown.child_token(),
     );
+    let cloud_boot = cloud_drives_wiring::spawn_auto_mount(
+        cloud.auto_mount,
+        cloud_drives_wiring::RETRY_AFTER,
+        shutdown.child_token(),
+    );
 
     let listener = tokio::net::TcpListener::bind(config.addr)
         .await
@@ -662,6 +702,12 @@ async fn main() -> anyhow::Result<()> {
     .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
+    // rclone processes: each mount is detached lazily, then the process gets a grace period.
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let _ = cloud_boot.await;
+        cloud_mounter.stop_all().await;
+    })
+    .await;
     if let Some(https) = https {
         https.await??;
     }

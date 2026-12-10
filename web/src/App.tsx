@@ -1,4 +1,4 @@
-import { CloudOff } from "lucide-react";
+import { CloudOff } from "@/design/icons";
 import { AuthScreen } from "./auth/AuthScreen";
 import { useAuthPhase } from "./auth/useAuthPhase";
 import { Button, EmptyState } from "./design";
