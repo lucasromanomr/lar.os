@@ -1,16 +1,12 @@
 // The context menu of an installed app, shared by its desktop icon and other app lists.
 import { type AppAction, type AppDto, appsApi } from "@/api/apps";
+import { type AppSettingsSection, openAppSettings } from "@/apps/installed/openAppSettings";
 import { primaryAction } from "@/apps/installed/status";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
 import { appUrl } from "./appUrl";
 
-/** Parts of the app's settings a menu item can open. */
-export type AppSection = "general" | "ports" | "env" | "compose" | "logs";
-
 export type AppMenuHandlers = {
-  /** Opens the app's settings at a section. */
-  onSettings: (app: AppDto, section: AppSection) => void;
   /** Asks before removing the app. */
   onRemove: (app: AppDto) => void;
 };
@@ -28,9 +24,9 @@ export function openAppPage(app: AppDto): void {
 // shortcut: a failed start/stop shows no error here; the app's state in the list tells the story.
 const act = (app: AppDto, action: AppAction) => () => void appsApi.act(app.id, action).catch(() => undefined);
 
-export function appMenuItems(app: AppDto, { onSettings, onRemove }: AppMenuHandlers): MenuItem[] {
+export function appMenuItems(app: AppDto, { onRemove }: AppMenuHandlers): MenuItem[] {
   const toggle = primaryAction(app.status);
-  const section = (label: string, to: AppSection): MenuItem => ({ label, onSelect: () => onSettings(app, to) });
+  const section = (label: string, to: AppSettingsSection): MenuItem => ({ label, onSelect: () => openAppSettings(app.id, to) });
   return [
     { label: t("installed.open"), disabled: appPage(app) === null, onSelect: () => openAppPage(app) },
     { kind: "separator" },

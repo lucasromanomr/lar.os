@@ -20,7 +20,8 @@ export function useDesktopIcons(bounds: Bounds | null, linkCount: number) {
   const layout = useAsync("desktop:layout", desktopApi.layout);
   const [moved, setMoved] = useState<Map<string, Point> | null>(null);
 
-  const grid = useMemo(() => (bounds ? gridFor(bounds.width - desktopReserve(bounds).right, bounds.height) : null), [bounds]);
+  // The workspace ends above the Dock (84 px); the grid is measured on the whole desktop.
+  const grid = useMemo(() => (bounds ? gridFor(bounds.width - desktopReserve(bounds).right, bounds.height + 84) : null), [bounds]);
   const reserved = useMemo(() => (grid ? firstCells(linkCount + 1, grid) : []), [grid, linkCount]); // links + the add tile
   const list = apps.data?.apps;
   const saved = useMemo(
