@@ -8,6 +8,7 @@ import { Button, IconButton, Menu } from "@/design";
 import { t, type MessageKey } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
+import { onlyNewBuilds } from "../versions/versions";
 import { RemoveDialog } from "./RemoveDialog";
 
 type Props = {
@@ -34,7 +35,7 @@ export function Maintenance({ app, update, busy, onNotice }: Props) {
     <>
       {update && (
         <Button size="sm" variant="primary" disabled={busy} icon={<Download aria-hidden="true" />} onClick={() => start("update", () => jobsApi.update(app.id))}>
-          {update.storeVersion ? t("installed.update", { version: update.storeVersion }) : t("installed.updateBadge")}
+          {update.storeVersion ? t("installed.update", { version: update.storeVersion }) : onlyNewBuilds(update.services) ? t("installed.versions.updateBuild") : t("installed.updateBadge")}
         </Button>
       )}
       <Menu

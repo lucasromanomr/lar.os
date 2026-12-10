@@ -13,6 +13,7 @@ import { useAsync } from "@/lib/useAsync";
 import { LogViewer } from "./LogViewer";
 import { Maintenance } from "./manage/Maintenance";
 import { AppSettings } from "./settings/AppSettings";
+import { RunningVersions } from "./versions/RunningVersions";
 import { portLabel, primaryAction, statusKey, statusTone } from "./status";
 import styles from "./Installed.module.css";
 
@@ -64,6 +65,8 @@ export function AppPane({ app, update, onChanged }: Props) {
       {job?.phase === "failed" && <p className={styles.error}>{t("installed.jobFailed", { error: job.error ?? "" })}</p>}
       {failed && <p className={styles.error}>{t("installed.actionFailed")}</p>}
       {notice && <p className={styles.notice}>{t(notice)}</p>}
+
+      <RunningVersions appId={app.id} refresh={`${job?.id ?? ""}:${job?.phase ?? ""}`} />
 
       <Usage appId={app.id} />
 
