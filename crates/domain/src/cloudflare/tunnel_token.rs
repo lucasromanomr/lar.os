@@ -12,6 +12,7 @@ use crate::DomainError;
 #[derive(Clone, PartialEq, Eq)]
 pub struct TunnelToken {
     raw: String,
+    account_id: String,
     tunnel_id: String,
 }
 
@@ -35,14 +36,18 @@ impl TunnelToken {
                 .and_then(serde_json::Value::as_str)
                 .filter(|v| !v.is_empty())
         };
-        let (Some(_), Some(tunnel_id), Some(_)) = (field("a"), field("t"), field("s")) else {
+        let (Some(account_id), Some(tunnel_id), Some(_)) = (field("a"), field("t"), field("s")) else {
             return Err(invalid());
         };
         if !is_uuid(tunnel_id) {
             return Err(invalid());
         }
+        if !account_id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err(invalid());
+        }
         Ok(Self {
             raw: raw.to_owned(),
+            account_id: account_id.to_owned(),
             tunnel_id: tunnel_id.to_ascii_lowercase(),
         })
     }
@@ -50,6 +55,16 @@ impl TunnelToken {
     /// The tunnel's id (a UUID), safe to show.
     pub fn tunnel_id(&self) -> &str {
         &self.tunnel_id
+    }
+
+    /// The Cloudflare account the tunnel belongs to.
+    pub fn account_id(&self) -> &str {
+        &self.account_id
+    }
+
+    /// The `CNAME` target public names point at: `<tunnel id>.cfargotunnel.com`.
+    pub fn cname_target(&self) -> String {
+        format!("{}.cfargotunnel.com", self.tunnel_id)
     }
 
     /// The token itself, only for handing it to the connector or the store.
@@ -112,6 +127,8 @@ mod tests {
             let parsed = TunnelToken::parse(&pasted).unwrap();
             assert_eq!(parsed.tunnel_id(), ID, "{pasted}");
             assert_eq!(parsed.expose(), t);
+            assert_eq!(parsed.account_id(), "acc0123");
+            assert_eq!(parsed.cname_target(), format!("{ID}.cfargotunnel.com"));
         }
     }
 
