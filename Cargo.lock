@@ -1381,6 +1381,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lar-compose"
+version = "0.1.0"
+dependencies = [
+ "serde-saphyr",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lar-domain"
 version = "0.1.0"
 dependencies = [
@@ -1410,6 +1419,7 @@ dependencies = [
  "if-addrs",
  "instant-acme",
  "kamadak-exif",
+ "lar-compose",
  "lar-domain",
  "portable-pty",
  "rcgen",
@@ -1447,6 +1457,7 @@ dependencies = [
  "lar-application",
  "lar-domain",
  "lar-infrastructure",
+ "serde_json",
  "sha2",
  "tempfile",
  "time",

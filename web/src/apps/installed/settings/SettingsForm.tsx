@@ -1,0 +1,108 @@
+import { useState } from "react";
+import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type RestartPolicyDto } from "@/api/appJobs";
+import { ApiError } from "@/api/client";
+import { Button, ListGroup, ListRow, Section, Segmented, TextField, Toggle } from "@/design";
+import { t } from "@/i18n";
+import { noteStarted } from "@/lib/appJobs/appEvents";
+import { queuedJob } from "@/lib/appJobs/queued";
+import { draftOf, gpuSummary, patchOf, restartsApp, type SettingsDraft } from "./draft";
+import { ReadOnlyFolders } from "./ReadOnlyFolders";
+import styles from "./AppSettings.module.css";
+
+type Props = {
+  appId: string;
+  initial: AppSettingsDto;
+  /** The server's GPU hardware; `null` while unknown. */
+  gpu: GpuDto | null;
+  busy: boolean;
+};
+
+const RESTARTS: readonly RestartPolicyDto[] = ["file", "no", "always", "unless-stopped", "on-failure"];
+const NETWORKS: readonly AppNetworkDto[] = ["default", "host", "shared"];
+
+/** The settings form of one app, starting from `initial`. */
+export function SettingsForm({ appId, initial, gpu, busy }: Props) {
+  const [saved, setSaved] = useState(initial);
+  const [draft, setDraft] = useState(() => draftOf(initial));
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const patch = patchOf(saved, draft);
+  const changed = patch !== "memory" && Object.keys(patch).length > 0;
+  const set = <K extends keyof SettingsDraft>(key: K, value: SettingsDraft[K]) => setDraft({ ...draft, [key]: value });
+  const save = () => {
+    if (patch === "memory") return;
+    setSending(true);
+    setError(null);
+    jobsApi.saveSettings(appId, patch).then(
+      (answer) => {
+        if (answer.job) noteStarted(queuedJob(answer.job, "reconfigure"));
+        setSending(false);
+        setSaved(answer.settings);
+        setDraft(draftOf(answer.settings));
+      },
+      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.code === "invalid" ? e.message : t("installed.actionFailed"))),
+    );
+  };
+
+  return (
+    <Section title={t("installed.settings.title")}>
+      <ListGroup>
+        <ListRow
+          title={t("installed.settings.autoUpdate")}
+          subtitle={t("installed.settings.autoUpdateHint")}
+          trailing={<Toggle label={t("installed.settings.autoUpdate")} checked={draft.autoUpdate} onChange={(on) => set("autoUpdate", on)} />}
+        />
+        <ListRow
+          title={t("installed.settings.memory")}
+          subtitle={t("installed.settings.memoryHint")}
+          trailing={
+            <TextField
+              label={t("installed.settings.memory")}
+              hideLabel
+              inputMode="numeric"
+              className={styles.memory}
+              value={draft.memoryMib}
+              placeholder="MiB"
+              error={patch === "memory" ? t("installed.settings.memoryError") : undefined}
+              onChange={(e) => set("memoryMib", e.currentTarget.value)}
+            />
+          }
+        />
+        <ListRow
+          title={t("installed.settings.gpu")}
+          subtitle={gpu?.available ? t("installed.settings.gpuFound", { devices: gpuSummary(gpu) }) : t("installed.settings.gpuNone")}
+          trailing={
+            <Toggle
+              label={t("installed.settings.gpu")}
+              checked={draft.gpu === "auto"}
+              disabled={!gpu?.available && draft.gpu !== "auto"}
+              onChange={(on) => set("gpu", on ? "auto" : "none")}
+            />
+          }
+        />
+      </ListGroup>
+      <div className={styles.choice}>
+        <span className={styles.label}>{t("installed.settings.restart")}</span>
+        <div className={styles.scroll}>
+          <Segmented label={t("installed.settings.restart")} options={RESTARTS.map((value) => ({ value, label: t(`installed.restartPolicy.${value}`) }))} value={draft.restart} onChange={(v) => set("restart", v)} />
+        </div>
+      </div>
+      <div className={styles.choice}>
+        <span className={styles.label}>{t("installed.settings.network")}</span>
+        <div className={styles.scroll}>
+          <Segmented label={t("installed.settings.network")} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
+        </div>
+        <span className={styles.hint}>{t(`installed.networkHint.${draft.network}`)}</span>
+      </div>
+      <ReadOnlyFolders binds={saved.binds} readOnly={draft.readOnly} onChange={(readOnly) => set("readOnly", readOnly)} />
+      <div className={styles.footer}>
+        {changed && restartsApp(patch) && <span className={styles.hint}>{t("installed.settings.restartNote")}</span>}
+        {error && <span className={styles.error} role="alert">{error}</span>}
+        <Button variant="primary" size="sm" disabled={!changed || sending || busy} onClick={save}>
+          {t("installed.settings.save")}
+        </Button>
+      </div>
+    </Section>
+  );
+}

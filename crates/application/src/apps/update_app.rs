@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppId, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobPhase, carry_ports,
+    AppId, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobPhase, Permissions, carry_ports,
 };
 
 use super::{AppsRuntime, JobHandle, JobTicket};
@@ -57,6 +57,16 @@ impl UpdateApp {
         Ok(ticket)
     }
 
+    /// Whether the update asks for nothing the installed version did not
+    /// have, so it can run without asking the user again.
+    pub async fn keeps_permissions(&self, id: &AppId) -> Result<bool, DomainError> {
+        let mut record = super::require(self.rt.repo.as_ref(), id).await?;
+        let current = current_file(&self.rt, id).await?;
+        let next = self.next_file(&mut record, &current)?;
+        let (data, root) = (self.rt.files.data_dir(id), &self.rt.defaults.files_root);
+        Ok(Permissions::of(&next, &data, root).within(&Permissions::of(&current, &data, root)))
+    }
+
     /// The file to update to; sets the record's new version.
     fn next_file(
         &self,
@@ -75,13 +85,17 @@ impl UpdateApp {
     }
 }
 
-/// The app's running compose file, or `NotFound` when it has none.
+/// The app's original compose file (before its settings), or the one it runs
+/// from for apps installed before settings existed; `NotFound` without either.
 pub(super) async fn current_file(rt: &AppsRuntime, id: &AppId) -> Result<ComposeFile, DomainError> {
-    let text = rt
-        .files
-        .read_compose(id)
-        .await?
-        .ok_or_else(|| DomainError::NotFound(format!("compose file of {id}")))?;
+    let text = match rt.files.read_base(id).await? {
+        Some(base) => base,
+        None => rt
+            .files
+            .read_compose(id)
+            .await?
+            .ok_or_else(|| DomainError::NotFound(format!("compose file of {id}")))?,
+    };
     ComposeFile::parse(&text)
 }
 

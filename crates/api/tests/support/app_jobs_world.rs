@@ -27,6 +27,7 @@ pub struct World {
     pub taken: Mutex<BTreeSet<u16>>,
     pub previous: Mutex<Option<String>>,
     pub tasks: Mutex<Vec<BackgroundTask>>,
+    pub settings: Mutex<lar_domain::apps::AppSettings>,
     catalog: Arc<Catalog>,
     events: broadcast::Sender<AppEvent>,
 }
@@ -61,6 +62,7 @@ impl World {
             taken: Mutex::default(),
             previous: Mutex::default(),
             tasks: Mutex::default(),
+            settings: Mutex::default(),
             catalog: Arc::new(catalog),
             events: broadcast::channel(64).0,
         })
@@ -69,6 +71,9 @@ impl World {
     pub fn runtime(self: &Arc<Self>) -> AppsRuntime {
         AppsRuntime {
             repo: self.clone(),
+            settings: self.clone(),
+            networks: self.clone(),
+            gpu: self.clone(),
             engine: self.clone(),
             images: self.clone(),
             compose: self.clone(),
@@ -177,6 +182,12 @@ impl AppFiles for World {
     }
     fn compose_path(&self, id: &AppId) -> PathBuf {
         PathBuf::from(format!("/apps/{id}/docker-compose.yml"))
+    }
+    async fn write_base(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn read_base(&self, _: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(None)
     }
     async fn save_previous(&self, _: &AppId) -> Result<(), DomainError> {
         Ok(())

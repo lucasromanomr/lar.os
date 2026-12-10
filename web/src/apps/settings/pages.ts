@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { FolderSync, HardDrive, Info, Palette, Wifi, Zap } from "@/design/icons";
+import { FolderSync, Globe, HardDrive, Info, Palette, Wifi, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import type { MessageKey } from "@/i18n";
@@ -22,6 +22,8 @@ export const PAGES: readonly SettingsPage[] = [
     Component: lazy(() => import("./GeneralPage").then((m) => ({ default: m.GeneralPage }))) },
   { id: "network", titleKey: "settings.network", icon: Wifi, tone: "blue", section: "system",
     Component: lazy(() => import("./network/NetworkPage").then((m) => ({ default: m.NetworkPage }))) },
+  { id: "remote", titleKey: "settings.remote", icon: Globe, tone: "blue", section: "system",
+    Component: lazy(() => import("./remote/RemoteAccessPage").then((m) => ({ default: m.RemoteAccessPage }))) },
   { id: "sharing", titleKey: "settings.sharing", icon: FolderSync, tone: "cyan", section: "system",
     Component: lazy(() => import("./sharing/SharingPage").then((m) => ({ default: m.SharingPage }))) },
   { id: "storage", titleKey: "settings.storage", icon: HardDrive, tone: "graphite", section: "system",

@@ -56,9 +56,12 @@ pub fn installed_store_app(id: &str) -> InstalledApp {
 }
 
 #[derive(Default)]
-struct Machine {
+pub(super) struct Machine {
     records: HashMap<String, InstalledApp>,
     composes: HashMap<String, String>,
+    bases: HashMap<String, String>,
+    pub(super) settings: HashMap<String, AppSettings>,
+    pub(super) networks: Vec<String>,
     previous: HashMap<String, String>,
     data: HashSet<String>,
     images: HashSet<String>,
@@ -92,6 +95,9 @@ impl World {
         let me = Arc::new(self.clone());
         AppsRuntime {
             repo: me.clone(),
+            settings: me.clone(),
+            networks: me.clone(),
+            gpu: me.clone(),
             engine: Arc::new(Engine {
                 containers: Some(vec![]),
                 ..Default::default()
@@ -113,11 +119,11 @@ impl World {
         }
     }
 
-    fn with<T>(&self, f: impl FnOnce(&mut Machine) -> T) -> T {
+    pub(super) fn with<T>(&self, f: impl FnOnce(&mut Machine) -> T) -> T {
         f(&mut self.m.lock().unwrap())
     }
 
-    fn call(&self, text: String) {
+    pub(super) fn call(&self, text: String) {
         self.with(|m| m.calls.push(text));
     }
 
@@ -264,9 +270,18 @@ impl AppFiles for World {
     fn compose_path(&self, id: &AppId) -> PathBuf {
         PathBuf::from(format!("/apps/{id}/docker-compose.yml"))
     }
+    async fn write_base(&self, id: &AppId, yaml: &str) -> Result<(), DomainError> {
+        self.with(|m| m.bases.insert(id.to_string(), yaml.into()));
+        Ok(())
+    }
+    async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| m.bases.get(id.as_str()).cloned()))
+    }
     async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
         self.call(format!("save-previous {id}"));
-        let current = self.compose_of(id.as_str());
+        let current = self
+            .with(|m| m.bases.get(id.as_str()).cloned())
+            .or_else(|| self.compose_of(id.as_str()));
         self.with(|m| current.map(|c| m.previous.insert(id.to_string(), c)));
         Ok(())
     }
@@ -281,7 +296,7 @@ impl AppFiles for World {
     }
     async fn remove_app(&self, id: &AppId) -> Result<(), DomainError> {
         self.call(format!("remove-app {id}"));
-        self.with(|m| m.composes.remove(id.as_str()));
+        self.with(|m| (m.composes.remove(id.as_str()), m.bases.remove(id.as_str())));
         Ok(())
     }
     async fn remove_data(&self, id: &AppId) -> Result<(), DomainError> {

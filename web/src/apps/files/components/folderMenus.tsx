@@ -1,4 +1,4 @@
-import { FolderPlus, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
+import { FolderPlus, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
@@ -31,11 +31,18 @@ export function viewItems(folder: Folder): MenuItem[] {
   return [option("icons", t("files.view.icons"), <LayoutGrid aria-hidden="true" />), option("list", t("files.view.list"), <List aria-hidden="true" />)];
 }
 
-export type BackgroundHandlers = { onNewFolder: () => void; onUpload: () => void; onRefresh: () => void };
+export type BackgroundHandlers = {
+  onNewFolder: () => void;
+  onUpload: () => void;
+  onRefresh: () => void;
+  /** Present only in folders an import can start from (a volume or a folder in one). */
+  onImport?: () => void;
+};
 
 /** Menu for the empty space of a folder (and the "more" button on narrow windows). */
-export function backgroundItems({ onNewFolder, onUpload, onRefresh }: BackgroundHandlers): MenuItem[] {
+export function backgroundItems({ onNewFolder, onUpload, onRefresh, onImport }: BackgroundHandlers): MenuItem[] {
   return [
+    ...(onImport ? [{ label: t("files.import.menu"), icon: <HardDriveDownload aria-hidden="true" />, onSelect: onImport }] : []),
     { label: t("files.newFolder"), icon: <FolderPlus aria-hidden="true" />, onSelect: onNewFolder },
     { label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload },
     { kind: "separator" },

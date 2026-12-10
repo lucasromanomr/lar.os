@@ -1,10 +1,14 @@
 mod app_id;
 mod app_repository;
+mod app_settings;
 mod app_source;
 mod compose;
+mod compose_url;
 mod container;
 mod container_engine;
+mod custom_source;
 mod event_stream;
+mod gpu;
 mod image_ref;
 mod install_defaults;
 mod installed_app;
@@ -17,11 +21,15 @@ mod status;
 
 pub use app_id::{AppId, ComposeProject};
 pub use app_repository::AppRepository;
+pub use app_settings::{AppNetwork, AppSettings, AppSettingsRepository, RestartPolicy, SHARED_NETWORK};
 pub use app_source::AppSource;
 pub use compose::{ComposeFile, PortProtocol, RenderSettings, ServicePort};
+pub use compose_url::{ComposeUrl, is_public_ip};
 pub use container::{AppContainer, ContainerState, ContainerStats, PublishedPort};
 pub use container_engine::{ContainerAction, ContainerEngine, ContainerUsage};
+pub use custom_source::{AppForm, ComposeSources, ConvertedCompose, CustomSource, FormPort, FormVolume};
 pub use event_stream::EventStream;
+pub use gpu::{GpuDevices, GpuMode, GpuProbe};
 pub use image_ref::ImageRef;
 pub use install_defaults::InstallDefaults;
 pub use installed_app::{CustomApp, InstalledApp};
@@ -30,7 +38,7 @@ pub use logs::{LogLine, LogLines, LogQuery, LogSource, LogTail};
 pub use permissions::Permissions;
 pub use port_plan::{PortConflict, PortPlan, carry_ports, plan_ports};
 pub use ports_runtime::{
-    AppEvents, AppFiles, BackgroundTask, ComposeRunner, ContainerEvent, ContainerEvents, HostPorts,
-    ImageStore, PullProgress, TaskRunner,
+    AppEvents, AppFiles, AppNetworks, BackgroundTask, ComposeRunner, ContainerEvent, ContainerEvents,
+    HostPorts, ImageStore, PullProgress, TaskRunner,
 };
 pub use status::AppStatus;

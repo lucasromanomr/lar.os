@@ -1,0 +1,106 @@
+#![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
+
+#[allow(dead_code)] // shared with the other app job tests
+mod support {
+    pub mod app_jobs_router;
+    pub mod app_jobs_world;
+    pub mod app_world_ports;
+}
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use support::app_jobs_router::app;
+use support::app_jobs_world::World;
+use tower::ServiceExt;
+
+async fn send(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+    let req = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json");
+    let req = req
+        .body(body.map_or_else(Body::empty, |b| Body::from(b.to_string())))
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn reads_default_settings() {
+    let world = World::new();
+    world.install("web");
+    let (status, body) = send(&app(&world), "GET", "/api/v1/apps/web/settings", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "binds": []})
+    );
+    let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn patches_settings_and_starts_a_job_when_containers_change() {
+    let world = World::new();
+    world.install("web");
+    let app = app(&world);
+    let (status, body) = send(
+        &app,
+        "PATCH",
+        "/api/v1/apps/web/settings",
+        Some(json!({"autoUpdate": true})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        (body["settings"]["autoUpdate"].as_bool(), &body["job"]),
+        (Some(true), &Value::Null)
+    );
+    let change = json!({"restart": "unless-stopped", "memoryMib": 512, "network": "shared", "gpu": "auto"});
+    let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(change)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["job"]["appId"], "web");
+    assert_eq!(body["settings"]["restart"], "unless-stopped");
+    assert_eq!(body["settings"]["gpu"], "auto");
+    assert_eq!(body["settings"]["autoUpdate"], true, "fields left out are kept");
+    let (_, jobs) = send(&app, "GET", "/api/v1/apps/jobs", None).await;
+    assert_eq!(jobs[0]["kind"], "reconfigure");
+}
+
+#[tokio::test]
+async fn rejects_bad_settings() {
+    let world = World::new();
+    world.install("web");
+    let app = app(&world);
+    for bad in [json!({"memoryMib": 4}), json!({"readOnly": ["/etc"]})] {
+        let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(bad)).await;
+        assert_eq!(
+            (status, &body["code"]),
+            (StatusCode::BAD_REQUEST, &json!("invalid"))
+        );
+    }
+    let (status, _) = send(
+        &app,
+        "PATCH",
+        "/api/v1/apps/web/settings",
+        Some(json!({"network": "mesh"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn lists_the_gpu_hardware() {
+    let (status, body) = send(&app(&World::new()), "GET", "/api/v1/apps/gpu", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["renderNodes"], json!(["/dev/dri/renderD128"]));
+    assert_eq!(body["videoDevices"], json!(["/dev/video10", "/dev/media0"]));
+    assert_eq!(
+        (body["groups"].clone(), body["available"].clone()),
+        (json!([44, 993]), json!(true))
+    );
+}

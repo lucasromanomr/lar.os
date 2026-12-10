@@ -1,0 +1,175 @@
+//! Changes an app's settings. Anything that changes its containers runs as a
+//! `reconfigure` job that goes back to the old settings when the app does not start.
+
+use lar_domain::DomainError;
+use lar_domain::apps::{AppId, AppSettings, JobKind, JobPhase};
+
+use super::update_app::current_file;
+use super::{AppsRuntime, JobTicket};
+
+/// Use case: save an app's settings and apply them.
+#[derive(Clone, Debug)]
+pub struct UpdateAppSettings {
+    rt: AppsRuntime,
+}
+
+impl UpdateAppSettings {
+    /// Builds the use case.
+    pub fn new(rt: AppsRuntime) -> Self {
+        Self { rt }
+    }
+
+    /// Saves `next`. Returns the job applying it, or `None` when only
+    /// `auto_update` changed and the containers stay as they are.
+    pub async fn execute(&self, id: &AppId, next: AppSettings) -> Result<Option<JobTicket>, DomainError> {
+        super::require(self.rt.repo.as_ref(), id).await?;
+        let base = current_file(&self.rt, id).await?;
+        next.check(&base.bind_sources())?;
+        let previous = self.rt.settings.get(id).await?;
+        if (AppSettings {
+            auto_update: previous.auto_update,
+            ..next.clone()
+        }) == previous
+        {
+            self.rt.settings.save(id, &next).await?;
+            return Ok(None);
+        }
+        let job = self.rt.board.start(id, JobKind::Reconfigure)?;
+        let ticket = JobTicket {
+            job_id: job.id(),
+            app_id: id.clone(),
+        };
+        // Saved now so the answer shows them; the job puts the old ones back on failure.
+        self.rt.settings.save(id, &next).await?;
+        self.rt.run(job, move |rt, job| async move {
+            let id = job.app().clone();
+            let applied = async {
+                // Apps installed before settings existed get their original file now.
+                rt.files.write_base(&id, &base.to_yaml()?).await?;
+                rt.launch(&job, &base, &next).await
+            };
+            let Err(e) = applied.await else {
+                return Ok(());
+            };
+            job.phase(JobPhase::RollingBack, "going back to the previous settings");
+            rt.settings.save(&id, &previous).await?;
+            rt.launch(&job, &base, &previous)
+                .await
+                .map_err(|back| DomainError::External {
+                    what: "settings and rollback",
+                    reason: format!("{e}; rollback: {back}"),
+                })?;
+            Err(DomainError::Conflict(format!(
+                "the app did not start with the new settings, so the previous ones are back: {e}"
+            )))
+        });
+        Ok(Some(ticket))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lar_domain::apps::{AppNetwork, GpuMode, RestartPolicy};
+
+    use super::super::fakes::{World, installed_store_app};
+    use super::*;
+
+    const FILE: &str = "services:\n  web:\n    image: nginx:1\n    volumes: ['/files/Media:/media']\n";
+
+    fn world() -> (World, AppId) {
+        let world = World::new(vec![]);
+        world.install(installed_store_app("web"), FILE);
+        (world, AppId::parse("web").unwrap())
+    }
+
+    #[tokio::test]
+    async fn applies_settings_and_keeps_the_original() {
+        let (world, id) = world();
+        let next = AppSettings {
+            restart: Some(RestartPolicy::Always),
+            memory_mib: Some(256),
+            read_only: vec!["/files/Media".into()],
+            network: AppNetwork::Shared,
+            gpu: GpuMode::Auto,
+            ..AppSettings::default()
+        };
+        let ticket = UpdateAppSettings::new(world.runtime())
+            .execute(&id, next.clone())
+            .await
+            .unwrap();
+        assert!(ticket.is_some());
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let running = world.compose_of("web").unwrap();
+        assert!(
+            running.contains("/dev/dri/renderD128") && running.contains("\"993\""),
+            "{running}"
+        );
+        assert!(running.contains("mem_limit: 256m") && running.contains("/files/Media:/media:ro"));
+        assert_eq!(world.networks(), ["lar-shared"]);
+        let plain = UpdateAppSettings::new(world.runtime());
+        plain.execute(&id, AppSettings::default()).await.unwrap();
+        world.settle().await;
+        assert!(!world.compose_of("web").unwrap().contains("mem_limit"));
+    }
+
+    #[tokio::test]
+    async fn auto_update_alone_needs_no_job() {
+        let (world, id) = world();
+        let next = AppSettings {
+            auto_update: true,
+            ..AppSettings::default()
+        };
+        assert_eq!(
+            UpdateAppSettings::new(world.runtime())
+                .execute(&id, next)
+                .await
+                .unwrap(),
+            None
+        );
+        assert!(world.calls().contains(&"save-settings web".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn goes_back_when_the_app_does_not_start() {
+        let (world, id) = world();
+        world.fail_up();
+        let next = AppSettings {
+            memory_mib: Some(64),
+            ..AppSettings::default()
+        };
+        UpdateAppSettings::new(world.runtime())
+            .execute(&id, next)
+            .await
+            .unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Failed);
+        assert_eq!(
+            world.runtime().settings.get(&id).await.unwrap(),
+            AppSettings::default()
+        );
+        assert!(
+            !world.compose_of("web").unwrap().contains("mem_limit"),
+            "the old settings run again"
+        );
+    }
+
+    #[tokio::test]
+    async fn rejects_bad_settings_and_unknown_apps() {
+        let (world, id) = world();
+        let update = UpdateAppSettings::new(world.runtime());
+        let bad = AppSettings {
+            read_only: vec!["/etc".into()],
+            ..AppSettings::default()
+        };
+        assert!(matches!(
+            update.execute(&id, bad).await,
+            Err(DomainError::Invalid(_))
+        ));
+        let ghost = AppId::parse("ghost").unwrap();
+        assert!(matches!(
+            update.execute(&ghost, AppSettings::default()).await,
+            Err(DomainError::NotFound(_))
+        ));
+    }
+}

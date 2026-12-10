@@ -1,0 +1,146 @@
+//! Adapter: per-app settings in the `apps_settings` table.
+
+use async_trait::async_trait;
+use lar_domain::DomainError;
+use lar_domain::apps::{AppId, AppNetwork, AppSettings, AppSettingsRepository, GpuMode, RestartPolicy};
+use sqlx::SqlitePool;
+
+/// App settings in SQLite; an app without a row has the default settings.
+#[derive(Debug, Clone)]
+pub struct SqliteAppSettings {
+    pool: SqlitePool,
+}
+
+impl SqliteAppSettings {
+    /// Uses the shared database pool.
+    pub fn new(pool: SqlitePool) -> Self {
+        Self { pool }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct Row {
+    auto_update: bool,
+    restart: Option<String>,
+    memory_mib: Option<i64>,
+    read_only: String,
+    network: String,
+    gpu: String,
+}
+
+impl Row {
+    fn into_settings(self) -> Result<AppSettings, DomainError> {
+        let bad = |what: &str| DomainError::external("stored app settings", what.to_owned());
+        Ok(AppSettings {
+            auto_update: self.auto_update,
+            restart: self
+                .restart
+                .as_deref()
+                .map(RestartPolicy::parse)
+                .transpose()
+                .map_err(|_| bad("restart"))?,
+            memory_mib: self
+                .memory_mib
+                .map(u32::try_from)
+                .transpose()
+                .map_err(|_| bad("memory"))?,
+            read_only: serde_json::from_str(&self.read_only).map_err(|_| bad("read-only folders"))?,
+            network: match self.network.as_str() {
+                "default" => AppNetwork::Default,
+                "host" => AppNetwork::Host,
+                "shared" => AppNetwork::Shared,
+                _ => return Err(bad("network")),
+            },
+            gpu: match self.gpu.as_str() {
+                "none" => GpuMode::None,
+                "auto" => GpuMode::Auto,
+                _ => return Err(bad("gpu")),
+            },
+        })
+    }
+}
+
+fn network_name(n: AppNetwork) -> &'static str {
+    match n {
+        AppNetwork::Default => "default",
+        AppNetwork::Host => "host",
+        AppNetwork::Shared => "shared",
+    }
+}
+
+fn db(e: sqlx::Error) -> DomainError {
+    DomainError::external("database", e)
+}
+
+#[async_trait]
+impl AppSettingsRepository for SqliteAppSettings {
+    async fn get(&self, id: &AppId) -> Result<AppSettings, DomainError> {
+        sqlx::query_as::<_, Row>(
+            "SELECT auto_update, restart, memory_mib, read_only, network, gpu FROM apps_settings WHERE app_id = ?",
+        )
+        .bind(id.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(db)?
+        .map_or(Ok(AppSettings::default()), Row::into_settings)
+    }
+
+    async fn save(&self, id: &AppId, s: &AppSettings) -> Result<(), DomainError> {
+        let read_only =
+            serde_json::to_string(&s.read_only).map_err(|e| DomainError::external("app settings", e))?;
+        sqlx::query(
+            "INSERT OR REPLACE INTO apps_settings (app_id, auto_update, restart, memory_mib, read_only, network, gpu) \
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id.as_str())
+        .bind(s.auto_update)
+        .bind(s.restart.map(RestartPolicy::as_str))
+        .bind(s.memory_mib.map(i64::from))
+        .bind(read_only)
+        .bind(network_name(s.network))
+        .bind(match s.gpu {
+            GpuMode::None => "none",
+            GpuMode::Auto => "auto",
+        })
+        .execute(&self.pool)
+        .await
+        .map(drop)
+        .map_err(db)
+    }
+
+    async fn delete(&self, id: &AppId) -> Result<(), DomainError> {
+        sqlx::query("DELETE FROM apps_settings WHERE app_id = ?")
+            .bind(id.as_str())
+            .execute(&self.pool)
+            .await
+            .map(drop)
+            .map_err(db)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db;
+
+    #[tokio::test]
+    async fn saves_reads_and_deletes() {
+        let repo = SqliteAppSettings::new(db::memory().await.unwrap());
+        let id = AppId::parse("web").unwrap();
+        assert_eq!(repo.get(&id).await.unwrap(), AppSettings::default());
+        let settings = AppSettings {
+            auto_update: true,
+            restart: Some(RestartPolicy::UnlessStopped),
+            memory_mib: Some(512),
+            read_only: vec!["/DATA/Media".into()],
+            network: AppNetwork::Shared,
+            gpu: GpuMode::Auto,
+        };
+        repo.save(&id, &settings).await.unwrap();
+        assert_eq!(repo.get(&id).await.unwrap(), settings);
+        repo.save(&id, &AppSettings::default()).await.unwrap();
+        assert_eq!(repo.get(&id).await.unwrap(), AppSettings::default());
+        repo.delete(&id).await.unwrap();
+        assert_eq!(repo.get(&id).await.unwrap(), AppSettings::default());
+    }
+}
