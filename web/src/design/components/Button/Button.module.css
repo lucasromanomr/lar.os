@@ -8,7 +8,13 @@
   border-radius: var(--radius-full);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
-  transition: background-color var(--duration-fast), transform var(--duration-fast) var(--ease-out), opacity var(--duration-fast);
+  transition: background-color var(--duration-fast), box-shadow var(--duration-fast), scale var(--duration-base) var(--ease-spring),
+    opacity var(--duration-fast), filter var(--duration-fast);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .button svg {
@@ -17,7 +23,8 @@
 }
 
 .button:active:not(:disabled) {
-  transform: scale(0.97);
+  scale: 0.96;
+  transition-duration: var(--duration-fast);
 }
 
 .button:disabled {
@@ -28,8 +35,16 @@
 .md { font-size: var(--text-body); }
 .lg { height: var(--control-lg); padding: 0 var(--space-5); font-size: var(--text-callout); }
 
-.primary { background: var(--accent); color: var(--label-on-accent); }
-.primary:hover:not(:disabled) { background: var(--accent-hover); }
+/* A light top edge and a soft shadow of its own colour: the main action reads as raised. */
+.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, white 14%, var(--accent)), var(--accent));
+  color: var(--label-on-accent);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.25), 0 1px 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.25), 0 3px 10px -2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
 
 .secondary { background: var(--fill); color: var(--label); }
 .secondary:hover:not(:disabled) { background: var(--fill-strong); }
@@ -39,3 +54,8 @@
 
 .danger { background: var(--fill); color: var(--danger); }
 .danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+.secondary:hover:not(:disabled),
+.plain:hover:not(:disabled) {
+  box-shadow: 0 0 0 0.5px var(--border);
+}
