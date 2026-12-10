@@ -12,6 +12,7 @@ async-trait.workspace = true
 bytes.workspace = true
 futures-core.workspace = true
 thiserror.workspace = true
+time.workspace = true
 
 [lints]
 workspace = true
