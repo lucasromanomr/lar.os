@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { certificateView, daysLeft, exposurePortError, normalizeHostname, tailscaleView } from "./status";
+import { authKeyError, certificateView, daysLeft, exposurePortError, normalizeHostname, tailscaleView } from "./status";
 
 describe("remote access rules", () => {
   it("offers the next step for each Tailscale state", () => {
@@ -33,5 +33,12 @@ describe("remote access rules", () => {
     expect(exposurePortError("tailnet", 80)).toBe("settings.remote.expose.portRange");
     expect(exposurePortError("funnel", 8443)).toBeNull();
     expect(exposurePortError("funnel", 8080)).toBe("settings.remote.expose.funnelPorts");
+  });
+
+  it("checks an auth key only when one is given", () => {
+    expect(authKeyError("")).toBeNull();
+    expect(authKeyError(" tskey-auth-kAbc123CNTRL-xyz ")).toBeNull();
+    expect(authKeyError("abc")).toBe("settings.remote.tailscale.authKeyInvalid");
+    expect(authKeyError("tskey-a b")).toBe("settings.remote.tailscale.authKeyInvalid");
   });
 });

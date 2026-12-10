@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use super::docker_convert::{
     PROJECT_LABEL, SERVICE_LABEL, container_name, label, map_err, service_name, split_lines, to_container,
@@ -30,26 +30,33 @@ const STATS_CONCURRENCY: usize = 4;
 /// Docker through its Engine API (`DOCKER_HOST`, or the local socket).
 ///
 /// The client connects lazily, so a server without Docker still starts; every
-/// call then answers `Unavailable("docker")`.
+/// call then answers `Unavailable("docker")` and retries creating the client,
+/// so Docker started after LarOS is picked up without a restart.
 #[derive(Debug, Clone)]
 pub struct BollardEngine {
-    docker: Option<Docker>,
+    docker: Arc<OnceLock<Docker>>,
     pub(super) pulls: Arc<Semaphore>,
 }
 
 impl BollardEngine {
     pub fn connect() -> Self {
-        let docker = Docker::connect_with_defaults()
-            .inspect_err(|e| tracing::warn!(error = %e, "docker client not created"))
-            .ok();
-        Self {
-            docker,
+        let engine = Self {
+            docker: Arc::new(OnceLock::new()),
             pulls: Arc::new(Semaphore::new(PULL_CONCURRENCY)),
+        };
+        if let Err(e) = engine.docker() {
+            tracing::warn!(error = %e, "docker client not created; will retry on use");
         }
+        engine
     }
 
     pub(super) fn docker(&self) -> Result<&Docker, DomainError> {
-        self.docker.as_ref().ok_or(DomainError::Unavailable("docker"))
+        if let Some(docker) = self.docker.get() {
+            return Ok(docker);
+        }
+        let docker = Docker::connect_with_defaults().map_err(map_err)?;
+        // A concurrent caller may have won the race; either client works.
+        Ok(self.docker.get_or_init(|| docker))
     }
 
     /// Containers of one Compose project, oldest first (Compose creates dependencies first).

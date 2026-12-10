@@ -7,7 +7,7 @@ import { useServerSettings } from "../common/useServerSettings";
 import { useSummary } from "../common/useSummary";
 import type { ShellProps } from "../Shell";
 import { overviewLayout } from "../wm/overview";
-import type { SnapZone } from "../wm/snap";
+import type { DragPreview } from "../wm/snapBar";
 import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
@@ -17,6 +17,7 @@ import { usePaletteCommands } from "./palette/usePaletteCommands";
 import { usePaletteShortcut } from "./palette/usePaletteShortcut";
 import { MissionControl } from "./mission/MissionControl";
 import { useMissionControl } from "./mission/useMissionControl";
+import { SnapBar } from "./SnapBar";
 import { SnapPreview } from "./SnapPreview";
 import { StatusPill } from "./StatusPill";
 import { useDesktopShortcuts } from "./useDesktopShortcuts";
@@ -33,7 +34,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const wm = useWindowManager(bounds);
   const summary = useSummary();
   const settings = useServerSettings();
-  const [preview, setPreview] = useState<SnapZone | null>(null);
+  const [preview, setPreview] = useState<DragPreview | null>(null);
   const [launcher, setLauncher] = useState(false);
   const [palette, setPalette] = useState(false);
   const mission = useMissionControl();
@@ -62,7 +63,8 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       <DesktopLinks />
       <Widgets summary={summary} />
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
-        {bounds && <SnapPreview zone={preview} bounds={bounds} />}
+        {bounds && <SnapPreview zone={preview?.zone ?? null} bounds={bounds} />}
+        {bounds && <SnapBar bounds={bounds} visible={preview?.bar ?? false} active={preview?.cell ?? null} />}
         {mission.active && <MissionControl tiles={tiles} onClose={mission.hide} />}
         {bounds &&
           wm.state.windows.map((win) => {

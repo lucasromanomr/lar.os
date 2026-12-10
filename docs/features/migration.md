@@ -62,7 +62,7 @@ The database is opened with a single connection, for a few seconds, in a read-on
 | `custom_store_apps.compose_content` | same | Used when the compose file on disk is gone. |
 | `container_customizations` (containers Home io did not create) | loose containers | `keep`: they keep running and show up as loose in LarOS. |
 | `desktop_links` | link shortcuts | `later` (LarOS has no shortcuts yet). |
-| `files_local_shares` (folders shared over SMB) | shares | `later` (stage 4b). |
+| `files_local_shares` (folders shared over SMB) | shares | `import` (see "Shares" below). |
 | `files_network_shares` (mounted network folders) | mounts | `manual`: the password is encrypted with Home io's secret and is not read; the user types it again. |
 | `settings.timezone` | Settings › time zone | `later` (stage 3c). |
 | `app_stacks.tunnel_subdomain`, `public_access` + `settings.cloudflare_tunnel_*` | remote access | `later` (stage 5b). Domain and subdomains come over; the tunnel token is encrypted and must be pasted again (`manual`). |
@@ -96,6 +96,13 @@ Apps are taken over one at a time, after the account. For each one:
 4. If the install fails, **restore**: each parked container gets its name and restart policy back and is started. The item becomes `manual` with note `adoptionFailed` and the reason, and the migration goes on with the next app.
 
 Parked containers stay until someone removes them; once the app works in LarOS, `docker container prune` or Docker's own tools clean them up. Shortcut: restoring starts every parked container, also ones that were already stopped before parking.
+
+### Shares
+Home io shares a folder under a name, open to guests on the network. `source_path` is relative to Home io's `FILES_ROOT` (`/DATA` by default; e.g. `Download/torrents`), so it is joined with that root first; an absolute path is used as it is. LarOS keeps the same name and folder:
+1. The folder must be inside LarOS's Files root, because a LarOS share is a path relative to it. In trial mode the root is `/var/lib/lar/files`, so shares of `/DATA/...` show `later` with note `outsideFilesRoot`; set `LAR_FILES_ROOT=/DATA` and run again.
+2. A share whose name LarOS already has (ignoring case) is `skip`; a name LarOS does not accept is `manual`.
+3. Applying creates the share through the shares feature (same checks as the UI: the folder must exist; a missing one is `manual` with the path in the reason, and nothing is created), with guest access (as on Home io) and write access for the LarOS account that matches Home io's, which signs in with its SMB password (set it in LarOS Settings). A failure is `manual` with note `importFailed` and the reason.
+4. In trial mode LarOS's Samba file is not included by `smb.conf`, so Home io keeps serving the shares; nothing changes for clients. When switching, add LarOS's include and remove Home io's user shares (`net usershare delete <name>`) and its bind mounts.
 
 ## CasaOS and ZimaOS (design)
 ZimaOS is built on CasaOS and keeps the same things in the same places (to be confirmed on a real install before implementing).
@@ -145,11 +152,12 @@ Detection: a `runtipi` folder with `state/` and `.env` (path given by the user w
 
 ## Switching Lucas's Pi (runbook)
 1. Backup: `sudo scripts/backup-homeio.sh <external disk>`; copy the folder to the Mac as well.
-2. Install the LarOS binary (built off the Pi) with `LAR_FILES_ROOT=/DATA`, on a free port, without turning Home io off yet.
-3. `lar migrate homeio` and check the preview.
-4. `lar migrate homeio --apply --backup <dir>`: account created and apps taken over one by one (each app is down for the time its install takes).
-5. Sign in to LarOS, check apps and files; only then stop `home-server`.
-6. Going back: `systemctl start home-server` (and, if needed, the backup's `RESTORE.md`).
+2. Install LarOS with `deploy/install.sh` (trial mode, port 3100), then set `LAR_FILES_ROOT=/DATA` in `/etc/lar/lar.env` and `systemctl restart lar`, so files and shares are the same folders.
+3. Stop what could restart old stacks behind LarOS's back: Home io's app auto-update (Settings) and `systemctl disable --now homeio-scheduled-backup.timer`.
+4. Preview: `sudo bash -c 'set -a; . /etc/lar/lar.env; exec /opt/lar/bin/lar migrate homeio'`.
+5. Apply: the same with `--apply --backup <dir>`: account (skipped if one exists), apps taken over one by one (each is down while its install runs), shares created.
+6. Check: `lar-<id>` containers running, `*.homeio-parked.*` stopped; open each app; only then stop `home-server`.
+7. Undo one app: `docker compose -p lar-<id> down` (never `-v`), then rename each parked container back, restore its restart policy and start it. Undo everything: the same for each app, `systemctl start home-server`, and if needed the backup's `RESTORE.md`.
 
 ## Edge cases
 - Home io stopped: the database still answers (Postgres is a separate service). Postgres stopped: an "unavailable" error with a hint to start it.
