@@ -11,8 +11,8 @@ design/
   base/        reset, squircle, global utilities (index.css imports them all)
   theme/       theme and accent colour (appearance.ts) and the useAppearance hook
   components/  small parts: Button, IconButton, AppIcon, Card, ListGroup/ListRow, Toggle,
-               Segmented, TextField/SearchField, Badge, ProgressBar/Ring, Sparkline, Spinner,
-               Menu, Dialog, EmptyState, Sidebar/SidebarItem
+               Segmented, Select, TextField/SearchField, Badge, ProgressBar/Ring, Sparkline,
+               BarChart, Spinner, Menu, Dialog, EmptyState, Sidebar/SidebarItem
   layouts/     whole-screen parts: SplitView, Panel, PageHeader, Section
   hooks/       useMediaQuery
   lib/         cx (class name join)
@@ -24,6 +24,7 @@ design/
 - **Tokens only**: colour, spacing, radius, shadow and duration come from variables (`var(--space-4)`, `var(--label-2)`). A raw number is fine only for the component's own geometry.
 - **Names by role**, not by hue: `--label`, `--label-2`, `--fill`, `--surface`, `--panel`, `--accent`.
 - **Light and dark** through `light-dark()`: each token carries both values and the theme only switches `color-scheme` on `<html>` (`data-theme="light|dark"`; no attribute follows the system).
+- **Reduce transparency** (`data-transparency="reduced"`) turns materials solid, like the system preference; **Dock magnification** off (`data-dock-magnification="off"`) keeps Dock icons still under the pointer. Both, with theme and accent, are stored by the settings API and cached in localStorage for the first paint.
 - **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite.
 - **Squircle**: the `sq` class plus `--sq-r` set to the radius the element should look like. Chromium uses `corner-shape: squircle` with the radius ×1.6. In Safari, elements that also carry `sq-clip` (icons, thumbnails: things without an outer shadow) get a 9-slice SVG mask with the same curve (`public/images/squircle-mask.svg`, generated as an exponent-4 superellipse).
 - **Materials**: `.material` and `.material-thick` for glass (Dock, widgets, menus, dialogs). With "reduce transparency" on, they turn solid.

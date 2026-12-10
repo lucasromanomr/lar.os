@@ -4,6 +4,7 @@
 
 export { AppIcon, type AppIconProps, type Tone } from "./components/AppIcon/AppIcon";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge/Badge";
+export { BarChart, type BarChartProps, type BarDatum } from "./components/BarChart/BarChart";
 export { Button, type ButtonProps } from "./components/Button/Button";
 export { Card, type CardProps } from "./components/Card/Card";
 export { Dialog, type DialogProps } from "./components/Dialog/Dialog";
@@ -15,6 +16,7 @@ export { ContextMenuArea, Menu, type MenuItem, type MenuProps } from "./componen
 export { clampPercent, usageLevel, type UsageLevel } from "./components/Progress/level";
 export { ProgressBar, type ProgressBarProps } from "./components/Progress/ProgressBar";
 export { Ring, type RingProps } from "./components/Progress/Ring";
+export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented/Segmented";
 export { Sidebar, SidebarSection, type SidebarProps } from "./components/Sidebar/Sidebar";
 export { SidebarItem, type SidebarItemProps } from "./components/Sidebar/SidebarItem";
