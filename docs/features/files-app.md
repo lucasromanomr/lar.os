@@ -59,6 +59,15 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
 - Photos open in a full-window viewer (double-click or pinch to zoom). Videos open in a player with the folder's other videos beside it (below on phones); the next one starts when one ends. Videos the browser cannot play are converted by the server while they play, on the GPU when there is one; see [video-conversion.md](video-conversion.md).
 
+## Settings > Files
+Stored per device in `localStorage` (`lar.files`), like animations; anything unreadable falls back to the defaults.
+- Open folders as icons or list (default icons) and sort by name, date, size or kind (default name). A choice made in a window wins for that window.
+- Keep folders on top (default on).
+- Show hidden files: names starting with a dot (default off; the count in the toolbar follows).
+- Show thumbnails in the icon view (default on; off saves the server's CPU).
+- Ask before moving to Trash (default off: the Trash can restore), with "Move “name” to the Trash?".
+- Play the next video automatically (default on).
+
 ## Share links
 The backend is described in `share-links.md`; this is the screen side.
 

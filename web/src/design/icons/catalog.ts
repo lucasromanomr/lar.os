@@ -45,6 +45,7 @@ export const Eject = glyph(H.ArrowUpDoubleIcon, "up");
 export const Ellipsis = glyph(H.MoreHorizontalIcon);
 export const EthernetPort = glyph(H.EthernetPortIcon);
 export const ExternalLink = glyph(H.LinkSquare02Icon, "forward");
+export const Eye = glyph(H.ViewIcon);
 export const File = glyph(H.File01Icon);
 export const FileArchive = glyph(H.FileZipIcon);
 export const FileText = glyph(H.File02Icon);
