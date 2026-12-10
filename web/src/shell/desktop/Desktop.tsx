@@ -1,5 +1,7 @@
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { findApp } from "@/apps/registry";
+import { openSettingsPage } from "@/apps/settings/navigation";
+import { setAppearance } from "@/design/theme/appearance";
 import { t } from "@/i18n";
 import { Wallpaper } from "../common/Wallpaper";
 import { useSummary } from "../common/useSummary";
@@ -8,6 +10,9 @@ import type { SnapZone } from "../wm/snap";
 import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
+import { buildCommands } from "./palette/commands";
+import { CommandPalette } from "./palette/CommandPalette";
+import { usePaletteShortcut } from "./palette/usePaletteShortcut";
 import { SnapPreview } from "./SnapPreview";
 import { StatusPill } from "./StatusPill";
 import { useDesktopShortcuts } from "./useDesktopShortcuts";
@@ -25,12 +30,29 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const summary = useSummary();
   const [preview, setPreview] = useState<SnapZone | null>(null);
   const [launcher, setLauncher] = useState(false);
+  const [palette, setPalette] = useState(false);
   useDesktopShortcuts(wm);
+  usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
 
   const open = (id: string) => {
     setLauncher(false);
     wm.open(id);
   };
+
+  const openApp = wm.open;
+  const commands = useMemo(
+    () =>
+      buildCommands({
+        openApp,
+        openSettings: (pageId) => {
+          openSettingsPage(pageId);
+          openApp("settings");
+        },
+        setTheme: (theme) => setAppearance({ theme }),
+        signOut: onSignOut,
+      }),
+    [openApp, onSignOut],
+  );
 
   return (
     <div className={styles.desktop}>
@@ -59,6 +81,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       <Dock wm={wm} launcherOpen={launcher} onLauncher={() => setLauncher((v) => !v)} />
       <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
+      <CommandPalette open={palette} onOpenChange={setPalette} commands={commands} />
     </div>
   );
 }
