@@ -28,6 +28,22 @@ impl LocalFileStore {
             jail: Jail::open(root)?,
         })
     }
+
+    /// A read-write view of the folder `dir`, used as its own root: every path
+    /// given to it stays inside `dir` (symlinks included) and the entries it
+    /// returns are relative to `dir`. Used by public share links.
+    pub async fn scoped(&self, dir: &RelativePath) -> Result<Self, DomainError> {
+        Ok(Self {
+            jail: self.jail.scoped(dir).await?,
+        })
+    }
+
+    /// The item at `path`, its symlinks followed (inside the root only).
+    pub async fn stat(&self, path: &RelativePath) -> Result<Entry, DomainError> {
+        let real = self.jail.real(path).await?;
+        let meta = tokio::fs::metadata(&real).await.map_err(|e| io_error(e, path))?;
+        Ok(entry_from(path.clone(), &meta))
+    }
 }
 
 #[async_trait]
@@ -254,6 +270,34 @@ mod tests {
             matches!(r, Err(DomainError::Forbidden)),
             "expected Forbidden, got {r:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn scoped_store_never_leaves_its_folder() {
+        let f = fixture();
+        symlink(f.root.join("empty"), f.root.join("docs/sibling")).unwrap();
+        let docs = f.store.scoped(&p("docs")).await.unwrap();
+        let mut names: Vec<_> = docs.list(&RelativePath::root()).await.unwrap();
+        names.sort_by(|a, b| a.name.cmp(&b.name));
+        assert_eq!(names[0].path.as_str(), "B.txt");
+        assert_eq!(content(&docs, "a.txt", None).await, "hello world");
+        // A link to elsewhere in the files root is outside the scoped folder.
+        forbidden(docs.list(&p("sibling")).await);
+        forbidden(f.store.scoped(&p("out")).await);
+        assert!(f.store.scoped(&p("docs/a.txt")).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn stat_follows_links_inside_the_root_only() {
+        let f = fixture();
+        let entry = f.store.stat(&p("inner")).await.unwrap();
+        assert_eq!((entry.name.as_str(), entry.kind), ("inner", EntryKind::Dir));
+        assert_eq!(f.store.stat(&p("docs/a.txt")).await.unwrap().size_bytes, 11);
+        forbidden(f.store.stat(&p("pw")).await);
+        assert!(matches!(
+            f.store.stat(&p("nope")).await,
+            Err(DomainError::NotFound(_))
+        ));
     }
 
     #[test]
