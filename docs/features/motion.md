@@ -9,6 +9,9 @@ Durations and easings live in `web/src/design/tokens` (`--duration-*`, `--ease-*
 ## Rules
 - **Enter and leave.** Things that appear also animate when they go away. Dialogs, menus and popovers play their enter animation in reverse on `data-state="closed"`. Windows play a close animation, and minimising shrinks the window towards the Dock. The window manager keeps a leaving window mounted until its animation ends, with a 600 ms fallback so a missed `animationend` never leaves a ghost window. A leaving window ignores the pointer.
 - **Pages and lists.** `.enter` slides content in when a page or folder changes (keyed by page or path). `.enter-stagger` with `--i` delays list items by 24 ms each, capped at 8 steps so long lists stay quick.
+- **Sidebars.** Hiding a `SplitView` sidebar slides it out and the panel follows; showing it slides it back. The sidebar stays laid out while hidden (invisible, out of the tab order), so nothing plays when a window first opens.
+- **Drill-in.** Opening an item (an installed app, a store app) slides its page in from the right; going back brings the list in from the left.
+- **Press.** Buttons, tiles and chips shrink slightly while pressed; a touch hold that opens a context menu shrinks the item over the hold and springs back when the menu opens.
 - **Handheld.** Full-screen apps rise in and sink back out on close.
 - **Short.** Nothing takes longer than about 300 ms, except the minimise animation.
 

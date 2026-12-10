@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use lar_api::apps::{self, AppJobsState};
 use lar_application::apps::{
-    CheckUpdates, ConvertCustomApp, GetAppSettings, GetAppVersions, GetGpu, InstallCustomApp,
-    InstallStoreApp, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings,
-    WatchAppEvents,
+    CheckAppCompose, CheckUpdates, ConvertCustomApp, EditAppCompose, GetAppCompose, GetAppSettings,
+    GetAppVersions, GetGpu, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp,
+    ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 
 use super::app_jobs_world::World;
@@ -25,6 +25,10 @@ pub fn app(world: &Arc<World>) -> axum::Router {
         remove: RemoveApp::new(rt.clone()),
         settings: GetAppSettings::new(rt.clone()),
         update_settings: UpdateAppSettings::new(rt.clone()),
+        compose: GetAppCompose::new(rt.clone()),
+        check_compose: CheckAppCompose::new(rt.clone()),
+        edit_compose: EditAppCompose::new(rt.clone()),
+        reset_compose: ResetAppCompose::new(rt.clone()),
         gpu: GetGpu::new(world.clone()),
         jobs: ListJobs::new(rt.board.clone()),
         versions: GetAppVersions::new(rt.clone(), updates.clone()),

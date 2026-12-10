@@ -1,6 +1,10 @@
 //! Background work on apps: install, update, roll back and remove run as jobs
 //! that answer `202` right away; the UI follows them on `GET /events`.
 
+mod compose;
+mod compose_check;
+mod compose_put;
+mod compose_reset;
 mod convert;
 mod custom;
 mod dto;
@@ -13,6 +17,7 @@ mod plan;
 mod remove;
 mod rollback;
 mod settings;
+mod settings_advanced_dto;
 mod settings_dto;
 mod settings_patch;
 mod update;
@@ -24,11 +29,13 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::{delete, get, post};
 use lar_application::apps::{
-    CheckUpdates, ConvertCustomApp, GetAppSettings, GetAppVersions, GetGpu, InstallCustomApp,
-    InstallStoreApp, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings,
-    WatchAppEvents,
+    CheckAppCompose, CheckUpdates, ConvertCustomApp, EditAppCompose, GetAppCompose, GetAppSettings,
+    GetAppVersions, GetGpu, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp,
+    ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 
+pub use compose::{AppComposeDto, ComposeRequest};
+pub use compose_check::ComposeCheckDto;
 pub use convert::{ConvertRequest, ConvertedAppDto};
 pub use custom::CustomAppRequest;
 pub use dto::{JobDto, JobKindDto, JobPhaseDto, JobTicketDto};
@@ -37,6 +44,9 @@ pub use form::{AppFormDto, EnvVarDto, FormPortDto, FormVolumeDto};
 pub use gpu::GpuDto;
 pub use install::InstallRequest;
 pub use plan::{InstallPreviewDto, PermissionsDto, PlannedPortDto};
+pub use settings_advanced_dto::{
+    EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto,
+};
 pub use settings_dto::{
     AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuModeDto, ImagePolicyDto, RestartPolicyDto,
 };
@@ -56,6 +66,10 @@ pub struct AppJobsState {
     pub remove: RemoveApp,
     pub settings: GetAppSettings,
     pub update_settings: UpdateAppSettings,
+    pub compose: GetAppCompose,
+    pub check_compose: CheckAppCompose,
+    pub edit_compose: EditAppCompose,
+    pub reset_compose: ResetAppCompose,
     pub gpu: GetGpu,
     pub jobs: ListJobs,
     pub updates: Arc<CheckUpdates>,
@@ -82,5 +96,12 @@ pub fn job_routes(state: AppJobsState) -> Router {
             "/{id}/settings",
             get(settings::handle).patch(settings_patch::handle),
         )
+        .route(
+            "/{id}/compose",
+            get(compose::handle)
+                .put(compose_put::handle)
+                .delete(compose_reset::handle),
+        )
+        .route("/{id}/compose/check", post(compose_check::handle))
         .with_state(state)
 }

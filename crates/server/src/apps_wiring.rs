@@ -1,15 +1,17 @@
 //! Composition of the apps feature: its use cases, and the two background
 //! loops it needs (the daily update check and Docker's container events).
 
+use lar_domain::files::Trash;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
 use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
-    AppsRuntime, AutoUpdateApps, CheckUpdates, ControlApp, ConvertCustomApp, GetAppLogs, GetAppSettings,
-    GetAppStats, GetAppVersions, GetGpu, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs,
-    PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
+    AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckUpdates, ControlApp, ConvertCustomApp, EditAppCompose,
+    GetAppCompose, GetAppLogs, GetAppSettings, GetAppStats, GetAppVersions, GetGpu, InstallCustomApp,
+    InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp,
+    UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
@@ -35,6 +37,7 @@ pub fn build(
     config: &Config,
     db: SqlitePool,
     catalog: Arc<dyn CatalogCache>,
+    trash: Arc<dyn Trash>,
     shutdown: &CancellationToken,
 ) -> anyhow::Result<Apps> {
     let repo = Arc::new(SqliteAppRepository::new(db.clone()));
@@ -50,7 +53,7 @@ pub fn build(
         engine: engine.clone(),
         images: engine.clone(),
         compose: Arc::new(DockerComposeCli::default()),
-        files: Arc::new(LocalAppFiles::new(&config.data_dir.join("apps"), &files_root)?),
+        files: Arc::new(LocalAppFiles::new(&config.data_dir.join("apps"), &files_root)?.with_trash(trash)),
         host_ports: Arc::new(ProcHostPorts::default()),
         tasks: Arc::new(TokioTaskRunner::new(shutdown.child_token())),
         catalog,
@@ -74,7 +77,7 @@ pub fn build(
     ];
     Ok(Apps {
         state: AppsState {
-            list: ListApps::new(repo.clone(), engine.clone()),
+            list: ListApps::new(repo.clone(), engine.clone(), rt.settings.clone()),
             control: ControlApp::new(repo.clone(), engine.clone()),
             logs: GetAppLogs::new(repo.clone(), engine.clone()),
             stats: GetAppStats::new(repo, engine),
@@ -89,6 +92,10 @@ pub fn build(
             remove: RemoveApp::new(rt.clone()),
             settings: GetAppSettings::new(rt.clone()),
             update_settings: UpdateAppSettings::new(rt.clone()),
+            compose: GetAppCompose::new(rt.clone()),
+            check_compose: CheckAppCompose::new(rt.clone()),
+            edit_compose: EditAppCompose::new(rt.clone()),
+            reset_compose: ResetAppCompose::new(rt.clone()),
             gpu: GetGpu::new(rt.gpu.clone()),
             jobs: ListJobs::new(rt.board.clone()),
             versions: GetAppVersions::new(rt.clone(), updates.clone()),

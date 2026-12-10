@@ -8,13 +8,13 @@ import { AppDetail } from "./AppDetail";
 import { AppListPage } from "./AppListPage";
 import { DiscoverPage } from "./DiscoverPage";
 import { InstalledContext } from "./installed";
-import { installedByStoreId, searchTerm } from "./logic";
+import { categoryName, installedByStoreId, searchTerm } from "./logic";
 import { Skeleton } from "./Skeleton";
 import { StoreSidebar } from "./StoreSidebar";
 import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
 import { useAsync } from "@/lib/useAsync";
 import { useDebounced } from "./useDebounced";
-import type { StoreView } from "./view";
+import { pageKey, type StoreView } from "./view";
 import styles from "./Store.module.css";
 
 /**
@@ -62,7 +62,7 @@ export function Store() {
     </IconButton>
   );
   const title =
-    view.kind === "category" ? view.name : view.kind === "search" ? t("apps.store.resultsFor", { q: view.text }) : t("apps.store.discover");
+    view.kind === "category" ? categoryName(view.name) : view.kind === "search" ? t("apps.store.resultsFor", { q: view.text }) : t("apps.store.discover");
 
   const sidebar = (
     <StoreSidebar view={view} categories={home.data?.categories ?? []} search={search} onSearch={onSearch} onNavigate={navigate} />
@@ -76,19 +76,21 @@ export function Store() {
           title={detail ? "" : title}
           actions={stacked && !detail ? <SearchField value={search} onChange={onSearch} placeholder={t("apps.store.search")} clearLabel={t("common.clear")} className={styles.headerSearch} /> : undefined}
         />
-        {detail ? (
-          <AppDetail id={detail} />
-        ) : view.kind === "discover" ? (
-          home.failed ? (
-            <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={home.reload}>{t("common.retry")}</Button>} />
-          ) : home.data ? (
-            <DiscoverPage home={home.data} onOpenApp={setDetail} onOpenCategory={(name) => navigate({ kind: "category", name })} onRefreshed={home.reload} showCategories={stacked || !sidebarOpen} />
+        <div key={detail ? `app:${detail}` : pageKey(view)} className={detail ? styles.forward : styles.back}>
+          {detail ? (
+            <AppDetail id={detail} />
+          ) : view.kind === "discover" ? (
+            home.failed ? (
+              <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={home.reload}>{t("common.retry")}</Button>} />
+            ) : home.data ? (
+              <DiscoverPage home={home.data} onOpenApp={setDetail} onOpenCategory={(name) => navigate({ kind: "category", name })} onRefreshed={home.reload} showCategories={stacked || !sidebarOpen} />
+            ) : (
+              <Skeleton />
+            )
           ) : (
-            <Skeleton />
-          )
-        ) : (
-          <AppListPage query={view.kind === "category" ? { category: view.name } : { q: view.text }} onOpenApp={setDetail} />
-        )}
+            <AppListPage query={view.kind === "category" ? { category: view.name } : { q: view.text }} onOpenApp={setDetail} />
+          )}
+        </div>
       </SplitView>
     </InstalledContext.Provider>
   );

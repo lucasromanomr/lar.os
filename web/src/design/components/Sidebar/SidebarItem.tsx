@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { ContextMenuArea, type MenuItem } from "../Menu/Menu";
 import styles from "./Sidebar.module.css";
 
 export type SidebarItemProps = {
@@ -15,12 +16,13 @@ export type SidebarItemProps = {
    */
   disabled?: boolean;
   onSelect: () => void;
+  /** Right-click / long-press menu of the item (remove, reorder...). */
+  menu?: MenuItem[];
 };
 
 /** One entry of a SidebarSection. The selected one gets the accent tint. */
-export function SidebarItem({ label, icon, selected, trailing, disabled, onSelect }: SidebarItemProps) {
-  return (
-    <li>
+export function SidebarItem({ label, icon, selected, trailing, disabled, onSelect, menu }: SidebarItemProps) {
+  const button = (
       <button
         type="button"
         className={cx(styles.item, selected && styles.selected, "sq")}
@@ -32,6 +34,6 @@ export function SidebarItem({ label, icon, selected, trailing, disabled, onSelec
         <span className={styles.itemLabel}>{label}</span>
         {trailing !== undefined && <span className={styles.trailing}>{trailing}</span>}
       </button>
-    </li>
   );
+  return <li>{menu ? <ContextMenuArea items={menu}>{button}</ContextMenuArea> : button}</li>;
 }

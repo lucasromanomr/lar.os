@@ -82,3 +82,40 @@
   font-family: var(--font-mono);
   white-space: pre-wrap;
 }
+
+/* Code gets the sheet's room: tall, monospaced, one line per line with sideways scrolling. */
+.code textarea {
+  min-height: max(300px, 46dvh);
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+.command textarea {
+  min-height: 180px;
+}
+
+/* The form's three lists side by side when they fit, stacked on a phone. */
+.lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-3);
+}
+
+/* Review: details and permissions on the left, the file on the right when there is room. */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@container (min-width: 720px) {
+  .review {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+
+  .review .code textarea {
+    min-height: max(360px, 56dvh);
+  }
+}

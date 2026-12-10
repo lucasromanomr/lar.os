@@ -1,15 +1,25 @@
+mod archive;
 mod byte_range;
 mod byte_stream;
+mod copier;
+mod copy_name;
 mod entry;
 mod file_store;
 mod path;
+mod sidebar;
 mod thumbnailer;
 mod trash;
+mod tree_info;
 
+pub use archive::{ArchiveKind, Archiver, archive_name};
 pub use byte_range::ByteRange;
 pub use byte_stream::ByteStream;
+pub use copier::FileCopier;
+pub use copy_name::free_copy_name;
 pub use entry::{Download, Entry, EntryKind};
 pub use file_store::FileStore;
 pub use path::{FileName, RelativePath};
+pub use sidebar::{SidebarPlaces, SidebarStore};
 pub use thumbnailer::{THUMBNAIL_SIZE, Thumbnailer, has_thumbnail};
 pub use trash::{Trash, TrashItem};
+pub use tree_info::{TreeInfo, TreeMeasurer};
