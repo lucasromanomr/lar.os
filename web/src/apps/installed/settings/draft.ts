@@ -1,5 +1,5 @@
 // An app's settings as the form holds them, and the smallest PATCH that saves the changes.
-import type { AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuDto, GpuModeDto, RestartPolicyDto } from "@/api/appJobs";
+import type { AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuDto, GpuModeDto, ImagePolicyDto, RestartPolicyDto } from "@/api/appJobs";
 
 /** Mirrors the server: below this most apps do not start. */
 export const MIN_MEMORY_MIB = 32;
@@ -12,11 +12,12 @@ export type SettingsDraft = {
   readOnly: string[];
   network: AppNetworkDto;
   gpu: GpuModeDto;
+  imagePolicy: ImagePolicyDto;
 };
 
 /** The form's starting values. */
 export function draftOf(s: AppSettingsDto): SettingsDraft {
-  return { autoUpdate: s.autoUpdate, restart: s.restart, memoryMib: s.memoryMib === null ? "" : String(s.memoryMib), readOnly: s.readOnly, network: s.network, gpu: s.gpu };
+  return { autoUpdate: s.autoUpdate, restart: s.restart, memoryMib: s.memoryMib === null ? "" : String(s.memoryMib), readOnly: s.readOnly, network: s.network, gpu: s.gpu, imagePolicy: s.imagePolicy };
 }
 
 /** The memory field as a number (0 = no limit), or `null` when it is not a valid limit. */
@@ -41,6 +42,7 @@ export function patchOf(saved: AppSettingsDto, draft: SettingsDraft): AppSetting
   if (!sameSet(draft.readOnly, saved.readOnly)) patch.readOnly = draft.readOnly;
   if (draft.network !== saved.network) patch.network = draft.network;
   if (draft.gpu !== saved.gpu) patch.gpu = draft.gpu;
+  if (draft.imagePolicy !== saved.imagePolicy) patch.imagePolicy = draft.imagePolicy;
   return patch;
 }
 

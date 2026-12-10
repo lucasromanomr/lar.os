@@ -4,8 +4,9 @@ use std::sync::Arc;
 
 use lar_api::apps::{self, AppJobsState};
 use lar_application::apps::{
-    CheckUpdates, ConvertCustomApp, GetAppSettings, GetGpu, InstallCustomApp, InstallStoreApp, ListJobs,
-    PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
+    CheckUpdates, ConvertCustomApp, GetAppSettings, GetAppVersions, GetGpu, InstallCustomApp,
+    InstallStoreApp, ListJobs, PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings,
+    WatchAppEvents,
 };
 
 use super::app_jobs_world::World;
@@ -13,6 +14,7 @@ use super::app_jobs_world::World;
 /// `/api/v1/apps` with every job route.
 pub fn app(world: &Arc<World>) -> axum::Router {
     let rt = world.runtime();
+    let updates = Arc::new(CheckUpdates::new(rt.clone()));
     let state = AppJobsState {
         plan: PlanInstall::new(rt.clone()),
         install: InstallStoreApp::new(rt.clone()),
@@ -25,7 +27,8 @@ pub fn app(world: &Arc<World>) -> axum::Router {
         update_settings: UpdateAppSettings::new(rt.clone()),
         gpu: GetGpu::new(world.clone()),
         jobs: ListJobs::new(rt.board.clone()),
-        updates: Arc::new(CheckUpdates::new(rt)),
+        versions: GetAppVersions::new(rt.clone(), updates.clone()),
+        updates,
         events: WatchAppEvents::new(world.clone(), world.clone()),
     };
     axum::Router::new().nest("/api/v1/apps", apps::job_routes(state))

@@ -1,7 +1,7 @@
 //! DTOs of an app's settings.
 
 use lar_application::apps::AppSettingsView;
-use lar_domain::apps::{AppNetwork, AppSettings, GpuMode, RestartPolicy};
+use lar_domain::apps::{AppNetwork, AppSettings, GpuMode, ImagePolicy, RestartPolicy};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -39,6 +39,16 @@ pub enum GpuModeDto {
     Auto,
 }
 
+/// How the app follows its image tags: `follow` runs what the tag points to
+/// after each update; `pinned` keeps the exact builds running when it was set.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ImagePolicyDto {
+    Follow,
+    Pinned,
+}
+
 /// An app's settings.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -52,6 +62,7 @@ pub struct AppSettingsDto {
     pub read_only: Vec<String>,
     pub network: AppNetworkDto,
     pub gpu: GpuModeDto,
+    pub image_policy: ImagePolicyDto,
     /// Host folders the app mounts.
     pub binds: Vec<String>,
 }
@@ -74,6 +85,8 @@ pub struct AppSettingsPatch {
     pub network: Option<AppNetworkDto>,
     #[ts(optional)]
     pub gpu: Option<GpuModeDto>,
+    #[ts(optional)]
+    pub image_policy: Option<ImagePolicyDto>,
 }
 
 impl AppSettingsPatch {
@@ -91,6 +104,15 @@ impl AppSettingsPatch {
                 GpuModeDto::None => GpuMode::None,
                 GpuModeDto::Auto => GpuMode::Auto,
             }),
+            // Pinning keeps the pins already made; the use case makes them otherwise.
+            image_policy: match (self.image_policy, current.image_policy) {
+                (None, policy) => policy,
+                (Some(ImagePolicyDto::Follow), _) => ImagePolicy::Follow,
+                (Some(ImagePolicyDto::Pinned), ImagePolicy::Follow) => {
+                    ImagePolicy::Pinned(Default::default())
+                }
+                (Some(ImagePolicyDto::Pinned), pinned) => pinned,
+            },
         }
     }
 }
@@ -107,6 +129,11 @@ impl From<AppSettingsView> for AppSettingsDto {
             gpu: match s.gpu {
                 GpuMode::None => GpuModeDto::None,
                 GpuMode::Auto => GpuModeDto::Auto,
+            },
+            image_policy: if s.image_policy.is_pinned() {
+                ImagePolicyDto::Pinned
+            } else {
+                ImagePolicyDto::Follow
             },
             binds: v.binds,
         }
