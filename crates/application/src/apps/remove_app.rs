@@ -1,5 +1,5 @@
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, JobKind, JobPhase};
+use lar_domain::apps::{AppId, JobKind, JobLogLevel, JobPhase};
 
 use super::{AppsRuntime, JobTicket};
 
@@ -16,8 +16,9 @@ impl RemoveApp {
 
     /// With `delete_data`, the app's data folder and named volumes go too.
     pub async fn execute(&self, id: &AppId, delete_data: bool) -> Result<JobTicket, DomainError> {
-        super::require(self.rt.repo.as_ref(), id).await?;
-        let job = self.rt.board.start(id, JobKind::Remove)?;
+        let record = super::require(self.rt.repo.as_ref(), id).await?;
+        let label = self.rt.label_of(&record).await?;
+        let job = self.rt.board.start(id, JobKind::Remove, label)?;
         tracing::info!(app = %id, delete_data, "removing app at the user's request");
         let ticket = JobTicket {
             job_id: job.id(),
@@ -37,6 +38,7 @@ impl RemoveApp {
             job.phase(JobPhase::Removing, "deleting files");
             rt.files.remove_app(&id).await?;
             if delete_data {
+                job.log(JobLogLevel::Info, "Moving the app's data to the trash");
                 rt.files.remove_data(&id).await?;
             }
             rt.settings.delete(&id).await?;

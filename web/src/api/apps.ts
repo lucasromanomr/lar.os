@@ -12,6 +12,7 @@ import { locale } from "@/i18n";
 
 export type { AppDto } from "./generated/AppDto";
 export type { AppStatusDto as AppStatus } from "./generated/AppStatusDto";
+export type { PresenceDto } from "./generated/PresenceDto";
 export type { ContainerDto } from "./generated/ContainerDto";
 export type { AppsOverviewDto, AppUsageDto, LogLineDto, StoreAppDto, StoreAppSummaryDto, StoreCategoryDto, StoreHomeDto };
 
@@ -44,6 +45,12 @@ export const appsApi = {
   stats: (id: string) => request<AppUsageDto>("GET", `/v1/apps/${encodeURIComponent(id)}/stats`),
   logs: (id: string, tail: number) => request<LogLineDto[]>("GET", `/v1/apps/${encodeURIComponent(id)}/logs?tail=${tail}`),
 };
+
+/** Address of `GET /api/v1/apps/{id}/logs/download`: a text file of the last lines, of one service or all. */
+export function logsDownloadUrl(id: string, service: string | null): string {
+  const query = service ? `?service=${encodeURIComponent(service)}` : "";
+  return `/api/v1/apps/${encodeURIComponent(id)}/logs/download${query}`;
+}
 
 /** Whether live log streaming works here (not in mock mode, which has no server). */
 export const canFollowLogs = import.meta.env.VITE_MOCK !== "1" && typeof EventSource !== "undefined";

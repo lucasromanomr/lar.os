@@ -11,7 +11,7 @@ use lar_domain::DomainError;
 use lar_domain::apps::*;
 use lar_domain::store::{Catalog, LocalizedText, StoreApp};
 
-use super::fakes::{Engine, Events};
+use super::fakes::{Engine, Events, Logs};
 use super::{AppsRuntime, JobBoard};
 use crate::store::fakes::FakeCache;
 
@@ -89,7 +89,7 @@ impl World {
         Self {
             m: Arc::default(),
             catalog: Arc::new(FakeCache::with(catalog)),
-            board: JobBoard::new(Arc::new(Events::default())),
+            board: JobBoard::new(Arc::new(Events::default()), Arc::new(Logs::default())),
         }
     }
 
@@ -186,6 +186,12 @@ impl World {
     pub fn last_job(&self) -> Job {
         self.board.list().remove(0)
     }
+    /// The text of every line the newest job logged.
+    pub fn last_log(&self) -> Vec<String> {
+        let id = self.last_job().id;
+        let (_, lines) = self.board.log_since(id, 0).unwrap();
+        lines.into_iter().map(|l| l.text).collect()
+    }
 }
 
 #[async_trait]
@@ -259,8 +265,17 @@ impl ImageStore for World {
 
 #[async_trait]
 impl ComposeRunner for World {
-    async fn up(&self, project: &ComposeProject, _: &Path) -> Result<(), DomainError> {
+    async fn up(
+        &self,
+        project: &ComposeProject,
+        _: &Path,
+        output: &(dyn Fn(ComposeLine) + Send + Sync),
+    ) -> Result<(), DomainError> {
         self.call(format!("up {project}"));
+        output(ComposeLine {
+            text: format!("Container {project}-web-1  Started"),
+            stderr: true,
+        });
         match self.with(|m| m.fail_up) {
             true => Err(DomainError::external("docker compose", "container is unhealthy")),
             false => Ok(()),

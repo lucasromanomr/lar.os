@@ -11,10 +11,10 @@ use futures_util::stream;
 use lar_application::apps::{AppsRuntime, JobBoard};
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppContainer, AppEvent, AppEvents, AppFiles, AppId, AppRepository, BackgroundTask, ComposeProject,
-    ComposeRunner, ContainerAction, ContainerEngine, ContainerEvent, ContainerEvents, ContainerUsage,
-    EventStream, HostPorts, ImageRef, ImageStore, InstallDefaults, InstalledApp, LocalImage, LogLines,
-    LogQuery, PullProgress, TaskRunner,
+    AppContainer, AppEvent, AppEvents, AppFiles, AppId, AppRepository, BackgroundTask, ComposeLine,
+    ComposeProject, ComposeRunner, ContainerAction, ContainerEngine, ContainerEvent, ContainerEvents,
+    ContainerUsage, EventStream, HostPorts, ImageRef, ImageStore, InstallDefaults, InstalledApp, JobLogEvent,
+    JobLogFeed, LocalImage, LogLines, LogQuery, PullProgress, TaskRunner,
 };
 use lar_domain::store::{Catalog, CatalogCache, LocalizedText, StoreApp};
 use tokio::sync::broadcast;
@@ -33,6 +33,7 @@ pub struct World {
     pub original: Mutex<Option<String>>,
     catalog: Arc<Catalog>,
     events: broadcast::Sender<AppEvent>,
+    logs: broadcast::Sender<JobLogEvent>,
 }
 
 impl World {
@@ -70,6 +71,7 @@ impl World {
             original: Mutex::default(),
             catalog: Arc::new(catalog),
             events: broadcast::channel(64).0,
+            logs: broadcast::channel(256).0,
         })
     }
 
@@ -86,7 +88,7 @@ impl World {
             host_ports: self.clone(),
             tasks: self.clone(),
             catalog: self.clone(),
-            board: JobBoard::new(self.clone()),
+            board: JobBoard::new(self.clone(), self.clone()),
             defaults: Arc::new(InstallDefaults {
                 arch: "arm64".into(),
                 puid: 1000,
@@ -173,7 +175,16 @@ impl ImageStore for World {
 
 #[async_trait]
 impl ComposeRunner for World {
-    async fn up(&self, _: &ComposeProject, _: &Path) -> Result<(), DomainError> {
+    async fn up(
+        &self,
+        _: &ComposeProject,
+        _: &Path,
+        output: &(dyn Fn(ComposeLine) + Send + Sync),
+    ) -> Result<(), DomainError> {
+        output(ComposeLine {
+            text: "Container web  Started".into(),
+            stderr: true,
+        });
         Ok(())
     }
     async fn down(&self, _: &ComposeProject, _: Option<&Path>, _: bool) -> Result<(), DomainError> {
@@ -259,6 +270,18 @@ impl AppEvents for World {
     }
     fn subscribe(&self) -> EventStream<AppEvent> {
         let rx = self.events.subscribe();
+        EventStream::new(stream::unfold(rx, |mut rx| async move {
+            rx.recv().await.ok().map(|e| (e, rx))
+        }))
+    }
+}
+
+impl JobLogFeed for World {
+    fn publish(&self, event: JobLogEvent) {
+        let _ = self.logs.send(event);
+    }
+    fn subscribe(&self) -> EventStream<JobLogEvent> {
+        let rx = self.logs.subscribe();
         EventStream::new(stream::unfold(rx, |mut rx| async move {
             rx.recv().await.ok().map(|e| (e, rx))
         }))

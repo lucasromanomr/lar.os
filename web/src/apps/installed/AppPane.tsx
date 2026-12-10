@@ -2,13 +2,16 @@ import { useRef, useState } from "react";
 import type { AppUpdateDto } from "@/api/appJobs";
 import { appsApi, type AppAction, type AppDto } from "@/api/apps";
 import { apiErrorText, ruleError } from "@/api/errorKey";
-import { Badge, ListGroup, ListRow, Section } from "@/design";
+import { Badge, Button, ListGroup, ListRow, Section } from "@/design";
+import { Activity } from "@/design/icons";
 import { t, type MessageKey } from "@/i18n";
+import { JobLogSheet } from "@/lib/appJobs/JobLogSheet";
 import { JobProgress } from "@/lib/appJobs/JobProgress";
 import { isFinished } from "@/lib/appJobs/jobs";
+import { jobPresence } from "@/lib/appJobs/presence";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
 import { appUrl } from "@/lib/appUrl";
-import { LogViewer } from "./LogViewer";
+import { LogViewer } from "./logs/LogViewer";
 import type { AppSettingsTarget } from "./openAppSettings";
 import { useScrollToSection } from "./useScrollToSection";
 import { asPage, type SettingsPage } from "./settings/pages";
@@ -43,6 +46,10 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
   const requested = target && target.seq > sheet.seq ? asPage(target.section) : null;
   const page = requested ?? sheet.page;
   const showPage = (next: SettingsPage | null) => setSheet({ page: next, seq: target?.seq ?? 0 });
+  // The job log, open by the person or by an `openAppSettings(id, "joblog")` request.
+  const [log, setLog] = useState({ open: false, seq: 0 });
+  const logOpen = (target?.section === "joblog" && target.seq > log.seq) || log.open;
+  const showLog = (open: boolean) => setLog({ open, seq: target?.seq ?? 0 });
   const job = useAppEvents().jobs.get(app.id);
   const running = job && !isFinished(job.phase) ? job : undefined;
   // A maintenance job (install, update, settings...) owns the app until it ends.
@@ -63,6 +70,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
     <div ref={pane} className={`${styles.pane} ${styles.forward}`}>
       <AppHeader
         app={app}
+        presence={running ? jobPresence(running.kind) : app.presence}
         url={url}
         locked={locked}
         onAct={act}
@@ -72,6 +80,14 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
         onNotice={setNotice}
       />
       {running && <JobProgress job={running} />}
+      {job && (running || job.phase === "failed") && (
+        <p className={styles.jobLog}>
+          <Button size="sm" variant="plain" icon={<Activity aria-hidden="true" />} onClick={() => showLog(true)}>
+            {t(job.kind === "install" ? "joblog.viewInstall" : "joblog.view")}
+          </Button>
+        </p>
+      )}
+      {job && <JobLogSheet jobId={job.id} appName={app.name} open={logOpen} onOpenChange={showLog} />}
       {job?.phase === "failed" && (
         <p className={styles.error}>
           {t("installed.jobFailedShort")}

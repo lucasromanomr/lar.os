@@ -4,9 +4,10 @@ import { jobsApi } from "@/api/appJobs";
 import { type AppDto, appsApi } from "@/api/apps";
 import { openAppSettings } from "@/apps/installed/openAppSettings";
 import type { MenuItem } from "@/design";
-import { Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
+import { Activity, Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
 import { t, type MessageKey } from "@/i18n";
-import { noteStarted } from "@/lib/appJobs/appEvents";
+import { noteStarted, snapshot } from "@/lib/appJobs/appEvents";
+import { activeJob } from "@/lib/appJobs/jobs";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { type AppMenuAction, type AppMenuState, appMenuEntries } from "./appMenuEntries";
 import { appUrl } from "./appUrl";
@@ -40,6 +41,8 @@ const ICONS: Partial<Record<MessageKey, ReactNode>> = {
   "appMenu.ports": <Network aria-hidden="true" />,
   "appMenu.env": <KeyRound aria-hidden="true" />,
   "installed.logs": <FileText aria-hidden="true" />,
+  "appMenu.installLog": <Activity aria-hidden="true" />,
+  "appMenu.jobLog": <Activity aria-hidden="true" />,
   "installed.updateBadge": <Download aria-hidden="true" />,
   "installed.menu.uninstall": <Trash2 aria-hidden="true" />,
 };
@@ -63,7 +66,9 @@ export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[]
         return onRemove(app);
     }
   };
-  const state = { url, updatable: handlers.updatable ?? false, locked: handlers.locked ?? false };
+  // Callers that do not say (the desktop) get the job from the shared feed.
+  const job = handlers.job !== undefined ? handlers.job : activeJob(snapshot().jobs, app.id)?.kind;
+  const state = { url, updatable: handlers.updatable ?? false, locked: handlers.locked ?? false, job };
   return appMenuEntries(app, state).map((entry) =>
     entry === "separator"
       ? { kind: "separator" }
