@@ -43,6 +43,9 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   `POST /api/v1/shares/setup` edits the `smb.conf` Home io serves from.
 /// - **Tailscale**: every write. The client and its `serve` config belong to
 ///   the machine, and Home io can drive the same `tailscaled`.
+/// - **Docker space**: the cleanup and the weekly cleanup switch. Docker is
+///   shared with Home io, whose stopped containers and images LarOS cannot
+///   tell apart from leftovers. The preview only reads, so it stays allowed.
 pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     if !is_write(method) {
         return false;
@@ -52,6 +55,9 @@ pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     }
     if let Some(rest) = under(path, "/api/v1/power") {
         return matches!(rest, "/restart" | "/shutdown" | "/schedule");
+    }
+    if let Some(rest) = under(path, "/api/v1/docker") {
+        return rest != "/space/preview";
     }
     under(path, "/api/v1/shares").is_some() || under(path, "/api/v1/tailscale").is_some()
 }
@@ -117,6 +123,14 @@ mod tests {
         ));
         assert!(is_machine_wide(&Method::PUT, "/api/v1/shares/time-machine"));
         assert!(is_machine_wide(&Method::POST, "/api/v1/shares/setup"));
+    }
+
+    #[test]
+    fn docker_cleanups_are_refused_but_not_the_preview() {
+        assert!(is_machine_wide(&Method::POST, "/api/v1/docker/space/clean"));
+        assert!(is_machine_wide(&Method::PUT, "/api/v1/docker/space/auto"));
+        assert!(!is_machine_wide(&Method::POST, "/api/v1/docker/space/preview"));
+        assert!(!is_machine_wide(&Method::GET, "/api/v1/docker/space"));
     }
 
     #[test]
