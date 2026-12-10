@@ -191,6 +191,7 @@ Um PR só é aberto com `scripts/ci.sh` passando, e o resultado vai na descriç�
 - **Skills** (`.claude/skills/`, lista em [`.claude/skills/README.md`](.claude/skills/README.md)):
   - escrever Rust: `rust-best-practices`, `rust-patterns`, `idiomatic-rust`, `ownership-not-clone`
   - erros e async: `rust-errors`, `m06-error-handling`, `rust-async-patterns`, `m07-concurrency`
+  - concurrency: `tokio-async-code-review` (with `review-verification-protocol`), `async-rust`, `rust-concurrency`. Use them to write and review any code with `tokio::spawn`, `select!`, locks, channels, atomics or `spawn_blocking`.
   - arquitetura: `clean-architecture`, `hexagonal-architecture`, `solid`
   - web: `domain-web`
   - testes: `rust-testing`

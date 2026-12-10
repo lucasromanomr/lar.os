@@ -4,6 +4,8 @@ Cada etapa termina com o `main` funcionando. Dentro de uma etapa, as trilhas rod
 
 Legenda: ✅ feito · 🔄 em andamento · ⏳ a fazer
 
+What each competitor has and what this plan still lacks is in [`benchmark.md`](benchmark.md) (items L1–L26 and differentiators D1–D16).
+
 ## Etapa 0: Fundação ✅
 Workspace em cinco crates, regra de dependência verificada, primeira fatia (`GET /api/v1/system/summary`), skills e plugins, créditos e ADRs.
 

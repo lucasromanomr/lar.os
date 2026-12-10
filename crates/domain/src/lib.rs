@@ -9,6 +9,7 @@ pub mod error;
 pub mod files;
 pub mod gateway;
 pub mod migration;
+pub mod network;
 pub mod settings;
 pub mod system;
 pub mod terminal;
