@@ -11,6 +11,7 @@ mod get_time_machine;
 mod list_shares;
 mod set_smb_password;
 mod set_time_machine;
+mod set_up_samba;
 mod sync_shares;
 mod update_share;
 
@@ -24,5 +25,6 @@ pub use get_time_machine::GetTimeMachine;
 pub use list_shares::{ListShares, SharesOverview};
 pub use set_smb_password::SetSmbPassword;
 pub use set_time_machine::SetTimeMachine;
+pub use set_up_samba::SetUpSamba;
 pub use sync_shares::SyncShares;
 pub use update_share::UpdateShare;

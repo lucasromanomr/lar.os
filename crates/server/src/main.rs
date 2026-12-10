@@ -88,8 +88,8 @@ use lar_application::share_links::{
     ShareAccess, UnlockShare,
 };
 use lar_application::shares::{
-    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SyncShares,
-    UpdateShare,
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
+    SyncShares, UpdateShare,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
@@ -115,8 +115,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer,
-    SqliteSidebarStore,
+    FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer,
+    PdftoppmThumbnailer, SqliteSidebarStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -177,10 +177,16 @@ async fn main() -> anyhow::Result<()> {
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
-        thumbnail: GetThumbnail::new(Arc::new(PdftoppmThumbnailer::open(
-            &config.files_root,
-            config.data_dir.join("thumbnails"),
-        )?)),
+        thumbnail: GetThumbnail::new(
+            Arc::new(PdftoppmThumbnailer::open(
+                &config.files_root,
+                config.data_dir.join("thumbnails"),
+            )?),
+            Arc::new(FfmpegThumbnailer::open(
+                &config.files_root,
+                config.data_dir.join("thumbnails"),
+            )?),
+        ),
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
@@ -398,10 +404,17 @@ async fn main() -> anyhow::Result<()> {
         set_password: SetSmbPassword::new(share_changes.clone(), users.clone(), Arc::new(SmbpasswdUsers)),
         get_time_machine: GetTimeMachine::new(share_changes.clone()),
         set_time_machine: SetTimeMachine::new(share_changes.clone(), users.clone()),
+        setup: SetUpSamba::new(share_changes.clone()),
     };
-    // Rewrites Samba's include file from the database once at start (nothing without Samba).
-    // Cancelling midway is safe: the file is swapped in by a single rename.
-    let sync_shares = SyncShares::new(share_changes);
+    // Rewrites Samba's include file from the database once at start (nothing without Samba)
+    // and, outside trial mode, adds its include line to smb.conf when missing, so installs
+    // and updates need no manual step. In trial mode Home io serves from the same smb.conf.
+    // Cancelling midway is safe: both files are swapped in by a single rename.
+    let sync_shares = if config.trial {
+        SyncShares::new(share_changes)
+    } else {
+        SyncShares::new(share_changes).setting_up_samba()
+    };
     let shares_sync_stop = shutdown.child_token();
     tokio::spawn(async move {
         tokio::select! {

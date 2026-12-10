@@ -13,8 +13,8 @@ Offer folders of the files root (`LAR_FILES_ROOT`) to computers and phones on th
 - **Share password**: SMB clients cannot use LarOS's own sign-in, so each user gets a separate share password (8 to 127 characters, no control characters). It is handed only to Samba, which keeps its own hash; LarOS never stores it, logs it or returns it.
 
 ## How the configuration is applied
-- LarOS owns **one** Samba include file, `LAR_SAMBA_CONF` (production `/etc/samba/lar.conf`; development `./data/samba/lar.conf`). It is rendered entirely from the database by a pure function, so it can always be rebuilt. LarOS never edits the user's `smb.conf`.
-- `smb.conf` must contain, in its `[global]` section, `include = <LAR_SAMBA_CONF>`. LarOS only checks for that line and reports `needsInclude` when it is missing (comment lines do not count).
+- LarOS owns **one** Samba include file, `LAR_SAMBA_CONF` (production `/etc/samba/lar.conf`; development `./data/samba/lar.conf`). It is rendered entirely from the database by a pure function, so it can always be rebuilt.
+- `smb.conf` must contain, in its `[global]` section, `include = <LAR_SAMBA_CONF>`. That line is the **only** change LarOS ever makes to Samba's own `smb.conf`; it adds it by itself (see "Setting Samba up"). The status reports `needsInclude` while it is missing (comment lines and includes in other sections do not count).
 - Every share is written with `force user = root` / `force group = root`, modes `0664`/`0775` and `wide links = no`: files under the root belong to root, as when LarOS writes them itself; Samba still checks who signs in (`valid users`), and guest shares are `read only` with a `write list` of the listed users. Every other share writes an empty `write list`, so one in `smb.conf`'s `[global]` cannot override `read only`. The file ends with a `[global]` header, so whatever `smb.conf` has after the `include` line is global again.
 - When there is a guest share, the file adds its own `[global]` section with `map to guest = Bad User`. When Time Machine is on, that section also loads `catia fruit streams_xattr` with `fruit:aapl = yes` for every share (Macs negotiate Apple extensions on their first connection); the Time Machine share sets `fruit:time machine = yes` and, with a quota, `fruit:time machine max size = <N>G`.
 - Macs find the destination by mDNS: Samba registers itself with Avahi (`multicast dns register`, on by default) and advertises the Time Machine share (`_adisk._tcp`). That needs `avahi-daemon` running; LarOS writes no Avahi service file.
@@ -31,7 +31,31 @@ Every change (create, update, delete, Time Machine, share password, start-up syn
 
 If writing the file fails after the database was saved, the next change (or the start-up sync) first rewrites the file from the database, so a retried request (a DELETE that now answers 404) cannot leave the old share served.
 
-Handlers run the change in its own task, so a client that disconnects cannot stop it halfway. At start-up LarOS rewrites the file from the database once (in the background; skipped without Samba).
+Handlers run the change in its own task, so a client that disconnects cannot stop it halfway. At start-up LarOS rewrites the file from the database once (in the background; skipped without Samba) and sets Samba up when needed (see below).
+
+## Setting Samba up
+Nobody should have to edit `smb.conf` by hand. LarOS adds its `include =` line:
+- **At start-up**, which happens on every install and update: after rewriting its include file, the start-up sync adds the line when Samba is installed and the line is missing. Skipped in trial mode (below). A failure is only logged; the Sharing page then offers the button.
+- **On request**: `POST /api/v1/shares/setup` ("Set up automatically" on the Sharing page) does the same at any time. It is safe to repeat; a second run only rewrites the include file and reloads Samba, which is also how "Try again" retries a failed reload.
+
+How the line is placed (a pure function, `with_include`):
+- It goes after the last parameter of the `[global]` section, never in the middle: Samba keeps reading in whatever section the included file ended in, so a global parameter after it would land in LarOS's last share.
+- Parameters before the first section count as `[global]`, as Samba reads them. Without a `[global]` section, one is created after those parameters (at the top of a usual file).
+- Nothing changes when an equivalent line is already in `[global]`: the name `include` in any case, any spacing around `=`, continuation lines (`\`) joined; `#` and `;` lines are comments. Other sections, comments, includes of other files and `\r\n` line endings stay as they are.
+
+How the file is changed (under the same lock as every share change):
+1. Write LarOS's include file from the database (checked with `testparm` first), so the check below sees what will be included.
+2. Read `smb.conf` (a symlink is followed and the real file changed). Missing is `NotFound`.
+3. Write the new text to a hidden temporary file next to it, with the same mode and owner, and `fsync` it.
+4. `testparm -s <temporary>` must accept it (`Invalid` otherwise; `Unavailable` without `testparm`). If `smb.conf` changed meanwhile, stop with `Conflict`.
+5. Copy the old file to `smb.conf.lar-backup-<UTC time>` next to it; only the newest three such backups are kept.
+6. `rename` the temporary file over `smb.conf`. Any failure before this step leaves `smb.conf` untouched (and removes the temporary file).
+7. Reload Samba (`smbcontrol smbd reload-config`); if that fails, typically because `smbd` is not running, `systemctl restart smbd`. If both fail the setup still succeeds with `reloaded: false`: the line is in place, Samba just is not serving it yet.
+
+The Sharing page shows, in order: Samba running; Samba needs setup, with **Set up automatically**; the setup running; a failed setup, with a translated reason (no `smb.conf`, refused by Samba's check, Samba's tools missing, Samba would not reload), **Try again**, and the manual line only as a last resort in a collapsed "Set it up by hand"; Samba stopped; Samba not installed.
+
+### Trial mode
+In trial mode Home io still serves its shares from the same `smb.conf`, so LarOS leaves it alone: the start-up sync does not add the line and `POST /api/v1/shares/setup` answers 403 `trial_mode` like every share change. The Sharing page explains that Home io is serving the shares and LarOS takes over once it leaves trial mode, with no button and no manual line.
 
 ## Without Samba
 On a machine without Samba (`smbd` not found), every route still works: shares and the Time Machine destination are saved, the status says `installed: false`, nothing is written to `/etc/samba` and nothing is reloaded. The file is written at the next change or start-up once Samba is installed. Setting a share password needs Samba and answers `Unavailable` (503). LarOS never installs packages.
@@ -51,6 +75,7 @@ All routes require a session.
 - `PATCH /api/v1/shares/{id}` with any of those fields → the share after the change. The folder is checked again only when `path` changes.
 - `DELETE /api/v1/shares/{id}` → 204. The folder and its files stay.
 - `PUT /api/v1/shares/users/{username}/password` with `{ password }` → 204.
+- `POST /api/v1/shares/setup` → `{ changed, reloaded }`. Errors: `smb.conf` missing `not_found` (404), refused by `testparm` `invalid` (400), Samba or `testparm` missing `unavailable` (503), trial mode `trial_mode` (403), anything else `internal` (500).
 - `GET /api/v1/shares/time-machine` and `PUT /api/v1/shares/time-machine` with `{ enabled, name, path, quotaGb?, users? }` (the whole destination).
 
 Errors: bad input `Invalid` (400), name taken `Conflict` (409), unknown id or user `NotFound` (404), Samba missing for passwords `Unavailable` (503).
@@ -63,4 +88,5 @@ Errors: bad input `Invalid` (400), name taken `Conflict` (409), unknown id or us
 ## Not covered yet
 - Per-user permissions per share beyond read-only/read-write, and Unix ownership per user (everything is written as root).
 - Removing a user's Samba account when the LarOS user is deleted.
-- Real-hardware checks: `testparm`, `smbcontrol`, `smbpasswd` and Time Machine discovery are only exercised on a machine with Samba (the Pi).
+- Real-hardware checks: `testparm`, `smbcontrol`, `systemctl restart smbd`, `smbpasswd` and Time Machine discovery are only exercised on a machine with Samba (the Pi); tests stand in for them with `true`/`false` and fakes.
+- Undoing the setup: LarOS never removes its `include =` line; the backups next to `smb.conf` hold the file as it was.

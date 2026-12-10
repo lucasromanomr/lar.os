@@ -14,6 +14,15 @@ pub struct SambaStatus {
     pub needs_include: bool,
 }
 
+/// What setting Samba up for LarOS did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SambaSetup {
+    /// `smb.conf` was changed (false: it already included LarOS's file).
+    pub changed: bool,
+    /// Samba reloaded (or restarted) with the new configuration.
+    pub reloaded: bool,
+}
+
 /// Port: the Samba server process.
 #[async_trait]
 pub trait SambaService: Send + Sync {
@@ -26,4 +35,7 @@ pub trait SambaService: Send + Sync {
     /// Ends every open connection to the share `name`, so clients reconnect
     /// under the current rules (a reload alone leaves them on the old ones).
     async fn close_share(&self, name: &str) -> Result<(), DomainError>;
+    /// Starts (or restarts) the server through the service manager, for when
+    /// it is not running and so cannot be asked to reload.
+    async fn restart(&self) -> Result<(), DomainError>;
 }

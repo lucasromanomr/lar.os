@@ -1,3 +1,5 @@
+mod include;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 
@@ -85,10 +87,7 @@ impl SharesCoordinator {
 
     /// Renders and installs the file for what the database holds. Call with the lock held.
     pub(super) async fn publish_saved(&self) -> Result<(), DomainError> {
-        let store = self.store();
-        let specs: Vec<ShareSpec> = store.list().await?.into_iter().map(|s| s.spec).collect();
-        let time_machine = store.time_machine().await?;
-        let prepared = self.prepare(&specs, &time_machine).await?;
+        let prepared = self.prepare_saved().await?;
         self.publish(prepared).await
     }
 
@@ -177,31 +176,47 @@ impl SharesCoordinator {
         if !prepared.installed {
             return Ok(());
         }
-        if let Err(e) = self.inner.config.install(&prepared.text).await {
+        let previous = self.install(&prepared.text).await?;
+        // A server that is stopped reads the new file when it starts.
+        if let Err(e) = self.inner.service.reload().await {
+            tracing::warn!(error = %e, "could not make Samba reload its configuration");
+        }
+        self.close_changed(previous, &prepared.text).await;
+        Ok(())
+    }
+
+    /// Writes the include file. On failure the next change first rewrites it
+    /// from the database; on success, returns the file it replaced.
+    async fn install(&self, text: &str) -> Result<Option<String>, DomainError> {
+        if let Err(e) = self.inner.config.install(text).await {
             tracing::error!(error = %e, "could not write the Samba include file; it is rewritten on the next change or start");
             self.inner.stale.store(true, Ordering::SeqCst);
             return Err(e);
         }
         self.inner.stale.store(false, Ordering::SeqCst);
-        let previous = {
-            let mut last = self.inner.last.lock().unwrap_or_else(PoisonError::into_inner);
-            last.replace(prepared.text.clone())
-        };
-        // A server that is stopped reads the new file when it starts.
-        if let Err(e) = self.inner.service.reload().await {
-            tracing::warn!(error = %e, "could not make Samba reload its configuration");
-        }
-        // Open connections keep the rules they started with: end them on every
-        // share that is gone or changed, so revoked access stops now.
+        let mut last = self.inner.last.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(last.replace(text.to_owned()))
+    }
+
+    /// Open connections keep the rules they started with: end them on every
+    /// share that is gone or changed since `previous`, so revoked access stops now.
+    async fn close_changed(&self, previous: Option<String>, text: &str) {
         for name in previous
-            .map(|old| changed_sections(&old, &prepared.text))
+            .map(|old| changed_sections(&old, text))
             .unwrap_or_default()
         {
             if let Err(e) = self.inner.service.close_share(&name).await {
                 tracing::warn!(error = %e, share = %name, "could not close connections to a changed share");
             }
         }
-        Ok(())
+    }
+
+    /// Renders the include file for what the database holds now.
+    pub(super) async fn prepare_saved(&self) -> Result<Prepared, DomainError> {
+        let store = self.store();
+        let specs: Vec<ShareSpec> = store.list().await?.into_iter().map(|s| s.spec).collect();
+        let time_machine = store.time_machine().await?;
+        self.prepare(&specs, &time_machine).await
     }
 
     /// Samba's state on this machine.

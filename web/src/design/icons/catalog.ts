@@ -66,6 +66,7 @@ export const HeartPulse = glyph(H.PulseRectangle01Icon, "pulse");
 export const History = glyph(H.Clock05Icon, "spin");
 export const House = glyph(H.Home01Icon);
 export const Image = glyph(H.Image01Icon);
+export const ImageUp = glyph(H.ImageUpload01Icon, "up");
 export const Info = glyph(H.InformationCircleIcon);
 export const KeyRound = glyph(H.Key01Icon, "wiggle");
 export const Layers = glyph(H.Layers01Icon);

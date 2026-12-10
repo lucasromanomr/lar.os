@@ -24,6 +24,11 @@ function publish(next: SettingsDto): void {
   for (const listener of listeners) listener();
 }
 
+/** Takes settings the server answered from another route (such as a wallpaper upload). */
+export function publishServerSettings(next: SettingsDto): void {
+  publish(next);
+}
+
 /** The last known settings, `null` until the first load answers. */
 export function getServerSettings(): SettingsDto | null {
   return current;

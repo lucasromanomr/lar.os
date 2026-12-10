@@ -37,7 +37,24 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let mut child = Command::new(program)
+    run_at(program, program, args, stdin, limit).await
+}
+
+/// [`run`] for a program at a given location (or name on `PATH`); errors name it `label`.
+pub(super) async fn run_at<P, I, S>(
+    label: &'static str,
+    path: P,
+    args: I,
+    stdin: Option<&[u8]>,
+    limit: Duration,
+) -> Result<Finished, DomainError>
+where
+    P: AsRef<OsStr>,
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let program = label;
+    let mut child = Command::new(path)
         .args(args)
         .env("LC_ALL", "C")
         .stdin(if stdin.is_some() {

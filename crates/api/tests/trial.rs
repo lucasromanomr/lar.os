@@ -40,6 +40,7 @@ const REFUSED: &[(Method, &str)] = &[
     (Method::DELETE, "/api/v1/shares/1"),
     (Method::PUT, "/api/v1/shares/users/lucas/password"),
     (Method::PUT, "/api/v1/shares/time-machine"),
+    (Method::POST, "/api/v1/shares/setup"),
 ];
 
 /// Reads and writes that stay inside LarOS's own data.
