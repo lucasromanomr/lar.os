@@ -1366,5 +1366,8 @@
   "settings.appearance.font.hint": "Only on this device.",
   "settings.font.nunito": "Nunito",
   "settings.font.inter": "Inter",
-  "settings.font.system": "System"
+  "settings.font.system": "System",
+  "shell.appFailed": "This app could not open.",
+  "shell.appFailed.hint": "LarOS may have been updated while this page was open. Reload to get the new version.",
+  "shell.reload": "Reload"
 }
