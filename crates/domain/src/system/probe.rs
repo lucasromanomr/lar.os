@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+
 use async_trait::async_trait;
 
 use super::{ProcessInfo, SystemMetrics, SystemSummary};
@@ -21,4 +23,13 @@ pub trait MetricsProbe: Send + Sync {
 #[async_trait]
 pub trait ProcessProbe: Send + Sync {
     async fn processes(&self) -> Result<Vec<ProcessInfo>, DomainError>;
+}
+
+/// Port: the machine's own host name and the addresses of its network interfaces.
+#[async_trait]
+pub trait AddressProbe: Send + Sync {
+    /// The kernel's host name.
+    async fn hostname(&self) -> Result<String, DomainError>;
+    /// Every address of every interface, loopback included (the caller filters).
+    async fn interface_ips(&self) -> Result<Vec<IpAddr>, DomainError>;
 }
