@@ -13,13 +13,14 @@ use lar_api::files::{self, FilesState};
 use lar_application::files::{
     CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
     GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
+    RestoreFromTrash, SearchFiles, SetSidebar, TrashEntry, UploadFile,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
     ArchiveKind, Archiver, ByteRange, ByteStream, ContentKind, Download, Entry, EntryKind, FileCopier,
-    FileIdentifier, FileIdentity, FileName, FileStore, MediaThumbnailer, RelativePath, SidebarPlaces,
-    SidebarStore, ThumbnailSource, Thumbnailer, Trash, TrashItem, TreeInfo, TreeMeasurer,
+    FileIdentifier, FileIdentity, FileName, FileSearcher, FileStore, MediaThumbnailer, RelativePath,
+    SearchQuery, SearchResult, SidebarPlaces, SidebarStore, ThumbnailSource, Thumbnailer, Trash, TrashItem,
+    TreeInfo, TreeMeasurer,
 };
 use tower::ServiceExt;
 
@@ -239,6 +240,26 @@ impl FileIdentifier for Fake {
     }
 }
 
+#[async_trait]
+impl FileSearcher for Fake {
+    async fn search(&self, query: &SearchQuery) -> Result<SearchResult, DomainError> {
+        check(&query.dir)?;
+        let found = entry(
+            RelativePath::parse("docs/Relatorio.pdf").unwrap(),
+            EntryKind::File,
+            3,
+        );
+        Ok(SearchResult {
+            entries: if query.matches_name(&found.name) {
+                vec![found]
+            } else {
+                vec![]
+            },
+            truncated: false,
+        })
+    }
+}
+
 /// Never saved: every request builds a new app, so `GET` always sees the defaults.
 #[async_trait]
 impl SidebarStore for Fake {
@@ -265,6 +286,7 @@ fn app() -> axum::Router {
         extract: ExtractArchive::new(store.clone(), store.clone()),
         info: GetEntryInfo::new(store.clone()),
         identify: IdentifyFile::new(store.clone()),
+        search: SearchFiles::new(store.clone()),
         get_sidebar: GetSidebar::new(store.clone()),
         set_sidebar: SetSidebar::new(store.clone()),
         trash: TrashEntry::new(store.clone()),
@@ -776,6 +798,25 @@ async fn identify_tells_the_content_type() {
     );
     assert_eq!(
         get("/api/v1/files/identify?path=missing").await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn search_finds_by_name_and_checks_the_filters() {
+    let r = get("/api/v1/files/search?path=docs&q=relat%C3%B3rio").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["entries"][0]["path"], "docs/Relatorio.pdf");
+    assert_eq!(r.json()["truncated"], false);
+    for bad in ["q=a", "q=ab&kind=planet", "q=ab&path=../x", "q=ab&minBytes=-1"] {
+        assert_eq!(
+            get(&format!("/api/v1/files/search?{bad}")).await.status,
+            StatusCode::BAD_REQUEST,
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        get("/api/v1/files/search?path=missing&q=ab").await.status,
         StatusCode::NOT_FOUND
     );
 }

@@ -36,6 +36,9 @@ The server runs as root, so a badly resolved path would be an open door to the w
 ## Identify
 `GET /api/v1/files/identify?path=<file>` returns `{ kind, mime, extension }`, telling what a file holds by its content, not its name. The server reads at most the first 8 KB and matches known signatures; `kind` is one of `image`, `video`, `audio`, `archive`, `document`, `font`, `application`, `text` or `unknown`. PDF counts as `document`. Bytes without a signature are `text` (`text/plain`) when they are valid UTF-8 without control characters, otherwise `unknown` (`application/octet-stream`). Folders and the root answer `400`. The Files app uses it for the Open With sheet.
 
+## Search
+`GET /api/v1/files/search?path=<dir>&q=<text>[&kind=folder|image|video|audio|document|archive][&minBytes=N][&withinDays=N]` returns `{ entries, truncated }`: items below `dir` whose names contain `q` (2 to 200 characters; case and Latin accents ignored). The walk is breadth first, sorted by name within each folder, never follows links and skips names starting with `.`. Kinds other than `folder` are told by extension; `minBytes` keeps only files. It stops at 500 results, 300,000 items visited or 8 seconds, with `truncated: true`. There is no index: each search walks the disk.
+
 ## Upload
 `POST /api/v1/files/upload?dir=<folder>&name=<name>[&overwrite=1]`, with the raw file as the body:
 - The body is written gradually to a hidden temporary file in the same folder and only renamed to the final name at the end. The final name never points to a half-written file (only the hidden temporary `.lar-upload-*` shows up while the upload runs); if the connection drops, the temporary file is deleted.
