@@ -273,7 +273,13 @@ async fn wifi_networks_and_scan() {
     let f = fixture();
     let r = send(app(&f), "GET", "/api/v1/network/wifi/networks", None).await;
     assert_eq!(r.status, StatusCode::OK);
-    let casa = r.json.as_array().unwrap().iter().find(|n| n["ssid"] == "Casa").unwrap();
+    let casa = r
+        .json
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["ssid"] == "Casa")
+        .unwrap();
     assert_eq!(casa["signalPercent"], 70);
     assert_eq!(casa["security"], "wpaPersonal");
     assert_eq!(casa["band"], "5GHz");

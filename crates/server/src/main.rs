@@ -7,6 +7,7 @@ mod cloud_drives_wiring;
 mod config;
 mod connection_ends;
 mod disks_monitor;
+mod docker_space_wiring;
 mod energy_sampler;
 mod exposure_listeners;
 mod https;
@@ -232,6 +233,8 @@ async fn main() -> anyhow::Result<()> {
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
     let apps = apps_wiring::build(&config, db.clone(), catalog, trash, &shutdown)?;
+    let (docker_space, docker_space_weekly) =
+        docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,
@@ -600,6 +603,7 @@ async fn main() -> anyhow::Result<()> {
         shares,
         share_links,
         volumes: volumes_state,
+        docker_space,
         imports,
         gateway: gateway_state,
         cloudflare: CloudflareState {
@@ -776,7 +780,14 @@ async fn main() -> anyhow::Result<()> {
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh, import_worker);
+        let _ = tokio::join!(
+            disk_monitor,
+            sampler,
+            schedule,
+            catalog_refresh,
+            import_worker,
+            docker_space_weekly
+        );
         for task in apps.background {
             let _ = task.await;
         }

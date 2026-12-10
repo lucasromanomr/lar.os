@@ -5,7 +5,7 @@
  */
 .backdrop {
   position: absolute;
-  inset: calc(-1 * var(--safe-top)) calc(-1 * var(--safe-right)) calc(-1 * (84px + var(--safe-bottom))) calc(-1 * var(--safe-left));
+  inset: calc(-1 * var(--safe-top)) calc(-1 * var(--safe-right)) calc(-1 * (84px * var(--density) + var(--safe-bottom))) calc(-1 * var(--safe-left));
   z-index: 0;
   background: var(--scrim);
   -webkit-backdrop-filter: var(--blur-regular);

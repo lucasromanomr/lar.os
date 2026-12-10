@@ -9,6 +9,7 @@ pub mod cloud_drives;
 pub mod cloudflare;
 pub mod desktop;
 pub mod disks;
+pub mod docker_space;
 pub mod files;
 pub mod gateway;
 pub mod imports;
