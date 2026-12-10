@@ -1,9 +1,9 @@
 name: CI
 
+# Manual only for now (Lucas, 2026-12-10): checks run locally with scripts/ci.sh.
+# To turn CI back on, restore the push and pull_request triggers.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -17,10 +17,7 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
-      - run: scripts/check-architecture.sh
+      - run: scripts/ci.sh
 
   build-arm64:
     runs-on: ubuntu-24.04

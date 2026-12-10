@@ -1,13 +1,16 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
-use std::net::SocketAddr;
+mod config;
+
 use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
+use lar_api::system::SystemState;
 use lar_application::system::GetSystemSummary;
 use lar_infrastructure::system::ProcfsSystemProbe;
+use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -15,21 +18,27 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
+    let config = config::Config::from_env()?;
 
-    let addr: SocketAddr = std::env::var("LAR_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:3000".into())
-        .parse()
-        .context("LAR_ADDR must look like 0.0.0.0:3000")?;
+    std::fs::create_dir_all(&config.data_dir)
+        .with_context(|| format!("create {}", config.data_dir.display()))?;
+    let _db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
 
     let state = AppState {
-        get_system_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
+        system: SystemState {
+            get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
+        },
     };
 
-    let listener = tokio::net::TcpListener::bind(addr)
+    // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
+    let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
+    let app = lar_api::router(state).fallback_service(web);
+
+    let listener = tokio::net::TcpListener::bind(config.addr)
         .await
-        .with_context(|| format!("bind {addr}"))?;
-    tracing::info!(%addr, "lar listening");
-    axum::serve(listener, lar_api::router(state))
+        .with_context(|| format!("bind {}", config.addr))?;
+    tracing::info!(addr = %config.addr, "lar listening");
+    axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

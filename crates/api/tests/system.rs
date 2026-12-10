@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
+use lar_api::system::SystemState;
 use lar_api::{AppState, router};
 use lar_application::system::GetSystemSummary;
 use lar_domain::DomainError;
@@ -24,7 +25,9 @@ impl SystemProbe for Fixed {
 
 fn app(probe: Fixed) -> axum::Router {
     router(AppState {
-        get_system_summary: GetSystemSummary::new(Arc::new(probe)),
+        system: SystemState {
+            get_summary: GetSystemSummary::new(Arc::new(probe)),
+        },
     })
 }
 
