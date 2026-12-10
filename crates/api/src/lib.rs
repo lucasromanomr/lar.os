@@ -12,6 +12,7 @@ pub mod files;
 pub mod gateway;
 pub mod migration;
 pub mod network;
+pub mod power;
 pub mod remote_mounts;
 pub mod settings;
 pub mod shares;
@@ -45,7 +46,8 @@ pub fn router(state: AppState) -> Router {
             .nest(
                 "/api/v1/remote-mounts",
                 remote_mounts::routes(state.remote_mounts),
-            ),
+            )
+            .nest("/api/v1/power", power::routes(state.power)),
         state.auth.clone(),
     );
 
