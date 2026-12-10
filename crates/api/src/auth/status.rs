@@ -16,14 +16,23 @@ pub struct AuthStatusDto {
     pub user: Option<AuthUserDto>,
 }
 
+/// `GET /api/v1/auth/status`. For a signed-in browser it also sets the
+/// session cookie again: a cookie from before the move to `Path=/api` is
+/// rescoped the next time the UI loads, without waiting for a new sign-in.
 pub async fn handle(
     State(state): State<AuthState>,
     headers: HeaderMap,
-) -> Result<Json<AuthStatusDto>, ApiError> {
+) -> Result<(Option<cookie::SetCookies>, Json<AuthStatusDto>), ApiError> {
     let token = cookie::read_token(&headers);
     let status = state.status.execute(token.as_ref()).await?;
-    Ok(Json(AuthStatusDto {
-        setup_required: status.setup_required,
-        user: status.user.map(Into::into),
-    }))
+    let rescoped = token
+        .filter(|_| status.user.is_some())
+        .map(|token| cookie::session(&token, &headers));
+    Ok((
+        rescoped,
+        Json(AuthStatusDto {
+            setup_required: status.setup_required,
+            user: status.user.map(Into::into),
+        }),
+    ))
 }

@@ -120,6 +120,7 @@ impl IssueAcmeCertificate {
             not_after: previous.as_ref().map_or(std::time::UNIX_EPOCH, |c| c.not_after),
             status: CertificateStatus::Pending,
             last_error: None,
+            acme_environment: previous.as_ref().and_then(|c| c.acme_environment),
         };
         self.store.record(&cert).await?;
         // Every failure after the pending row lands in `failed` with its reason.
@@ -150,6 +151,7 @@ impl IssueAcmeCertificate {
             names: settings.names(),
             not_after: issued.not_after,
             status: CertificateStatus::Active,
+            acme_environment: Some(settings.environment()),
             ..cert.clone()
         };
         self.store.save(&stored, &issued.material).await?;
@@ -160,7 +162,7 @@ impl IssueAcmeCertificate {
 
 #[cfg(test)]
 mod tests {
-    use lar_domain::certificates::{ApiToken, ChallengeMethod, needs_renewal};
+    use lar_domain::certificates::{AcmeEnvironment, ApiToken, ChallengeMethod, needs_renewal};
     use lar_domain::gateway::Hostname;
 
     use super::super::fake::Fakes;
@@ -191,6 +193,7 @@ mod tests {
         let cert = f.issue_acme().execute().await.unwrap();
         assert_eq!(cert.status, CertificateStatus::Active);
         assert_eq!(cert.names, ["home.example.com", "*.home.example.com"]);
+        assert_eq!(cert.acme_environment, Some(AcmeEnvironment::Production));
         assert!(!needs_renewal(Some(&cert), &cert.names, f.now()));
         let calls = f.calls();
         let order: Vec<&str> = calls
@@ -269,5 +272,6 @@ mod tests {
         assert_eq!(listed[0].status, CertificateStatus::Failed);
         assert_eq!(listed[0].names, first.names);
         assert_eq!(listed[0].not_after, first.not_after);
+        assert_eq!(listed[0].acme_environment, first.acme_environment);
     }
 }

@@ -32,7 +32,7 @@ mod tests {
 
     async fn pending(f: &Fakes) -> String {
         SetWifiEnabled::new(f.net.clone(), f.changes.clone())
-            .execute(true)
+            .execute(true, lar_domain::network::RequestOrigin::default())
             .await
             .unwrap()
             .token

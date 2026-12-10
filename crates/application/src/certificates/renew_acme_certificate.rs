@@ -9,7 +9,9 @@ use lar_domain::certificates::{AcmeSettingsStore, CertificateStatus, Certificate
 use super::IssueAcmeCertificate;
 
 /// Use case: run daily. Issues again when the domain's certificate is missing,
-/// failed, has fewer than 30 days left or no longer covers the configured names.
+/// failed, has fewer than 30 days left, no longer covers the configured names
+/// or came from another Let's Encrypt environment than the configured one
+/// (a staging test followed by the switch to production).
 #[derive(Clone)]
 pub struct RenewAcmeCertificate {
     issue: IssueAcmeCertificate,
@@ -52,7 +54,13 @@ impl RenewAcmeCertificate {
             CertificateStatus::Pending => !self.issue.is_running(),
             CertificateStatus::Active => false,
         });
-        if !unfinished && !needs_renewal(current.as_ref(), &settings.names(), self.clock.now()) {
+        let other_environment = current
+            .as_ref()
+            .is_some_and(|c| !c.issued_by(settings.environment()));
+        if !unfinished
+            && !other_environment
+            && !needs_renewal(current.as_ref(), &settings.names(), self.clock.now())
+        {
             return Ok(false);
         }
         self.issue.execute().await?;
@@ -64,7 +72,7 @@ impl RenewAcmeCertificate {
 mod tests {
     use std::time::Duration;
 
-    use lar_domain::certificates::{AcmeSettings, ChallengeMethod};
+    use lar_domain::certificates::{AcmeEnvironment, AcmeSettings, ChallengeMethod};
     use lar_domain::gateway::Hostname;
 
     use super::super::fake::Fakes;
@@ -106,6 +114,56 @@ mod tests {
         f.acme_store.save(&s).await.unwrap();
         let mut cert = f.issue_acme().execute().await.unwrap();
         cert.status = CertificateStatus::Pending;
+        f.store.record(&cert).await.unwrap();
+        assert!(renew.execute().await.unwrap());
+        assert!(!renew.execute().await.unwrap());
+    }
+
+    fn settings(staging: bool) -> AcmeSettings {
+        AcmeSettings::new(
+            Hostname::parse("home.example.com").unwrap(),
+            "",
+            staging,
+            ChallengeMethod::Http01,
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn switching_from_staging_to_production_issues_again() {
+        let f = Fakes::default();
+        let renew =
+            RenewAcmeCertificate::new(f.issue_acme(), f.acme_store.clone(), f.store.clone(), f.clock());
+        f.acme_store.save(&settings(true)).await.unwrap();
+        assert!(renew.execute().await.unwrap());
+        assert!(!renew.execute().await.unwrap(), "staging certificate is current");
+
+        f.acme_store.save(&settings(false)).await.unwrap();
+        assert!(
+            renew.execute().await.unwrap(),
+            "production replaces the staging certificate"
+        );
+        let (cert, _) = f
+            .store
+            .load(&settings(false).certificate_id())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(cert.acme_environment, Some(AcmeEnvironment::Production));
+        assert!(!renew.execute().await.unwrap());
+
+        f.acme_store.save(&settings(true)).await.unwrap();
+        assert!(renew.execute().await.unwrap(), "and back to staging");
+    }
+
+    #[tokio::test]
+    async fn a_certificate_of_unknown_environment_is_replaced() {
+        let f = Fakes::default();
+        let renew =
+            RenewAcmeCertificate::new(f.issue_acme(), f.acme_store.clone(), f.store.clone(), f.clock());
+        f.acme_store.save(&settings(false)).await.unwrap();
+        let mut cert = f.issue_acme().execute().await.unwrap();
+        cert.acme_environment = None;
         f.store.record(&cert).await.unwrap();
         assert!(renew.execute().await.unwrap());
         assert!(!renew.execute().await.unwrap());

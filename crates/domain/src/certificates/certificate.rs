@@ -39,6 +39,15 @@ pub enum CertificateSource {
     Tailscale,
 }
 
+/// The Let's Encrypt directory a certificate came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AcmeEnvironment {
+    /// Trusted certificates, strict issuance limits.
+    Production,
+    /// Untrusted test certificates, generous limits.
+    Staging,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CertificateStatus {
     Active,
@@ -56,6 +65,18 @@ pub struct Certificate {
     pub not_after: SystemTime,
     pub status: CertificateStatus,
     pub last_error: Option<String>,
+    /// For Let's Encrypt certificates, the environment that issued the files on
+    /// disk. `None` for other sources and for certificates recorded before
+    /// LarOS kept it.
+    pub acme_environment: Option<AcmeEnvironment>,
+}
+
+impl Certificate {
+    /// Whether the files on disk came from `wanted`. An unknown environment
+    /// counts as another one, so a certificate of unknown origin is replaced.
+    pub fn issued_by(&self, wanted: AcmeEnvironment) -> bool {
+        self.acme_environment == Some(wanted)
+    }
 }
 
 /// PEM chain and private key. `Debug` never prints the key.
@@ -97,6 +118,7 @@ mod tests {
             not_after: SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000 + days_left * 86_400),
             status: CertificateStatus::Active,
             last_error: None,
+            acme_environment: None,
         }
     }
 
@@ -125,6 +147,15 @@ mod tests {
             &wanted,
             now()
         ));
+    }
+
+    #[test]
+    fn an_unknown_environment_is_not_the_wanted_one() {
+        let mut c = cert(80, &["lar"]);
+        assert!(!c.issued_by(AcmeEnvironment::Production));
+        c.acme_environment = Some(AcmeEnvironment::Staging);
+        assert!(c.issued_by(AcmeEnvironment::Staging));
+        assert!(!c.issued_by(AcmeEnvironment::Production));
     }
 
     #[test]

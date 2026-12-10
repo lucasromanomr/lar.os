@@ -21,8 +21,15 @@ use ts_rs::TS;
 
 use crate::error::ApiError;
 
+pub use forget::ForgetDto;
 pub use get_status::{InterfaceKindDto, LinkStateDto, NetworkInterfaceDto, NetworkStatusDto, PendingInfoDto};
 pub use list_networks::{WifiBandDto, WifiNetworkDto, WifiSecurityDto};
+
+/// Request extension set by the server's listeners: the server's own address
+/// the client connected to. Turning Wi-Fi off is refused when it belongs to
+/// Wi-Fi, since the browser would lose the server with it.
+#[derive(Debug, Clone, Copy)]
+pub struct ServerAddr(pub std::net::SocketAddr);
 
 /// Use cases of the network feature.
 #[derive(Debug, Clone)]
