@@ -7,6 +7,7 @@ pub mod auth;
 pub mod error;
 pub mod files;
 mod state;
+pub mod store;
 pub mod system;
 pub mod terminal;
 
@@ -24,7 +25,8 @@ pub fn router(state: AppState) -> Router {
         Router::new()
             .nest("/api/v1/system", system::routes(state.system))
             .nest("/api/v1/files", files::routes(state.files))
-            .nest("/api/v1/terminal", terminal::routes(state.terminal)),
+            .nest("/api/v1/terminal", terminal::routes(state.terminal))
+            .nest("/api/v1/store", store::routes(state.store)),
         state.auth.clone(),
     );
 
