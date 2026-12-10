@@ -3,11 +3,13 @@
 //! Handlers stay thin: parse, call one use case, map the result. DTOs here are
 //! the public contract and never leak domain types to the wire directly.
 
+pub mod apps;
 pub mod auth;
 pub mod disks;
 pub mod error;
 pub mod files;
 pub mod gateway;
+pub mod migration;
 pub mod network;
 pub mod settings;
 pub mod shares;
@@ -29,9 +31,11 @@ pub fn router(state: AppState) -> Router {
         Router::new()
             .nest("/api/v1/system", system::routes(state.system))
             .nest("/api/v1/files", files::routes(state.files))
+            .nest("/api/v1/apps", apps::routes(state.apps))
             .nest("/api/v1/settings", settings::routes(state.settings))
             .nest("/api/v1/terminal", terminal::routes(state.terminal))
             .nest("/api/v1/gateway", gateway::routes(state.gateway))
+            .nest("/api/v1/migration", migration::routes(state.migration))
             .nest("/api/v1/disks", disks::routes(state.disks))
             .nest("/api/v1/network", network::routes(state.network))
             .nest("/api/v1/shares", shares::routes(state.shares)),

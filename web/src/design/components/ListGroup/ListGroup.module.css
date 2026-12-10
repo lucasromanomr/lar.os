@@ -1,0 +1,90 @@
+.group {
+  --sq-r: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs), 0 0 0 0.5px var(--border);
+  padding: var(--space-2) var(--space-5);
+}
+
+.title {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-bold);
+  padding: var(--space-3) 0 var(--space-2);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row + .row .inner {
+  border-top: 0.5px solid var(--separator);
+}
+
+.title + .rows .row:first-child .inner {
+  border-top: 0.5px solid var(--separator);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) 0;
+  text-align: start;
+}
+
+button.inner:hover .rowTitle {
+  color: var(--accent);
+}
+
+.selected .rowTitle {
+  color: var(--accent);
+}
+
+.leading {
+  display: inline-flex;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitle {
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitle {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--label-2);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--label-3);
+}
+
+.footer {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  padding: var(--space-2) 0 var(--space-3);
+}

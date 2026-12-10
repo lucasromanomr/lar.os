@@ -1,8 +1,10 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod backup_check;
 mod config;
 mod disks_monitor;
+mod migrate;
 mod network_watch;
 
 use std::net::SocketAddr;
@@ -10,15 +12,18 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
+use lar_api::apps::AppsState;
 use lar_api::auth::AuthState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::settings::SettingsState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
+use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
@@ -29,6 +34,7 @@ use lar_application::files::{
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
@@ -40,6 +46,7 @@ use lar_application::shares::{
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
+use lar_infrastructure::apps::{BollardEngine, SqliteAppRepository};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
@@ -48,6 +55,7 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
 };
@@ -72,6 +80,12 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("create {}", config.data_dir.display()))?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
 
+    // `lar migrate <source> [--apply]` runs a migration instead of the server.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "migrate") {
+        return migrate::run(&args[1..], &config, SqliteUserRepository::new(db)).await;
+    }
+
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
     let trash = Arc::new(LocalTrash::open(
         &config.files_root,
@@ -89,6 +103,14 @@ async fn main() -> anyhow::Result<()> {
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
+    };
+    let app_repo = Arc::new(SqliteAppRepository::new(db.clone()));
+    let engine = Arc::new(BollardEngine::connect());
+    let apps = AppsState {
+        list: ListApps::new(app_repo.clone(), engine.clone()),
+        control: ControlApp::new(app_repo.clone(), engine.clone()),
+        logs: GetAppLogs::new(app_repo.clone(), engine.clone()),
+        stats: GetAppStats::new(app_repo, engine),
     };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
@@ -188,6 +210,9 @@ async fn main() -> anyhow::Result<()> {
             }
         }
     });
+    let migration = MigrationState {
+        preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
+    };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -225,6 +250,8 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        apps,
+        migration,
         network,
         disks,
         settings,

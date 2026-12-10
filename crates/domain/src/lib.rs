@@ -3,11 +3,13 @@
 //! Rules: no I/O, no async runtime, no web or database crates. Ports (traits)
 //! live next to the entities they serve; adapters implement them elsewhere.
 
+pub mod apps;
 pub mod auth;
 pub mod disks;
 pub mod error;
 pub mod files;
 pub mod gateway;
+pub mod migration;
 pub mod network;
 pub mod settings;
 pub mod shares;
