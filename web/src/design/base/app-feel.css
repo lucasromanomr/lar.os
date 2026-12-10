@@ -1,0 +1,22 @@
+/*
+ * Feels like an installed app, not a web page: no long-press callout (copy / open link sheet)
+ * and no text selection on the interface itself. Fields and running text stay selectable.
+ */
+html {
+  -webkit-touch-callout: none;
+}
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:where(input, textarea, [contenteditable], p, td, pre, code, output) {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+img {
+  -webkit-user-drag: none;
+}

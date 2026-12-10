@@ -1092,5 +1092,16 @@
   "appMenu.ports": "Mudar porta",
   "appMenu.env": "Variáveis de ambiente",
   "appMenu.remove": "Remover…",
-  "desktop.icons": "Apps na área de trabalho"
+  "desktop.icons": "Apps na área de trabalho",
+  "pwa.update": "Uma nova versão do LarOS está pronta.",
+  "pwa.reload": "Recarregar",
+  "pwa.install.title": "Instalar o LarOS",
+  "pwa.install.hint": "Abra pela tela inicial, como um app.",
+  "pwa.install.action": "Instalar",
+  "pwa.install.later": "Agora não",
+  "pwa.ios.title": "Adicionar o LarOS à Tela de Início",
+  "pwa.ios.step1": "Toque em Compartilhar na barra do Safari.",
+  "pwa.ios.step2": "Escolha Adicionar à Tela de Início.",
+  "pwa.ios.step3": "Toque em Adicionar e abra o LarOS pelo ícone.",
+  "pwa.ios.done": "Entendi"
 }
