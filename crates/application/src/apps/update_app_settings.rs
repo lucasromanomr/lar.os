@@ -69,7 +69,7 @@ impl UpdateAppSettings {
 
 #[cfg(test)]
 mod tests {
-    use lar_domain::apps::{AppNetwork, RestartPolicy};
+    use lar_domain::apps::{AppNetwork, GpuMode, RestartPolicy};
 
     use super::super::fakes::{World, installed_store_app};
     use super::*;
@@ -90,6 +90,7 @@ mod tests {
             memory_mib: Some(256),
             read_only: vec!["/files/Media".into()],
             network: AppNetwork::Shared,
+            gpu: GpuMode::Auto,
             ..AppSettings::default()
         };
         let ticket = UpdateAppSettings::new(world.runtime())
@@ -100,6 +101,10 @@ mod tests {
         world.settle().await;
         assert_eq!(world.last_job().phase, JobPhase::Done);
         let running = world.compose_of("web").unwrap();
+        assert!(
+            running.contains("/dev/dri/renderD128") && running.contains("\"993\""),
+            "{running}"
+        );
         assert!(running.contains("mem_limit: 256m") && running.contains("/files/Media:/media:ro"));
         assert_eq!(world.networks(), ["lar-shared"]);
         let plain = UpdateAppSettings::new(world.runtime());

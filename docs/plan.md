@@ -79,7 +79,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L13 | Link shortcuts on the desktop ✅ | Interface |
 | L14 | Custom app from Compose, URL, `docker run` or a form ✅ | Apps and Store |
 | L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network ✅ | Apps and Store |
-| L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) | Apps and Store |
+| L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) ✅ | Apps and Store |
 | L17 | File share links with expiry and password | Files app |
 | L19 | Cloud drive as a location in Files (via rclone) | Files app |
 | L21 | Scheduled tasks | Core |

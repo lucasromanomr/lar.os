@@ -37,7 +37,7 @@ async fn reads_default_settings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "binds": []})
+        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "binds": []})
     );
     let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -60,11 +60,12 @@ async fn patches_settings_and_starts_a_job_when_containers_change() {
         (body["settings"]["autoUpdate"].as_bool(), &body["job"]),
         (Some(true), &Value::Null)
     );
-    let change = json!({"restart": "unless-stopped", "memoryMib": 512, "network": "shared"});
+    let change = json!({"restart": "unless-stopped", "memoryMib": 512, "network": "shared", "gpu": "auto"});
     let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(change)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["job"]["appId"], "web");
     assert_eq!(body["settings"]["restart"], "unless-stopped");
+    assert_eq!(body["settings"]["gpu"], "auto");
     assert_eq!(body["settings"]["autoUpdate"], true, "fields left out are kept");
     let (_, jobs) = send(&app, "GET", "/api/v1/apps/jobs", None).await;
     assert_eq!(jobs[0]["kind"], "reconfigure");
@@ -90,4 +91,16 @@ async fn rejects_bad_settings() {
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn lists_the_gpu_hardware() {
+    let (status, body) = send(&app(&World::new()), "GET", "/api/v1/apps/gpu", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["renderNodes"], json!(["/dev/dri/renderD128"]));
+    assert_eq!(body["videoDevices"], json!(["/dev/video10", "/dev/media0"]));
+    assert_eq!(
+        (body["groups"].clone(), body["available"].clone()),
+        (json!([44, 993]), json!(true))
+    );
 }

@@ -1,7 +1,7 @@
 //! DTOs of an app's settings.
 
 use lar_application::apps::AppSettingsView;
-use lar_domain::apps::{AppNetwork, AppSettings, RestartPolicy};
+use lar_domain::apps::{AppNetwork, AppSettings, GpuMode, RestartPolicy};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -30,6 +30,15 @@ pub enum AppNetworkDto {
     Shared,
 }
 
+/// Whether the app gets the server's GPU: `auto` adds what `GET /gpu` finds.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum GpuModeDto {
+    None,
+    Auto,
+}
+
 /// An app's settings.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +51,7 @@ pub struct AppSettingsDto {
     /// Host folders mounted read only; a subset of `binds`.
     pub read_only: Vec<String>,
     pub network: AppNetworkDto,
+    pub gpu: GpuModeDto,
     /// Host folders the app mounts.
     pub binds: Vec<String>,
 }
@@ -62,6 +72,8 @@ pub struct AppSettingsPatch {
     pub read_only: Option<Vec<String>>,
     #[ts(optional)]
     pub network: Option<AppNetworkDto>,
+    #[ts(optional)]
+    pub gpu: Option<GpuModeDto>,
 }
 
 impl AppSettingsPatch {
@@ -75,6 +87,10 @@ impl AppSettingsPatch {
                 .map_or(current.memory_mib, |m| (m > 0).then_some(m)),
             read_only: self.read_only.unwrap_or(current.read_only),
             network: self.network.map_or(current.network, AppNetwork::from),
+            gpu: self.gpu.map_or(current.gpu, |g| match g {
+                GpuModeDto::None => GpuMode::None,
+                GpuModeDto::Auto => GpuMode::Auto,
+            }),
         }
     }
 }
@@ -88,6 +104,10 @@ impl From<AppSettingsView> for AppSettingsDto {
             memory_mib: s.memory_mib,
             read_only: s.read_only,
             network: s.network.into(),
+            gpu: match s.gpu {
+                GpuMode::None => GpuModeDto::None,
+                GpuMode::Auto => GpuModeDto::Auto,
+            },
             binds: v.binds,
         }
     }

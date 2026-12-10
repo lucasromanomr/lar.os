@@ -4,7 +4,7 @@
 use serde_json::{Map, Value, json};
 
 use super::ComposeFile;
-use crate::apps::{AppNetwork, AppSettings, SHARED_NETWORK};
+use crate::apps::{AppNetwork, AppSettings, GpuDevices, GpuMode, SHARED_NETWORK};
 
 impl ComposeFile {
     /// Host paths of every bind mount, in file order, without repeats.
@@ -20,10 +20,11 @@ impl ComposeFile {
         found
     }
 
-    /// A copy with `settings` applied to every service.
-    // shortcut: restart, memory and network apply to all services alike; a
-    // per-service choice can come if an app needs it.
-    pub fn with_settings(&self, settings: &AppSettings) -> Self {
+    /// A copy with `settings` applied to every service; `gpu` is what the
+    /// server has, used when the app's GPU mode is `Auto`.
+    // shortcut: restart, memory, network and GPU apply to all services alike;
+    // a per-service choice can come if an app needs it.
+    pub fn with_settings(&self, settings: &AppSettings, gpu: &GpuDevices) -> Self {
         let mut file = self.clone();
         for (_, s) in file.services_mut() {
             if let Some(policy) = settings.restart {
@@ -42,6 +43,9 @@ impl ComposeFile {
                     s.remove("networks");
                 }
                 AppNetwork::Shared => join_shared(s),
+            }
+            if settings.gpu == GpuMode::Auto {
+                super::gpu::give_gpu(s, gpu);
             }
         }
         if settings.network == AppNetwork::Shared

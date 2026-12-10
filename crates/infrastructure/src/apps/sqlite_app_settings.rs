@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppNetwork, AppSettings, AppSettingsRepository, RestartPolicy};
+use lar_domain::apps::{AppId, AppNetwork, AppSettings, AppSettingsRepository, GpuMode, RestartPolicy};
 use sqlx::SqlitePool;
 
 /// App settings in SQLite; an app without a row has the default settings.
@@ -25,6 +25,7 @@ struct Row {
     memory_mib: Option<i64>,
     read_only: String,
     network: String,
+    gpu: String,
 }
 
 impl Row {
@@ -50,6 +51,11 @@ impl Row {
                 "shared" => AppNetwork::Shared,
                 _ => return Err(bad("network")),
             },
+            gpu: match self.gpu.as_str() {
+                "none" => GpuMode::None,
+                "auto" => GpuMode::Auto,
+                _ => return Err(bad("gpu")),
+            },
         })
     }
 }
@@ -70,7 +76,7 @@ fn db(e: sqlx::Error) -> DomainError {
 impl AppSettingsRepository for SqliteAppSettings {
     async fn get(&self, id: &AppId) -> Result<AppSettings, DomainError> {
         sqlx::query_as::<_, Row>(
-            "SELECT auto_update, restart, memory_mib, read_only, network FROM apps_settings WHERE app_id = ?",
+            "SELECT auto_update, restart, memory_mib, read_only, network, gpu FROM apps_settings WHERE app_id = ?",
         )
         .bind(id.as_str())
         .fetch_optional(&self.pool)
@@ -83,8 +89,8 @@ impl AppSettingsRepository for SqliteAppSettings {
         let read_only =
             serde_json::to_string(&s.read_only).map_err(|e| DomainError::external("app settings", e))?;
         sqlx::query(
-            "INSERT OR REPLACE INTO apps_settings (app_id, auto_update, restart, memory_mib, read_only, network) \
-             VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO apps_settings (app_id, auto_update, restart, memory_mib, read_only, network, gpu) \
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(id.as_str())
         .bind(s.auto_update)
@@ -92,6 +98,10 @@ impl AppSettingsRepository for SqliteAppSettings {
         .bind(s.memory_mib.map(i64::from))
         .bind(read_only)
         .bind(network_name(s.network))
+        .bind(match s.gpu {
+            GpuMode::None => "none",
+            GpuMode::Auto => "auto",
+        })
         .execute(&self.pool)
         .await
         .map(drop)
@@ -124,6 +134,7 @@ mod tests {
             memory_mib: Some(512),
             read_only: vec!["/DATA/Media".into()],
             network: AppNetwork::Shared,
+            gpu: GpuMode::Auto,
         };
         repo.save(&id, &settings).await.unwrap();
         assert_eq!(repo.get(&id).await.unwrap(), settings);
