@@ -46,7 +46,7 @@ export function SettingsForm({ appId, initial, gpu, busy }: Props) {
   };
 
   return (
-    <Section title={t("installed.settings.title")}>
+    <Section inset={false} title={t("installed.settings.title")}>
       <ListGroup>
         <ListRow
           title={t("installed.settings.autoUpdate")}

@@ -30,12 +30,12 @@ export function DiscoverPage({ home, onOpenApp, onOpenCategory, onRefreshed, sho
         </div>
       )}
       {home.recommended.length > 0 && (
-        <Section title={t("apps.store.recommended")}>
+        <Section inset={false} title={t("apps.store.recommended")}>
           <AppGrid apps={home.recommended} onOpen={onOpenApp} />
         </Section>
       )}
       {showCategories && (
-        <Section title={t("apps.store.categories")}>
+        <Section inset={false} title={t("apps.store.categories")}>
           <ul className={styles.categoryList}>
             {home.categories.map((c) => {
               const glyph = categoryGlyph(c.name);
