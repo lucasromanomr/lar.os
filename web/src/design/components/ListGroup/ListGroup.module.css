@@ -27,7 +27,8 @@
 .inner {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
   width: 100%;
   min-height: 52px;
   padding: var(--space-2) 0;
@@ -49,7 +50,8 @@ button.inner:hover .rowTitle {
 .text {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  /* The basis lets a wide trailing control drop to its own line on narrow rows. */
+  flex: 1 1 7rem;
   min-width: 0;
 }
 
@@ -70,6 +72,8 @@ button.inner:hover .rowTitle {
 
 .trailing {
   display: inline-flex;
+  margin-inline-start: auto;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-2);
   color: var(--label-2);

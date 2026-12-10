@@ -1,0 +1,22 @@
+import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
+import type { Tone } from "@/design";
+import type { MessageKey } from "@/i18n";
+
+/**
+ * Everything the shell needs to know about an app: how to show it in the Dock, the launcher
+ * and the iPhone home screen, and how big its window starts. One `manifest.ts` per app folder,
+ * listed in `registry.ts`.
+ */
+export type AppManifest = {
+  id: string;
+  titleKey: MessageKey;
+  icon: LucideIcon;
+  tone: Tone;
+  /** Kept in the Dock even when closed. */
+  pinned?: boolean;
+  /** Starting and minimum window size on the desktop, in px. */
+  window: { width: number; height: number; minWidth?: number; minHeight?: number };
+  /** The app's root. Use `lazy()` so each app is its own chunk. */
+  Component: ComponentType;
+};
