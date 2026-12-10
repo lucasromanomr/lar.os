@@ -1,6 +1,7 @@
 mod bollard_engine;
 mod broadcast_app_events;
 mod compose_sources;
+mod convert_error;
 mod docker_cli;
 mod docker_compose_cli;
 mod docker_convert;

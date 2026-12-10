@@ -15,9 +15,21 @@ use super::settings_check::{check_settings, ensure_free_ports};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComposeCheck {
     /// Why the file cannot be saved; empty when it can.
-    pub errors: Vec<String>,
+    pub errors: Vec<ComposeProblem>,
     /// Powers the file asks for, with the app's settings applied.
     pub permissions: Permissions,
+}
+
+/// A rule the file breaks, with what the UI needs to word it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComposeProblem {
+    /// The rule's code (`app_port_in_use`), or `invalid`/`conflict` for a
+    /// rule without its own code.
+    pub code: &'static str,
+    /// Values for the translated text.
+    pub params: Vec<(&'static str, String)>,
+    /// English text, for logs and developers.
+    pub message: String,
 }
 
 /// Use case: check an edited compose file.
@@ -62,13 +74,33 @@ impl CheckAppCompose {
 
 /// A rule the file breaks becomes an answer; anything else stays an error.
 fn refusal(e: DomainError, permissions: Permissions) -> Result<ComposeCheck, DomainError> {
-    match e {
-        DomainError::Invalid(why) | DomainError::Conflict(why) => Ok(ComposeCheck {
-            errors: vec![why],
-            permissions,
-        }),
-        other => Err(other),
-    }
+    let problem = match e {
+        DomainError::Rule {
+            code,
+            params,
+            message,
+            ..
+        } => ComposeProblem {
+            code,
+            params,
+            message,
+        },
+        DomainError::Invalid(message) => ComposeProblem {
+            code: "invalid",
+            params: vec![],
+            message,
+        },
+        DomainError::Conflict(message) => ComposeProblem {
+            code: "conflict",
+            params: vec![],
+            message,
+        },
+        other => return Err(other),
+    };
+    Ok(ComposeCheck {
+        errors: vec![problem],
+        permissions,
+    })
 }
 
 /// `yaml` as the app's new original file: the LarOS's variables filled in and
