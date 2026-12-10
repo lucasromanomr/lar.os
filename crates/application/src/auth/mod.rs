@@ -1,0 +1,37 @@
+mod authenticate;
+mod get_auth_status;
+mod login;
+mod logout;
+mod setup_admin;
+
+#[cfg(test)]
+mod fakes;
+
+pub use authenticate::Authenticate;
+pub use get_auth_status::{AuthStatus, GetAuthStatus};
+pub use login::Login;
+pub use logout::Logout;
+pub use setup_admin::SetupAdmin;
+
+use lar_domain::DomainError;
+use lar_domain::auth::{Clock, SESSION_TTL, SessionStore, SessionToken, TokenSource, User};
+
+/// Result of a successful setup or sign-in: who, and the token for their browser.
+#[derive(Debug, Clone)]
+pub struct SignedIn {
+    pub user: User,
+    pub token: SessionToken,
+}
+
+/// Opens a new session for `user`, valid for [`SESSION_TTL`].
+async fn start_session(
+    sessions: &dyn SessionStore,
+    clock: &dyn Clock,
+    tokens: &dyn TokenSource,
+    user: User,
+) -> Result<SignedIn, DomainError> {
+    let token = tokens.new_token()?;
+    let now = clock.now();
+    sessions.create(&token, user.id, now, now + SESSION_TTL).await?;
+    Ok(SignedIn { user, token })
+}
