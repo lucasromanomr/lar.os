@@ -1447,6 +1447,7 @@ dependencies = [
  "lar-application",
  "lar-domain",
  "lar-infrastructure",
+ "serde_json",
  "sha2",
  "tempfile",
  "time",
