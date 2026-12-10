@@ -3,7 +3,11 @@
 
 pub mod auth;
 pub mod db;
+pub mod disks;
 pub mod files;
+pub mod gateway;
+pub mod network;
+pub mod settings;
 pub mod system;
 pub mod terminal;
 

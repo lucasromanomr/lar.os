@@ -1,0 +1,72 @@
+//! The gateway's HTTP side: route management under `/api/v1/gateway`, and the
+//! front layer that hands requests for app host names to the apps.
+
+mod create;
+mod delete;
+mod dispatch;
+mod gate;
+mod list;
+mod proxy;
+mod update;
+
+use axum::Router;
+use axum::routing::{get, patch};
+use lar_application::auth::{Authenticate, Login, Logout};
+use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_domain::gateway::Route;
+use serde::Serialize;
+use ts_rs::TS;
+
+pub use create::CreateRouteRequest;
+pub use dispatch::{ServedOverHttps, front};
+pub use proxy::Upstreams;
+pub use update::UpdateRouteRequest;
+
+/// Use cases of the gateway feature, plus the sign-in pieces its gate reuses.
+#[derive(Debug, Clone)]
+pub struct GatewayState {
+    pub list: ListRoutes,
+    pub create: CreateRoute,
+    pub update: UpdateRoute,
+    pub delete: DeleteRoute,
+    pub resolve: ResolveRoute,
+    pub login: Login,
+    pub logout: Logout,
+    pub authenticate: Authenticate,
+    pub upstreams: Upstreams,
+}
+
+/// Routes under `/api/v1/gateway`.
+pub fn routes(state: GatewayState) -> Router {
+    Router::new()
+        .route("/routes", get(list::handle).post(create::handle))
+        .route("/routes/{id}", patch(update::handle).delete(delete::handle))
+        .with_state(state)
+}
+
+/// A route as the web UI sees it.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RouteDto {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub hostname: String,
+    pub target: String,
+    pub gate: bool,
+    pub app_id: Option<String>,
+    pub enabled: bool,
+}
+
+impl From<Route> for RouteDto {
+    fn from(r: Route) -> Self {
+        Self {
+            id: r.id,
+            hostname: r.hostname.to_string(),
+            target: r.target.to_string(),
+            gate: r.gate,
+            app_id: r.app_id,
+            enabled: r.enabled,
+        }
+    }
+}
