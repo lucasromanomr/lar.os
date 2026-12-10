@@ -1,0 +1,102 @@
+//! DTOs shared by the job handlers.
+
+use axum::Json;
+use axum::http::StatusCode;
+use lar_application::apps::JobTicket;
+use lar_domain::apps::{Job, JobKind, JobPhase};
+use serde::Serialize;
+use ts_rs::TS;
+
+/// Answer of every route that starts a job: `202 { jobId, appId }`.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct JobTicketDto {
+    #[ts(type = "number")]
+    pub job_id: u64,
+    pub app_id: String,
+}
+
+impl JobTicketDto {
+    /// The `202 Accepted` response for a started job.
+    pub fn accepted(ticket: JobTicket) -> (StatusCode, Json<Self>) {
+        let dto = Self {
+            job_id: ticket.job_id.0,
+            app_id: ticket.app_id.to_string(),
+        };
+        (StatusCode::ACCEPTED, Json(dto))
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum JobKindDto {
+    Install,
+    Update,
+    Rollback,
+    Remove,
+}
+
+/// Where a job is; `done` and `failed` are final.
+#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum JobPhaseDto {
+    Queued,
+    Pulling,
+    Starting,
+    RollingBack,
+    Removing,
+    Done,
+    Failed,
+}
+
+/// A snapshot of one job.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct JobDto {
+    #[ts(type = "number")]
+    pub id: u64,
+    pub app_id: String,
+    pub kind: JobKindDto,
+    pub phase: JobPhaseDto,
+    /// From 0 to 1.
+    pub progress: f32,
+    #[ts(type = "number")]
+    pub bytes_done: u64,
+    #[ts(type = "number")]
+    pub bytes_total: u64,
+    pub message: String,
+    pub error: Option<String>,
+}
+
+impl From<Job> for JobDto {
+    fn from(j: Job) -> Self {
+        Self {
+            id: j.id.0,
+            app_id: j.app_id.to_string(),
+            kind: match j.kind {
+                JobKind::Install => JobKindDto::Install,
+                JobKind::Update => JobKindDto::Update,
+                JobKind::Rollback => JobKindDto::Rollback,
+                JobKind::Remove => JobKindDto::Remove,
+            },
+            phase: match j.phase {
+                JobPhase::Queued => JobPhaseDto::Queued,
+                JobPhase::Pulling => JobPhaseDto::Pulling,
+                JobPhase::Starting => JobPhaseDto::Starting,
+                JobPhase::RollingBack => JobPhaseDto::RollingBack,
+                JobPhase::Removing => JobPhaseDto::Removing,
+                JobPhase::Done => JobPhaseDto::Done,
+                JobPhase::Failed => JobPhaseDto::Failed,
+            },
+            progress: j.progress,
+            bytes_done: j.bytes_done,
+            bytes_total: j.bytes_total,
+            message: j.message,
+            error: j.error,
+        }
+    }
+}

@@ -1,6 +1,7 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod apps_wiring;
 mod backup_check;
 mod config;
 mod disks_monitor;
@@ -18,7 +19,6 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
-use lar_api::apps::AppsState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
@@ -32,7 +32,6 @@ use lar_api::settings::SettingsState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
-use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
     ActivateStoredCertificates, AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps,
@@ -69,7 +68,6 @@ use lar_application::shares::{
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
-use lar_infrastructure::apps::{BollardEngine, SqliteAppRepository};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
@@ -138,14 +136,6 @@ async fn main() -> anyhow::Result<()> {
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
     };
-    let app_repo = Arc::new(SqliteAppRepository::new(db.clone()));
-    let engine = Arc::new(BollardEngine::connect());
-    let apps = AppsState {
-        list: ListApps::new(app_repo.clone(), engine.clone()),
-        control: ControlApp::new(app_repo.clone(), engine.clone()),
-        logs: GetAppLogs::new(app_repo.clone(), engine.clone()),
-        stats: GetAppStats::new(app_repo, engine),
-    };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
     let network_changes = ChangeCoordinator::new(
@@ -166,7 +156,8 @@ async fn main() -> anyhow::Result<()> {
         confirm: ConfirmChange::new(network_changes.clone()),
     };
     let shutdown = CancellationToken::new();
-    let store = store_wiring::build(&config.data_dir, &config.store_url)?;
+    let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
+    let apps = apps_wiring::build(&config, db.clone(), catalog, &shutdown)?;
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,
@@ -391,8 +382,9 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
-        apps,
         store,
+        apps: apps.state,
+        app_jobs: apps.jobs,
         migration,
         network,
         power,
@@ -477,6 +469,9 @@ async fn main() -> anyhow::Result<()> {
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
         let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh);
+        for task in apps.background {
+            let _ = task.await;
+        }
     })
     .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
