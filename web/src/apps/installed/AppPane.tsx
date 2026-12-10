@@ -18,6 +18,7 @@ import { SettingsSheet } from "./settings/SettingsSheet";
 import { RunningVersions } from "./versions/RunningVersions";
 import { Usage } from "./Usage";
 import { portLabel, primaryAction, statusKey, statusTone } from "./status";
+import { containerStatusText } from "./containerStatus";
 import styles from "./Installed.module.css";
 
 type Props = {
@@ -86,7 +87,12 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
         <Maintenance app={app} update={update} busy={running !== undefined || !dockerAvailable} onNotice={setNotice} />
       </div>
       {running && <JobProgress job={running} />}
-      {job?.phase === "failed" && <p className={styles.error}>{t("installed.jobFailed", { error: job.error ?? "" })}</p>}
+      {job?.phase === "failed" && (
+        <p className={styles.error}>
+          {t("installed.jobFailedShort")}
+          {job.error && <code className="tech-detail">{job.error}</code>}
+        </p>
+      )}
       {failed && <p className={styles.error}>{t("installed.actionFailed")}</p>}
       {notice && <p className={styles.notice}>{t(notice)}</p>}
 
@@ -100,7 +106,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
       <Section inset={false} title={t("installed.containers")}>
         <ListGroup>
           {app.containers.map((c) => (
-            <ListRow key={c.id} title={c.service ?? c.name} subtitle={[c.image, portLabel(c)].filter(Boolean).join(" · ")} trailing={<span className={styles.muted}>{c.status}</span>} />
+            <ListRow key={c.id} title={c.service ?? c.name} subtitle={[c.image, portLabel(c)].filter(Boolean).join(" · ")} trailing={<span className={styles.muted}>{containerStatusText(c)}</span>} />
           ))}
         </ListGroup>
       </Section>
