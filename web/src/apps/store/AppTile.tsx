@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { StoreAppSummaryDto } from "@/api/apps";
 import { AppIcon } from "@/design";
 import { GetButton } from "./GetButton";
@@ -5,10 +6,10 @@ import { appGlyph } from "./logic";
 import styles from "./Store.module.css";
 
 /** One app in a list or grid: logo, name, tagline and the Get/Open button. */
-export function AppTile({ app, onOpen }: { app: StoreAppSummaryDto; onOpen: (id: string) => void }) {
+export function AppTile({ app, index, onOpen }: { app: StoreAppSummaryDto; index: number; onOpen: (id: string) => void }) {
   const glyph = appGlyph(app.category);
   return (
-    <li className={styles.tile}>
+    <li className={`${styles.tile} enter-stagger`} style={{ "--i": index } as CSSProperties}>
       <button type="button" className={styles.tileMain} onClick={() => onOpen(app.id)}>
         <AppIcon icon={glyph.icon} tone={glyph.tone} size={56} src={app.icon || null} />
         <span className={styles.tileText}>
@@ -25,8 +26,8 @@ export function AppTile({ app, onOpen }: { app: StoreAppSummaryDto; onOpen: (id:
 export function AppGrid({ apps, onOpen }: { apps: readonly StoreAppSummaryDto[]; onOpen: (id: string) => void }) {
   return (
     <ul className={styles.grid}>
-      {apps.map((app) => (
-        <AppTile key={app.id} app={app} onOpen={onOpen} />
+      {apps.map((app, i) => (
+        <AppTile key={app.id} app={app} index={i} onOpen={onOpen} />
       ))}
     </ul>
   );

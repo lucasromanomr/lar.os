@@ -20,16 +20,16 @@ const PROTOCOLS: readonly PortProtocolDto[] = ["tcp", "udp"];
 export function RowFields<K extends ListKind>({ kind, row, services, reveal, onChange }: Props<K>) {
   // Each kind's fields belong to its own row type, checked by the branches below.
   const set = (patch: object) => onChange({ ...row, ...patch } as RowsOf[K]);
-  const text = (key: string, label: string, value: string, extra: { narrow?: boolean; secret?: boolean } = {}) => (
+  const text = (key: string, label: string, value: string, extra: { numeric?: boolean; secret?: boolean } = {}) => (
     <TextField
       key={key}
       label={label}
-      className={extra.narrow ? styles.narrow : styles.field}
+      className={styles.field}
       value={value}
       spellCheck={false}
       autoComplete="off"
       type={extra.secret && !reveal ? "password" : "text"}
-      inputMode={extra.narrow ? "numeric" : undefined}
+      inputMode={extra.numeric ? "numeric" : undefined}
       onChange={(e) => set({ [key]: e.currentTarget.value })}
     />
   );
@@ -50,15 +50,15 @@ export function RowFields<K extends ListKind>({ kind, row, services, reveal, onC
     return (
       <>
         {service}
-        {text("containerPort", t("installed.advanced.containerPort"), p.containerPort, { narrow: true })}
+        {text("containerPort", t("installed.advanced.containerPort"), p.containerPort, { numeric: true })}
         <Select
-          className={styles.narrow}
+          className={styles.field}
           label={t("installed.advanced.protocol")}
           options={PROTOCOLS.map((value) => ({ value, label: value.toUpperCase() }))}
           value={p.protocol}
           onChange={(protocol) => set({ protocol })}
         />
-        {text("hostPort", t("installed.advanced.hostPort"), p.hostPort, { narrow: true })}
+        {text("hostPort", t("installed.advanced.hostPort"), p.hostPort, { numeric: true })}
       </>
     );
   }
@@ -80,7 +80,7 @@ export function RowFields<K extends ListKind>({ kind, row, services, reveal, onC
         {text("hostPath", t("installed.advanced.hostPath"), v.hostPath)}
         {text("containerPath", t("installed.advanced.containerPath"), v.containerPath)}
         <span className={styles.toggle}>
-          {t("installed.advanced.readOnly")}
+          <span className={styles.toggleText}>{t("installed.advanced.readOnly")}</span>
           <Toggle label={t("installed.advanced.readOnly")} checked={v.readOnly} onChange={(readOnly) => set({ readOnly })} />
         </span>
       </>
