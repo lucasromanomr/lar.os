@@ -1,4 +1,4 @@
-//! Turning a store or user compose file into the one the Lar runs.
+//! Turning a store or user compose file into the one the LarOS runs.
 
 use std::collections::BTreeMap;
 

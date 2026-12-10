@@ -6,7 +6,7 @@ use lar_domain::disks::{BlockDeviceProbe, DiskName, Mounter};
 
 use super::{MountLock, find_partition};
 
-/// Use case: unmount a partition the Lar mounted under `Volumes/`.
+/// Use case: unmount a partition the LarOS mounted under `Volumes/`.
 #[derive(Clone)]
 pub struct UnmountPartition {
     probe: Arc<dyn BlockDeviceProbe>,

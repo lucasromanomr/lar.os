@@ -229,8 +229,8 @@ fn failed(e: sqlx::Error) -> DomainError {
     DomainError::external("Home io database", e)
 }
 
-/// One app, with its compose found on disk (or in the database) and adapted for Lar.
-/// `None` (with a warning) when its id has nothing Lar can use, like `___`.
+/// One app, with its compose found on disk (or in the database) and adapted for LarOS.
+/// `None` (with a warning) when its id has nothing LarOS can use, like `___`.
 async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
     let Ok(id) = AppId::normalize(&row.app_id) else {
         tracing::warn!(app = %row.app_id, "Home io app id has no letters or digits; skipped");
@@ -279,9 +279,9 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
     let name = row.display_name.or(row.custom_name).unwrap_or(row.template_name);
     Some(SourceApp {
         id,
-        // Lar names have at most 64 characters.
+        // LarOS names have at most 64 characters.
         name: name.trim().chars().take(64).collect(),
-        // Lar only keeps web links; Home io also stores paths inside its own interface.
+        // LarOS only keeps web links; Home io also stores paths inside its own interface.
         icon: row
             .icon_url
             .filter(|icon| icon.starts_with("https://") || icon.starts_with("http://")),

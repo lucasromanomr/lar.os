@@ -35,7 +35,7 @@ impl ServerName {
 
 impl Default for ServerName {
     fn default() -> Self {
-        Self("Lar".to_owned())
+        Self("LarOS".to_owned())
     }
 }
 
@@ -55,7 +55,7 @@ mod tests {
         let accented = "é".repeat(63); // 126 bytes, 63 characters
         assert!(ServerName::parse(&accented).is_ok());
         assert!(ServerName::parse(&"a".repeat(64)).is_err());
-        assert_eq!(ServerName::default().as_str(), "Lar");
+        assert_eq!(ServerName::default().as_str(), "LarOS");
     }
 
     #[test]

@@ -145,7 +145,7 @@ impl fmt::Debug for ApiToken {
     }
 }
 
-/// A record Lar created, so it can delete exactly that one later.
+/// A record LarOS created, so it can delete exactly that one later.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DnsRecordRef {
     pub zone_id: String,

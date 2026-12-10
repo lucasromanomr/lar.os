@@ -1,6 +1,6 @@
 # Web shell
 
-The Lar interface is a single-page app in `web/` (Vite + React + strict TypeScript 7), served by the server from `web/dist`. It picks one of two layouts from the device.
+The LarOS interface is a single-page app in `web/` (Vite + React + strict TypeScript 7), served by the server from `web/dist`. It picks one of two layouts from the device.
 
 ## Sign-in
 - On load the UI asks `GET /api/v1/auth/status` whether an account exists.

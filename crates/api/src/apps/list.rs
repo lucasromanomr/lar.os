@@ -15,7 +15,7 @@ pub struct AppsOverviewDto {
     /// `false` when Docker could not be reached; app statuses are then `unknown`.
     pub docker_available: bool,
     pub apps: Vec<AppDto>,
-    /// Containers the Lar does not manage.
+    /// Containers the LarOS does not manage.
     pub other_containers: Vec<ContainerDto>,
 }
 

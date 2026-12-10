@@ -161,7 +161,7 @@ async fn get_returns_the_defaults() {
     assert_eq!(
         reply.json(),
         json!({
-            "name": "Lar",
+            "name": "LarOS",
             "language": "pt-BR",
             "theme": "auto",
             "accent": "blue",
@@ -229,7 +229,7 @@ async fn invalid_values_save_nothing() {
         assert_eq!(reply.json()["code"], "invalid", "{bad}");
     }
     let now = call(&app, get("/api/v1/settings")).await.json();
-    assert_eq!(now["name"], "Lar");
+    assert_eq!(now["name"], "LarOS");
     assert_eq!(now["theme"], "auto");
 }
 

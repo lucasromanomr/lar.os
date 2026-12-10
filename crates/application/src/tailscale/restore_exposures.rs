@@ -1,4 +1,4 @@
-//! Use case: bring every exposure back after Lar starts.
+//! Use case: bring every exposure back after LarOS starts.
 
 use std::sync::Arc;
 

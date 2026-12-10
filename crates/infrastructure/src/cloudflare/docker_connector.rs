@@ -15,14 +15,14 @@ use futures_util::StreamExt;
 use lar_domain::DomainError;
 use lar_domain::cloudflare::{ConnectorState, TunnelConnector, TunnelToken};
 
-/// Pinned connector image; bumped with Lar, never `latest`.
+/// Pinned connector image; bumped with LarOS, never `latest`.
 const IMAGE: &str = "cloudflare/cloudflared";
 const TAG: &str = "2026.12.0";
 const NAME: &str = "lar-cloudflared";
-/// Marks containers that belong to Lar itself, so they never show up as apps.
+/// Marks containers that belong to LarOS itself, so they never show up as apps.
 const LABEL: (&str, &str) = ("lar.component", "cloudflare-tunnel");
 
-/// Runs the connector with `--network host` (so `localhost` is Lar), restart
+/// Runs the connector with `--network host` (so `localhost` is LarOS), restart
 /// `unless-stopped`, and the token only in the environment.
 #[derive(Debug, Clone)]
 pub struct DockerConnector {

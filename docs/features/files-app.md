@@ -1,6 +1,6 @@
 # Files app
 
-Lar's own description. The visual reference is the macOS Finder and the Home io 2.0 Files app as changed by our PRs; no code, CSS, icons or text come from there. The app uses the API in [`files.md`](files.md) and the design system ([`design-system.md`](design-system.md)).
+LarOS's own description. The visual reference is the macOS Finder and the Home io 2.0 Files app as changed by our PRs; no code, CSS, icons or text come from there. The app uses the API in [`files.md`](files.md) and the design system ([`design-system.md`](design-system.md)).
 
 ## Goal
 Browse, upload, download and organise the server's files from the browser, on desktop (a window) and on iPhone/iPad (full screen), feeling like a native file manager.

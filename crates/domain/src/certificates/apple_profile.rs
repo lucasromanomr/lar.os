@@ -19,14 +19,14 @@ pub fn apple_profile(ca_der: &[u8], fingerprint: &[u8; 32], server_name: &str) -
     <dict>
       <key>PayloadCertificateFileName</key><string>lar-local-ca.cer</string>
       <key>PayloadContent</key><data>{data}</data>
-      <key>PayloadDisplayName</key><string>Lar {name} (local)</string>
+      <key>PayloadDisplayName</key><string>LarOS {name} (local)</string>
       <key>PayloadIdentifier</key><string>app.lar.local-ca.{inner}</string>
       <key>PayloadType</key><string>com.apple.security.root</string>
       <key>PayloadUUID</key><string>{inner}</string>
       <key>PayloadVersion</key><integer>1</integer>
     </dict>
   </array>
-  <key>PayloadDisplayName</key><string>Lar {name}: HTTPS at home</string>
+  <key>PayloadDisplayName</key><string>LarOS {name}: HTTPS at home</string>
   <key>PayloadIdentifier</key><string>app.lar.profile.{outer}</string>
   <key>PayloadRemovalDisallowed</key><false/>
   <key>PayloadType</key><string>Configuration</string>
@@ -69,7 +69,7 @@ mod tests {
         let a = apple_profile(&[1, 2, 3], &fp, "lar<1>");
         assert!(a.contains("<data>AQID</data>"));
         assert!(a.contains("com.apple.security.root"));
-        assert!(a.contains("Lar lar&lt;1&gt; (local)"));
+        assert!(a.contains("LarOS lar&lt;1&gt; (local)"));
         assert!(a.contains("ABABABAB-ABAB-4BAB-ABAB-ABABABABABAB"));
         assert_eq!(a, apple_profile(&[1, 2, 3], &fp, "lar<1>"));
     }

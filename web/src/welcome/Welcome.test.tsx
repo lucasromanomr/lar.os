@@ -34,7 +34,7 @@ describe("Welcome", () => {
     expect(patches).toContainEqual({ name: "Casa", timezone: "America/Sao_Paulo" });
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start using Lar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start using LarOS" }));
     expect(onDone).toHaveBeenCalledOnce();
     expect(storedStep()).toBeNull();
     await waitFor(() => expect(patches.at(-1)).toMatchObject({ theme: expect.any(String), accent: expect.any(String) }));
@@ -45,7 +45,7 @@ describe("Welcome", () => {
     render(<Welcome onDone={vi.fn()} />);
     expect(screen.getByText("Pick a look")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-    expect(screen.getByText("Lar is ready")).toBeTruthy();
+    expect(screen.getByText("LarOS is ready")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
 

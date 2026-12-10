@@ -8,7 +8,7 @@ pub struct Route {
     pub id: RouteId,
     pub hostname: Hostname,
     pub target: Upstream,
-    /// Ask for the Lar sign-in before reaching the app.
+    /// Ask for the LarOS sign-in before reaching the app.
     pub gate: bool,
     /// The installed app that owns this route, if the store created it.
     pub app_id: Option<String>,

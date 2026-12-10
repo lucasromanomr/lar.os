@@ -20,7 +20,7 @@ export function sortNetworks(networks: readonly WifiNetworkDto[]): WifiNetworkDt
   );
 }
 
-/** Lar can join open and WPA personal networks only; names with invalid bytes cannot be picked. */
+/** LarOS can join open and WPA personal networks only; names with invalid bytes cannot be picked. */
 export function canJoin(network: WifiNetworkDto): boolean {
   return network.security !== "wep" && network.security !== "enterprise" && !network.ssid.includes("�");
 }
