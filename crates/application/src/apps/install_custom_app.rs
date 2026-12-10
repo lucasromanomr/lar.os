@@ -23,6 +23,7 @@ impl InstallCustomApp {
     /// named volumes (including `external` ones a migration keeps) stay as written.
     /// Ports are not moved: a clash is reported as `Conflict`.
     pub async fn execute(&self, app: CustomApp) -> Result<JobTicket, DomainError> {
+        app.check()?;
         let defaults = &self.rt.defaults;
         let settings = RenderSettings {
             vars: defaults.vars(&app.id),
