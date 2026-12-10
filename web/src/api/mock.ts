@@ -5,6 +5,14 @@
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
 import { mockLinks } from "./mockLinks";
+import { disksMock } from "./mocks/disks";
+import { powerMock } from "./mocks/power";
+import { remoteMountsMock } from "./mocks/remoteMounts";
+import type { MockRoute } from "./mocks/respond";
+import { settingsMock } from "./mocks/settings";
+
+/** Per-feature mocks, asked in order once the request is signed in. */
+const FEATURE_MOCKS: readonly MockRoute[] = [settingsMock, disksMock, remoteMountsMock, powerMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
@@ -110,6 +118,7 @@ function route(method: string, url: URL, body: unknown): Response {
       load: [0.42, 0.51, 0.47],
       memoryTotalBytes: 8 * GiB,
       memoryUsedBytes: 3 * GiB,
+      trial: false,
     };
     return json(200, summary);
   }
@@ -119,6 +128,10 @@ function route(method: string, url: URL, body: unknown): Response {
     return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
   }
   if (path.startsWith("/api/v1/links")) return mockLinks(method, path, body);
+  for (const mock of FEATURE_MOCKS) {
+    const response = mock(method, url, body);
+    if (response) return response;
+  }
   const feature = networkMock(method, path, body) ?? sharesMock(method, path, body);
   if (feature) return feature;
   const answer = jobsMockRoute(method, url, body) ?? appsMockRoute(method, url);

@@ -1,0 +1,66 @@
+# Lar home server. Installed by install.sh to /etc/systemd/system/lar.service.
+# Settings live in /etc/lar/lar.env; logs: journalctl -u lar
+#
+# Lar runs as root on purpose: it talks to the Docker socket, reads disks with
+# smartctl, mounts USB disks and network shares, changes Wi-Fi through
+# NetworkManager over D-Bus and offers a root terminal. The hardening below is
+# limited to directives that keep all of that working. In particular there is
+# NO ProtectSystem, ProtectHome, PrivateTmp, PrivateDevices, PrivateMounts,
+# ProtectKernelModules or ProtectClock: each of them gives the service its own
+# mount namespace or device allow-list, so disks Lar mounts would not appear
+# on the host, smartctl could not open /dev/sd*, and the terminal would see a
+# different /tmp than the rest of the system.
+
+[Unit]
+Description=Lar home server
+Documentation=file:///opt/lar/INSTALL.md
+# Start once the network has an address (Lar prints its URLs and issues
+# certificates for it) and after Docker, whose apps Lar shows and controls.
+# "Wants", not "Requires": Lar still serves files and settings without Docker.
+Wants=network-online.target
+After=network-online.target docker.service NetworkManager.service
+# Stop retrying after 5 failed starts in 2 minutes, so a broken config does
+# not loop forever; "systemctl reset-failed lar" clears it.
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/etc/lar/lar.env
+WorkingDirectory=/var/lib/lar
+ExecStart=/opt/lar/bin/lar
+
+# Restart after a crash, not after a clean "systemctl stop".
+Restart=on-failure
+RestartSec=3
+
+# Lar shuts down gracefully on SIGINT (Ctrl-C): background tasks stop, a mount
+# in progress gets 5 s. systemd's default SIGTERM would skip that.
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+# Memory guard. At rest the server needs well under 60 MB; past MemoryHigh the
+# kernel reclaims and slows Lar down instead of letting it starve Home io or
+# the apps. MemoryMax is the hard stop. Terminal sessions are children of Lar
+# and count against these limits too.
+MemoryHigh=200M
+MemoryMax=400M
+# Many open files: one per download, upload, SSE stream and Docker log follow.
+LimitNOFILE=65536
+# Files Lar creates (database, saved share passwords, certificates) are
+# readable by root only.
+UMask=0077
+
+# Hardening that needs no namespace and leaves root's abilities intact.
+# Refuse to switch the execution domain (personality(2)); nothing uses it.
+LockPersonality=yes
+# No realtime scheduling: a runaway thread cannot freeze the Pi.
+RestrictRealtime=yes
+# Only native (arm64 or x86_64) system calls, no 32-bit compatibility ABI.
+SystemCallArchitectures=native
+# NoNewPrivileges is left off: it would also apply to the root terminal and to
+# helpers such as mount.cifs and smbpasswd, which expect normal setuid rules.
+
+[Install]
+WantedBy=multi-user.target
