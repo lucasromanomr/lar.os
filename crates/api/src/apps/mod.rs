@@ -21,7 +21,7 @@ pub use jobs::{
     AppUpdateDto, AppVersionsDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest,
     EnvVarDto, FormPortDto, FormVolumeDto, GpuDto, GpuModeDto, ImagePolicyDto, InstallPreviewDto,
     InstallRequest, JobDto, JobKindDto, JobLogDto, JobLogLevelDto, JobLogLineDto, JobPhaseDto, JobTicketDto,
-    PermissionsDto, PlannedPortDto, RestartPolicyDto, ServiceImageDto, UpdateKindDto, UpdateRequest,
+    PermissionsDto, PlannedPortDto, RepairPermissionsDto, RestartPolicyDto, ServiceImageDto, UpdateKindDto, UpdateRequest,
     job_routes,
 };
 pub use list::AppsOverviewDto;

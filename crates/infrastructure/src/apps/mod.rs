@@ -3,6 +3,7 @@ mod broadcast_app_events;
 mod broadcast_job_logs;
 mod compose_sources;
 mod convert_error;
+mod data_ownership;
 mod docker_cli;
 mod docker_compose_cli;
 mod docker_convert;
