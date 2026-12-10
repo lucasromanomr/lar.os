@@ -86,7 +86,7 @@ export function Store() {
             ) : home.data ? (
               <DiscoverPage home={home.data} onOpenApp={setDetail} onOpenCategory={(name) => navigate({ kind: "category", name })} onRefreshed={home.reload} showCategories={stacked || !sidebarOpen} />
             ) : (
-              <Skeleton />
+              <Skeleton cards />
             )
           ) : (
             <AppListPage query={view.kind === "category" ? { category: view.name } : { q: view.text }} onOpenApp={setDetail} />
