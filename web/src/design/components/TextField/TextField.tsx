@@ -11,7 +11,7 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 /** Labelled single-line input. */
-export function TextField({ label, hideLabel, error, className, id, ...rest }: TextFieldProps) {
+export function TextField({ label, hideLabel, error, className, id, "aria-describedby": describedBy, ...rest }: TextFieldProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const errorId = `${inputId}-error`;
@@ -23,9 +23,10 @@ export function TextField({ label, hideLabel, error, className, id, ...rest }: T
       <input
         id={inputId}
         className={cx(styles.input, "sq")}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
         {...rest}
+        // After the forwarded props, so an error always stays linked and marked.
+        aria-invalid={error ? true : rest["aria-invalid"]}
+        aria-describedby={[describedBy, error && errorId].filter(Boolean).join(" ") || undefined}
       />
       {error && (
         <p id={errorId} className={styles.error}>
