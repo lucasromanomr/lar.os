@@ -1,0 +1,101 @@
+/* Lar design tokens. Every colour, radius, space and shadow used by the UI lives here. */
+:root {
+  color-scheme: light dark;
+
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-icon: 23%;
+  --r-round: 999px;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 22px;
+  --text-2xl: 34px;
+
+  --topbar-h: 36px;
+  --tap: 44px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Light: a warm sunrise. */
+  --bg: #f7dcc8;
+  --fg: #2d211b;
+  --fg-muted: #7b685c;
+  --surface: #fffaf6;
+  --surface-2: #f8efe7;
+  --border: rgb(70 45 30 / 0.12);
+  --track: rgb(70 45 30 / 0.1);
+  --input-bg: #fff;
+  --accent: #cc5a35;
+  --accent-hover: #b84d2b;
+  --accent-fg: #fff;
+  --accent-soft: rgb(204 90 53 / 0.13);
+  --warn: #d0901a;
+  --danger: #c93c3c;
+  --glass: rgb(255 249 243 / 0.62);
+  --glass-solid: #fbf2ea;
+  --glass-border: rgb(255 255 255 / 0.6);
+  --on-wallpaper-shadow: 0 1px 2px rgb(255 240 228 / 0.7);
+  --shadow-sm: 0 1px 2px rgb(60 30 15 / 0.06), 0 1px 1px rgb(60 30 15 / 0.04);
+  --shadow-md: 0 6px 20px rgb(60 30 15 / 0.12), 0 2px 6px rgb(60 30 15 / 0.06);
+  --shadow-lg: 0 24px 60px rgb(60 30 15 / 0.22), 0 6px 18px rgb(60 30 15 / 0.1);
+
+  --wallpaper:
+    radial-gradient(140% 55% at 18% 112%, rgb(214 120 96 / 0.55) 0 55%, transparent 55.4%),
+    radial-gradient(120% 48% at 88% 114%, rgb(230 150 104 / 0.55) 0 58%, transparent 58.4%),
+    radial-gradient(160% 60% at 50% 128%, rgb(196 98 84 / 0.35) 0 60%, transparent 60.4%),
+    radial-gradient(circle 220px at 74% 24%, rgb(255 246 224 / 0.95), rgb(255 230 190 / 0) 70%),
+    radial-gradient(60% 50% at 10% 10%, rgb(255 214 200 / 0.8), transparent 70%),
+    linear-gradient(180deg, #ffe9d4 0%, #fbd3bd 45%, #f2b39a 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Dark: dusk after the sun went down, with an amber glow on the horizon. */
+    --bg: #1c1520;
+    --fg: #f5ebe4;
+    --fg-muted: #b5a39a;
+    --surface: #27202a;
+    --surface-2: #201a23;
+    --border: rgb(255 235 220 / 0.1);
+    --track: rgb(255 235 220 / 0.1);
+    --input-bg: #1a1419;
+    --accent: #f08a5d;
+    --accent-hover: #f59e76;
+    --accent-fg: #26150d;
+    --accent-soft: rgb(240 138 93 / 0.16);
+    --warn: #f0b440;
+    --danger: #f06b6b;
+    --glass: rgb(38 30 40 / 0.6);
+    --glass-solid: #2a222d;
+    --glass-border: rgb(255 235 220 / 0.1);
+    --on-wallpaper-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-md: 0 8px 24px rgb(0 0 0 / 0.35);
+    --shadow-lg: 0 28px 70px rgb(0 0 0 / 0.55), 0 6px 18px rgb(0 0 0 / 0.3);
+
+    --wallpaper:
+      radial-gradient(140% 55% at 18% 112%, rgb(58 34 52 / 0.95) 0 55%, transparent 55.4%),
+      radial-gradient(120% 48% at 88% 114%, rgb(74 40 50 / 0.9) 0 58%, transparent 58.4%),
+      radial-gradient(160% 60% at 50% 128%, rgb(34 22 34 / 0.9) 0 60%, transparent 60.4%),
+      radial-gradient(90% 40% at 60% 100%, rgb(222 120 70 / 0.45), transparent 70%),
+      radial-gradient(circle 34px at 76% 20%, rgb(255 240 222 / 0.9) 0 55%, rgb(255 220 190 / 0) 100%),
+      radial-gradient(circle 140px at 76% 20%, rgb(255 220 190 / 0.14), transparent 70%),
+      radial-gradient(60% 50% at 8% 6%, rgb(96 64 132 / 0.55), transparent 70%),
+      linear-gradient(180deg, #19142a 0%, #2b1d33 55%, #4a2a33 100%);
+  }
+}
