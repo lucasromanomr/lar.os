@@ -53,6 +53,12 @@ async fn dispatch(
             proxy::forward(&state.upstreams, &route.target, client, req).await
         }
         Ok(None) => {
+            let mut req = req;
+            if client.https {
+                // Lar's own handlers read the scheme from here (e.g. the `Secure` cookie flag).
+                req.headers_mut()
+                    .insert("x-forwarded-proto", HeaderValue::from_static("https"));
+            }
             let api = req.uri().path().starts_with("/api/");
             let mut res = next.run(req).await;
             add_security_headers(res.headers_mut(), api);
