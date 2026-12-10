@@ -1,6 +1,7 @@
 import { type FormEvent, useId, useState } from "react";
 import { ApiError } from "@/api/client";
-import { type Settings, settingsApi } from "@/api/settings";
+import type { SettingsDto as Settings } from "@/api/generated/SettingsDto";
+import { settingsApi } from "@/api/settings";
 import { TextField } from "@/design";
 import { t } from "@/i18n";
 import { deviceTimezone, timezoneLabel, timezoneList } from "./timezones";

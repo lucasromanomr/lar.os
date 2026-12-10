@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
-import { type Settings, settingsApi } from "@/api/settings";
+import type { SettingsDto as Settings } from "@/api/generated/SettingsDto";
+import { settingsApi } from "@/api/settings";
 import { Button, Spinner, cx, getAppearance } from "@/design";
 import { t } from "@/i18n";
 import { Logo } from "@/shell/common/Logo";

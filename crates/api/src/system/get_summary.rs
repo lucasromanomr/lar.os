@@ -20,11 +20,14 @@ pub struct SystemSummaryDto {
     pub memory_total_bytes: u64,
     #[ts(type = "number")]
     pub memory_used_bytes: u64,
+    /// True in trial mode: network, power, Samba and time-zone changes answer `trial_mode`.
+    pub trial: bool,
 }
 
-impl From<SystemSummary> for SystemSummaryDto {
-    fn from(s: SystemSummary) -> Self {
+impl SystemSummaryDto {
+    fn new(s: SystemSummary, trial: bool) -> Self {
         Self {
+            trial,
             uptime_seconds: s.uptime.as_secs(),
             load: [s.load.one, s.load.five, s.load.fifteen],
             memory_total_bytes: s.memory.total_bytes,
@@ -35,5 +38,6 @@ impl From<SystemSummary> for SystemSummaryDto {
 }
 
 pub async fn handle(State(state): State<SystemState>) -> Result<Json<SystemSummaryDto>, ApiError> {
-    Ok(Json(state.get_summary.execute().await?.into()))
+    let summary = state.get_summary.execute().await?;
+    Ok(Json(SystemSummaryDto::new(summary, state.trial)))
 }

@@ -1,0 +1,97 @@
+.now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.nowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nowLabel {
+  color: var(--label-2);
+  font-weight: var(--weight-semibold);
+}
+
+.watts {
+  font-family: var(--font-display);
+  font-size: var(--text-title1);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.groupTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.chart {
+  padding: var(--space-6) 0 var(--space-3);
+  list-style: none;
+}
+
+.chartPlaceholder {
+  height: 160px;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.numberField {
+  width: 7rem;
+}
+
+.codeField {
+  width: 5rem;
+}
+
+.timeField {
+  width: 8rem;
+}
+
+.dayField {
+  width: 10rem;
+}
+
+.saveRow {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-2) 0;
+  list-style: none;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.addRow {
+  list-style: none;
+  padding: var(--space-3) 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+.addForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+@container (max-width: 520px) {
+  .now { gap: var(--space-4); }
+  .addForm { grid-template-columns: 1fr; }
+  .addForm > button { justify-self: start; }
+}

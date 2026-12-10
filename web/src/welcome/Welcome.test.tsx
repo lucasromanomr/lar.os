@@ -2,15 +2,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTransport } from "@/api/client";
-import { mockSettings } from "@/api/mockSettings";
+import { settingsMock } from "@/api/mocks/settings";
 import { storeStep, storedStep } from "./steps";
 import { Welcome } from "./Welcome";
 
 const patches: unknown[] = [];
-setTransport(async (_input, init) => {
+setTransport(async (input, init) => {
   const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
   if (init?.method === "PATCH") patches.push(body);
-  return mockSettings(init?.method ?? "GET", body);
+  const answer = settingsMock(init?.method ?? "GET", new URL(String(input), "http://lar.test"), body);
+  return answer ?? new Response(null, { status: 404 });
 });
 
 describe("Welcome", () => {
