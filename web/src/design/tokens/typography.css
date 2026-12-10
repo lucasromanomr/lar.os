@@ -4,20 +4,22 @@
  * bundled (theme/fonts.ts), never fetched from a CDN.
  */
 :root {
+  /* Text follows the density more gently than spacing does (see layout.css). */
+  --density-text: 1;
   --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
   --font: "Nunito Variable", var(--font-system);
   --font-display: "Nunito Variable", var(--font-system);
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  --text-caption: 11px;
-  --text-footnote: 12px;
-  --text-body: 13px;
-  --text-callout: 14px;
-  --text-headline: 15px;
-  --text-title3: 17px;
-  --text-title2: 22px;
-  --text-title1: 28px;
-  --text-large: 34px;
+  --text-caption: calc(11px * var(--density-text));
+  --text-footnote: calc(12px * var(--density-text));
+  --text-body: calc(13px * var(--density-text));
+  --text-callout: calc(14px * var(--density-text));
+  --text-headline: calc(15px * var(--density-text));
+  --text-title3: calc(17px * var(--density-text));
+  --text-title2: calc(22px * var(--density-text));
+  --text-title1: calc(28px * var(--density-text));
+  --text-large: calc(34px * var(--density-text));
 
   --weight-regular: 400;
   --weight-medium: 500;
@@ -31,10 +33,10 @@
 /* Touch screens read at a larger size, like iOS. */
 @media (pointer: coarse) {
   :root {
-    --text-body: 15px;
-    --text-callout: 16px;
-    --text-headline: 17px;
-    --text-footnote: 13px;
+    --text-body: calc(15px * var(--density-text));
+    --text-callout: calc(16px * var(--density-text));
+    --text-headline: calc(17px * var(--density-text));
+    --text-footnote: calc(13px * var(--density-text));
   }
 }
 
@@ -47,3 +49,6 @@
   --font: var(--font-system);
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
 }
+
+:root[data-density="compact"] { --density-text: 0.94; }
+:root[data-density="large"] { --density-text: 1.08; }

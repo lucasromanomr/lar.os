@@ -10,6 +10,7 @@ pub mod cloud_drives;
 pub mod cloudflare;
 pub mod desktop;
 pub mod disks;
+pub mod docker_space;
 pub mod error;
 pub mod files;
 pub mod gateway;
@@ -71,6 +72,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
+        .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest(
             "/api/v1/share-links",

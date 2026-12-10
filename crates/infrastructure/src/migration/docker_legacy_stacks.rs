@@ -18,9 +18,8 @@ use lar_domain::migration::LegacyStacks;
 
 use crate::apps::{PROJECT_LABEL, map_err};
 
-/// Put between a parked container's old name and its old restart policy, so
-/// restoring needs no state of its own: `jellyfin.homeio-parked.unless-stopped`.
-const PARKED: &str = ".homeio-parked.";
+/// Put between a parked container's old name and its old restart policy.
+const PARKED: &str = lar_domain::migration::PARKED_MARKER;
 
 /// The old system's Compose projects, through the Docker Engine API.
 #[derive(Debug, Clone)]

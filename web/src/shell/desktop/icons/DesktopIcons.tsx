@@ -6,8 +6,9 @@ import { t } from "@/i18n";
 import { appMenuItems, openAppPage } from "@/lib/appMenu";
 import { RemoveDialog } from "@/apps/installed/manage/RemoveDialog";
 import type { Bounds } from "../../wm/geometry";
+import { useSettle } from "../settle";
 import { startPointerDrag } from "../window/pointerDrag";
-import { cellToPoint } from "./grid";
+import { type Cell, cellToPoint } from "./grid";
 import { useDesktopIcons } from "./useDesktopIcons";
 import styles from "./DesktopIcons.module.css";
 
@@ -18,33 +19,39 @@ const DRAG_THRESHOLD = 4;
 
 /**
  * Installed apps on the desktop. A click opens the app's page; dragging moves the icon to
- * another cell; right-click or a long press opens its actions.
+ * another cell of an invisible grid (the target cell shows only while dragging) and it settles
+ * there from where it was let go; right-click or a long press opens its actions.
  */
 export function DesktopIcons({ bounds, linkCount }: Props) {
-  const { icons, drop } = useDesktopIcons(bounds, linkCount);
-  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  const { icons, target, drop } = useDesktopIcons(bounds, linkCount);
+  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; cell: Cell | null } | null>(null);
+  const { layer, release } = useSettle<HTMLDivElement>();
   const [removing, setRemoving] = useState<AppDto | null>(null);
   const dragged = useRef(false);
 
   const begin = (id: string) => (event: PointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
-    const start = event.currentTarget.getBoundingClientRect();
+    const el = event.currentTarget;
+    const start = el.getBoundingClientRect();
     startPointerDrag(
       event,
       ({ dx, dy }) => {
         if (!dragged.current && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
         dragged.current = true;
-        setDrag({ id, dx, dy });
+        setDrag({ id, dx, dy, cell: target(id, { x: start.left + dx, y: start.top + dy }) });
       },
-      ({ dx, dy }) => {
+      ({ dx, dy, cancelled }) => {
         setDrag(null);
-        if (dragged.current) drop(id, { x: start.left + dx, y: start.top + dy });
+        if (!dragged.current) return;
+        release(id, el);
+        if (!cancelled) drop(id, { x: start.left + dx, y: start.top + dy });
       },
     );
   };
 
   return (
-    <div className={styles.layer} aria-label={t("desktop.icons")} role="group">
+    <div ref={layer} className={styles.layer} aria-label={t("desktop.icons")} role="group">
+      {drag?.cell && <div className={cx(styles.target, "sq")} style={{ left: cellToPoint(drag.cell).x, top: cellToPoint(drag.cell).y }} aria-hidden="true" />}
       {icons.map(({ id, app, cell }) => {
         const { x, y } = cellToPoint(cell);
         const moving = drag?.id === id;
@@ -53,6 +60,7 @@ export function DesktopIcons({ bounds, linkCount }: Props) {
           <ContextMenuArea key={id} items={appMenuItems(app, { onRemove: setRemoving })}>
             <button
               type="button"
+              data-settle={id}
               className={cx(styles.tile, moving && styles.dragging, app.status === "stopped" && styles.stopped)}
               style={{ left: x, top: y, transform: offset }}
               onPointerDown={begin(id)}
