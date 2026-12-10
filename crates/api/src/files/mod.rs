@@ -1,6 +1,6 @@
 mod create_dir;
 mod delete_from_trash;
-mod download;
+pub(crate) mod download;
 mod entry;
 mod list;
 mod list_trash;
@@ -19,6 +19,7 @@ use lar_application::files::{
 };
 
 pub use create_dir::CreateDirRequest;
+pub(crate) use entry::rfc3339;
 pub use entry::{EntryDto, EntryKindDto};
 pub use list::ListingDto;
 pub use list_trash::TrashItemDto;

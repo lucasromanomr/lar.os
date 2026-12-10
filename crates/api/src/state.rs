@@ -14,6 +14,7 @@ pub struct AppState {
     pub remote_mounts: crate::remote_mounts::RemoteMountsState,
     pub settings: crate::settings::SettingsState,
     pub shares: crate::shares::SharesState,
+    pub share_links: crate::share_links::ShareLinksState,
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,
 }

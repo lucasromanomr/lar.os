@@ -28,6 +28,7 @@ use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
+use lar_api::share_links::ShareLinksState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
@@ -61,6 +62,10 @@ use lar_application::remote_mounts::{
     RemoteMountDeps, UnmountRemote, UpdateRemoteMount,
 };
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
+use lar_application::share_links::{
+    CreateShareLink, DeleteShareLink, DownloadShared, ListShareLinks, ListSharedFolder, OpenShare,
+    ShareAccess, UnlockShare,
+};
 use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
     SyncShares, UpdateShare,
@@ -91,6 +96,7 @@ use lar_infrastructure::remote_mounts::{
     CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
+use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
 use lar_infrastructure::shares::{
     FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
 };
@@ -118,6 +124,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
+    let share_content = Arc::new(LocalShareContent::new(LocalFileStore::clone(&store)));
     let trash = Arc::new(LocalTrash::open(
         &config.files_root,
         config.data_dir.join("trash"),
@@ -335,6 +342,7 @@ async fn main() -> anyhow::Result<()> {
     {
         tracing::warn!(%id, error = %e, "stored certificate not served");
     }
+    let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
@@ -347,6 +355,23 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+
+    let share_access = ShareAccess::new(share_repo.clone(), clock.clone());
+    let share_links = ShareLinksState {
+        create: CreateShareLink::new(
+            share_repo.clone(),
+            share_content.clone(),
+            hasher.clone(),
+            tokens.clone(),
+            clock.clone(),
+        ),
+        list: ListShareLinks::new(share_repo.clone(), clock.clone()),
+        delete: DeleteShareLink::new(share_repo),
+        open: OpenShare::new(share_access.clone(), share_content.clone()),
+        unlock: UnlockShare::new(share_access.clone(), hasher.clone(), tokens.clone()),
+        list_folder: ListSharedFolder::new(share_access.clone(), share_content.clone()),
+        download: DownloadShared::new(share_access, share_content),
+    };
 
     let state = AppState {
         auth: AuthState {
@@ -379,6 +404,7 @@ async fn main() -> anyhow::Result<()> {
         remote_mounts,
         settings,
         shares,
+        share_links,
         gateway: GatewayState {
             list: ListRoutes::new(routes.clone()),
             create: CreateRoute::new(routes.clone()),

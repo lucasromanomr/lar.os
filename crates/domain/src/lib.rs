@@ -15,6 +15,7 @@ pub mod network;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
+pub mod share_links;
 pub mod shares;
 pub mod system;
 pub mod terminal;

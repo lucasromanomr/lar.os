@@ -51,6 +51,14 @@ impl Jail {
         DomainError::NotFound(path.to_string())
     }
 
+    /// A jail rooted at the folder `dir` inside this one: paths resolved by it
+    /// can never leave `dir`, even through symlinks that stay inside this root.
+    pub(super) async fn scoped(&self, dir: &RelativePath) -> Result<Self, DomainError> {
+        Ok(Self {
+            root: self.real_dir(dir).await?,
+        })
+    }
+
     /// Like [`Jail::real`], and it must be a folder.
     pub(super) async fn real_dir(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
         let real = self.real(path).await?;

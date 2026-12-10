@@ -15,6 +15,7 @@ pub mod network;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
+pub mod share_links;
 pub mod shares;
 mod state;
 pub mod system;
@@ -47,13 +48,22 @@ pub fn router(state: AppState) -> Router {
                 "/api/v1/remote-mounts",
                 remote_mounts::routes(state.remote_mounts),
             )
-            .nest("/api/v1/power", power::routes(state.power)),
+            .nest("/api/v1/power", power::routes(state.power))
+            .nest(
+                "/api/v1/share-links",
+                share_links::routes(state.share_links.clone()),
+            ),
         state.auth.clone(),
     );
 
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
         .nest("/api/v1/auth", auth::routes(state.auth))
+        // Public: visitors of share links have no session (docs/features/share-links.md).
+        .nest(
+            share_links::PUBLIC_PREFIX,
+            share_links::public_routes(state.share_links),
+        )
         .merge(protected)
         .layer(TraceLayer::new_for_http())
 }
