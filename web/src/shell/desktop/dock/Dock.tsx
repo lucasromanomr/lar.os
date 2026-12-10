@@ -1,4 +1,5 @@
 import { LayoutGrid, PanelsTopLeft } from "@/design/icons";
+import { useRef } from "react";
 import { findApp } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
 import { t } from "@/i18n";
@@ -25,6 +26,7 @@ type Props = {
 
 /** Glass bar at the bottom centre: the launcher and Mission Control buttons, then the apps. */
 export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: Props) {
+  const once = useOncePerPress();
   const open = wm.state.windows;
   const { kept, toggle } = useKept();
   const apps = dockApps(open.map((w) => w.id), kept);
@@ -38,7 +40,7 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
         aria-label={t("shell.launcher")}
         aria-expanded={launcherOpen}
         title={t("shell.launcher")}
-        onClick={onLauncher}
+        onClick={() => once(onLauncher)}
       >
         <LayoutGrid aria-hidden="true" />
       </button>
@@ -48,7 +50,7 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
         aria-label={t("mission.title")}
         aria-pressed={missionOpen}
         title={t("mission.hint")}
-        onClick={onMission}
+        onClick={() => once(onMission)}
       >
         <PanelsTopLeft aria-hidden="true" />
       </button>
@@ -84,4 +86,21 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
       <MiniPlayer />
     </nav>
   );
+}
+
+/** Shorter than any deliberate double tap, longer than a click a browser sends twice. */
+const PRESS_MS = 350;
+
+/**
+ * Runs an action at most once per press. The launcher and Mission Control buttons toggle, so a
+ * press delivered twice (seen on touch screens) would open and at once close them again.
+ */
+function useOncePerPress(): (action: () => void) => void {
+  const last = useRef(0);
+  return (action) => {
+    const now = performance.now();
+    if (now - last.current < PRESS_MS) return;
+    last.current = now;
+    action();
+  };
 }

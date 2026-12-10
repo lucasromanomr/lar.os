@@ -13,7 +13,8 @@ type Props = { onOpen: (id: string) => void; onClose: () => void };
 /**
  * Full-screen grid of every app with a search field, over a blurred desktop. A modal dialog:
  * focus stays inside until it closes and then returns to what opened it. The dialog itself
- * focuses the search field (its first control); `autoFocus` there would hide the opener from it.
+ * focuses the search field (its first control) with a mouse or keyboard; `autoFocus` there would
+ * hide the opener from it.
  */
 export function Launcher({ onOpen, onClose }: Props) {
   const [query, setQuery] = useState("");
@@ -27,6 +28,13 @@ export function Launcher({ onOpen, onClose }: Props) {
         <Dialog.Content
           className={styles.launcher}
           aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            // On touch, focusing the search field would raise the keyboard over the grid the
+            // user came to see: the dialog itself takes focus, the field waits for a tap.
+            if (!window.matchMedia("(pointer: coarse)").matches) return;
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             // Only when focus has nowhere else to be: an app opened from here focuses its window.
