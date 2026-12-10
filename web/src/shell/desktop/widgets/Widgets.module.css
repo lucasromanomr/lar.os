@@ -154,8 +154,11 @@
 
 .gauges {
   display: flex;
-  justify-content: space-between;
-  margin-top: auto;
+  /* In a wide widget (or with fewer rings) they stay grouped in the middle, not at the edges. */
+  justify-content: space-evenly;
+  width: 100%;
+  max-width: 240px;
+  margin: auto auto 0;
 }
 
 .gauge {

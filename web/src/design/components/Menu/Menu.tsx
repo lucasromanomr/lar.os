@@ -60,7 +60,12 @@ export function Menu({ trigger, items, align = "start", side = "bottom" }: MenuP
   );
 }
 
-export type ContextMenuAreaProps = { items: MenuItem[]; children: ReactNode };
+export type ContextMenuAreaProps = {
+  items: MenuItem[];
+  children: ReactNode;
+  /** No menu at all (right-click and long press do nothing), e.g. while the area is being edited. */
+  disabled?: boolean;
+};
 
 /**
  * Opens the menu from the keyboard (Shift+F10 or the Menu key) next to the focused element,
@@ -75,10 +80,12 @@ function openFromKeyboard(event: KeyboardEvent<HTMLElement>): void {
 }
 
 /** Right-click, touch-hold (also on draggable children, see `holdToOpen`) or Shift+F10 menu over `children`. */
-export function ContextMenuArea({ items, children }: ContextMenuAreaProps) {
+export function ContextMenuArea({ items, children, disabled = false }: ContextMenuAreaProps) {
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger asChild onKeyDown={openFromKeyboard} onPointerDownCapture={holdToOpen}>{children}</ContextMenu.Trigger>
+      <ContextMenu.Trigger asChild disabled={disabled} data-menu-area="" onKeyDown={openFromKeyboard} onPointerDownCapture={disabled ? undefined : holdToOpen}>
+        {children}
+      </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content className={cx(styles.menu, "material-thick")} collisionPadding={12}>
           <Items parts={ContextMenu} items={items} />
