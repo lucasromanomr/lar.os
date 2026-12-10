@@ -101,7 +101,8 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | 7d Switch Lucas's Pi from Home io to LarOS, with a verified full backup first and a way back | Core + Migration | ⏳ |
 
 ## Stage 8: Delivery 🔄
-- Installer and systemd service 🔄 `feature/installer`: `scripts/build-pi.sh` (arm64 tarball), `deploy/install.sh` side by side with Home io (verified backup required), `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/features/install.md`.
+- Installer and systemd service ✅: `scripts/build-release.sh` (arm64 and x86_64 tarballs), `deploy/install.sh` (normal setup, trial next to Home io with a verified backup, `--upgrade` with rollback), one-line `deploy/get.sh`, `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/install.md` and `docs/features/install.md`.
+- Public release ✅ in the repository, settings pending: PolyForm Strict license + CLA, CONTRIBUTING, SECURITY, issue forms, CI and release workflows (skipped while private), `scripts/release.sh`, `docs/releasing.md`; last steps in `docs/going-public.md`.
 - Update by prebuilt binary with atomic swap and automatic rollback ⏳.
 - License check of dependencies (`cargo deny`).
 - Full `rust-review` before the first version.
