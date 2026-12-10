@@ -1,7 +1,7 @@
 import { ShieldAlert, TriangleAlert } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type InstallPreviewDto } from "@/api/appJobs";
-import { ApiError } from "@/api/client";
+import { apiErrorText } from "@/api/errorKey";
 import { Button, Sheet, SheetFooter } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
@@ -48,7 +48,7 @@ function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; nam
     setError(null);
     jobsApi.install({ storeId: plan.appId, ports: changedChoices(plan.ports, choices) }).then(
       (ticket) => (noteStarted(queuedJob(ticket, "install")), onOpenChange(false)),
-      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.status === 409 ? t("apps.store.install.conflict") : t("apps.store.install.failed"))),
+      (e: unknown) => (setSending(false), setError(apiErrorText(e, { conflict: "apps.store.install.conflict" }, "apps.store.install.failed"))),
     );
   };
 

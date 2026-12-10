@@ -24,7 +24,10 @@ impl ResetAppCompose {
     pub async fn execute(&self, id: &AppId) -> Result<JobTicket, DomainError> {
         super::require(self.rt.repo.as_ref(), id).await?;
         let Some(original) = self.rt.files.read_original(id).await? else {
-            return Err(DomainError::Invalid("the compose file was not edited".into()));
+            return Err(DomainError::invalid(
+                "app_compose_not_edited",
+                "the compose file was not edited",
+            ));
         };
         let file = ComposeFile::parse(&original)?;
         let settings = self.rt.settings.get(id).await?;

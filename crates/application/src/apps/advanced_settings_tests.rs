@@ -96,7 +96,10 @@ async fn refuses_taken_ports_but_keeps_the_apps_own() {
     world.taken(&[8080, 9090]);
     let update = UpdateAppSettings::new(world.runtime());
     let taken = update.execute(&id, with(port(9090))).await;
-    assert!(matches!(taken, Err(DomainError::Conflict(_))), "{taken:?}");
+    assert!(
+        matches!(&taken, Err(e) if e.code() == Some("app_port_in_use")),
+        "{taken:?}"
+    );
     assert!(update.execute(&id, with(port(8080))).await.is_ok());
 }
 
@@ -123,7 +126,7 @@ async fn refuses_folders_outside_the_files_and_unknown_services() {
     for bad in [outside, ghost] {
         assert!(matches!(
             update.execute(&id, bad).await,
-            Err(DomainError::Invalid(_))
+            Err(DomainError::Rule { .. })
         ));
     }
 }

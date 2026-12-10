@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { jobsApi, type ConvertedAppDto } from "@/api/appJobs";
-import { ApiError } from "@/api/client";
+import { apiErrorText } from "@/api/errorKey";
 import { Button, Sheet, SheetFooter } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
@@ -13,12 +13,15 @@ import styles from "./Manage.module.css";
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onStarted: (appId: string) => void };
 
-/** The problem to show for a failed call: a translated line, plus the server's detail for bad input. */
-function failure(e: unknown): { text: string; detail?: string } {
-  if (e instanceof ApiError && e.code === "invalid") return { text: t("installed.custom.error.convert"), detail: e.message };
-  if (e instanceof ApiError && e.code === "unavailable") return { text: t("installed.custom.error.download") };
-  if (e instanceof ApiError && e.code === "conflict") return { text: t("installed.custom.error.conflict"), detail: e.message };
-  return { text: t("installed.actionFailed") };
+const FAILURES = {
+  invalid: "installed.custom.error.convert",
+  unavailable: "installed.custom.error.download",
+  conflict: "installed.custom.error.conflict",
+} as const;
+
+/** The problem to show for a failed call, in the person's language. */
+function failure(e: unknown): string {
+  return apiErrorText(e, FAILURES, "installed.actionFailed");
 }
 
 /** Installs an app from a Compose file, a link to one, a `docker run` command or a form. */
@@ -29,7 +32,7 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
   const [form, setForm] = useState<CustomForm>({ id: "", name: "", webPort: "", compose: "" });
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<{ text: string; detail?: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const close = (next: boolean) => {
     if (!next) {
@@ -42,7 +45,7 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
   };
   const preview = () => {
     const body = convertRequest(kind, draft);
-    if (typeof body === "string") return setError({ text: t(body) });
+    if (typeof body === "string") return setError(t(body));
     setSending(true);
     setError(null);
     jobsApi.convert(body).then(
@@ -68,8 +71,7 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
 
   const problem = error && (
     <p className={styles.error} role="alert">
-      {error.text}
-      {error.detail && <code className={styles.detail}>{error.detail}</code>}
+      {error}
     </p>
   );
   const footer = converted ? (

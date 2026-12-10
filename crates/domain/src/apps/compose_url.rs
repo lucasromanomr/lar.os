@@ -17,13 +17,16 @@ impl ComposeUrl {
     /// Accepts `https://host/...` without credentials, spaces or control characters.
     pub fn parse(raw: &str) -> Result<Self, DomainError> {
         let raw = raw.trim();
-        let rest = raw
-            .strip_prefix("https://")
-            .ok_or_else(|| DomainError::Invalid("the link must start with https://".into()))?;
+        let rest = raw.strip_prefix("https://").ok_or_else(|| {
+            DomainError::invalid("compose_url_not_https", "the link must start with https://")
+        })?;
         let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
         let bad_chars = raw.chars().any(|c| c.is_whitespace() || c.is_control());
         if authority.is_empty() || authority.contains('@') || bad_chars || raw.len() > Self::MAX_LEN {
-            return Err(DomainError::Invalid("the link is not a valid https link".into()));
+            return Err(DomainError::invalid(
+                "compose_url_invalid",
+                "the link is not a valid https link",
+            ));
         }
         Ok(Self(raw.to_owned()))
     }

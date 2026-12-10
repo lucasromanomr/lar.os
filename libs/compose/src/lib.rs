@@ -12,7 +12,7 @@ mod service;
 mod words;
 
 pub use docker_run::from_docker_run;
-pub use error::ConvertError;
+pub use error::{ConvertError, ValueKind};
 /// Runs the README example as a test.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
