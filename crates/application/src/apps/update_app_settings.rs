@@ -1,10 +1,12 @@
 //! Changes an app's settings. Anything that changes its containers runs as a
 //! `reconfigure` job that goes back to the old settings when the app does not start.
+//! The name, icon and automatic updates are saved without touching the containers.
 
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppSettings, ComposeFile, ImagePolicy, JobKind, JobPhase};
 
 use super::image_versions::pins_for;
+use super::settings_check::{check_settings, ensure_free_ports};
 use super::update_app::current_file;
 use super::{AppsRuntime, JobTicket};
 
@@ -20,12 +22,12 @@ impl UpdateAppSettings {
         Self { rt }
     }
 
-    /// Saves `next`. Returns the job applying it, or `None` when only
-    /// `auto_update` changed and the containers stay as they are.
+    /// Saves `next`. Returns the job applying it, or `None` when only fields
+    /// that leave the containers as they are changed.
     pub async fn execute(&self, id: &AppId, next: AppSettings) -> Result<Option<JobTicket>, DomainError> {
         super::require(self.rt.repo.as_ref(), id).await?;
         let base = current_file(&self.rt, id).await?;
-        next.check(&base.bind_sources())?;
+        check_settings(&self.rt, id, &next, &base)?;
         let previous = self.rt.settings.get(id).await?;
         let next = AppSettings {
             image_policy: self
@@ -33,14 +35,11 @@ impl UpdateAppSettings {
                 .await?,
             ..next
         };
-        if (AppSettings {
-            auto_update: previous.auto_update,
-            ..next.clone()
-        }) == previous
-        {
+        if next.same_containers(&previous) {
             self.rt.settings.save(id, &next).await?;
             return Ok(None);
         }
+        ensure_free_ports(&self.rt, id, &base, &next).await?;
         let job = self.rt.board.start(id, JobKind::Reconfigure)?;
         let ticket = JobTicket {
             job_id: job.id(),

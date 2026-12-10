@@ -7,6 +7,7 @@ import { desktopMock } from "./mocks/desktop";
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
 import { mockLinks } from "./mockLinks";
+import { appComposeMock } from "./mocks/appCompose";
 import { disksMock } from "./mocks/disks";
 import { filesMock } from "./mocks/files";
 import { powerMock } from "./mocks/power";
@@ -16,7 +17,7 @@ import type { MockRoute } from "./mocks/respond";
 import { settingsMock } from "./mocks/settings";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [desktopMock, settingsMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
