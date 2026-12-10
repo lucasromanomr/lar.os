@@ -1,7 +1,6 @@
 use axum::Json;
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
-use axum::http::header::SET_COOKIE;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 
@@ -18,7 +17,7 @@ pub async fn handle(
     let signed_in = state.setup.execute(&body.username, &body.password).await?;
     Ok((
         StatusCode::CREATED,
-        [(SET_COOKIE, cookie::session(&signed_in.token, &headers))],
+        cookie::session(&signed_in.token, &headers),
         Json(AuthUserDto::from(signed_in.user)),
     ))
 }
