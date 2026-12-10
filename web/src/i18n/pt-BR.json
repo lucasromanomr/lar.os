@@ -485,6 +485,7 @@
   "welcome.error": "Não foi possível salvar. Confira a conexão e tente de novo.",
   "welcome.language.subtitle": "Escolha o idioma da interface. Dá para mudar depois em Ajustes.",
   "welcome.language.title": "Boas-vindas ao Lar",
+  "welcome.loading": "Carregando…",
   "welcome.progress": "Passo {step} de {total}",
   "welcome.server.invalid": "Use de 1 a 63 caracteres.",
   "welcome.server.name": "Nome do servidor",

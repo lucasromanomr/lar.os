@@ -485,6 +485,7 @@
   "welcome.error": "Could not save. Check the connection and try again.",
   "welcome.language.subtitle": "Choose the language of the interface. You can change it later in Settings.",
   "welcome.language.title": "Welcome to Lar",
+  "welcome.loading": "Loading…",
   "welcome.progress": "Step {step} of {total}",
   "welcome.server.invalid": "Use 1 to 63 characters.",
   "welcome.server.name": "Server name",

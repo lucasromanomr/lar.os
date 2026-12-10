@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { deviceTimezone, timezoneLabel, timezoneList } from "./timezones";
 import styles from "./Welcome.module.css";
 
-type Props = { settings: Settings | null; formId: string; onSaved: () => void; onBusy: (busy: boolean) => void };
+type Props = { settings: Settings | null; formId: string; onSaved: (settings: Settings) => void; onBusy: (busy: boolean) => void };
 
 /**
  * Second step: the server's display name and its time zone (used by schedules, backups
@@ -23,8 +23,7 @@ export function ServerStep({ settings, formId, onSaved, onBusy }: Props) {
     onBusy(true);
     setError(undefined);
     try {
-      await settingsApi.patch({ name: name.trim(), timezone: zone });
-      onSaved();
+      onSaved(await settingsApi.patch({ name: name.trim(), timezone: zone }));
     } catch (caught) {
       setError(t(caught instanceof ApiError && caught.code === "invalid" ? "welcome.server.invalid" : "welcome.error"));
     } finally {
@@ -38,7 +37,7 @@ export function ServerStep({ settings, formId, onSaved, onBusy }: Props) {
         label={t("welcome.server.name")}
         value={name}
         maxLength={63}
-                required
+        required
         error={error}
         onChange={(e) => setName(e.currentTarget.value)}
       />

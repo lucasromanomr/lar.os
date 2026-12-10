@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { type Locale, locale, setLanguagePreference, t } from "@/i18n";
+import { type Locale, locale, rememberLanguage, setLanguagePreference, t } from "@/i18n";
 import { settingsApi } from "@/api/settings";
 import { storeStep } from "./steps";
 import styles from "./Welcome.module.css";
@@ -18,7 +18,11 @@ export function LanguageStep({ onNext }: { onNext: () => void }) {
   const choose = async (value: Locale) => {
     // Best effort: a failure here still switches this browser; the server can be set later.
     await settingsApi.patch({ language: value }).catch(() => undefined);
-    if (value === locale) return onNext();
+    // Record the explicit choice even when it matches the detected language.
+    if (value === locale) {
+      rememberLanguage(value);
+      return onNext();
+    }
     storeStep("server");
     setLanguagePreference(value);
   };

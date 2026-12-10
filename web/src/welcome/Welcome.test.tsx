@@ -47,4 +47,20 @@ describe("Welcome", () => {
     expect(screen.getByText("Lar is ready")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
+
+  it("keeps saved server settings when going back", async () => {
+    storeStep("server");
+    render(<Welcome onDone={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText("Server name"), { target: { value: "Casa" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Pick a look")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(((await screen.findByLabelText("Server name")) as HTMLInputElement).value).toBe("Casa");
+  });
+
+  it("offers Skip on the language step without saving", () => {
+    render(<Welcome onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(patches).toHaveLength(0);
+  });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { type Settings, settingsApi } from "@/api/settings";
-import { Button, cx, getAppearance } from "@/design";
+import { Button, Spinner, cx, getAppearance } from "@/design";
 import { t } from "@/i18n";
 import { Logo } from "@/shell/common/Logo";
 import { Wallpaper } from "@/shell/common/Wallpaper";
@@ -20,16 +20,24 @@ type Props = { onDone: () => void };
 export function Welcome({ onDone }: Props) {
   const [step, setStep] = useState<Step>(() => storedStep() ?? "language");
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const formId = useId();
 
   useEffect(() => storeStep(step), [step]);
   useEffect(() => {
     // Without the current settings the fields start from sensible defaults.
-    settingsApi.get().then(setSettings, () => undefined);
+    settingsApi
+      .get()
+      .then(setSettings, () => undefined)
+      .finally(() => setLoaded(true));
   }, []);
 
   const go = (next: Step) => setStep(next);
+  const saved = (next: Settings) => {
+    setSettings(next);
+    go("appearance");
+  };
   const finish = () => {
     const { theme, accent } = getAppearance();
     // The look chosen here becomes the default for other devices too; best effort.
@@ -59,18 +67,23 @@ export function Welcome({ onDone }: Props) {
           ) : (
             <div className={styles.pad}>
               {step === "language" && <LanguageStep onNext={() => go("server")} />}
-              {step === "server" && <ServerStep key={settings ? "loaded" : "defaults"} settings={settings} formId={formId} onSaved={() => go("appearance")} onBusy={setBusy} />}
+              {step === "server" &&
+                (loaded ? (
+                  <ServerStep settings={settings} formId={formId} onSaved={saved} onBusy={setBusy} />
+                ) : (
+                  <Spinner label={t("welcome.loading")} />
+                ))}
               {step === "done" && <DoneStep />}
             </div>
           )}
         </div>
         <footer className={styles.footer}>
-          {index > 0 && step !== "done" && <Button onClick={() => go(previousStep(step))}>{t("common.back")}</Button>}
+          {index > 0 && step !== "done" && <Button disabled={busy} onClick={() => go(previousStep(step))}>{t("common.back")}</Button>}
           <span className={styles.spacer} />
-          {step !== "done" && step !== "language" && (
-            <Button variant="plain" onClick={() => go(nextStep(step))}>{t("welcome.skip")}</Button>
+          {step !== "done" && (
+            <Button variant="plain" disabled={busy} onClick={() => go(nextStep(step))}>{t("welcome.skip")}</Button>
           )}
-          {step === "server" && <Button variant="primary" type="submit" form={formId} disabled={busy}>{t("welcome.continue")}</Button>}
+          {step === "server" && <Button variant="primary" type="submit" form={formId} disabled={busy || !loaded}>{t("welcome.continue")}</Button>}
           {step === "appearance" && <Button variant="primary" onClick={() => go("done")}>{t("welcome.continue")}</Button>}
           {step === "done" && <Button variant="primary" onClick={finish}>{t("welcome.start")}</Button>}
         </footer>

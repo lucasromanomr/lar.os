@@ -3,8 +3,9 @@
 /** Every IANA zone the browser knows, or just the given one when it cannot list them. */
 export function timezoneList(current: string): string[] {
   const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  const list = all.includes(current) ? all : [current, ...all];
-  return list.length ? list : ["UTC"];
+  // The browser list leaves out UTC itself; keep it and the current zone selectable.
+  const extra = ["UTC", current].filter((zone, i, zones) => !all.includes(zone) && zones.indexOf(zone) === i);
+  return [...extra, ...all];
 }
 
 /** The zone this device is in; the server's own zone is usually the same. */

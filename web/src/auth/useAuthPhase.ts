@@ -41,7 +41,11 @@ export function useAuthPhase() {
       setPhase({ kind: "loading" });
       load();
     },
-    signedIn: (user: AuthUser) => setPhase({ kind: "ready", user }),
+    signedIn: (user: AuthUser) => {
+      // A normal sign-in never resumes a wizard left behind by an expired session.
+      storeStep(null);
+      setPhase({ kind: "ready", user });
+    },
     /** The account was just created: run the first-run wizard before the desktop. */
     created: (user: AuthUser) => {
       storeStep("language");

@@ -6,6 +6,8 @@ describe("timezones", () => {
     const list = timezoneList("America/Sao_Paulo");
     expect(list).toContain("America/Sao_Paulo");
     expect(timezoneList("Mars/Base")).toContain("Mars/Base");
+    expect(timezoneList("America/Sao_Paulo")).toContain("UTC");
+    expect(timezoneList("UTC").filter((zone) => zone === "UTC")).toHaveLength(1);
   });
 
   it("reads the device zone and makes names readable", () => {
