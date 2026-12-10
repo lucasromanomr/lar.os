@@ -51,6 +51,8 @@ pub enum RuleKind {
     Invalid,
     /// The input is fine but clashes with the current state (HTTP 409).
     Conflict,
+    /// A service the action needs is off or cannot be reached (HTTP 503).
+    Unavailable,
 }
 
 impl DomainError {
@@ -62,6 +64,12 @@ impl DomainError {
     /// The action clashes with the current state, by the rule `code`.
     pub fn conflict(code: &'static str, message: impl Into<String>) -> Self {
         Self::rule(code, RuleKind::Conflict, message.into())
+    }
+
+    /// A service the action needs is off or out of reach, by the rule `code`
+    /// (an outside service down, a feature turned off by configuration).
+    pub fn unavailable_rule(code: &'static str, message: impl Into<String>) -> Self {
+        Self::rule(code, RuleKind::Unavailable, message.into())
     }
 
     fn rule(code: &'static str, kind: RuleKind, message: String) -> Self {

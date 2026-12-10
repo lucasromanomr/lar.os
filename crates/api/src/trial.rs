@@ -2,7 +2,8 @@
 //! every request that would change the machine itself is refused with
 //! `403 { "code": "trial_mode" }`. Changes that stay inside LarOS's own data
 //! (files, apps installed through LarOS, settings other than the time zone,
-//! Wake-on-LAN devices, energy prices) keep working.
+//! Wake-on-LAN devices, energy prices) keep working, and so do updates of
+//! LarOS itself, which replace only its own program.
 //!
 //! The time zone is the one rule that is not about a whole route: `PATCH
 //! /api/v1/settings` carries many fields, so the settings use case refuses only
@@ -131,6 +132,12 @@ mod tests {
         assert!(is_machine_wide(&Method::PUT, "/api/v1/docker/space/auto"));
         assert!(!is_machine_wide(&Method::POST, "/api/v1/docker/space/preview"));
         assert!(!is_machine_wide(&Method::GET, "/api/v1/docker/space"));
+    }
+
+    #[test]
+    fn updates_of_lar_itself_stay_allowed() {
+        assert!(!is_machine_wide(&Method::POST, "/api/v1/updates/check"));
+        assert!(!is_machine_wide(&Method::POST, "/api/v1/updates/install"));
     }
 
     #[test]

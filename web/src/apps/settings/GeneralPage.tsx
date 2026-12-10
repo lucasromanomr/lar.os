@@ -7,7 +7,7 @@ import { useServerSettings } from "@/shell/common/useServerSettings";
 import { useSummary } from "@/shell/common/useSummary";
 import { ServerNameRow } from "./general/ServerNameRow";
 import { TimeZoneRow } from "./general/TimeZoneRow";
-import { UpdateChannelGroup } from "./general/UpdateChannelGroup";
+import { SoftwareUpdateGroup } from "./general/SoftwareUpdateGroup";
 import { LanguageGroup } from "./LanguageGroup";
 import styles from "./Settings.module.css";
 
@@ -38,7 +38,7 @@ export function GeneralPage() {
         <TimeZoneRow timezone={settings?.timezone} locked={summary?.trial} />
       </ListGroup>
       <LanguageGroup />
-      <UpdateChannelGroup channel={settings?.updateChannel} />
+      <SoftwareUpdateGroup settings={settings} />
       <ListGroup title={t("settings.hardware")}>
         <ListRow leading={<AppIcon icon={MemoryStick} tone="purple" size={30} />} title={t("monitor.memory")}
           subtitle={summary ? t("settings.inUse", { size: formatBytes(summary.memoryUsedBytes, locale) }) : undefined}

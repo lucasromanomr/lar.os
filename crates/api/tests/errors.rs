@@ -58,6 +58,17 @@ async fn an_invalid_rule_answers_400_and_omits_empty_params() {
 }
 
 #[tokio::test]
+async fn an_unavailable_rule_answers_503_with_its_code() {
+    let (status, body) =
+        answer(|| DomainError::unavailable_rule("updates_disabled", "updates are off")).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        body,
+        json!({ "error": "updates are off", "code": "updates_disabled" })
+    );
+}
+
+#[tokio::test]
 async fn plain_errors_keep_the_generic_code() {
     let (status, body) = answer(|| DomainError::Invalid("bad".into())).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
