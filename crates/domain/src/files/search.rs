@@ -257,7 +257,10 @@ mod tests {
 
     #[test]
     fn folds_latin_accents_and_keeps_other_scripts() {
-        assert_eq!(fold("ÁÀÂÃÄÅ éèêë íìîï óòôõö úùûü ç ñ"), "aaaaaa eeee iiii ooooo uuuu c n");
+        assert_eq!(
+            fold("ÁÀÂÃÄÅ éèêë íìîï óòôõö úùûü ç ñ"),
+            "aaaaaa eeee iiii ooooo uuuu c n"
+        );
         assert_eq!(fold("Ж日本"), "ж日本");
     }
 }
