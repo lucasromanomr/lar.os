@@ -5,5 +5,6 @@ pub mod auth;
 pub mod db;
 pub mod files;
 pub mod system;
+pub mod terminal;
 
 pub use sqlx::SqlitePool;

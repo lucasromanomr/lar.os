@@ -8,6 +8,7 @@ pub mod error;
 pub mod files;
 mod state;
 pub mod system;
+pub mod terminal;
 
 use axum::routing::get;
 use axum::{Router, middleware};
@@ -22,7 +23,8 @@ pub fn router(state: AppState) -> Router {
     let protected = protect(
         Router::new()
             .nest("/api/v1/system", system::routes(state.system))
-            .nest("/api/v1/files", files::routes(state.files)),
+            .nest("/api/v1/files", files::routes(state.files))
+            .nest("/api/v1/terminal", terminal::routes(state.terminal)),
         state.auth.clone(),
     );
 

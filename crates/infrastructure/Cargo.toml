@@ -12,6 +12,7 @@ lar-domain.workspace = true
 argon2.workspace = true
 async-trait.workspace = true
 getrandom.workspace = true
+portable-pty.workspace = true
 sha2.workspace = true
 tokio.workspace = true
 sqlx.workspace = true
