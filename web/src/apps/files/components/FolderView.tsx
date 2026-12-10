@@ -46,7 +46,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const actions = useFileActions(path, folder.listing.reload, onNotice);
   const ops = useEntryOps(path, folder.listing.reload, onNotice);
   const tapOpens = useMediaQuery("(pointer: coarse)");
-  const { handlers, sheet, setSheet, preview, setPreview, canPaste } = useEntryHandlers(folder.entries, nav, actions, ops);
+  const { handlers, sheet, setSheet, preview, setPreview, canPaste } = useEntryHandlers(folder.entries, nav, actions, ops, onNotice);
   const [importing, setImporting] = useState(false);
   const images = useMemo(() => folder.entries.filter(isPreviewable), [folder.entries]);
 
