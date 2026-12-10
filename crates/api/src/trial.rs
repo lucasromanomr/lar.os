@@ -40,6 +40,8 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 /// - **Shares**: every write. Share changes rewrite Lar's include file and
 ///   make Samba reload its whole configuration (Home io's included); the SMB
 ///   password route writes the system Samba user database Home io shares.
+/// - **Tailscale**: every write. The client and its `serve` config belong to
+///   the machine, and Home io can drive the same `tailscaled`.
 pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     if !is_write(method) {
         return false;
@@ -50,7 +52,7 @@ pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     if let Some(rest) = under(path, "/api/v1/power") {
         return matches!(rest, "/restart" | "/shutdown" | "/schedule");
     }
-    under(path, "/api/v1/shares").is_some()
+    under(path, "/api/v1/shares").is_some() || under(path, "/api/v1/tailscale").is_some()
 }
 
 fn is_write(method: &Method) -> bool {
@@ -113,6 +115,17 @@ mod tests {
             "/api/v1/shares/users/lucas/password"
         ));
         assert!(is_machine_wide(&Method::PUT, "/api/v1/shares/time-machine"));
+    }
+
+    #[test]
+    fn every_tailscale_write_is_refused() {
+        assert!(is_machine_wide(&Method::POST, "/api/v1/tailscale/up"));
+        assert!(is_machine_wide(&Method::DELETE, "/api/v1/tailscale/exposures/1"));
+        assert!(!is_machine_wide(&Method::GET, "/api/v1/tailscale/status"));
+        assert!(
+            !is_machine_wide(&Method::PUT, "/api/v1/cloudflare/tunnel"),
+            "Lar's own container"
+        );
     }
 
     #[test]

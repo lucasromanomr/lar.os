@@ -12,13 +12,15 @@ export type SectionProps = {
   /** Minimum card width for the grid layout, in px. */
   minItemWidth?: number;
   children: ReactNode;
+  /** false drops the side and bottom padding, for a section inside an already padded box. */
+  inset?: boolean;
   className?: string;
 };
 
 /** Padded block of a content panel that lays its children out as a stack or a card grid. */
-export function Section({ title, action, layout = "stack", minItemWidth = 220, children, className }: SectionProps) {
+export function Section({ title, action, layout = "stack", minItemWidth = 220, inset = true, children, className }: SectionProps) {
   return (
-    <section className={cx(styles.section, className)}>
+    <section className={cx(inset && styles.section, className)}>
       {(title || action) && (
         <div className={styles.head}>
           {title && <h3 className={styles.title}>{title}</h3>}

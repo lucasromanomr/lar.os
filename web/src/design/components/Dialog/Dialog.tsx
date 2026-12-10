@@ -20,7 +20,7 @@ export function Dialog({ open, onOpenChange, title, description, children, actio
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
         <Radix.Overlay className={styles.overlay} />
-        <Radix.Content className={cx(styles.dialog, "sq", "material-thick")}>
+        <Radix.Content className={cx(styles.dialog, "sq")}>
           <Radix.Title className={styles.title}>{title}</Radix.Title>
           {description ? (
             <Radix.Description className={styles.description}>{description}</Radix.Description>
