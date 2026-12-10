@@ -5,6 +5,7 @@ use std::sync::Arc;
 use lar_domain::DomainError;
 use lar_domain::cloudflare::{TunnelConnector, TunnelStore};
 
+use super::TunnelLock;
 use crate::gateway::ProxyTrust;
 
 /// Use case: stop the connector and forget the token. Publications stay saved.
@@ -13,6 +14,7 @@ pub struct RemoveTunnel {
     store: Arc<dyn TunnelStore>,
     connector: Arc<dyn TunnelConnector>,
     trust: ProxyTrust,
+    lock: TunnelLock,
 }
 
 impl std::fmt::Debug for RemoveTunnel {
@@ -22,15 +24,22 @@ impl std::fmt::Debug for RemoveTunnel {
 }
 
 impl RemoveTunnel {
-    pub fn new(store: Arc<dyn TunnelStore>, connector: Arc<dyn TunnelConnector>, trust: ProxyTrust) -> Self {
+    pub fn new(
+        store: Arc<dyn TunnelStore>,
+        connector: Arc<dyn TunnelConnector>,
+        trust: ProxyTrust,
+        lock: TunnelLock,
+    ) -> Self {
         Self {
             store,
             connector,
             trust,
+            lock,
         }
     }
 
     pub async fn execute(&self) -> Result<(), DomainError> {
+        let _turn = self.lock.acquire().await;
         // Stop believing the header first: from here on loopback is just loopback.
         self.trust.set_cloudflare(false);
         self.connector.stop().await?;

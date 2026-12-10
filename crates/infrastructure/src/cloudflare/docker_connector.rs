@@ -20,7 +20,7 @@ const IMAGE: &str = "cloudflare/cloudflared";
 const TAG: &str = "2026.12.0";
 const NAME: &str = "lar-cloudflared";
 /// Marks containers that belong to LarOS itself, so they never show up as apps.
-const LABEL: (&str, &str) = ("lar.component", "cloudflare-tunnel");
+const LABEL: (&str, &str) = (crate::apps::COMPONENT_LABEL, "cloudflare-tunnel");
 
 /// Runs the connector with `--network host` (so `localhost` is LarOS), restart
 /// `unless-stopped`, and the token only in the environment.
@@ -78,6 +78,26 @@ fn state(status: Option<ContainerStateStatusEnum>) -> ConnectorState {
     }
 }
 
+/// Pulls the pinned image only when Docker does not have it yet, so a
+/// registry outage never blocks a token change while the image is cached.
+async fn pull_if_missing(docker: &Docker) -> Result<(), DomainError> {
+    let options = None::<bollard::query_parameters::InspectImageOptions>;
+    match docker.inspect_image(&format!("{IMAGE}:{TAG}"), options).await {
+        Ok(_) => return Ok(()),
+        Err(e) if not_found(&e) => {}
+        Err(e) => return Err(docker_err(e)),
+    }
+    let pull = CreateImageOptionsBuilder::new()
+        .from_image(IMAGE)
+        .tag(TAG)
+        .build();
+    let mut progress = docker.create_image(Some(pull), None, None);
+    while let Some(step) = progress.next().await {
+        step.map_err(docker_err)?;
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl TunnelConnector for DockerConnector {
     async fn state(&self) -> Result<ConnectorState, DomainError> {
@@ -87,21 +107,17 @@ impl TunnelConnector for DockerConnector {
         match docker.inspect_container(NAME, None).await {
             Ok(info) => Ok(state(info.state.and_then(|s| s.status))),
             Err(e) if not_found(&e) => Ok(ConnectorState::Absent),
-            Err(bollard::errors::Error::IOError { .. }) => Ok(ConnectorState::DockerUnavailable),
-            Err(e) => Err(docker_err(e)),
+            // Every way of not reaching the daemon, as the apps adapter sees it.
+            Err(e) => match crate::apps::map_err(e) {
+                DomainError::Unavailable(_) => Ok(ConnectorState::DockerUnavailable),
+                other => Err(other),
+            },
         }
     }
 
     async fn start(&self, token: &TunnelToken) -> Result<(), DomainError> {
         let docker = self.docker()?;
-        let pull = CreateImageOptionsBuilder::new()
-            .from_image(IMAGE)
-            .tag(TAG)
-            .build();
-        let mut progress = docker.create_image(Some(pull), None, None);
-        while let Some(step) = progress.next().await {
-            step.map_err(docker_err)?;
-        }
+        pull_if_missing(docker).await?;
         self.stop().await?;
         let options = CreateContainerOptionsBuilder::new().name(NAME).build();
         docker

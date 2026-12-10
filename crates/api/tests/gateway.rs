@@ -693,12 +693,14 @@ async fn cf_connecting_ip_counts_only_from_loopback_with_a_tunnel() {
         let lar = axum::Router::new().fallback(|| async { "lar web" });
         gateway::front(lar, h.gateway.clone()).layer(MockConnectInfo(SocketAddr::from((peer, 50000))))
     };
-    let visit = || {
+    let visit_over = |proto: &str| {
         req("GET", "tv.example.com", "/")
             .header("cf-connecting-ip", "203.0.113.7")
+            .header("x-forwarded-proto", proto)
             .body(Body::empty())
             .unwrap()
     };
+    let visit = || visit_over("https");
 
     // No tunnel configured: the header is ignored even from loopback.
     let echo = text(from([127, 0, 0, 1]).oneshot(visit()).await.unwrap()).await;
@@ -711,6 +713,12 @@ async fn cf_connecting_ip_counts_only_from_loopback_with_a_tunnel() {
     let echo = text(from([127, 0, 0, 1]).oneshot(visit()).await.unwrap()).await;
     assert!(
         echo.contains("xff=203.0.113.7 ") && echo.contains("proto=https "),
+        "{echo}"
+    );
+    // A visitor on plain HTTP stays plain HTTP (no `Secure` cookies).
+    let echo = text(from([127, 0, 0, 1]).oneshot(visit_over("http")).await.unwrap()).await;
+    assert!(
+        echo.contains("xff=203.0.113.7 ") && echo.contains("proto=http "),
         "{echo}"
     );
 

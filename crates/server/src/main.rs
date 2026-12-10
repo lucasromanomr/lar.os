@@ -50,7 +50,7 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
+    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
@@ -470,7 +470,13 @@ async fn main() -> anyhow::Result<()> {
     // cloudflared runs on the host network and hands every published name to the gateway.
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
-    let restore_tunnel = RestoreTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone());
+    let tunnel_lock = TunnelLock::default();
+    let restore_tunnel = RestoreTunnel::new(
+        tunnel_store.clone(),
+        connector.clone(),
+        proxy_trust.clone(),
+        tunnel_lock.clone(),
+    );
     let gateway_state = GatewayState {
         list: ListRoutes::new(routes.clone()),
         create: CreateRoute::new(routes.clone()),
@@ -561,8 +567,13 @@ async fn main() -> anyhow::Result<()> {
                 acme_settings.clone(),
                 tunnel_api.clone(),
             ),
-            set_tunnel: SetTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone()),
-            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust),
+            set_tunnel: SetTunnel::new(
+                tunnel_store.clone(),
+                connector.clone(),
+                proxy_trust.clone(),
+                tunnel_lock.clone(),
+            ),
+            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust, tunnel_lock),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
                 tunnel_api.clone(),

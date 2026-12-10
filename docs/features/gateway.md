@@ -48,7 +48,7 @@ For routes with `gate` on:
 
 ## Client IP
 - By default it is the TCP peer address.
-- Only when the connection comes from the machine itself (loopback) and a Cloudflare tunnel token is saved does LarOS use `CF-Connecting-IP`; that traffic also counts as HTTPS, since the tunnel only serves visitors over HTTPS. On the loopback listeners of Tailscale exposures (which only Tailscale serve forwards to), LarOS uses the right-most `X-Forwarded-For`. No other IP header is trusted.
+- Only when the connection comes from the machine itself (loopback) and a Cloudflare tunnel token is saved does LarOS use `CF-Connecting-IP`; that traffic counts as HTTPS only when the connector's `X-Forwarded-Proto` says the visitor used HTTPS (a visitor on plain HTTP gets no `Secure` cookies). On the loopback listeners of Tailscale exposures (which only Tailscale serve forwards to), LarOS uses the right-most `X-Forwarded-For`. No other IP header is trusted.
 - This IP is what the sign-in attempt limit counts, for LarOS's own sign-in too: the gateway hands it to every handler behind it.
 
 ## Security headers
