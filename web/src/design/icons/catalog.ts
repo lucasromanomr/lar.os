@@ -28,6 +28,7 @@ export const ChevronsUpDown = glyph(H.UnfoldMoreIcon);
 export const CircleAlert = glyph(H.AlertCircleIcon);
 export const CircleCheck = glyph(H.CheckmarkCircle02Icon, "pop");
 export const CircleDollarSign = glyph(H.DollarCircleIcon);
+export const ClipboardPaste = glyph(H.ClipboardPasteIcon, "pop");
 export const Clock = glyph(H.Clock01Icon, "spin");
 export const Clock4 = glyph(H.Clock04Icon, "spin");
 export const Cloud = glyph(H.CloudIcon);

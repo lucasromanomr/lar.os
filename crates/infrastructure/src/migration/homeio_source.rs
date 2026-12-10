@@ -21,6 +21,7 @@ const UNDEFINED_TABLE: &str = "42P01";
 /// Postgres SQLSTATE for a column that does not exist.
 const UNDEFINED_COLUMN: &str = "42703";
 const DEFAULT_STACKS_ROOT: &str = "/var/lib/home-server/stacks";
+const DEFAULT_FILES_ROOT: &str = "/DATA";
 
 /// Reads a native Home io 2.0 install: its `.env`, its Postgres database (read-only
 /// session) and the compose files of its apps.
@@ -79,7 +80,8 @@ impl MigrationSource for HomeioSource {
             .map_or(DEFAULT_STACKS_ROOT, String::as_str);
         let mut db = self.connect(&env).await?;
         let store_url = env.get("STORE_TEMPLATE_URL").map(String::as_str);
-        let snapshot = read_snapshot(&mut db, Path::new(stacks_root), store_url).await;
+        let files_root = env.get("FILES_ROOT").map_or(DEFAULT_FILES_ROOT, String::as_str);
+        let snapshot = read_snapshot(&mut db, Path::new(stacks_root), Path::new(files_root), store_url).await;
         let _ = db.close().await;
         snapshot
     }
@@ -109,6 +111,7 @@ struct AppRow {
 async fn read_snapshot(
     db: &mut PgConnection,
     stacks_root: &Path,
+    files_root: &Path,
     store_url: Option<&str>,
 ) -> Result<Snapshot, DomainError> {
     let users: Vec<UserRow> =
@@ -209,7 +212,10 @@ async fn read_snapshot(
             .collect(),
         shares: shares
             .into_iter()
-            .map(|(name, path)| SourceShare { name, path })
+            .map(|(name, path)| SourceShare {
+                name,
+                path: share_folder(files_root, &path),
+            })
             .collect(),
         network_mounts: mounts
             .into_iter()
@@ -265,16 +271,22 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         }
     }
 
+    // Relative paths in the file pointed at its old folder; a compose kept only in
+    // the database is anchored to the folder Home io would have written it to.
+    let base = found
+        .as_ref()
+        .and_then(|(_, dir)| dir.clone())
+        .unwrap_or_else(|| stacks_root.join(&row.app_id));
     let text = found.map(|(text, _)| text).or(row.custom_compose);
-    let compose = text.and_then(
-        |text| match homeio_compose::adapt(&text, &row.stack_name, &vars) {
+    let compose = text.and_then(|text| {
+        match homeio_compose::adapt(&text, &row.stack_name, &vars, Some(&base)) {
             Ok(compose) => Some(compose),
             Err(e) => {
                 tracing::warn!(app = %row.app_id, error = %e, "Home io compose file could not be adapted");
                 None
             }
-        },
-    );
+        }
+    });
 
     let name = row.display_name.or(row.custom_name).unwrap_or(row.template_name);
     Some(SourceApp {
@@ -293,9 +305,27 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         compose,
     })
 }
+/// Home io keeps a share's folder relative to its Files root (`Download/torrents`);
+/// older rows may hold an absolute path. Either way, the absolute folder.
+fn share_folder(files_root: &Path, path: &str) -> String {
+    if path.starts_with('/') {
+        return path.to_owned();
+    }
+    let path = path.trim_start_matches("./");
+    files_root.join(path).to_string_lossy().into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn share_folders_are_made_absolute_under_the_files_root() {
+        let root = Path::new("/DATA");
+        assert_eq!(share_folder(root, "Download/torrents"), "/DATA/Download/torrents");
+        assert_eq!(share_folder(root, "./AVD"), "/DATA/AVD");
+        assert_eq!(share_folder(root, "/mnt/usb/x"), "/mnt/usb/x");
+    }
 
     #[tokio::test]
     async fn missing_install_is_unavailable() {

@@ -2,7 +2,9 @@ import { type FormEvent, useState } from "react";
 import type { UpRequest } from "@/api/generated/UpRequest";
 import { Button, Dialog, TextField, Toggle } from "@/design";
 import { type MessageKey, t } from "@/i18n";
+import { AuthKeySteps } from "./AuthKeySteps";
 import styles from "./Remote.module.css";
+import { authKeyError } from "./status";
 
 type Props = {
   onCancel: () => void;
@@ -15,11 +17,15 @@ export function ConnectTailscaleDialog({ onCancel, onConnect }: Props) {
   const [hostname, setHostname] = useState("");
   const [ssh, setSsh] = useState(false);
   const [advertiseLan, setAdvertiseLan] = useState(false);
+  const [keyError, setKeyError] = useState<MessageKey | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const problem = authKeyError(authKey);
+    setKeyError(problem);
+    if (problem) return;
     setSaving(true);
     const body: UpRequest = { ssh, exitNode: false, advertiseLan };
     if (authKey.trim()) body.authKey = authKey.trim();
@@ -37,8 +43,10 @@ export function ConnectTailscaleDialog({ onCancel, onConnect }: Props) {
         </>
       }>
       <form id="lar-tailscale-form" className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
+        <AuthKeySteps onPaste={setAuthKey} />
         <TextField label={t("settings.remote.tailscale.authKey")} value={authKey} type="password" autoComplete="off"
-          spellCheck={false} placeholder="tskey-auth-…" onChange={(e) => setAuthKey(e.currentTarget.value)} />
+          spellCheck={false} placeholder="tskey-auth-…" onChange={(e) => setAuthKey(e.currentTarget.value)}
+          error={keyError ? t(keyError) : undefined} />
         <p className={styles.note}>{t("settings.remote.tailscale.authKeyHint")}</p>
         <TextField label={t("settings.remote.tailscale.deviceName")} value={hostname} autoComplete="off"
           autoCapitalize="none" placeholder="laros" onChange={(e) => setHostname(e.currentTarget.value)} />

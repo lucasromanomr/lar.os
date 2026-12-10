@@ -1,6 +1,6 @@
-import { Layers, PanelBottom } from "@/design/icons";
+import { Layers, PanelBottom, Sparkles } from "@/design/icons";
 import type { CSSProperties } from "react";
-import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, useAppearance } from "@/design";
+import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, useAnimations, useAppearance } from "@/design";
 import { t } from "@/i18n";
 import { changeAppearance } from "@/shell/common/serverSettings";
 import { useServerSettings } from "@/shell/common/useServerSettings";
@@ -8,11 +8,13 @@ import styles from "./Settings.module.css";
 
 /**
  * Theme, accent colour, reduced transparency and Dock magnification. Applies instantly and is
- * stored on the server, so every device follows.
+ * stored on the server, so every device follows. Animations are the exception: on or off for
+ * this device only.
  */
 export function AppearancePage() {
   useServerSettings();
   const [appearance] = useAppearance();
+  const [animations, setAnimations] = useAnimations();
   const setAppearance = changeAppearance;
   return (
     <div className={styles.page}>
@@ -46,6 +48,11 @@ export function AppearancePage() {
           trailing={<Toggle label={t("settings.appearance.reduceTransparency")} checked={appearance.reduceTransparency} onChange={(v) => setAppearance({ reduceTransparency: v })} />} />
         <ListRow leading={<AppIcon icon={PanelBottom} tone="blue" size={30} />} title={t("settings.appearance.dockMagnification")}
           trailing={<Toggle label={t("settings.appearance.dockMagnification")} checked={appearance.dockMagnification} onChange={(v) => setAppearance({ dockMagnification: v })} />} />
+      </ListGroup>
+      <ListGroup title={t("settings.appearance.motion")}>
+        <ListRow leading={<AppIcon icon={Sparkles} tone="pink" size={30} />} title={t("settings.appearance.animations")}
+          subtitle={t("settings.appearance.animations.hint")}
+          trailing={<Toggle label={t("settings.appearance.animations")} checked={animations} onChange={setAnimations} />} />
       </ListGroup>
     </div>
   );

@@ -66,3 +66,13 @@ export function exposurePortError(mode: ExposureModeDto, port: number): MessageK
   if (port === 443) return "settings.remote.expose.port443";
   return port >= 1024 && port <= 65535 ? null : "settings.remote.expose.portRange";
 }
+
+/** Tailscale's admin page where an owner or admin generates an auth key. */
+export const TAILSCALE_KEYS_URL = "https://login.tailscale.com/admin/settings/keys";
+
+/** An auth key is optional; when given it must look like one (`tskey-…`, no spaces). */
+export function authKeyError(raw: string): MessageKey | null {
+  const key = raw.trim();
+  if (!key) return null;
+  return /^tskey-[A-Za-z0-9-]+$/.test(key) ? null : "settings.remote.tailscale.authKeyInvalid";
+}

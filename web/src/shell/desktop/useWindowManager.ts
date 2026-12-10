@@ -4,6 +4,7 @@ import type { Bounds, Rect } from "../wm/geometry";
 import type { SnapZone } from "../wm/snap";
 import * as wm from "../wm/windows";
 import { loadGeometry, saveGeometry } from "./persistence";
+import { useLeaving } from "./useLeaving";
 
 type Action =
   | { type: "open"; id: string; bounds: Bounds }
@@ -61,22 +62,27 @@ export function useWindowManager(bounds: Bounds | null) {
     return () => clearTimeout(timer);
   }, [state]);
 
+  // Close and minimize animate first; the state changes when the animation ends.
+  const { leaving, start, settle } = useLeaving((id, kind) => {
+    if (kind === "close") saveGeometry(stateRef.current);
+    dispatch({ type: kind, id });
+  });
+
   const actions = useMemo(() => {
     const b = () => bounds ?? { width: window.innerWidth, height: window.innerHeight };
     return {
       open: (id: string) => dispatch({ type: "open", id, bounds: b() }),
       focus: (id: string) => dispatch({ type: "focus", id }),
-      close: (id: string) => {
-        saveGeometry(stateRef.current);
-        dispatch({ type: "close", id });
-      },
-      minimize: (id: string) => dispatch({ type: "minimize", id }),
+      close: (id: string) => start(id, "close"),
+      minimize: (id: string) => start(id, "minimize"),
+      /** Called by a window when its closing or minimizing animation ends. */
+      settle,
       move: (id: string, rect: Rect) => dispatch({ type: "rect", id, rect, bounds: b() }),
       snap: (id: string, zone: SnapZone) => dispatch({ type: "snap", id, zone, bounds: b() }),
       unsnap: (id: string, rect?: Rect) => dispatch({ type: "unsnap", id, bounds: b(), rect }),
       toggleMaximize: (id: string) => dispatch({ type: "maximize", id, bounds: b() }),
     };
-  }, [bounds]);
+  }, [bounds, start, settle]);
 
-  return { state, top: wm.topWindow(state), ...actions };
+  return { state, top: wm.topWindow(state), leaving, ...actions };
 }

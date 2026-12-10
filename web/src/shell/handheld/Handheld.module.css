@@ -122,8 +122,9 @@ a.gridApp {
   max-width: 100%;
   font-size: 12px;
   font-weight: var(--weight-medium);
-  color: #fff;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  color: var(--on-wallpaper);
+  /* Two shadows: a tight one for the letter edges and a soft halo for pale wallpaper. */
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55), 0 0 8px rgb(0 0 0 / 0.3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -138,6 +139,11 @@ a.gridApp {
 .dockRow {
   display: flex;
   justify-content: space-around;
+}
+
+/* A phone Dock holds four apps, like iOS; the rest stay on the home grid. */
+@media (max-width: 699px) {
+  .dockRow > li:nth-child(n + 5) { display: none; }
 }
 
 /* iPad: wider grid, card capped, Dock centred and sized to its icons. */
@@ -158,6 +164,11 @@ a.gridApp {
   background: var(--canvas);
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
   animation: rise var(--duration-slow) var(--ease-spring);
+}
+
+.screen[data-leaving] {
+  pointer-events: none;
+  animation: rise var(--duration-base) var(--ease-out) reverse forwards;
 }
 
 @keyframes rise {

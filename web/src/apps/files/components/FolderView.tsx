@@ -81,7 +81,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       <ContextMenuArea items={backgroundItems(background)}>
         {/* The region only catches clicks on empty space and shortcuts bubbling up from its item buttons. */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
-        <section className={styles.content} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, open: handlers.onOpen, trash: actions.trash })}>
+        <section key={path} className={`${styles.content} enter`} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, open: handlers.onOpen, trash: actions.trash })}>
           <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} onCreateMissing={createMissing} />
         </section>
       </ContextMenuArea>
