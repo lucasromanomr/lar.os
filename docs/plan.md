@@ -76,7 +76,7 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 | L10 | Beta update channel | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
 | L12 | Monitor history (1 hour and 1 day) | Core |
-| L13 | Link shortcuts on the desktop | Interface |
+| L13 | Link shortcuts on the desktop ✅ | Interface |
 | L14 | Custom app from Compose, URL, `docker run` or a form | Apps and Store |
 | L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network | Apps and Store |
 | L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) | Apps and Store |
