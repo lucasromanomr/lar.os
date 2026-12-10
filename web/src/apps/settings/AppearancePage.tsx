@@ -4,15 +4,17 @@ import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, useAnimations
 import { t } from "@/i18n";
 import { changeAppearance } from "@/shell/common/serverSettings";
 import { useServerSettings } from "@/shell/common/useServerSettings";
+import { DEFAULT_WALLPAPER } from "@/shell/common/wallpapers";
+import { WallpaperPicker } from "./appearance/WallpaperPicker";
 import styles from "./Settings.module.css";
 
 /**
- * Theme, accent colour, reduced transparency and Dock magnification. Applies instantly and is
+ * Theme, accent colour, wallpaper, reduced transparency and Dock magnification. Applies instantly and is
  * stored on the server, so every device follows. Animations are the exception: on or off for
  * this device only.
  */
 export function AppearancePage() {
-  useServerSettings();
+  const settings = useServerSettings();
   const [appearance] = useAppearance();
   const [animations, setAnimations] = useAnimations();
   const setAppearance = changeAppearance;
@@ -42,6 +44,7 @@ export function AppearancePage() {
           ))}
         </div>
       </ListGroup>
+      <WallpaperPicker selected={settings?.wallpaper ?? DEFAULT_WALLPAPER} />
       <ListGroup title={t("settings.appearance.desktop")}>
         <ListRow leading={<AppIcon icon={Layers} tone="teal" size={30} />} title={t("settings.appearance.reduceTransparency")}
           subtitle={t("settings.appearance.reduceTransparency.hint")}
