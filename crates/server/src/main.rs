@@ -7,6 +7,7 @@ mod disks_monitor;
 mod https;
 mod migrate;
 mod network_watch;
+mod remote_mounts_boot;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -21,6 +22,7 @@ use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
+use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
@@ -45,6 +47,10 @@ use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
 };
+use lar_application::remote_mounts::{
+    AutoMountRemotes, CreateRemoteMount, DeleteRemoteMount, DiscoverShares, ListRemoteMounts, MountRemote,
+    RemoteMountDeps, UnmountRemote, UpdateRemoteMount,
+};
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
 use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
@@ -67,6 +73,9 @@ use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+};
+use lar_infrastructure::remote_mounts::{
+    CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::shares::{
@@ -167,12 +176,36 @@ async fn main() -> anyhow::Result<()> {
         list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
         health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
         mount: MountPartition::new(disk_probe.clone(), mounter.clone(), mount_lock.clone(), protected),
-        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes),
+        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes.clone()),
         list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
         dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
     };
     let refresh_disks =
         RefreshDiskHealth::new(disk_probe, smart, disk_alerts, disk_health, Arc::new(SystemClock));
+
+    // Remote SMB/NFS shares share the volumes folder with USB disks. The data
+    // directory holds their saved passwords, so only root may enter it.
+    restrict_to_owner(&config.data_dir)?;
+    let mount_table = ProcMountTable::default();
+    let remote_deps = RemoteMountDeps::new(
+        Arc::new(SqliteRemoteMountRepository::new(db.clone())),
+        Arc::new(SystemNetworkMounter::new(
+            volumes.clone(),
+            CredentialsDir::new(config.data_dir.join("remote-mounts")),
+            mount_table.clone(),
+        )),
+        Arc::new(mount_table),
+    );
+    let remote_mounts = RemoteMountsState {
+        list: ListRemoteMounts::new(remote_deps.clone()),
+        create: CreateRemoteMount::new(remote_deps.clone()),
+        update: UpdateRemoteMount::new(remote_deps.clone()),
+        delete: DeleteRemoteMount::new(remote_deps.clone()),
+        mount: MountRemote::new(remote_deps.clone()),
+        unmount: UnmountRemote::new(remote_deps.clone()),
+        discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
+    };
+    let auto_mount = AutoMountRemotes::new(remote_deps);
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
@@ -282,6 +315,7 @@ async fn main() -> anyhow::Result<()> {
         migration,
         network,
         disks,
+        remote_mounts,
         settings,
         shares,
         gateway: GatewayState {
@@ -323,6 +357,11 @@ async fn main() -> anyhow::Result<()> {
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
+    let remote_boot = remote_mounts_boot::spawn(
+        auto_mount,
+        remote_mounts_boot::RETRY_AFTER,
+        shutdown.child_token(),
+    );
 
     let listener = tokio::net::TcpListener::bind(config.addr)
         .await
@@ -340,6 +379,8 @@ async fn main() -> anyhow::Result<()> {
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
+    // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
     if let Some(https) = https {
         https.await??;
     }
@@ -361,4 +402,11 @@ fn spawn_local_renewal(renew: RenewLocalCertificate, shutdown: CancellationToken
             }
         }
     });
+}
+
+/// Sets `dir` to mode 0700: it holds the database with saved share passwords.
+fn restrict_to_owner(dir: &std::path::Path) -> anyhow::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+        .with_context(|| format!("restrict {}", dir.display()))
 }
