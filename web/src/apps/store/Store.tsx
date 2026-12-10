@@ -11,6 +11,7 @@ import { InstalledContext } from "./installed";
 import { installedByStoreId, searchTerm } from "./logic";
 import { Skeleton } from "./Skeleton";
 import { StoreSidebar } from "./StoreSidebar";
+import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
 import { useAsync } from "@/lib/useAsync";
 import { useDebounced } from "./useDebounced";
 import type { StoreView } from "./view";
@@ -33,6 +34,7 @@ export function Store() {
 
   const home = useAsync("home", storeApi.home);
   const installed = useAsync("installed", appsApi.overview);
+  useReloadOnAppChanges(installed.reload);
   const installedMap = useMemo(() => installedByStoreId(installed.data?.apps ?? []), [installed.data]);
 
   // Typing a search replaces whatever was picked until the field is cleared.

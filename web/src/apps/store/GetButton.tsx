@@ -1,15 +1,22 @@
 import { ExternalLink } from "lucide-react";
+import { useState } from "react";
 import type { StoreAppSummaryDto } from "@/api/apps";
 import { Button } from "@/design";
 import { t } from "@/i18n";
-import { useInstalled } from "./installed";
+import { activeJob } from "@/lib/appJobs/jobs";
+import { JobProgress } from "@/lib/appJobs/JobProgress";
+import { useAppEvents } from "@/lib/appJobs/useAppEvents";
 import { appUrl } from "@/lib/appUrl";
-import { useInstall } from "./useInstall";
+import { useInstalled } from "./installed";
+import { InstallDialog } from "./install/InstallDialog";
 
-/** The store's main action: Open for installed apps, Get otherwise. */
+/** The store's main action: progress while a job runs, Open once installed, Get otherwise. */
 export function GetButton({ app, size = "sm" }: { app: StoreAppSummaryDto; size?: "sm" | "md" | "lg" }) {
   const installed = useInstalled(app.id);
-  const install = useInstall();
+  const { jobs } = useAppEvents();
+  const [asking, setAsking] = useState(false);
+  const job = activeJob(jobs, app.id);
+  if (job) return <JobProgress job={job} compact={size === "sm"} />;
   if (installed) {
     const url = appUrl(installed.webPort, installed.webPath, location.hostname);
     return (
@@ -19,14 +26,11 @@ export function GetButton({ app, size = "sm" }: { app: StoreAppSummaryDto; size?
     );
   }
   return (
-    <Button
-      size={size}
-      variant={install.available ? "primary" : "secondary"}
-      disabled={!install.available}
-      title={install.available ? undefined : t("apps.store.installSoon")}
-      onClick={() => install.start(app)}
-    >
-      {t("apps.store.get")}
-    </Button>
+    <>
+      <Button size={size} variant="primary" onClick={() => setAsking(true)}>
+        {t("apps.store.get")}
+      </Button>
+      <InstallDialog storeId={app.id} name={app.name} open={asking} onOpenChange={setAsking} />
+    </>
   );
 }
