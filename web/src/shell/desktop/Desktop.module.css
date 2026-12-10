@@ -13,7 +13,7 @@
 .workspace {
   position: absolute;
   /* Inside the safe area: on an iPad or a phone in windowed mode, never under the status bar or home indicator. */
-  inset: var(--safe-top) var(--safe-right) calc(84px + var(--safe-bottom)) var(--safe-left);
+  inset: var(--safe-top) var(--safe-right) calc(84px * var(--density) + var(--safe-bottom)) var(--safe-left);
   z-index: 10;
   pointer-events: none;
 }

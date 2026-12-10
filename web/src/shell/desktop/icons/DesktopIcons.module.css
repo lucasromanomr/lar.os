@@ -18,8 +18,8 @@
   color: var(--on-wallpaper);
   pointer-events: auto;
   touch-action: none;
-  transition: left var(--duration-base) var(--ease-spring), top var(--duration-base) var(--ease-spring),
-    background-color var(--duration-fast), opacity var(--duration-fast), scale var(--duration-fast) var(--ease-spring);
+  /* No transition on left/top: a drop settles by itself (settle.ts) along the shortest path. */
+  transition: background-color var(--duration-fast), opacity var(--duration-fast), scale var(--duration-fast) var(--ease-spring);
   animation: appear var(--duration-base) var(--ease-spring) both;
 }
 
@@ -32,6 +32,18 @@
 .tile[data-state="open"],
 .tile:focus-visible {
   background: color-mix(in srgb, var(--on-wallpaper) 20%, transparent);
+}
+
+/* The cell a dragged icon will land in, shown only while dragging. */
+.target {
+  --sq-r: var(--radius-md);
+  position: absolute;
+  width: 88px;
+  height: 96px;
+  background: color-mix(in srgb, var(--on-wallpaper) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-wallpaper) 45%, transparent);
+  pointer-events: none;
+  transition: left var(--duration-fast) var(--ease-out), top var(--duration-fast) var(--ease-out);
 }
 
 .dragging {

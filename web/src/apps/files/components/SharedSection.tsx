@@ -3,6 +3,7 @@ import { AppIcon, SidebarItem, SidebarSection } from "@/design";
 import type { ShareDto } from "@/api/generated/ShareDto";
 import { sharesApi } from "@/api/shares";
 import { t } from "@/i18n";
+import type { DropInto } from "../hooks/useDropInto";
 import { refreshShared, useNetworkShares } from "../hooks/useShared";
 import type { Location } from "../lib/history";
 
@@ -11,10 +12,11 @@ export type SharedSectionProps = {
   onSelect: (location: Location) => void;
   iconSize: number;
   onError: (text: string) => void;
+  drop?: DropInto;
 };
 
 /** "Shared": the folders shared on the network (each opens the folder) and the public links. */
-export function SharedSection({ location, onSelect, iconSize, onError }: SharedSectionProps) {
+export function SharedSection({ location, onSelect, iconSize, onError, drop }: SharedSectionProps) {
   const shares = useNetworkShares();
   const stop = (share: ShareDto) => void sharesApi.remove(share.id).then(refreshShared, () => onError(t("files.shared.stopFailed")));
   return (
@@ -26,6 +28,7 @@ export function SharedSection({ location, onSelect, iconSize, onError }: SharedS
           icon={<AppIcon icon={Network} tone="blue" size={iconSize} />}
           selected={location.kind === "dir" && location.path === share.path}
           onSelect={() => onSelect({ kind: "dir", path: share.path })}
+          dropTarget={drop?.folder(share.path)}
           menu={[{ label: t("files.shared.stopNetwork"), icon: <Link2Off aria-hidden="true" />, onSelect: () => stop(share) }]}
         />
       ))}

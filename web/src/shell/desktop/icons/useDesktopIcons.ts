@@ -35,11 +35,14 @@ export function useDesktopIcons(bounds: Bounds | null, linkCount: number) {
     return cell ? [{ id: iconId(app), app, cell }] : [];
   });
 
+  /** The cell `id` would land in if dropped at `point`. */
+  const target = (id: string, point: Point): Cell | null => (grid ? (dropIcon(id, point, placed, reserved, grid).get(id) ?? null) : null);
+
   const drop = (id: string, point: Point) => {
     if (!grid) return;
     const next = dropIcon(id, point, placed, reserved, grid);
     setPart("app:", [...next].map(([key, cell]) => [key, cellToPoint(cell)] as [string, Point]));
   };
 
-  return { icons, drop };
+  return { icons, target, drop };
 }

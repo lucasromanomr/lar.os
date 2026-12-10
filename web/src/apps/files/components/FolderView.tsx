@@ -14,6 +14,7 @@ import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
 import { EntrySheets } from "./EntrySheets";
 import { FolderActions } from "./FolderActions";
+import type { DropInto } from "../hooks/useDropInto";
 import { FolderBody } from "./FolderBody";
 import { backgroundItems } from "./folderMenus";
 import { MediaViewer } from "./media/MediaViewer";
@@ -38,10 +39,12 @@ export type FolderViewProps = {
   onStartImport: (request: NewImport) => Promise<void>;
   notice: string | null;
   onNotice: (text: string | null) => void;
+  /** Folders in the view accept items dragged inside Files. */
+  drop: DropInto;
 };
 
 /** One open folder: toolbar, items, menus, dialogs and the photo and video viewers. */
-export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice }: FolderViewProps) {
+export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice, drop }: FolderViewProps) {
   const folder = useFolder(path, refreshKey);
   const actions = useFileActions(path, folder.listing.reload, onNotice);
   const ops = useEntryOps(path, folder.listing.reload, onNotice);
@@ -69,7 +72,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         {/* The region only catches clicks on empty space and shortcuts bubbling up from its item buttons. */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
         <section key={path} className={`${styles.content} enter`} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, handlers, paste: background.onPaste })}>
-          <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} leaving={actions.leaving} onCreateMissing={createMissing} />
+          <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} leaving={actions.leaving} drop={drop} onCreateMissing={createMissing} />
         </section>
       </ContextMenuArea>
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
