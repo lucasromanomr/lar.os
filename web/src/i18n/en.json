@@ -89,6 +89,7 @@
   "duration.days": "{n} d",
   "duration.hours": "{n} h",
   "duration.minutes": "{n} min",
+  "errors.trialMode": "Disabled in trial mode while Home io runs on this machine.",
   "files.back": "Back",
   "files.clearSearch": "Clear search",
   "files.count.many": "{n} items",

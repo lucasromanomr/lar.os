@@ -95,6 +95,13 @@ fn app() -> axum::Router {
     axum::Router::new().nest("/api/v1/settings", settings::routes(state()))
 }
 
+/// The settings routes as wired in trial mode (`LAR_TRIAL`): the zone is locked.
+fn trial_app() -> axum::Router {
+    let mut state = state();
+    state.update = state.update.lock_timezone();
+    axum::Router::new().nest("/api/v1/settings", settings::routes(state))
+}
+
 // ---- helpers ----------------------------------------------------------------
 
 struct Reply {
@@ -357,6 +364,32 @@ impl SessionStore for Nobody {
     async fn delete(&self, _: &SessionToken) -> Result<(), DomainError> {
         Ok(())
     }
+}
+
+#[tokio::test]
+async fn trial_mode_refuses_a_zone_change_and_saves_nothing() {
+    let app = trial_app();
+    let reply = call(
+        &app,
+        patch(json!({ "theme": "dark", "timezone": "America/Sao_Paulo" })),
+    )
+    .await;
+    assert_eq!(reply.status, StatusCode::FORBIDDEN);
+    assert_eq!(reply.json()["code"], "trial_mode");
+    let current = call(&app, get("/api/v1/settings")).await.json();
+    assert_eq!(current["timezone"], "UTC");
+    assert_ne!(current["theme"], "dark");
+}
+
+#[tokio::test]
+async fn trial_mode_still_saves_other_fields_and_the_same_zone() {
+    let app = trial_app();
+    let reply = call(&app, patch(json!({ "theme": "dark", "timezone": "UTC" }))).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(reply.json()["theme"], "dark");
+    let reply = call(&app, patch(json!({ "accent": "green" }))).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(reply.json()["accent"], "green");
 }
 
 #[tokio::test]
