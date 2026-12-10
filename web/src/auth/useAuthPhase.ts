@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, setUnauthorizedHandler } from "@/api/client";
 import type { AuthUser } from "@/api/contracts";
+import { resetLinks } from "@/shell/common/links/linksStore";
 import { storeStep, storedStep } from "@/welcome/steps";
 
 export type Phase =
@@ -31,7 +32,10 @@ export function useAuthPhase() {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setPhase({ kind: "signin" }));
+    setUnauthorizedHandler(() => {
+      resetLinks();
+      setPhase({ kind: "signin" });
+    });
     load();
   }, [load]);
 
@@ -52,6 +56,10 @@ export function useAuthPhase() {
       setPhase({ kind: "welcome", user });
     },
     welcomed: (user: AuthUser) => setPhase({ kind: "ready", user }),
-    signOut: () => void api.logout().finally(() => setPhase({ kind: "signin" })),
+    signOut: () =>
+      void api.logout().finally(() => {
+        resetLinks();
+        setPhase({ kind: "signin" });
+      }),
   };
 }
