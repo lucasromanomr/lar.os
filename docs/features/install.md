@@ -98,7 +98,7 @@ sudo /opt/lar/uninstall.sh          # removes the service and /opt/lar; keeps /e
 sudo /opt/lar/uninstall.sh --purge  # also removes settings and data
 ```
 
-`--purge` refuses to run while anything is mounted under `/var/lib/lar` (disks or shares mounted through LarOS), because deleting the folder would delete their contents. Home io is never touched.
+`--purge` first stops LarOS (and stops there if it does not stop, so a mount it is still making cannot appear later), then refuses to go on while anything is mounted at or under `/var/lib/lar` (disks or shares mounted through LarOS), because deleting the folder would delete their contents. Unmount and run it again. Home io is never touched.
 
 ## Trial settings
 
@@ -134,7 +134,7 @@ Settings keep LarOS's **files, Samba include, ports and HTTPS** away from Home i
 Refused in trial mode (one list, `crates/api/src/trial.rs`, plus the time-zone rule in the settings use case):
 
 - **Network**: every write: Wi-Fi connect, disconnect, forget, Wi-Fi on/off, primary link and confirm. A Wi-Fi scan (`POST /api/v1/network/wifi/scan`) only asks the radio for a fresh list and stays allowed.
-- **Power**: restart, shut down and changing the power schedule. Wake-on-LAN devices and energy prices are LarOS's own records and stay allowed.
+- **Power**: restart, shut down and changing the power schedule. A schedule saved before trial mode does not run either; it is kept for normal mode. Wake-on-LAN devices and energy prices are LarOS's own records and stay allowed.
 - **Shares**: every write. Creating, changing or deleting a share and Time Machine settings make Samba reload its whole configuration (Home io's too); the SMB password route writes the system Samba user database Home io shares. Listing shares stays allowed.
 - **Settings › time zone**: `PATCH /api/v1/settings` with a `timezone` different from both the saved one and the zone the machine already runs on (`/etc/localtime`). The other fields, the same zone sent again and the machine's own zone still save (so the first-run wizard works), and the machine's zone is never touched.
 
