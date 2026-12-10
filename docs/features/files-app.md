@@ -114,6 +114,11 @@ Built on the design system's motion tokens, so Settings > Appearance > Animation
 - The drop zone springs in and its arrow bobs while files hover; upload and import panels rise into the corner; upload rows settle in.
 - Shared badges pop in; the playlist rows press like buttons.
 
+## Tags
+- **Tags…** in the item menu opens a row of seven colours; clicking one switches it on or off for every selected item at once (a dash shows a colour only some of them have). Changes save immediately and roll back with a notice if the server refuses.
+- Tagged items show small overlapping colour dots after their name, in the grid and in the list.
+- The sidebar **Tags** section lists the colours; picking one shows every item with that colour below the root, with the folder each one is in.
+
 ## Drag and drop inside Files
 - Any item can be dragged; dragging a selected item drags the whole selection.
 - Folders in the grid or list, sidebar favourites and network shares accept the drop: it moves the items there, or copies them when Option/Alt (or Ctrl) is held, as in Finder. The target highlights while hovered and the cursor shows copy or move.

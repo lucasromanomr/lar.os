@@ -3,6 +3,7 @@ import { ContextMenuArea, cx } from "@/design";
 import { useFilesPrefs } from "../hooks/useFilesPrefs";
 import { FileIcon } from "./FileIcon";
 import { ShareBadge } from "./ShareBadge";
+import { TagDots } from "./TagDots";
 import { entryItems } from "./entryMenu";
 import { pressProps, type EntriesViewProps } from "./entryPress";
 import styles from "./IconGrid.module.css";
@@ -22,6 +23,7 @@ export function IconGrid(props: EntriesViewProps) {
                 <ShareBadge path={entry.path} placement="overlay" />
               </span>
               <span className={styles.name}>{entry.name}</span>
+              <TagDots path={entry.path} />
             </button>
           </ContextMenuArea>
         </li>

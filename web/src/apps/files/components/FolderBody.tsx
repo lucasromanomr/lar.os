@@ -1,4 +1,4 @@
-import { Clock, FolderOpen, FolderX, SearchX, TriangleAlert } from "@/design/icons";
+import { Clock, FolderOpen, Tag, FolderX, SearchX, TriangleAlert } from "@/design/icons";
 import { Button, EmptyState, Spinner } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";
@@ -26,8 +26,11 @@ export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps
   const searching = folder.deep.active && folder.deep.loading && entries.length === 0;
   if (!listing.items || searching) return <div className={styles.center}><Spinner label={t("common.loading")} /></div>;
   if (entries.length === 0) {
-    if (folder.recents && !folder.query) {
+    if (folder.collection?.kind === "recents" && !folder.query) {
       return <EmptyState icon={Clock} title={t("files.recents.empty")} description={t("files.recents.hint")} />;
+    }
+    if (folder.collection?.kind === "tag" && !folder.query) {
+      return <EmptyState icon={Tag} title={t("files.tags.empty")} description={t("files.tags.emptyHint")} />;
     }
     return folder.query ? (
       <EmptyState icon={SearchX} title={t("files.noResults", { query: folder.query })} />
@@ -37,7 +40,7 @@ export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps
   }
   const props = { ...view, entries, selection: folder.selection, selected: folder.selected };
   // Results from many folders read best as a list that names each folder, as in Finder.
-  if (folder.deep.active && folder.deep.entries) {
+  if ((folder.deep.active && folder.deep.entries) || folder.collection?.kind === "tag") {
     return <FileList {...props} sort={folder.sort} onSort={(key) => folder.setSort(nextSort(folder.sort, key))} searchBase={folder.path} />;
   }
   return folder.view === "icons" ? (

@@ -6,8 +6,9 @@ import { t } from "@/i18n";
 import { useEntryHandlers } from "../hooks/useEntryHandlers";
 import { useEntryOps } from "../hooks/useEntryOps";
 import { useFileActions } from "../hooks/useFileActions";
-import { useFolder } from "../hooks/useFolder";
+import { useFolder, type Collection } from "../hooks/useFolder";
 import { clearRecents } from "../hooks/useRecents";
+import { useLoadTags } from "../hooks/useTags";
 import { folderKeyHandler } from "../hooks/useFolderKeys";
 import type { HistoryNav } from "../hooks/useHistoryNav";
 import { canImportFrom } from "../lib/imports";
@@ -25,6 +26,7 @@ import { TrashConfirm } from "./TrashConfirm";
 import { Notice } from "./Notice";
 import { PathTitle } from "./PathTitle";
 import { SearchBar } from "./search/SearchBar";
+import { TagsDialog } from "./tags/TagsDialog";
 import { Toolbar } from "./Toolbar";
 import styles from "./FolderView.module.css";
 
@@ -43,13 +45,14 @@ export type FolderViewProps = {
   onNotice: (text: string | null) => void;
   /** Folders in the view accept items dragged inside Files. */
   drop: DropInto;
-  /** Shows Recents (files opened on this device) instead of the folder at `path`. */
-  recents?: boolean;
+  /** Shows Recents or a tag colour, gathered from many folders, instead of the folder at `path`. */
+  collection?: Collection;
 };
 
 /** One open folder: toolbar, items, menus, dialogs and the photo and video viewers. */
-export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice, drop, recents = false }: FolderViewProps) {
-  const folder = useFolder(path, refreshKey, recents);
+export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice, drop, collection }: FolderViewProps) {
+  const folder = useFolder(path, refreshKey, collection);
+  useLoadTags(folder.entries, folder.listing.items);
   // Search results come from the server too: changes made to them reload both.
   const reload = () => {
     folder.listing.reload();
@@ -58,10 +61,11 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const actions = useFileActions(path, reload, onNotice);
   const ops = useEntryOps(path, reload, onNotice);
   const tapOpens = useMediaQuery("(pointer: coarse)");
-  const { handlers, sheet, setSheet, preview, setPreview, canPaste } = useEntryHandlers(folder.entries, nav, actions, ops, onNotice);
+  const { handlers, sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste } = useEntryHandlers(folder.entries, nav, actions, ops, onNotice);
   const [importing, setImporting] = useState(false);
 
-  const background = recents ? { onRefresh: folder.listing.reload, onClearRecents: () => { clearRecents(); folder.listing.reload(); } } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload,
+  const recents = collection?.kind === "recents";
+  const background = collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
@@ -79,7 +83,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         below={compact || folder.query ? (
           <>
             {compact && <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} />}
-            {folder.query && !recents && <SearchBar folder={folder} />}
+            {folder.query && !collection && <SearchBar folder={folder} />}
           </>
         ) : undefined}
       />
@@ -93,6 +97,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
       {actions.confirmTrash && <TrashConfirm {...actions.confirmTrash} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
+      {tagging && <TagsDialog entries={tagging} onClose={() => setTagging(null)} onError={onNotice} />}
       <EntrySheets sheet={sheet} handlers={handlers} onClose={() => setSheet(null)} />
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
       <MediaViewer entries={folder.entries} path={preview} onPath={setPreview} onDownload={(e) => actions.download([e])} />

@@ -1,0 +1,33 @@
+.dots {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: var(--space-1);
+}
+
+.dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-full);
+  background: linear-gradient(180deg, var(--tone-a), var(--tone-b));
+  box-shadow: 0 0 0 1.5px var(--panel);
+  animation: pop var(--duration-fast) var(--ease-spring);
+}
+
+.dot + .dot {
+  margin-inline-start: -0.25rem;
+}
+
+@keyframes pop {
+  from { transform: scale(0.4); opacity: 0; }
+}
+
+/* Sidebar entry: a single larger dot centred where an app icon would sit. */
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline: 0.375rem;
+  border-radius: var(--radius-full);
+  background: linear-gradient(180deg, var(--tone-a), var(--tone-b));
+}
