@@ -1,7 +1,7 @@
 // Window manager state: which windows are open, their stacking, geometry and snap zone.
 // Every operation is a pure function `(state, ...) => state`, used from a reducer.
 
-import { type Bounds, MIN_SIZE, type Rect, type Size, clampRect, defaultRect } from "./geometry";
+import { type Bounds, MIN_SIZE, type Rect, type Size, clampRect, defaultRect, desktopReserve } from "./geometry";
 import { type SnapZone, zoneRect } from "./snap";
 
 export type Win = {
@@ -34,7 +34,7 @@ export type OpenOptions = { bounds: Bounds; preferred: Size; min?: Size; saved?:
 /** Opens the window, or restores and raises it when it is already open. */
 export function openWindow(state: WmState, id: string, { bounds, preferred, min = MIN_SIZE, saved }: OpenOptions): WmState {
   if (state.windows.some((win) => win.id === id)) return focusWindow(state, id);
-  const free = saved ? clampRect(saved.rect, bounds, min) : defaultRect(state.windows.length, bounds, preferred);
+  const free = saved ? clampRect(saved.rect, bounds, min) : defaultRect(state.windows.length, bounds, preferred, desktopReserve(bounds), min);
   const zone = saved?.zone ?? null;
   const win: Win = {
     id,

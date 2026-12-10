@@ -23,12 +23,37 @@ export function clampRect(rect: Rect, bounds: Bounds, min: Size = MIN_SIZE): Rec
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }
 
-/** First position of a window: its preferred size, centred, cascading for each open window. */
-export function defaultRect(index: number, bounds: Bounds, preferred: Size): Rect {
-  const w = Math.min(preferred.w, Math.round(bounds.width * 0.9));
+/** Desktop columns a new window should leave visible: link shortcuts left, widgets right. */
+export type Reserve = { left: number; right: number };
+export const NO_RESERVE: Reserve = { left: 0, right: 0 };
+
+/**
+ * The columns are kept clear only while the widgets show. Keep in step with the media query in
+ * `desktop/widgets/Widgets.module.css`, which hides them at 1180 px wide or 640 px tall (the
+ * workspace is 84 px shorter than the page). Left: the 88 px link column at 16 px; right: two
+ * 168 px tiles, their gap and margins.
+ */
+export function desktopReserve(bounds: Bounds): Reserve {
+  return bounds.width > 1180 && bounds.height + 84 > 640 ? { left: 104, right: 388 } : NO_RESERVE;
+}
+
+/** Gap kept between a new window and the reserved columns. */
+const SIDE_GAP = 24;
+
+/**
+ * First position of a window: its preferred size, centred, cascading for each open window.
+ * With a `reserve`, it goes between the reserved columns, a little narrower if needed (down to
+ * 3/4 of its preferred width); a window that still does not fit is centred on the whole workspace.
+ */
+export function defaultRect(index: number, bounds: Bounds, preferred: Size, reserve = NO_RESERVE, min: Size = MIN_SIZE): Rect {
+  let w = Math.min(preferred.w, Math.round(bounds.width * 0.9));
   const h = Math.min(preferred.h, Math.round(bounds.height * 0.9));
   const offset = (index % 6) * CASCADE;
-  return clampRect({ x: (bounds.width - w) / 2 + offset, y: (bounds.height - h) / 3 + offset, w, h }, bounds);
+  const room = bounds.width - reserve.left - reserve.right - 2 * SIDE_GAP;
+  const between = reserve !== NO_RESERVE && room >= Math.max(min.w, Math.ceil(w * 0.75));
+  if (between) w = Math.min(w, room);
+  const [start, end] = between ? [reserve.left, bounds.width - reserve.right] : [0, bounds.width];
+  return clampRect({ x: start + (end - start - w) / 2 + offset, y: (bounds.height - h) / 3 + offset, w, h }, bounds, min);
 }
 
 /** New rectangle while dragging `edge` by (dx, dy); the opposite edge stays where it was. */
