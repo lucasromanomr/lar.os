@@ -9,7 +9,7 @@ use tokio::process::Command;
 
 /// What a finished tool left behind.
 #[derive(Debug)]
-pub(super) struct Finished {
+pub(crate) struct Finished {
     /// `None` when a signal ended it.
     pub code: Option<i32>,
     pub stdout: Vec<u8>,
@@ -18,7 +18,7 @@ pub(super) struct Finished {
 
 /// Runs `program` with `args`. A missing program is `Unavailable`; past `limit`
 /// the child is killed (dropping it with `kill_on_drop`) and the call fails.
-pub(super) async fn run<I, S>(
+pub(crate) async fn run<I, S>(
     program: &'static str,
     args: I,
     limit: Duration,

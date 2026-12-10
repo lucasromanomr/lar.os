@@ -5,13 +5,16 @@
 
 pub mod apps;
 pub mod auth;
+pub mod certificates;
 pub mod disks;
 pub mod error;
 pub mod files;
 pub mod gateway;
 pub mod migration;
 pub mod network;
+pub mod remote_mounts;
 pub mod settings;
+pub mod shares;
 pub mod system;
 pub mod terminal;
 

@@ -127,7 +127,9 @@ Tudo por variáveis `LAR_*`, lidas uma vez em `crates/server/src/config.rs`:
 | `LAR_ADDR` | `0.0.0.0:3000` | Endereço HTTP |
 | `LAR_DATA_DIR` | `./data` (produção: `/var/lib/lar`) | Banco e estado |
 | `LAR_WEB_DIR` | `web/dist` | Interface compilada |
+| `LAR_HTTPS_ADDR` | empty (no HTTPS) (production: `0.0.0.0:443`) | HTTPS listener; certificates per `docs/features/certificates.md` |
 | `LAR_FILES_ROOT` | `./data/files` (produção: `/DATA`) | Raiz do recurso de arquivos; nada fora dela é acessível |
+| `LAR_SAMBA_CONF` | `./data/samba/lar.conf` (production: `/etc/samba/lar.conf`) | Samba include file that Lar rewrites from its database (shares, Time Machine) |
 | `LAR_HOMEIO_ENV` | `/opt/home-server/.env` | `.env` of a Home io install to migrate from (`lar migrate homeio`) |
 | `RUST_LOG` | `info` | Nível de log (`tracing`) |
 
