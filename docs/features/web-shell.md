@@ -43,3 +43,4 @@ Phones, tablets and foldables change size all the time: rotation, Split View, St
 - `lib/viewport.ts` watches `resize`, `orientationchange`, `visualViewport` resize, `pageshow`, stray `scroll` and fields losing focus. It undoes any document scroll right away and again after 120, 350 and 700 ms, because iOS reports the final size late after a rotation.
 - While a text field has focus nothing is undone, so the browser can keep the field above the keyboard. When the field loses focus, the page settles back.
 - Double-tap zoom is off (`touch-action: manipulation`), so a leftover zoom cannot shift the page. Pinch zoom still works.
+- **Safe areas.** In windowed mode the workspace (where windows open, snap and maximise) sits inside `env(safe-area-inset-*)`, and so do the status pill, widgets, links, Dock and clock. Dialogs are centred in the safe area and never taller than it. Nothing opens under the status bar, notch or home indicator.
