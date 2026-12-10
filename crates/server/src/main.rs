@@ -3,15 +3,27 @@
 
 mod config;
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
+use lar_api::auth::AuthState;
+use lar_api::files::FilesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
-use lar_application::system::GetSystemSummary;
+use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
+use lar_application::files::{
+    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
+    RestoreFromTrash, TrashEntry, UploadFile,
+};
+use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
-use lar_infrastructure::system::ProcfsSystemProbe;
+use lar_infrastructure::auth::{
+    Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
+};
+use lar_infrastructure::files::{LocalFileStore, LocalTrash};
+use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
@@ -25,12 +37,53 @@ async fn main() -> anyhow::Result<()> {
 
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
-    let _db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
+    let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
+
+    let store = Arc::new(LocalFileStore::open(&config.files_root)?);
+    let trash = Arc::new(LocalTrash::open(
+        &config.files_root,
+        config.data_dir.join("trash"),
+        db.clone(),
+    )?);
+    let files = FilesState {
+        list: ListDirectory::new(store.clone()),
+        download: DownloadFile::new(store.clone()),
+        upload: UploadFile::new(store.clone()),
+        create_dir: CreateDirectory::new(store.clone()),
+        rename: RenameEntry::new(store.clone()),
+        move_entry: MoveEntry::new(store),
+        trash: TrashEntry::new(trash.clone()),
+        list_trash: ListTrash::new(trash.clone()),
+        restore: RestoreFromTrash::new(trash.clone()),
+        delete_from_trash: DeleteFromTrash::new(trash),
+    };
+    let users = Arc::new(SqliteUserRepository::new(db.clone()));
+    let sessions = Arc::new(SqliteSessionStore::new(db));
+    let hasher = Arc::new(Argon2PasswordHasher);
+    let clock = Arc::new(SystemClock);
+    let tokens = Arc::new(OsTokenSource);
+    let authenticate = Authenticate::new(sessions.clone(), clock.clone());
 
     let state = AppState {
+        auth: AuthState {
+            status: GetAuthStatus::new(users.clone(), authenticate.clone()),
+            setup: SetupAdmin::new(
+                users.clone(),
+                hasher.clone(),
+                sessions.clone(),
+                clock.clone(),
+                tokens.clone(),
+            ),
+            login: Login::new(users, hasher, sessions.clone(), clock, tokens),
+            logout: Logout::new(sessions),
+            authenticate,
+        },
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
+            get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
+            list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
         },
+        files,
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
@@ -44,7 +97,8 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.addr))?;
     tracing::info!(addr = %config.addr, "lar listening");
-    axum::serve(listener, app)
+    // Peer addresses feed the sign-in rate limit.
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

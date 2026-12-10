@@ -2,6 +2,8 @@
 /// feature's use cases. Built once by the composition root (`lar-server`).
 #[derive(Debug, Clone)]
 pub struct AppState {
+    pub auth: crate::auth::AuthState,
     pub system: crate::system::SystemState,
+    pub files: crate::files::FilesState,
     pub terminal: crate::terminal::TerminalState,
 }

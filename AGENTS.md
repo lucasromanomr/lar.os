@@ -89,7 +89,7 @@ docs/features/files.md            descrição do recurso com palavras próprias
 7. Rode `cargo test` para regenerar os tipos TypeScript e commite `web/src/api/generated/`.
 
 ### Erros
-- `DomainError` (em `lar-domain`) é o único tipo de erro que atravessa camadas: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `Unavailable`, `Read`, `External`.
+- `DomainError` (em `lar-domain`) é o único tipo de erro que atravessa camadas: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `RateLimited`, `Unavailable`, `Read`, `External`.
 - Adaptadores convertem seus erros com `DomainError::external("docker", e)` ou variantes mais específicas.
 - `lar-api/src/error.rs` é o único lugar que traduz para HTTP. Corpo de erro: `{ "error": "mensagem", "code": "not_found" }`. Erros 500 nunca mostram detalhes ao cliente; o detalhe vai para o log.
 - `thiserror` nas bibliotecas, `anyhow` só em `lar-server`. Sem `unwrap`, `expect` ou `panic!` fora de testes (o clippy avisa).
@@ -127,6 +127,7 @@ Tudo por variáveis `LAR_*`, lidas uma vez em `crates/server/src/config.rs`:
 | `LAR_ADDR` | `0.0.0.0:3000` | Endereço HTTP |
 | `LAR_DATA_DIR` | `./data` (produção: `/var/lib/lar`) | Banco e estado |
 | `LAR_WEB_DIR` | `web/dist` | Interface compilada |
+| `LAR_FILES_ROOT` | `./data/files` (produção: `/DATA`) | Raiz do recurso de arquivos; nada fora dela é acessível |
 | `RUST_LOG` | `info` | Nível de log (`tracing`) |
 
 Variável nova: adicione o campo em `Config`, uma linha nesta tabela e um padrão que funcione em desenvolvimento.

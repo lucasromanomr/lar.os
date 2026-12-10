@@ -1,0 +1,112 @@
+//! A file store and trash that remember what they were asked, for use-case tests.
+
+use std::sync::Mutex;
+use std::time::SystemTime;
+
+use async_trait::async_trait;
+use futures_util::StreamExt;
+use lar_domain::DomainError;
+use lar_domain::files::{
+    ByteRange, ByteStream, Download, Entry, EntryKind, FileName, FileStore, RelativePath, Trash, TrashItem,
+};
+
+#[derive(Default)]
+pub struct Fake {
+    pub listing: Vec<Entry>,
+    pub calls: Mutex<Vec<String>>,
+}
+
+impl Fake {
+    pub fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    fn record(&self, call: String) {
+        self.calls.lock().unwrap().push(call);
+    }
+}
+
+pub fn entry(path: &str, kind: EntryKind) -> Entry {
+    let path = RelativePath::parse(path).unwrap();
+    Entry {
+        name: path.name().unwrap_or_default().to_owned(),
+        path,
+        kind,
+        size_bytes: 0,
+        modified: SystemTime::UNIX_EPOCH,
+    }
+}
+
+#[async_trait]
+impl FileStore for Fake {
+    async fn list(&self, dir: &RelativePath) -> Result<Vec<Entry>, DomainError> {
+        self.record(format!("list {dir}"));
+        Ok(self.listing.clone())
+    }
+
+    async fn download(&self, path: &RelativePath, _: Option<ByteRange>) -> Result<Download, DomainError> {
+        self.record(format!("download {path}"));
+        Ok(Download::RangeNotSatisfiable { size: 0 })
+    }
+
+    async fn upload(
+        &self,
+        dir: &RelativePath,
+        name: &FileName,
+        _: bool,
+        body: ByteStream,
+    ) -> Result<Entry, DomainError> {
+        let bytes: usize = body
+            .map(|chunk| chunk.map_or(0, |b| b.len()))
+            .collect::<Vec<_>>()
+            .await
+            .iter()
+            .sum();
+        self.record(format!("upload {} {bytes}", dir.child(name)));
+        Ok(entry(dir.child(name).as_str(), EntryKind::File))
+    }
+
+    async fn create_dir(&self, path: &RelativePath) -> Result<Entry, DomainError> {
+        self.record(format!("mkdir {path}"));
+        Ok(entry(path.as_str(), EntryKind::Dir))
+    }
+
+    async fn rename(&self, path: &RelativePath, new_name: &FileName) -> Result<Entry, DomainError> {
+        self.record(format!("rename {path} {new_name}"));
+        Ok(entry(new_name.as_str(), EntryKind::File))
+    }
+
+    async fn move_into(&self, from: &RelativePath, to_dir: &RelativePath) -> Result<Entry, DomainError> {
+        self.record(format!("move {from} {to_dir}"));
+        Ok(entry(from.as_str(), EntryKind::File))
+    }
+}
+
+#[async_trait]
+impl Trash for Fake {
+    async fn put(&self, path: &RelativePath) -> Result<TrashItem, DomainError> {
+        self.record(format!("trash {path}"));
+        Ok(TrashItem {
+            id: 1,
+            original_path: path.clone(),
+            name: path.name().unwrap_or_default().to_owned(),
+            kind: EntryKind::File,
+            size_bytes: 0,
+            trashed_at: SystemTime::UNIX_EPOCH,
+        })
+    }
+
+    async fn list(&self) -> Result<Vec<TrashItem>, DomainError> {
+        Ok(Vec::new())
+    }
+
+    async fn restore(&self, id: i64) -> Result<Entry, DomainError> {
+        self.record(format!("restore {id}"));
+        Ok(entry("x", EntryKind::File))
+    }
+
+    async fn purge(&self, id: i64) -> Result<(), DomainError> {
+        self.record(format!("purge {id}"));
+        Ok(())
+    }
+}

@@ -9,10 +9,20 @@ publish.workspace = true
 
 [dependencies]
 lar-domain.workspace = true
+argon2.workspace = true
 async-trait.workspace = true
+getrandom.workspace = true
 portable-pty.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+sha2.workspace = true
+tokio.workspace = true
 sqlx.workspace = true
+bytes.workspace = true
+rustix.workspace = true
+tempfile.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
 
 [lints]
 workspace = true
