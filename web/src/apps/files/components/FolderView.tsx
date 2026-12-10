@@ -40,6 +40,8 @@ export type FolderViewProps = {
   compact: boolean;
   leading: ReactNode;
   onPickFiles: () => void;
+  /** Opens the folder picker; absent where uploads make no sense. */
+  onPickFolder?: () => void;
   onStartImport: (request: NewImport) => Promise<void>;
   notice: string | null;
   onNotice: (text: string | null) => void;
@@ -52,7 +54,7 @@ export type FolderViewProps = {
 };
 
 /** One open folder: toolbar, items, menus, dialogs and the photo and video viewers. */
-export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice, drop, collection, roomForColumns = false }: FolderViewProps) {
+export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onPickFolder, onStartImport, notice, onNotice, drop, collection, roomForColumns = false }: FolderViewProps) {
   const folder = useFolder(path, refreshKey, collection);
   useLoadTags(folder.entries, folder.listing.items);
   // Search results come from the server too: changes made to them reload both.
@@ -71,7 +73,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const columnsFit = roomForColumns && !collection;
   // The column strip stays mounted across folders so it can slide instead of fading in again.
   const columns = columnsFit && folder.view === "columns";
-  const background = collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload,
+  const background = collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
