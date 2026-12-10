@@ -56,8 +56,8 @@ use lar_application::disks::{
     UnmountPartition,
 };
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, TrashEntry, UploadFile,
+    CreateDirectory, DeleteFromTrash, DownloadFile, GetThumbnail, ListDirectory, ListTrash, MoveEntry,
+    RenameEntry, RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -109,7 +109,7 @@ use lar_infrastructure::cloudflare::{
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
-use lar_infrastructure::files::{LocalFileStore, LocalTrash};
+use lar_infrastructure::files::{LocalFileStore, LocalTrash, PdftoppmThumbnailer};
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
@@ -169,6 +169,10 @@ async fn main() -> anyhow::Result<()> {
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
+        thumbnail: GetThumbnail::new(Arc::new(PdftoppmThumbnailer::open(
+            &config.files_root,
+            config.data_dir.join("thumbnails"),
+        )?)),
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
