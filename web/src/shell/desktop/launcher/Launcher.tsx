@@ -1,8 +1,10 @@
+import { CircleMinus, ExternalLink, PanelBottom } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import { type CSSProperties, useState } from "react";
 import { APPS } from "@/apps/registry";
-import { AppIcon, SearchField } from "@/design";
+import { AppIcon, ContextMenuArea, SearchField } from "@/design";
 import { t } from "@/i18n";
+import { useKept } from "../dock/dockStore";
 import { filterApps } from "./filterApps";
 import styles from "./Launcher.module.css";
 
@@ -17,6 +19,7 @@ export function Launcher({ onOpen, onClose }: Props) {
   const [query, setQuery] = useState("");
   // Radix returns focus only to a Dialog.Trigger, and the launcher opens from several places.
   const [opener] = useState(() => document.activeElement);
+  const dock = useKept();
   const apps = filterApps(APPS, query, (app) => t(app.titleKey));
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -47,10 +50,19 @@ export function Launcher({ onOpen, onClose }: Props) {
           <ul className={styles.grid}>
             {apps.map((app, index) => (
               <li key={app.id} className="enter-stagger" style={{ "--i": index } as CSSProperties}>
-                <button type="button" className={styles.app} onClick={() => onOpen(app.id)}>
-                  <AppIcon icon={app.icon} tone={app.tone} size={72} />
-                  <span>{t(app.titleKey)}</span>
-                </button>
+                <ContextMenuArea
+                  items={[
+                    { label: t("dock.open"), icon: <ExternalLink />, onSelect: () => onOpen(app.id) },
+                    dock.kept.includes(app.id)
+                      ? { label: t("home.removeFromDock"), icon: <CircleMinus />, onSelect: () => dock.toggle(app.id) }
+                      : { label: t("dock.keep"), icon: <PanelBottom />, onSelect: () => dock.toggle(app.id) },
+                  ]}
+                >
+                  <button type="button" className={styles.app} onClick={() => onOpen(app.id)}>
+                    <AppIcon icon={app.icon} tone={app.tone} size={72} />
+                    <span>{t(app.titleKey)}</span>
+                  </button>
+                </ContextMenuArea>
               </li>
             ))}
           </ul>
