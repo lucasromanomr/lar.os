@@ -59,7 +59,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5a.1 Gateway: name-based reverse proxy, sign-in gate (L1, L6) | Remote access | ✅ #14 |
 | 5a.2 Certificates: HTTPS listener and local CA with iOS profile (L3) | Remote access | ✅ #23 |
 | 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
-| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ⏳ |
+| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | 🔄 client, sign-in and `ts.net` HTTPS in feature/tailscale; exposures next |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ⏳ |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
 | 5c Encrypted, scheduled backup with restore | Core | ⏳ |

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use super::docker_convert::{
     PROJECT_LABEL, SERVICE_LABEL, container_name, label, map_err, service_name, split_lines, to_container,
@@ -17,7 +18,11 @@ use lar_domain::apps::{
     AppContainer, ComposeProject, ContainerAction, ContainerEngine, ContainerStats, ContainerUsage, LogLines,
     LogQuery,
 };
+use tokio::sync::Semaphore;
 
+/// Image pulls at the same time for the whole server, so the Pi's disk and
+/// network are not saturated by several installs at once.
+const PULL_CONCURRENCY: usize = 2;
 /// Stats calls run at the same time per request; each takes about a second
 /// because Docker samples CPU twice.
 const STATS_CONCURRENCY: usize = 4;
@@ -29,6 +34,7 @@ const STATS_CONCURRENCY: usize = 4;
 #[derive(Debug, Clone)]
 pub struct BollardEngine {
     docker: Option<Docker>,
+    pub(super) pulls: Arc<Semaphore>,
 }
 
 impl BollardEngine {
@@ -36,10 +42,13 @@ impl BollardEngine {
         let docker = Docker::connect_with_defaults()
             .inspect_err(|e| tracing::warn!(error = %e, "docker client not created"))
             .ok();
-        Self { docker }
+        Self {
+            docker,
+            pulls: Arc::new(Semaphore::new(PULL_CONCURRENCY)),
+        }
     }
 
-    fn docker(&self) -> Result<&Docker, DomainError> {
+    pub(super) fn docker(&self) -> Result<&Docker, DomainError> {
         self.docker.as_ref().ok_or(DomainError::Unavailable("docker"))
     }
 

@@ -55,6 +55,9 @@ futures-core = "0.3"
 mime_guess = "2"
 time = { version = "0.3", features = ["formatting"] }
 tokio-util = { version = "0.7", features = ["io"] }
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 zbus = { version = "6", default-features = false, features = ["tokio"] }
 
 [workspace.lints.rust]
