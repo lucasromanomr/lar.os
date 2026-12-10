@@ -53,7 +53,7 @@ impl From<Entry> for EntryDto {
 }
 
 /// Whole seconds in UTC; times before 1970 or past year 9999 clamp to the epoch.
-pub(super) fn rfc3339(t: SystemTime) -> String {
+pub(crate) fn rfc3339(t: SystemTime) -> String {
     let secs = t
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));

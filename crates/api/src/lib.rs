@@ -10,17 +10,20 @@ pub mod disks;
 pub mod error;
 pub mod files;
 pub mod gateway;
+pub mod imports;
 pub mod migration;
 pub mod network;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
+pub mod share_links;
 pub mod shares;
 mod state;
 pub mod store;
 pub mod system;
 pub mod tailscale;
 pub mod terminal;
+pub mod volumes;
 
 use axum::routing::get;
 use axum::{Router, middleware};
@@ -56,7 +59,13 @@ pub fn router(state: AppState) -> Router {
                 "/api/v1/remote-mounts",
                 remote_mounts::routes(state.remote_mounts),
             )
-            .nest("/api/v1/power", power::routes(state.power)),
+            .nest("/api/v1/power", power::routes(state.power))
+            .nest("/api/v1/volumes", volumes::routes(state.volumes))
+            .nest("/api/v1/imports", imports::routes(state.imports))
+            .nest(
+                "/api/v1/share-links",
+                share_links::routes(state.share_links.clone()),
+            ),
         state.auth.clone(),
     );
 
@@ -64,6 +73,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(|| async { "ok" }))
         .merge(acme_challenges)
         .nest("/api/v1/auth", auth::routes(state.auth))
+        // Public: visitors of share links have no session (docs/features/share-links.md).
+        .nest(
+            share_links::PUBLIC_PREFIX,
+            share_links::public_routes(state.share_links),
+        )
         .merge(protected)
         .layer(TraceLayer::new_for_http())
 }
