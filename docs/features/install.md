@@ -130,7 +130,7 @@ Refused in trial mode (one list, `crates/api/src/trial.rs`, plus the time-zone r
 - **Network**: every write: Wi-Fi connect, disconnect, forget, Wi-Fi on/off, primary link and confirm. A Wi-Fi scan (`POST /api/v1/network/wifi/scan`) only asks the radio for a fresh list and stays allowed.
 - **Power**: restart, shut down and changing the power schedule. Wake-on-LAN devices and energy prices are LarOS's own records and stay allowed.
 - **Shares**: every write. Creating, changing or deleting a share and Time Machine settings make Samba reload its whole configuration (Home io's too); the SMB password route writes the system Samba user database Home io shares. Listing shares stays allowed.
-- **Settings › time zone**: `PATCH /api/v1/settings` with a `timezone` different from the saved one. The other fields (and the same zone sent again) still save, and the machine's zone is never touched.
+- **Settings › time zone**: `PATCH /api/v1/settings` with a `timezone` different from both the saved one and the zone the machine already runs on (`/etc/localtime`). The other fields, the same zone sent again and the machine's own zone still save (so the first-run wizard works), and the machine's zone is never touched.
 
 What trial mode does not block, and why:
 
