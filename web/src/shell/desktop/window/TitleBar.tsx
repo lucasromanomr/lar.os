@@ -1,0 +1,39 @@
+import { Maximize2, Minimize2, Minus, X } from "lucide-react";
+import type { PointerEvent } from "react";
+import type { AppManifest } from "@/apps/types";
+import { AppIcon, IconButton } from "@/design";
+import { t } from "@/i18n";
+import styles from "./Window.module.css";
+
+type Props = {
+  app: AppManifest;
+  titleId: string;
+  maximized: boolean;
+  onDragStart: (event: PointerEvent<HTMLElement>) => void;
+  onMinimize: () => void;
+  onToggleMaximize: () => void;
+  onClose: () => void;
+};
+
+/** App icon and name on the left, round minimize / zoom / close buttons on the right. */
+export function TitleBar({ app, titleId, maximized, onDragStart, onMinimize, onToggleMaximize, onClose }: Props) {
+  return (
+    <header className={styles.titleBar} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
+      <AppIcon icon={app.icon} tone={app.tone} size={26} />
+      <h2 id={titleId} className={styles.title}>
+        {t(app.titleKey)}
+      </h2>
+      <div className={styles.controls}>
+        <IconButton label={t("window.minimize")} size="md" onClick={onMinimize}>
+          <Minus aria-hidden="true" />
+        </IconButton>
+        <IconButton label={maximized ? t("window.restore") : t("window.maximize")} size="md" onClick={onToggleMaximize}>
+          {maximized ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+        </IconButton>
+        <IconButton label={t("window.close")} size="md" onClick={onClose}>
+          <X aria-hidden="true" />
+        </IconButton>
+      </div>
+    </header>
+  );
+}

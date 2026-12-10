@@ -1,219 +1,268 @@
-# AGENTS.md: como trabalhar no Lar
+# AGENTS.md: how to work on Lar
 
-Guia único para qualquer agente (Claude Code, Codex, Cursor...) e para pessoas. O `CLAUDE.md` só importa este arquivo.
+The single guide for any agent (Claude Code, Codex, Cursor...) and for people. `CLAUDE.md` only imports this file.
 
-O Lar é um servidor doméstico pessoal em Rust: apps em Docker, arquivos, monitor do sistema, rede, backup e uma interface web para desktop, iPhone e iPad. O alvo é um Raspberry Pi 5 (arm64, 8 GB). O repositório é privado e pertence ao Lucas Romano.
+Lar is a personal home server written in Rust: Docker apps, files, system monitor, network, backup and a web UI for desktop, iPhone and iPad. The target is a Raspberry Pi 5 (arm64, 8 GB). The repository is private and belongs to Lucas Romano.
 
-O plano de trabalho, com etapas e responsáveis, está em [`docs/plan.md`](docs/plan.md). Antes de começar qualquer tarefa, veja em que etapa ela está e o que ela não pode tocar.
-
----
-
-## 1. Regras que nunca mudam
-
-### Idioma e autoria
-- Conversa com o Lucas, documentos em `docs/` e descrições de PR: **português**.
-- Código, identificadores, comentários, mensagens de commit e mensagens de log: **inglês**.
-- Commits com autor `Lucas Romano <3859282+lucasromanomr@users.noreply.github.com>`. Configure isso no clone antes do primeiro commit.
-- **Nenhum rastro de IA**: nada de `Co-Authored-By: Claude`, "Generated with Claude Code", rodapés ou menções em commits, PRs, comentários ou textos.
-- Branches: `feature/<tema>`, `fix/<tema>`, `chore/<tema>`, `docs/<tema>`. **Nunca** `claude/...` nem iniciais de agente.
-- Mensagens de commit no estilo Conventional Commits: `feat(files): stream downloads with range support`.
-
-### Reescrita limpa (licença)
-O Lar se inspira no Home io (doctor-io/homeio, **AGPL-3.0**) e no CasaOS/ZimaOS (IceWhale, CasaOS **Apache-2.0**), mas não herda a AGPL. Por isso:
-
-1. **Nunca** copiar, traduzir linha a linha ou adaptar código, CSS, textos de interface, traduções, ícones, imagens ou testes do Home io. Isso vale também para o fork `lucasromanomr/homeio`.
-2. Pode-se usar o Home io para entender **o que** um recurso faz. Antes de implementar, escreva `docs/features/<recurso>.md` com palavras próprias: objetivo, comportamento, regras e casos de borda. A implementação parte desse texto, não do código de lá.
-3. Código do CasaOS pode ser reaproveitado, com o aviso de copyright original no arquivo e uma linha em `CREDITS.md`.
-4. Dependências só com licença permissiva: MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0. Nada GPL, LGPL ou AGPL linkado ao binário ou empacotado na interface. Programas externos chamados por processo ou contêiner (Docker, ffmpeg, Samba, smartctl, Immich ML) são aceitos.
-
-### Segurança
-- O Lar roda como root no servidor. Trate toda entrada vinda da rede como hostil.
-- Caminhos de arquivo: sempre resolver dentro de uma raiz permitida e rejeitar `..`, links simbólicos para fora e caminhos absolutos do cliente.
-- Processos externos: `tokio::process::Command` com argumentos separados. **Nunca** montar comando com `sh -c` e texto do usuário.
-- Segredos (hash de senha, tokens, chaves) nunca vão para logs nem para respostas.
-- Senhas com `argon2`; sessões com tokens aleatórios de 32 bytes (`rand`/`getrandom`), guardados como hash no banco.
-- `unsafe` é proibido em todo o workspace (`unsafe_code = "forbid"`).
+The work plan, with stages and owners, is in [`docs/plan.md`](docs/plan.md). Before starting any task, find its stage and what it must not touch.
 
 ---
 
-## 2. Arquitetura
+## 1. Rules that never change
 
-Clean architecture com responsabilidade única. Workspace Cargo em `crates/`, dependências sempre apontando para dentro:
+### Language
+- **Everything in the repository is English**: code, identifiers, comments, doc comments, log and error messages, test names, commit messages, branch names, PR titles and descriptions, `docs/`, ADRs, this file, skill notes and scripts.
+- The only non-English text lives in the UI translation catalogs (`web/src/i18n/*.json`).
+- Conversations with Lucas happen in Portuguese, outside the repository.
+
+### Languages of the product (i18n)
+- Lar is multilingual. Supported languages: **English (`en`) and Brazilian Portuguese (`pt-BR`)**, and only these two for now.
+- Every user-visible string goes through a translation key with both languages filled in. No literal text in components, including `aria-label`, `title`, placeholders, toasts and empty states.
+- API errors shown on screen: the server returns a stable `code` (and optional `params`); the UI maps `code` to a translation key. The `error` text in the body is English and meant for logs and developers, never shown raw.
+- Dates, numbers, sizes and durations are formatted with `Intl` in the user's language.
+
+### Authorship and history
+- Commits authored by `Lucas Romano <3859282+lucasromanomr@users.noreply.github.com>`. Configure it in the clone before the first commit.
+- **No AI trace**: no `Co-Authored-By: Claude`, no "Generated with Claude Code", no footers or mentions in commits, PRs, comments or any text.
+- Branches: `feature/<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>`. **Never** `claude/...` or agent initials.
+- Commit messages follow Conventional Commits: `feat(files): stream downloads with range support`.
+- **PRs are merged with squash merge only.** Never a merge commit, never rebase-merge. The squash commit title is the PR title plus `(#N)`.
+
+### Clean-room rewrite (license)
+Lar is inspired by Home io (doctor-io/homeio, **AGPL-3.0**) and by CasaOS/ZimaOS (IceWhale, CasaOS **Apache-2.0**), but does not inherit the AGPL. Therefore:
+
+1. **Never** copy, translate line by line or adapt code, CSS, UI text, translations, icons, images or tests from Home io. This also applies to the fork `lucasromanomr/homeio`.
+2. Home io may be used to understand **what** a feature does and how it looks. Matching the look and behaviour is the goal; reusing its source is not. Before implementing, write `docs/features/<feature>.md` in your own words: goal, behaviour, rules and edge cases. The implementation starts from that text, not from Home io's code.
+3. CasaOS code may be reused, keeping the original copyright notice in the file and adding a line to `CREDITS.md`.
+4. Dependencies only with permissive licenses: MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0. Nothing GPL, LGPL or AGPL linked into the binary or bundled in the UI. External programs called as a process or container (Docker, ffmpeg, Samba, smartctl, Immich ML) are fine.
+
+### Always the latest versions
+- Rust: the latest stable toolchain, pinned in `rust-toolchain.toml`, edition 2024.
+- Web: the latest React, React DOM, Vite, Vitest and **TypeScript 7**. Tools that still need the TypeScript 6 API (e.g. ESLint plugins) are avoided; lint uses oxlint.
+- Every dependency at its latest compatible release. Bumping is a `chore/deps-*` PR with `scripts/ci.sh` green. Don't add a dependency that is unmaintained or pinned to an old major.
+
+### Security
+- Lar runs as root on the server. Treat every input coming from the network as hostile.
+- File paths: always resolve inside an allowed root and reject `..`, symlinks pointing outside and absolute client paths.
+- External processes: `tokio::process::Command` with separate arguments. **Never** build a command with `sh -c` and user text.
+- Secrets (password hashes, tokens, keys) never go to logs or responses.
+- Passwords with `argon2`; sessions with random 32-byte tokens (`rand`/`getrandom`), stored hashed.
+- `unsafe` is forbidden in the whole workspace (`unsafe_code = "forbid"`).
+
+---
+
+## 2. Architecture
+
+Clean architecture with single responsibility. Cargo workspace; dependencies always point inward:
 
 ```
 server  ──►  api  ──►  application  ──►  domain
    └──────►  infrastructure  ─────────────►  domain
+                   └──────►  libs/* (reusable, know nothing about Lar)
 ```
 
-| Crate | Contém | Não pode depender de |
+| Crate | Contains | Must not depend on |
 |---|---|---|
-| `lar-domain` | Entidades, value objects, `DomainError`, **portas** (traits) | tokio, axum, sqlx, qualquer I/O, outras crates do Lar |
-| `lar-application` | Casos de uso: **um por arquivo**, uma struct com `new` e `execute` | axum, sqlx, tokio (exceto em testes), infrastructure, api |
-| `lar-infrastructure` | Adaptadores: **um por arquivo**, cada um implementa uma porta; `db.rs` com o SQLite | axum, application, api |
-| `lar-api` | Rotas axum (**um handler por arquivo**), DTOs, `error.rs` | infrastructure, sqlx |
-| `lar-server` | Raiz de composição: lê `Config`, cria adaptadores, monta casos de uso e o `AppState`, serve HTTP e a interface | (pode tudo) |
+| `lar-domain` | Entities, value objects, `DomainError`, **ports** (traits) | tokio, axum, sqlx, any I/O, other Lar crates, libs |
+| `lar-application` | Use cases: **one per file**, a struct with `new` and `execute` | axum, sqlx, tokio (except in tests), infrastructure, api |
+| `lar-infrastructure` | Adapters: **one per file**, each implements a port; `db.rs` with SQLite | server frameworks (axum, tower-http), application, api |
+| `lar-api` | axum routes (**one handler per file**), DTOs, `error.rs` | infrastructure, sqlx |
+| `lar-server` | Composition root: reads `Config`, builds adapters, wires use cases and `AppState`, serves HTTP and the UI | (anything) |
+| `libs/*` | Reusable libraries (see [ADR 0005](docs/adr/0005-reusable-library-crates.md)) | any `lar-*` app crate |
 
-`scripts/check-architecture.sh` verifica essas regras e falha se alguma for quebrada.
+`scripts/check-architecture.sh` checks these rules and fails when one is broken. HTTP **clients** (`hyper`, `reqwest`) are allowed in infrastructure; HTTP **server** frameworks are not.
 
-### Recurso = o mesmo módulo em todas as camadas
-Um recurso (`system`, `auth`, `files`, `terminal`, `apps`...) é uma pasta com o mesmo nome em cada crate:
+### Reusable library crates (`libs/`)
+Code that solves a general problem with no knowledge of Lar's domain (a format parser, a protocol client, a `/proc` reader, a compose renderer, a foreign-system importer) lives in its own crate under `libs/<name>/`, named `lar-<name>`, with its own README, docs and tests. Infrastructure adapters wrap it to implement a domain port. Extract only when the code is self-contained and stable; see ADR 0005 for the criteria and the current list.
+
+### Feature = the same module in every layer
+A feature (`system`, `auth`, `files`, `terminal`, `apps`...) is a folder with the same name in each crate:
 
 ```
-crates/domain/src/files/          mod.rs, entry.rs (entidade), file_store.rs (porta)
+crates/domain/src/files/          mod.rs, entry.rs (entity), file_store.rs (port)
 crates/application/src/files/     mod.rs, list_directory.rs, upload_file.rs ...
 crates/infrastructure/src/files/  mod.rs, local_file_store.rs
 crates/api/src/files/             mod.rs (FilesState + routes), list.rs, upload.rs ...
-crates/api/tests/files.rs         testes de rota
-docs/features/files.md            descrição do recurso com palavras próprias
+crates/api/tests/files.rs         route tests
+docs/features/files.md            feature description in our own words
 ```
 
-### Receita: adicionar um recurso
-1. Escreva `docs/features/<recurso>.md`.
-2. **Domínio**: entidades e value objects (validação no construtor, newtypes no lugar de `String` solta quando houver regra) e a porta como trait:
+### Recipe: add a feature
+1. Write `docs/features/<feature>.md`.
+2. **Domain**: entities and value objects (validation in the constructor, newtypes instead of loose `String` when there is a rule) and the port as a trait:
    ```rust
+   /// Reads and changes files below the configured root.
    #[async_trait]
    pub trait FileStore: Send + Sync {
+       /// Lists the direct children of `dir`.
        async fn list(&self, dir: &RelativePath) -> Result<Vec<Entry>, DomainError>;
    }
    ```
-   Uma porta só existe quando há algo do mundo de fora (disco, processo, banco, rede, relógio, aleatoriedade) atrás dela.
-3. **Aplicação**: um arquivo por caso de uso, recebendo portas como `Arc<dyn Porta>`, com testes usando portas falsas no próprio arquivo.
-4. **Infraestrutura**: o adaptador, com testes usando fixtures (`tempfile`, `/proc` falso, `db::memory()`).
-5. **API**: em `api/src/<recurso>/mod.rs`, a struct `<Recurso>State` com os casos de uso e `pub fn routes(state: <Recurso>State) -> Router`, que já aplica o próprio estado; handlers recebem `State<<Recurso>State>`, nunca o `AppState` inteiro. Um arquivo por handler com seu DTO (`#[derive(Serialize, TS)] #[serde(rename_all = "camelCase")] #[ts(export)]`). Testes em `crates/api/tests/<recurso>.rs` montam só `Router::new().nest("/api/v1/<recurso>", <recurso>::routes(state))` com portas falsas e usam `tower::ServiceExt::oneshot`.
-6. **Registro** (os únicos arquivos compartilhados; mexa só na sua linha):
-   - `crates/api/src/state.rs`: um campo `pub <recurso>: crate::<recurso>::<Recurso>State`.
-   - `crates/api/src/lib.rs`: `pub mod <recurso>;` e um `.nest("/api/v1/<recurso>", <recurso>::routes(state.<recurso>))` dentro do grupo `protect(...)` (rotas que exigem sessão).
-   - `crates/server/src/main.rs`: a montagem do `<Recurso>State`.
-   - `crates/*/src/lib.rs`: `pub mod <recurso>;`.
-   - `Cargo.toml` da raiz: novas dependências em `[workspace.dependencies]`, em ordem alfabética dentro do bloco.
-7. Rode `cargo test` para regenerar os tipos TypeScript e commite `web/src/api/generated/`.
+   A port exists only when something from the outside world (disk, process, database, network, clock, randomness) is behind it.
+3. **Application**: one file per use case, receiving ports as `Arc<dyn Port>`, with tests using fake ports in the same file.
+4. **Infrastructure**: the adapter, with tests on fixtures (`tempfile`, fake `/proc`, `db::memory()`).
+5. **API**: in `api/src/<feature>/mod.rs`, the `<Feature>State` struct with the use cases and `pub fn routes(state: <Feature>State) -> Router`, which applies its own state; handlers take `State<<Feature>State>`, never the whole `AppState`. One file per handler with its DTO (`#[derive(Serialize, TS)] #[serde(rename_all = "camelCase")] #[ts(export)]`). Tests in `crates/api/tests/<feature>.rs` mount only `Router::new().nest("/api/v1/<feature>", <feature>::routes(state))` with fake ports and use `tower::ServiceExt::oneshot`.
+6. **Registration** (the only shared files; touch only your line):
+   - `crates/api/src/state.rs`: a field `pub <feature>: crate::<feature>::<Feature>State`.
+   - `crates/api/src/lib.rs`: `pub mod <feature>;` and a `.nest("/api/v1/<feature>", <feature>::routes(state.<feature>))` inside the `protect(...)` group (routes that need a session).
+   - `crates/server/src/main.rs`: building the `<Feature>State`.
+   - `crates/*/src/lib.rs`: `pub mod <feature>;`.
+   - Root `Cargo.toml`: new dependencies in `[workspace.dependencies]`, alphabetical within the block.
+   - Migrations: timestamps must be unique across branches; check `origin/main` before naming one.
+7. Run `cargo test` to regenerate the TypeScript types and commit `web/src/api/generated/`.
 
-### Erros
-- `DomainError` (em `lar-domain`) é o único tipo de erro que atravessa camadas: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `RateLimited`, `Unavailable`, `Read`, `External`.
-- Adaptadores convertem seus erros com `DomainError::external("docker", e)` ou variantes mais específicas.
-- `lar-api/src/error.rs` é o único lugar que traduz para HTTP. Corpo de erro: `{ "error": "mensagem", "code": "not_found" }`. Erros 500 nunca mostram detalhes ao cliente; o detalhe vai para o log.
-- `thiserror` nas bibliotecas, `anyhow` só em `lar-server`. Sem `unwrap`, `expect` ou `panic!` fora de testes (o clippy avisa).
+### Errors
+- `DomainError` (in `lar-domain`) is the only error type that crosses layers: `Invalid`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden`, `RateLimited`, `Unavailable`, `Read`, `External`.
+- Adapters convert their errors with `DomainError::external("docker", e)` or more specific variants.
+- `lar-api/src/error.rs` is the only place that maps to HTTP. Error body: `{ "error": "message", "code": "not_found" }`. 500 errors never show details to the client; the detail goes to the log.
+- `thiserror` in libraries, `anyhow` only in `lar-server`. No `unwrap`, `expect` or `panic!` outside tests (clippy warns).
 
-### Assíncrono
-- Runtime `tokio`. Nada bloqueante dentro de `async`: arquivos com `tokio::fs`, trabalho pesado de CPU ou chamadas bloqueantes em `spawn_blocking`.
-- Tarefas de fundo recebem um `tokio_util::sync::CancellationToken` ou terminam com o shutdown do servidor.
-- Estado compartilhado mutável: prefira mensagens (`mpsc`, `broadcast`, `watch`) a `Arc<Mutex<_>>`.
+### Async and concurrency
+- Runtime `tokio`. Nothing blocking inside `async`: files with `tokio::fs`, heavy CPU work or blocking calls in `spawn_blocking`.
+- Background tasks take a `tokio_util::sync::CancellationToken` or end with server shutdown.
+- Shared mutable state: prefer messages (`mpsc`, `broadcast`, `watch`) to `Arc<Mutex<_>>`. Never hold a lock across `.await`.
+- Any code with `tokio::spawn`, `select!`, locks, channels, atomics or `spawn_blocking` is written and reviewed with the concurrency skills (section 10).
 
 ---
 
-## 3. Convenções de API
+## 3. Code quality
 
-- Prefixo `/api/v1/<recurso>/...`. `GET /api/health` fica fora da autenticação.
-- JSON em `camelCase`. Números grandes (`u64` de bytes) saem como `number` no TypeScript (`#[ts(type = "number")]`).
-- Datas em RFC 3339 UTC (`time` ou `chrono` com serde), durações em segundos inteiros.
-- Tempo real: SSE (`axum::response::sse`) para fluxos só de leitura, como métricas; WebSocket só quando o cliente também envia, como o terminal.
-- Autenticação: cookie `lar_session` (HttpOnly, SameSite=Strict, Secure quando atrás de HTTPS). Tudo em `/api/v1` exige sessão, exceto `/api/v1/auth/*`.
-- Uploads e downloads grandes em streaming; nada de carregar arquivo inteiro na memória.
-- Os tipos TypeScript em `web/src/api/generated/` são gerados pelo `ts-rs` ao rodar `cargo test` e nunca editados à mão.
+The goal is code that is easy to maintain for years. These rules apply to Rust and TypeScript alike.
 
-## 4. Banco de dados
+- **Small files, small units.** One responsibility per file. Rust: aim for files under 200 lines and functions under 50; split before 300. TypeScript: oxlint enforces at most 200 lines per file and 90 per function.
+- **Business rules are small and isolated.** A rule (validation, calculation, decision) lives in one place: a domain value object or a pure function, never inside a handler, adapter or React component. It is unit tested on its own.
+- **Separate contexts.** A feature never reaches into another feature's internals; it uses that feature's port or public use case. Shared code goes to the domain, a `libs/` crate, or the web design system, not to a grab-bag `utils`.
+- **Documentation in the code.**
+  - Rust: every public item has a `///` doc comment saying what it does and why; every module has a `//!` header describing its role. `libs/*` crates set `#![warn(missing_docs)]`; the app crates are being brought there (see `docs/plan.md`).
+  - TypeScript: every exported component, hook and function has a TSDoc comment; props types document non-obvious fields.
+  - Comments explain *why*, not *what*. Shortcuts with a known limit say so (see section 10).
+- **Repository documentation.** Each feature has `docs/features/<feature>.md`; each `libs/` crate has a README; architecture decisions go to `docs/adr/`. Docs are updated in the same PR as the code.
+- **Tests come with the code.** Unit tests for every business rule on the server and for every component, hook and design-system primitive on the web (section 8).
+- **Reuse before writing.** Check the design system (`web/src/design/`), existing domain types and `libs/` before adding something new.
 
-- SQLite via `sqlx` (modo WAL, chaves estrangeiras ativas), arquivo `<LAR_DATA_DIR>/lar.db`. Abrir com `lar_infrastructure::db::open`; em testes, `db::memory()`.
-- Migrações em `crates/infrastructure/migrations/`, nome `<YYYYMMDDHHMMSS>_<recurso>_<o_que>.sql`, sempre só para frente. Cada recurso cria só as suas tabelas, com o nome do recurso como prefixo (`auth_users`, `auth_sessions`).
-- Consultas com `sqlx::query`/`query_as` em tempo de execução e `#[derive(sqlx::FromRow)]` em structs de linha do próprio adaptador; não use as macros `query!` (exigem banco na compilação).
-- Linhas do banco nunca saem do adaptador: converta para entidades do domínio.
+## 4. API conventions
 
-## 5. Configuração
+- Prefix `/api/v1/<feature>/...`. `GET /api/health` is outside authentication.
+- JSON in `camelCase`. Large numbers (`u64` bytes) come out as `number` in TypeScript (`#[ts(type = "number")]`).
+- Dates in RFC 3339 UTC, durations in whole seconds.
+- Real time: SSE (`axum::response::sse`) for read-only streams, like metrics; WebSocket only when the client also sends, like the terminal.
+- Authentication: cookie `lar_session` (HttpOnly, SameSite=Strict, Secure behind HTTPS). Everything under `/api/v1` needs a session, except `/api/v1/auth/*`.
+- Large uploads and downloads stream; never load a whole file into memory.
+- TypeScript types in `web/src/api/generated/` are generated by `ts-rs` when running `cargo test` and never edited by hand.
 
-Tudo por variáveis `LAR_*`, lidas uma vez em `crates/server/src/config.rs`:
+## 5. Database
 
-| Variável | Padrão | Uso |
+- SQLite via `sqlx` (WAL mode, foreign keys on), file `<LAR_DATA_DIR>/lar.db`. Open with `lar_infrastructure::db::open`; in tests, `db::memory()`.
+- Migrations in `crates/infrastructure/migrations/`, named `<YYYYMMDDHHMMSS>_<feature>_<what>.sql`, forward only. Each feature creates only its own tables, prefixed with the feature name (`auth_users`, `auth_sessions`).
+- Queries with `sqlx::query`/`query_as` at runtime and `#[derive(sqlx::FromRow)]` on row structs private to the adapter; don't use the `query!` macros (they need a database at compile time).
+- Database rows never leave the adapter: convert them to domain entities.
+
+## 6. Configuration
+
+Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`:
+
+| Variable | Default | Use |
 |---|---|---|
-| `LAR_ADDR` | `0.0.0.0:3000` | Endereço HTTP |
-| `LAR_DATA_DIR` | `./data` (produção: `/var/lib/lar`) | Banco e estado |
-| `LAR_WEB_DIR` | `web/dist` | Interface compilada |
-| `LAR_FILES_ROOT` | `./data/files` (produção: `/DATA`) | Raiz do recurso de arquivos; nada fora dela é acessível |
+| `LAR_ADDR` | `0.0.0.0:3000` | HTTP address |
+| `LAR_DATA_DIR` | `./data` (production: `/var/lib/lar`) | Database and state |
+| `LAR_WEB_DIR` | `web/dist` | Built UI |
+| `LAR_FILES_ROOT` | `./data/files` (production: `/DATA`) | Root of the files feature; nothing outside it is reachable |
+| `LAR_HTTPS_ADDR` | empty (no HTTPS) (production: `0.0.0.0:443`) | HTTPS listener; certificates per `docs/features/certificates.md` |
+| `LAR_SAMBA_CONF` | `./data/samba/lar.conf` (production: `/etc/samba/lar.conf`) | Samba include file that Lar rewrites from its database (shares, Time Machine) |
 | `LAR_STORE_URL` | CasaOS store release zip (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Store catalog, a `.zip` or `.tar.gz` in the CasaOS layout |
-| `RUST_LOG` | `info` | Nível de log (`tracing`) |
+| `RUST_LOG` | `info` | Log level (`tracing`) |
 
-Variável nova: adicione o campo em `Config`, uma linha nesta tabela e um padrão que funcione em desenvolvimento.
+A new variable: add the field to `Config`, a row to this table and a default that works in development.
 
-## 6. Interface web (`web/`)
+## 7. Web UI (`web/`)
 
-- React 19 + Vite + TypeScript 7 estrito, sempre nas versões mais recentes. Componentes com Radix UI (`radix-ui`) e estilo próprio, sem copiar nada do Home io.
-- **Design system** em `web/src/design/` (ver [`docs/features/design-system.md`](docs/features/design-system.md)): tokens, squircle, componentes e layouts. Apps importam só de `@/design`; um componente por pasta com `.tsx` + `.module.css`; nada de cor, espaço ou raio fora dos tokens.
-- Apps em `web/src/apps/<app>/`, um arquivo por componente, lógica pura em arquivos `.ts` próprios com teste. Shell (área de trabalho, Dock, janelas, tela inicial) em `web/src/shell/`.
-- Lint com oxlint (`web/.oxlintrc.json`): no máximo 200 linhas por arquivo e 90 por função, sem `any`, sem `export default`, sem ciclos de import.
-- Chamadas à API só por `web/src/api/` (cliente `fetch` fino) usando os tipos gerados.
-- Funciona em três formatos: desktop com janelas, iPad e iPhone (toque, safe areas, teclado virtual). Teste em 390, 820 e 1440 px de largura.
-- Textos sempre por chaves de tradução (`pt-BR` e `en` de início); nada de texto solto em componente.
-- Scripts em `web/package.json`: `dev`, `build`, `typecheck`, `lint`, `test` e `check` (os três juntos).
+- React (latest) + Vite (latest) + strict TypeScript 7. Components on Radix primitives (`radix-ui`) with our own styling; nothing copied from Home io.
+- Look and feel: macOS on desktop (menu bar, Dock, windows with traffic lights and snapping, Finder, System Settings), iOS/iPadOS on handheld, with continuous (squircle) corners. See `docs/features/desktop.md` and `docs/features/design-system.md`.
+- **Design system** in `web/src/design/`: tokens, squircle, primitives (components) and layouts. Apps import only from `@/design`; one component per folder with `.tsx` + `.module.css` + test; no colour, spacing or radius outside the tokens.
+- Apps in `web/src/apps/<app>/`, one file per component, pure logic in its own `.ts` files with tests, data access in hooks. Shell (desktop, Dock, windows, home screen) in `web/src/shell/`.
+- Lint with oxlint (`web/.oxlintrc.json`): at most 200 lines per file and 90 per function, no `any`, no `export default`, no import cycles.
+- API calls only through `web/src/api/` (thin `fetch` client) using the generated types.
+- Works in three form factors: desktop with windows, iPad and iPhone (touch, safe areas, virtual keyboard). Check at 390, 820 and 1440 px wide.
+- All text through translation keys in `en` and `pt-BR` (section 1).
+- Scripts in `web/package.json`: `dev`, `build`, `typecheck`, `lint`, `test` and `check` (the last three together).
 
-## 7. Testes
+## 8. Tests
 
-| Camada | Como testar |
+| Layer | How to test |
 |---|---|
-| domain | Testes unitários das regras, no próprio arquivo |
-| application | Casos de uso com portas falsas (structs que implementam o trait) |
-| infrastructure | Fixtures reais: `tempfile`, `/proc` falso, `db::memory()`; nada de mock de sistema de arquivos |
-| api | `crates/api/tests/<recurso>.rs` com `router(...)` e `oneshot`, cobrindo sucesso, erro de validação e falta de sessão |
-| web | Vitest para lógica; checagem visual com Playwright nas três larguras quando mexer em layout |
+| domain | Unit tests of the rules, in the same file |
+| application | Use cases with fake ports (structs that implement the trait) |
+| infrastructure | Real fixtures: `tempfile`, fake `/proc`, `db::memory()`; no file-system mocks |
+| libs | Unit tests in the crate, fixtures under `libs/<name>/tests/fixtures/` |
+| api | `crates/api/tests/<feature>.rs` with `router(...)` and `oneshot`, covering success, validation error and missing session |
+| web logic | Vitest for pure functions and hooks |
+| web components | Vitest + Testing Library for every design-system primitive and app component with behaviour (rendering states, keyboard, accessibility roles) |
+| web layout | Playwright screenshots at the three widths when a layout changes |
 
-Lógica nova não trivial (laço, parser, regra de segurança, dinheiro, caminho de arquivo) sempre sai com teste. Mudança trivial não precisa.
+Non-trivial new logic (loop, parser, security rule, money, file path) always ships with a test. Trivial changes don't need one.
 
-## 8. Fluxo de trabalho
+## 9. Workflow
 
-### Checagens
-O GitHub Actions está **só manual** por enquanto. Toda validação é local:
+### Checks
+GitHub Actions is **manual only** for now. All validation is local:
 
 ```sh
-scripts/ci.sh      # fmt, clippy -D warnings, testes, arquitetura, tipos gerados, web
+scripts/ci.sh      # fmt, clippy -D warnings, tests, architecture, generated types, web
 ```
 
-Um PR só é aberto com `scripts/ci.sh` passando, e o resultado vai na descrição.
+A PR is opened only with `scripts/ci.sh` passing, and the result goes in the description.
 
-### Branches, worktrees e PRs
-- Uma tarefa do plano = uma branch = um PR contra `main`.
-- Trabalho em paralelo usa um **git worktree por tarefa** (`git worktree add ../lar-<tema> -b feature/<tema> origin/main`), para nunca disputar o mesmo diretório.
-- Cada tarefa mexe só nos arquivos do seu recurso, mais as linhas de registro da seção 2. Conflitos nessas linhas são resolvidos por quem integra, mantendo as duas entradas.
-- PR com o template `.github/pull_request_template.md`, em português. Merge por *squash*, depois de revisão.
-- Antes de pedir revisão: `rebase` (ou merge) com o `main` mais recente e `scripts/ci.sh` de novo.
+### Branches, worktrees and PRs
+- One plan task = one branch = one PR against `main`. Large tasks are cut into slices, each its own PR, merged as soon as it is green so `main` always shows progress.
+- Parallel work uses **one git worktree per task** (`git worktree add ../lar-<topic> -b feature/<topic> origin/main`), never sharing a directory.
+- Each task touches only its feature's files, plus the registration lines from section 2. Conflicts in those lines are resolved by whoever integrates, keeping both entries.
+- PR with the template `.github/pull_request_template.md`, in English. **Squash merge** after review.
+- Before asking for review: merge the latest `main` and run `scripts/ci.sh` again.
 
-### Revisão
-- Toda mudança passa por `/ponytail-review` (correção, segurança, carga, testes, excesso de código).
-- Antes de qualquer release: `rust-review` (skill da Trail of Bits) no workspace.
-- Quem revisa confere também a reescrita limpa: nada que pareça vindo do Home io.
+### Review
+- Every change goes through `/ponytail-review` (correctness, security, load, tests, excess code).
+- Concurrency code also goes through `tokio-async-code-review`.
+- Before any release: `rust-review` (Trail of Bits skill) on the workspace.
+- Reviewers also check the clean-room rule: nothing that looks taken from Home io.
 
-### Definição de pronto
-- [ ] `docs/features/<recurso>.md` escrito ou atualizado
-- [ ] Código nas camadas certas, um caso de uso / adaptador / handler por arquivo
-- [ ] Testes nas quatro camadas quando houver lógica
-- [ ] `scripts/ci.sh` verde
-- [ ] Tipos TypeScript regenerados e commitados
-- [ ] Sem dependência de licença proibida
-- [ ] `docs/plan.md` com a tarefa marcada
+### Definition of done
+- [ ] `docs/features/<feature>.md` written or updated, in English
+- [ ] Code in the right layers, one use case / adapter / handler per file, small files
+- [ ] Doc comments on public items; module headers
+- [ ] Tests in every layer that has logic (server and web)
+- [ ] All UI text in `en` and `pt-BR`
+- [ ] `scripts/ci.sh` green
+- [ ] TypeScript types regenerated and committed
+- [ ] No dependency with a forbidden license
+- [ ] Task marked in `docs/plan.md`
 
-## 9. Ferramentas de agente
+## 10. Agent tooling
 
-- **Plugins** (`.claude/settings.json`): `ponytail` (menor mudança completa, revisão e auditoria; precisa de `node` no PATH) e `rust-analyzer-lsp`.
-- **Skills** (`.claude/skills/`, lista em [`.claude/skills/README.md`](.claude/skills/README.md)):
-  - escrever Rust: `rust-best-practices`, `rust-patterns`, `idiomatic-rust`, `ownership-not-clone`
-  - erros e async: `rust-errors`, `m06-error-handling`, `rust-async-patterns`, `m07-concurrency`
+- **Plugins** (`.claude/settings.json`): `ponytail` (smallest complete change, review and audit; needs `node` on PATH) and `rust-analyzer-lsp`.
+- **Skills** (`.claude/skills/`, list in [`.claude/skills/README.md`](.claude/skills/README.md)):
+  - writing Rust: `rust-best-practices`, `rust-patterns`, `idiomatic-rust`, `ownership-not-clone`
+  - errors and async: `rust-errors`, `m06-error-handling`, `rust-async-patterns`, `m07-concurrency`
   - concurrency: `tokio-async-code-review` (with `review-verification-protocol`), `async-rust`, `rust-concurrency`. Use them to write and review any code with `tokio::spawn`, `select!`, locks, channels, atomics or `spawn_blocking`.
-  - arquitetura: `clean-architecture`, `hexagonal-architecture`, `solid`
-  - web: `domain-web`
-  - testes: `rust-testing`
-  - migração de recursos: `port-to-rust`, `rust-refactor`
-  - revisão e segurança: `m15-anti-pattern`, `rust-review`
-  - build do Pi: `rust-cross`
-  - interface: `vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-view-transitions`, `typescript-advanced-types`, `web-design-guidelines`, `accessibility`
-- Quando uma skill contradiz este arquivo, vale este arquivo.
+  - architecture: `clean-architecture`, `hexagonal-architecture`, `solid`
+  - web server: `domain-web`
+  - tests: `rust-testing`
+  - porting features: `port-to-rust`, `rust-refactor`
+  - review and security: `m15-anti-pattern`, `rust-review`
+  - Pi build: `rust-cross`
+  - UI: `vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-view-transitions`, `typescript-advanced-types`, `web-design-guidelines`, `accessibility`
+- When a skill contradicts this file, this file wins.
 
-### Ponytail dentro da arquitetura
-O ponytail pede a menor mudança que resolve tudo, e ele respeita a estrutura existente. As camadas acima **são** a estrutura pedida: não crie camadas, traits, genéricos, builders, fábricas ou opções além delas. Atalho com limite conhecido leva um comentário:
+### Ponytail inside the architecture
+Ponytail asks for the smallest change that solves everything, and it respects the existing structure. The layers above **are** that structure: don't create layers, traits, generics, builders, factories or options beyond them. A shortcut with a known limit gets a comment:
 
 ```rust
 // shortcut: lists at most 10k entries per directory; paginate if someone hits it.
 ```
 
-## 10. Build e entrega
+## 11. Build and delivery
 
-- Toolchain fixada em `rust-toolchain.toml` (Rust 1.97, edição 2024).
-- Binário do Pi: `cargo zigbuild --release --target aarch64-unknown-linux-gnu -p lar-server`. **Nunca** compilar no Pi.
-- Perfil `release` com LTO fino, `codegen-units = 1` e `strip`.
-- Orçamento no Pi: memória em repouso abaixo de 60 MB para o servidor inteiro; meça quando um recurso novo cria tarefas de fundo.
+- Toolchain pinned in `rust-toolchain.toml` (latest stable, edition 2024).
+- Pi binary: `cargo zigbuild --release --target aarch64-unknown-linux-gnu -p lar-server`. **Never** build on the Pi.
+- `release` profile with thin LTO, `codegen-units = 1` and `strip`.
+- Budget on the Pi: idle memory under 60 MB for the whole server; measure whenever a feature adds background tasks.
+- Before anything is installed on Lucas's Pi, the existing Home io installation is fully backed up (`scripts/backup-homeio.sh`) and the backup is verified.

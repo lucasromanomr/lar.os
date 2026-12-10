@@ -16,28 +16,34 @@ export type ListRowProps = {
   selected?: boolean;
 };
 
-/** One row of a ListGroup: icon, title with optional subtitle, and a trailing slot. */
+/**
+ * One row of a ListGroup: icon, title with optional subtitle, and a trailing slot.
+ * With `onClick`, the title area is a button stretched over the whole row, and the trailing slot
+ * sits above it as a sibling, so a toggle or button there never triggers the row as well.
+ */
 export function ListRow({ leading, title, subtitle, trailing, onClick, selected }: ListRowProps) {
-  const body = (
+  const label = (
     <>
       {leading && <span className={styles.leading}>{leading}</span>}
       <span className={styles.text}>
         <span className={styles.rowTitle}>{title}</span>
         {subtitle && <span className={styles.subtitle}>{subtitle}</span>}
       </span>
-      {trailing !== undefined && <span className={styles.trailing}>{trailing}</span>}
-      {onClick && <ChevronRight className={styles.chevron} aria-hidden="true" />}
     </>
   );
   return (
     <li className={cx(styles.row, selected && styles.selected)}>
-      {onClick ? (
-        <button type="button" className={styles.inner} onClick={onClick}>
-          {body}
-        </button>
-      ) : (
-        <div className={styles.inner}>{body}</div>
-      )}
+      <div className={styles.inner}>
+        {onClick ? (
+          <button type="button" className={styles.main} onClick={onClick}>
+            {label}
+          </button>
+        ) : (
+          label
+        )}
+        {trailing !== undefined && <span className={styles.trailing}>{trailing}</span>}
+        {onClick && <ChevronRight className={styles.chevron} aria-hidden="true" />}
+      </div>
     </li>
   );
 }

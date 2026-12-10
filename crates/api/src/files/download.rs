@@ -151,9 +151,9 @@ mod tests {
     #[test]
     fn disposition_survives_any_name() {
         assert_eq!(
-            content_disposition("attachment", "relatório \"final\".pdf"),
-            "attachment; filename=\"relat_rio _final_.pdf\"; \
-             filename*=UTF-8''relat%C3%B3rio%20%22final%22.pdf"
+            content_disposition("attachment", "résumé \"final\".pdf"),
+            "attachment; filename=\"r_sum_ _final_.pdf\"; \
+             filename*=UTF-8''r%C3%A9sum%C3%A9%20%22final%22.pdf"
         );
         let odd = content_disposition("inline", "a\r\nb;c");
         assert!(HeaderValue::try_from(odd).is_ok());

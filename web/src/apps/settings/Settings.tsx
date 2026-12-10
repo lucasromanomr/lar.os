@@ -1,0 +1,63 @@
+import { ChevronLeft, PanelLeft } from "lucide-react";
+import { Suspense, useState } from "react";
+import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery } from "@/design";
+import { t } from "@/i18n";
+import { useAppHost } from "../host";
+import { PageList } from "./PageList";
+import { PAGES, SECTIONS } from "./pages";
+
+/**
+ * System Settings: a sidebar of pages and the selected page. Full screen on a phone, the
+ * sidebar is the first screen and a page replaces it, with a back button.
+ */
+export function Settings() {
+  const host = useAppHost();
+  const phone = useMediaQuery("(max-width: 640px)");
+  const stacked = host.layout === "screen" && phone;
+  const [pageId, setPageId] = useState<string | null>(stacked ? null : "general");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const page = PAGES.find((p) => p.id === pageId) ?? (stacked ? undefined : PAGES[0]);
+
+  const sidebar = (
+    <Sidebar label={t("apps.settings")}>
+      {SECTIONS.map((section) => (
+        <SidebarSection key={section.id} title={t(section.titleKey)}>
+          {PAGES.filter((p) => p.section === section.id).map((p) => (
+            <SidebarItem
+              key={p.id}
+              label={t(p.titleKey)}
+              icon={<AppIcon icon={p.icon} tone={p.tone} size={28} />}
+              selected={!stacked && p.id === page?.id}
+              onSelect={() => setPageId(p.id)}
+            />
+          ))}
+        </SidebarSection>
+      ))}
+    </Sidebar>
+  );
+
+  const leading = stacked ? (
+    <IconButton label={t("common.back")} onClick={() => setPageId(null)}>
+      <ChevronLeft aria-hidden="true" />
+    </IconButton>
+  ) : (
+    <IconButton label={t("settings.toggleSidebar")} pressed={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)} variant="ghost">
+      <PanelLeft aria-hidden="true" />
+    </IconButton>
+  );
+
+  return (
+    <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}>
+      {!page ? (
+        <PageList onOpen={setPageId} />
+      ) : (
+        <>
+          <PageHeader leading={leading} eyebrow={t(SECTIONS.find((s) => s.id === page.section)?.titleKey ?? "apps.settings")} title={t(page.titleKey)} />
+          <Suspense fallback={<Spinner label={t("common.loading")} />}>
+            <page.Component />
+          </Suspense>
+                  </>
+      )}
+    </SplitView>
+  );
+}

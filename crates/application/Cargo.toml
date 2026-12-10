@@ -11,6 +11,7 @@ publish.workspace = true
 lar-domain.workspace = true
 bytes.workspace = true
 futures-util = { workspace = true, features = ["std"] }
+time.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
