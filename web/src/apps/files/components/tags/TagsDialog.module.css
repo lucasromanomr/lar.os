@@ -1,0 +1,43 @@
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.color {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  color: #fff; /* the check mark sits on a saturated colour in both themes */
+  background: linear-gradient(180deg, var(--tone-a), var(--tone-b));
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.color:hover {
+  transform: scale(1.08);
+}
+
+.color:active {
+  transform: scale(0.94);
+}
+
+.color[aria-pressed="true"],
+.color[aria-pressed="mixed"] {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--tone-b);
+}
+
+.color:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.color svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
