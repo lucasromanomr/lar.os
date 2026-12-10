@@ -71,7 +71,7 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 
 | Item | What | Front |
 |---|---|---|
-| L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) | Interface + Core |
+| L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
 | L9 | Export and import settings with a password | Core |
 | L10 | Beta update channel | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
