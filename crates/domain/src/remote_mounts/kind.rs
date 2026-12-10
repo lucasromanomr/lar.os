@@ -2,7 +2,7 @@ use std::fmt;
 
 use crate::DomainError;
 
-/// The two network filesystems the Lar mounts.
+/// The two network filesystems the LarOS mounts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ShareKind {
     /// Windows / Samba shares (`mount -t cifs`).

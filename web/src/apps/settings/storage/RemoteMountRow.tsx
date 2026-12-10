@@ -1,4 +1,4 @@
-import { Ellipsis, FolderSync } from "lucide-react";
+import { Ellipsis, FolderSync } from "@/design/icons";
 import type { RemoteMountDto } from "@/api/generated/RemoteMountDto";
 import { AppIcon, Badge, Button, IconButton, ListRow, Menu } from "@/design";
 import { t } from "@/i18n";

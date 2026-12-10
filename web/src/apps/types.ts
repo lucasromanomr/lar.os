@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/design/icons";
 import type { ComponentType } from "react";
 import type { Tone } from "@/design";
 import type { MessageKey } from "@/i18n";
@@ -11,7 +11,7 @@ import type { MessageKey } from "@/i18n";
 export type AppManifest = {
   id: string;
   titleKey: MessageKey;
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: Tone;
   /** Kept in the Dock even when closed. */
   pinned?: boolean;

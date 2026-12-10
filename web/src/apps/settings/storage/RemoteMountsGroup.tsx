@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus } from "@/design/icons";
 import { useState } from "react";
 import type { RemoteMountDto } from "@/api/generated/RemoteMountDto";
 import { remoteMountsApi } from "@/api/remoteMounts";

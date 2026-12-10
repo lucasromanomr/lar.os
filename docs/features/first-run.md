@@ -7,7 +7,7 @@ Right after the owner account is created, walk the person through the few choice
 1. **Language**: English or Português. Saved on the server and as this browser's preference; changing it reloads the page and comes back to the next step.
 2. **Server**: display name (1 to 63 characters) and time zone. The time zone list comes from the browser (`Intl.supportedValuesOf`), and the device's own zone is preselected when the server still has the default `UTC`.
 3. **Appearance**: the same controls as Settings > Appearance (theme and accent).
-4. **Done**: a short list of what to try next, and a "Start using Lar" button.
+4. **Done**: a short list of what to try next, and a "Start using LarOS" button.
 
 ## Rules
 - The wizard opens only after `setup` (creating the first account), never after a normal sign-in.

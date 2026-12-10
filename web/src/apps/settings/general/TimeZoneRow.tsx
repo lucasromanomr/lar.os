@@ -1,4 +1,4 @@
-import { Clock4 } from "lucide-react";
+import { Clock4 } from "@/design/icons";
 import { useMemo, useState } from "react";
 import { AppIcon, ListRow, Select } from "@/design";
 import { t } from "@/i18n";

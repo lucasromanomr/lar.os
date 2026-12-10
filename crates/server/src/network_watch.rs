@@ -15,7 +15,7 @@ pub async fn keep_primary_link(reapply: ReapplyPrimaryLink, bus: NmBus, cancel: 
     let mut activations = match DeviceActivations::subscribe(&bus, cancel.clone()).await {
         Ok(a) => a,
         Err(e) => {
-            // Machines without NetworkManager (or without a system bus) still run Lar.
+            // Machines without NetworkManager (or without a system bus) still run LarOS.
             tracing::info!(error = %e, "network: not watching NetworkManager");
             return;
         }

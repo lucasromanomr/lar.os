@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes Lar: stops and deletes the service and /opt/lar.
+# Removes LarOS: stops and deletes the service and /opt/lar.
 #
 #   sudo /opt/lar/uninstall.sh            # keeps /etc/lar and /var/lib/lar (data, settings)
 #   sudo /opt/lar/uninstall.sh --purge    # also deletes settings and data
@@ -7,7 +7,7 @@
 #
 # Never touches Home io, Docker apps or anything outside the paths above. With
 # the trial settings, the Files root is /var/lib/lar/files, so --purge deletes
-# what was uploaded through Lar; with LAR_FILES_ROOT=/DATA it does not touch /DATA.
+# what was uploaded through LarOS; with LAR_FILES_ROOT=/DATA it does not touch /DATA.
 set -euo pipefail
 
 PURGE=0 DRY_RUN=0
@@ -26,7 +26,7 @@ run() {
 [[ $EUID -eq 0 || $DRY_RUN -eq 1 ]] || { echo "error: run as root (sudo)" >&2; exit 1; }
 
 if [[ $PURGE -eq 1 ]]; then
-  # Disks and network shares Lar mounted live under the data folder (Files >
+  # Disks and network shares LarOS mounted live under the data folder (Files >
   # Volumes); deleting it with them mounted would delete their contents.
   if awk '{print $2}' /proc/mounts | grep -q '^/var/lib/lar/'; then
     echo "error: something is still mounted under /var/lib/lar; unmount it first:" >&2
@@ -45,7 +45,7 @@ run rm -rf /opt/lar
 
 if [[ $PURGE -eq 1 ]]; then
   run rm -rf /etc/lar /var/lib/lar
-  echo "Lar removed, with its settings and data."
+  echo "LarOS removed, with its settings and data."
 else
-  echo "Lar removed. Settings in /etc/lar and data in /var/lib/lar were kept (--purge deletes them)."
+  echo "LarOS removed. Settings in /etc/lar and data in /var/lib/lar were kept (--purge deletes them)."
 fi

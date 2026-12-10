@@ -1,4 +1,4 @@
-import { Activity } from "lucide-react";
+import { Activity } from "@/design/icons";
 import { describe, expect, it } from "vitest";
 import type { AppManifest } from "@/apps/types";
 import { filterApps } from "./filterApps";

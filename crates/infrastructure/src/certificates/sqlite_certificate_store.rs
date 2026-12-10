@@ -29,7 +29,7 @@ impl SqliteCertificateStore {
         Ok(Self { pool, dir })
     }
 
-    /// Folder of one certificate. Ids are chosen by Lar, but stay inside `dir` regardless.
+    /// Folder of one certificate. Ids are chosen by LarOS, but stay inside `dir` regardless.
     fn folder(&self, id: &CertificateId) -> Result<PathBuf, DomainError> {
         let ok = !id.as_str().is_empty()
             && id.as_str() != "ca"

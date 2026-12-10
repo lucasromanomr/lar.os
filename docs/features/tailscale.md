@@ -1,11 +1,11 @@
 # Tailscale
 
 ## Goal
-Reach Lar from anywhere through the devices on the owner's tailnet, without opening a port on the router, with valid HTTPS, and publish apps on the tailnet or, by explicit choice, on the internet (Funnel). Everything from the UI; Lar never asks for the Tailscale account password.
+Reach LarOS from anywhere through the devices on the owner's tailnet, without opening a port on the router, with valid HTTPS, and publish apps on the tailnet or, by explicit choice, on the internet (Funnel). Everything from the UI; LarOS never asks for the Tailscale account password.
 
 ## Pieces
-- Lar uses the official client (`tailscale` and `tailscaled`) as an external program. Nothing is embedded.
-- Commands always take separate arguments. Lar reads state with `tailscale status --json` and `tailscale serve status --json`.
+- LarOS uses the official client (`tailscale` and `tailscaled`) as an external program. Nothing is embedded.
+- Commands always take separate arguments. LarOS reads state with `tailscale status --json` and `tailscale serve status --json`.
 
 ## States
 | State | When | What the UI shows |
@@ -27,16 +27,16 @@ State is read on demand (`tailscale status --json` answers in milliseconds, so t
 
 ## Sign-in
 Two ways:
-1. **Link** (default): Lar runs `tailscale up` without a key, in the background for up to 15 minutes, and reads the sign-in URL from the state (`AuthURL`). The UI shows the link and a QR code to open on the phone. When the state becomes `running`, the screen moves on by itself.
-2. **Auth key**: the owner pastes a `tskey-auth-…` key. Lar writes it to a temporary `0600` file and passes `--auth-key=file:<file>`, so the key never shows in the process list; the file is deleted right after, on success or failure. The key is not kept.
+1. **Link** (default): LarOS runs `tailscale up` without a key, in the background for up to 15 minutes, and reads the sign-in URL from the state (`AuthURL`). The UI shows the link and a QR code to open on the phone. When the state becomes `running`, the screen moves on by itself.
+2. **Auth key**: the owner pastes a `tskey-auth-…` key. LarOS writes it to a temporary `0600` file and passes `--auth-key=file:<file>`, so the key never shows in the process list; the file is deleted right after, on success or failure. The key is not kept.
 
-Every `up` runs with `--reset`, so the options sent are the whole configuration and one left out is really off, and with `--accept-dns=false`, so the server keeps its own DNS setup. Options (all off by default): `--hostname` (default: server name), `--ssh` (Tailscale SSH), `--advertise-exit-node` (Lar becomes an exit to the home internet) and `--advertise-routes=<home network>` (reach other home devices through the tailnet; the private IPv4 networks of the physical interfaces, never Docker bridges or VPNs). The last two still need approval in the Tailscale admin console; the UI says so.
+Every `up` runs with `--reset`, so the options sent are the whole configuration and one left out is really off, and with `--accept-dns=false`, so the server keeps its own DNS setup. Options (all off by default): `--hostname` (default: server name), `--ssh` (Tailscale SSH), `--advertise-exit-node` (LarOS becomes an exit to the home internet) and `--advertise-routes=<home network>` (reach other home devices through the tailnet; the private IPv4 networks of the physical interfaces, never Docker bridges or VPNs). The last two still need approval in the Tailscale admin console; the UI says so.
 
 Sign out: `tailscale logout`, with confirmation.
 
 ## HTTPS on the tailnet
-- With HTTPS enabled on the tailnet (Tailscale admin console, MagicDNS + HTTPS), Lar requests the certificate for the machine's `*.ts.net` name with `tailscale cert --cert-file … --key-file …` into `LAR_DATA_DIR/certificates/tailscale/` and hands it to the gateway. The address becomes `https://<machine>.<tailnet>.ts.net`.
-- Checked every hour and right after start (Tailscale only renews when close to expiry, and Lar serves it again only when it changed), so a fresh sign-in gets HTTPS within the hour.
+- With HTTPS enabled on the tailnet (Tailscale admin console, MagicDNS + HTTPS), LarOS requests the certificate for the machine's `*.ts.net` name with `tailscale cert --cert-file … --key-file …` into `LAR_DATA_DIR/certificates/tailscale/` and hands it to the gateway. The address becomes `https://<machine>.<tailnet>.ts.net`.
+- Checked every hour and right after start (Tailscale only renews when close to expiry, and LarOS serves it again only when it changed), so a fresh sign-in gets HTTPS within the hour.
 - HTTPS disabled on the tailnet: the status says `httpsEnabled: false`; the UI links to the admin console.
 
 ## Publishing an app
@@ -45,15 +45,15 @@ Each exposure links a gateway route (see [`gateway.md`](gateway.md)) to an HTTPS
 | Mode | Who can reach it | Ports |
 |---|---|---|
 | `tailnet` | Only tailnet devices | any free port from 1024 up (suggested from 8443) |
-| `funnel` | The internet | only 8443 and 10000 (Funnel allows 443 too, but 443 stays Lar's own address) |
+| `funnel` | The internet | only 8443 and 10000 (Funnel allows 443 too, but 443 stays LarOS's own address) |
 
-Port 443 is never used for an exposure: on the tailnet it keeps reaching Lar itself.
+Port 443 is never used for an exposure: on the tailnet it keeps reaching LarOS itself.
 
-- Creating one needs Tailscale `running`, an existing route and a free port. For each exposure the gateway opens a listener on `127.0.0.1` (a port the system picks) bound to that route, whatever `Host` arrives, sign-in gate included. Lar runs `tailscale serve --bg --https=<port> http://127.0.0.1:<internal port>`, or `tailscale funnel --bg …` in Funnel mode. So traffic always goes through Lar's gate. If a step fails, the earlier ones are undone.
-- Tailscale ends TLS, so the listener treats the traffic as HTTPS (`Secure` gate cookie, `X-Forwarded-Proto: https`). Every client shows as `127.0.0.1` to Lar: apps see that address and the gate's sign-in limit is shared by everyone coming through Tailscale. Headers such as `CF-Connecting-IP` arriving here are never trusted.
+- Creating one needs Tailscale `running`, an existing route and a free port. For each exposure the gateway opens a listener on `127.0.0.1` (a port the system picks) bound to that route, whatever `Host` arrives, sign-in gate included. LarOS runs `tailscale serve --bg --https=<port> http://127.0.0.1:<internal port>`, or `tailscale funnel --bg …` in Funnel mode. So traffic always goes through LarOS's gate. If a step fails, the earlier ones are undone.
+- Tailscale ends TLS, so the listener treats the traffic as HTTPS (`Secure` gate cookie, `X-Forwarded-Proto: https`). Every client shows as `127.0.0.1` to LarOS: apps see that address and the gate's sign-in limit is shared by everyone coming through Tailscale. Headers such as `CF-Connecting-IP` arriving here are never trusted.
 - Funnel needs `confirmFunnel: true` in the request; the UI asks with a red confirmation naming the public address and the app. Funnel is never inherited from another exposure.
-- Exposures are stored (`tailscale_exposures`). At startup Lar reopens each listener (on its old port when free, otherwise a new one that it records), reads `serve status --json` and serves again only what is missing, so nothing is duplicated.
-- Removing an exposure runs `tailscale funnel --https=<port> off` and `tailscale serve --https=<port> off`, then checks the config; with Tailscale missing or its service down, only Lar's side is removed.
+- Exposures are stored (`tailscale_exposures`). At startup LarOS reopens each listener (on its old port when free, otherwise a new one that it records), reads `serve status --json` and serves again only what is missing, so nothing is duplicated.
+- Removing an exposure runs `tailscale funnel --https=<port> off` and `tailscale serve --https=<port> off`, then checks the config; with Tailscale missing or its service down, only LarOS's side is removed.
 - A deleted route: its listener answers 404 right away, and the next start removes the exposure and its Tailscale entry.
 - With Tailscale down, exposures show `active: false` and are not deleted.
 

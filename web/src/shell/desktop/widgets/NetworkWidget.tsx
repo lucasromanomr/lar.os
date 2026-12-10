@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Wifi } from "lucide-react";
+import { ArrowDown, ArrowUp, Wifi } from "@/design/icons";
 import type { SystemMetrics } from "@/api/contracts";
 import { Sparkline } from "@/design";
 import { locale, t } from "@/i18n";

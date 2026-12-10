@@ -177,7 +177,7 @@ impl DnsProvider for CloudflareDns {
         let req = self
             .http
             .post(format!("{}/zones/{zone_id}/dns_records", self.api))
-            .json(&json!({ "type": "TXT", "name": name, "content": value, "ttl": 60, "comment": "Lar ACME check" }));
+            .json(&json!({ "type": "TXT", "name": name, "content": value, "ttl": 60, "comment": "LarOS ACME check" }));
         let record: Record = self.call(req, token).await?;
         Ok(DnsRecordRef {
             zone_id,

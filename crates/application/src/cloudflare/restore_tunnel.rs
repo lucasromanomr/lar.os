@@ -1,4 +1,4 @@
-//! Use case: put the tunnel back after Lar starts.
+//! Use case: put the tunnel back after LarOS starts.
 
 use std::sync::Arc;
 

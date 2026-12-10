@@ -1,4 +1,4 @@
-import { Pause, Play } from "lucide-react";
+import { Pause, Play } from "@/design/icons";
 import { useEffect, useRef, useState } from "react";
 import { appsApi, canFollowLogs, followLogs, type LogLineDto } from "@/api/apps";
 import { IconButton } from "@/design";

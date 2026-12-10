@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a Raspberry Pi 5 (arm64) release of Lar on a development machine.
+# Builds a Raspberry Pi 5 (arm64) release of LarOS on a development machine.
 #
 #   scripts/build-pi.sh
 #

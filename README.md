@@ -1,4 +1,4 @@
-# Lar
+# LarOS
 
 A personal home server in Rust: Docker apps, files, system monitor, network and backup, with a web interface designed for desktop, iPhone and iPad. Built to run lightly on a Raspberry Pi 5.
 

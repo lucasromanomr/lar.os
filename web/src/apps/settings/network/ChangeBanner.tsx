@@ -1,5 +1,5 @@
-import { CircleAlert, CircleCheck, RotateCcw, ShieldCheck } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, RotateCcw, ShieldCheck } from "@/design/icons";
+import type { IconComponent } from "@/design/icons";
 import { Button, Card, ProgressBar } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Network.module.css";
@@ -7,7 +7,7 @@ import type { ChangeState } from "./useNetworkChange";
 
 type Props = { state: ChangeState; onAbandon: () => void; onDismiss: () => void };
 
-type Look = { icon: LucideIcon; tone: "accent" | "success" | "warning" | "danger"; title: string; text: string };
+type Look = { icon: IconComponent; tone: "accent" | "success" | "warning" | "danger"; title: string; text: string };
 
 function look(state: ChangeState): Look | null {
   switch (state.phase) {
@@ -29,7 +29,7 @@ function look(state: ChangeState): Look | null {
 }
 
 /**
- * Status of the network change in flight: the countdown while Lar confirms it can still reach
+ * Status of the network change in flight: the countdown while LarOS confirms it can still reach
  * the browser, then whether the change stayed or was rolled back.
  */
 export function ChangeBanner({ state, onAbandon, onDismiss }: Props) {

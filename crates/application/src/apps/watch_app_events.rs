@@ -28,7 +28,7 @@ impl WatchAppEvents {
         self.events.subscribe()
     }
 
-    /// Forwards container events of the Lar's apps until Docker's feed ends.
+    /// Forwards container events of the LarOS's apps until Docker's feed ends.
     /// The caller restarts it (with a pause) and stops it on shutdown.
     pub async fn forward_docker_events(&self) -> Result<(), DomainError> {
         let mut feed = self.docker.container_events().await?;

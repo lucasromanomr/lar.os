@@ -45,8 +45,8 @@ impl CertificateAuthority for RcgenAuthority {
         let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(failed)?;
         let mut params = CertificateParams::default();
         let mut dn = DistinguishedName::new();
-        dn.push(DnType::CommonName, format!("Lar {hostname} (local)"));
-        dn.push(DnType::OrganizationName, "Lar");
+        dn.push(DnType::CommonName, format!("LarOS {hostname} (local)"));
+        dn.push(DnType::OrganizationName, "LarOS");
         params.distinguished_name = dn;
         params.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
         params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
