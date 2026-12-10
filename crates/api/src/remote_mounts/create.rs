@@ -29,7 +29,7 @@ pub struct CreateRemoteMountRequest {
     pub version: Option<String>,
     #[ts(optional)]
     pub read_only: Option<bool>,
-    /// Mount when the Lar starts; defaults to on.
+    /// Mount when the LarOS starts; defaults to on.
     #[ts(optional)]
     pub auto_mount: Option<bool>,
 }

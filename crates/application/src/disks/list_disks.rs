@@ -11,7 +11,7 @@ pub struct ListedDisk {
     pub disk: Disk,
     /// `None` until the monitor has read this disk.
     pub health: Option<Health>,
-    /// Holds `/`, the Lar's data or the files root.
+    /// Holds `/`, the LarOS's data or the files root.
     pub system: bool,
 }
 

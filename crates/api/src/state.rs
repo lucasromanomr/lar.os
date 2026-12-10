@@ -14,9 +14,17 @@ pub struct AppState {
     pub power: crate::power::PowerState,
     pub disks: crate::disks::DisksState,
     pub remote_mounts: crate::remote_mounts::RemoteMountsState,
+    pub cloud_drives: crate::cloud_drives::CloudDrivesState,
     pub settings: crate::settings::SettingsState,
     pub shares: crate::shares::SharesState,
+    pub share_links: crate::share_links::ShareLinksState,
+    pub volumes: crate::volumes::VolumesState,
+    pub imports: crate::imports::ImportsState,
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,
+    pub links: crate::links::LinksState,
+    pub cloudflare: crate::cloudflare::CloudflareState,
     pub tailscale: crate::tailscale::TailscaleState,
+    /// `LAR_TRIAL`: refuse machine-wide actions (see `crate::trial`).
+    pub trial: bool,
 }

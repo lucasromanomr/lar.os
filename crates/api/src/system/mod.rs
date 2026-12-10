@@ -13,6 +13,9 @@ pub struct SystemState {
     pub get_summary: GetSystemSummary,
     pub get_metrics: GetSystemMetrics,
     pub list_processes: ListProcesses,
+    /// Whether LarOS runs in trial mode (`LAR_TRIAL`), reported in the summary
+    /// so the UI can explain why machine-wide actions are refused.
+    pub trial: bool,
 }
 
 /// Routes under `/api/v1/system`, bound to this feature's own state so tests

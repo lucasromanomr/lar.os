@@ -85,7 +85,7 @@ pub struct ShareDto {
     pub read_only: bool,
     /// Anyone on the network may read without a password.
     pub guest_access: bool,
-    /// Lar users allowed to sign in.
+    /// LarOS users allowed to sign in.
     pub users: Vec<String>,
 }
 
@@ -113,7 +113,7 @@ pub struct SambaStatusDto {
     /// `smb.conf` lacks `include = <configPath>` in its `[global]` section:
     /// shares are saved but not served until it is added.
     pub needs_include: bool,
-    /// Lar's include file.
+    /// LarOS's include file.
     pub config_path: String,
 }
 

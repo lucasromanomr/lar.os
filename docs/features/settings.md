@@ -4,7 +4,7 @@
 Store on the server the preferences that apply to every device.
 
 ## Items
-- Server name (1 to 63 characters after trimming surrounding whitespace, no control characters; shown in the menu bar and the page title). Default: `Lar`.
+- Server name (1 to 63 characters after trimming surrounding whitespace, no control characters; shown in the menu bar and the page title). Default: `LarOS`.
 - Language (`pt-BR` or `en`). Default: `pt-BR`.
 - Appearance: theme `light`, `dark` or `auto` (default `auto`); accent color (`blue`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `graphite`; default `blue`); reduce transparency (default off); Dock magnification (default on).
 - Wallpaper: one of the built-in ones, by id (default `default`), or the one uploaded by the user (JPEG, PNG or WebP, up to 20 MB), served by `GET /api/v1/settings/wallpaper`.

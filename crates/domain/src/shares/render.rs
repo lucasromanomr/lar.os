@@ -16,18 +16,18 @@ pub struct ResolvedTimeMachine {
     pub path: ConfigValue,
 }
 
-/// Renders Lar's whole Samba include file. Pure: the same input gives the same
+/// Renders LarOS's whole Samba include file. Pure: the same input gives the same
 /// text, so the file can be rebuilt from the database at any time.
 ///
 /// Every value comes from a validated type ([`super::ShareName`],
 /// [`ConfigValue`], usernames), so nothing here can add a line or a section.
 ///
-/// Files under the files root belong to root (Lar runs as root), so shares
+/// Files under the files root belong to root (LarOS runs as root), so shares
 /// act as root (`force user`) once Samba has checked who signed in; who may
 /// sign in is limited by `valid users`. Guests can only read.
 pub fn render_config(shares: &[ResolvedShare], time_machine: Option<&ResolvedTimeMachine>) -> String {
     let mut out = String::from(
-        "# Managed by Lar: rewritten from Lar's database on every change. Do not edit.\n\
+        "# Managed by LarOS: rewritten from LarOS's database on every change. Do not edit.\n\
          # smb.conf must include it from its [global] section.\n",
     );
     let time_machine = time_machine.filter(|tm| tm.time_machine.enabled());
@@ -96,7 +96,7 @@ fn section(out: &mut String, name: &str, path: &str) {
     line(out, "browseable", "yes");
 }
 
-/// Same owner and modes as files written by Lar itself; links stay inside the share.
+/// Same owner and modes as files written by LarOS itself; links stay inside the share.
 fn ownership(out: &mut String) {
     line(out, "force user", "root");
     line(out, "force group", "root");
@@ -152,7 +152,7 @@ mod tests {
         }
     }
 
-    const HEADER: &str = "# Managed by Lar: rewritten from Lar's database on every change. Do not edit.\n\
+    const HEADER: &str = "# Managed by LarOS: rewritten from LarOS's database on every change. Do not edit.\n\
                           # smb.conf must include it from its [global] section.\n";
 
     #[test]

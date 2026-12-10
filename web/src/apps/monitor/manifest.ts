@@ -1,4 +1,4 @@
-import { Activity } from "lucide-react";
+import { Activity } from "@/design/icons";
 import { lazy } from "react";
 import type { AppManifest } from "../types";
 

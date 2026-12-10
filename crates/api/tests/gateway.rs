@@ -15,7 +15,7 @@ use http_body_util::BodyExt;
 use lar_api::gateway::{self, GatewayState, Upstreams};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_domain::DomainError;
 use lar_domain::auth::{
     Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
@@ -214,6 +214,7 @@ fn harness() -> Harness {
         logout: Logout::new(accounts),
         authenticate,
         upstreams: Upstreams::default(),
+        trust: ProxyTrust::default(),
     };
     Harness {
         routes,
@@ -223,7 +224,7 @@ fn harness() -> Harness {
 }
 
 impl Harness {
-    /// Lar's own app (one API route plus a web fallback) behind the gateway front.
+    /// LarOS's own app (one API route plus a web fallback) behind the gateway front.
     fn app(&self) -> axum::Router {
         let lar = axum::Router::new()
             .route("/api/health", get(|| async { "ok" }))
@@ -455,7 +456,7 @@ async fn open_route_is_proxied_with_clean_headers() {
     assert_eq!(res.status(), StatusCode::OK);
     assert!(
         res.headers().get("x-frame-options").is_none(),
-        "Lar headers stay off apps"
+        "LarOS headers stay off apps"
     );
     let echo = text(res).await;
     assert!(echo.starts_with("POST /web/index.html?a=1&b=2 "), "{echo}");
@@ -526,7 +527,7 @@ async fn gate_sends_browsers_to_login_and_refuses_others() {
         StatusCode::UNAUTHORIZED
     );
 
-    // The main Lar session is not a gate session.
+    // The main LarOS session is not a gate session.
     let main = req("GET", "tv.example.com", "/")
         .header(header::COOKIE, h.session_cookie().await)
         .body(Body::empty())
@@ -632,4 +633,108 @@ async fn websocket_passes_through() {
         .unwrap()
         .unwrap();
     assert_eq!(reply.into_text().unwrap().as_str(), "echo hi");
+}
+
+// ---- single-route listeners (Tailscale exposures) ---------------------------
+
+#[tokio::test]
+async fn single_route_serves_its_app_for_any_host_behind_the_gate() {
+    let h = harness();
+    h.route("tv.example.com", spawn_app().await, false).await;
+    h.route("files.example.com", spawn_app().await, true).await;
+    let ids: Vec<i64> = h.routes.list().await.unwrap().iter().map(|r| r.id).collect();
+    let listener = |id| {
+        gateway::single_route(h.gateway.clone(), id)
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50000))))
+    };
+
+    // The Host is the ts.net name, which matches no route: the listener ignores it.
+    let res = listener(ids[0])
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/web")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let echo = text(res).await;
+    assert!(echo.starts_with("GET /web "), "{echo}");
+    assert!(echo.contains("proto=https "), "Tailscale ends TLS: {echo}");
+
+    let gated = listener(ids[1])
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/api/x")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(gated.status(), StatusCode::UNAUTHORIZED);
+
+    let gone = listener(999)
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+}
+
+// ---- real client address behind local proxies ------------------------------
+
+#[tokio::test]
+async fn cf_connecting_ip_counts_only_from_loopback_with_a_tunnel() {
+    let h = harness();
+    h.route("tv.example.com", spawn_app().await, false).await;
+    let from = |peer: [u8; 4]| {
+        let lar = axum::Router::new().fallback(|| async { "lar web" });
+        gateway::front(lar, h.gateway.clone()).layer(MockConnectInfo(SocketAddr::from((peer, 50000))))
+    };
+    let visit = || {
+        req("GET", "tv.example.com", "/")
+            .header("cf-connecting-ip", "203.0.113.7")
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    // No tunnel configured: the header is ignored even from loopback.
+    let echo = text(from([127, 0, 0, 1]).oneshot(visit()).await.unwrap()).await;
+    assert!(
+        echo.contains("xff=127.0.0.1 ") && echo.contains("proto=http "),
+        "{echo}"
+    );
+
+    h.gateway.trust.set_cloudflare(true);
+    let echo = text(from([127, 0, 0, 1]).oneshot(visit()).await.unwrap()).await;
+    assert!(
+        echo.contains("xff=203.0.113.7 ") && echo.contains("proto=https "),
+        "{echo}"
+    );
+
+    // From the network it is always a forgery.
+    let echo = text(from([192, 168, 0, 10]).oneshot(visit()).await.unwrap()).await;
+    assert!(echo.contains("xff=192.168.0.10 "), "{echo}");
+}
+
+#[tokio::test]
+async fn single_route_takes_the_client_from_tailscale() {
+    let h = harness();
+    h.route("tv.example.com", spawn_app().await, false).await;
+    let id = h.routes.list().await.unwrap()[0].id;
+    let app = gateway::single_route(h.gateway.clone(), id)
+        .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50000))));
+    let res = app
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/")
+                .header("x-forwarded-for", "6.6.6.6, 100.64.0.3")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let echo = text(res).await;
+    assert!(echo.contains("xff=100.64.0.3 "), "{echo}");
 }

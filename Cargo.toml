@@ -37,6 +37,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 http-body-util = "0.1"
 if-addrs = "0.16"
 instant-acme = { version = "0.8", default-features = false, features = ["hyper-rustls", "rcgen", "ring", "time"] }
+kamadak-exif = "0.6"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

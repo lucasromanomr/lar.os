@@ -1,14 +1,15 @@
-import { CloudOff } from "lucide-react";
+import { CloudOff } from "@/design/icons";
 import { AuthScreen } from "./auth/AuthScreen";
 import { useAuthPhase } from "./auth/useAuthPhase";
 import { Button, EmptyState } from "./design";
 import { t } from "./i18n";
 import { Wallpaper } from "./shell/common/Wallpaper";
 import { Shell } from "./shell/Shell";
+import { Welcome } from "./welcome/Welcome";
 
 /** Root: sign-in or setup until there is a session, then the shell. */
 export function App() {
-  const { phase, retry, signedIn, signOut } = useAuthPhase();
+  const { phase, retry, signedIn, created, welcomed, signOut } = useAuthPhase();
   switch (phase.kind) {
     case "loading":
       return <Wallpaper />;
@@ -20,8 +21,13 @@ export function App() {
         </>
       );
     case "setup":
+      return <AuthScreen mode="setup" onDone={created} />;
     case "signin":
-      return <AuthScreen mode={phase.kind} onDone={signedIn} />;
+      return <AuthScreen mode="signin" onDone={signedIn} />;
+    case "welcome": {
+      const { user } = phase;
+      return <Welcome onDone={() => welcomed(user)} />;
+    }
     case "ready":
       return <Shell user={phase.user} onSignOut={signOut} />;
   }

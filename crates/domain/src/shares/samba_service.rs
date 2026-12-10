@@ -9,7 +9,7 @@ pub struct SambaStatus {
     pub installed: bool,
     /// The SMB server answers.
     pub running: bool,
-    /// The main `smb.conf` lacks the `include` line for Lar's file, so shares
+    /// The main `smb.conf` lacks the `include` line for LarOS's file, so shares
     /// are saved but not served.
     pub needs_include: bool,
 }

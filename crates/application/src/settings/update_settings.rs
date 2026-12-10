@@ -16,6 +16,8 @@ pub struct UpdateSettings {
     /// Serializes "save the zone, then apply it to the machine", so two
     /// concurrent changes cannot leave the machine on a zone other than the saved one.
     timezone_lock: Arc<Mutex<()>>,
+    /// Trial mode: the machine's zone belongs to Home io, so changing it is refused.
+    timezone_locked: bool,
 }
 
 impl std::fmt::Debug for UpdateSettings {
@@ -35,10 +37,29 @@ impl UpdateSettings {
             wallpapers,
             timezone,
             timezone_lock: Arc::default(),
+            timezone_locked: false,
         }
     }
 
-    pub async fn execute(&self, patch: SettingsPatch) -> Result<Settings, DomainError> {
+    /// Refuses any change of time zone with `DomainError::TrialMode`; every
+    /// other field still saves. Used in trial mode (`LAR_TRIAL`), where the
+    /// zone is machine-wide state Home io depends on.
+    pub fn lock_timezone(mut self) -> Self {
+        self.timezone_locked = true;
+        self
+    }
+
+    pub async fn execute(&self, mut patch: SettingsPatch) -> Result<Settings, DomainError> {
+        if self.timezone_locked
+            && let Some(zone) = patch.timezone.take()
+        {
+            // Sending the zone already saved is not a change, so a client that
+            // always sends every field keeps working. It is dropped from the
+            // patch so the machine's zone is never touched.
+            if zone != self.store.load().await?.timezone {
+                return Err(DomainError::TrialMode);
+            }
+        }
         if let Some(zone) = &patch.timezone
             && !self.timezone.exists(zone).await?
         {
@@ -166,6 +187,41 @@ mod tests {
         assert_eq!(saved.timezone, tz);
         assert_eq!(store.current().timezone, tz);
         assert_eq!(zone.applied(), ["Europe/Lisbon"]);
+    }
+
+    #[tokio::test]
+    async fn a_locked_zone_refuses_a_change_and_saves_nothing() {
+        let (update, store, zone, _) = setup(FakeTimezone::knowing(&["Asia/Tokyo"]));
+        let update = update.lock_timezone();
+        let err = update
+            .execute(SettingsPatch {
+                name: Some(ServerName::parse("Casa").unwrap()),
+                timezone: Some(Timezone::parse("Asia/Tokyo").unwrap()),
+                ..SettingsPatch::default()
+            })
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DomainError::TrialMode), "{err:?}");
+        assert_eq!(store.saves(), 0);
+        assert!(zone.applied().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_locked_zone_still_saves_other_fields_and_the_same_zone() {
+        let (update, store, zone, _) = setup(FakeTimezone::default());
+        let update = update.lock_timezone();
+        let current = store.current().timezone;
+        let saved = update
+            .execute(SettingsPatch {
+                accent: Some(Accent::Green),
+                timezone: Some(current.clone()),
+                ..SettingsPatch::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(saved.accent, Accent::Green);
+        assert_eq!(saved.timezone, current);
+        assert!(zone.applied().is_empty(), "the machine's zone is left alone");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

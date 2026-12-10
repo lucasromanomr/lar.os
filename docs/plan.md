@@ -1,4 +1,4 @@
-# Lar plan
+# LarOS plan
 
 Every stage ends with `main` working. Inside a stage, tracks run in parallel, each in its own worktree and branch, and become a reviewed PR that is squash-merged as soon as it is green (see `AGENTS.md`, section 9).
 
@@ -59,26 +59,26 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5a.1 Gateway: name-based reverse proxy, sign-in gate (L1, L6) | Remote access | ✅ #14 |
 | 5a.2 Certificates: HTTPS listener and local CA with iOS profile (L3) | Remote access | ✅ #23 |
 | 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
-| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | 🔄 client, sign-in and `ts.net` HTTPS in feature/tailscale; exposures next |
-| 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ⏳ |
+| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; "SSH only over the tailnet" moves to 4c |
+| 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
 | 5c Encrypted, scheduled backup with restore | Core | ⏳ |
 | 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | ⏳ |
 | 5e Screens for all of the above | Interface | ⏳ |
 
 ## Stage 6: Parity with Home io 2.0 (local features) ⏳
-Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
+Items from the benchmark that Home io 2.0 already has and LarOS can do on its own.
 
 | Item | What | Front |
 |---|---|---|
-| L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) | Interface + Core |
+| L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
 | L9 | Export and import settings with a password | Core |
 | L10 | Beta update channel | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
 | L12 | Monitor history (1 hour and 1 day) | Core |
-| L13 | Link shortcuts on the desktop | Interface |
-| L14 | Custom app from Compose, URL, `docker run` or a form ✅ feature/apps-custom-sources | Apps and Store |
-| L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network ✅ feature/apps-settings | Apps and Store |
+| L13 | Link shortcuts on the desktop ✅ | Interface |
+| L14 | Custom app from Compose, URL, `docker run` or a form ✅ | Apps and Store |
+| L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network ✅ | Apps and Store |
 | L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) | Apps and Store |
 | L17 | File share links with expiry and password | Files app |
 | L19 | Cloud drive as a location in Files (via rclone) | Files app |
@@ -94,12 +94,13 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 | Track | Front | Status |
 |---|---|---|
 | 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
-| 7b Home io 2.0 full: shortcuts, tunnels, stores, notifications, backups | Migration | ⏳ |
+| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
-| 7d Switch Lucas's Pi from Home io to Lar, with a verified full backup first and a way back | Core + Migration | ⏳ |
+| 7d Switch Lucas's Pi from Home io to LarOS, with a verified full backup first and a way back | Core + Migration | ⏳ |
 
-## Stage 8: Delivery ⏳
-- Installer and systemd service; update by prebuilt binary with atomic swap and automatic rollback.
+## Stage 8: Delivery 🔄
+- Installer and systemd service 🔄 `feature/installer`: `scripts/build-pi.sh` (arm64 tarball), `deploy/install.sh` side by side with Home io (verified backup required), `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/features/install.md`.
+- Update by prebuilt binary with atomic swap and automatic rollback ⏳.
 - License check of dependencies (`cargo deny`).
 - Full `rust-review` before the first version.
 - Extract reusable crates per ADR 0005 when their criteria hold.
@@ -110,7 +111,7 @@ After parity. Order follows value and effort in the benchmark.
 
 | Item | What | Front |
 |---|---|---|
-| D1 | Monitor card with Lar's own resource usage | Core |
+| D1 | Monitor card with LarOS's own resource usage | Core |
 | D2 | Timeline of every change with Undo | Core |
 | D3 | App update with automatic rollback | Apps and Store |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |

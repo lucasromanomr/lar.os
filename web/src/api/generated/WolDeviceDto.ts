@@ -3,7 +3,7 @@
 /**
  * A saved Wake-on-LAN device.
  */
-export type WolDeviceDto = { id: bigint, name: string, 
+export type WolDeviceDto = { id: number, name: string, 
 /**
  * `AA:BB:CC:DD:EE:FF`.
  */

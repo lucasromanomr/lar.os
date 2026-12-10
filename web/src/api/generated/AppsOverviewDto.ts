@@ -11,6 +11,6 @@ export type AppsOverviewDto = {
  */
 dockerAvailable: boolean, apps: Array<AppDto>, 
 /**
- * Containers the Lar does not manage.
+ * Containers the LarOS does not manage.
  */
 otherContainers: Array<ContainerDto>, };

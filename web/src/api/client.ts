@@ -55,8 +55,9 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     if (response.status === 401 && !path.startsWith("/v1/auth/")) onUnauthorized();
     throw error;
   }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  // 204, and 202 from the power actions, carry no body.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 async function readError(response: Response): Promise<ApiError> {

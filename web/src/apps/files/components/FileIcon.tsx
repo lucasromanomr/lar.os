@@ -1,4 +1,4 @@
-import { Archive, Code, File, FileText, Film, Image, Music, type LucideIcon } from "lucide-react";
+import { Archive, Code, File, FileText, Film, Image, Music, type IconComponent } from "@/design/icons";
 import type { CSSProperties } from "react";
 import { cx, type Tone } from "@/design";
 import { downloadUrl, type FileEntry } from "@/api/files";
@@ -17,7 +17,7 @@ const TONES: Record<FileType, Tone> = {
   other: "graphite",
 };
 
-const GLYPHS: Record<Exclude<FileType, "folder">, LucideIcon> = {
+const GLYPHS: Record<Exclude<FileType, "folder">, IconComponent> = {
   image: Image,
   video: Film,
   audio: Music,
@@ -33,7 +33,7 @@ const THUMBNAIL_MAX_BYTES = 8 * 1024 * 1024;
 /** Below this size the paper sheet is too small to read, so only the kind glyph is drawn. */
 const SHEET_MIN_PX = 32;
 
-function KindGlyph({ icon: Icon, small }: { icon: LucideIcon; small: boolean }) {
+function KindGlyph({ icon: Icon, small }: { icon: IconComponent; small: boolean }) {
   return small ? <Icon className={styles.plain} strokeWidth={1.8} /> : <DocumentGlyph icon={Icon} />;
 }
 

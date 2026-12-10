@@ -1,4 +1,4 @@
-import { Download, Ellipsis, History, Trash2 } from "lucide-react";
+import { Download, Ellipsis, History, Trash2 } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type AppUpdateDto, type JobTicketDto } from "@/api/appJobs";
 import type { AppDto } from "@/api/apps";
