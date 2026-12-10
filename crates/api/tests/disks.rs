@@ -41,6 +41,7 @@ fn partition(n: &str, fs: &str, mount: Option<&str>) -> Partition {
         uuid: Some("1234-ABCD".into()),
         size_bytes: 64_000_000_000,
         mount_point: mount.map(PathBuf::from),
+        other_mounts: Vec::new(),
         total_bytes: mount.map(|_| 64_000_000_000),
         used_bytes: mount.map(|_| 1_000),
     }
@@ -223,7 +224,7 @@ fn state() -> DisksState {
         list: ListDisks::new(probe.clone(), cache, vec!["/".into(), "/var/lib/lar".into()]),
         health: GetDiskHealth::new(probe.clone(), Arc::new(Smart)),
         mount: MountPartition::new(probe.clone(), mounter.clone(), lock.clone(), vec!["/".into()]),
-        unmount: UnmountPartition::new(probe, mounter, lock, "/DATA/Volumes".into()),
+        unmount: UnmountPartition::new(probe, mounter, lock, "/DATA/Volumes".into(), vec!["/".into()]),
         list_alerts: ListDiskAlerts::new(alerts.clone()),
         dismiss_alert: DismissDiskAlert::new(alerts),
     }

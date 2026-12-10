@@ -46,10 +46,13 @@ impl RenewAcmeCertificate {
             return Ok(false);
         };
         let current = self.store.load(&settings.certificate_id()).await?.map(|(c, _)| c);
-        let failed = current
-            .as_ref()
-            .is_some_and(|c| c.status == CertificateStatus::Failed);
-        if !failed && !needs_renewal(current.as_ref(), &settings.names(), self.clock.now()) {
+        // `pending` with nothing running here means a restart cut an issuance short.
+        let unfinished = current.as_ref().is_some_and(|c| match c.status {
+            CertificateStatus::Failed => true,
+            CertificateStatus::Pending => !self.issue.is_running(),
+            CertificateStatus::Active => false,
+        });
+        if !unfinished && !needs_renewal(current.as_ref(), &settings.names(), self.clock.now()) {
             return Ok(false);
         }
         self.issue.execute().await?;
@@ -86,5 +89,25 @@ mod tests {
         assert!(!renew.execute().await.unwrap());
         f.advance(Duration::from_secs(61 * 24 * 3600));
         assert!(renew.execute().await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn an_issuance_cut_short_by_a_restart_is_retried() {
+        let f = Fakes::default();
+        let renew =
+            RenewAcmeCertificate::new(f.issue_acme(), f.acme_store.clone(), f.store.clone(), f.clock());
+        let s = AcmeSettings::new(
+            Hostname::parse("home.example.com").unwrap(),
+            "",
+            false,
+            ChallengeMethod::Http01,
+        )
+        .unwrap();
+        f.acme_store.save(&s).await.unwrap();
+        let mut cert = f.issue_acme().execute().await.unwrap();
+        cert.status = CertificateStatus::Pending;
+        f.store.record(&cert).await.unwrap();
+        assert!(renew.execute().await.unwrap());
+        assert!(!renew.execute().await.unwrap());
     }
 }

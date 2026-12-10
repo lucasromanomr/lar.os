@@ -1086,5 +1086,11 @@
   "settings.general.timezoneTrial": "Set by Home io while LarOS runs in trial mode.",
   "settings.appearance.motion": "Motion",
   "settings.appearance.animations": "Animations",
-  "settings.appearance.animations.hint": "Windows, menus and pages move smoothly. Only on this device; the system's reduce motion setting always wins."
+  "settings.appearance.animations.hint": "Windows, menus and pages move smoothly. Only on this device; the system's reduce motion setting always wins.",
+  "appMenu.settings": "App settings",
+  "appMenu.compose": "Edit Compose",
+  "appMenu.ports": "Change port",
+  "appMenu.env": "Environment variables",
+  "appMenu.remove": "Remove…",
+  "desktop.icons": "Apps on the desktop"
 }

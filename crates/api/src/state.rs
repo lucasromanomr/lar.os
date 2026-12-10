@@ -23,6 +23,7 @@ pub struct AppState {
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,
     pub links: crate::links::LinksState,
+    pub desktop: crate::desktop::DesktopState,
     pub cloudflare: crate::cloudflare::CloudflareState,
     pub tailscale: crate::tailscale::TailscaleState,
     /// `LAR_TRIAL`: refuse machine-wide actions (see `crate::trial`).

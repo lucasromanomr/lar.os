@@ -46,6 +46,7 @@ impl BlockDeviceProbe for Fakes {
                 uuid: None,
                 size_bytes: 64,
                 mount_point: Some("/DATA/Volumes/Camera".into()),
+                other_mounts: Vec::new(),
                 total_bytes: Some(64),
                 used_bytes: Some(32),
             }],

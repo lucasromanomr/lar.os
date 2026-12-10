@@ -44,14 +44,25 @@ impl GetPowerSchedule {
         self.at(self.clock.now()).await
     }
 
-    /// The schedule and its next run strictly after `now`.
+    /// The schedule and its next run strictly after `now`. For showing: a
+    /// broken offset source falls back to UTC rather than hide the schedule.
     pub async fn at(&self, now: SystemTime) -> Result<ScheduleView, DomainError> {
-        let schedule = self.store.load().await?;
         let utc_offset = self.offset.offset().await.unwrap_or_else(|e| {
-            // A broken offset source should not hide the schedule; UTC is the safe guess.
             tracing::warn!(error = %e, "could not read the local UTC offset, using UTC");
             UtcOffset::UTC
         });
+        self.view(now, utc_offset).await
+    }
+
+    /// Like [`Self::at`], for running the action: an unknown offset is an
+    /// error, so nothing restarts or shuts down at a guessed local time.
+    pub async fn for_run(&self, now: SystemTime) -> Result<ScheduleView, DomainError> {
+        let utc_offset = self.offset.offset().await?;
+        self.view(now, utc_offset).await
+    }
+
+    async fn view(&self, now: SystemTime, utc_offset: UtcOffset) -> Result<ScheduleView, DomainError> {
+        let schedule = self.store.load().await?;
         Ok(ScheduleView {
             schedule,
             next_run: next_run(&schedule, OffsetDateTime::from(now), utc_offset),
@@ -102,5 +113,7 @@ mod tests {
         assert!(!view.schedule.enabled);
         assert_eq!(view.next_run, None);
         assert_eq!(view.utc_offset, UtcOffset::UTC);
+        // Never to run an action at a guessed time.
+        assert!(get.for_run(SystemTime::UNIX_EPOCH).await.is_err());
     }
 }

@@ -174,7 +174,7 @@ cfg.port = 8080;
 
 The same write-preferring discipline causes **recursive reads on the same task to deadlock**: if your task is holding a read guard and a writer queues, asking for a second read guard from the same task waits for that writer, who is waiting for you.
 
-`parking_lot::RwLock` is unfair by default (no writer-preference; readers may starve writers, writers may starve readers depending on contention) but has a `fair` mode (`fair_unlock`) and supports upgradable read guards. In sync code that needs predictable behavior, prefer `parking_lot::RwLock` over `std::sync::RwLock` (whose fairness is platform-dependent — glibc can starve readers, musl can starve writers).
+`parking_lot::RwLock` is also writer-preferring: new readers wait when a writer is queued, so recursive reads on the same thread can deadlock just like the Tokio case above (use `read_recursive` when that is really needed). Its unlocks are unfair by default for throughput, with an explicit fair unlock (`RwLockReadGuard::unlock_fair` / `RwLockWriteGuard::unlock_fair`), and it supports upgradable read guards. In sync code that needs predictable behavior, prefer `parking_lot::RwLock` over `std::sync::RwLock` (whose fairness is platform-dependent — glibc can starve readers, musl can starve writers).
 
 **Reach for `Mutex` when in doubt.** With short critical sections, a `Mutex` is often faster than an `RwLock` even with many readers — the bookkeeping cost of `RwLock` exceeds the savings from reader concurrency until critical sections are long enough to amortize it. For read-mostly state that is occasionally *replaced* (rather than mutated in place), `arc_swap::ArcSwap` beats both — readers are wait-free.
 
@@ -223,31 +223,39 @@ Review checks:
 
 `Notify` is the cheapest "wake one waiter" primitive in Tokio. Reach for it when you have a clear state-change event but no value to transfer (a channel would be the wrong tool) and no shared count to track (a `Semaphore` would be overkill).
 
-The lost-wakeup hazard: `Notify` permits coalesce — if two notifications arrive before any task calls `notified().await`, only one wakeup remains. **You must create the `Notified` future before re-checking the state**; otherwise a notification arriving between the state check and the `.notified().await` will appear as no notification at all.
+The lost-wakeup hazard depends on how the notification is sent:
+
+- `notify_one()` stores a permit when nobody is waiting, so a single waiter that checks the state and then calls `notified().await` does **not** lose the wakeup: the stored permit completes the next `notified()` immediately. Permits coalesce, though: two `notify_one()` calls before any wait leave one permit.
+- `notify_waiters()` stores **no** permit; it wakes only futures already registered. A waiter that checks the state and then creates `notified()` misses a notification sent in between.
+- Creating the `Notified` future is not enough to be registered: it registers on its first poll or on `Notified::enable()`. With `notify_waiters()`, or with several consumers sharing one `notify_one()` stream, pin the future and call `enable()` **before** re-checking the state.
 
 ```rust
-// BAD - lost wakeup: notify can fire between the check and the await
+// BAD with notify_waiters(): a notification between the check and the await is lost
 async fn wait_ready(notify: &Notify, ready: &AtomicBool) {
     while !ready.load(Acquire) {
-        notify.notified().await; // notification before this line is lost
+        notify.notified().await; // not registered until this first poll
     }
 }
 
-// GOOD - register the future first, then re-check, then await
+// GOOD - register (enable) first, then re-check, then await
 async fn wait_ready(notify: &Notify, ready: &AtomicBool) {
     loop {
-        let notified = notify.notified();         // register first
+        let notified = notify.notified();
+        tokio::pin!(notified);
+        notified.as_mut().enable();               // register first
         if ready.load(Acquire) { return; }        // then check
         notified.await;                           // then sleep
     }
 }
 ```
 
+The BAD form is fine for a single consumer woken with `notify_one()`, because the stored permit survives the gap.
+
 Use a channel (`mpsc`, `watch`, `broadcast`) when you need to *transfer a value*. Use `Notify` only when the wakeup itself is the signal and there is associated state (an `AtomicBool`, a queue length, etc.) the waiter can re-check after waking.
 
 Review checks:
 
-- `[FILE:LINE] NOTIFY_REGISTER_AFTER_CHECK` — `if !ready { notify.notified().await }` or `while !ready { notify.notified().await }` without first constructing the `Notified` future before the state check. Lost-wakeup hazard.
+- `[FILE:LINE] NOTIFY_REGISTER_AFTER_CHECK` — `if !ready { notify.notified().await }` or `while !ready { notify.notified().await }` without registering the `Notified` future (pinned and `enable()`d) before the state check, when the producer uses `notify_waiters()` or several consumers share the `Notify`. Lost-wakeup hazard. Do not flag a single consumer woken with `notify_one()`: its permit is kept.
 - `[FILE:LINE] NOTIFY_WITHOUT_STATE` — `Notify::notify_one()` used as a wake mechanism with no associated ready/queue-length state for the waiter to re-check. `Notify` coalesces; pair it with an `AtomicBool` / `watch` channel, or use a channel directly.
 
 ## OnceCell, OnceLock, and LazyLock in async code
