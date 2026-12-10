@@ -119,7 +119,11 @@ mod tests {
         let f = Fakes::default();
         let token = f.link("Photos", None, None).await.to_text();
         let missing = RelativePath::parse("missing.jpg").unwrap();
-        let err = f.download().execute(&token, None, &missing, None).await.unwrap_err();
+        let err = f
+            .download()
+            .execute(&token, None, &missing, None)
+            .await
+            .unwrap_err();
         assert_eq!(err.to_string(), "share link not found");
     }
 

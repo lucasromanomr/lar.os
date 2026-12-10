@@ -88,7 +88,10 @@ mod tests {
         ));
         // A symlink to the files root is not a folder that may be shared.
         symlink(root, root.join("alias")).unwrap();
-        assert!(matches!(content.stat(&p("alias")).await, Err(DomainError::Forbidden)));
+        assert!(matches!(
+            content.stat(&p("alias")).await,
+            Err(DomainError::Forbidden)
+        ));
         assert!(matches!(
             content.list(&p("alias"), &p("private")).await,
             Err(DomainError::Forbidden)

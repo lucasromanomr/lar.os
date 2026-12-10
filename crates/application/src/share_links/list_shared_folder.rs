@@ -40,11 +40,7 @@ impl ListSharedFolder {
         if !link.is_folder {
             return Err(DomainError::Invalid("this link shares a single file".into()));
         }
-        let mut entries = self
-            .content
-            .list(&link.path, inner)
-            .await
-            .map_err(hide_missing)?;
+        let mut entries = self.content.list(&link.path, inner).await.map_err(hide_missing)?;
         entries.sort_by_cached_key(|e| (e.kind != EntryKind::Dir, e.name.to_lowercase()));
         Ok(entries)
     }
