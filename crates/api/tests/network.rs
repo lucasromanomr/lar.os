@@ -71,7 +71,10 @@ impl NetworkControl for FakeNetwork {
         Ok(NetworkSnapshot {
             interfaces: vec![
                 iface("eth0", InterfaceKind::Ethernet, true),
-                iface("wlan0", InterfaceKind::Wifi, false),
+                NetworkInterface {
+                    ipv4: vec!["192.168.8.182/24".into()],
+                    ..iface("wlan0", InterfaceKind::Wifi, false)
+                },
             ],
             wifi_enabled: true,
         })
@@ -80,15 +83,16 @@ impl NetworkControl for FakeNetwork {
         Ok(())
     }
     async fn wifi_networks(&self) -> Result<Vec<WifiNetwork>, DomainError> {
-        Ok(vec![WifiNetwork {
-            ssid: Ssid::parse("Casa").unwrap(),
+        let network = |ssid: &str, in_use: bool| WifiNetwork {
+            ssid: Ssid::parse(ssid).unwrap(),
             signal_percent: 70,
             security: WifiSecurity::WpaPersonal,
             frequency_mhz: 5180,
             band: WifiBand::Ghz5,
-            known: false,
-            in_use: false,
-        }])
+            known: in_use,
+            in_use,
+        };
+        Ok(vec![network("Casa", false), network("Escritorio", true)])
     }
     async fn connect_wifi(&self, ssid: &Ssid, _: Option<&WifiPassword>, _: bool) -> Result<(), DomainError> {
         self.calls
@@ -269,11 +273,17 @@ async fn wifi_networks_and_scan() {
     let f = fixture();
     let r = send(app(&f), "GET", "/api/v1/network/wifi/networks", None).await;
     assert_eq!(r.status, StatusCode::OK);
-    assert_eq!(r.json[0]["ssid"], "Casa");
-    assert_eq!(r.json[0]["signalPercent"], 70);
-    assert_eq!(r.json[0]["security"], "wpaPersonal");
-    assert_eq!(r.json[0]["band"], "5GHz");
-    assert_eq!(r.json[0]["inUse"], false);
+    let casa = r
+        .json
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["ssid"] == "Casa")
+        .unwrap();
+    assert_eq!(casa["signalPercent"], 70);
+    assert_eq!(casa["security"], "wpaPersonal");
+    assert_eq!(casa["band"], "5GHz");
+    assert_eq!(casa["inUse"], false);
     let r = send(app(&f), "POST", "/api/v1/network/wifi/scan", None).await;
     assert_eq!(r.status, StatusCode::ACCEPTED);
 }
@@ -385,6 +395,71 @@ async fn second_change_while_pending_is_409() {
     let r = send(app(&f), "DELETE", "/api/v1/network/wifi/networks/Casa", None).await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(f.net.calls.lock().unwrap().last().unwrap(), "forget Casa");
+}
+
+#[tokio::test]
+async fn forgetting_an_inactive_network_is_immediate() {
+    let f = fixture();
+    let r = send(app(&f), "DELETE", "/api/v1/network/wifi/networks/Casa", None).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["pending"], serde_json::Value::Null);
+    // Nothing waits for confirmation: the next change starts at once.
+    let r = send(app(&f), "DELETE", "/api/v1/network/wifi/networks/Casa", None).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(*f.net.calls.lock().unwrap(), ["forget Casa", "forget Casa"]);
+}
+
+#[tokio::test]
+async fn forgetting_the_network_in_use_waits_for_confirmation() {
+    let f = fixture();
+    let r = send(
+        app(&f),
+        "DELETE",
+        "/api/v1/network/wifi/networks/Escritorio",
+        None,
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(r.json["pending"]["token"].is_string());
+    assert_eq!(r.json["pending"]["expiresInSeconds"], 60);
+    let r = send(app(&f), "DELETE", "/api/v1/network/wifi/networks/Casa", None).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+}
+
+/// `PUT /wifi/enabled` as if it arrived on a connection to `server` from `client`.
+async fn wifi_off_from(f: &Fixture, server: &str, client: &str) -> Reply {
+    let mut req = Request::builder()
+        .method("PUT")
+        .uri("/api/v1/network/wifi/enabled")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"enabled":false}"#))
+        .unwrap();
+    req.extensions_mut()
+        .insert(network::ServerAddr(server.parse().unwrap()));
+    req.extensions_mut()
+        .insert(axum::extract::ConnectInfo::<std::net::SocketAddr>(
+            client.parse().unwrap(),
+        ));
+    let res = app(f).oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    Reply {
+        status,
+        json: serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    }
+}
+
+#[tokio::test]
+async fn refuses_wifi_off_under_a_request_that_came_over_wifi() {
+    let f = fixture();
+    let r = wifi_off_from(&f, "192.168.8.182:443", "192.168.8.50:51000").await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.json["code"], "network_wifi_carries_request");
+    assert!(f.net.calls.lock().unwrap().is_empty());
+    // The same request over the cable's address goes through.
+    let r = wifi_off_from(&f, "192.168.8.181:443", "192.168.8.50:51000").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(*f.net.calls.lock().unwrap(), ["wifi false"]);
 }
 
 #[tokio::test]
