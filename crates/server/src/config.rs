@@ -1,0 +1,28 @@
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use anyhow::Context;
+
+/// Settings read once at start, all from `LAR_*` environment variables.
+#[derive(Debug)]
+pub struct Config {
+    /// `LAR_ADDR`, default `0.0.0.0:3000`.
+    pub addr: SocketAddr,
+    /// `LAR_DATA_DIR`, default `./data`. Holds `lar.db`; production uses `/var/lib/lar`.
+    pub data_dir: PathBuf,
+    /// `LAR_WEB_DIR`, default `web/dist`. The built web UI, served for every non-API path.
+    pub web_dir: PathBuf,
+}
+
+impl Config {
+    pub fn from_env() -> anyhow::Result<Self> {
+        let var = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_owned());
+        Ok(Self {
+            addr: var("LAR_ADDR", "0.0.0.0:3000")
+                .parse()
+                .context("LAR_ADDR must look like 0.0.0.0:3000")?,
+            data_dir: var("LAR_DATA_DIR", "./data").into(),
+            web_dir: var("LAR_WEB_DIR", "web/dist").into(),
+        })
+    }
+}

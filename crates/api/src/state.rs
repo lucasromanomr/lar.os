@@ -1,7 +1,6 @@
-use lar_application::system::GetSystemSummary;
-
-/// Use cases the handlers can call, built once by the composition root.
+/// Everything the handlers can reach: one field per feature, each holding that
+/// feature's use cases. Built once by the composition root (`lar-server`).
 #[derive(Debug, Clone)]
 pub struct AppState {
-    pub get_system_summary: GetSystemSummary,
+    pub system: crate::system::SystemState,
 }

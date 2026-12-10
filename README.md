@@ -14,10 +14,7 @@ curl localhost:3000/api/v1/system/summary
 ## Checar
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-scripts/check-architecture.sh
+scripts/ci.sh    # fmt, clippy, testes, arquitetura, tipos gerados
 ```
 
 ## Estrutura
@@ -33,7 +30,7 @@ docs/adr/          decisões de arquitetura
 .claude/           skills e plugins (ponytail, rust-analyzer) para agentes
 ```
 
-Detalhes em [docs/architecture.md](docs/architecture.md) e regras para agentes em [CLAUDE.md](CLAUDE.md).
+Detalhes em [docs/architecture.md](docs/architecture.md) e regras para agentes e pessoas em [AGENTS.md](AGENTS.md). O plano em etapas está em [docs/plan.md](docs/plan.md).
 
 ## Licença
 
