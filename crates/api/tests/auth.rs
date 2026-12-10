@@ -8,18 +8,16 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;
 use axum::http::{Request, StatusCode, header};
+use axum::routing::get;
 use http_body_util::BodyExt;
 use lar_api::auth::AuthState;
-use lar_api::system::SystemState;
-use lar_api::{AppState, router};
+use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_application::system::GetSystemSummary;
 use lar_domain::DomainError;
 use lar_domain::auth::{
     Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
     UserRepository, Username,
 };
-use lar_domain::system::{LoadAverage, Memory, SystemProbe, SystemSummary};
 use tower::ServiceExt;
 
 // ---- fake ports -------------------------------------------------------------
@@ -110,51 +108,35 @@ impl SessionStore for Store {
     }
 }
 
-struct Probe;
-#[async_trait]
-impl SystemProbe for Probe {
-    async fn summary(&self) -> Result<SystemSummary, DomainError> {
-        Ok(SystemSummary {
-            hostname: "pi5".into(),
-            uptime: Duration::from_secs(1),
-            load: LoadAverage {
-                one: 0.0,
-                five: 0.0,
-                fifteen: 0.0,
-            },
-            memory: Memory {
-                total_bytes: 1,
-                available_bytes: 1,
-            },
-        })
-    }
-}
-
 fn app() -> axum::Router {
     let store = Arc::new(Store::default());
     let hasher = Arc::new(PlainHasher);
     let clock = Arc::new(FixedClock);
     let tokens = Arc::new(Tokens::default());
     let authenticate = Authenticate::new(store.clone(), clock.clone());
-    let state = AppState {
-        auth: AuthState {
-            status: GetAuthStatus::new(store.clone(), authenticate.clone()),
-            setup: SetupAdmin::new(
-                store.clone(),
-                hasher.clone(),
-                store.clone(),
-                clock.clone(),
-                tokens.clone(),
-            ),
-            login: Login::new(store.clone(), hasher, store.clone(), clock, tokens),
-            logout: Logout::new(store),
-            authenticate,
-        },
-        system: SystemState {
-            get_summary: GetSystemSummary::new(Arc::new(Probe)),
-        },
+    let auth = AuthState {
+        status: GetAuthStatus::new(store.clone(), authenticate.clone()),
+        setup: SetupAdmin::new(
+            store.clone(),
+            hasher.clone(),
+            store.clone(),
+            clock.clone(),
+            tokens.clone(),
+        ),
+        login: Login::new(store.clone(), hasher, store.clone(), clock, tokens),
+        logout: Logout::new(store),
+        authenticate,
     };
-    router(state).layer(MockConnectInfo(SocketAddr::from(([192, 168, 0, 10], 50000))))
+    // A stand-in protected route: these tests are about the session check, not any feature.
+    let protected = protect(
+        axum::Router::new().route("/api/v1/ping", get(|| async { "pong" })),
+        auth.clone(),
+    );
+    axum::Router::new()
+        .route("/api/health", get(|| async { "ok" }))
+        .nest("/api/v1/auth", lar_api::auth::routes(auth))
+        .merge(protected)
+        .layer(MockConnectInfo(SocketAddr::from(([192, 168, 0, 10], 50000))))
 }
 
 // ---- request helpers --------------------------------------------------------
@@ -380,7 +362,7 @@ async fn logout_ends_the_session() {
 
     let status = send(&app, "GET", "/api/v1/auth/status", Some(&cookie), None).await;
     assert_eq!(status.json["user"], serde_json::Value::Null);
-    let protected = send(&app, "GET", "/api/v1/system/summary", Some(&cookie), None).await;
+    let protected = send(&app, "GET", "/api/v1/ping", Some(&cookie), None).await;
     assert_eq!(protected.status, StatusCode::UNAUTHORIZED);
 
     // Without any cookie it still succeeds.
@@ -391,7 +373,7 @@ async fn logout_ends_the_session() {
 #[tokio::test]
 async fn protected_routes_need_a_session() {
     let app = app();
-    let none = send(&app, "GET", "/api/v1/system/summary", None, None).await;
+    let none = send(&app, "GET", "/api/v1/ping", None, None).await;
     assert_eq!(none.status, StatusCode::UNAUTHORIZED);
     assert_eq!(none.json["code"], "unauthorized");
     assert!(none.json["error"].is_string());
@@ -399,7 +381,7 @@ async fn protected_routes_need_a_session() {
     let forged = send(
         &app,
         "GET",
-        "/api/v1/system/summary",
+        "/api/v1/ping",
         Some("lar_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
         None,
     )
@@ -414,9 +396,8 @@ async fn protected_routes_need_a_session() {
         creds("lucas", "secret-pass"),
     )
     .await;
-    let ok = send(&app, "GET", "/api/v1/system/summary", Some(&setup.cookie()), None).await;
+    let ok = send(&app, "GET", "/api/v1/ping", Some(&setup.cookie()), None).await;
     assert_eq!(ok.status, StatusCode::OK);
-    assert_eq!(ok.json["hostname"], "pi5");
 
     let health = send(&app, "GET", "/api/health", None, None).await;
     assert_eq!(health.status, StatusCode::OK);
