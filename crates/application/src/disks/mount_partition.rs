@@ -85,8 +85,8 @@ mod tests {
     async fn mounts_a_usb_partition_by_label() {
         let (uc, mounter) = setup(vec![nvme_root(), disk("sda", false)]);
         let at = uc.execute("sda1").await.unwrap();
-        assert_eq!(at, PathBuf::from("/DATA/Volumes/Fotos"));
-        assert_eq!(mounter.calls(), vec!["mount sda1 exfat Fotos"]);
+        assert_eq!(at, PathBuf::from("/DATA/Volumes/Photos"));
+        assert_eq!(mounter.calls(), vec!["mount sda1 exfat Photos"]);
     }
 
     #[tokio::test]

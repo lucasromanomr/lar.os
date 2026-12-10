@@ -72,10 +72,10 @@ mod tests {
     #[tokio::test]
     async fn unmounts_what_the_lar_mounted() {
         let mut stick = disk("sda", true);
-        stick.partitions[0].mount_point = Some("/DATA/Volumes/Fotos".into());
+        stick.partitions[0].mount_point = Some("/DATA/Volumes/Photos".into());
         let (uc, mounter) = setup(vec![stick]);
         uc.execute("sda1").await.unwrap();
-        assert_eq!(mounter.calls(), vec!["unmount /DATA/Volumes/Fotos"]);
+        assert_eq!(mounter.calls(), vec!["unmount /DATA/Volumes/Photos"]);
         // The fake cleared the mount point, so a second try finds nothing mounted.
         assert!(matches!(uc.execute("sda1").await, Err(DomainError::Conflict(_))));
     }

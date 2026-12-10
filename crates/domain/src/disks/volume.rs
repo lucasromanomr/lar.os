@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn keeps_a_plain_label() {
-        assert_eq!(name(Some("Fotos da Família")), "Fotos da Família");
+        assert_eq!(name(Some("Café Photos")), "Café Photos");
     }
 
     #[test]

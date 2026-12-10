@@ -10,7 +10,7 @@ use super::command::run;
 const LIMIT: Duration = Duration::from_secs(30);
 /// Nothing on an outside disk may run as a program or act as a device node here.
 const OPTIONS: &str = "nosuid,nodev,noexec";
-/// `Fotos`, `Fotos 2` ... `Fotos 99`.
+/// `Photos`, `Photos 2` ... `Photos 99`.
 const MAX_SUFFIX: u32 = 99;
 
 /// Mounts with `mount`/`umount` under one volumes directory (`<files root>/Volumes`).
@@ -120,10 +120,10 @@ mod tests {
     async fn claims_a_free_name() {
         let tmp = tempfile::tempdir().unwrap();
         let volumes = tmp.path().join("Volumes");
-        let first = claim_dir(&volumes, &volume("Fotos")).await.unwrap();
-        let second = claim_dir(&volumes, &volume("Fotos")).await.unwrap();
-        assert_eq!(first, volumes.join("Fotos"));
-        assert_eq!(second, volumes.join("Fotos 2"));
+        let first = claim_dir(&volumes, &volume("Photos")).await.unwrap();
+        let second = claim_dir(&volumes, &volume("Photos")).await.unwrap();
+        assert_eq!(first, volumes.join("Photos"));
+        assert_eq!(second, volumes.join("Photos 2"));
         assert!(second.is_dir());
     }
 
@@ -132,9 +132,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let volumes = tmp.path().join("Volumes");
         std::fs::create_dir(&volumes).unwrap();
-        std::os::unix::fs::symlink("/etc", volumes.join("Fotos")).unwrap();
-        let dir = claim_dir(&volumes, &volume("Fotos")).await.unwrap();
-        assert_eq!(dir, volumes.join("Fotos 2"));
+        std::os::unix::fs::symlink("/etc", volumes.join("Photos")).unwrap();
+        let dir = claim_dir(&volumes, &volume("Photos")).await.unwrap();
+        assert_eq!(dir, volumes.join("Photos 2"));
     }
 
     #[tokio::test]
@@ -152,8 +152,8 @@ mod tests {
         let m = SystemMounter::new(volumes.clone());
         let part = DiskName::parse("larnosuchdisk1").unwrap();
         // The device does not exist, so mount fails (or is missing): either way, an error.
-        assert!(m.mount(&part, Filesystem::Ext4, &volume("Fotos")).await.is_err());
-        assert!(!volumes.join("Fotos").exists());
+        assert!(m.mount(&part, Filesystem::Ext4, &volume("Photos")).await.is_err());
+        assert!(!volumes.join("Photos").exists());
     }
 
     #[tokio::test]

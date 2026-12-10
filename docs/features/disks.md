@@ -1,23 +1,23 @@
-# Discos
+# Disks
 
-## Objetivo
-Mostrar os discos físicos ligados ao servidor (NVMe, SATA, cartão SD, pendrive ou HD externo por USB), o estado de saúde de cada um e avisar quando um disco começa a dar sinais de defeito. Também permite montar e desmontar discos removíveis para que o conteúdo apareça no app de Arquivos.
+## Goal
+Show the physical disks attached to the server (NVMe, SATA, SD card, USB flash drive or external hard drive), the health of each one, and warn when a disk starts showing signs of failure. It also lets the user mount and unmount removable disks so their contents show up in the Files app.
 
-O uso de espaço dos sistemas de arquivos montados continua sendo do Monitor do sistema (`/api/v1/system/metrics`). Aqui o assunto é o aparelho: modelo, número de série, partições e saúde.
+Space usage of mounted file systems stays with the System monitor (`/api/v1/system/metrics`). This feature is about the device itself: model, serial number, partitions and health.
 
-## Rotas
-Todas ficam em `/api/v1/disks` e exigem sessão.
+## Routes
+All of them live under `/api/v1/disks` and require a session.
 
-| Rota | O que faz |
+| Route | What it does |
 |---|---|
-| `GET /` | Lista os discos com suas partições e a última saúde conhecida (lida pela tarefa de fundo). |
-| `GET /{nome}/health` | Lê a saúde de um disco agora (roda o `smartctl` uma vez). |
-| `POST /{partição}/mount` | Monta uma partição de disco removível em `Volumes/`. Responde com o ponto de montagem. |
-| `POST /{partição}/unmount` | Desmonta uma partição montada pelo Lar e apaga a pasta vazia. |
-| `GET /alerts` | Alertas recentes (os 100 mais novos), com a marca de dispensado. |
-| `POST /alerts/{id}/dismiss` | Marca um alerta como visto. |
+| `GET /` | Lists the disks with their partitions and the last known health (read by the background task). |
+| `GET /{name}/health` | Reads a disk's health right now (runs `smartctl` once). |
+| `POST /{partition}/mount` | Mounts a partition of a removable disk under `Volumes/`. Responds with the mount point. |
+| `POST /{partition}/unmount` | Unmounts a partition mounted by Lar and removes the empty folder. |
+| `GET /alerts` | Recent alerts (the 100 newest), with the dismissed flag. |
+| `POST /alerts/{id}/dismiss` | Marks an alert as seen. |
 
-### Lista
+### List
 ```json
 {
   "checkedAt": "2026-12-10T18:00:00Z",
@@ -25,8 +25,8 @@ Todas ficam em `/api/v1/disks` e exigem sessão.
     "name": "sda", "model": "WD Elements", "serial": "WX1234", "sizeBytes": 2000398934016,
     "transport": "usb", "rotational": true, "removable": false, "system": false,
     "partitions": [{
-      "name": "sda1", "fsType": "exfat", "label": "Fotos", "uuid": "1234-ABCD", "sizeBytes": 2000396836864,
-      "mountPoint": "/DATA/Volumes/Fotos", "totalBytes": 2000000000000, "usedBytes": 500000000000
+      "name": "sda1", "fsType": "exfat", "label": "Photos", "uuid": "1234-ABCD", "sizeBytes": 2000396836864,
+      "mountPoint": "/DATA/Volumes/Photos", "totalBytes": 2000000000000, "usedBytes": 500000000000
     }],
     "health": { "status": "warning", "temperatureCelsius": 41, "powerOnHours": 12000,
                 "attributes": [{ "name": "reallocatedSectors", "value": 8 }],
@@ -34,76 +34,76 @@ Todas ficam em `/api/v1/disks` e exigem sessão.
   }]
 }
 ```
-`health` é `null` enquanto a primeira leitura não terminou. `checkedAt` é `null` no mesmo caso. `system` indica o disco que guarda a raiz do sistema, os dados do Lar ou a raiz de arquivos.
+`health` is `null` until the first read finishes. `checkedAt` is `null` in the same case. `system` marks the disk that holds the system root, Lar's data or the files root.
 
-## Comportamento
+## Behavior
 
-### Quais discos aparecem
-- Vêm do `lsblk` em JSON, com tamanhos em bytes. Só entram aparelhos do tipo disco; partições aparecem dentro do seu disco.
-- Ficam de fora: dispositivos de memória e compressão (`zram`, `ram`), arquivos montados como disco (`loop`), as áreas internas de eMMC (`mmcblkNbootN`, `mmcblkNrpmb`) e leitores vazios (tamanho 0).
-- Nomes que não sejam só letras minúsculas e números (por exemplo volumes LVM ou criptografados) são ignorados; partições desse tipo não podem ser montadas pelo Lar.
-- Um pendrive formatado sem tabela de partições (o sistema de arquivos ocupa o disco inteiro) aparece com uma partição de mesmo nome do disco, para que possa ser montado do mesmo jeito.
-- Tipo de ligação: `nvme`, `sata` (inclui `ata`), `usb`, `sd` (nomes `mmcblk*`) ou `other`.
-- Versões antigas do `lsblk` escrevem números e booleanos como texto; as duas formas são aceitas.
+### Which disks show up
+- They come from `lsblk` in JSON, with sizes in bytes. Only devices of type disk are included; partitions appear inside their disk.
+- Left out: memory and compression devices (`zram`, `ram`), files mounted as disks (`loop`), the internal eMMC areas (`mmcblkNbootN`, `mmcblkNrpmb`) and empty readers (size 0).
+- Names that are not only lowercase letters and digits (for example LVM or encrypted volumes) are ignored; such partitions cannot be mounted by Lar.
+- A flash drive formatted without a partition table (the file system takes the whole disk) shows up with a partition named the same as the disk, so it can be mounted the same way.
+- Transport: `nvme`, `sata` (includes `ata`), `usb`, `sd` (`mmcblk*` names) or `other`.
+- Old versions of `lsblk` write numbers and booleans as strings; both forms are accepted.
 
-### Saúde
-O estado vem do SMART (`smartctl --json=c --all /dev/<disco>`) e é traduzido por regras puras do domínio:
+### Health
+The state comes from SMART (`smartctl --json=c --all /dev/<disk>`) and is translated by pure domain rules:
 
-| Situação | Estado |
+| Situation | State |
 |---|---|
-| Teste geral do SMART reprovado | falhando |
-| Atributo ATA abaixo do limite do fabricante agora | falhando |
-| Setores realocados > 0 | atenção |
-| Setores pendentes > 0 ou incorrigíveis offline > 0 | atenção |
-| NVMe: aviso crítico de confiabilidade degradada ou só leitura | falhando |
-| NVMe: outros bits de aviso crítico (reserva, temperatura, memória volátil) | atenção |
-| NVMe: reserva disponível abaixo do limite (ou de 10% se o limite for 0) | atenção |
-| NVMe: desgaste ≥ 90% | atenção; ≥ 100% falhando |
-| NVMe: erros de mídia > 0 | atenção |
-| Temperatura ≥ 55 °C em HD ou ≥ 70 °C em SSD/NVMe | atenção |
-| Sem nada disso | saudável |
+| SMART overall test failed | failing |
+| ATA attribute currently below the vendor threshold | failing |
+| Reallocated sectors > 0 | warning |
+| Pending sectors > 0 or offline uncorrectable > 0 | warning |
+| NVMe: critical warning for degraded reliability or read-only | failing |
+| NVMe: other critical warning bits (spare, temperature, volatile memory) | warning |
+| NVMe: available spare below the threshold (or below 10% if the threshold is 0) | warning |
+| NVMe: wear ≥ 90% | warning; ≥ 100% failing |
+| NVMe: media errors > 0 | warning |
+| Temperature ≥ 55 °C on an HDD or ≥ 70 °C on an SSD/NVMe | warning |
+| None of the above | healthy |
 
-- O estado final é o pior entre os problemas encontrados. Cada problema vira um item em `issues` com um código (o texto para o usuário fica na interface, traduzido).
-- Cartões SD e eMMC não têm SMART: o estado é `unknown` com o motivo `no_smart`. Não é erro.
-- Pendrives e adaptadores USB que não repassam o SMART: o Lar tenta de novo com `-d sat`; se ainda falhar, o estado é `unknown` com `smart_unsupported`.
-- Disco sem resposta de teste geral e sem detalhes conhecidos: `unknown`.
-- O código de saída do `smartctl` é um conjunto de bits. Só os bits 0 e 1 (comando inválido, aparelho não abriu) contam como falha da leitura; os demais (disco falhando, erros no registro) são informação e a saída JSON é lida normalmente.
-- Sem o `smartctl` instalado: `GET /{nome}/health` responde 503 (`unavailable`) e a lista mostra `unknown` com `smart_tool_missing`. O servidor continua funcionando.
+- The final state is the worst among the issues found. Each issue becomes an entry in `issues` with a code (the user-facing text lives in the interface, translated).
+- SD cards and eMMC have no SMART: the state is `unknown` with the reason `no_smart`. This is not an error.
+- Flash drives and USB adapters that do not pass SMART through: Lar retries with `-d sat`; if that still fails, the state is `unknown` with `smart_unsupported`.
+- A disk with no overall test result and no known details: `unknown`.
+- The `smartctl` exit code is a bit set. Only bits 0 and 1 (invalid command, device could not be opened) count as a read failure; the others (disk failing, errors in the log) are informational and the JSON output is read normally.
+- Without `smartctl` installed: `GET /{name}/health` responds 503 (`unavailable`) and the list shows `unknown` with `smart_tool_missing`. The server keeps working.
 
-### Monitor de fundo e alertas
-- Uma tarefa de fundo lê o SMART de todos os discos ao ligar e depois a cada 6 horas, um disco de cada vez, e guarda o resultado na memória. A lista nunca roda o `smartctl`: só lê esse último resultado.
-- Quando o estado de um disco piora em relação ao último estado conhecido (saudável → atenção, atenção → falhando, saudável → falhando), o Lar grava um alerta na tabela `disks_alerts` e escreve um aviso no log. A futura central de notificações lê dessa tabela.
-- `unknown` nunca gera alerta e não apaga o último estado conhecido: um disco em atenção que falha uma leitura e volta em atenção não gera alerta repetido.
-- Depois de reiniciar o servidor, o último estado conhecido vem do alerta mais recente daquele disco; assim um disco que já estava em atenção não gera alerta a cada reinício.
-- Discos são identificados pelo nome (`sda`, `nvme0n1`). Se um USB trocar de nome entre leituras, conta como disco novo.
-- `GET /{nome}/health` lê de novo na hora, mas não altera o resultado da tarefa de fundo nem gera alerta.
-- A tarefa termina junto com o servidor (sinal de desligar); um `smartctl` em andamento é encerrado.
+### Background monitor and alerts
+- A background task reads SMART for every disk at startup and then every 6 hours, one disk at a time, and keeps the result in memory. The list never runs `smartctl`: it only reads that last result.
+- When a disk's state gets worse than its last known state (healthy → warning, warning → failing, healthy → failing), Lar writes an alert to the `disks_alerts` table and logs a warning. The future notification center reads from that table.
+- `unknown` never raises an alert and does not erase the last known state: a disk in warning that fails one read and comes back in warning does not raise a repeated alert.
+- After a server restart, the last known state comes from that disk's most recent alert; so a disk that was already in warning does not raise an alert on every restart.
+- Disks are identified by name (`sda`, `nvme0n1`). If a USB disk changes name between reads, it counts as a new disk.
+- `GET /{name}/health` reads again on the spot, but neither changes the background task's result nor raises an alert.
+- The task ends together with the server (shutdown signal); a running `smartctl` is terminated.
 
-### Montar
-- O cliente manda só o nome da partição, nunca um caminho. O nome precisa ser letras minúsculas e números (`^[a-z0-9]+$`, até 32 caracteres) e precisa existir na lista atual do `lsblk`.
-- Só partições de discos removíveis ou ligados por USB. Outro disco responde 403.
-- Nunca partições do disco que guarda `/`, `LAR_DATA_DIR` ou `LAR_FILES_ROOT` (403), mesmo que seja USB.
-- A partição precisa ter um sistema de arquivos conhecido: ext2/3/4, btrfs, xfs, f2fs, vfat, exfat, ntfs, ntfs3 ou hfsplus. Outros (swap, LUKS, LVM) respondem 400.
-- Partição já montada responde 409.
-- Destino: `<LAR_FILES_ROOT>/Volumes/<rótulo ou nome>`. O rótulo é limpo: `/`, `\` e caracteres de controle viram `_`, espaços nas pontas e pontos no começo saem, no máximo 64 caracteres; se sobrar vazio, `.` ou `..`, usa o nome da partição. Se a pasta já existir, tenta `Fotos 2`, `Fotos 3`... até 99.
-- Opções sempre `nosuid,nodev,noexec`: nada no disco externo pode virar programa com privilégios no servidor.
-- Se o `mount` falhar, a pasta criada é apagada.
-- Duas montagens ao mesmo tempo nunca correm juntas: montar e desmontar passam por uma trava única, e o estado é relido depois de pegar a trava. Dois pedidos para a mesma partição resultam em uma montagem e um 409.
+### Mount
+- The client sends only the partition name, never a path. The name must be lowercase letters and digits (`^[a-z0-9]+$`, up to 32 characters) and must exist in the current `lsblk` list.
+- Only partitions of removable or USB-attached disks. Any other disk responds 403.
+- Never partitions of the disk that holds `/`, `LAR_DATA_DIR` or `LAR_FILES_ROOT` (403), even if it is USB.
+- The partition must have a known file system: ext2/3/4, btrfs, xfs, f2fs, vfat, exfat, ntfs, ntfs3 or hfsplus. Others (swap, LUKS, LVM) respond 400.
+- An already mounted partition responds 409.
+- Target: `<LAR_FILES_ROOT>/Volumes/<label or name>`. The label is sanitized: `/`, `\` and control characters become `_`, surrounding whitespace and leading dots are removed, at most 64 characters; if what is left is empty, `.` or `..`, the partition name is used. If the folder already exists, it tries `Photos 2`, `Photos 3`... up to 99.
+- Options are always `nosuid,nodev,noexec`: nothing on the external disk can become a privileged program on the server.
+- If `mount` fails, the created folder is removed.
+- Two mounts never run at the same time: mount and unmount go through a single lock, and the state is read again after taking the lock. Two requests for the same partition result in one mount and one 409.
 
-### Desmontar
-- Mesmas regras de nome. A partição precisa estar montada, e o ponto de montagem precisa estar diretamente dentro de `<LAR_FILES_ROOT>/Volumes`; o resto (raiz, discos internos, montagens feitas fora do Lar) responde 403.
-- Disco ocupado responde 409.
-- Depois de desmontar, a pasta é apagada se estiver vazia.
+### Unmount
+- Same name rules. The partition must be mounted, and the mount point must be directly inside `<LAR_FILES_ROOT>/Volumes`; anything else (root, internal disks, mounts made outside Lar) responds 403.
+- A busy disk responds 409.
+- After unmounting, the folder is removed if it is empty.
 
-### Processos externos
-- `lsblk`, `smartctl`, `mount` e `umount` rodam com argumentos separados, sem shell, com tempo limite (10 s para `lsblk`, 60 s para `smartctl`, 30 s para montar e desmontar). Passado o limite, o processo é encerrado e a resposta é erro.
-- Programa ausente responde 503 (`unavailable`).
-- Só um `smartctl` roda por vez no servidor inteiro: pedidos repetidos de saúde entram na fila em vez de abrir um processo cada.
-- Montar e desmontar continuam até o fim mesmo se o navegador desistir do pedido no meio, para não deixar pasta vazia nem trava presa.
+### External processes
+- `lsblk`, `smartctl`, `mount` and `umount` run with separate arguments, no shell, and a timeout (10 s for `lsblk`, 60 s for `smartctl`, 30 s for mount and unmount). Once the limit passes, the process is killed and the response is an error.
+- A missing program responds 503 (`unavailable`).
+- Only one `smartctl` runs at a time across the whole server: repeated health requests queue up instead of each opening a process.
+- Mount and unmount run to the end even if the browser gives up on the request midway, so no empty folder or stuck lock is left behind.
 
-## Casos de borda
-- Disco removido entre a lista e o pedido: 404.
-- Rótulo com `../` ou `/`: `../etc` vira `_etc`, `a/b` vira `a_b`; o nome nunca sai de `Volumes/`.
-- Pasta com o mesmo nome que seja um link simbólico nunca é reaproveitada: o Lar cria sempre uma pasta nova.
-- `smartctl` antigo sem `--json`: a leitura falha como erro externo (500) e a lista mostra `unknown` com `smart_read_failed`.
-- Disco em repouso (HD parado): a leitura acorda o disco. Evitar isso fica para depois.
+## Edge cases
+- Disk removed between the list and the request: 404.
+- Label with `../` or `/`: `../etc` becomes `_etc`, `a/b` becomes `a_b`; the name never leaves `Volumes/`.
+- A folder with the same name that is a symbolic link is never reused: Lar always creates a new folder.
+- Old `smartctl` without `--json`: the read fails as an external error (500) and the list shows `unknown` with `smart_read_failed`.
+- Disk in standby (spun-down HDD): the read wakes the disk up. Avoiding that is left for later.

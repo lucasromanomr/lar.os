@@ -37,7 +37,7 @@ fn partition(n: &str, fs: &str, mount: Option<&str>) -> Partition {
     Partition {
         name: name(n),
         fs_type: Some(fs.into()),
-        label: Some("Fotos".into()),
+        label: Some("Photos".into()),
         uuid: Some("1234-ABCD".into()),
         size_bytes: 64_000_000_000,
         mount_point: mount.map(PathBuf::from),
@@ -302,7 +302,7 @@ async fn mounts_and_unmounts_a_usb_partition() {
     let app = app(state());
     let (status, json) = send(&app, "POST", "/api/v1/disks/sda1/mount").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(json["mountPoint"], "/DATA/Volumes/Fotos");
+    assert_eq!(json["mountPoint"], "/DATA/Volumes/Photos");
 
     let (status, json) = send(&app, "POST", "/api/v1/disks/sda1/mount").await;
     assert_eq!(status, StatusCode::CONFLICT);

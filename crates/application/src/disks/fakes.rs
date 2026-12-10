@@ -22,7 +22,7 @@ pub fn part(n: &str, mount: Option<&str>) -> Partition {
     Partition {
         name: name(n),
         fs_type: Some("exfat".into()),
-        label: Some("Fotos".into()),
+        label: Some("Photos".into()),
         uuid: None,
         size_bytes: 1000,
         mount_point: mount.map(PathBuf::from),
