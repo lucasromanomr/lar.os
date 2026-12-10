@@ -52,10 +52,11 @@ Ctrl+↑ ou gesto de três dedos no trackpad (quando disponível) mostra todas a
 - Respeita safe areas, teclado virtual e rotação; nada de zoom por toque.
 
 ## Apps
-- **Finder (Arquivos)**: barra lateral com Favoritos (Início, Documentos, Downloads, Mídia, Lixeira) e locais; barra de ferramentas com voltar/avançar, caminho, modos ícones/lista/colunas, busca. Lista com colunas ordenáveis (nome, data, tamanho, tipo). Duplo clique abre pasta; arrastar para mover; enviar arrastando do computador; menu de contexto (abrir, baixar, renomear, mover para a lixeira, nova pasta). Usa a API de `files`.
+- **Finder (Arquivos)**: barra lateral com Favoritos (Início, Documentos, Downloads, Mídia, Lixeira) e locais; barra de ferramentas com voltar/avançar, caminho, modos ícones e lista (colunas fica para depois), busca. Lista com colunas ordenáveis (nome, data, tamanho, tipo). Duplo clique abre pasta; arrastar para mover; enviar arrastando do computador; menu de contexto (abrir, baixar, renomear, mover para a lixeira, nova pasta). Usa a API de `files`.
 - **Terminal**: xterm.js ligado ao WebSocket do `terminal`, fonte monoespaçada do sistema, abas.
 - **Monitor**: o Monitor de Atividade atual, no novo visual.
-- **Ajustes**, **Loja** e **Apps** chegam na fase B (ver `docs/plan.md`).
+- **Ajustes**: versão inicial com aparência, Dock, papel de parede e conta, guardados no navegador; a versão completa no estilo Ajustes do Sistema chega na fase B.
+- **Loja** (por enquanto só um aviso) e **Apps** chegam na fase B (ver `docs/plan.md`).
 
 ## Casos de borda
 - Janela nunca fica totalmente fora da tela: ao redimensionar o navegador, é trazida de volta.
