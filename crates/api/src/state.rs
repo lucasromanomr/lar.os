@@ -16,4 +16,5 @@ pub struct AppState {
     pub shares: crate::shares::SharesState,
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,
+    pub tailscale: crate::tailscale::TailscaleState,
 }
