@@ -1,0 +1,56 @@
+// Remote access and HTTPS: certificates (`/api/v1/certificates`), Tailscale
+// (`/api/v1/tailscale`), Cloudflare Tunnel (`/api/v1/cloudflare`) and the gateway routes the
+// last two publish (`/api/v1/gateway/routes`).
+
+import { request } from "./client";
+import type { AcmeOverviewDto } from "./generated/AcmeOverviewDto";
+import type { AcmeSettingsRequest } from "./generated/AcmeSettingsRequest";
+import type { CertificateDto } from "./generated/CertificateDto";
+import type { CreateExposureRequest } from "./generated/CreateExposureRequest";
+import type { ExposureDto } from "./generated/ExposureDto";
+import type { PublicationDto } from "./generated/PublicationDto";
+import type { PublishBody } from "./generated/PublishBody";
+import type { RouteDto } from "./generated/RouteDto";
+import type { TailscaleStatusDto } from "./generated/TailscaleStatusDto";
+import type { TunnelDto } from "./generated/TunnelDto";
+import type { UpRequest } from "./generated/UpRequest";
+
+/** Where the device downloads the home network's certificate authority. */
+export const LOCAL_CA_URL = "/api/v1/certificates/local-ca.crt";
+/** The same authority as an Apple configuration profile (iPhone, iPad, Mac). */
+export const LOCAL_CA_PROFILE_URL = "/api/v1/certificates/local-ca.mobileconfig";
+
+export const certificatesApi = {
+  list: () => request<CertificateDto[]>("GET", "/v1/certificates"),
+  enableLocal: () => request<CertificateDto>("POST", "/v1/certificates/local"),
+  disableLocal: () => request<void>("DELETE", "/v1/certificates/local"),
+  acme: () => request<AcmeOverviewDto>("GET", "/v1/certificates/acme"),
+  saveAcme: (body: AcmeSettingsRequest) => request<AcmeOverviewDto>("PUT", "/v1/certificates/acme", body),
+  issueAcme: () => request<void>("POST", "/v1/certificates/acme/issue"),
+  saveCloudflareToken: (token: string) => request<void>("PUT", "/v1/certificates/dns/cloudflare", { token }),
+};
+
+export const tailscaleApi = {
+  status: () => request<TailscaleStatusDto>("GET", "/v1/tailscale/status"),
+  install: () => request<void>("POST", "/v1/tailscale/install"),
+  startService: () => request<void>("POST", "/v1/tailscale/service"),
+  up: (body: UpRequest) => request<void>("POST", "/v1/tailscale/up", body),
+  down: () => request<void>("POST", "/v1/tailscale/down"),
+  logout: () => request<void>("POST", "/v1/tailscale/logout"),
+  exposures: () => request<ExposureDto[]>("GET", "/v1/tailscale/exposures"),
+  expose: (body: CreateExposureRequest) => request<ExposureDto>("POST", "/v1/tailscale/exposures", body),
+  unexpose: (id: number) => request<void>("DELETE", `/v1/tailscale/exposures/${id}`),
+};
+
+export const cloudflareApi = {
+  tunnel: () => request<TunnelDto>("GET", "/v1/cloudflare/tunnel"),
+  setTunnel: (token: string) => request<TunnelDto>("PUT", "/v1/cloudflare/tunnel", { token }),
+  removeTunnel: () => request<void>("DELETE", "/v1/cloudflare/tunnel"),
+  publications: () => request<PublicationDto[]>("GET", "/v1/cloudflare/publications"),
+  publish: (body: PublishBody) => request<PublicationDto>("POST", "/v1/cloudflare/publications", body),
+  unpublish: (id: number) => request<void>("DELETE", `/v1/cloudflare/publications/${id}`),
+};
+
+export const routesApi = {
+  list: () => request<RouteDto[]>("GET", "/v1/gateway/routes"),
+};
