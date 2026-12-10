@@ -15,6 +15,7 @@ pub mod files;
 pub mod gateway;
 pub mod imports;
 pub mod links;
+pub mod media;
 pub mod migration;
 pub mod network;
 pub mod power;
@@ -45,6 +46,7 @@ pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .nest("/api/v1/system", system::routes(state.system))
         .nest("/api/v1/files", files::routes(state.files))
+        .nest("/api/v1/media", media::routes(state.media))
         .nest("/api/v1/store", store::routes(state.store))
         .nest(
             "/api/v1/apps",
