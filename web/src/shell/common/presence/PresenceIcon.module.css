@@ -1,0 +1,78 @@
+/* App icon states: faint ghost, progress bar under the glyph, status badge in the corner. */
+.wrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.icon {
+  display: inline-grid;
+  opacity: var(--ghost, 1);
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+/* A stopped app looks asleep. */
+.wrap:has(.neutral) .icon {
+  filter: grayscale(1);
+}
+
+.bar {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 9%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, black 35%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, white 30%, transparent);
+
+  & > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: white;
+    transition: width var(--duration-slow) var(--ease-out);
+  }
+}
+
+.badge {
+  --c: var(--label-2);
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: white;
+  background: var(--c);
+  box-shadow: 0 0 0 2px color-mix(in srgb, white 85%, transparent), var(--shadow-sm);
+  animation: badge-in var(--duration-base) var(--ease-spring);
+
+  & svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.neutral { --c: color-mix(in srgb, var(--label) 55%, #888); }
+.accent { --c: var(--accent); }
+.success { --c: var(--success); }
+.warning { --c: var(--warning); }
+.danger { --c: var(--danger); }
+
+/* Work under way: the badge breathes. */
+.busy {
+  animation: badge-in var(--duration-base) var(--ease-spring), pulse 1.6s var(--ease-out) infinite;
+}
+
+@keyframes badge-in {
+  from { scale: 0.3; opacity: 0; }
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, white 85%, transparent), 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent); }
+  50% { box-shadow: 0 0 0 2px color-mix(in srgb, white 85%, transparent), 0 0 0 6px transparent; }
+}

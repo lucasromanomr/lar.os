@@ -30,6 +30,9 @@ export function homeEntries(layout: HomeLayout, known: readonly string[], dock: 
   return raw.filter((entry, i) => entry.kind === "app" || (raw[i - 1]?.kind === "app" && raw.slice(i + 1).some((next) => next.kind === "app")));
 }
 
+/** Home screen id of an installed (Docker) app, apart from the built-in apps' ids. */
+export const installedId = (appId: string) => `installed:${appId}`;
+
 /** Removes an app from the home screen; it stays in Add to bring back. */
 export function hideApp(layout: HomeLayout, id: string): HomeLayout {
   return { ...layout, hidden: [...new Set([...layout.hidden, id])] };
