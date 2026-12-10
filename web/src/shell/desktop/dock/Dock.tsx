@@ -1,4 +1,4 @@
-import { LayoutGrid, PanelsTopLeft } from "lucide-react";
+import { LayoutGrid, PanelsTopLeft } from "@/design/icons";
 import { APPS, findApp } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
 import { t } from "@/i18n";

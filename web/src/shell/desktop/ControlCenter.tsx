@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Info, LogOut, Moon, Settings, Sun, SunMoon } from "lucide-react";
+import { Info, LogOut, Moon, Settings, Sun, SunMoon } from "@/design/icons";
 import { ACCENTS, type Theme, cx, useAppearance } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Desktop.module.css";

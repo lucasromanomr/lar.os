@@ -6,6 +6,7 @@
 pub mod apps;
 pub mod auth;
 pub mod certificates;
+pub mod cloud_drives;
 pub mod cloudflare;
 pub mod disks;
 pub mod error;

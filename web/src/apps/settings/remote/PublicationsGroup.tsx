@@ -1,4 +1,4 @@
-import { Plus, Radio, Trash2 } from "lucide-react";
+import { Plus, RadioTower, Trash2 } from "@/design/icons";
 import { useCallback, useState } from "react";
 import type { RouteDto } from "@/api/generated/RouteDto";
 import { cloudflareApi } from "@/api/remoteAccess";
@@ -37,7 +37,7 @@ export function PublicationsGroup({ routes, apiTokenConfigured }: Props) {
     <ListGroup title={title}
       footer={<>{t(hint)}{action.error && <span className={styles.error} role="alert"> {action.error}</span>}</>}>
       {list.map((p) => (
-        <ListRow key={p.id} leading={<AppIcon icon={Radio} tone="orange" size={30} />}
+        <ListRow key={p.id} leading={<AppIcon icon={RadioTower} tone="orange" size={30} />}
           title={<a className={styles.link} href={p.url} target="_blank" rel="noreferrer noopener">{p.hostname}</a>}
           subtitle={label(p.routeId)}
           trailing={

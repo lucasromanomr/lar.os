@@ -1,4 +1,4 @@
-import { Network } from "lucide-react";
+import { Network } from "@/design/icons";
 import { useState } from "react";
 import type { TailscaleStatusDto } from "@/api/generated/TailscaleStatusDto";
 import { tailscaleApi } from "@/api/remoteAccess";

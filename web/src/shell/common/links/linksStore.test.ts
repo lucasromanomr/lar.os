@@ -69,4 +69,21 @@ describe("linksStore", () => {
     await Promise.all([pending, adding]);
     expect(titles()).toContain("Printer");
   });
+
+  it("never sends a change queued before a sign-out", async () => {
+    let release = () => undefined as void;
+    const methods: string[] = [];
+    setTransport(async (input, init) => {
+      methods.push(init?.method ?? "GET");
+      if (methods.length === 1) await new Promise<void>((resolve) => (release = resolve));
+      return transport(input, init);
+    });
+    const pending = loadLinks();
+    const adding = addLink({ title: "Late", url: "https://late.local" });
+    resetLinks();
+    release();
+    await pending;
+    await expect(adding).rejects.toThrow("session changed");
+    expect(methods).toEqual(["GET"]);
+  });
 });

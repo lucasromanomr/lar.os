@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/design/icons";
 import type { ReactNode } from "react";
 import { Button, EmptyState, Spinner } from "@/design";
 import { t } from "@/i18n";

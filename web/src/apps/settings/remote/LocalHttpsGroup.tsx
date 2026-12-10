@@ -1,4 +1,4 @@
-import { House } from "lucide-react";
+import { House } from "@/design/icons";
 import { useCallback } from "react";
 import { LOCAL_CA_PROFILE_URL, LOCAL_CA_URL, certificatesApi } from "@/api/remoteAccess";
 import { AppIcon, Badge, Button, ListGroup, ListRow } from "@/design";

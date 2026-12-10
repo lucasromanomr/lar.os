@@ -1,4 +1,4 @@
-import { Globe, KeyRound, ShieldCheck } from "lucide-react";
+import { Globe, KeyRound, ShieldCheck } from "@/design/icons";
 import { useCallback, useState } from "react";
 import { certificatesApi } from "@/api/remoteAccess";
 import { AppIcon, Badge, Button, ListGroup, ListRow } from "@/design";

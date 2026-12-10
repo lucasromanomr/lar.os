@@ -15,6 +15,8 @@ pub enum VolumeKindDto {
     Usb,
     Smb,
     Nfs,
+    /// A cloud drive (Google Drive).
+    Cloud,
 }
 
 /// One USB partition or network mount under `Volumes/`.
@@ -43,6 +45,7 @@ impl From<Volume> for VolumeDto {
                 VolumeKind::Usb => VolumeKindDto::Usb,
                 VolumeKind::Smb => VolumeKindDto::Smb,
                 VolumeKind::Nfs => VolumeKindDto::Nfs,
+                VolumeKind::Cloud => VolumeKindDto::Cloud,
             },
             mounted: v.mounted,
             total_bytes: v.total_bytes,

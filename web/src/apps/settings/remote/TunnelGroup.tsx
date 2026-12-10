@@ -1,4 +1,4 @@
-import { Cloud } from "lucide-react";
+import { Cloud } from "@/design/icons";
 import { useState } from "react";
 import type { TunnelDto } from "@/api/generated/TunnelDto";
 import { cloudflareApi } from "@/api/remoteAccess";

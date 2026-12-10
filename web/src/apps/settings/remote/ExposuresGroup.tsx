@@ -1,4 +1,4 @@
-import { AppWindow, Plus, Trash2 } from "lucide-react";
+import { AppWindow, Plus, Trash2 } from "@/design/icons";
 import { useCallback, useState } from "react";
 import type { RouteDto } from "@/api/generated/RouteDto";
 import { tailscaleApi } from "@/api/remoteAccess";

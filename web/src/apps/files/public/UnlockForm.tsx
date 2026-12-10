@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/design/icons";
 import { type FormEvent, useState } from "react";
 import { publicShareApi } from "@/api/shareLinks";
 import { Button, TextField } from "@/design";
