@@ -82,6 +82,7 @@ fn app(probe: Fixed) -> axum::Router {
         get_summary: GetSystemSummary::new(Arc::new(probe)),
         get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
+        trial: false,
     };
     axum::Router::new().nest("/api/v1/system", system::routes(state))
 }
