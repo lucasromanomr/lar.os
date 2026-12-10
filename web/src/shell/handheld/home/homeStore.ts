@@ -1,7 +1,7 @@
 // The home screen layout of this device, kept in localStorage like an iPhone keeps its own
 // home screen: another phone or the desktop has its own arrangement.
 import { useSyncExternalStore } from "react";
-import { DEFAULT_LAYOUT, type HomeLayout, parseLayout } from "./homeLayout";
+import { DEFAULT_LAYOUT, type HomeLayout, type WidgetList, parseLayout } from "./homeLayout";
 
 const KEY = "lar.home";
 const listeners = new Set<() => void>();
@@ -32,6 +32,11 @@ export function updateHome(change: (layout: HomeLayout) => HomeLayout): void {
     // shortcut: storage full or blocked keeps the change for this visit only.
   }
   for (const listener of listeners) listener();
+}
+
+/** Changes only the home screen's widgets, for the editors shared with the desktop. */
+export function updateHomeWidgets(change: (list: WidgetList) => WidgetList): void {
+  updateHome((layout) => ({ ...layout, widgets: change(layout).widgets }));
 }
 
 /** The home screen layout, re-rendering when it changes. */

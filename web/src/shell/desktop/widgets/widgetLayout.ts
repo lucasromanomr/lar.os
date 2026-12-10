@@ -2,10 +2,13 @@
 // can drag them, and a drop lands on an invisible grid (like table cells): half a small
 // widget plus half a gap, so small and wide widgets line up in rows and columns. A widget
 // never lands on another; it takes the nearest free spot instead.
+import type { HomeWidget } from "../../handheld/home/homeLayout";
 import type { Point } from "../layoutStore";
 
-export type WidgetId = "widget:storage" | "widget:system" | "widget:network" | "widget:uptime";
+/** `widget:<id>` of a widget in the desktop's list. */
+export type WidgetId = string;
 export type Size = { w: number; h: number };
+export type Placed = { id: WidgetId; size: Size };
 
 const SMALL: Size = { w: 168, h: 168 };
 const WIDE: Size = { w: 352, h: 168 };
@@ -15,17 +18,16 @@ const EDGE = 24;
 /** One grid step: two steps hold a small widget and the gap after it. */
 export const STEP = (SMALL.w + GAP) / 2;
 
-export const WIDGETS: readonly { id: WidgetId; size: Size }[] = [
-  { id: "widget:storage", size: SMALL },
-  { id: "widget:system", size: SMALL },
-  { id: "widget:network", size: WIDE },
-  { id: "widget:uptime", size: SMALL },
-];
+/** The block a widget takes on the desktop. */
+export const placedOf = (widget: HomeWidget): Placed => ({ id: `widget:${widget.id}`, size: widget.size === "wide" ? WIDE : SMALL });
 
 /** Left edge of the default column; the grid's columns are counted from it. */
 const columnLeft = (width: number) => width - EDGE - WIDE.w;
 
-/** The default column: two squares, the wide network card, then uptime, against the right edge. */
+/**
+ * The default column: two squares, the wide network card, then uptime, against the right edge.
+ * A widget added later starts at the top of the column and takes the nearest free cell.
+ */
 export function defaultSpot(id: WidgetId, width: number): Point {
   const left = columnLeft(width);
   const row = (n: number) => EDGE + n * (SMALL.h + GAP);
@@ -34,6 +36,7 @@ export function defaultSpot(id: WidgetId, width: number): Point {
     case "widget:system": return { x: left + SMALL.w + GAP, y: row(0) };
     case "widget:network": return { x: left, y: row(1) };
     case "widget:uptime": return { x: left, y: row(2) };
+    default: return { x: left, y: row(0) };
   }
 }
 
@@ -66,9 +69,9 @@ export function snap(point: Point, size: Size, others: readonly Box[], width: nu
 }
 
 /** Every widget's spot: the saved (or default) one snapped to the grid, in list order, never overlapping. */
-export function widgetSpots(saved: ReadonlyMap<string, Point>, width: number, height: number) {
+export function widgetSpots(widgets: readonly Placed[], saved: ReadonlyMap<string, Point>, width: number, height: number) {
   const placed: (Box & { id: WidgetId; size: Size; spot: Point })[] = [];
-  for (const { id, size } of WIDGETS) {
+  for (const { id, size } of widgets) {
     const spot = snap(saved.get(id) ?? defaultSpot(id, width), size, placed, width, height);
     placed.push({ id, size, spot, ...spot, ...size });
   }

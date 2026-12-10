@@ -9,7 +9,7 @@ import { useNow } from "../common/useNow";
 import { AddWidget } from "./home/AddWidget";
 import { HomeDock } from "./home/HomeDock";
 import { HomePager } from "./home/HomePager";
-import { useHomeLayout } from "./home/homeStore";
+import { updateHomeWidgets, useHomeLayout } from "./home/homeStore";
 import type { GridControl } from "./home/useGridDrag";
 import { useHomeItems } from "./home/useHomeItems";
 import { WidgetSettings } from "./home/WidgetSettings";
@@ -45,7 +45,8 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
   const pagerRef = useRef<GridControl | null>(null);
   // A phone Dock holds four apps, like iOS; a tablet's has room for more.
   const dockMax = useMediaQuery("(min-width: 700px)") ? 8 : 4;
-  const { pins } = useHomeLayout();
+  const layout = useHomeLayout();
+  const { pins } = layout;
   const { items, target, dock } = useHomeItems({ summary, editing, onOpen, onEditHome: editHome, onCustomize: setCustomizing, onEditLink: setEditingLink, pager: pagerRef, dockMax });
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
         <HomePager items={items} editing={editing} pins={pins} target={target} onBackground={() => setEditing(false)} label={t("shell.apps")} controlRef={pagerRef} />
         <HomeDock apps={dock} onOpen={onOpen} editing={editing} onEditHome={editHome} />
         {editingLink && <LinkDialog link={editingLink === "new" ? undefined : editingLink} onClose={() => setEditingLink(null)} />}
-        {customizing && <WidgetSettings id={customizing} onClose={() => setCustomizing(null)} />}
+        {customizing && <WidgetSettings id={customizing} widgets={layout.widgets} update={updateHomeWidgets} onClose={() => setCustomizing(null)} />}
         {adding && <AddWidget onClose={() => setAdding(false)} />}
       </div>
     </ContextMenuArea>
