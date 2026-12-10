@@ -1,268 +1,268 @@
-# Benchmark: o Lar frente aos outros servidores domésticos
+# Benchmark: Lar against other home server systems
 
-Levantamento de 10/12/2026. Objetivo: saber o que o Lar precisa ter para substituir o Home io 2.0 no Pi do Lucas, e onde ele pode ficar à frente de todos.
+Surveyed on 2026-12-10. Goal: know what Lar needs to replace Home io 2.0 on Lucas's Pi, and where it can get ahead of all of them.
 
-Fontes ao final. Versões e datas são as que as fontes mostram nesta data; onde não consegui confirmar algo, está marcado com "?".
+Sources are listed at the end. Versions and dates are the ones the sources show on that date; anything I could not confirm is marked "?".
 
-## Resumo
+## Summary
 
-1. **O pacote básico virou padrão.** Loja de apps em Docker, HTTPS, acesso remoto, fotos com IA local, GPU para apps, máquinas virtuais e um servidor MCP para agentes de IA: umbrelOS 2.0, ZimaOS 1.8 e Home io 2.0 já têm quase tudo isso. Ter esses itens não diferencia, mas não tê-los desqualifica.
-2. **O Lar precisa de todo o Home io 2.0, menos o `name.homeio.me`** (o serviço remoto pago deles). Isso soma uns 70 itens; o Lar tem hoje login, monitor, processos, arquivos (API), terminal e a interface inicial. O plano já cobre a maioria nas etapas 3 a 7, mas faltam 26 itens que não estão em nenhuma etapa (lista na seção 4).
-3. **Acesso remoto e HTTPS são obrigatórios e o Lar pode fazer melhor que todos.** Tailscale, Cloudflare Tunnel, domínio próprio com Let's Encrypt, proxy reverso por app e HTTPS na rede local, tudo dentro do próprio binário, sem nginx, Caddy ou Traefik à parte. Nenhum concorrente junta os cinco.
-4. **Desempenho é a vantagem que já existe.** O Lar usa 10 MB de RAM; o Home io 2.0 usa cerca de 370 MB (Node + Postgres) e compila no Pi a cada atualização. Os outros também carregam Node, Postgres, MongoDB ou um sistema operacional inteiro.
-5. **Onde ninguém chegou:** confiança (linha do tempo com desfazer, atualização de app com volta automática, teste de restauração do backup), automações nativas, painel de exposição à internet, migração de outro sistema e celular como controle remoto. São os diferenciais propostos na seção 5.
+1. **The basic package is now standard.** Docker app store, HTTPS, remote access, photos with local AI, GPU for apps, virtual machines and an MCP server for AI agents: umbrelOS 2.0, ZimaOS 1.8 and Home io 2.0 already have nearly all of it. Having these does not set Lar apart, but lacking them rules it out.
+2. **Lar needs all of Home io 2.0 except `name.homeio.me`** (their paid remote service). That is about 70 items; today Lar has sign-in, monitor, processes, files (API), terminal and the first UI. The plan already covers most of them in stages 3 to 7, but 26 items are in no stage yet (list in section 4).
+3. **Remote access and HTTPS are mandatory, and Lar can do them better than anyone.** Tailscale, Cloudflare Tunnel, own domain with Let's Encrypt, per-app reverse proxy and HTTPS on the local network, all inside the binary itself, with no separate nginx, Caddy or Traefik. No competitor combines all five.
+4. **Performance is the advantage Lar already has.** Lar uses 10 MB of RAM; Home io 2.0 uses about 370 MB (Node + Postgres) and builds on the Pi at every update. The others also carry Node, Postgres, MongoDB or a whole operating system.
+5. **Where nobody has arrived:** trust (timeline with undo, app updates with automatic rollback, backup restore tests), native automations, an internet exposure panel, migration from another system, and the phone as a remote control. These are the differentiators proposed in section 5.
 
-## 1. Quem foi comparado
+## 1. Who was compared
 
-| Sistema | Versão (data) | Base e licença | Para quem | Ponto forte | Ponto fraco |
+| System | Version (date) | Base and license | Audience | Strength | Weakness |
 |---|---|---|---|---|---|
-| **Home io 2.0** (upstream) | 2.0.0, dez/2026 | Next.js/Node + PostgreSQL + nginx + serviço de upload em Go; AGPL-3.0 | Quem quer um "desktop" do servidor no navegador | Interface de desktop, pacote 2.0 muito completo, adoção de contêineres soltos | Pesado (≈370 MB em repouso, 1,6 GB instalado), compila no aparelho a cada update, sem layout de celular na web, sem i18n, um usuário só até a 2.2 |
-| **umbrelOS** | 2.0.0 (22/09), 2.1.0-beta.4 (08/12) | Sistema completo sobre Debian, Node.js + Docker; licença PolyForm (não comercial) | Leigos com o Umbrel Home ou um Pi | Acabamento, multiusuário, FailSafe (RAID e RAID-Z), Rewind, GPU automática, MCP por agente, apps para Mac/Android/Windows | Pesado em Pi com vários apps (relatos de 85% de RAM no Pi 5), licença restritiva, sem automações |
-| **ZimaOS** | 1.8.1 (02/12) | Sistema imutável da IceWhale, serviços em Go; edição grátis e Plus paga (US$ 29) | Donos de hardware Zima e NAS caseiro em x86 | RAID 0/1/5/6, Galeria com busca, atualização A/B, controle de ventoinha, Zima Client | Parte dos recursos pagos, foco em hardware próprio, código não totalmente aberto |
-| **CasaOS** | 0.4.15 (dez/2024) | Serviços em Go sobre Debian/Ubuntu; Apache-2.0 | Quem quer algo leve sobre um Linux já instalado | Leve, catálogo grande (a loja teve versão 2.0.0 em jul/2026) | Núcleo parado há quase 2 anos; a IceWhale migrou o esforço para o ZimaOS |
-| **Cosmos Server** | 0.24.1 (29/11) | Binário Go + MongoDB; licença própria com partes pagas | Homelab técnico preocupado com segurança | Proxy reverso com HTTPS, SSO/OpenID para qualquer app, VPN Constellation, SmartShield (limite de taxa, bloqueio de bots), backup Restic | Interface técnica, CVE de bypass de autenticação corrigido em 0.22.19 |
-| **Runtipi** | 4.12.0 (31/10) | Node + PostgreSQL + fila + Traefik; GPL-3.0 | Um usuário num VPS ou NUC | Update de app com volta se falhar, migrações de app com backup antes, HTTPS local com CA própria; MCP em pesquisa | Sem mobile, monitoramento simples, loja fechada para customização profunda |
-| **YunoHost** | 12.x (12.0 em nov/2024) | Distribuição Debian, Python, pacotes nativos (sem Docker); AGPL-3.0 | Auto-hospedagem de e-mail, sites e apps web | SSO e portal do usuário, e-mail completo, catálogo enorme | Evolução lenta, não usa contêineres, sem foco em mídia ou NAS |
-| **TrueNAS 26** | beta.2 (jun/2026), estável ainda não confirmada | Debian + ZFS; GPL | NAS sério | ZFS, LXC com GPU, WebShare com busca, proteção contra ransomware, MCP em prévia | Só x86, curva alta, pouco amigável |
-| **Unraid** | 7.4.x (2026) | Slackware; pago | NAS caseiro com discos de tamanhos diferentes | Paridade com discos mistos, boot interno desde 7.3, limites de memória por contêiner, API e SSO | Pago, só x86 |
-| **Olares** | 2026 | Kubernetes; AGPL-3.0 | IA local em hardware próprio | GPU compartilhada entre nós, agentes com modelos locais, Tailscale/Headscale/Cloudflare/FRP embutidos | Kubernetes num Pi é pesado demais |
-| **StartOS** | 0.4.0 (jul/2026) | Distribuição própria; MIT | Bitcoin e privacidade | Backups criptografados, acesso por Tor, StartTunnel (WireGuard próprio) | Catálogo estreito |
+| **Home io 2.0** (upstream) | 2.0.0, Dec 2026 | Next.js/Node + PostgreSQL + nginx + Go upload service; AGPL-3.0 | People who want a server "desktop" in the browser | Desktop UI, very complete 2.0 package, adopts stray containers | Heavy (≈370 MB idle, 1.6 GB installed), builds on the device at every update, no phone layout on the web, no i18n, single user until 2.2 |
+| **umbrelOS** | 2.0.0 (Sep 22), 2.1.0-beta.4 (Dec 8) | Full OS on Debian, Node.js + Docker; PolyForm (non-commercial) | Non-technical users with an Umbrel Home or a Pi | Polish, multi-user, FailSafe (RAID and RAID-Z), Rewind, automatic GPU, per-agent MCP tokens, iOS/Mac/Android/Windows apps | Heavy on a Pi with several apps (reports of 85% RAM on a Pi 5), restrictive license, no automations |
+| **ZimaOS** | 1.8.1 (Dec 2) | Immutable OS by IceWhale, Go services; free edition and paid Plus (US$ 29) | Zima hardware owners and x86 home NAS | RAID 0/1/5/6, Gallery with search, A/B updates, fan control, Zima Client | Some features paid, focus on own hardware, code not fully open |
+| **CasaOS** | 0.4.15 (Dec 2024) | Go services on Debian/Ubuntu; Apache-2.0 | People who want something light on an existing Linux | Light, large catalog (the store had a 2.0.0 release in Jul 2026) | Core stalled for almost 2 years; IceWhale moved its effort to ZimaOS |
+| **Cosmos Server** | 0.24.1 (Nov 29) | Go binary + MongoDB; own license with paid parts | Security-minded technical homelab | Reverse proxy with HTTPS, SSO/OpenID for any app, Constellation VPN (Nebula), SmartShield (rate limit, bot blocking), Restic backup | Technical UI, authentication bypass CVE fixed in 0.22.19 |
+| **Runtipi** | 4.12.0 (Oct 31) | Node + PostgreSQL + queue + Traefik; GPL-3.0 | One user on a VPS or NUC | App update with rollback on failure, app migrations with a backup first, local HTTPS with its own CA; MCP in research | No mobile, simple monitoring, store closed to deep customization |
+| **YunoHost** | 12.x (12.0 in Nov 2024) | Debian distribution, Python, native packages (no Docker); AGPL-3.0 | Self-hosting email, sites and web apps | SSO and user portal, full email, huge catalog | Slow to evolve, no containers, no media or NAS focus |
+| **TrueNAS 26** | beta.2 (Jun 2026), stable not confirmed | Debian + ZFS; GPL | Serious NAS | ZFS, LXC with GPU, WebShare with search, ransomware protection, MCP in preview | x86 only, steep learning curve |
+| **Unraid** | 7.4.x (2026) | Slackware; paid | Home NAS with mixed-size disks | Parity with mixed disks, internal boot since 7.3, per-container memory limits, API and SSO | Paid, x86 only |
+| **Olares** | 2026 | Kubernetes; AGPL-3.0 | Local AI on own hardware | GPU shared across nodes, agents with local models, built-in Tailscale/Headscale/Cloudflare/FRP | Kubernetes on a Pi is too heavy |
+| **StartOS** | 0.4.0 (Jul 2026) | Own distribution; MIT | Bitcoin and privacy | Encrypted backups, Tor access, StartTunnel (own WireGuard) | Narrow catalog |
 
-Também olhei, sem entrar na matriz: **HexOS** (interface sobre o TrueNAS, com "Buddy Backup" entre amigos), **Pangolin** (túnel com proxy reverso hospedado num VPS próprio, alternativa ao Cloudflare Tunnel) e **Talome** (IA como interface principal).
+Also looked at, outside the matrix: **HexOS** (UI on top of TrueNAS, with a planned "Buddy Backup" between friends), **Pangolin** (tunnel with a reverse proxy hosted on your own VPS, an alternative to Cloudflare Tunnel) and **Talome** (AI as the main interface).
 
-## 2. Desempenho e entrega
+## 2. Performance and delivery
 
-| Sistema | RAM em repouso | Instalação | Como atualiza | Pi (arm64) |
+| System | Idle RAM | Install | How it updates | Pi (arm64) |
 |---|---|---|---|---|
-| **Lar** (hoje) | **10 MB** (pico 28 MB) | binário de 6,7 MB + interface de 664 KB | binário pronto, troca atômica com volta (etapa 7) | sim, alvo principal |
-| Home io 2.0 | ≈370 MB (Node 224 + Postgres 145, medido) | ≈1,6 GB | `git pull` + build no aparelho; volta se o build falhar | sim |
-| umbrelOS | ? (sistema completo + Node; usa zram) | imagem de sistema | imagem OTA | sim |
-| ZimaOS | ? (Go, mais leve) | imagem de sistema | A/B com volta | foco x86 |
-| CasaOS | baixo (Go) | script sobre Debian | script | sim |
-| Cosmos | Go + MongoDB (o Mongo pesa) | contêiner | contêiner | sim |
-| Runtipi | Node + Postgres + fila + Traefik | contêineres | CLI | sim |
-| YunoHost | médio (Python + nginx + serviços) | distribuição | apt | sim |
-| TrueNAS / Unraid | alto (ZFS, VMs) | sistema | imagem | não |
+| **Lar** (today) | **10 MB** (28 MB peak) | 6.7 MB binary + 664 KB UI | prebuilt binary, atomic swap with rollback (stage 7) | yes, main target |
+| Home io 2.0 | ≈370 MB (Node 224 + Postgres 145, measured) | ≈1.6 GB | `git pull` + build on the device; rolls back if the build fails | yes |
+| umbrelOS | ? (full OS + Node; uses zram) | OS image | OTA image | yes |
+| ZimaOS | ? (Go, lighter) | OS image | A/B with rollback | x86 focus |
+| CasaOS | low (Go) | script on Debian | script | yes |
+| Cosmos | Go + MongoDB (Mongo is the heavy part) | container | container | yes |
+| Runtipi | Node + Postgres + queue + Traefik | containers | CLI | yes |
+| YunoHost | medium (Python + nginx + services) | distribution | apt | yes |
+| TrueNAS / Unraid | high (ZFS, VMs) | OS | image | no |
 
-Números com "?" não foram medidos por mim. O orçamento do Lar é ficar abaixo de 60 MB com tudo ligado (`AGENTS.md`, seção 10). Esse número precisa virar argumento visível: um cartão no Monitor mostrando quanto o próprio Lar usa.
+Numbers marked "?" were not measured by me. Lar's budget is to stay below 60 MB with everything on (`AGENTS.md`, section 10). That number should become a visible argument: a card in the Monitor showing how much Lar itself uses.
 
-## 3. Matriz de funcionalidades
+## 3. Feature matrix
 
-Legenda: ● tem · ◐ parcial ou pago · — não tem · ? não confirmado.
-Coluna **Lar**: ✅ feito · 🔄 em andamento · ⏳N planejado na etapa N do `docs/plan.md` · ➕ **não está no plano** (proposta).
-Colunas: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C** CasaOS · **Co** Cosmos · **R** Runtipi · **Y** YunoHost · **N** TrueNAS/Unraid.
+Legend: ● has it · ◐ partial or paid · — does not have it · ? not confirmed.
+**Lar** column: ✅ done · 🔄 in progress · ⏳N planned in stage N of `docs/plan.md` · ➕ **not in the plan** (proposal).
+Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C** CasaOS · **Co** Cosmos · **R** Runtipi · **Y** YunoHost · **N** TrueNAS/Unraid.
 
-### 3.1 Acesso remoto, HTTPS e exposição (essencial para o Lucas)
+### 3.1 Remote access, HTTPS and exposure (essential for Lucas)
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Tailscale: instalar, entrar na tailnet e ver estado pela interface | ● | ◐ (app) | ◐ (app) | — | — | ◐ (app) | — | ◐ (plugin/app) | ⏳5 |
-| SSH aceito só pela tailnet | ● | — | — | — | — | — | — | — | ➕ |
-| HTTPS dentro da tailnet (certificado `*.ts.net`, `tailscale serve`) | — | — | — | — | — | — | — | — | ➕ |
-| Cloudflare Tunnel com token colado na interface | ● | ◐ (app) | ◐ (app) | — | — | ◐ | — | ◐ | ⏳5 |
-| Publicar um app num hostname público pelo Tunnel (DNS + regra criados pela API) | ● | — | — | — | — | — | — | — | ➕ |
-| Domínio próprio com Let's Encrypt (HTTP-01) | ● | — | ◐ (SSL 1.5) | — | ● | ● | ● | ● | ⏳5 |
-| Certificado curinga por DNS-01 (Cloudflare e outros) | ? | — | — | — | ● | ● | — | ◐ | ➕ |
-| Proxy reverso embutido, um subdomínio por app | ● (nginx) | ● | — | — | ● | ● (Traefik) | ● | ◐ | ➕ |
-| HTTPS na rede local com CA própria (sem aviso do navegador depois de instalar a CA) | — | ● (HTTPS automático) | — | — | ◐ | ● | — | — | ➕ |
-| DNS dinâmico (DDNS) | — | — | — | — | ● | — | ● | ◐ | ➕ |
-| Servidor WireGuard próprio com QR code para o celular | — | — | — | — | — (VPN Constellation é Nebula) | — | — | ◐ | ➕ |
-| App público atrás do login do servidor, com limite por endereço | ● | — | — | — | ● (SmartShield) | — | ● (SSO) | — | ➕ |
-| Login único (SSO/OpenID) para os apps instalados | — | — | — | — | ● | — | ● | ◐ (Unraid) | ➕ |
-| IP fixo que se desfaz sozinho se o servidor ficar inacessível | ● | — | — | — | — | — | — | — | ⏳4 |
-| Wake-on-LAN de outras máquinas | ● | — | — | — | — | — | — | ◐ | ⏳4 |
-| Serviço remoto da própria empresa (`name.homeio.me`, relay do Zima) | ● | — | ◐ | — | — | — | — | ◐ (Unraid Connect) | **fora do escopo** |
+| Tailscale: install, join the tailnet and see status from the UI | ● | ◐ (app) | ◐ (app) | — | — | ◐ (app) | — | ◐ (plugin/app) | ⏳5 |
+| SSH accepted only over the tailnet | ● | — | — | — | — | — | — | — | ➕ |
+| HTTPS inside the tailnet (`*.ts.net` certificate, `tailscale serve`) | — | — | — | — | — | — | — | — | ➕ |
+| Cloudflare Tunnel with the token pasted in the UI | ● | ◐ (app) | ◐ (app) | — | — | ◐ | — | ◐ | ⏳5 |
+| Publish an app on a public Tunnel hostname (DNS + rule created through the API) | ● | — | — | — | — | — | — | — | ➕ |
+| Own domain with Let's Encrypt (HTTP-01) | ● | — | ◐ (SSL 1.5) | — | ● | ● | ● | ● | ⏳5 |
+| Wildcard certificate via DNS-01 (Cloudflare and others) | ? | — | — | — | ● | ● | — | ◐ | ➕ |
+| Built-in reverse proxy, one subdomain per app | ● (nginx) | ● | — | — | ● | ● (Traefik) | ● | ◐ | ➕ |
+| HTTPS on the local network with its own CA (no browser warning once the CA is installed) | — | ● (automatic HTTPS) | — | — | ◐ | ● | — | — | ➕ |
+| Dynamic DNS (DDNS) | — | — | — | — | ● | — | ● | ◐ | ➕ |
+| Own WireGuard server with a QR code for the phone | — | — | — | — | — (Constellation is Nebula) | — | — | ◐ | ➕ |
+| Public app behind the server sign-in, with a per-address limit | ● | — | — | — | ● (SmartShield) | — | ● (SSO) | — | ➕ |
+| Single sign-on (SSO/OpenID) for installed apps | — | — | — | — | ● | — | ● | ◐ (Unraid) | ➕ |
+| Fixed IP that undoes itself if the server becomes unreachable | ● | — | — | — | — | — | — | — | ⏳4 |
+| Wake-on-LAN for other machines | ● | — | — | — | — | — | — | ◐ | ⏳4 |
+| Vendor's own remote service (`name.homeio.me`, Zima relay) | ● | — | ◐ | — | — | — | — | ◐ (Unraid Connect) | **out of scope** |
 
-### 3.2 Núcleo, contas e segurança
+### 3.2 Core, accounts and security
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Primeiro acesso cria o administrador | ● | ● | ● | ● | ● | ● | ● | ● | ✅ |
-| Assistente de primeira configuração (fuso, disco, acesso remoto, 2FA, primeiro app, restaurar backup) | ● | ● | ● | — | ● | — | ● | ● | ➕ |
-| 2FA por TOTP com códigos de reserva | ● | ● | — | — | ● | ● | — | ● | ⏳5 |
+| First visit creates the administrator | ● | ● | ● | ● | ● | ● | ● | ● | ✅ |
+| First-run wizard (time zone, disk, remote access, 2FA, first app, restore backup) | ● | ● | ● | — | ● | — | ● | ● | ➕ |
+| TOTP 2FA with backup codes | ● | ● | — | — | ● | ● | — | ● | ⏳5 |
 | Passkeys (Face ID, Windows Hello) | — | — | — | — | — | — | — | — | ➕ |
-| Vários usuários com pasta pessoal e apps compartilhados | — (2.2) | ● | ◐ | — | ● | — | ● | ● | ⏳5 |
-| Dispositivos conectados, acessos recentes, senha pedida de novo antes de ação irreversível | ● | ◐ | — | — | — | — | — | ◐ | ⏳5 |
-| Aviso de tentativas de login repetidas | ● | — | — | — | ● | — | ● (fail2ban) | — | ⏳5 |
-| Exportar e importar as configurações num arquivo com senha | ● | — | — | — | ● | — | ● | ● | ➕ |
-| Atualização do próprio sistema com volta automática | ● | ● | ● (A/B) | — | — | — | — | ● | ⏳7 |
-| Canal beta de atualização | ● | ● | ● | — | ● | ● | ● | ● | ➕ |
-| Interface traduzida (pt-BR) | — | ● (17+) | ● | ● | ◐ | ● | ● | ◐ | ✅ (pt-BR, en) |
-| Uso de memória baixo o bastante para Pi de 1 GB | — | — | ? | ● | — | — | ◐ | — | ✅ |
+| Several users with a personal folder and shared apps | — (2.2) | ● | ◐ | — | ● | — | ● | ● | ⏳5 |
+| Signed-in devices, recent sign-ins, password asked again before an irreversible action | ● | ◐ | — | — | — | — | — | ◐ | ⏳5 |
+| Alert on repeated failed sign-ins | ● | — | — | — | ● | — | ● (fail2ban) | — | ⏳5 |
+| Export and import settings in a password-protected file | ● | — | — | — | ● | — | ● | ● | ➕ |
+| Self-update with automatic rollback | ● | ● | ● (A/B) | — | — | — | — | ● | ⏳7 |
+| Beta update channel | ● | ● | ● | — | ● | ● | ● | ● | ➕ |
+| UI translated (pt-BR) | — | ● (17+) | ● | ● | ◐ | ● | ● | ◐ | ✅ (pt-BR, en) |
+| Low enough memory for a 1 GB Pi | — | — | ? | ● | — | — | ◐ | — | ✅ |
 
 ### 3.3 Interface
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Área de trabalho com janelas, Dock, encaixe | ● | ◐ (sem janelas) | ◐ | — | — | — | — | — | 🔄3 |
-| Layout de celular e tablet na web | — (só app fechado) | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ (base) / 🔄3 |
-| App nativo (iOS/Android) | ● (fechado) | ● (iOS, Mac, Android, Windows) | ● (Zima Client) | — | — | — | — | — | ⏳ (Tauri, sem etapa) |
-| Busca global (⌘K) | ● | ● (busca por conteúdo) | ● (Spotlight) | — | — | — | — | — | ➕ |
-| Monitor com histórico de 1 h e 1 dia | ● | ● | ● | ◐ | ● | ◐ | — | ● | ◐ (tempo real ✅, histórico ➕) |
-| Processos do servidor | ● | — | — | — | — | — | — | ◐ | ✅ |
-| Terminal no navegador | ● | ● | ● | ● | ● | — | — | ● | ✅ (API) / 🔄3 |
-| Central de notificações, "não perturbe" | ● | ● | ● | ◐ | ● | ◐ | — | ● | ⏳3 |
-| Atalhos de link na área de trabalho | ● | ● | — | ● | ● | — | ● | — | ➕ |
-| Papel de parede, tema, cor de destaque, relógio 24 h, local do clima | ● | ● | ● | ● | — | — | ◐ | — | 🔄3 |
+| Desktop with windows, Dock, snapping | ● | ◐ (no windows) | ◐ | — | — | — | — | — | 🔄3 |
+| Phone and tablet layout on the web | — (closed app only) | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ (base) / 🔄3 |
+| Native app (iOS/Android) | ● (closed) | ● (iOS, Mac, Android, Windows) | ● (Zima Client) | — | — | — | — | — | ⏳ (Tauri, no stage) |
+| Global search (⌘K) | ● | ● (content search) | ● (Spotlight) | — | — | — | — | — | ➕ |
+| Monitor with 1 h and 1 day history | ● | ● | ● | ◐ | ● | ◐ | — | ● | ◐ (live ✅, history ➕) |
+| Server processes | ● | — | — | — | — | — | — | ◐ | ✅ |
+| Terminal in the browser | ● | ● | ● | ● | ● | — | — | ● | ✅ (API) / 🔄3 |
+| Notification center, do not disturb | ● | ● | ● | ◐ | ● | ◐ | — | ● | ⏳3 |
+| Link shortcuts on the desktop | ● | ● | — | ● | ● | — | ● | — | ➕ |
+| Wallpaper, theme, accent color, 24-hour clock, weather location | ● | ● | ● | ● | — | — | ◐ | — | 🔄3 |
 
-### 3.4 Apps e Loja
+### 3.4 Apps and Store
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Loja própria revisada | ● | ● | ● | ● | ● | ● | ● | ● | 🔄3 (catálogo CasaOS) |
-| Lojas extras (CasaOS e outras) | ● | ● (community stores) | ● | ● | ● | ● | — | ◐ | 🔄3 |
-| App próprio por Compose, URL, `docker run` ou formulário, validado antes de gravar | ● | ◐ | ● | ● | ● | ● | — | ● | ➕ |
-| Contêineres que o sistema não instalou: nome, ícone, link, iniciar/parar, logs | ● | — | ● | ◐ | ● | — | — | ● | 🔄3 |
-| Logs ao vivo com nível e filtro | ● | ● | ● | ◐ | ● | ● | ● | ● | 🔄3 |
-| Atualização automática de apps (desligada por padrão) | ● | ● | ● | — | ● | ◐ | ● | ◐ | ➕ |
-| Atualização de app com cópia antes e volta automática se o app não subir | — | — | — | — | — | ● (4.10) | ● (backup antes) | — | ➕ |
-| Política de reinício por app, limite de memória, pastas só leitura | ● | — | ◐ | ◐ | ● | — | — | ● (Unraid 7.4) | ➕ |
-| Rede do app (própria ou do servidor) | ● | — | ◐ | ◐ | ● | — | — | ● | ➕ |
-| GPU passada automaticamente para Jellyfin, Ollama, Immich | ◐ | ● (NVIDIA, AMD, Intel, eGPU) | ◐ | — | ◐ | ◐ | — | ● | ➕ |
-| Checagem antes de instalar (arquitetura, RAM, portas) | ◐ | ● | ● | ◐ | — | ◐ | ● | — | 🔄3 (arquitetura e portas) |
-| Armazenamento por app (mover app para outro disco, pasta externa) | ◐ | ● | ◐ | — | ◐ | — | — | ● | ➕ |
+| Own reviewed store | ● | ● | ● | ● | ● | ● | ● | ● | 🔄3 (CasaOS catalog) |
+| Extra stores (CasaOS and others) | ● | ● (community stores) | ● | ● | ● | ● | — | ◐ | 🔄3 |
+| Custom app from Compose, URL, `docker run` or a form, validated before writing | ● | ◐ | ● | ● | ● | ● | — | ● | ➕ |
+| Containers the system did not install: name, icon, link, start/stop, logs | ● | — | ● | ◐ | ● | — | — | ● | 🔄3 |
+| Live logs with level and filter | ● | ● | ● | ◐ | ● | ● | ● | ● | 🔄3 |
+| Automatic app updates (off by default) | ● | ● | ● | — | ● | ◐ | ● | ◐ | ➕ |
+| App update with a copy first and automatic rollback if the app does not come up | — | — | — | — | — | ● (4.10) | ● (backup first) | — | ➕ |
+| Per-app restart policy, memory limit, read-only folders | ● | — | ◐ | ◐ | ● | — | — | ● (Unraid 7.4) | ➕ |
+| App network (own or the server's) | ● | — | ◐ | ◐ | ● | — | — | ● | ➕ |
+| GPU passed automatically to Jellyfin, Ollama, Immich | ◐ | ● (NVIDIA, AMD, Intel, eGPU) | ◐ | — | ◐ | ◐ | — | ● | ➕ |
+| Pre-install check (architecture, RAM, ports) | ◐ | ● | ● | ◐ | — | ◐ | ● | — | 🔄3 (architecture and ports) |
+| Per-app storage (move an app to another disk, external folder) | ◐ | ● | ◐ | — | ◐ | — | — | ● | ➕ |
 
-### 3.5 Arquivos, mídia e fotos
+### 3.5 Files, media and photos
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Gerenciador com upload em streaming, lixeira, mover, renomear | ● | ● | ● | ● | — | — | — | ● | ✅ (API) / 🔄3 |
-| Editor de texto e código | ● | ● (2.1: documentos) | ● | ◐ | — | — | — | ◐ | ➕ |
-| Prévia de PDF e imagens | ● | ● | ● | ◐ | — | — | — | ◐ | 🔄3 |
-| Links de compartilhamento | ● | ◐ | ● (1.8.1) | — | — | — | — | ● (WebShare) | ➕ |
-| Vídeo e música no navegador (ffmpeg, HLS), música que segue tocando | ● | ● | ● | ◐ | — | — | — | — | ⏳6 |
-| Fotos com rostos, mapa e busca por conteúdo | ● | ● | ● | — | — | — | — | — | ⏳6 |
-| Importar fotos de um pendrive, copiar o pendrive inteiro | ● | — | ◐ | — | — | — | — | ◐ | ➕ |
-| Google Drive como local no gerenciador | ● | ◐ (em breve) | ● | — | — | — | — | — | ➕ |
-| Sincronizar com Dropbox, OneDrive, iCloud, WebDAV (rclone) | — | ● | ● | — | — | — | — | ● (Cloud Sync) | ➕ |
-| Busca por nome e conteúdo, indexada | ◐ | ● | ● | — | — | — | — | ● | ➕ |
-| Compartilhamento Samba | ● | ● | ● | ● | — | — | ◐ | ● | ⏳4 |
-| Time Machine pela rede | — | ● | ● | — | — | — | — | ● | ➕ |
-| Montar compartilhamento SMB/NFS de outra máquina | ● | ● | ● | ● | ◐ | — | — | ● | ➕ |
-| Servir WebDAV (montar o Lar como drive no Finder/Explorer) | — | ◐ (app Mac) | ◐ (Zima Client) | — | — | — | ◐ | ● | ➕ |
+| File manager with streaming upload, trash, move, rename | ● | ● | ● | ● | — | — | — | ● | ✅ (API) / 🔄3 |
+| Text and code editor | ● | ● (2.1: documents) | ● | ◐ | — | — | — | ◐ | ➕ |
+| PDF and image preview | ● | ● | ● | ◐ | — | — | — | ◐ | 🔄3 |
+| Share links | ● | ◐ | ● (1.8.1) | — | — | — | — | ● (WebShare) | ➕ |
+| Video and music in the browser (ffmpeg, HLS), music that keeps playing | ● | ● | ● | ◐ | — | — | — | — | ⏳6 |
+| Photos with faces, map and content search | ● | ● | ● | — | — | — | — | — | ⏳6 |
+| Import photos from a USB stick, copy the whole stick | ● | — | ◐ | — | — | — | — | ◐ | ➕ |
+| Google Drive as a location in the file manager | ● | ◐ (coming soon) | ● | — | — | — | — | — | ➕ |
+| Sync with Dropbox, OneDrive, iCloud, WebDAV (rclone) | — | ● | ● | — | — | — | — | ● (Cloud Sync) | ➕ |
+| Indexed search by name and content | ◐ | ● | ● | — | — | — | — | ● | ➕ |
+| Samba sharing | ● | ● | ● | ● | — | — | ◐ | ● | ⏳4 |
+| Time Machine over the network | — | ● | ● | — | — | — | — | ● | ➕ |
+| Mount an SMB/NFS share from another machine | ● | ● | ● | ● | ◐ | — | — | ● | ➕ |
+| Serve WebDAV (mount Lar as a drive in Finder/Explorer) | — | ◐ (Mac app) | ◐ (Zima Client) | — | — | — | ◐ | ● | ➕ |
 
-### 3.6 Discos, rede e hardware
+### 3.6 Disks, network and hardware
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Listar, particionar, formatar, montar e apagar discos | ● | ● | ● | ◐ | ◐ | — | — | ● | ⏳4 |
-| Saúde SMART com alertas | ● | ● | ● | — | — | — | — | ● | ⏳4 |
-| USB: montar, ejetar, formatar | ● | ● | ● | ● | — | — | — | ● | ⏳4 |
-| Juntar discos com tolerância a falha (RAID, MergerFS + SnapRAID) | — | ● (FailSafe, RAID-Z) | ● (RAID 0/1/5/6) | — | ● (MergerFS + paridade) | — | — | ● | ➕ |
-| Wi-Fi e cabo, conexão principal, DNS e hostname | ● | ● | ● | — | — | — | ◐ | ● | ⏳4 |
-| Controle de ventoinha, temperatura por sensor | ◐ | ◐ (limites térmicos Intel) | ● | ◐ | — | — | — | ● | ➕ |
-| Reiniciar, desligar, agendar | ● | ● | ● | ● | ● | ● | ● | ● | ⏳4 |
-| Máquinas virtuais (Home Assistant OS em poucos cliques, USB passado) | ● | ● | ● | — | — | — | — | ● | ⏳6 |
-| Contêineres LXC | — | — | — | — | — | — | — | ● | — (sem plano) |
+| List, partition, format, mount and wipe disks | ● | ● | ● | ◐ | ◐ | — | — | ● | ⏳4 |
+| SMART health with alerts | ● | ● | ● | — | — | — | — | ● | ⏳4 |
+| USB: mount, eject, format | ● | ● | ● | ● | — | — | — | ● | ⏳4 |
+| Pool disks with fault tolerance (RAID, MergerFS + SnapRAID) | — | ● (FailSafe, RAID-Z) | ● (RAID 0/1/5/6) | — | ● (MergerFS + parity) | — | — | ● | ➕ |
+| Wi-Fi and cable, main connection, DNS and hostname | ● | ● | ● | — | — | — | ◐ | ● | ⏳4 |
+| Fan control, per-sensor temperature | ◐ | ◐ (Intel thermal limits) | ● | ◐ | — | — | — | ● | ➕ |
+| Reboot, shut down, schedule | ● | ● | ● | ● | ● | ● | ● | ● | ⏳4 |
+| Virtual machines (Home Assistant OS in a few clicks, USB passthrough) | ● | ● | ● | — | — | — | — | ● | ⏳6 |
+| LXC containers | — | — | — | — | — | — | — | ● | — (not planned) |
 
 ### 3.7 Backup
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Backup agendado e restauração (banco, configurações, apps) | ● | ● | ● | — | ● | ● | ● | ● | ⏳5 |
-| Criptografado, para compartilhamento de rede | ● | ● | ● | — | ● | — | — | ● | ⏳5 |
-| Criptografado para S3, B2, SFTP (Restic ou Kopia) | — | ◐ | ◐ | — | ● | — | ◐ | ● | ⏳5 |
-| Versões com linha do tempo e restauração no lugar (Rewind) | — | ● | — | — | ◐ | — | — | ● (snapshots) | ➕ |
-| Perfis de backup e pastas excluídas (feito no fork) | ◐ (fork) | — | — | — | — | — | — | ● | ➕ |
-| Teste de restauração automático | — | — | — | — | — | — | — | — | ➕ |
-| Backup entre amigos (um guarda o do outro) | — | — | — | — | — | — | — | ◐ (HexOS, previsto) | ➕ |
+| Scheduled backup and restore (database, settings, apps) | ● | ● | ● | — | ● | ● | ● | ● | ⏳5 |
+| Encrypted, to a network share | ● | ● | ● | — | ● | — | — | ● | ⏳5 |
+| Encrypted, to S3, B2, SFTP (Restic or Kopia) | — | ◐ | ◐ | — | ● | — | ◐ | ● | ⏳5 |
+| Versions with a timeline and in-place restore (Rewind) | — | ● | — | — | ◐ | — | — | ● (snapshots) | ➕ |
+| Backup profiles and excluded folders (built in the fork) | ◐ (fork) | — | — | — | — | — | — | ● | ➕ |
+| Automatic restore test | — | — | — | — | — | — | — | — | ➕ |
+| Backup between friends (each keeps the other's) | — | — | — | — | — | — | — | ◐ (HexOS, planned) | ➕ |
 
-### 3.8 Notificações, automação e IA
+### 3.8 Notifications, automation and AI
 
-| Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Notificações por e-mail (SMTP) e webhooks (Discord, Slack, Home Assistant) | ● | ◐ | ◐ | — | ● | — | ● (e-mail) | ● | ⏳3 |
-| Horário de silêncio | ● | — | — | — | — | — | — | — | ⏳3 |
-| Tarefas agendadas (comando, reiniciar app, backup, atualizar imagens) | ● | — | — | — | ● | — | — | ● (cron/User Scripts) | ➕ |
-| Automações "quando isto, faça aquilo" | — | — | — | — | — | — | — | ◐ (plugin) | ➕ |
-| Servidor MCP com chave de leitura e de ação, aprovação a cada ação | ● | ● (token por agente) | — | — | — | ◐ (pesquisa) | — | ◐ (prévia) | ⏳6 |
-| Busca semântica em arquivos e fotos | ◐ (fotos) | ● | ● | — | — | — | — | ● | ⏳6 (fotos) |
-| Agente embutido que diagnostica e propõe correção | — | — | — | — | — | — | — | — | ➕ |
+| Email (SMTP) and webhook notifications (Discord, Slack, Home Assistant) | ● | ◐ | ◐ | — | ● | — | ● (email) | ● | ⏳3 |
+| Quiet hours | ● | — | — | — | — | — | — | — | ⏳3 |
+| Scheduled tasks (command, restart app, backup, pull images) | ● | — | — | — | ● | — | — | ● (cron/User Scripts) | ➕ |
+| "When this, do that" automations | — | — | — | — | — | — | — | ◐ (plugin) | ➕ |
+| MCP server with read and act keys, approval for each action | ● | ● (per-agent token) | — | — | — | ◐ (research) | — | ◐ (preview) | ⏳6 |
+| Semantic search in files and photos | ◐ (photos) | ● | ● | — | — | — | — | ● | ⏳6 (photos) |
+| Built-in agent that diagnoses and proposes a fix | — | — | — | — | — | — | — | — | ➕ |
 
-## 4. O que falta no plano para cobrir o Home io 2.0 e o essencial
+## 4. What the plan is missing to cover Home io 2.0 and the essentials
 
-Itens que o Home io 2.0 tem (ou que o Lucas pediu como essenciais) e que **não estão em nenhuma etapa** do `docs/plan.md`. Esforço: **P** dias, **M** 1 a 3 semanas, **G** mais de um mês.
+Items Home io 2.0 has (or that Lucas asked for as essential) that are **in no stage** of `docs/plan.md`. Effort: **S** days, **M** 1 to 3 weeks, **L** more than a month.
 
-| # | Item | Frente | Esforço | Observação técnica |
+| # | Item | Track | Effort | Technical note |
 |---|---|---|---|---|
-| L1 | Proxy reverso embutido no binário, um subdomínio por app | Acesso remoto/HTTPS | M | `hyper` + `rustls` dentro do `lar-server`; sem nginx nem Caddy. Rotas vêm dos apps instalados |
-| L2 | Certificado curinga por DNS-01 (Cloudflare primeiro) | Acesso remoto/HTTPS | P | `instant-acme` já suporta; token do Cloudflare guardado criptografado |
-| L3 | HTTPS na rede local com CA própria e botão "instalar certificado" para iPhone/Mac | Acesso remoto/HTTPS | P | `rcgen` gera a CA; perfil `.mobileconfig` para o iPhone |
-| L4 | Publicar app no Cloudflare Tunnel (DNS + regra de entrada pela API) | Acesso remoto/HTTPS | P | `cloudflared` como processo ou contêiner; regra curinga sempre por último |
-| L5 | Tailscale: SSH só pela tailnet e HTTPS `*.ts.net` (`tailscale serve`/`cert`) | Acesso remoto/HTTPS | P | Chamadas ao CLI com argumentos separados; chave de autenticação em arquivo 0600 |
-| L6 | App público atrás do login do Lar (forward auth) com limite por endereço | Acesso remoto/HTTPS | M | Fica no proxy do L1. O cookie `lar_session` nunca vai para os subdomínios dos apps: o proxy emite um cookie próprio por app, de escopo restrito (só libera aquele app), e remove cookies do Lar antes de encaminhar o pedido |
-| L7 | DDNS (Cloudflare, DuckDNS) | Acesso remoto/HTTPS | P | Tarefa de fundo com `CancellationToken` |
-| L8 | Assistente de primeira configuração | Interface + núcleo | M | Junta fuso, disco, acesso remoto, 2FA, primeiro app e restaurar backup |
-| L9 | Exportar e importar configurações com senha | Núcleo | P | `age` ou AES-GCM; inclui lojas extras, atalhos, túneis |
-| L10 | Canal beta de atualização | Núcleo | P | Junto com a etapa 7 |
-| L11 | Busca global ⌘K (apps, arquivos, ajustes) | Interface | M | Índice de arquivos em SQLite FTS5 |
-| L12 | Histórico do Monitor (1 h e 1 dia) | Núcleo | P | Amostra a cada 5 s em anel na memória; cabe no orçamento de RAM |
-| L13 | Atalhos de link na área de trabalho | Interface | P | Nome, endereço, ícone opcional |
-| L14 | App próprio por Compose, URL, `docker run` ou formulário | Apps/Loja | M | Validar antes de gravar; conferir conflito de portas |
-| L15 | Atualização automática de apps, política de reinício, limite de memória, pastas só leitura, rede do app | Apps/Loja | M | Tudo vira campos do app instalado, gravados no YAML do compose (`restart`, `mem_limit`, volumes `:ro`, `network_mode`) |
-| L16 | GPU passada para apps (NVIDIA, AMD, Intel; no Pi, `/dev/dri` e V4L2) | Apps/Loja | M | Detectar e injetar `devices`/`runtime` no compose |
-| L17 | Links de compartilhamento de arquivo | Disco/ajustes (arquivos) | P | Token aleatório com validade, senha opcional |
-| L18 | Importar fotos do pendrive e copiar o pendrive inteiro | Disco/ajustes | P | Junto com 4a |
-| L19 | Google Drive como local no Arquivos | Disco/ajustes (arquivos) | M | Ou entra no L20 via rclone |
-| L20 | Montar SMB/NFS de outra máquina | Disco/ajustes | P | `mount` com argumentos separados, credencial em arquivo 0600 |
-| L21 | Tarefas agendadas | Núcleo | M | Base para as automações (D3) |
-| L22 | Time Machine pela rede | Disco/ajustes | P | Opção no Samba (4b) |
-| L23 | Música que segue tocando, miniaturas de PDF | Interface | P | Junto com 6a |
-| L24 | Migração do Home io 2.0 completa (não só usuários e apps: atalhos, túneis, lojas, notificações, backups) | Migração | M | Ler o banco do Home io e o `.env`; testar no Pi com caminho de volta |
-| L25 | Servidor WireGuard com QR code para o celular | Acesso remoto/HTTPS | M | `wg` e `ip` como processos externos com argumentos separados; chaves em arquivo 0600 |
-| L26 | Editor de texto e código no Arquivos | Interface | M | CodeMirror (MIT) carregado sob demanda; salvar com checagem de versão |
+| L1 | Reverse proxy built into the binary, one subdomain per app | Remote access/HTTPS | M | `hyper` + `rustls` inside `lar-server`; no nginx or Caddy. Routes come from the installed apps |
+| L2 | Wildcard certificate via DNS-01 (Cloudflare first) | Remote access/HTTPS | S | `instant-acme` supports it; Cloudflare token stored encrypted |
+| L3 | HTTPS on the local network with its own CA and an "install certificate" button for iPhone/Mac | Remote access/HTTPS | S | `rcgen` creates the CA; `.mobileconfig` profile for the iPhone |
+| L4 | Publish an app on Cloudflare Tunnel (DNS + ingress rule through the API) | Remote access/HTTPS | S | `cloudflared` as a process or container; catch-all rule always last |
+| L5 | Tailscale: SSH only over the tailnet and `*.ts.net` HTTPS (`tailscale serve`/`cert`) | Remote access/HTTPS | S | CLI calls with separate arguments; auth key in a 0600 file |
+| L6 | Public app behind the Lar sign-in (forward auth) with a per-address limit | Remote access/HTTPS | M | Lives in the L1 proxy. The `lar_session` cookie never reaches app subdomains: the proxy issues a narrowly scoped cookie per app (it only unlocks that app) and strips Lar cookies before forwarding the request |
+| L7 | DDNS (Cloudflare, DuckDNS) | Remote access/HTTPS | S | Background task with a `CancellationToken` |
+| L8 | First-run wizard | UI + core | M | Time zone, disk, remote access, 2FA, first app and backup restore |
+| L9 | Export and import settings with a password | Core | S | `age` or AES-GCM; includes extra stores, shortcuts, tunnels |
+| L10 | Beta update channel | Core | S | Together with stage 7 |
+| L11 | Global ⌘K search (apps, files, settings) | UI | M | File index in SQLite FTS5 |
+| L12 | Monitor history (1 h and 1 day) | Core | S | One sample every 5 s in an in-memory ring; fits the RAM budget |
+| L13 | Link shortcuts on the desktop | UI | S | Name, address, optional icon |
+| L14 | Custom app from Compose, URL, `docker run` or a form | Apps/Store | M | Validate before writing; check port conflicts |
+| L15 | Automatic app updates, restart policy, memory limit, read-only folders, app network | Apps/Store | M | Fields of the installed app, written to the compose YAML (`restart`, `mem_limit`, `:ro` volumes, `network_mode`) |
+| L16 | GPU passed to apps (NVIDIA, AMD, Intel; on the Pi, `/dev/dri` and V4L2) | Apps/Store | M | Detect and inject `devices`/`runtime` into the compose file |
+| L17 | File share links | Disk/settings (files) | S | Random token with expiry, optional password |
+| L18 | Import photos from a USB stick and copy the whole stick | Disk/settings | S | Together with 4a |
+| L19 | Google Drive as a location in Files | Disk/settings (files) | M | Or through rclone in L20 |
+| L20 | Mount SMB/NFS from another machine | Disk/settings | S | `mount` with separate arguments, credentials in a 0600 file |
+| L21 | Scheduled tasks | Core | M | Base for automations (D8) |
+| L22 | Time Machine over the network | Disk/settings | S | Samba option (4b) |
+| L23 | Music that keeps playing, PDF thumbnails | UI | S | Together with 6a |
+| L24 | Full Home io 2.0 migration (not only users and apps: shortcuts, tunnels, stores, notifications, backups) | Migration | M | Read the Home io database and `.env`; test on the Pi with a way back |
+| L25 | WireGuard server with a QR code for the phone | Remote access/HTTPS | M | `wg` and `ip` as external processes with separate arguments; keys in 0600 files |
+| L26 | Text and code editor in Files | UI | M | CodeMirror (MIT) loaded on demand; save with a version check |
 
-## 5. Onde o Lar pode ficar à frente
+## 5. Where Lar can get ahead
 
-Lacunas que **nenhum concorrente cobre bem**, priorizadas por valor e esforço. A ordem respeita dependências: a linha do tempo e a volta automática vêm antes de deixar uma IA agir.
+Gaps that **no competitor covers well**, prioritized by value and effort. The order follows dependencies: the timeline and automatic rollback come before letting an AI act.
 
-| # | Diferencial | O que é | Quem chega perto | Valor | Esforço | Frente |
+| # | Differentiator | What it is | Closest competitor | Value | Effort | Track |
 |---|---|---|---|---|---|---|
-| D1 | **Leve de verdade** | Tudo rodando em menos de 60 MB, cabendo num Pi de 1 GB ou num Pi Zero 2; cartão no Monitor com o consumo do próprio Lar | CasaOS (mas parado) | Alto | P (já está feito, falta mostrar) | Núcleo |
-| D2 | **Linha do tempo com desfazer** | Registro único de toda mudança (instalação, edição de compose, ajuste, update, ação de agente), com quem fez, o que mudou e botão Desfazer quando der | Ninguém | Alto | M | Núcleo |
-| D3 | **Update de app com volta automática** | Antes de atualizar, copia volumes e compose; se o app não ficar saudável em N minutos, volta sozinho e avisa | Runtipi (parcial) | Alto | M | Apps/Loja |
-| D4 | **Acesso remoto em um lugar só** | Uma tela "Acesso de fora" que junta Tailscale, Cloudflare Tunnel, domínio próprio, WireGuard e DDNS, com um teste "consigo abrir de fora?" e o estado de cada caminho | Ninguém junta os cinco | Alto | M (somando L1–L7 e L25) | Acesso remoto/HTTPS |
-| D5 | **Painel de exposição** | Responde "o que está aberto para a internet?": portas publicadas, hostnames do túnel, apps sem login na frente, senhas padrão, imagens com CVE (Trivy/Grype por contêiner), com botão de correção | Cosmos (parcial) | Alto | M | Acesso remoto/HTTPS |
-| D6 | **Teste de restauração automático** | Todo mês restaura o backup num diretório temporário, sobe os apps isolados e confere que respondem; manda relatório | Ninguém | Alto | M | Núcleo (backup) |
-| D7 | **Migrar de qualquer um** | Importa Home io, CasaOS, umbrelOS e Runtipi lendo os contêineres e volumes existentes, sem reinstalar | Home io adota contêineres soltos | Alto | M | Migração |
-| D8 | **Automações "quando, então"** | Gatilhos (disco acima de 90%, app caiu, backup falhou, horário, webhook, celular entrou na rede) e ações (parar app, rodar tarefa, notificar, chamar webhook) | Ninguém nativo | Alto | M | Núcleo + Interface |
-| D9 | **Celular como controle remoto** | Push com ações (aprovar o agente, reiniciar app, adiar update), widgets, Atalhos da Siri, via Tauri | Umbrel e Zima têm app, sem ações | Médio | M a G | Interface |
-| D10 | **Passkeys e login único para os apps** | Entrar com Face ID; proteger qualquer app com o mesmo login (aproveita o L6) | Cosmos e YunoHost têm SSO; passkey, ninguém | Médio | M | Núcleo + Acesso remoto |
-| D11 | **Agente com escopo por app e modo ensaio** | Chave MCP limitada a apps ou pastas; modo que mostra o que o agente faria sem executar; tudo registrado no D2 | Umbrel (token por agente, sem ensaio) | Médio | M | Núcleo |
-| D12 | **Saúde em linguagem simples** | Cartão na tela inicial com frases curtas ("2 apps sem backup", "disco 3 esquenta à noite") e um botão Resolver em cada uma | Parcial em todos | Médio | P a M | Interface |
-| D13 | **Energia e custo em reais** | Consumo estimado ou lido de tomada inteligente, custo mensal pela tarifa, spin-down de discos | Unraid (spin-down) | Médio | P a M | Disco/ajustes |
-| D14 | **Copiloto embutido** | Chat no próprio Lar (Ollama local ou chave própria) que lê métricas, logs e a linha do tempo, explica e propõe correção com aprovação | Talome | Médio | G | Núcleo + Interface |
-| D15 | **Backup entre amigos** | Dois servidores Lar guardam o backup criptografado um do outro pela tailnet | HexOS (prometido) | Médio | M | Núcleo (backup) |
-| D16 | **Catálogo brasileiro** | Seção da loja com apps e guias úteis no Brasil, tudo em português | Ninguém | Baixo | P | Apps/Loja |
+| D1 | **Truly light** | Everything running below 60 MB, fitting a 1 GB Pi or a Pi Zero 2; a Monitor card with Lar's own usage | CasaOS (stalled) | High | S (already done, needs showing) | Core |
+| D2 | **Timeline with undo** | One log of every change (install, compose edit, setting, update, agent action), with who did it, what changed and an Undo button when reversible | Nobody | High | M | Core |
+| D3 | **App update with automatic rollback** | Copies volumes and compose before updating; if the app is not healthy within N minutes, rolls back on its own and notifies | Runtipi (partial) | High | M | Apps/Store |
+| D4 | **Remote access in one place** | A "Reach from outside" screen combining Tailscale, Cloudflare Tunnel, own domain, WireGuard and DDNS, with a "can I open it from outside?" test and the state of each path | Nobody combines all five | High | M (L1–L7 and L25) | Remote access/HTTPS |
+| D5 | **Exposure panel** | Answers "what is open to the internet?": published ports, tunnel hostnames, apps without sign-in in front, default passwords, images with CVEs (Trivy/Grype per container), each with a fix button | Cosmos (partial) | High | M | Remote access/HTTPS |
+| D6 | **Automatic restore test** | Every month restores the backup into a temporary directory, starts the apps isolated and checks they respond; sends a report | Nobody | High | M | Core (backup) |
+| D7 | **Migrate from anyone** | Imports Home io, CasaOS, umbrelOS and Runtipi by reading existing containers and volumes, without reinstalling | Home io adopts stray containers | High | M | Migration |
+| D8 | **"When, then" automations** | Triggers (disk above 90%, app down, backup failed, time, webhook, phone joined the network) and actions (stop app, run task, notify, call webhook) | Nobody natively | High | M | Core + UI |
+| D9 | **Phone as a remote control** | Push with actions (approve the agent, restart app, postpone update), widgets, Siri Shortcuts, through Tauri | Umbrel and Zima have apps, without actions | Medium | M to L | UI |
+| D10 | **Passkeys and single sign-on for apps** | Sign in with Face ID; protect any app with the same sign-in (builds on L6) | Cosmos and YunoHost have SSO; passkeys, nobody | Medium | M | Core + Remote access |
+| D11 | **Per-app scoped agent and dry-run mode** | MCP key limited to specific apps or folders; a mode that shows what the agent would do without doing it; all logged in D2 | Umbrel (per-agent token, no dry run) | Medium | M | Core |
+| D12 | **Health in plain language** | A home screen card with short sentences ("2 apps without backup", "disk 3 runs hot at night") and a Fix button on each | Partial everywhere | Medium | S to M | UI |
+| D13 | **Power and cost in reais** | Estimated consumption or read from a smart plug, monthly cost from the tariff, disk spin-down | Unraid (spin-down) | Medium | S to M | Disk/settings |
+| D14 | **Built-in copilot** | Chat inside Lar (local Ollama or own key) that reads metrics, logs and the timeline, explains and proposes a fix with approval | Talome | Medium | L | Core + UI |
+| D15 | **Backup between friends** | Two Lar servers keep each other's encrypted backup over the tailnet | HexOS (promised) | Medium | M | Core (backup) |
+| D16 | **Brazilian catalog** | A store section with apps and guides useful in Brazil, all in Portuguese | Nobody | Low | S | Apps/Store |
 
-### Sequência sugerida
+### Suggested sequence
 
-1. **Agora (etapa 3 em andamento):** D1 (cartão de consumo), L13 atalhos, L12 histórico do Monitor, L14 e L15 na Loja.
-2. **Etapa 5 antecipada para logo depois da 3**, porque o Lucas disse que é essencial: L1–L7 e L25 juntos como D4, mais 2FA. Ficam prontos antes de discos e rede.
-3. **Rede de segurança:** D2 linha do tempo, D3 update com volta, D6 teste de restauração.
-4. **Etapa 4** (discos, Samba, Wi-Fi), incluindo L17, L18, L20, L22 e D13.
-5. **Segurança e automação:** D5, D8 (sobre L21), D10.
-6. **Mídia, fotos, VMs e MCP** (etapa 6), com D11.
-7. **Entrega e migração** (etapa 7), com D7 e L24.
-8. **Depois:** D9, D14, D15, D16.
+1. **Now (stage 3 in progress):** D1 (usage card), L13 shortcuts, L12 Monitor history, L14 and L15 in the Store.
+2. **Stage 5 moved up to right after stage 3**, because Lucas said it is essential: L1–L7 and L25 together as D4, plus 2FA. Ready before disks and network.
+3. **Safety net:** D2 timeline, D3 update with rollback, D6 restore test.
+4. **Stage 4** (disks, Samba, Wi-Fi), including L17, L18, L20, L22 and D13.
+5. **Security and automation:** D5, D8 (on top of L21), D10.
+6. **Media, photos, VMs and MCP** (stage 6), with D11.
+7. **Delivery and migration** (stage 7), with D7 and L24.
+8. **Later:** D9, D14, D15, D16.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-- **Serviço remoto pago próprio** (`name.homeio.me`, relay do Zima, Unraid Connect): o Lucas pediu para deixar de fora. Tailscale e Cloudflare Tunnel cobrem o mesmo caso sem servidor nosso.
-- **Sistema operacional próprio com atualização A/B** (ZimaOS, umbrelOS): o Lar roda sobre Raspberry Pi OS/Debian; a troca atômica do binário com volta dá o mesmo resultado para o que é nosso.
-- **ZFS e LXC** (TrueNAS): pesados para o Pi; MergerFS + SnapRAID ou `mdadm` atendem o caso doméstico, se o Lucas quiser pool de discos.
-- **Kubernetes** (Olares): não cabe no orçamento de memória.
+- **Own paid remote service** (`name.homeio.me`, Zima relay, Unraid Connect): Lucas asked to leave it out. Tailscale and Cloudflare Tunnel cover the same case without a server of ours.
+- **Own operating system with A/B updates** (ZimaOS, umbrelOS): Lar runs on Raspberry Pi OS/Debian; the atomic binary swap with rollback gives the same result for what is ours.
+- **ZFS and LXC** (TrueNAS): too heavy for the Pi; MergerFS + SnapRAID or `mdadm` cover the home case, if Lucas wants a disk pool.
+- **Kubernetes** (Olares): does not fit the memory budget.
 
-## Fontes
+## Sources
 
-- Home io 2.0: `CHANGELOG.md` e `ROADMAP.md` do upstream (lidos no fork `lucasromanomr/homeio`, só para entender os recursos); medições de RAM feitas no projeto.
-- umbrelOS: [releases no GitHub](https://github.com/getumbrel/umbrel/releases) (2.0.0 a 2.1.0-beta.4); [relato de 85% de RAM no Pi 5](https://community.umbrel.com/t/rpi-5-8gb-ram-running-all-time-at-85/23508); [guia de desempenho](https://umbrel.com/support/troubleshooting/performance-troubleshooting).
-- ZimaOS: [releases no GitHub](https://github.com/IceWhaleTech/ZimaOS/releases) (1.7.0 a 1.8.1); [1.8 no Notebookcheck](https://www.notebookcheck.com/ZimaOS-1-8-bringt-eine-private-Google-Fotos-Alternative-auf-das-eigene-NAS.1425206.0.html); [1.5 vira pago](https://www.notebookcheck.net/ZimaOS-1-5-0-goes-paid-community-reacts-with-dissapointment.1122850.0.html).
-- CasaOS: [situação do desenvolvimento (página da Zima)](https://shop.zimaspace.com/pt/pages/is-casaos-abandoned-development-status).
-- Cosmos: [releases](https://github.com/azukaar/Cosmos-Server/releases); [documentação de URLs e proxy](https://cosmos-cloud.io/docs/urls); [CVE-2026-49446](https://osv.dev/vulnerability/CVE-2026-49446).
-- Runtipi: [releases](https://github.com/runtipi/runtipi/releases) (4.10.2 a 4.12.0).
-- YunoHost: [12.0 no AlternativeTo](https://alternativeto.net/news/2024/11/yunohost-12-0-released-with-debian-12-base-and-reworked-sso-system-and-user-portal).
-- TrueNAS: [26 BETA.2](https://www.truenas.com/blog/truenas-26-beta2-next-step/); [planos para 2026](https://www.truenas.com/blog/truenas-plans-for-2026).
-- Unraid: [notas da 7.4.0](https://docs.unraid.net/unraid-os/release-notes/7.4.0/); [7.3.0 no Notebookcheck](https://www.notebookcheck.net/Unraid-OS-7-3-0-comes-with-critical-security-updates-and-a-setup-wizard-redesign.1295625.0.html).
-- Olares: [README](https://github.com/beclab/olares). StartOS: [documentação](https://docs.start9.com/). HexOS: [notas de 13/05/2026](https://docs.hexos.com/release-notes/command-deck/2026-05-13.html). Pangolin: [comparação com Cloudflare Tunnel e Tailscale](https://contabo.com/blog/pangolin-vs-cloudflare-tunnels-vs-tailscale/).
-- Análises anteriores do projeto: "Home io: lacunas frente ao Umbrel e ao ZimaOS" (09/12/2026) e "Home io: ideias de diferencial" (10/12/2026).
+- Home io 2.0: upstream `CHANGELOG.md` and `ROADMAP.md` (read in the `lucasromanomr/homeio` fork, only to understand the features); RAM measured in the project.
+- umbrelOS: [GitHub releases](https://github.com/getumbrel/umbrel/releases) (2.0.0 to 2.1.0-beta.4); [report of 85% RAM on a Pi 5](https://community.umbrel.com/t/rpi-5-8gb-ram-running-all-time-at-85/23508); [performance guide](https://umbrel.com/support/troubleshooting/performance-troubleshooting).
+- ZimaOS: [GitHub releases](https://github.com/IceWhaleTech/ZimaOS/releases) (1.7.0 to 1.8.1); [1.8 on Notebookcheck](https://www.notebookcheck.com/ZimaOS-1-8-bringt-eine-private-Google-Fotos-Alternative-auf-das-eigene-NAS.1425206.0.html); [1.5 goes paid](https://www.notebookcheck.net/ZimaOS-1-5-0-goes-paid-community-reacts-with-dissapointment.1122850.0.html).
+- CasaOS: [development status (Zima page)](https://shop.zimaspace.com/pt/pages/is-casaos-abandoned-development-status).
+- Cosmos: [releases](https://github.com/azukaar/Cosmos-Server/releases); [URLs and proxy docs](https://cosmos-cloud.io/docs/urls); [CVE-2026-49446](https://osv.dev/vulnerability/CVE-2026-49446).
+- Runtipi: [releases](https://github.com/runtipi/runtipi/releases) (4.10.2 to 4.12.0).
+- YunoHost: [12.0 on AlternativeTo](https://alternativeto.net/news/2024/11/yunohost-12-0-released-with-debian-12-base-and-reworked-sso-system-and-user-portal).
+- TrueNAS: [26 BETA.2](https://www.truenas.com/blog/truenas-26-beta2-next-step/); [plans for 2026](https://www.truenas.com/blog/truenas-plans-for-2026).
+- Unraid: [7.4.0 release notes](https://docs.unraid.net/unraid-os/release-notes/7.4.0/); [7.3.0 on Notebookcheck](https://www.notebookcheck.net/Unraid-OS-7-3-0-comes-with-critical-security-updates-and-a-setup-wizard-redesign.1295625.0.html).
+- Olares: [README](https://github.com/beclab/olares). StartOS: [docs](https://docs.start9.com/). HexOS: [2026-05-13 notes](https://docs.hexos.com/release-notes/command-deck/2026-05-13.html). Pangolin: [comparison with Cloudflare Tunnel and Tailscale](https://contabo.com/blog/pangolin-vs-cloudflare-tunnels-vs-tailscale/).
+- Earlier project analyses: "Home io: gaps against Umbrel and ZimaOS" (2026-12-09) and "Home io: differentiator ideas" (2026-12-10).
