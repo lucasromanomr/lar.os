@@ -1,0 +1,52 @@
+/* Sits under the windows (they keep their own z-index above 0). */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--scrim);
+  -webkit-backdrop-filter: var(--blur-regular);
+  backdrop-filter: var(--blur-regular);
+  animation: fade var(--duration-base) var(--ease-out);
+  cursor: default;
+}
+
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5000;
+  color: var(--on-wallpaper);
+  font-size: var(--text-callout);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  text-shadow: var(--on-wallpaper-shadow);
+  pointer-events: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: fade var(--duration-slow) var(--ease-out);
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--on-wallpaper);
+  font-size: var(--text-title3);
+  font-weight: var(--weight-semibold);
+  text-shadow: var(--on-wallpaper-shadow);
+  pointer-events: none;
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .label {
+    animation: none;
+  }
+}
