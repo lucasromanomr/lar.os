@@ -4,6 +4,7 @@ import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import { IconButton, cx } from "@/design";
 import { downloadUrl, type FileEntry } from "@/api/files";
 import { t } from "@/i18n";
+import { focusContent } from "./focusContent";
 import styles from "./Viewer.module.css";
 
 export type ImagePreviewProps = {
@@ -39,7 +40,7 @@ export function ImagePreview({ images, index, onIndex, onClose, onDownload }: Im
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.content} onKeyDown={onKeyDown} aria-describedby={undefined}>
+        <Dialog.Content className={styles.content} onKeyDown={onKeyDown} onOpenAutoFocus={focusContent} aria-describedby={undefined}>
           <header className={styles.bar}>
             <IconButton label={t("files.preview.close")} onClick={onClose}>
               <X aria-hidden="true" />
