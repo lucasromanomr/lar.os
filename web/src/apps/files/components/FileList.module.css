@@ -85,6 +85,15 @@
   min-width: 0;
 }
 
+.location {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.row[aria-pressed="true"] .location {
+  color: inherit;
+}
+
 .details {
   display: none;
   font-size: var(--text-footnote);

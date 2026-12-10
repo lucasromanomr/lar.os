@@ -59,6 +59,14 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
 - Photos open in a full-window viewer (double-click or pinch to zoom). Videos open in a player with the folder's other videos beside it (below on phones); the next one starts when one ends. Videos the browser cannot play are converted by the server while they play, on the GPU when there is one; see [video-conversion.md](video-conversion.md).
 
+## Search
+
+- Typing in the search field filters the open folder at once. With **Subfolders Too** (the default) the server also searches every folder below it, a quarter of a second after typing stops; its results then replace the filtered folder.
+- Case and accents are ignored ("relatorio" finds "Relatório"). Hidden items (names starting with `.`) are skipped and links are listed but never followed.
+- While searching subfolders a bar under the field offers Kind (folders, pictures, videos, music, documents, archives), Size (over 10 MB, 100 MB, 1 GB) and Modified (last 24 hours, 7 days, 30 days, year), plus Clear Filters. The filters stay when moving to another folder; the text does not. On narrow screens the bar scrolls sideways.
+- Results show as a list, nearest folders first, each row naming the folder it sits in. Everything the menus do works on results, and changes reload them.
+- The server stops at 500 results, 300k items visited or 8 seconds and says so ("Type more to narrow the search").
+
 ## Open With
 
 - Double-clicking a file that Files has no viewer for (by its name) opens the **Open With** sheet instead of downloading it. Every file also has **Open With…** in its menu.

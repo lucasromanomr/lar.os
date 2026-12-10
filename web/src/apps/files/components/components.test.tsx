@@ -62,7 +62,7 @@ describe("FileList", () => {
 });
 
 describe("FolderBody", () => {
-  const folder = (listing: Folder["listing"]): Folder => ({ listing, entries: [], query: "" }) as unknown as Folder;
+  const folder = (listing: Folder["listing"]): Folder => ({ listing, entries: [], query: "", deep: { active: false } }) as unknown as Folder;
 
   it("offers to create a missing favourite folder", () => {
     const html = renderToStaticMarkup(<FolderBody folder={folder({ status: "error", code: "not_found", reload: vi.fn() })} tapOpens={false} handlers={handlers} onCreateMissing={vi.fn()} />);
