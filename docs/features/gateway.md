@@ -48,8 +48,8 @@ For routes with `gate` on:
 
 ## Client IP
 - By default it is the TCP peer address.
-- Only when the connection comes from the machine itself (loopback) and the Cloudflare tunnel is on does Lar use `CF-Connecting-IP`. Only when it comes from Tailscale serve (loopback, with an active exposure) does it use the right-most `X-Forwarded-For`. No other IP header is trusted.
-- This IP is what the sign-in attempt limit counts.
+- Only when the connection comes from the machine itself (loopback) and a Cloudflare tunnel token is saved does Lar use `CF-Connecting-IP`; that traffic also counts as HTTPS, since the tunnel only serves visitors over HTTPS. On the loopback listeners of Tailscale exposures (which only Tailscale serve forwards to), Lar uses the right-most `X-Forwarded-For`. No other IP header is trusted.
+- This IP is what the sign-in attempt limit counts, for Lar's own sign-in too: the gateway hands it to every handler behind it.
 
 ## Security headers
 On every response from Lar's own UI and API (never on an app's):
