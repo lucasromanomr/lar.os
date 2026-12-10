@@ -1,22 +1,20 @@
 //! First-page thumbnails of PDFs, drawn by Poppler's `pdftoppm` and cached on disk.
 
-use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::files::{RelativePath, THUMBNAIL_SIZE, Thumbnailer};
-use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use tokio::sync::Semaphore;
 
 use super::jail::{Jail, io_error};
+use super::thumbnail_cache::{cache_key, write_atomic};
 
 const PROGRAM: &str = "pdftoppm";
 /// Bigger PDFs keep their icon: `pdftoppm` reads all of standard input into memory.
@@ -153,24 +151,6 @@ impl Thumbnailer for PdftoppmThumbnailer {
         }
         Ok(png)
     }
-}
-
-/// SHA-256 of the real path, size and modification time: any change gives a new key.
-fn cache_key(real: &Path, len: u64, modified: Option<Duration>) -> String {
-    let mut hash = Sha256::new();
-    hash.update(real.as_os_str().as_bytes());
-    hash.update([0]);
-    hash.update(len.to_le_bytes());
-    hash.update(modified.map_or(0, |d| d.as_nanos()).to_le_bytes());
-    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
-}
-
-async fn write_atomic(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    // A name of its own, so two requests drawing the same page never write one file.
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let temp = target.with_extension(format!("{}.tmp", NEXT.fetch_add(1, Ordering::Relaxed)));
-    tokio::fs::write(&temp, bytes).await?;
-    tokio::fs::rename(&temp, target).await
 }
 
 #[cfg(test)]

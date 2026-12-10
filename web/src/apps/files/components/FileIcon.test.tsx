@@ -12,10 +12,18 @@ describe("FileIcon thumbnails", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toBe("/api/v1/files/thumbnail?path=Docs%2FInvoice.PDF");
   });
 
-  it("loads small images themselves and skips big ones", () => {
-    const small = render(<FileIcon entry={file("a.png")} size={64} thumbnail />);
-    expect(small.container.querySelector("img")?.getAttribute("src")).toContain("/download?path=Docs%2Fa.png&inline=1");
-    const big = render(<FileIcon entry={file("b.png", 9 * 1024 * 1024)} size={64} thumbnail />);
+  it("asks the server for photo and video thumbnails, with a play badge on videos", () => {
+    const photo = render(<FileIcon entry={file("IMG_1.HEIC", 40 * 1024 * 1024)} size={64} thumbnail />);
+    expect(photo.container.querySelector("img")?.getAttribute("src")).toBe("/api/v1/files/thumbnail?path=Docs%2FIMG_1.HEIC");
+    const video = render(<FileIcon entry={file("trip.mov")} size={64} thumbnail />);
+    expect(video.container.querySelector("img")?.getAttribute("src")).toContain("thumbnail?path=Docs%2Ftrip.mov");
+    expect(video.container.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("loads small SVGs themselves and skips big ones", () => {
+    const small = render(<FileIcon entry={file("logo.svg")} size={64} thumbnail />);
+    expect(small.container.querySelector("img")?.getAttribute("src")).toContain("/download?path=Docs%2Flogo.svg&inline=1");
+    const big = render(<FileIcon entry={file("map.svg", 9 * 1024 * 1024)} size={64} thumbnail />);
     expect(big.container.querySelector("img")).toBeNull();
   });
 

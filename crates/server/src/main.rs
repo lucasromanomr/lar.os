@@ -115,8 +115,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer,
-    SqliteSidebarStore,
+    FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer,
+    PdftoppmThumbnailer, SqliteSidebarStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -177,10 +177,16 @@ async fn main() -> anyhow::Result<()> {
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
-        thumbnail: GetThumbnail::new(Arc::new(PdftoppmThumbnailer::open(
-            &config.files_root,
-            config.data_dir.join("thumbnails"),
-        )?)),
+        thumbnail: GetThumbnail::new(
+            Arc::new(PdftoppmThumbnailer::open(
+                &config.files_root,
+                config.data_dir.join("thumbnails"),
+            )?),
+            Arc::new(FfmpegThumbnailer::open(
+                &config.files_root,
+                config.data_dir.join("thumbnails"),
+            )?),
+        ),
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
