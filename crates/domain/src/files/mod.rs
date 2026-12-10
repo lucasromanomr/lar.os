@@ -9,6 +9,7 @@ mod identity;
 mod path;
 mod search;
 mod sidebar;
+mod tags;
 mod thumbnailer;
 mod trash;
 mod tree_info;
@@ -24,6 +25,7 @@ pub use identity::{ContentKind, FileIdentifier, FileIdentity, IDENTIFY_BYTES, lo
 pub use path::{FileName, RelativePath};
 pub use search::{FileSearcher, MAX_SEARCH_RESULTS, SearchKind, SearchQuery, SearchResult, fold};
 pub use sidebar::{SidebarPlaces, SidebarStore};
+pub use tags::{TagColor, TagStore, Tags};
 pub use thumbnailer::{MediaThumbnailer, THUMBNAIL_SIZE, ThumbnailSource, Thumbnailer};
 pub use trash::{Trash, TrashItem};
 pub use tree_info::{TreeInfo, TreeMeasurer};
