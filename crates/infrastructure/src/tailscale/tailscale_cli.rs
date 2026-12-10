@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::{Issued, KeyMaterial};
-use lar_domain::tailscale::{TailscaleClient, TailscaleState, TailscaleStatus, UpOptions};
+use lar_domain::tailscale::{ServedPort, TailscaleClient, TailscaleState, TailscaleStatus, UpOptions};
 use tokio::process::Command;
 
 use super::command::{output, run};
@@ -257,6 +257,49 @@ impl TailscaleClient for TailscaleCli {
             material: KeyMaterial { chain_pem, key_pem },
             not_after,
         })
+    }
+
+    async fn served(&self) -> Result<Vec<ServedPort>, DomainError> {
+        let json = run("tailscale", &self.program, ["serve", "status", "--json"], QUICK).await?;
+        super::serve_json::parse(json.as_bytes())
+    }
+
+    async fn serve(&self, entry: &ServedPort) -> Result<(), DomainError> {
+        let command = if entry.funnel { "funnel" } else { "serve" };
+        let args = [
+            command.to_owned(),
+            "--bg".to_owned(),
+            format!("--https={}", entry.port),
+            format!("http://127.0.0.1:{}", entry.target_port),
+        ];
+        run("tailscale", &self.program, &args, QUICK).await.map(drop)
+    }
+
+    async fn unserve(&self, port: u16) -> Result<(), DomainError> {
+        // Funnel first, then the handler; either may already be gone, so the
+        // outcome is checked against the config instead of the exit codes.
+        let https = format!("--https={port}");
+        let _ = run(
+            "tailscale",
+            &self.program,
+            ["funnel", https.as_str(), "off"],
+            QUICK,
+        )
+        .await;
+        let _ = run(
+            "tailscale",
+            &self.program,
+            ["serve", https.as_str(), "off"],
+            QUICK,
+        )
+        .await;
+        if self.served().await?.iter().any(|s| s.port == port) {
+            return Err(DomainError::external(
+                "tailscale serve",
+                format!("port {port} is still served"),
+            ));
+        }
+        Ok(())
     }
 }
 

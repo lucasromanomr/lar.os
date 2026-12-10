@@ -3,12 +3,18 @@
 
 mod auth_key;
 mod device_name;
+mod exposure;
+mod exposure_listeners;
+mod exposure_store;
 mod status;
 mod tailscale_client;
 mod up_options;
 
 pub use auth_key::AuthKey;
 pub use device_name::DeviceName;
+pub use exposure::{Exposure, ExposureMode, ExposurePort, ServedPort};
+pub use exposure_listeners::ExposureListeners;
+pub use exposure_store::ExposureStore;
 pub use status::{TailscalePeer, TailscaleState, TailscaleStatus};
 pub use tailscale_client::TailscaleClient;
 pub use up_options::UpOptions;

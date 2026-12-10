@@ -18,7 +18,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 pub use create::CreateRouteRequest;
-pub use dispatch::{ServedOverHttps, front};
+pub use dispatch::{ServedOverHttps, front, single_route};
 pub use proxy::Upstreams;
 pub use update::UpdateRouteRequest;
 
