@@ -1,30 +1,69 @@
-# Store and apps
+# Store
 
 ## Goal
-Install and manage Docker apps with one click, from a large, maintained catalogue, without depending on another system.
+Install and manage Docker apps with one click, from a large and maintained catalog, without depending on another system.
 
-## Catalogue source
-- The official CasaOS/ZimaOS store (`IceWhaleTech/CasaOS-AppStore`, Apache-2.0, ~180 apps, updated in 2026) is the default source. Lar downloads the archive of the `main` branch (address configurable through `LAR_STORE_URL`), reads each `Apps/<Name>/docker-compose.yml` and converts it to its own format, cached on disk (`<LAR_DATA_DIR>/store/`).
-- Other stores in the same format can be added later (a list of URLs).
-- Credits in `CREDITS.md`; icons and screenshots come from the catalogue's own links and are not bundled.
+## Catalog source
+- The official CasaOS/ZimaOS store (`IceWhaleTech/CasaOS-AppStore`, Apache-2.0, ~180 apps) is the default source. Lar downloads the store's **release zip** (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`, ~1.5 MB, only the `docker-compose.yml` files and the lists), configurable with `LAR_STORE_URL`.
+- Why not the `.tar.gz` of the `main` branch: it carries every image in the repository and is over 250 MB. It is still accepted: any `.zip` or `.tar.gz` in the CasaOS layout works (the format is detected from the first bytes), including a branch zip of another store with the same layout.
+- From the archive Lar reads only `.../Apps/<Folder>/docker-compose.yml` (or `.yaml`) and, outside `Apps/`, `category-list.json`, `featured-apps.json` and `recommend-list.json` (the one closest to the root if there are several). Everything else is ignored.
+- Credits in `CREDITS.md`; icons and screenshots come from the catalog's own links and are not bundled.
 
 ## Lar's own app format (`StoreApp`)
-`id` (the `x-casaos.id` or the directory name), `name`, `tagline` and `description` (preferring `pt_BR`, then `en_US`), `category`, `developer`, `icon`, `screenshots`, `architectures`, `mainService`, `webPort` (published port of the main service, `port_map` or the first port), `webPath` (`index`), `compose` (original text), `version` (tag of the main image).
+| Field | Where it comes from |
+|---|---|
+| `id` | Folder name under `Apps/`, normalized to `[a-z0-9-]` (up to 63 characters; `Node-RED` becomes `node-red`, `llama.cpp` becomes `llama-cpp`). It is the same name the featured lists use, and it serves as Compose project name and URL segment. |
+| `sourceAppId` | The original `x-casaos.id` (`org.icewhale.jellyfin`), kept to recognize apps installed by CasaOS during a migration. |
+| `storeId` | The app's source (`casaos`). |
+| `name` | English `title`; without a title, the folder name. |
+| `tagline`, `description`, `releaseNotes` | Text per language. English: `en_US`, then `en_GB`, then any language present. Portuguese: `pt_BR`, then `pt_PT`. Plain text (no languages) counts as English. The API picks by `lang` and falls back to English. |
+| `category`, `developer`, `author`, `icon`, `thumbnail` | Same-named fields in `x-casaos` (empty when missing). |
+| `screenshots` | `screenshot_link` (or `screenshot`). |
+| `architectures` | `architectures`, lowercased. An empty list means "runs on any". |
+| `mainService` | `x-casaos.main`; if missing: the only service, the one publishing the web port, or the first in alphabetical order. A `main` that is not in `services` invalidates the app. |
+| `webPort` | `port_map` when it is a number; otherwise the main service's first published port, in long form (`published: "8097"`) or short form (`"8080:80"`, `"127.0.0.1:8080:80/tcp"`). Ranges (`"9000-9010:..."`) and container-only ports do not count. With none (for example `network_mode: host` without `port_map`), it stays empty. |
+| `webPath` | `index`, always starting with `/`; default `/`. |
+| `version` | `x-casaos.version`; otherwise the main service's image tag; otherwise `latest`. |
+| `updatedAt` | `update_at`, as the catalog wrote it (usually `YYYY-MM-DD`). |
+| `compose` | The file's original text, unchanged. Installation starts from it. |
 
-## Installation
-1. Reject apps that lack the server's architecture (`arm64` on the Pi).
-2. Substitute compose variables: `$AppID`, `$PUID`, `$PGID` (default 1000), `$TZ` (the server's time zone), plus `$WEBUI_PORT` and similar ones when declared.
+Rules for the catalog as a whole:
+- Apps with the same `id` (two folders that normalize alike): the first one wins.
+- Apps are sorted by name, ignoring case and accents.
+- Featured and recommended entries pointing to a missing app are dropped.
+- Categories follow the order of `category-list.json` (the `font` field becomes the icon); categories used by apps but missing from the list go last, without an icon; categories with no app are not shown.
+- YAML is read with `serde-saphyr` (anchors and `<<` accepted; duplicate keys rejected, as Docker Compose itself does).
+
+## Catalog refresh
+- At start, a background task loads the disk cache (`<LAR_DATA_DIR>/store/catalog.json`) and then asks the source for the catalog; after that it repeats every 24 h. It stops when the server shuts down.
+- The request carries `If-None-Match` with the stored catalog's ETag; a `304` answer means "nothing changed" and nothing is downloaded or converted.
+- The download streams into an unnamed temporary file in `<LAR_DATA_DIR>/store/` (it disappears on its own), never fully in memory, with a 512 MB limit; conversion runs on a blocking thread.
+- Limits against hostile archives: at most 1 MiB per `docker-compose.yml` or list (bigger ones are skipped with a log warning), 2 GiB uncompressed for `.tar.gz`, 20 s to connect, 60 s without data and 15 min in total.
+- Invalid compose: the app is skipped and logged; the rest of the catalog goes on. An archive without any valid app (error page, wrong URL) counts as a failure.
+- A network or conversion failure never deletes or replaces the cache: the store keeps the last good catalog, and `POST /api/v1/store/refresh` answers with an error.
+- The cache is written atomically (temporary file and `rename`), one write at a time, and kept in memory. When read, each app goes through the domain rules again; an unreadable cache or an old format is ignored and downloaded again.
+- The store lists only apps for the server's architecture (`arm64` on the Pi); an app's detail by `id` works for any of them.
+
+## API
+All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any other value gives `400`.
+
+| Route | What it returns |
+|---|---|
+| `GET /api/v1/store?lang=` | Store home: featured, recommended, categories with counts, app total and `fetchedAt` (`null` if there was never a catalog). |
+| `GET /api/v1/store/apps?category=&q=&lang=` | Light list (no description or compose), by name. `category` ignores case; `q` searches name, tagline (English and Portuguese) and developer, ignoring case and accents. |
+| `GET /api/v1/store/apps/{id}?lang=` | Everything about one app, with description, release notes, screenshots and the original compose. `404` if it does not exist; `400` if the `id` is invalid. |
+| `GET /api/v1/store/categories` | Categories with the number of apps for this server. |
+| `POST /api/v1/store/refresh` | Refreshes now. Answers `changed`, `appCount` and `fetchedAt`. |
+
+## Installing (slice 3, see `apps.md`)
+1. Reject apps without the server's architecture (`arm64` on the Pi).
+2. Replace compose variables: `$AppID`, `$PUID`, `$PGID` (default 1000), `$TZ` (server time zone), plus `$WEBUI_PORT` and similar ones when declared.
 3. Replace `/DATA/AppData/` with the apps' data root (`<LAR_FILES_ROOT>/AppData/`).
-4. Check published ports for conflicts with existing containers; suggest another free port.
-5. Write to `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` and run `docker compose -p lar-<id> -f <file> up -d` (separate arguments, never a shell).
-6. Progress tracked per task: pulling images, starting, ready or error, exposed over SSE.
-
-## Management
-- List of installed apps (`lar-*` projects) with state, CPU, memory and an open link (`http://<host>:<webPort>/<webPath>`).
-- Start, stop, restart, view logs, update (`pull` + `up -d`), remove (with an option to delete data).
-- Stray containers (outside Lar) appear in a separate section, with start/stop/logs only.
+4. Check published ports against existing containers and listening sockets; suggest a free port.
+5. Write `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` and bring the `lar-<id>` project up (separate arguments, never a shell).
+6. Progress tracked per job: pulling images, starting, ready or error, streamed over SSE.
 
 ## Edge cases
-- Docker missing or stopped: the Store shows the catalogue and explains that Docker must be installed; action endpoints answer `Unavailable`.
-- Catalogue without network: uses the last cache; with no cache, an empty list with a warning.
-- Invalid compose: the app is skipped in the catalogue and logged.
+- Docker missing or stopped: the store still shows the catalog and explains that Docker must be installed; action endpoints answer `Unavailable`.
+- No network for the catalog: the last cache is used; with no cache, an empty list and `fetchedAt: null`, which the UI shows as a notice.
+- Invalid compose: the app is skipped in the catalog and logged.

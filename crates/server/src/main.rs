@@ -1,6 +1,7 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod apps_wiring;
 mod backup_check;
 mod config;
 mod disks_monitor;
@@ -11,6 +12,7 @@ mod migrate;
 mod network_watch;
 mod power_schedule;
 mod remote_mounts_boot;
+mod store_wiring;
 
 use std::net::SocketAddr;
 use std::path::Path;
@@ -18,7 +20,6 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
-use lar_api::apps::AppsState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
@@ -33,13 +34,14 @@ use lar_api::settings::SettingsState;
 use lar_api::share_links::ShareLinksState;
 use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
+use lar_api::tailscale::TailscaleState;
 use lar_api::terminal::TerminalState;
 use lar_api::volumes::VolumesState;
-use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::certificates::{
-    ActivateStoredCertificates, DisableLocalHttps, EnableLocalHttps, GetLocalCa, ListCertificates,
-    LocalIssuer, RenewLocalCertificate,
+    ActivateStoredCertificates, AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps,
+    GetAcmeSettings, GetLocalCa, Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer,
+    RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
@@ -77,15 +79,19 @@ use lar_application::shares::{
     SyncShares, UpdateShare,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
+use lar_application::tailscale::{
+    ConnectTailscale, DisconnectTailscale, GetTailscaleStatus, InstallTailscale, LogoutTailscale,
+    RefreshTailscaleCertificate, StartTailscaleService,
+};
 use lar_application::terminal::OpenTerminal;
 use lar_application::volumes::ListVolumes;
 use lar_domain::imports::ImportJobStore as _;
-use lar_infrastructure::apps::{BollardEngine, SqliteAppRepository};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
 use lar_infrastructure::certificates::{
-    RcgenAuthority, RustlsCertificates, SqliteCertificateStore, SystemNetworkIdentity,
+    CloudflareDns, InstantAcmeClient, RcgenAuthority, RustlsCertificates, SqliteAcmeSettings,
+    SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
@@ -112,6 +118,7 @@ use lar_infrastructure::shares::{
     FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
 };
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
+use lar_infrastructure::tailscale::TailscaleCli;
 use lar_infrastructure::terminal::PtyShellSpawner;
 use lar_infrastructure::volumes::StatvfsSpaceProbe;
 use tokio_util::sync::CancellationToken;
@@ -154,14 +161,6 @@ async fn main() -> anyhow::Result<()> {
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
     };
-    let app_repo = Arc::new(SqliteAppRepository::new(db.clone()));
-    let engine = Arc::new(BollardEngine::connect());
-    let apps = AppsState {
-        list: ListApps::new(app_repo.clone(), engine.clone()),
-        control: ControlApp::new(app_repo.clone(), engine.clone()),
-        logs: GetAppLogs::new(app_repo.clone(), engine.clone()),
-        stats: GetAppStats::new(app_repo, engine),
-    };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
     let network_changes = ChangeCoordinator::new(
@@ -182,6 +181,8 @@ async fn main() -> anyhow::Result<()> {
         confirm: ConfirmChange::new(network_changes.clone()),
     };
     let shutdown = CancellationToken::new();
+    let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
+    let apps = apps_wiring::build(&config, db.clone(), catalog, &shutdown)?;
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,
@@ -365,10 +366,12 @@ async fn main() -> anyhow::Result<()> {
         preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
-    let cert_store = Arc::new(SqliteCertificateStore::open(
-        db.clone(),
-        config.data_dir.join("certificates"),
-    )?);
+    let tailscale: Arc<TailscaleCli> = Arc::new(TailscaleCli::new(config.data_dir.join("tailscale"))?);
+    let cert_dir = config.data_dir.join("certificates");
+    let cert_store = Arc::new(SqliteCertificateStore::open(db.clone(), cert_dir.clone())?);
+    let acme_settings = Arc::new(SqliteAcmeSettings::new(db.clone()));
+    let cloudflare = Arc::new(CloudflareDns::new()?);
+    let http01 = Http01Tokens::default();
     let serving = Arc::new(RustlsCertificates::default());
     let identity = Arc::new(SystemNetworkIdentity);
     let local_issuer = LocalIssuer::new(
@@ -384,6 +387,22 @@ async fn main() -> anyhow::Result<()> {
     {
         tracing::warn!(%id, error = %e, "stored certificate not served");
     }
+    let issue_acme = IssueAcmeCertificate::new(
+        Arc::new(InstantAcmeClient::new(cert_dir)),
+        acme_settings.clone(),
+        cert_store.clone(),
+        serving.clone(),
+        cloudflare.clone(),
+        http01.clone(),
+    );
+    let renew_acme = RenewAcmeCertificate::new(
+        issue_acme.clone(),
+        acme_settings.clone(),
+        cert_store.clone(),
+        Arc::new(SystemClock),
+    );
+    let refresh_tailscale =
+        RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -398,6 +417,7 @@ async fn main() -> anyhow::Result<()> {
         tokens.clone(),
     );
 
+    let state_store_refresh = store.refresh.clone();
     let share_access = ShareAccess::new(share_repo.clone(), clock.clone());
     let share_links = ShareLinksState {
         create: CreateShareLink::new(
@@ -438,7 +458,9 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
-        apps,
+        store,
+        apps: apps.state,
+        app_jobs: apps.jobs,
         migration,
         network,
         power,
@@ -465,11 +487,38 @@ async fn main() -> anyhow::Result<()> {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
             disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
-            local_ca: GetLocalCa::new(cert_store, identity),
+            local_ca: GetLocalCa::new(cert_store.clone(), identity),
+            acme_settings: GetAcmeSettings::new(acme_settings.clone()),
+            configure_acme: ConfigureAcme::new(acme_settings.clone()),
+            issue_acme,
+            set_cloudflare_token: SetCloudflareToken::new(cloudflare, acme_settings),
+            answer_challenge: AnswerHttpChallenge::new(http01),
+        },
+        tailscale: TailscaleState {
+            status: GetTailscaleStatus::new(tailscale.clone()),
+            install: InstallTailscale::new(tailscale.clone()),
+            start_service: StartTailscaleService::new(tailscale.clone()),
+            connect: ConnectTailscale::new(tailscale.clone()),
+            disconnect: DisconnectTailscale::new(tailscale.clone()),
+            logout: LogoutTailscale::new(tailscale),
         },
     };
     let gateway = state.gateway.clone();
-    spawn_local_renewal(RenewLocalCertificate::new(local_issuer), shutdown.clone());
+    let renew_local = RenewLocalCertificate::new(local_issuer);
+    spawn_every("local certificate", HOUR, shutdown.clone(), move || {
+        let job = renew_local.clone();
+        async move { job.execute().await }
+    });
+    spawn_every("let's encrypt certificate", DAY, shutdown.clone(), move || {
+        let job = renew_acme.clone();
+        async move { job.execute().await }
+    });
+    // Cheap when nothing changed: Tailscale renews only near the end and the
+    // status call is local. Hourly so a fresh sign-in gets HTTPS soon.
+    spawn_every("tailscale certificate", HOUR, shutdown.clone(), move || {
+        let job = refresh_tailscale.clone();
+        async move { job.execute().await }
+    });
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
@@ -487,6 +536,7 @@ async fn main() -> anyhow::Result<()> {
         None => None,
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
+    let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
     let schedule = power_schedule::spawn(
@@ -524,7 +574,10 @@ async fn main() -> anyhow::Result<()> {
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let _ = tokio::join!(disk_monitor, sampler, schedule, import_worker);
+        let _ = tokio::join!(disk_monitor, sampler, schedule, catalog_refresh, import_worker);
+        for task in apps.background {
+            let _ = task.await;
+        }
     })
     .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
@@ -535,17 +588,25 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Checks the local certificate every hour: new addresses or a near end re-issue it.
-fn spawn_local_renewal(renew: RenewLocalCertificate, shutdown: CancellationToken) {
+const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
+const DAY: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+
+/// Runs `job` right away and then every `period` until shutdown. `job` answers
+/// `true` when it renewed `what`; failures are logged and retried next round.
+fn spawn_every<F, Fut>(what: &'static str, period: std::time::Duration, shutdown: CancellationToken, job: F)
+where
+    F: Fn() -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = Result<bool, lar_domain::DomainError>> + Send,
+{
     tokio::spawn(async move {
-        let mut every = tokio::time::interval(std::time::Duration::from_secs(3600));
+        let mut every = tokio::time::interval(period);
         loop {
             tokio::select! {
                 () = shutdown.cancelled() => return,
-                _ = every.tick() => match renew.execute().await {
-                    Ok(true) => tracing::info!("local certificate renewed"),
+                _ = every.tick() => match job().await {
+                    Ok(true) => tracing::info!(what, "renewed"),
                     Ok(false) => {}
-                    Err(e) => tracing::warn!(error = %e, "local certificate renewal failed"),
+                    Err(e) => tracing::warn!(what, error = %e, "renewal failed"),
                 },
             }
         }

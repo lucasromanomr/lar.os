@@ -169,6 +169,9 @@ Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`
 | `LAR_FILES_ROOT` | `./data/files` (production: `/DATA`) | Root of the files feature; nothing outside it is reachable |
 | `LAR_HTTPS_ADDR` | empty (no HTTPS) (production: `0.0.0.0:443`) | HTTPS listener; certificates per `docs/features/certificates.md` |
 | `LAR_SAMBA_CONF` | `./data/samba/lar.conf` (production: `/etc/samba/lar.conf`) | Samba include file that Lar rewrites from its database (shares, Time Machine) |
+| `LAR_STORE_URL` | CasaOS store release zip (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Store catalog, a `.zip` or `.tar.gz` in the CasaOS layout |
+| `LAR_APPS_PUID` | `1000` | User id apps write their files as (`$PUID` in compose files) |
+| `LAR_APPS_PGID` | `1000` | Group id apps write their files as (`$PGID` in compose files) |
 | `RUST_LOG` | `info` | Log level (`tracing`) |
 
 A new variable: add the field to `Config`, a row to this table and a default that works in development.

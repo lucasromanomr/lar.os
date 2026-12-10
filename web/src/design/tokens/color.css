@@ -40,6 +40,11 @@
   --accent-hover: light-dark(#085ed6, #4a9dff);
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --focus-ring: color-mix(in srgb, var(--accent) 55%, transparent);
+
+  /* Text drawn straight on the wallpaper, and the dim layer over it (Mission Control, sheets). */
+  --on-wallpaper: #fff;
+  --on-wallpaper-shadow: 0 1px 3px rgb(0 0 0 / 50%);
+  --scrim: rgb(0 0 0 / 28%);
 }
 
 :root[data-theme="light"] { color-scheme: light; }

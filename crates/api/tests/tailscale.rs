@@ -1,0 +1,297 @@
+#![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
+
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
+
+use async_trait::async_trait;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use http_body_util::BodyExt;
+use lar_api::auth::AuthState;
+use lar_api::protect;
+use lar_api::tailscale::{self, TailscaleState};
+use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
+use lar_application::tailscale::{
+    ConnectTailscale, DisconnectTailscale, GetTailscaleStatus, InstallTailscale, LogoutTailscale,
+    StartTailscaleService,
+};
+use lar_domain::DomainError;
+use lar_domain::auth::{
+    Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
+    UserRepository, Username,
+};
+use lar_domain::certificates::Issued;
+use lar_domain::tailscale::{
+    TailscaleClient, TailscalePeer, TailscaleState as Client, TailscaleStatus, UpOptions,
+};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+// ---- fake client ------------------------------------------------------------
+
+#[derive(Clone)]
+struct Fake {
+    status: Arc<Mutex<TailscaleStatus>>,
+    log: Arc<Mutex<Vec<String>>>,
+}
+
+impl Fake {
+    fn new(state: Client) -> Self {
+        Self {
+            status: Arc::new(Mutex::new(TailscaleStatus::only(state))),
+            log: Arc::default(),
+        }
+    }
+    fn calls(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl TailscaleClient for Fake {
+    async fn status(&self) -> Result<TailscaleStatus, DomainError> {
+        Ok(self.status.lock().unwrap().clone())
+    }
+    async fn install(&self) -> Result<(), DomainError> {
+        self.log.lock().unwrap().push("install".into());
+        self.status.lock().unwrap().state = Client::NeedsLogin;
+        Ok(())
+    }
+    async fn start_service(&self) -> Result<(), DomainError> {
+        self.log.lock().unwrap().push("service".into());
+        Ok(())
+    }
+    async fn up(&self, o: &UpOptions) -> Result<(), DomainError> {
+        self.log.lock().unwrap().push(format!(
+            "up key={:?} host={:?} ssh={} exit={} lan={}",
+            o.auth_key.as_ref().map(|k| k.expose().to_owned()),
+            o.hostname.as_ref().map(ToString::to_string),
+            o.ssh,
+            o.exit_node,
+            o.advertise_lan
+        ));
+        Ok(())
+    }
+    async fn down(&self) -> Result<(), DomainError> {
+        self.log.lock().unwrap().push("down".into());
+        Ok(())
+    }
+    async fn logout(&self) -> Result<(), DomainError> {
+        self.log.lock().unwrap().push("logout".into());
+        Ok(())
+    }
+    async fn certificate(&self, _: &str) -> Result<Issued, DomainError> {
+        Err(DomainError::Unavailable("tailscale"))
+    }
+}
+
+fn state(fake: &Fake) -> TailscaleState {
+    let client: Arc<dyn TailscaleClient> = Arc::new(fake.clone());
+    TailscaleState {
+        status: GetTailscaleStatus::new(client.clone()),
+        install: InstallTailscale::new(client.clone()),
+        start_service: StartTailscaleService::new(client.clone()),
+        connect: ConnectTailscale::new(client.clone()),
+        disconnect: DisconnectTailscale::new(client.clone()),
+        logout: LogoutTailscale::new(client),
+    }
+}
+
+fn app(fake: &Fake) -> axum::Router {
+    axum::Router::new().nest("/api/v1/tailscale", tailscale::routes(state(fake)))
+}
+
+async fn send(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+    let req = Request::builder().method(method).uri(uri);
+    let req = match body {
+        Some(b) => req
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(b.to_string())),
+        None => req.body(Body::empty()),
+    }
+    .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+// ---- tests ------------------------------------------------------------------
+
+#[tokio::test]
+async fn status_shows_the_tailnet() {
+    let fake = Fake::new(Client::Running);
+    {
+        let mut s = fake.status.lock().unwrap();
+        s.dns_name = Some("lar.tail1.ts.net".into());
+        s.ips = vec!["100.64.0.1".parse().unwrap()];
+        s.https_enabled = true;
+        s.peers = vec![TailscalePeer {
+            name: "phone".into(),
+            dns_name: "phone.tail1.ts.net".into(),
+            os: "iOS".into(),
+            online: true,
+            ips: vec!["100.64.0.3".parse().unwrap()],
+        }];
+    }
+    let (status, json) = send(&app(&fake), "GET", "/api/v1/tailscale/status", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["state"], "running");
+    assert_eq!(json["dnsName"], "lar.tail1.ts.net");
+    assert_eq!(json["ips"], json!(["100.64.0.1"]));
+    assert_eq!(json["httpsEnabled"], true);
+    assert_eq!(json["peers"][0]["dnsName"], "phone.tail1.ts.net");
+}
+
+#[tokio::test]
+async fn install_runs_once_in_the_background() {
+    let fake = Fake::new(Client::NotInstalled);
+    let app = app(&fake);
+    let (status, _) = send(&app, "POST", "/api/v1/tailscale/install", None).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    for _ in 0..50 {
+        if !fake.calls().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(fake.calls(), ["install"]);
+    let (status, json) = send(&app, "POST", "/api/v1/tailscale/install", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(json["code"], "conflict");
+}
+
+#[tokio::test]
+async fn up_validates_and_passes_options() {
+    let fake = Fake::new(Client::NeedsLogin);
+    let app = app(&fake);
+    for bad in [json!({ "authKey": "not-a-key" }), json!({ "hostname": "lar pi" })] {
+        let (status, _) = send(&app, "POST", "/api/v1/tailscale/up", Some(bad)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    assert!(fake.calls().is_empty());
+
+    let body =
+        json!({ "authKey": "tskey-auth-k1-ABCdef123", "hostname": "Lar", "ssh": true, "advertiseLan": true });
+    let (status, _) = send(&app, "POST", "/api/v1/tailscale/up", Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/v1/tailscale/up",
+        Some(json!({ "authKey": "", "hostname": " " })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        fake.calls(),
+        [
+            r#"up key=Some("tskey-auth-k1-ABCdef123") host=Some("lar") ssh=true exit=false lan=true"#,
+            "up key=None host=None ssh=false exit=false lan=false",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn actions_need_the_service() {
+    let fake = Fake::new(Client::ServiceDown);
+    let app = app(&fake);
+    let (status, json) = send(&app, "POST", "/api/v1/tailscale/down", None).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(json["code"], "unavailable");
+    let (status, _) = send(&app, "POST", "/api/v1/tailscale/service", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    fake.status.lock().unwrap().state = Client::Running;
+    for uri in ["/api/v1/tailscale/down", "/api/v1/tailscale/logout"] {
+        let (status, _) = send(&app, "POST", uri, None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{uri}");
+    }
+    assert_eq!(fake.calls(), ["service", "down", "logout"]);
+}
+
+// ---- session ----------------------------------------------------------------
+
+/// Auth ports with no users and no sessions: every protected request is anonymous.
+struct NoOne;
+
+#[async_trait]
+impl UserRepository for NoOne {
+    async fn any_exists(&self) -> Result<bool, DomainError> {
+        Ok(true)
+    }
+    async fn create_first(&self, _: &Username, _: &str) -> Result<User, DomainError> {
+        Err(DomainError::Conflict("already set up".into()))
+    }
+    async fn find_credentials(&self, _: &Username) -> Result<Option<Credentials>, DomainError> {
+        Ok(None)
+    }
+}
+
+#[async_trait]
+impl SessionStore for NoOne {
+    async fn create(
+        &self,
+        _: &SessionToken,
+        _: i64,
+        _: SystemTime,
+        _: SystemTime,
+    ) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn find_user(&self, _: &SessionToken, _: SystemTime) -> Result<Option<User>, DomainError> {
+        Ok(None)
+    }
+    async fn delete(&self, _: &SessionToken) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl PasswordHasher for NoOne {
+    async fn hash(&self, _: &Password) -> Result<String, DomainError> {
+        Ok(String::new())
+    }
+    async fn verify(&self, _: &str, _: Option<&str>) -> Result<bool, DomainError> {
+        Ok(false)
+    }
+}
+
+impl Clock for NoOne {
+    fn now(&self) -> SystemTime {
+        SystemTime::UNIX_EPOCH
+    }
+}
+
+impl TokenSource for NoOne {
+    fn new_token(&self) -> Result<SessionToken, DomainError> {
+        Ok(SessionToken::from_bytes([1; 32]))
+    }
+}
+
+#[tokio::test]
+async fn needs_a_session() {
+    let no = Arc::new(NoOne);
+    let authenticate = Authenticate::new(no.clone(), no.clone());
+    let auth = AuthState {
+        status: GetAuthStatus::new(no.clone(), authenticate.clone()),
+        setup: SetupAdmin::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
+        login: Login::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
+        logout: Logout::new(no),
+        authenticate,
+    };
+    let fake = Fake::new(Client::Running);
+    let app = protect(app(&fake), auth);
+    for (method, uri) in [
+        ("GET", "/api/v1/tailscale/status"),
+        ("POST", "/api/v1/tailscale/install"),
+        ("POST", "/api/v1/tailscale/service"),
+        ("POST", "/api/v1/tailscale/up"),
+        ("POST", "/api/v1/tailscale/down"),
+        ("POST", "/api/v1/tailscale/logout"),
+    ] {
+        let (status, _) = send(&app, method, uri, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
+    }
+    assert!(fake.calls().is_empty());
+}

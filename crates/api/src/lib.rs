@@ -19,7 +19,9 @@ pub mod settings;
 pub mod share_links;
 pub mod shares;
 mod state;
+pub mod store;
 pub mod system;
+pub mod tailscale;
 pub mod terminal;
 pub mod volumes;
 
@@ -32,16 +34,23 @@ pub use state::AppState;
 
 /// Builds the whole HTTP app. The server crate decides where it listens.
 pub fn router(state: AppState) -> Router {
+    // Let's Encrypt fetches HTTP-01 proofs without a session.
+    let acme_challenges = certificates::challenge_routes(state.certificates.answer_challenge.clone());
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
     let protected = protect(
         Router::new()
             .nest("/api/v1/system", system::routes(state.system))
             .nest("/api/v1/files", files::routes(state.files))
-            .nest("/api/v1/apps", apps::routes(state.apps))
+            .nest("/api/v1/store", store::routes(state.store))
+            .nest(
+                "/api/v1/apps",
+                apps::routes(state.apps).merge(apps::job_routes(state.app_jobs)),
+            )
             .nest("/api/v1/settings", settings::routes(state.settings))
             .nest("/api/v1/terminal", terminal::routes(state.terminal))
             .nest("/api/v1/gateway", gateway::routes(state.gateway))
             .nest("/api/v1/certificates", certificates::routes(state.certificates))
+            .nest("/api/v1/tailscale", tailscale::routes(state.tailscale))
             .nest("/api/v1/migration", migration::routes(state.migration))
             .nest("/api/v1/disks", disks::routes(state.disks))
             .nest("/api/v1/network", network::routes(state.network))
@@ -62,6 +71,7 @@ pub fn router(state: AppState) -> Router {
 
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
+        .merge(acme_challenges)
         .nest("/api/v1/auth", auth::routes(state.auth))
         // Public: visitors of share links have no session (docs/features/share-links.md).
         .nest(

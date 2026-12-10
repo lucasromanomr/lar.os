@@ -6,7 +6,9 @@ pub struct AppState {
     pub system: crate::system::SystemState,
     pub files: crate::files::FilesState,
     pub terminal: crate::terminal::TerminalState,
+    pub store: crate::store::StoreState,
     pub apps: crate::apps::AppsState,
+    pub app_jobs: crate::apps::AppJobsState,
     pub migration: crate::migration::MigrationState,
     pub network: crate::network::NetworkState,
     pub power: crate::power::PowerState,
@@ -19,4 +21,5 @@ pub struct AppState {
     pub imports: crate::imports::ImportsState,
     pub gateway: crate::gateway::GatewayState,
     pub certificates: crate::certificates::CertificatesState,
+    pub tailscale: crate::tailscale::TailscaleState,
 }
