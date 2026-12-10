@@ -2,6 +2,7 @@ import { ExternalLink, Play, RotateCw, Settings, Square } from "@/design/icons";
 import { useRef, useState } from "react";
 import type { AppUpdateDto } from "@/api/appJobs";
 import { appsApi, type AppAction, type AppDto } from "@/api/apps";
+import { apiErrorText, ruleError } from "@/api/errorKey";
 import { Badge, Button, ListGroup, ListRow, Section } from "@/design";
 import { t, type MessageKey } from "@/i18n";
 import { JobProgress } from "@/lib/appJobs/JobProgress";
@@ -90,7 +91,9 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
       {job?.phase === "failed" && (
         <p className={styles.error}>
           {t("installed.jobFailedShort")}
-          {job.error && <code className="tech-detail">{job.error}</code>}
+          {job.errorCode
+            ? ` ${apiErrorText(ruleError(job.errorCode, job.errorParams, job.error ?? ""), {}, "installed.actionFailed")}`
+            : job.error && <code className="tech-detail">{job.error}</code>}
         </p>
       )}
       {failed && <p className={styles.error}>{t("installed.actionFailed")}</p>}

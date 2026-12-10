@@ -9,12 +9,16 @@ import type {
 } from "./contracts";
 import { mockFetch } from "./mock";
 
-/** A non-2xx answer. `code` comes from the `{ error, code }` body, or is derived from the status. */
+/**
+ * A non-2xx answer. `code` comes from the `{ error, code, params }` body, or is derived from
+ * the status; `params` are the values a broken rule's translated text shows (a port, a name).
+ */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly params: Readonly<Record<string, string>> = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -63,17 +67,25 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 async function readError(response: Response): Promise<ApiError> {
   let message = response.statusText;
   let code = response.status === 401 ? "unauthorized" : `http_${response.status}`;
+  let params: Record<string, string> = {};
   try {
     const body: unknown = await response.json();
     if (body && typeof body === "object") {
-      const { error, code: bodyCode } = body as { error?: unknown; code?: unknown };
+      const { error, code: bodyCode, params: bodyParams } = body as { error?: unknown; code?: unknown; params?: unknown };
       if (typeof error === "string") message = error;
       if (typeof bodyCode === "string") code = bodyCode;
+      params = stringParams(bodyParams);
     }
   } catch {
     // Not JSON (proxy page, empty body): keep the status-based code.
   }
-  return new ApiError(response.status, code, message);
+  return new ApiError(response.status, code, message, params);
+}
+
+/** Only the string values of an object; anything else in `params` is ignored. */
+function stringParams(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object") return {};
+  return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 }
 
 export const api = {

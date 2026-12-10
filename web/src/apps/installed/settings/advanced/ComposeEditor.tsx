@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { jobsApi, type AppComposeDto, type ComposeCheckDto } from "@/api/appJobs";
+import { apiErrorText, ruleError } from "@/api/errorKey";
 import { PermissionList } from "@/apps/store/install/PermissionList";
 import { Badge, Button, Section, SheetFooter, TextArea } from "@/design";
 import { t } from "@/i18n";
@@ -50,7 +51,9 @@ function ComposeForm({ appId, initial, busy }: FormProps) {
       />
       {check && check.errors.length > 0 && (
         <ul className={styles.errors} role="alert">
-          {check.errors.map((e) => <li key={e}>{e}</li>)}
+          {check.errors.map((p) => (
+            <li key={p.error}>{apiErrorText(ruleError(p.code, p.params, p.error), {}, "installed.advanced.checkFailed")}</li>
+          ))}
         </ul>
       )}
       {check && check.errors.length === 0 && (

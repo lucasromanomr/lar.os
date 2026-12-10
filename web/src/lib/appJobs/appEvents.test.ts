@@ -17,7 +17,7 @@ vi.mock("@/api/appJobs", () => ({
 }));
 
 const job = (id: number, phase: JobDto["phase"], progress = 0): JobDto => ({
-  id, appId: "web", kind: "install", phase, progress, bytesDone: 0, bytesTotal: 0, message: "", error: null,
+  id, appId: "web", kind: "install", phase, progress, bytesDone: 0, bytesTotal: 0, message: "", error: null, errorCode: null, errorParams: {},
 });
 
 /** A promise and the function that settles it, for answers that come late. */

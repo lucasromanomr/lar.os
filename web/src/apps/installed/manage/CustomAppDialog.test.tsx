@@ -49,12 +49,14 @@ describe("CustomAppDialog", () => {
     expect(screen.getByText("In use: change it in the file")).toBeTruthy();
   });
 
-  it("explains a refused conversion with the server's detail", async () => {
-    api.convert.mockRejectedValue(new ApiError(400, "invalid", "unsupported options: --sysctl"));
+  it("explains a refused conversion in the person's language", async () => {
+    api.convert.mockRejectedValue(
+      new ApiError(400, "custom_flags_unsupported", "unsupported options: --sysctl", { flags: "--sysctl" }),
+    );
     open();
     fireEvent.click(screen.getByRole("radio", { name: "docker run" }));
     fireEvent.change(screen.getByLabelText("docker run command"), { target: { value: "docker run --sysctl a=b nginx" } });
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("unsupported options: --sysctl"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Unsupported options: --sysctl."));
   });
 });
