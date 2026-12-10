@@ -8,7 +8,7 @@ mod plan;
 mod snapshot;
 
 pub use app_installer::AppInstaller;
-pub use legacy_stacks::LegacyStacks;
+pub use legacy_stacks::{LegacyStacks, PARKED_MARKER, is_parked};
 pub use migration_source::MigrationSource;
 pub use plan::{Action, ItemKind, MigrationPlan, Note, PlanItem, Target};
 pub use snapshot::{

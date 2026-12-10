@@ -197,3 +197,8 @@ a.gridApp {
   inset: 0;
   margin: auto;
 }
+
+/* Settings > Appearance > Density: home screen and Dock icons grow or shrink with it. */
+.gridApp > :first-child {
+  zoom: var(--density);
+}
