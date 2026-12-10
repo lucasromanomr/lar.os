@@ -206,6 +206,8 @@
   "errors.networkWifiOnlyUplink": "O Wi-Fi é a única conexão do servidor com a rede agora. Conecte um cabo antes.",
   "errors.tagsUnsupported": "Este disco não guarda etiquetas (discos FAT, exFAT e NTFS não aceitam).",
   "errors.trialMode": "Desativado no modo de teste enquanto o Home io roda nesta máquina.",
+  "errors.wallpaperTooManyPixels": "Escolha uma imagem com até {max} pixels de largura e de altura.",
+  "errors.wallpaperUnreadable": "A imagem está danificada ou incompleta. Escolha outra.",
   "files.back": "Voltar",
   "files.busy.compress": "Comprimindo…",
   "files.busy.duplicate": "Duplicando…",

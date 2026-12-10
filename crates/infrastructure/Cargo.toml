@@ -17,6 +17,7 @@ command-fds.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 if-addrs.workspace = true
+image.workspace = true
 instant-acme.workspace = true
 kamadak-exif.workspace = true
 portable-pty.workspace = true
@@ -44,8 +45,11 @@ zip.workspace = true
 futures-util = { workspace = true, features = ["std"] }
 infer.workspace = true
 zbus.workspace = true
+zune-jpeg.workspace = true
 
 [dev-dependencies]
+# The JPEG encoder, to build test images; the server decodes JPEG with zune-jpeg.
+image = { workspace = true, features = ["jpeg"] }
 axum.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 tokio-rustls.workspace = true

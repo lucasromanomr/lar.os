@@ -1,4 +1,5 @@
 mod host_timezone;
+mod image_check;
 mod local_wallpaper_store;
 mod sqlite_settings_store;
 
