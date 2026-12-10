@@ -1,0 +1,44 @@
+# Design system
+
+Lar's own description. The visual reference is macOS and Home io 2.0 with the changes from our fork PRs (light windows with a sidebar on glass, a rounded inset content panel, colourful squircle icons, a glass Dock). No code, CSS, icons or text are taken from other projects.
+
+## Where it lives
+Everything is in `web/src/design/`, and apps import it only through `@/design` (`@` points to `web/src`).
+
+```
+design/
+  tokens/      colours, icon tones, typography, spacing, shadows and materials, motion
+  base/        reset, squircle, global utilities (index.css imports them all)
+  theme/       theme and accent colour (appearance.ts) and the useAppearance hook
+  components/  small parts: Button, IconButton, AppIcon, Card, ListGroup/ListRow, Toggle,
+               Segmented, TextField/SearchField, Badge, ProgressBar/Ring, Sparkline, Spinner,
+               Menu, Dialog, EmptyState, Sidebar/SidebarItem
+  layouts/     whole-screen parts: SplitView, Panel, PageHeader, Section
+  hooks/       useMediaQuery
+  lib/         cx (class name join)
+  index.ts     the only entry point
+```
+
+## Rules
+- **One component per folder**, with its `.tsx` and its `.module.css` (CSS Modules). No new global CSS outside `base/`.
+- **Tokens only**: colour, spacing, radius, shadow and duration come from variables (`var(--space-4)`, `var(--label-2)`). A raw number is fine only for the component's own geometry.
+- **Names by role**, not by hue: `--label`, `--label-2`, `--fill`, `--surface`, `--panel`, `--accent`.
+- **Light and dark** through `light-dark()`: each token carries both values and the theme only switches `color-scheme` on `<html>` (`data-theme="light|dark"`; no attribute follows the system).
+- **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite.
+- **Squircle**: the `sq` class plus `--sq-r` set to the radius the element should look like. Chromium uses `corner-shape: squircle` with the radius ×1.6. In Safari, elements that also carry `sq-clip` (icons, thumbnails: things without an outer shadow) get a 9-slice SVG mask with the same curve (`public/images/squircle-mask.svg`, generated as an exponent-4 superellipse).
+- **Materials**: `.material` and `.material-thick` for glass (Dock, widgets, menus, dialogs). With "reduce transparency" on, they turn solid.
+- **Touch**: under `pointer: coarse` controls grow (`--control-*`) and text moves to the iOS sizes.
+- **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
+- **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
+
+## Macro components
+- `SplitView`: sidebar on the window's glass and a rounded content panel. Below 640 px of **window** width (container query) the sidebar floats over the panel and the app decides when to show it.
+- `Panel`: the inset rounded content area of apps without a sidebar.
+- `PageHeader`: eyebrow, large title, subtitle and actions on the right.
+- `Section`: a block with an optional title whose children stack or flow in a responsive card grid.
+- `ListGroup` + `ListRow`: a card of rows separated by hairlines, as in Settings.
+
+## Tooling
+- TypeScript 7 (native `tsc`) for type checking.
+- oxlint (Rust) instead of ESLint: typescript-eslint still requires TypeScript below 6.1, and oxlint does not depend on the `typescript` package. Rules in `web/.oxlintrc.json` (React, hooks, TypeScript, accessibility, no import cycles, no `export default`).
+- `npm run check` = types + lint + tests.

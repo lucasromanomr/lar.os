@@ -1,0 +1,16 @@
+/*
+ * Icon tones: the gradient behind an app or sidebar glyph. One custom property pair per
+ * tone; AppIcon reads `--tone-a` (top) and `--tone-b` (bottom) from `[data-tone]`.
+ */
+[data-tone="blue"] { --tone-a: #4aa3ff; --tone-b: #0a63e8; }
+[data-tone="indigo"] { --tone-a: #7d7cff; --tone-b: #4a3fe0; }
+[data-tone="purple"] { --tone-a: #c27bff; --tone-b: #8a3ee0; }
+[data-tone="pink"] { --tone-a: #ff7aa8; --tone-b: #e5306c; }
+[data-tone="red"] { --tone-a: #ff6b62; --tone-b: #dc2a22; }
+[data-tone="orange"] { --tone-a: #ffae4a; --tone-b: #f06a00; }
+[data-tone="yellow"] { --tone-a: #ffd95a; --tone-b: #f0a800; }
+[data-tone="green"] { --tone-a: #5ad97a; --tone-b: #1f9e45; }
+[data-tone="teal"] { --tone-a: #3fd6c2; --tone-b: #0c9a8a; }
+[data-tone="cyan"] { --tone-a: #5ccfff; --tone-b: #0b95d6; }
+[data-tone="graphite"] { --tone-a: #8d929c; --tone-b: #555a63; }
+[data-tone="dark"] { --tone-a: #4a4d55; --tone-b: #1e2026; }
