@@ -2,12 +2,13 @@
 // `apps/<id>/manifest.ts` and add one line here.
 
 import { about } from "./about/manifest";
+import { files } from "./files/manifest";
 import { monitor } from "./monitor/manifest";
 import { settings } from "./settings/manifest";
 import { terminal } from "./terminal/manifest";
 import type { AppManifest } from "./types";
 
-export const APPS: readonly AppManifest[] = [terminal, monitor, settings, about];
+export const APPS: readonly AppManifest[] = [terminal, monitor, files, settings, about];
 
 const byId = new Map(APPS.map((app) => [app.id, app]));
 

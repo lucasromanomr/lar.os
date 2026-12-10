@@ -1,0 +1,44 @@
+import { FolderPlus, LayoutGrid, List, RefreshCw, Upload } from "lucide-react";
+import type { ReactNode } from "react";
+import type { MenuItem } from "@/design";
+import { t } from "@/i18n";
+import type { Folder, ViewMode } from "../hooks/useFolder";
+import { nextSort, type SortKey } from "../lib/sort";
+
+export const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
+
+/** Sort options with a check on the current one; picking it again flips the direction. */
+export function sortItems(folder: Folder): MenuItem[] {
+  return [
+    ...SORT_KEYS.map((key) => ({
+      label: t(`files.sort.${key}`),
+      checked: folder.sort.key === key,
+      onSelect: () => folder.setSort(nextSort(folder.sort, key)),
+    })),
+    { kind: "separator" },
+    { label: t("files.sort.ascending"), checked: folder.sort.ascending, onSelect: () => folder.setSort({ ...folder.sort, ascending: true }) },
+    { label: t("files.sort.descending"), checked: !folder.sort.ascending, onSelect: () => folder.setSort({ ...folder.sort, ascending: false }) },
+  ];
+}
+
+export function viewItems(folder: Folder): MenuItem[] {
+  const option = (mode: ViewMode, label: string, icon: ReactNode): MenuItem => ({
+    label,
+    icon,
+    checked: folder.view === mode,
+    onSelect: () => folder.setView(mode),
+  });
+  return [option("icons", t("files.view.icons"), <LayoutGrid aria-hidden="true" />), option("list", t("files.view.list"), <List aria-hidden="true" />)];
+}
+
+export type BackgroundHandlers = { onNewFolder: () => void; onUpload: () => void; onRefresh: () => void };
+
+/** Menu for the empty space of a folder (and the "more" button on narrow windows). */
+export function backgroundItems({ onNewFolder, onUpload, onRefresh }: BackgroundHandlers): MenuItem[] {
+  return [
+    { label: t("files.newFolder"), icon: <FolderPlus aria-hidden="true" />, onSelect: onNewFolder },
+    { label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload },
+    { kind: "separator" },
+    { label: t("files.refresh"), icon: <RefreshCw aria-hidden="true" />, onSelect: onRefresh },
+  ];
+}

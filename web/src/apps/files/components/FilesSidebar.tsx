@@ -1,0 +1,54 @@
+import { Download, FileText, Film, Folder, House, Trash2, type LucideIcon } from "lucide-react";
+import { AppIcon, Sidebar, SidebarItem, SidebarSection, type Tone } from "@/design";
+import { t } from "@/i18n";
+import { sameLocation, type Location } from "../lib/history";
+import { FAVORITES } from "../lib/places";
+import { DiskUsage } from "./DiskUsage";
+
+const LOOKS: Record<string, { icon: LucideIcon; tone: Tone }> = {
+  "": { icon: House, tone: "blue" },
+  Documents: { icon: FileText, tone: "indigo" },
+  Downloads: { icon: Download, tone: "green" },
+  Media: { icon: Film, tone: "pink" },
+};
+
+const FALLBACK = { icon: Folder, tone: "blue" as Tone };
+
+export type FilesSidebarProps = {
+  location: Location;
+  onSelect: (location: Location) => void;
+  /** Larger icons for touch screens. */
+  iconSize: number;
+};
+
+/** Favourites, the Trash and the disk usage card. */
+export function FilesSidebar({ location, onSelect, iconSize }: FilesSidebarProps) {
+  const trash: Location = { kind: "trash" };
+  return (
+    <Sidebar label={t("files.sidebar.label")} footer={<DiskUsage />}>
+      <SidebarSection title={t("files.favorites")}>
+        {FAVORITES.map((favorite) => {
+          const look = LOOKS[favorite.path] ?? FALLBACK;
+          const target: Location = { kind: "dir", path: favorite.path };
+          return (
+            <SidebarItem
+              key={favorite.path}
+              label={t(favorite.label)}
+              icon={<AppIcon icon={look.icon} tone={look.tone} size={iconSize} />}
+              selected={sameLocation(location, target)}
+              onSelect={() => onSelect(target)}
+            />
+          );
+        })}
+      </SidebarSection>
+      <SidebarSection>
+        <SidebarItem
+          label={t("files.trash")}
+          icon={<AppIcon icon={Trash2} tone="graphite" size={iconSize} />}
+          selected={location.kind === "trash"}
+          onSelect={() => onSelect(trash)}
+        />
+      </SidebarSection>
+    </Sidebar>
+  );
+}
