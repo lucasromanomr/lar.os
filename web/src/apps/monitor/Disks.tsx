@@ -1,4 +1,4 @@
-import { HardDrive } from "lucide-react";
+import { HardDrive } from "@/design/icons";
 import type { DiskMetrics } from "@/api/contracts";
 import { AppIcon, EmptyState, ListGroup, ListRow, ProgressBar } from "@/design";
 import { locale, t } from "@/i18n";

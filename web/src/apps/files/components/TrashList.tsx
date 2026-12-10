@@ -1,4 +1,4 @@
-import { RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "@/design/icons";
 import { ContextMenuArea, type MenuItem } from "@/design";
 import type { TrashItem } from "@/api/files";
 import { t } from "@/i18n";

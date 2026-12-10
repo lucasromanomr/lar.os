@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { findApp } from "@/apps/registry";
 import { t } from "@/i18n";
 import { Wallpaper } from "../common/Wallpaper";
+import { useServerSettings } from "../common/useServerSettings";
 import { useSummary } from "../common/useSummary";
 import type { ShellProps } from "../Shell";
 import { overviewLayout } from "../wm/overview";
@@ -9,6 +10,7 @@ import type { SnapZone } from "../wm/snap";
 import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
+import { DesktopLinks } from "./links/DesktopLinks";
 import { CommandPalette } from "./palette/CommandPalette";
 import { usePaletteCommands } from "./palette/usePaletteCommands";
 import { usePaletteShortcut } from "./palette/usePaletteShortcut";
@@ -29,6 +31,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const bounds = useWorkspaceBounds(workspace);
   const wm = useWindowManager(bounds);
   const summary = useSummary();
+  const settings = useServerSettings();
   const [preview, setPreview] = useState<SnapZone | null>(null);
   const [launcher, setLauncher] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -53,7 +56,8 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   return (
     <div className={styles.desktop}>
       <Wallpaper />
-      <StatusPill hostname={summary?.hostname ?? ""} online={summary !== null} />
+      <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
+      <DesktopLinks />
       <Widgets summary={summary} />
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
         {bounds && <SnapPreview zone={preview} bounds={bounds} />}

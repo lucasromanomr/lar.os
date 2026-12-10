@@ -1,10 +1,12 @@
-/// The systems Lar can migrate from.
+use crate::apps::AppId;
+
+/// The systems LarOS can migrate from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
     Homeio,
 }
 
-/// What the old system holds, already translated into Lar's terms.
+/// What the old system holds, already translated into LarOS's terms.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Snapshot {
     pub accounts: Vec<SourceAccount>,
@@ -15,16 +17,16 @@ pub struct Snapshot {
     pub shares: Vec<SourceShare>,
     pub network_mounts: Vec<SourceMount>,
     pub timezone: Option<String>,
-    /// Settings of features Lar will have later (tunnel, mail, backup...), without their secrets.
+    /// Settings of features LarOS will have later (tunnel, mail, backup...), without their secrets.
     pub features: Vec<SourceFeature>,
-    /// Kinds of data Lar has no place for, with how many there are.
+    /// Kinds of data LarOS has no place for, with how many there are.
     pub leftovers: Vec<Leftover>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct SourceAccount {
     pub username: String,
-    /// In a format Lar's password check accepts (PHC string), or `None` if it could not be read.
+    /// In a format LarOS's password check accepts (PHC string), or `None` if it could not be read.
     pub password_hash: Option<String>,
     pub two_factor: bool,
 }
@@ -38,11 +40,11 @@ impl std::fmt::Debug for SourceAccount {
     }
 }
 
-/// An installed app, with its compose file already adapted to run under Lar.
+/// An installed app, with its compose file already adapted to run under LarOS.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceApp {
-    /// Lar's id for it: `[a-z0-9-]`, 1 to 48 characters.
-    pub id: String,
+    /// LarOS's id for it.
+    pub id: AppId,
     pub name: String,
     pub icon: Option<String>,
     pub web_port: Option<u16>,
@@ -87,7 +89,7 @@ pub struct Leftover {
     pub count: usize,
 }
 
-/// A configured feature of the old system that Lar brings over once it has its own.
+/// A configured feature of the old system that LarOS brings over once it has its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeatureKind {
     RemoteAccess,

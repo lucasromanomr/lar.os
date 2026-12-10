@@ -22,11 +22,14 @@ pub struct Config {
     /// apps write their files as (`$PUID`/`$PGID` in compose files).
     pub apps_puid: u32,
     pub apps_pgid: u32,
-    /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. Lar's Samba include file,
+    /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. LarOS's Samba include file,
     /// rewritten from the database; production uses `/etc/samba/lar.conf`.
     pub samba_conf: PathBuf,
     /// `LAR_HOMEIO_ENV`, default `/opt/home-server/.env`. Where a Home io install to migrate from keeps its settings.
     pub homeio_env: PathBuf,
+    /// `LAR_TRIAL`, default off; `1` or `true` turns it on. LarOS runs next to
+    /// Home io, so actions that change the whole machine are refused.
+    pub trial: bool,
 }
 
 impl Config {
@@ -58,6 +61,27 @@ impl Config {
                 .context("LAR_APPS_PGID must be a number")?,
             samba_conf: var("LAR_SAMBA_CONF", "./data/samba/lar.conf").into(),
             homeio_env: var("LAR_HOMEIO_ENV", "/opt/home-server/.env").into(),
+            trial: is_on(&var("LAR_TRIAL", "")),
         })
+    }
+}
+
+/// Whether a switch variable is on: `1` or `true` (any case), spaces ignored.
+fn is_on(value: &str) -> bool {
+    let value = value.trim();
+    value == "1" || value.eq_ignore_ascii_case("true")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_on;
+
+    #[test]
+    fn switches_accept_one_and_true_only() {
+        assert!(is_on("1"));
+        assert!(is_on(" TRUE "));
+        assert!(!is_on(""));
+        assert!(!is_on("0"));
+        assert!(!is_on("yes"));
     }
 }

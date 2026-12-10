@@ -1,4 +1,4 @@
-import { ShieldAlert, TriangleAlert } from "lucide-react";
+import { ShieldAlert, TriangleAlert } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type InstallPreviewDto } from "@/api/appJobs";
 import { ApiError } from "@/api/client";

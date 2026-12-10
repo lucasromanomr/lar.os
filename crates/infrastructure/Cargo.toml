@@ -17,6 +17,7 @@ base64.workspace = true
 getrandom.workspace = true
 if-addrs.workspace = true
 instant-acme.workspace = true
+kamadak-exif.workspace = true
 portable-pty.workspace = true
 rcgen.workspace = true
 reqwest.workspace = true
@@ -43,6 +44,7 @@ zbus.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 tokio-rustls.workspace = true
 
 [lints]

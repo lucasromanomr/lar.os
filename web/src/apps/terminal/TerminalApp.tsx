@@ -1,5 +1,5 @@
 import "@xterm/xterm/css/xterm.css";
-import { RotateCcw, TerminalSquare } from "lucide-react";
+import { RotateCcw, TerminalSquare } from "@/design/icons";
 import { useRef, useState } from "react";
 import { Button, EmptyState, Panel, Spinner } from "@/design";
 import { t } from "@/i18n";

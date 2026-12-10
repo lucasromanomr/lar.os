@@ -19,7 +19,7 @@ impl InstallCustomApp {
         Self { rt }
     }
 
-    /// Fills in the Lar's variables and moves `/DATA` paths like a store file;
+    /// Fills in the LarOS's variables and moves `/DATA` paths like a store file;
     /// named volumes (including `external` ones a migration keeps) stay as written.
     /// Ports are not moved: a clash is reported as `Conflict`.
     pub async fn execute(&self, app: CustomApp) -> Result<JobTicket, DomainError> {
@@ -92,6 +92,26 @@ mod tests {
         );
         assert_eq!(saved.version.as_deref(), Some("1.36"));
         assert!(world.compose_of("old-app").unwrap().contains("old_data"));
+    }
+
+    #[tokio::test]
+    async fn imported_apps_keep_the_images_already_on_the_machine() {
+        let world = World::new(vec![]);
+        world.image("busybox:1.36");
+        world.fail_pull("busybox:1.36");
+        let file = "services:\n  app:\n    image: busybox:1.36\n  db:\n    image: redis:7\n";
+        InstallCustomApp::new(world.runtime())
+            .execute(custom(file))
+            .await
+            .unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let pulls: Vec<_> = world
+            .calls()
+            .into_iter()
+            .filter(|c| c.starts_with("pull"))
+            .collect();
+        assert_eq!(pulls, ["pull redis:7"]);
     }
 
     #[tokio::test]

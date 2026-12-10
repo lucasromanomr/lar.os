@@ -46,13 +46,13 @@ impl Disk {
         self.transport != Transport::Sd
     }
 
-    /// Only disks a person plugs in and out are mounted by the Lar.
+    /// Only disks a person plugs in and out are mounted by the LarOS.
     pub fn is_external(&self) -> bool {
         self.removable || self.transport == Transport::Usb
     }
 
     /// True when any partition is mounted at one of `paths` or above it, so the
-    /// disk holds the system, the Lar's data or the files root.
+    /// disk holds the system, the LarOS's data or the files root.
     pub fn holds_any(&self, paths: &[PathBuf]) -> bool {
         self.partitions.iter().any(|p| {
             p.mount_point
@@ -67,7 +67,7 @@ impl Disk {
 }
 
 impl Partition {
-    /// The filesystem the Lar is willing to mount, if any.
+    /// The filesystem the LarOS is willing to mount, if any.
     pub fn filesystem(&self) -> Option<Filesystem> {
         self.fs_type.as_deref().and_then(Filesystem::parse)
     }

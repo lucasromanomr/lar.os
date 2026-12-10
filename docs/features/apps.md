@@ -10,19 +10,19 @@ We studied three systems before writing ours.
 - **umbrelOS**: also a Git repository, with a `docker-compose.yml` and its own manifest per app. Images are pinned by `sha256` digest, which makes updates predictable. Each app sits behind a proxy that requires the system login, and may ship hook scripts (before start, after install) for migrations. Per-app secrets are derived from a server seed. The catalog's license does not allow reuse, so it is only a behavioural reference.
 - **What we learned**: Compose is the format everyone understands and the one the CasaOS catalog already uses; pinning image versions and keeping the previous one is what separates a safe update from a risky one; nobody shows the user, before installing, what the app will be allowed to do on the machine.
 
-## Lar's decisions
+## LarOS's decisions
 1. **Docker through its API, straight from Rust.** Listing, starting, stopping, restarting, logs, CPU and memory use, pulling images and tagging go through the Engine API over the local socket (the `bollard` crate). No process spawned per click.
-2. **`docker compose` only to bring projects up and down.** Networks, volumes and `depends_on` are Compose's job; Lar runs `docker compose -p lar-<id> -f <file> up -d --pull never --wait` and `down` as a process with separate arguments (never `sh -c`).
-3. **Lar pulls the images itself.** Before `up`, each image is pulled through the API with real per-layer progress (bytes downloaded and extracted). At most **2 pulls at a time** for the whole server, so the Pi's SD card or SSD is not saturated.
+2. **`docker compose` only to bring projects up and down.** Networks, volumes and `depends_on` are Compose's job; LarOS runs `docker compose -p lar-<id> -f <file> up -d --pull never --wait` and `down` as a process with separate arguments (never `sh -c`).
+3. **LarOS pulls the images itself.** Before `up`, each image is pulled through the API with real per-layer progress (bytes downloaded and extracted). At most **2 pulls at a time** for the whole server, so the Pi's SD card or SSD is not saturated.
 4. **One job per operation.** Install, update and remove run as background jobs. Each app has a lock: a second operation on the same app answers `Conflict` until the first one ends. Progress goes out on a broadcast channel and reaches the UI over SSE at `/api/v1/apps/events`.
-5. **Updates that roll back.** Before updating, every image in use gets the tag `lar-rollback/<id>-<service>:prev` and the current compose is copied to `docker-compose.prev.yml`. If the app does not come up (`--wait` fails or times out), Lar goes back to the previous compose and images on its own. The last previous version is kept for a **Roll back** button. Known limit: if the app migrated its own database in the new version, restoring the image does not undo that migration.
+5. **Updates that roll back.** Before updating, every image in use gets the tag `lar-rollback/<id>-<service>:prev` and the current compose is copied to `docker-compose.prev.yml`. If the app does not come up (`--wait` fails or times out), LarOS goes back to the previous compose and images on its own. The last previous version is kept for a **Roll back** button. Known limit: if the app migrated its own database in the new version, restoring the image does not undo that migration.
 6. **Permissions before installing.** The compose file is read and the user sees what the app asks for: host network, privileged mode, devices (`/dev/...`), access to the Docker socket, folders outside `AppData`, and published ports.
 7. **Knowing when an update exists.** For store apps, the installed version is compared with the catalog's. For moving tags (`latest`, `stable`, `main`...), the local digest is compared with the registry's once a day in the background.
-8. **State from events, not polling.** The app list reads Docker when it is requested; for live updates Lar listens to Docker events (started, stopped, died, health) and forwards them on the same event stream, instead of polling every few seconds.
+8. **State from events, not polling.** The app list reads Docker when it is requested; for live updates LarOS listens to Docker events (started, stopped, died, health) and forwards them on the same event stream, instead of polling every few seconds.
 
 ## Where things live
 - Final compose: `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` (plus `docker-compose.prev.yml` after an update). Written atomically; a symlink in the way is refused.
-- Compose project: `lar-<id>`. Only projects with this prefix **and** a database record are Lar apps; everything else shows up as "other containers".
+- Compose project: `lar-<id>`. Only projects with this prefix **and** a database record are LarOS apps; everything else shows up as "other containers".
 - App data: `<LAR_FILES_ROOT>/AppData/<id>/` (with `LAR_FILES_ROOT=/DATA`, the same path CasaOS and Home io use).
 - Record: table `apps_installed` (id, name, icon, web port and path, source, version, install date).
 
@@ -35,10 +35,10 @@ We studied three systems before writing ours.
 - CPU use is "% of one core" (4 busy cores = 400%), computed like `docker stats`; memory excludes the file cache the kernel can reclaim.
 
 ### Installing
-- **Rendering.** Store and custom files get the same substitutions, and only for names the Lar knows (`$AppID`, `$PUID`, `$PGID`, `$TZ`; any other `$VAR` is left for Compose): `PUID`/`PGID` come from `LAR_APPS_PUID`/`LAR_APPS_PGID` (default 1000) and `TZ` from the host. Bind sources under `/DATA` move under `LAR_FILES_ROOT`. Named volumes, including `external: true` ones a migration keeps, are written as given.
+- **Rendering.** Store and custom files get the same substitutions, and only for names the LarOS knows (`$AppID`, `$PUID`, `$PGID`, `$TZ`; any other `$VAR` is left for Compose): `PUID`/`PGID` come from `LAR_APPS_PUID`/`LAR_APPS_PGID` (default 1000) and `TZ` from the host. Bind sources under `/DATA` move under `LAR_FILES_ROOT`. Named volumes, including `external: true` ones a migration keeps, are written as given.
 - **Ports.** The ports in use are those the host listens on (`/proc/net/tcp*`, `udp*`) plus every port a container publishes. A clash is a conflict with a suggested free port (the next free one, wrapping to 1024). Store installs take `ports: { "8080": 8090 }` to move a port; an install with an open conflict answers `409` with the suggestion in the message. Custom apps are never moved: a clash is `409`.
 - **Checks done before answering `202`**: the app exists in the catalog, runs on this processor (`arm64` on the Pi), is not installed yet, has no job running, its compose parses (at most 1 MiB, a non-empty `services` map) and its ports are free. Custom apps also need a name of 1 to 64 characters, an `http(s)` icon link (or none) and a web path starting with `/`.
-- **The job**: create `AppData/<id>` → pull every image (progress per layer, 2 pulls at a time server-wide) → write the compose → `up --wait` (300 s) → save the record. If anything fails, the project is brought down, the compose folder removed and the data folder deleted only if this install created it.
+- **The job**: create `AppData/<id>` → pull every image (progress per layer, 2 pulls at a time server-wide; an app imported from another system only pulls images missing from the machine) → write the compose → `up --wait` (300 s) → save the record. If anything fails, the project is brought down, the compose folder removed and the data folder deleted only if this install created it.
 
 ### Updating and rolling back
 - Store apps move to the catalog's current file, keeping the host ports the user chose (matched by service, container port and protocol). Other apps pull their images again (useful for moving tags).

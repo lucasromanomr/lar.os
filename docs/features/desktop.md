@@ -1,16 +1,16 @@
 # Desktop
 
-Lar's own description of the desktop. The experience reference is a calm macOS-like desk; no code, CSS, icons or text come from other projects.
+LarOS's own description of the desktop. The experience reference is a calm macOS-like desk; no code, CSS, icons or text come from other projects.
 
 ## Goal
-On a computer, Lar should feel like a polished desktop: a wallpaper, a column of glanceable widgets, a Dock, and apps in windows that can be dragged, resized and snapped into place. On an iPhone or iPad the same identity becomes a home screen with an app grid and full-screen apps (see `web-shell.md`).
+On a computer, LarOS should feel like a polished desktop: a wallpaper, a column of glanceable widgets, a Dock, and apps in windows that can be dragged, resized and snapped into place. On an iPhone or iPad the same identity becomes a home screen with an app grid and full-screen apps (see `web-shell.md`).
 
 ## Visual language
 - **Continuous corners (squircle)**: rounded surfaces use a continuous curve, not a circular arc. Chromium gets `corner-shape: squircle` with the radius scaled by about 1.6. WebKit keeps plain radii unless a component opts into the mask fallback (`.sq-clip`). One utility (`.sq` with `--sq-r`) applies it.
 - **Materials**: the Dock, widgets, pills, menus and sidebars use glass (`backdrop-filter: blur() saturate()`) with a thin inner border, and fall back to a solid tint without support or when the user asks for less transparency.
 - **Colour**: light and dark themes plus an accent colour (blue by default; purple, pink, red, orange, yellow, green, graphite), all as CSS variables built with `light-dark()`.
 - **Motion**: short spring curves for opening, minimising and snapping; `prefers-reduced-motion` turns them off.
-- **Icons**: app icons are squircles with a gradient per app (`AppIcon` tones); interface icons come from `lucide-react`.
+- **Icons**: app icons are squircles with a gradient per app (`AppIcon` tones); interface icons come from the icon catalog `@/design/icons` (Hugeicons free set), see `design-system.md`.
 
 ## Layout
 - No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
@@ -52,5 +52,8 @@ On a computer, Lar should feel like a polished desktop: a wallpaper, a column of
 - Matching ignores case and accents. A title that starts with the query ranks first, then a word of the title, then the title containing it, then hidden keywords (for example "theme" or "tema"). A query of several words matches when each word starts a word of the title or keywords. At most 8 results show.
 - Arrow keys move the highlight (wrapping around), Enter runs it, a click runs a row. The box is a combobox with a listbox, so screen readers follow the highlight.
 
+## Link shortcuts
+A column of link tiles under the server pill opens web pages in a new tab; see `links.md`.
+
 ## Later
-Link shortcuts on the desktop and a first-run wizard are planned in `docs/plan.md`.
+A first-run wizard is planned in `docs/plan.md`.

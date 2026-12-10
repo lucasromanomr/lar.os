@@ -1,8 +1,8 @@
 // What the ⌘K palette can do: open an app, open a Settings page, or run a quick action.
 // Built from the app registry and the Settings page list, so new apps and pages show up alone.
 
-import type { LucideIcon } from "lucide-react";
-import { LogOut, Moon, PanelsTopLeft, Sun, SunMoon } from "lucide-react";
+import type { IconComponent } from "@/design/icons";
+import { LogOut, Moon, PanelsTopLeft, Sun, SunMoon } from "@/design/icons";
 import { APPS } from "@/apps/registry";
 import { PAGES } from "@/apps/settings/pages";
 import type { Tone } from "@/design";
@@ -15,7 +15,7 @@ export type CommandKind = "app" | "setting" | "action";
 export type Command = Searchable & {
   id: string;
   kind: CommandKind;
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: Tone;
   run: () => void;
 };
@@ -29,7 +29,7 @@ export type CommandContext = {
   signOut: () => void;
 };
 
-const THEME_ACTIONS: ReadonlyArray<{ theme: Theme; icon: LucideIcon; tone: Tone }> = [
+const THEME_ACTIONS: ReadonlyArray<{ theme: Theme; icon: IconComponent; tone: Tone }> = [
   { theme: "light", icon: Sun, tone: "yellow" },
   { theme: "dark", icon: Moon, tone: "indigo" },
   { theme: "auto", icon: SunMoon, tone: "graphite" },

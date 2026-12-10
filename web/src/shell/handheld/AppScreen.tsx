@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { X } from "@/design/icons";
 import { Suspense, useMemo } from "react";
 import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";

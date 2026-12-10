@@ -1,10 +1,13 @@
 use super::{FeatureKind, LeftoverKind, Snapshot, SourceKind};
+use crate::apps::AppId;
 use crate::auth::Username;
 
-/// What Lar already has, which changes what can be brought over.
-#[derive(Debug, Clone, Copy, Default)]
+/// What LarOS already has, which changes what can be brought over.
+#[derive(Debug, Clone, Default)]
 pub struct Target {
     pub has_account: bool,
+    /// Apps LarOS already runs; an old app with the same id is not taken over again.
+    pub installed_apps: Vec<AppId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,13 +27,13 @@ pub enum ItemKind {
 /// What happens to an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    /// Lar brings it over when the migration is applied.
+    /// LarOS brings it over when the migration is applied.
     Import,
     /// Brought over by this run.
     Done,
     /// Stays where it is and keeps working.
     Keep,
-    /// Lar does not have this feature yet; brought over once it does.
+    /// LarOS does not have this feature yet; brought over once it does.
     Later,
     /// The user has to redo it by hand.
     Manual,
@@ -48,13 +51,15 @@ pub enum Note {
     UnknownPasswordFormat,
     TwoFactorNotMigrated,
     ComposeMissing,
-    WaitingForApps,
+    AlreadyInLar,
+    /// Taking the app over failed; it was put back and runs under the old system.
+    AdoptionFailed,
     KeepsRunning,
     WaitingForLinks,
     WaitingForShares,
     PasswordNeeded,
     WaitingForSettings,
-    /// Lar does not have this feature yet; its secrets will have to be typed again.
+    /// LarOS does not have this feature yet; its secrets will have to be typed again.
     WaitingForFeature,
     NotInLar,
 }
@@ -67,6 +72,8 @@ pub struct PlanItem {
     pub count: Option<usize>,
     pub action: Action,
     pub note: Option<Note>,
+    /// What went wrong, in words, when applying an item failed.
+    pub reason: Option<String>,
 }
 
 /// The list shown before a migration is applied, one line per item of the old system.
@@ -98,6 +105,7 @@ impl MigrationPlan {
                 count: None,
                 action,
                 note,
+                reason: None,
             });
             if account.two_factor {
                 items.push(item(
@@ -110,12 +118,21 @@ impl MigrationPlan {
         }
 
         for app in &snapshot.apps {
-            let (action, note) = match app.compose {
-                None => (Action::Manual, Note::ComposeMissing),
-                // shortcut: apps wait for the apps feature; adopting them is the next step.
-                Some(_) => (Action::Later, Note::WaitingForApps),
+            let (action, note) = if target.installed_apps.contains(&app.id) {
+                (Action::Skip, Some(Note::AlreadyInLar))
+            } else if app.compose.is_none() {
+                (Action::Manual, Some(Note::ComposeMissing))
+            } else {
+                (Action::Import, None)
             };
-            items.push(item(ItemKind::App, &app.name, action, note));
+            items.push(PlanItem {
+                kind: ItemKind::App,
+                name: app.name.clone(),
+                count: None,
+                action,
+                note,
+                reason: None,
+            });
         }
         for name in &snapshot.loose_containers {
             items.push(item(
@@ -191,6 +208,7 @@ fn item(kind: ItemKind, name: &str, action: Action, note: Note) -> PlanItem {
         count: None,
         action,
         note: Some(note),
+        reason: None,
     }
 }
 
@@ -233,7 +251,11 @@ mod tests {
             accounts: vec![account("lucas", Some("h"), true)],
             ..Snapshot::default()
         };
-        let plan = MigrationPlan::build(SourceKind::Homeio, &snapshot, Target { has_account: true });
+        let target = Target {
+            has_account: true,
+            ..Target::default()
+        };
+        let plan = MigrationPlan::build(SourceKind::Homeio, &snapshot, target);
         let accounts = find(&plan, ItemKind::Account);
         assert_eq!(accounts[0].note, Some(Note::AccountExists));
         assert_eq!(accounts[1].note, Some(Note::TwoFactorNotMigrated));
@@ -259,9 +281,9 @@ mod tests {
     }
 
     #[test]
-    fn apps_without_compose_are_manual() {
+    fn apps_are_taken_over_unless_missing_or_present() {
         let app = |id: &str, compose: Option<&str>| SourceApp {
-            id: id.into(),
+            id: AppId::parse(id).unwrap(),
             name: id.into(),
             icon: None,
             web_port: None,
@@ -269,7 +291,11 @@ mod tests {
             compose: compose.map(Into::into),
         };
         let snapshot = Snapshot {
-            apps: vec![app("jellyfin", Some("services: {}")), app("lost", None)],
+            apps: vec![
+                app("jellyfin", Some("services: {}")),
+                app("lost", None),
+                app("immich", Some("services: {}")),
+            ],
             network_mounts: vec![SourceMount {
                 host: "nas".into(),
                 share: "media".into(),
@@ -292,10 +318,18 @@ mod tests {
             ],
             ..Snapshot::default()
         };
-        let plan = MigrationPlan::build(SourceKind::Homeio, &snapshot, Target::default());
+        let target = Target {
+            has_account: false,
+            installed_apps: vec![AppId::parse("immich").unwrap()],
+        };
+        let plan = MigrationPlan::build(SourceKind::Homeio, &snapshot, target);
         let apps = find(&plan, ItemKind::App);
-        assert_eq!(apps[0].action, Action::Later);
+        assert_eq!((apps[0].action, apps[0].note), (Action::Import, None));
         assert_eq!(apps[1].note, Some(Note::ComposeMissing));
+        assert_eq!(
+            (apps[2].action, apps[2].note),
+            (Action::Skip, Some(Note::AlreadyInLar))
+        );
         assert_eq!(find(&plan, ItemKind::NetworkMount)[0].name, "//nas/media");
         let wake = find(&plan, ItemKind::Feature(FeatureKind::WakeDevices));
         assert_eq!((wake[0].action, wake[0].count), (Action::Later, Some(2)));

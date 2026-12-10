@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { Settings } from "@/design/icons";
 import { lazy } from "react";
 import type { AppManifest } from "../types";
 

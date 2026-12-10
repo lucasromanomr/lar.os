@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Search } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import { type KeyboardEvent, useId, useState } from "react";
 import { AppIcon, cx } from "@/design";
