@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use super::AppJobsState;
 use super::compose::ComposeRequest;
-use super::plan::PermissionsDto;
+use super::permissions_dto::PermissionsDto;
 use crate::error::ApiError;
 
 /// What an edited compose file would do.

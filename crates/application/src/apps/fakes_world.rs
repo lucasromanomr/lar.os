@@ -61,6 +61,7 @@ pub(super) struct Machine {
     composes: HashMap<String, String>,
     pub(super) bases: HashMap<String, String>,
     pub(super) originals: HashMap<String, String>,
+    pub(super) approvals: HashMap<String, String>,
     pub(super) settings: HashMap<String, AppSettings>,
     pub(super) networks: Vec<String>,
     previous: HashMap<String, String>,
@@ -179,6 +180,10 @@ impl World {
     }
     pub fn compose_of(&self, id: &str) -> Option<String> {
         self.with(|m| m.composes.get(id).cloned())
+    }
+    /// The accepted file's digest, as stored.
+    pub fn approval_of(&self, id: &str) -> Option<String> {
+        self.with(|m| m.approvals.get(id).cloned())
     }
     pub fn calls(&self) -> Vec<String> {
         self.with(|m| m.calls.clone())
@@ -311,6 +316,13 @@ impl AppFiles for World {
     async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError> {
         Ok(self.with(|m| m.bases.get(id.as_str()).cloned()))
     }
+    async fn read_approval(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| m.approvals.get(id.as_str()).cloned()))
+    }
+    async fn write_approval(&self, id: &AppId, digest: &str) -> Result<(), DomainError> {
+        self.with(|m| m.approvals.insert(id.to_string(), digest.into()));
+        Ok(())
+    }
     async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError> {
         Ok(self.with(|m| m.originals.get(id.as_str()).cloned()))
     }
@@ -344,6 +356,7 @@ impl AppFiles for World {
             m.composes.remove(id.as_str());
             m.bases.remove(id.as_str());
             m.originals.remove(id.as_str());
+            m.approvals.remove(id.as_str());
         });
         Ok(())
     }

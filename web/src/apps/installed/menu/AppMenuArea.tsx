@@ -5,6 +5,7 @@ import { ContextMenuArea } from "@/design";
 import { activeJob, type JobsByApp } from "@/lib/appJobs/jobs";
 import { appMenuItems } from "@/lib/appMenu";
 import { RemoveDialog } from "../manage/RemoveDialog";
+import { UpdateApprovalSheet } from "../manage/UpdateApprovalSheet";
 import styles from "./AppMenu.module.css";
 
 /** What every app's menu in a list shares. */
@@ -29,11 +30,14 @@ type Props = {
 /** An app of the Apps list with the shared app menu: right-click, a touch hold or Shift+F10. */
 export function AppMenuArea({ app, menu, index, children }: Props) {
   const [removing, setRemoving] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const update = menu.updates.find((u) => u.appId === app.id);
   const items = appMenuItems(app, {
+    ...(update?.approvalRequired ? { onUpdate: () => setApproving(true) } : {}),
     onRemove: () => setRemoving(true),
     onChanged: menu.onChanged,
     onFailed: menu.onFailed,
-    updatable: menu.updates.some((u) => u.appId === app.id),
+    updatable: update !== undefined,
     locked: !menu.dockerAvailable || activeJob(menu.jobs, app.id) !== undefined,
     job: activeJob(menu.jobs, app.id)?.kind ?? null,
   });
@@ -45,6 +49,7 @@ export function AppMenuArea({ app, menu, index, children }: Props) {
         </div>
       </ContextMenuArea>
       <RemoveDialog app={app} open={removing} onOpenChange={setRemoving} />
+      {update?.approvalRequired && <UpdateApprovalSheet app={app} update={update} open={approving} onOpenChange={setApproving} />}
     </>
   );
 }

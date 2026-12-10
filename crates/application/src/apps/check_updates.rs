@@ -10,9 +10,9 @@ use lar_domain::apps::{
     short_digest,
 };
 
-use super::AppsRuntime;
 use super::image_versions::describe;
 use super::update_app::current_file;
+use super::{AppsRuntime, ConsentCheck, UpdateApp};
 
 /// An app with something newer to install.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +25,8 @@ pub struct AppUpdate {
     pub newer_images: Vec<String>,
     /// Every service's image, with what is newer for it.
     pub services: Vec<ServiceImage>,
+    /// What the updated app would ask for, and whether the user must allow it.
+    pub consent: ConsentCheck,
 }
 
 /// Use case: find apps with updates. Runs once a day in the background; the
@@ -97,15 +99,32 @@ impl CheckUpdates {
             }
         }
         let store_version = store.map(|(version, _)| version);
-        Ok(
-            (store_version.is_some() || !newer_images.is_empty()).then(|| AppUpdate {
-                app_id: app.id.clone(),
-                current_version: app.version.clone(),
-                store_version,
-                newer_images,
-                services,
-            }),
-        )
+        if store_version.is_none() && newer_images.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(AppUpdate {
+            app_id: app.id.clone(),
+            current_version: app.version.clone(),
+            store_version,
+            newer_images,
+            services,
+            consent: self.consent(&app.id).await,
+        }))
+    }
+
+    /// The update's consent check; when it cannot be worked out, the update
+    /// itself will fail and say why, so nothing is asked here.
+    async fn consent(&self, id: &AppId) -> ConsentCheck {
+        UpdateApp::new(self.rt.clone())
+            .consent(id)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(app = %id, error = %e, "update permissions unknown");
+                ConsentCheck {
+                    permissions: lar_domain::apps::Permissions::default(),
+                    needed: false,
+                }
+            })
     }
 
     /// The store's version, when newer, and the images its file names by service.

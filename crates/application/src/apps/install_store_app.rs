@@ -2,8 +2,11 @@ use std::collections::BTreeMap;
 use std::time::SystemTime;
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppLabel, AppSource, ComposeFile, InstalledApp, JobKind, plan_ports};
+use lar_domain::apps::{
+    AppId, AppLabel, AppSource, ComposeFile, InstalledApp, JobKind, Permissions, plan_ports, require_consent,
+};
 
+use super::consent::check_new;
 use super::{AppsRuntime, JobTicket};
 
 /// Use case: install an app from the store, in the background.
@@ -18,11 +21,14 @@ impl InstallStoreApp {
     }
 
     /// Checks everything that can fail fast (store entry, processor, ports,
-    /// already installed), then installs in the background.
+    /// consent, already installed), then installs in the background. An app
+    /// that asks for host-level power needs `approved`: the permissions the
+    /// user saw and allowed, which must cover everything the file asks for.
     pub async fn execute(
         &self,
         store_id: &AppId,
         overrides: &BTreeMap<u16, u16>,
+        approved: Option<&Permissions>,
     ) -> Result<JobTicket, DomainError> {
         let app = self.rt.store_app(store_id)?;
         let defaults = &self.rt.defaults;
@@ -37,6 +43,8 @@ impl InstallStoreApp {
             plan_ports(&fresh.published_ports(), &self.rt.taken_ports().await?, overrides)?.require_free()?;
         let web_port = app.web_port.map(|p| plan.final_port(p));
         let file = ComposeFile::render(&app.compose, &defaults.store_render(&app.id, plan.moves))?;
+        let consent = check_new(&self.rt, &app.id, &file)?;
+        require_consent(consent.needed, &consent.permissions, approved)?;
         let record = InstalledApp {
             id: app.id.clone(),
             name: app.name.clone(),
@@ -107,11 +115,11 @@ mod tests {
         let world = World::new(vec![store_app("web", FILE)]);
         world.taken(&[8080]);
         let install = InstallStoreApp::new(world.runtime());
-        let err = install.execute(&id(), &BTreeMap::new()).await.unwrap_err();
+        let err = install.execute(&id(), &BTreeMap::new(), None).await.unwrap_err();
         assert_eq!(err.code(), Some("app_port_in_use"));
 
         install
-            .execute(&id(), &BTreeMap::from([(8080, 9090)]))
+            .execute(&id(), &BTreeMap::from([(8080, 9090)]), None)
             .await
             .unwrap();
         world.settle().await;
@@ -141,7 +149,7 @@ mod tests {
             ]
         );
         let again = install
-            .execute(&id(), &BTreeMap::from([(8080, 9091)]))
+            .execute(&id(), &BTreeMap::from([(8080, 9091)]), None)
             .await
             .unwrap_err();
         assert_eq!(again.code(), Some("app_already_installed"));
@@ -153,7 +161,7 @@ mod tests {
         world.fail_up();
         world.data_exists("web");
         InstallStoreApp::new(world.runtime())
-            .execute(&id(), &BTreeMap::new())
+            .execute(&id(), &BTreeMap::new(), None)
             .await
             .unwrap();
         world.settle().await;
@@ -178,9 +186,47 @@ mod tests {
         app.architectures = vec!["riscv".into()];
         let world = World::new(vec![app]);
         let err = InstallStoreApp::new(world.runtime())
-            .execute(&id(), &BTreeMap::new())
+            .execute(&id(), &BTreeMap::new(), None)
             .await
             .unwrap_err();
         assert_eq!(err.code(), Some("app_arch_unsupported"));
+    }
+
+    #[tokio::test]
+    async fn elevated_apps_need_the_users_approval() {
+        let file =
+            "services:\n  web:\n    image: frigate:1\n    privileged: true\n    devices: ['/dev/dri']\n";
+        let world = World::new(vec![store_app("web", file)]);
+        let install = InstallStoreApp::new(world.runtime());
+        let err = install.execute(&id(), &BTreeMap::new(), None).await.unwrap_err();
+        assert_eq!(err.code(), Some("app_permissions_unapproved"));
+        let partial = Permissions {
+            privileged: true,
+            ..Permissions::default()
+        };
+        let err = install
+            .execute(&id(), &BTreeMap::new(), Some(&partial))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            err.code(),
+            Some("app_permissions_unapproved"),
+            "devices not approved"
+        );
+        let all = Permissions {
+            devices: vec!["/dev/dri".into()],
+            ..partial
+        };
+        install
+            .execute(&id(), &BTreeMap::new(), Some(&all))
+            .await
+            .unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let base = world.runtime().files.read_base(&id()).await.unwrap().unwrap();
+        assert_eq!(
+            world.approval_of("web"),
+            Some(lar_domain::apps::ComposeDigest::of(&base).as_str().to_owned())
+        );
     }
 }

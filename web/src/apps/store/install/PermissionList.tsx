@@ -12,6 +12,7 @@ const ICONS: Record<PermissionKey, IconComponent> = {
   "apps.store.perm.systemPaths": FolderOpen,
   "apps.store.perm.devices": Usb,
   "apps.store.perm.capabilities": KeyRound,
+  "apps.store.perm.securityOptions": ShieldAlert,
   "apps.store.perm.sharedFolders": FolderOpen,
   "apps.store.perm.isolated": ShieldCheck,
 };
