@@ -57,6 +57,7 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       tabIndex={-1}
       hidden={win.minimized}
       data-window={win.id}
+      data-zone={win.zone ?? undefined}
       data-leaving={wm.leaving.get(win.id)}
       onAnimationEnd={(event) => event.target === event.currentTarget && wm.settle(win.id)}
       // Keyboard focus raises a window too, so the front window is the one being used. A tile is
