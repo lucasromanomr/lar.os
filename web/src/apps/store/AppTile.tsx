@@ -1,14 +1,16 @@
 import type { StoreAppSummaryDto } from "@/api/apps";
+import { AppIcon } from "@/design";
 import { GetButton } from "./GetButton";
-import { StoreAppIcon } from "./StoreAppIcon";
+import { appGlyph } from "./logic";
 import styles from "./Store.module.css";
 
 /** One app in a list or grid: logo, name, tagline and the Get/Open button. */
 export function AppTile({ app, onOpen }: { app: StoreAppSummaryDto; onOpen: (id: string) => void }) {
+  const glyph = appGlyph(app.category);
   return (
     <li className={styles.tile}>
       <button type="button" className={styles.tileMain} onClick={() => onOpen(app.id)}>
-        <StoreAppIcon src={app.icon || null} category={app.category} size={56} />
+        <AppIcon icon={glyph.icon} tone={glyph.tone} size={56} src={app.icon || null} />
         <span className={styles.tileText}>
           <span className={styles.tileName}>{app.name}</span>
           <span className={styles.tileTagline}>{app.tagline || app.developer}</span>

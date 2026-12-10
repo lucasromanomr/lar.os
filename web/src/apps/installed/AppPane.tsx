@@ -69,7 +69,7 @@ export function AppPane({ app, update, onChanged }: Props) {
 
       <AppSettings appId={app.id} busy={running !== undefined} />
 
-      <Section title={t("installed.containers")}>
+      <Section inset={false} title={t("installed.containers")}>
         <ListGroup>
           {app.containers.map((c) => (
             <ListRow key={c.id} title={c.service ?? c.name} subtitle={[c.image, portLabel(c)].filter(Boolean).join(" · ")} trailing={<span className={styles.muted}>{c.status}</span>} />
@@ -77,7 +77,7 @@ export function AppPane({ app, update, onChanged }: Props) {
         </ListGroup>
       </Section>
 
-      <Section title={t("installed.logs")}>
+      <Section inset={false} title={t("installed.logs")}>
         <LogViewer appId={app.id} />
       </Section>
     </div>

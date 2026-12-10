@@ -83,12 +83,6 @@
   color: var(--label-3);
 }
 
-/* Sections already sit inside this padded column. */
-.pane > section {
-  padding-inline: 0;
-  padding-bottom: 0;
-}
-
 /* Sidebar state dot: the full badge does not fit next to a name there. */
 .dot {
   display: inline-block;
