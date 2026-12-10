@@ -1,0 +1,39 @@
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-6);
+}
+
+.page {
+  flex: none;
+  position: relative;
+  background: #fff; /* paper is white in both themes, like the page itself */
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.canvas[data-drawn] {
+  opacity: 1;
+}
+
+.message {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+}

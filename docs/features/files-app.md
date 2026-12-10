@@ -67,6 +67,14 @@ Browse, upload, download and organise the server's files from the browser, on de
 - It offers the viewers that fit the content (picture, video, audio, text), then Download, Share link and Get Info. With no viewer, Download is the primary button.
 - Text files (by name, or by content through the sheet) open in a plain text viewer that reads only the first 512 KB with a `Range` request and says so when the file is longer.
 
+## PDF
+
+- PDFs open in a full-screen reader inside Files (also from "Open With" when the content is a PDF whatever the name). It uses pdf.js (Apache-2.0), loaded only the first time a PDF opens, so the rest of the app stays small.
+- Pages sit in one scrolling column that fits the width, up to 1.5× the page size on wide screens. Each page is drawn on a canvas only while it is near the view; pdf.js reads the file with byte ranges and does not fetch the rest in the background, so a 500-page PDF opens as fast as a short one.
+- The bar shows "page n of N" for the page at the middle of the view (the last page once the end is reached), zoom out/in in steps (also `-` and `+`), and Download. Escape closes it.
+- Canvases are drawn at the screen's pixel ratio, capped at 16 MP per page so a big zoom can't exhaust memory on a phone.
+- Not yet: selecting text, search inside the PDF, page thumbnails.
+
 ## Shared folders
 - A folder shared on the network gets a blue network badge on its icon; anything with an active public link gets an indigo link badge (both can show). In the list view the badges follow the name.
 - The sidebar's **Shared** section lists every network share by its share name (opening it goes to the folder) and the **Shared Links** view. A share's menu has **Stop Sharing on Network**.
