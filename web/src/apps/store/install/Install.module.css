@@ -116,3 +116,13 @@
   gap: var(--space-3);
   padding: var(--space-2) 0;
 }
+
+/* The switch that allows an elevated app's permissions. */
+.consent {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}

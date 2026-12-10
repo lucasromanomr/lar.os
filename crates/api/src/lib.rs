@@ -30,6 +30,7 @@ pub mod system;
 pub mod tailscale;
 pub mod terminal;
 pub mod trial;
+pub mod updates;
 pub mod volumes;
 
 use axum::routing::{any, get};
@@ -74,6 +75,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
         .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
+        .nest("/api/v1/updates", updates::routes(state.updates))
         .nest(
             "/api/v1/share-links",
             share_links::routes(state.share_links.clone()),

@@ -77,7 +77,10 @@ async fn docker_run_app_with_settings() {
         compose: draft.compose,
         source: AppSource::Custom,
     };
-    let ticket = InstallCustomApp::new(rt.clone()).execute(app).await.unwrap();
+    let ticket = InstallCustomApp::new(rt.clone())
+        .execute(app, None)
+        .await
+        .unwrap();
     let job = docker.finished(ticket.job_id).await;
     assert_eq!(job.phase, JobPhase::Done, "install: {job:?}");
 

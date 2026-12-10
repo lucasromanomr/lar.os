@@ -3,6 +3,7 @@ import { ApiError } from "@/api/client";
 import { filesApi, uploadFile } from "@/api/files";
 import type { FolderContents } from "../lib/dropped";
 import { planFolderUpload } from "../lib/folderUpload";
+import { RESUMABLE_FROM_BYTES, uploadResumable } from "../lib/resumableUpload";
 import { nextUpload, uploadsReducer } from "../lib/uploads";
 
 const CLEAR_AFTER_MS = 5000;
@@ -27,11 +28,15 @@ export function useUploads(onUploaded: (dir: string) => void) {
     const controller = new AbortController();
     controllers.current.set(next.id, controller);
     dispatch({ type: "start", id: next.id });
-    uploadFile(next.dir, next.file, {
+    const options = {
       overwrite: next.overwrite,
       signal: controller.signal,
-      onProgress: (sentBytes) => dispatch({ type: "progress", id: next.id, sentBytes }),
-    })
+      onProgress: (sentBytes: number) => dispatch({ type: "progress", id: next.id, sentBytes }),
+      onRetry: () => dispatch({ type: "retrying", id: next.id }),
+    };
+    // Large files go in parts so a dropped connection costs one part, not the whole file.
+    const send = next.file.size >= RESUMABLE_FROM_BYTES ? uploadResumable : uploadFile;
+    send(next.dir, next.file, options)
       .then(() => {
         dispatch({ type: "done", id: next.id });
         uploaded.current(next.dir);

@@ -83,7 +83,10 @@ async fn advanced_settings_and_compose_edits() {
         compose: FILE.into(),
         source: AppSource::Custom,
     };
-    let ticket = InstallCustomApp::new(rt.clone()).execute(app).await.unwrap();
+    let ticket = InstallCustomApp::new(rt.clone())
+        .execute(app, None)
+        .await
+        .unwrap();
     assert_eq!(docker.finished(ticket.job_id).await.phase, JobPhase::Done);
 
     let settings = AppSettings {

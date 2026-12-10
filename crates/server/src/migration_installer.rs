@@ -29,7 +29,7 @@ impl JobInstaller {
 #[async_trait]
 impl AppInstaller for JobInstaller {
     async fn install(&self, app: CustomApp) -> Result<(), DomainError> {
-        let ticket = self.install.execute(app).await?;
+        let ticket = self.install.execute(app, None).await?;
         let wait = async {
             loop {
                 let job = self.jobs.execute().into_iter().find(|j| j.id == ticket.job_id);

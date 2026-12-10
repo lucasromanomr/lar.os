@@ -174,6 +174,7 @@ async fn get_returns_the_defaults() {
             "wallpaper": { "kind": "builtin", "id": "default" },
             "timezone": "UTC",
             "updateChannel": "stable",
+            "autoInstallUpdates": false,
             "reduceTransparency": false,
             "dockMagnification": true,
         })
@@ -191,6 +192,7 @@ async fn patch_changes_only_the_fields_sent() {
             "accent": "green",
             "timezone": "America/Sao_Paulo",
             "updateChannel": "beta",
+            "autoInstallUpdates": true,
             "wallpaper": { "kind": "builtin", "id": "dunes" },
             "reduceTransparency": true,
         })),
@@ -204,6 +206,7 @@ async fn patch_changes_only_the_fields_sent() {
     assert_eq!(body["accent"], "green");
     assert_eq!(body["timezone"], "America/Sao_Paulo");
     assert_eq!(body["updateChannel"], "beta");
+    assert_eq!(body["autoInstallUpdates"], true);
     assert_eq!(body["wallpaper"], json!({ "kind": "builtin", "id": "dunes" }));
     assert_eq!(body["reduceTransparency"], true);
     assert_eq!(body["language"], "pt-BR");

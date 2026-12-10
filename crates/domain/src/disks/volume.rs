@@ -135,4 +135,15 @@ mod tests {
             assert_eq!(Filesystem::parse(other), None);
         }
     }
+
+    #[test]
+    fn every_allowed_filesystem_round_trips_to_its_mount_type() {
+        let names = [
+            "ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "vfat", "exfat", "ntfs", "ntfs3", "hfsplus",
+        ];
+        for fs in names {
+            assert_eq!(Filesystem::parse(fs).map(Filesystem::as_str), Some(fs));
+        }
+        assert_eq!(Filesystem::parse("EXT4"), None);
+    }
 }

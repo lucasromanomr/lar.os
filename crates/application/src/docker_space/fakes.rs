@@ -177,6 +177,12 @@ impl AppFiles for World {
     async fn read_base(&self, _: &AppId) -> Result<Option<String>, DomainError> {
         Ok(None)
     }
+    async fn read_approval(&self, _: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(None)
+    }
+    async fn write_approval(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
+        Ok(())
+    }
     async fn read_original(&self, _: &AppId) -> Result<Option<String>, DomainError> {
         Ok(None)
     }

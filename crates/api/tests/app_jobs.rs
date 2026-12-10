@@ -163,3 +163,45 @@ async fn streams_job_events() {
     assert!(text.starts_with("event: job\n"), "{text}");
     assert!(text.contains("\"kind\":\"update\""), "{text}");
 }
+
+#[tokio::test]
+async fn elevated_installs_need_the_approved_permissions() {
+    let app = app(&World::new());
+    let compose = "services:\n  web:\n    image: nginx:1\n    privileged: true\n";
+    let request = |approved: serde_json::Value| {
+        Some(serde_json::json!({"id": "cam", "name": "Cam", "compose": compose, "approved": approved}))
+    };
+    let (status, body) = send(
+        &app,
+        "POST",
+        "/api/v1/apps/custom",
+        request(serde_json::Value::Null),
+    )
+    .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("app_permissions_unapproved"))
+    );
+    let approved = serde_json::json!({
+        "hostNetwork": false, "privileged": true, "hostProcesses": false, "dockerSocket": false,
+        "devices": [], "capabilities": [], "sharedFolders": [], "systemPaths": [],
+        "securityOptions": [], "elevated": true
+    });
+    let (status, body) = send(&app, "POST", "/api/v1/apps/custom", request(approved)).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+}
+
+#[tokio::test]
+async fn updates_take_an_optional_approval() {
+    let world = World::new();
+    world.install("notes");
+    let app = app(&world);
+    let (status, body) = send(
+        &app,
+        "POST",
+        "/api/v1/apps/notes/update",
+        Some(serde_json::json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+}

@@ -62,8 +62,9 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 2. Replace compose variables: `$AppID`, `$PUID`, `$PGID` (default 1000), `$TZ` (server time zone), plus `$WEBUI_PORT` and similar ones when declared.
 3. Replace `/DATA/AppData/` with the apps' data root (`<LAR_FILES_ROOT>/AppData/`).
 4. Check published ports against existing containers and listening sockets; suggest a free port.
-5. Write `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` and bring the `lar-<id>` project up (separate arguments, never a shell).
-6. Progress tracked per job: pulling images, starting, ready or error, streamed over SSE.
+5. Refuse host-level power (privileged mode, host namespaces, capabilities, devices, unconfined security options, the Docker socket, system folders) unless the user approved exactly those permissions; see "Approving host-level power" in `apps.md`.
+6. Write `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` and bring the `lar-<id>` project up (separate arguments, never a shell).
+7. Progress tracked per job: pulling images, starting, ready or error, streamed over SSE.
 
 ## Edge cases
 - Docker missing or stopped: the store still shows the catalog and explains that Docker must be installed; action endpoints answer `Unavailable`.

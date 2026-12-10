@@ -7,6 +7,8 @@ use lar_domain::settings::WallpaperStore;
 use tokio::io::AsyncWriteExt;
 use tokio_util::io::{ReaderStream, StreamReader};
 
+use super::image_check::check_image;
+
 const CHUNK: usize = 64 * 1024;
 
 /// The uploaded wallpaper as `<dir>/custom` (production: `/var/lib/lar/wallpaper/custom`).
@@ -53,12 +55,14 @@ impl WallpaperStore for LocalWallpaperStore {
         file.sync_all().await.map_err(io)?;
         drop(file);
 
+        // Only a whole image that decodes replaces the current one.
         let target = self.path();
-        tokio::task::spawn_blocking(move || temp.persist(target))
-            .await
-            .map_err(|e| DomainError::external("wallpaper", e))?
-            .map_err(|e| io(e.error))?;
-        Ok(())
+        tokio::task::spawn_blocking(move || {
+            check_image(temp.path())?;
+            temp.persist(target).map(drop).map_err(|e| io(e.error))
+        })
+        .await
+        .map_err(|e| DomainError::external("wallpaper", e))?
     }
 
     async fn open(&self) -> Result<ByteStream, DomainError> {
@@ -82,7 +86,9 @@ mod tests {
 
     use bytes::Bytes;
     use futures_util::{StreamExt, stream};
+    use image::ImageFormat;
 
+    use super::super::image_check::tests::encoded;
     use super::*;
 
     fn body(parts: Vec<std::io::Result<Bytes>>) -> ByteStream {
@@ -108,6 +114,21 @@ mod tests {
         names
     }
 
+    /// A distinct, whole PNG for each `n`.
+    fn image(n: u32) -> Vec<u8> {
+        encoded(ImageFormat::Png, 64 + n, 48)
+    }
+
+    /// `bytes` in chunks of `size`, as a client upload arrives.
+    fn chunked(bytes: &[u8], size: usize) -> ByteStream {
+        body(
+            bytes
+                .chunks(size)
+                .map(|c| Ok(Bytes::copy_from_slice(c)))
+                .collect(),
+        )
+    }
+
     #[tokio::test]
     async fn saves_replaces_and_streams_back() {
         let dir = tempfile::tempdir().unwrap();
@@ -115,15 +136,14 @@ mod tests {
         assert!(!store.exists().await.unwrap());
         assert!(matches!(store.open().await, Err(DomainError::NotFound(_))));
 
-        store
-            .save(body(vec![Ok(Bytes::from("first ")), Ok(Bytes::from("image"))]))
-            .await
-            .unwrap();
+        let first = encoded(ImageFormat::Jpeg, 64, 48);
+        store.save(chunked(&first, 100)).await.unwrap();
         assert!(store.exists().await.unwrap());
-        assert_eq!(read(&store).await, b"first image");
+        assert_eq!(read(&store).await, first);
 
-        store.save(body(vec![Ok(Bytes::from("second"))])).await.unwrap();
-        assert_eq!(read(&store).await, b"second");
+        let second = encoded(ImageFormat::WebP, 64, 48);
+        store.save(chunked(&second, 1 << 20)).await.unwrap();
+        assert_eq!(read(&store).await, second);
         assert_eq!(names(&dir.path().join("wallpaper")), ["custom"]);
     }
 
@@ -131,13 +151,37 @@ mod tests {
     async fn a_failed_upload_keeps_the_old_image_and_leaves_no_temp_file() {
         let dir = tempfile::tempdir().unwrap();
         let store = LocalWallpaperStore::new(dir.path());
-        store.save(body(vec![Ok(Bytes::from("old"))])).await.unwrap();
+        store.save(chunked(&image(0), 1 << 20)).await.unwrap();
         let broken = body(vec![
             Ok(Bytes::from("half")),
             Err(std::io::Error::other("connection reset")),
         ]);
         assert!(store.save(broken).await.is_err());
-        assert_eq!(read(&store).await, b"old");
+        assert_eq!(read(&store).await, image(0));
+        assert_eq!(names(dir.path()), ["custom"]);
+    }
+
+    #[tokio::test]
+    async fn a_truncated_image_keeps_the_old_one_and_leaves_no_temp_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = LocalWallpaperStore::new(dir.path());
+        store.save(chunked(&image(0), 1 << 20)).await.unwrap();
+        let whole = image(1);
+        let err = store
+            .save(chunked(&whole[..whole.len() / 2], 100))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                DomainError::Rule {
+                    code: "wallpaper_unreadable",
+                    ..
+                }
+            ),
+            "{err:?}"
+        );
+        assert_eq!(read(&store).await, image(0));
         assert_eq!(names(dir.path()), ["custom"]);
     }
 
@@ -145,13 +189,16 @@ mod tests {
     async fn concurrent_uploads_never_mix_bytes() {
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(LocalWallpaperStore::new(dir.path()));
-        let tasks: Vec<_> = (0u8..8)
-            .map(|n| {
+        let images: Vec<Vec<u8>> = (0..8).map(image).collect();
+        let tasks: Vec<_> = images
+            .iter()
+            .map(|img| {
                 let store = store.clone();
-                // 64 chunks of 16 KiB, all bytes equal to `n`, yielding between chunks.
-                let chunks = stream::iter(0..64).then(move |_| async move {
+                // Small chunks, yielding between them, so the uploads interleave.
+                let chunks: Vec<Bytes> = img.chunks(512).map(Bytes::copy_from_slice).collect();
+                let chunks = stream::iter(chunks).then(|c| async move {
                     tokio::task::yield_now().await;
-                    Ok(Bytes::from(vec![n; 16 * 1024]))
+                    Ok(c)
                 });
                 tokio::spawn(async move { store.save(ByteStream::new(chunks)).await })
             })
@@ -159,12 +206,8 @@ mod tests {
         for t in tasks {
             t.await.unwrap().unwrap();
         }
-        let image = read(&store).await;
-        assert_eq!(image.len(), 64 * 16 * 1024);
-        assert!(
-            image.iter().all(|b| *b == image[0]),
-            "bytes from several uploads mixed"
-        );
+        let stored = read(&store).await;
+        assert!(images.contains(&stored), "bytes from several uploads mixed");
         assert_eq!(names(dir.path()), ["custom"]);
     }
 }

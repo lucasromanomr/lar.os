@@ -1,5 +1,6 @@
 //! The daily update round: look for updates, then install them for apps the
-//! user set to update themselves, unless an update asks for new permissions.
+//! user set to update themselves, unless an update needs the user's approval
+//! (host-level power in a new file, or more than the user accepted).
 
 use std::sync::Arc;
 
@@ -14,7 +15,7 @@ pub struct AutoUpdateRound {
     pub found: Vec<AppUpdate>,
     /// Updates started on their own.
     pub started: Vec<JobTicket>,
-    /// Apps set to update themselves whose update needs the user (new permissions).
+    /// Apps set to update themselves whose update needs the user's approval.
     pub held: Vec<lar_domain::apps::AppId>,
 }
 
@@ -41,12 +42,12 @@ impl AutoUpdateApps {
             if !self.rt.settings.get(&app.app_id).await?.auto_update {
                 continue;
             }
-            if !self.update.keeps_permissions(&app.app_id).await? {
-                tracing::info!(app = %app.app_id, "automatic update held: it asks for new permissions");
+            if app.consent.needed {
+                tracing::info!(app = %app.app_id, "automatic update held: it needs the user's approval");
                 round.held.push(app.app_id.clone());
                 continue;
             }
-            match self.update.execute(&app.app_id).await {
+            match self.update.execute(&app.app_id, None).await {
                 Ok(ticket) => round.started.push(ticket),
                 Err(e) => tracing::warn!(app = %app.app_id, error = %e, "automatic update not started"),
             }
@@ -131,5 +132,28 @@ mod tests {
             round(&world).execute().await.unwrap().found.is_empty(),
             "the new build is in use"
         );
+    }
+
+    #[tokio::test]
+    async fn holds_a_new_file_of_an_elevated_app() {
+        let world = World::new(vec![store_app(
+            "cam",
+            "services:\n  cam:\n    image: cam:2\n    network_mode: host\n",
+        )]);
+        world.install(
+            installed_store_app("cam"),
+            "services:\n  cam:\n    image: cam:1\n    network_mode: host\n",
+        );
+        world.set_settings(
+            "cam",
+            AppSettings {
+                auto_update: true,
+                ..AppSettings::default()
+            },
+        );
+        let r = round(&world).execute().await.unwrap();
+        assert!(r.started.is_empty());
+        assert_eq!(r.held.iter().map(|id| id.as_str()).collect::<Vec<_>>(), ["cam"]);
+        assert!(r.found[0].consent.needed);
     }
 }

@@ -87,6 +87,8 @@ pub enum NoteDto {
     ComposeMissing,
     AlreadyInLar,
     AdoptionFailed,
+    /// Some images keep their tag: no registry digest (built here) or no container.
+    ImageNotPinned,
     KeepsRunning,
     WaitingForLinks,
     OutsideFilesRoot,
@@ -171,6 +173,7 @@ impl From<Note> for NoteDto {
             Note::ComposeMissing => Self::ComposeMissing,
             Note::AlreadyInLar => Self::AlreadyInLar,
             Note::AdoptionFailed => Self::AdoptionFailed,
+            Note::ImageNotPinned => Self::ImageNotPinned,
             Note::KeepsRunning => Self::KeepsRunning,
             Note::WaitingForLinks => Self::WaitingForLinks,
             Note::OutsideFilesRoot => Self::OutsideFilesRoot,

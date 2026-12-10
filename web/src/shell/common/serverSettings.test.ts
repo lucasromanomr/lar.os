@@ -7,7 +7,7 @@ import { appearanceFromSettings, getServerSettings, loadServerSettings, patchSer
 
 const SETTINGS: SettingsDto = {
   name: "Casa", language: "en", theme: "dark", accent: "green", wallpaper: { kind: "builtin", id: "default" },
-  timezone: "UTC", updateChannel: "stable", reduceTransparency: true, dockMagnification: false,
+  timezone: "UTC", updateChannel: "stable", autoInstallUpdates: false, reduceTransparency: true, dockMagnification: false,
 };
 
 function reply(status: number, body: unknown) {

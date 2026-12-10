@@ -74,7 +74,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 |---|---|---|
 | L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
 | L9 | Export and import settings with a password | Core |
-| L10 | Beta update channel | Disk, network and settings (with stage 8) |
+| L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
 | L12 | Monitor history (1 hour and 1 day) | Core |
 | L13 | Link shortcuts on the desktop ✅ | Interface |
@@ -102,7 +102,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 
 ## Stage 8: Delivery 🔄
 - Installer and systemd service 🔄 `feature/installer`: `scripts/build-pi.sh` (arm64 tarball), `deploy/install.sh` side by side with Home io (verified backup required), `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/features/install.md`.
-- Update by prebuilt binary with atomic swap and automatic rollback ⏳.
+- Update by prebuilt binary with atomic swap and automatic rollback 🔄 `feature/updater`: in-app check, download, SHA-256 check and detached `install.sh --upgrade` (`docs/features/updates.md`); the swap and rollback live in `install.sh`.
 - License check of dependencies (`cargo deny`).
 - Full `rust-review` before the first version.
 - Extract reusable crates per ADR 0005 when their criteria hold.

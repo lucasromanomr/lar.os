@@ -5,15 +5,17 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::disks::{DiskName, Filesystem, Mounter, VolumeName};
 
-use super::command::run;
+use super::command::run_pinned;
+use super::detach::{Detach, detach};
+use super::pinned_dir::{CHILD_TARGET, PinnedDir, remove_dir};
 
 const LIMIT: Duration = Duration::from_secs(30);
 /// Nothing on an outside disk may run as a program or act as a device node here.
 const OPTIONS: &str = "nosuid,nodev,noexec";
-/// `Photos`, `Photos 2` ... `Photos 99`.
-const MAX_SUFFIX: u32 = 99;
 
-/// Mounts with `mount`/`umount` under one volumes directory (`<files root>/Volumes`).
+/// Mounts with `mount` and detaches with `umount2` under one volumes
+/// directory (`<files root>/Volumes`), holding the folder by descriptor in
+/// between (see [`super::pinned_dir`]).
 #[derive(Debug)]
 pub struct SystemMounter {
     volumes: PathBuf,
@@ -30,36 +32,18 @@ impl SystemMounter {
     }
 }
 
-/// Creates a fresh directory for `name` under `volumes`, adding a number when
-/// the name is taken. `create_dir` fails on anything already there (including
-/// a symlink), so the directory is always a new one of ours. Shared with
-/// remote mounts, so USB and network mounts can never end up in one folder.
-/// `name` must already be one safe path component (`VolumeName`, `MountName`).
-pub(crate) async fn claim_dir(volumes: &Path, name: &str) -> Result<PathBuf, DomainError> {
-    tokio::fs::create_dir_all(volumes)
-        .await
-        .map_err(|e| DomainError::external("volumes directory", e))?;
-    let meta = tokio::fs::symlink_metadata(volumes)
-        .await
-        .map_err(|e| DomainError::external("volumes directory", e))?;
-    if !meta.is_dir() {
-        return Err(DomainError::external(
-            "volumes directory",
-            "not a plain directory",
-        ));
-    }
-    for n in 1..=MAX_SUFFIX {
-        let dir = match n {
-            1 => volumes.join(name),
-            n => volumes.join(format!("{name} {n}")),
-        };
-        match tokio::fs::create_dir(&dir).await {
-            Ok(()) => return Ok(dir),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(DomainError::external("volumes directory", e)),
-        }
-    }
-    Err(DomainError::Conflict(format!("too many volumes named {name}")))
+/// `mount` arguments: the folder is the descriptor the child inherits, and
+/// `--no-canonicalize` keeps `mount` from turning it back into a path.
+fn mount_args(fs: Filesystem, device: &str) -> [&str; 7] {
+    [
+        "--no-canonicalize",
+        "-t",
+        fs.as_str(),
+        "-o",
+        OPTIONS,
+        device,
+        CHILD_TARGET,
+    ]
 }
 
 #[async_trait]
@@ -70,42 +54,29 @@ impl Mounter for SystemMounter {
         fs: Filesystem,
         name: &VolumeName,
     ) -> Result<PathBuf, DomainError> {
-        let dir = claim_dir(&self.volumes, name.as_str()).await?;
+        let dir = PinnedDir::claim(&self.volumes, name.as_str()).await?;
         let device = format!("/dev/{partition}");
-        let args = [
-            "-t".as_ref(),
-            fs.as_str().as_ref(),
-            "-o".as_ref(),
-            OPTIONS.as_ref(),
-            device.as_ref(),
-            dir.as_os_str(),
-        ];
-        let result = match run("mount", args, LIMIT).await {
-            Ok(out) if out.code == Some(0) => Ok(dir.clone()),
-            Ok(out) => Err(DomainError::external("mount", out.stderr)),
-            Err(e) => Err(e),
+        let result = match run_pinned("mount", mount_args(fs, &device), LIMIT, dir.fd()).await {
+            Ok(out) if out.code == Some(0) => return Ok(dir.path().to_path_buf()),
+            Ok(out) => DomainError::external("mount", out.stderr),
+            Err(e) => e,
         };
-        if result.is_err() {
-            // Best effort: the directory is ours and empty; failing to remove it leaves a stray folder.
-            let _ = tokio::fs::remove_dir(&dir).await;
-        }
-        result
+        // Best effort: the folder is ours and empty; failing to remove it leaves a stray folder.
+        dir.remove().await;
+        Err(result)
     }
 
     async fn unmount(&self, mount_point: &Path) -> Result<(), DomainError> {
         if !self.owns(mount_point) {
             return Err(DomainError::Forbidden);
         }
-        let out = run("umount", [mount_point], LIMIT).await?;
-        if out.code != Some(0) {
-            return Err(if out.stderr.contains("busy") {
-                DomainError::Conflict("the volume is in use".into())
-            } else {
-                DomainError::external("umount", out.stderr)
-            });
+        match detach(&self.volumes, mount_point, false, LIMIT).await? {
+            Detach::Done => {}
+            Detach::Busy => return Err(DomainError::Conflict("the volume is in use".into())),
+            Detach::NoAnswer => return Err(DomainError::external("umount", "no answer")),
         }
         // Only an empty directory goes; anything left in it stays for a person to look at.
-        let _ = tokio::fs::remove_dir(mount_point).await;
+        remove_dir(&self.volumes, mount_point).await;
         Ok(())
     }
 }
@@ -118,33 +89,11 @@ mod tests {
         VolumeName::from_label(Some(s), &DiskName::parse("sda1").unwrap())
     }
 
-    #[tokio::test]
-    async fn claims_a_free_name() {
-        let tmp = tempfile::tempdir().unwrap();
-        let volumes = tmp.path().join("Volumes");
-        let first = claim_dir(&volumes, volume("Photos").as_str()).await.unwrap();
-        let second = claim_dir(&volumes, volume("Photos").as_str()).await.unwrap();
-        assert_eq!(first, volumes.join("Photos"));
-        assert_eq!(second, volumes.join("Photos 2"));
-        assert!(second.is_dir());
-    }
-
-    #[tokio::test]
-    async fn never_reuses_a_symlink() {
-        let tmp = tempfile::tempdir().unwrap();
-        let volumes = tmp.path().join("Volumes");
-        std::fs::create_dir(&volumes).unwrap();
-        std::os::unix::fs::symlink("/etc", volumes.join("Photos")).unwrap();
-        let dir = claim_dir(&volumes, volume("Photos").as_str()).await.unwrap();
-        assert_eq!(dir, volumes.join("Photos 2"));
-    }
-
-    #[tokio::test]
-    async fn refuses_a_symlinked_volumes_dir() {
-        let tmp = tempfile::tempdir().unwrap();
-        let volumes = tmp.path().join("Volumes");
-        std::os::unix::fs::symlink(tmp.path(), &volumes).unwrap();
-        assert!(claim_dir(&volumes, volume("x").as_str()).await.is_err());
+    #[test]
+    fn mounts_on_the_inherited_folder_without_canonicalizing() {
+        let args = mount_args(Filesystem::Ext4, "/dev/sda1");
+        assert_eq!(args[0], "--no-canonicalize");
+        assert_eq!(args[6], "/proc/self/fd/3");
     }
 
     #[tokio::test]

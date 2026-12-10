@@ -1,5 +1,5 @@
 // Files API: thin wrappers over `/api/v1/files` (see docs/features/files.md).
-import { ApiError, notifyUnauthorized, request } from "./client";
+import { request } from "./client";
 import type { EntryDto } from "./generated/EntryDto";
 import type { EntryInfoDto } from "./generated/EntryInfoDto";
 import type { FileIdentityDto } from "./generated/FileIdentityDto";
@@ -9,6 +9,7 @@ import type { SearchResultDto } from "./generated/SearchResultDto";
 import type { SidebarDto } from "./generated/SidebarDto";
 import type { TrashedDto } from "./generated/TrashedDto";
 import type { TrashItemDto } from "./generated/TrashItemDto";
+import { sendWithProgress } from "./xhr";
 
 export type { EntryDto as FileEntry } from "./generated/EntryDto";
 export type { EntryKindDto as FileKind } from "./generated/EntryKindDto";
@@ -66,28 +67,11 @@ export type UploadOptions = {
 };
 
 /**
- * Streams one file into `dir`. Uses XMLHttpRequest because `fetch` has no upload progress.
+ * Streams one file into `dir` in a single request, with progress.
  * Rejects with ApiError (code `conflict` when the name exists, `aborted` when cancelled).
  */
 export function uploadFile(dir: string, file: File, options: UploadOptions = {}): Promise<EntryDto> {
-  const { overwrite, signal, onProgress } = options;
+  const { overwrite, ...progress } = options;
   const url = `/api/v1/files/upload?dir=${q(dir)}&name=${q(file.name)}${overwrite ? "&overwrite=1" : ""}`;
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", url);
-    xhr.responseType = "json";
-    xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (event) => onProgress?.(event.loaded);
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.response as EntryDto);
-      // An expired session goes back to sign-in, as with every other call.
-      if (xhr.status === 401) notifyUnauthorized();
-      const body = xhr.response as { error?: string; code?: string } | null;
-      reject(new ApiError(xhr.status, body?.code ?? `http_${xhr.status}`, body?.error ?? xhr.statusText));
-    };
-    xhr.onerror = () => reject(new ApiError(0, "network", "upload failed"));
-    xhr.onabort = () => reject(new ApiError(0, "aborted", "upload cancelled"));
-    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(file);
-  });
+  return sendWithProgress<EntryDto>("POST", url, file, progress);
 }

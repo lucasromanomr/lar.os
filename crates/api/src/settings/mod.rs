@@ -55,6 +55,8 @@ pub struct SettingsDto {
     pub timezone: String,
     #[ts(as = "UpdateChannelDto")]
     pub update_channel: String,
+    /// Install new versions on their own between 03:00 and 05:00.
+    pub auto_install_updates: bool,
     pub reduce_transparency: bool,
     pub dock_magnification: bool,
 }
@@ -69,6 +71,7 @@ impl From<Settings> for SettingsDto {
             wallpaper: s.wallpaper.into(),
             timezone: s.timezone.to_string(),
             update_channel: s.update_channel.as_str().to_owned(),
+            auto_install_updates: s.auto_install_updates,
             reduce_transparency: s.reduce_transparency,
             dock_magnification: s.dock_magnification,
         }
