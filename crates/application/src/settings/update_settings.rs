@@ -50,7 +50,7 @@ impl UpdateSettings {
         self
     }
 
-    pub async fn execute(&self, mut patch: SettingsPatch) -> Result<Settings, DomainError> {
+    pub async fn execute(&self, patch: SettingsPatch) -> Result<Settings, DomainError> {
         // Trial mode: a zone is kept only when the machine already runs on it
         // (or it is the one saved), so it is saved but never applied.
         let mut apply_zone = true;
