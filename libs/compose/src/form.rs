@@ -3,7 +3,10 @@
 use serde_json::Value;
 
 use crate::service::{Service, is_name, name_from_image};
-use crate::{Conversion, ConvertError};
+use crate::{Conversion, ConvertError, ValueKind};
+
+/// Smallest memory limit Docker accepts, in MiB.
+pub(crate) const MIN_MEMORY_MIB: u32 = 6;
 
 /// What a user fills in to run one container.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -53,12 +56,12 @@ pub fn from_form(form: &Form) -> Result<Conversion, ConvertError> {
         return Err(ConvertError::MissingImage);
     }
     if image.contains(char::is_whitespace) {
-        return invalid(format!("{image} is not a valid image"));
+        return bad(ValueKind::Image, image);
     }
     let name = match form.name.trim() {
         "" => name_from_image(image),
         n if is_name(n) => n.to_owned(),
-        n => return invalid(format!("{n} is not a valid name")),
+        n => return bad(ValueKind::Name, n),
     };
     let mut service = Service {
         image: image.to_owned(),
@@ -66,7 +69,7 @@ pub fn from_form(form: &Form) -> Result<Conversion, ConvertError> {
     };
     for p in &form.ports {
         if p.host == 0 || p.container == 0 {
-            return invalid("ports must be between 1 and 65535".into());
+            return Err(ConvertError::PortRange);
         }
         let proto = if p.udp { "/udp" } else { "" };
         service.ports.push(format!("{}:{}{proto}", p.host, p.container));
@@ -76,7 +79,7 @@ pub fn from_form(form: &Form) -> Result<Conversion, ConvertError> {
     }
     for (key, value) in &form.env {
         if key.is_empty() || key.contains(|c: char| c.is_whitespace() || c == '=') {
-            return invalid(format!("{key} is not a valid environment variable"));
+            return bad(ValueKind::EnvVar, key);
         }
         service
             .environment
@@ -84,13 +87,13 @@ pub fn from_form(form: &Form) -> Result<Conversion, ConvertError> {
     }
     if let Some(policy) = &form.restart {
         if !matches!(policy.as_str(), "no" | "always" | "unless-stopped" | "on-failure") {
-            return invalid(format!("{policy} is not a restart policy"));
+            return bad(ValueKind::RestartPolicy, policy);
         }
         service.restart = Some(policy.clone());
     }
     if let Some(mib) = form.memory_mib {
-        if mib < 6 {
-            return invalid("the memory limit must be at least 6 MiB".into());
+        if mib < MIN_MEMORY_MIB {
+            return Err(ConvertError::MemoryTooLow);
         }
         service.mem_limit = Some(format!("{mib}m"));
     }
@@ -103,18 +106,15 @@ pub fn from_form(form: &Form) -> Result<Conversion, ConvertError> {
 
 fn volume(service: &mut Service, v: &FormVolume) -> Result<(), ConvertError> {
     if !v.container.starts_with('/') || v.container.contains(':') {
-        return invalid(format!(
-            "{} must be an absolute path in the container",
-            v.container
-        ));
+        return bad(ValueKind::ContainerPath, &v.container);
     }
     let host = v.host.trim();
     if host.contains(':') {
-        return invalid(format!("{host} cannot contain ':'"));
+        return bad(ValueKind::HostPath, host);
     }
     if !host.starts_with('/') {
         if !is_name(host) {
-            return invalid(format!("{host} must be an absolute path or a volume name"));
+            return bad(ValueKind::HostPath, host);
         }
         service.named_volumes.push(host.to_owned());
     }
@@ -123,8 +123,11 @@ fn volume(service: &mut Service, v: &FormVolume) -> Result<(), ConvertError> {
     Ok(())
 }
 
-fn invalid<T>(message: String) -> Result<T, ConvertError> {
-    Err(ConvertError::Invalid(message))
+fn bad<T>(what: ValueKind, value: &str) -> Result<T, ConvertError> {
+    Err(ConvertError::BadValue {
+        what,
+        value: value.to_owned(),
+    })
 }
 
 #[cfg(test)]

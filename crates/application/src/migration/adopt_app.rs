@@ -139,7 +139,7 @@ mod tests {
         let result = adopt(&world)
             .execute(SourceKind::Homeio, &jellyfin(Some("/relative/icon.png")))
             .await;
-        assert!(matches!(result, Err(DomainError::Invalid(_))));
+        assert_eq!(result.unwrap_err().code(), Some("app_icon_not_link"));
         assert!(world.calls.lock().unwrap().is_empty());
     }
 }

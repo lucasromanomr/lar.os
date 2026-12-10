@@ -133,7 +133,7 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), imagePolicy ("follow", "pinned"), binds, displayName, iconUrl, ports, env, volumes, labels, services, filePorts }`; `ports` and `filePorts` are `{ service, containerPort, protocol ("tcp", "udp"), hostPort }`, `env` `{ service, name, value }`, `volumes` `{ service, hostPath, containerPath, readOnly }`, `labels` `{ service, key, value }` |
 | `GET /api/v1/apps/{id}/compose` | `{ yaml, edited }` |
-| `POST /api/v1/apps/{id}/compose/check` | `{ yaml }` → `{ errors: string[], permissions }`; changes nothing |
+| `POST /api/v1/apps/{id}/compose/check` | `{ yaml }` → `{ errors: { error, code, params }[], permissions }` (each problem shaped like an error body); changes nothing |
 | `PUT /api/v1/apps/{id}/compose` | `{ yaml }` → 202 `{ jobId, appId }` (`reconfigure` with rollback); 400 `invalid` or 409 `conflict` when the check fails |
 | `DELETE /api/v1/apps/{id}/compose` | Back to the file the app came with → 202 `{ jobId, appId }`; 400 `invalid` when it was never edited |
 | `GET /api/v1/apps/{id}/versions` | `{ pinned, services: ServiceImageDto[] }`: per service `image`, `tag`, `moving`, `pinned`, `currentVersion`, `currentDigest`, `builtAt`, and from the last check `kind` (`"version"`, `"newBuild"` or `null`), `availableVersion`, `availableDigest` |

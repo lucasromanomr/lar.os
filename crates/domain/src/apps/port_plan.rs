@@ -36,7 +36,21 @@ impl PortPlan {
                 None => format!("port {} is already in use", c.port),
             })
             .collect();
-        Err(DomainError::Conflict(hints.join("; ")))
+        let message = hints.join("; ");
+        Err(match self.conflicts.as_slice() {
+            [
+                PortConflict {
+                    port,
+                    suggestion: Some(free),
+                },
+            ] => DomainError::conflict("app_port_in_use", message)
+                .with("port", port)
+                .with("suggestion", free),
+            all => {
+                let ports: Vec<String> = all.iter().map(|c| c.port.to_string()).collect();
+                DomainError::conflict("app_ports_in_use", message).with("ports", ports.join(", "))
+            }
+        })
     }
 
     /// Where `port` (as written in the file) ends up.
@@ -55,18 +69,21 @@ pub fn plan_ports(
 ) -> Result<PortPlan, DomainError> {
     let published: BTreeSet<u16> = wanted.iter().map(|p| p.published).collect();
     if let Some(unknown) = overrides.keys().find(|p| !published.contains(p)) {
-        return Err(DomainError::Invalid(format!(
-            "the app does not publish port {unknown}"
-        )));
+        let message = format!("the app does not publish port {unknown}");
+        return Err(DomainError::invalid("app_port_not_published", message).with("port", unknown));
     }
     if overrides.values().any(|&p| p == 0) {
-        return Err(DomainError::Invalid("port 0 cannot be published".into()));
+        return Err(DomainError::invalid(
+            "app_port_zero",
+            "port 0 cannot be published",
+        ));
     }
     let chosen = |p: u16| overrides.get(&p).copied().unwrap_or(p);
     let finals: BTreeSet<u16> = published.iter().map(|&p| chosen(p)).collect();
     if finals.len() < published.len() {
-        return Err(DomainError::Invalid(
-            "two ports of the app cannot share one host port".into(),
+        return Err(DomainError::invalid(
+            "app_ports_share_host_port",
+            "two ports of the app cannot share one host port",
         ));
     }
     let mut busy: BTreeSet<u16> = taken.union(&finals).copied().collect();
@@ -147,9 +164,27 @@ mod tests {
         let hints: Vec<_> = plan.conflicts.iter().map(|c| (c.port, c.suggestion)).collect();
         assert_eq!(hints, [(8080, Some(8083)), (8081, Some(8084))]);
         let err = plan.require_free().unwrap_err();
-        assert!(
-            matches!(err, DomainError::Conflict(m) if m == "port 8080 is already in use, try 8083; port 8081 is already in use, try 8084")
+        assert_eq!(
+            err.to_string(),
+            "port 8080 is already in use, try 8083; port 8081 is already in use, try 8084"
         );
+        assert!(matches!(
+            err,
+            DomainError::Rule { code: "app_ports_in_use", kind: crate::RuleKind::Conflict, params, .. }
+                if params == [("ports", "8080, 8081".to_owned())]
+        ));
+        let one = PortPlan {
+            moves: BTreeMap::new(),
+            conflicts: vec![PortConflict {
+                port: 80,
+                suggestion: Some(81),
+            }],
+        };
+        assert!(matches!(
+            one.require_free().unwrap_err(),
+            DomainError::Rule { code: "app_port_in_use", params, .. }
+                if params == [("port", "80".to_owned()), ("suggestion", "81".to_owned())]
+        ));
     }
 
     #[test]
@@ -176,7 +211,10 @@ mod tests {
             assert!(
                 matches!(
                     plan_ports(&wanted, &BTreeSet::new(), &o),
-                    Err(DomainError::Invalid(_))
+                    Err(DomainError::Rule {
+                        kind: crate::RuleKind::Invalid,
+                        ..
+                    })
                 ),
                 "{o:?}"
             );

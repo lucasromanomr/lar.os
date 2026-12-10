@@ -21,10 +21,11 @@ impl AppId {
             || raw.starts_with('-')
             || raw.ends_with('-')
         {
-            return Err(DomainError::Invalid(format!(
+            let message = format!(
                 "app id must be 1-{} lowercase letters, digits or inner dashes",
                 Self::MAX_LEN
-            )));
+            );
+            return Err(DomainError::invalid("app_id_invalid", message).with("max", Self::MAX_LEN));
         }
         Ok(Self(raw.to_owned()))
     }

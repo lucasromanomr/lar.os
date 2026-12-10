@@ -35,6 +35,14 @@ describe("request", () => {
     expect(error).toMatchObject({ status: 429, code: "rate_limited", message: "too many attempts" });
   });
 
+  it("carries the params of a broken rule, keeping only string values", async () => {
+    setTransport(respond(409, { error: "port 80 is in use", code: "app_port_in_use", params: { port: "80", bad: 1 } }));
+    const error = await request("POST", "/v1/apps/install").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 409, code: "app_port_in_use", params: { port: "80" } });
+    setTransport(respond(400, { error: "bad", code: "invalid" }));
+    await expect(request("GET", "/v1/apps")).rejects.toMatchObject({ params: {} });
+  });
+
   it("derives a code when the body is not JSON", async () => {
     setTransport(respond(502, "<html>bad gateway</html>"));
     await expect(request("GET", "/v1/system/summary")).rejects.toMatchObject({ status: 502, code: "http_502" });

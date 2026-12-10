@@ -49,8 +49,7 @@ impl Service {
             let volumes = self.named_volumes.iter().map(|v| (v.clone(), json!({})));
             doc.insert("volumes".into(), Value::Object(volumes.collect()));
         }
-        serde_saphyr::to_string(&Value::Object(doc))
-            .map_err(|e| ConvertError::Invalid(format!("could not write the compose file: {e}")))
+        serde_saphyr::to_string(&Value::Object(doc)).map_err(|e| ConvertError::Write(e.to_string()))
     }
 
     /// The service mapping, in the order people usually write it.

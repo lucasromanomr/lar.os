@@ -62,8 +62,13 @@ pub struct Job {
     pub bytes_total: u64,
     /// What is happening, for people (e.g. the image being pulled).
     pub message: String,
-    /// Why the job failed.
+    /// Why the job failed, in English for logs and developers.
     pub error: Option<String>,
+    /// The broken rule's code when the failure has one, so the UI can word
+    /// it in the user's language with `error_params`.
+    pub error_code: Option<&'static str>,
+    /// Values for the translated failure text.
+    pub error_params: Vec<(&'static str, String)>,
 }
 
 /// Something the UI should know about right away.

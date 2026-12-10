@@ -2,9 +2,9 @@
 
 use serde_json::{Value, json};
 
-use crate::ConvertError;
 use crate::flags::Flag;
 use crate::service::{Service, is_name, is_size};
+use crate::{ConvertError, ValueKind};
 
 /// The service read so far, and what the user should know about it.
 #[derive(Debug, Default)]
@@ -27,7 +27,7 @@ impl Parsed {
             Flag::Remove => self
                 .warnings
                 .push("--rm is ignored: apps are kept until removed".into()),
-            _ => return Err(ConvertError::Invalid(format!("{flag:?} needs a value"))),
+            _ => return Err(ConvertError::MissingValue(format!("{flag:?}"))),
         }
         Ok(())
     }
@@ -41,7 +41,7 @@ impl Parsed {
             Flag::Mount => self.mount(value)?,
             Flag::Env => self.env(value)?,
             Flag::Name if is_name(value) => s.container_name = Some(value.to_owned()),
-            Flag::Name => return invalid(format!("{value} is not a valid name")),
+            Flag::Name => return bad(ValueKind::Name, value),
             Flag::Restart => s.restart = Some(restart(value)?),
             Flag::Network => self.network(value)?,
             Flag::Device => s.devices.push(value.to_owned()),
@@ -76,7 +76,7 @@ impl Parsed {
         let source = value.split(':').next().unwrap_or_default();
         if value.contains(':') && !source.starts_with(['/', '.', '~', '$']) {
             if !is_name(source) {
-                return invalid(format!("{source} is not a valid volume name"));
+                return bad(ValueKind::VolumeName, source);
             }
             if !self.service.named_volumes.iter().any(|v| v == source) {
                 self.service.named_volumes.push(source.to_owned());
@@ -100,18 +100,18 @@ impl Parsed {
                 Some(("target" | "destination" | "dst", v)) => target = v,
                 Some(("readonly" | "ro", v)) => ro = v != "false",
                 None if part == "readonly" || part == "ro" => ro = true,
-                _ => return invalid(format!("--mount option {part} is not supported")),
+                _ => return unsupported(format!("--mount {part}")),
             }
         }
         if target.is_empty() {
-            return invalid("--mount needs a target".into());
+            return Err(ConvertError::MissingValue("--mount target".into()));
         }
         if kind == "tmpfs" {
             self.service.tmpfs.push(target.to_owned());
             return Ok(());
         }
         if kind != "bind" && kind != "volume" {
-            return invalid(format!("--mount type={kind} is not supported"));
+            return unsupported(format!("--mount type={kind}"));
         }
         let suffix = if ro { ":ro" } else { "" };
         let short = if source.is_empty() {
@@ -132,7 +132,7 @@ impl Parsed {
             }
         };
         if key.is_empty() || key.contains(char::is_whitespace) {
-            return invalid(format!("{value} is not a valid environment variable"));
+            return bad(ValueKind::EnvVar, value);
         }
         self.service
             .environment
@@ -145,7 +145,7 @@ impl Parsed {
             "host" | "none" => self.service.network_mode = Some(value.to_owned()),
             "bridge" | "default" => {}
             other if other.starts_with("container:") => {
-                return invalid("--network container:... is not supported".into());
+                return unsupported("--network container:...".into());
             }
             other => self.warnings.push(format!(
                 "network {other} is not used; pick a network in the app settings"
@@ -164,7 +164,7 @@ impl Parsed {
             let ids: Vec<&str> = ids.split(',').collect();
             json!({ "driver": "nvidia", "device_ids": ids, "capabilities": ["gpu"] })
         } else {
-            return invalid(format!("--gpus {value} is not supported"));
+            return unsupported(format!("--gpus {value}"));
         };
         self.service.gpus = Some(device);
         self.warnings
@@ -173,8 +173,15 @@ impl Parsed {
     }
 }
 
-fn invalid<T>(message: String) -> Result<T, ConvertError> {
-    Err(ConvertError::Invalid(message))
+fn unsupported<T>(option: String) -> Result<T, ConvertError> {
+    Err(ConvertError::Unsupported(option))
+}
+
+fn bad<T>(what: ValueKind, value: &str) -> Result<T, ConvertError> {
+    Err(ConvertError::BadValue {
+        what,
+        value: value.to_owned(),
+    })
 }
 
 /// A `-p` value: `80`, `8080:80`, `127.0.0.1:8080:80/udp`, `[::1]:80:80`.
@@ -191,7 +198,7 @@ fn port(value: &str) -> Result<String, ConvertError> {
     if ok_proto && ok_body {
         Ok(value.to_owned())
     } else {
-        invalid(format!("{value} is not a valid port"))
+        bad(ValueKind::Port, value)
     }
 }
 
@@ -205,7 +212,7 @@ fn restart(value: &str) -> Result<String, ConvertError> {
     if ok {
         Ok(value.to_owned())
     } else {
-        invalid(format!("{value} is not a restart policy"))
+        bad(ValueKind::RestartPolicy, value)
     }
 }
 
@@ -213,6 +220,6 @@ fn size(value: &str, flag: &str) -> Result<String, ConvertError> {
     if is_size(value) {
         Ok(value.to_ascii_lowercase())
     } else {
-        invalid(format!("{flag} {value} is not a size"))
+        bad(ValueKind::Size, &format!("{flag} {value}"))
     }
 }

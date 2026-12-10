@@ -4,7 +4,8 @@ use thiserror::Error;
 /// layer maps these to HTTP in one place (`lar-api/src/error.rs`).
 #[derive(Debug, Error)]
 pub enum DomainError {
-    /// Input broke a rule. The message is shown to the user.
+    /// Input broke a rule. The UI shows only the generic `invalid` wording;
+    /// for a rule people can fix, use [`DomainError::invalid`] instead.
     #[error("{0}")]
     Invalid(String),
     #[error("{0} not found")]
@@ -12,6 +13,17 @@ pub enum DomainError {
     /// The action clashes with the current state (already exists, in use).
     #[error("{0}")]
     Conflict(String),
+    /// A named rule was broken. `code` (snake_case, stable) lets the UI word it
+    /// in the user's language, filling in `params`; `message` is the English
+    /// text for logs and developers. Build it with [`DomainError::invalid`] or
+    /// [`DomainError::conflict`] and add params with [`DomainError::with`].
+    #[error("{message}")]
+    Rule {
+        code: &'static str,
+        kind: RuleKind,
+        message: String,
+        params: Vec<(&'static str, String)>,
+    },
     #[error("sign in required")]
     Unauthorized,
     #[error("not allowed")]
@@ -32,11 +44,73 @@ pub enum DomainError {
     External { what: &'static str, reason: String },
 }
 
+/// What a broken [`DomainError::Rule`] means for the request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleKind {
+    /// The input itself is wrong (HTTP 400).
+    Invalid,
+    /// The input is fine but clashes with the current state (HTTP 409).
+    Conflict,
+}
+
 impl DomainError {
+    /// Input broke the rule `code`; `message` is the English text for logs.
+    pub fn invalid(code: &'static str, message: impl Into<String>) -> Self {
+        Self::rule(code, RuleKind::Invalid, message.into())
+    }
+
+    /// The action clashes with the current state, by the rule `code`.
+    pub fn conflict(code: &'static str, message: impl Into<String>) -> Self {
+        Self::rule(code, RuleKind::Conflict, message.into())
+    }
+
+    fn rule(code: &'static str, kind: RuleKind, message: String) -> Self {
+        Self::Rule {
+            code,
+            kind,
+            message,
+            params: Vec::new(),
+        }
+    }
+
+    /// Adds a value the translated text shows (a port, a name, a limit).
+    /// Other variants have no params and come back unchanged.
+    pub fn with(mut self, name: &'static str, value: impl ToString) -> Self {
+        if let Self::Rule { params, .. } = &mut self {
+            params.push((name, value.to_string()));
+        }
+        self
+    }
+
+    /// The rule's code, when this is a [`DomainError::Rule`].
+    pub fn code(&self) -> Option<&'static str> {
+        match self {
+            Self::Rule { code, .. } => Some(code),
+            _ => None,
+        }
+    }
+
     pub fn external(what: &'static str, err: impl std::fmt::Display) -> Self {
         Self::External {
             what,
             reason: err.to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rule_keeps_its_code_params_and_english_text() {
+        let e = DomainError::conflict("app_port_in_use", "port 80 is already in use").with("port", 80);
+        assert_eq!(e.code(), Some("app_port_in_use"));
+        assert_eq!(e.to_string(), "port 80 is already in use");
+        assert!(matches!(
+            &e,
+            DomainError::Rule { kind: RuleKind::Conflict, params, .. } if params == &[("port", "80".to_owned())]
+        ));
+        assert!(DomainError::Forbidden.with("x", 1).code().is_none());
     }
 }
