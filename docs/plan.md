@@ -1,86 +1,125 @@
-# Plano do Lar
+# Lar plan
 
-Cada etapa termina com o `main` funcionando. Dentro de uma etapa, as trilhas rodam em paralelo, cada uma num worktree e numa branch própria, e viram um PR revisado antes do merge (ver `AGENTS.md`, seção 8). Uma etapa só começa depois que a anterior foi integrada.
+Every stage ends with `main` working. Inside a stage, tracks run in parallel, each in its own worktree and branch, and become a reviewed PR that is squash-merged as soon as it is green (see `AGENTS.md`, section 9).
 
-Legenda: ✅ feito · 🔄 em andamento · ⏳ a fazer
+Legend: ✅ done · 🔄 in progress · ⏳ to do
 
-What each competitor has and what this plan still lacks is in [`benchmark.md`](benchmark.md) (items L1–L26 and differentiators D1–D16).
+The comparison with Home io 2.0, umbrelOS, ZimaOS, CasaOS and others is in [`benchmark.md`](benchmark.md): items **L1–L26** are what Home io 2.0 or the essentials already have; **D1–D16** are differentiators. Goal: reach parity with Home io 2.0 for everything that runs locally, then add differentiators. Out of scope: anything that needs a vendor backend or third-party service run by us (for example a `name.homeio.me`-style relay).
 
-## Etapa 0: Fundação ✅
-Workspace em cinco crates, regra de dependência verificada, primeira fatia (`GET /api/v1/system/summary`), skills e plugins, créditos e ADRs.
+## Fronts (owners)
+Each front is a separate conversation that opens its own PRs. The core front reviews and squash-merges every PR.
 
-## Etapa 1: Base compartilhada ✅
-Branch `chore/foundation`, feita em sequência porque todas as trilhas dependem dela.
-- `AGENTS.md` completo, `CLAUDE.md` importando-o, este plano, template de PR.
-- `DomainError` com as variantes gerais e o mapeamento HTTP com `code`.
-- SQLite (`sqlx`, WAL, migrações por timestamp) em `infrastructure/db.rs`, com `db::memory()` para testes.
-- `Config` por variáveis `LAR_*`; o servidor serve `web/dist` para caminhos fora da API.
-- Estado da API por recurso (`AppState { system: SystemState, ... }`).
-- Tipos TypeScript gerados pelo `ts-rs` em `web/src/api/generated/`.
-- `scripts/ci.sh` para validação local; GitHub Actions só manual.
+| Front | Owns |
+|---|---|
+| Core | auth, system monitor, files and terminal backends, settings export, scheduled tasks, timeline, automations, MCP, backup, architecture, `AGENTS.md`, this plan, reviews and merges |
+| Interface | `web/`: design system, desktop shell, handheld layout, app screens (with the feature fronts' APIs) |
+| Files app | the Files (Finder) app in `web/src/apps/files` and file-related backend additions (share links, editor) |
+| Apps and Store | `apps`, `store` modules, Docker, compose, custom apps, updates |
+| Disk, network and settings | `settings`, `disks`, `network`, `shares`, `power` modules |
+| Remote access and HTTPS | `gateway`, `certificates`, `tailscale`, `cloudflare`, DDNS, WireGuard |
+| Migration | importers from Home io 2.0, then CasaOS, umbrelOS, ZimaOS |
 
-## Etapa 2: Núcleo ✅
-Integrada em 10/12/2026 (PRs 3 a 8). Servidor completo no teste: 10 MB de RAM em uso, pico de 28 MB, binário de 6,7 MB, interface de 664 KB.
+## Stage 0: Foundation ✅
+Five-crate workspace, dependency rule enforced, first slice (`GET /api/v1/system/summary`), skills and plugins, credits and ADRs.
 
-| Trilha | Branch | Entrega | Arquivos próprios |
+## Stage 1: Shared base ✅
+`AGENTS.md`, `DomainError` with HTTP mapping, SQLite with timestamped migrations, `LAR_*` config, per-feature API state, `ts-rs` generated types, `scripts/ci.sh` (GitHub Actions manual only).
+
+## Stage 2: Core ✅
+Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, system monitor with SSE, files with ranges and trash, terminal over WebSocket, first web shell. Full server: 10 MB RSS, 28 MB peak, 6.7 MB binary.
+
+## Stage 3: macOS-style UI, apps and Store 🔄
+| Track | Branch | Front | Status |
 |---|---|---|---|
-| 2a Login | `feature/auth` | Primeiro acesso cria o administrador; login e logout com cookie de sessão; middleware que protege `/api/v1` (menos `/api/v1/auth/*`); limite de tentativas de login | módulos `auth`, migração `auth_*` |
-| 2b Monitor | `feature/system-monitor` | CPU por núcleo, memória, discos montados, rede, temperatura, lista de processos; SSE em `/api/v1/system/stream` a cada 2 s | módulo `system` |
-| 2c Arquivos | `feature/files` | Raiz `LAR_FILES_ROOT`; listar, baixar com `Range`, enviar em streaming, criar pasta, renomear, mover, lixeira; proteção de caminho | módulo `files` |
-| 2d Terminal | `feature/terminal` | Shell num PTY por WebSocket, com redimensionar e encerrar | módulo `terminal` |
-| 2e Interface | `feature/web-shell` | `web/` com Vite + React: login, área de trabalho com janelas no desktop, tela inicial e janelas em tela cheia no iPhone/iPad, i18n pt-BR/en, janela de Monitor usando a API | pasta `web/` |
+| 3a Design system | `feature/design-system` | Interface | ✅ #11 |
+| 3a Desktop shell (menu bar, Dock, snapping windows, Mission Control, handheld home) | `feature/macos-shell` | Interface | ✅ #22 |
+| 3b.1 Apps on the Docker Engine API | `feature/apps-docker` | Apps and Store | ✅ #19 |
+| 3b.2 Store catalog from the CasaOS AppStore | `feature/store-catalog` | Apps and Store | ⏳ |
+| 3b.3 Install, update, uninstall with progress and rollback | `feature/apps-install` | Apps and Store | ⏳ |
+| 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
+| 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | ⏳ |
+| 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ⏳ |
 
-A interface trabalha contra os contratos descritos em `docs/features/` de cada trilha; onde a API ainda não existe, usa dados de exemplo atrás do mesmo cliente (`VITE_MOCK=1`).
-
-A trilha 2f (Arquivos e Terminal na interface) foi absorvida pela etapa 3.
-
-## Etapa 3: Visual estilo macOS, apps e Loja 🔄
-Pedido do Lucas em 10/12/2026: interface bem próxima do macOS (janelas, Finder, Ajustes do Sistema), janelas que encaixam ao arrastar, cantos contínuos (squircle) e uma Loja baseada na loja mantida do CasaOS. Tudo escrito do zero (ver `docs/features/desktop.md`).
-
-Fase A, em paralelo:
-
-| Trilha | Branch | Entrega | Arquivos próprios |
-|---|---|---|---|
-| 3a Área de trabalho | `feature/macos-shell` | Tokens de design claro/escuro, squircle com reserva para WebKit, barra de menus, Dock com ampliação, janelas com semáforos, arrastar com encaixe (metades, quartos, maximizar), redimensionar, Mission Control simples, layout de iPhone/iPad; apps Finder (Arquivos) e Terminal (xterm.js) ligados às APIs | pasta `web/` |
-| 3b Apps e Loja | `feature/apps-store` | Docker via `bollard` (lista, iniciar, parar, reiniciar, logs, uso); catálogo da loja do CasaOS (Apache-2.0) baixado e convertido para formato próprio; instalar, atualizar e remover com `docker compose` | módulos `apps` e `store`, migrações `apps_*`/`store_*` |
-| 3c Ajustes | `feature/settings` | Nome do servidor, idioma, tema (claro/escuro/automático), cor de destaque, papel de parede (embutidos e enviado), fuso horário | módulo `settings`, migração `settings_*` |
-
-Fase B, depois da fase A integrada:
-
-| Trilha | Branch | Entrega |
+## Stage 4: System 🔄
+| Track | Front | Status |
 |---|---|---|
-| 3d Telas | `feature/macos-apps` | Ajustes no estilo Ajustes do Sistema, Loja no estilo App Store, app de Apps instalados, ícones de apps na área de trabalho e no Dock |
-| 3e Notificações | `feature/notifications` | Central de notificações, e-mail (`lettre`) e webhooks |
+| 4a Disks: usage, SMART, alerts, USB mount | Disk, network and settings | ✅ #17 |
+| 4b Network shares (Samba), Time Machine over SMB (L22) | Disk, network and settings | ✅ #26 |
+| 4c Network and Wi-Fi via NetworkManager with automatic rollback | Disk, network and settings | ✅ #20 |
+| 4d Power: restart, shut down, schedule, Wake-on-LAN | Disk, network and settings | ⏳ |
+| 4e.1 Mount SMB/NFS from other machines (L20) | Disk, network and settings | ✅ #27 |
+| 4e.2 Import photos and copy a USB stick (L18) | Disk, network and settings | ⏳ |
+| 4f Screens for disks, network, shares and power | Interface | ⏳ |
 
-## Etapa 4: Sistema ⏳
-- 4a Discos: uso, saúde SMART (`smartctl --json`), alertas, montagem de USB.
-- 4b Compartilhamentos de rede (Samba).
-- 4c Rede e Wi-Fi via NetworkManager (`zbus`), com volta automática se a conexão cair.
-- 4d Energia: reiniciar, desligar, agenda, Wake-on-LAN.
-- 4e Interface dessas telas.
+## Stage 5: Access and data 🔄
+Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-in-gateway.md`.
 
-## Etapa 5: Acesso e dados ⏳
-Remote access and HTTPS started early, on 2026-12-10, at Lucas's request (its own thread). Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-in-gateway.md`.
+| Track | Front | Status |
+|---|---|---|
+| 5a.1 Gateway: name-based reverse proxy, sign-in gate (L1, L6) | Remote access | ✅ #14 |
+| 5a.2 Certificates: HTTPS listener and local CA with iOS profile (L3) | Remote access | ✅ #23 |
+| 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
+| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ⏳ |
+| 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ⏳ |
+| 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
+| 5c Encrypted, scheduled backup with restore | Core | ⏳ |
+| 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | ⏳ |
+| 5e Screens for all of the above | Interface | ⏳ |
 
-| Trilha | Branch | Entrega | Arquivos próprios |
-|---|---|---|---|
-| 5a.1 Gateway ✅ | `feature/gateway` | Name-based reverse proxy inside the binary, sign-in gate, security headers, real client IP | `gateway` module, `gateway_*` migration |
-| 5a.2 Certificates | `feature/certificates` | HTTPS listener (`rustls`), local authority with an iOS profile, Let's Encrypt (`instant-acme`) via HTTP-01 and DNS-01 on Cloudflare, renewal | `certificates` module, `certificates_*` migration |
-| 5b.1 Tailscale | `feature/tailscale` | Install, sign-in by link or key, `up` options, `ts.net` certificate, `serve`/`funnel` exposures | `tailscale` module, `tailscale_*` migration |
-| 5b.2 Cloudflare Tunnel | `feature/cloudflare-tunnel` | Connector in a container, hostnames published through the API (ingress + DNS) | `cloudflare` module, `cloudflare_*` migration |
-| 5e.1 Screens | `feature/remote-access-ui` | Settings › Network › Remote access, exposure panel | `web/` (only this feature's screens) |
-- 5c Backup criptografado e agendado, com restauração.
-- 5d Segurança da conta: 2FA (TOTP), dispositivos, vários usuários com permissões por pasta.
-- 5e Interface dessas telas.
+## Stage 6: Parity with Home io 2.0 (local features) ⏳
+Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 
-## Etapa 6: Mídia e extras ⏳
-- 6a Vídeo e música no navegador (ffmpeg, HLS).
-- 6b Fotos com busca e rostos (contêiner de ML do Immich).
-- 6c Máquinas virtuais (libvirt).
-- 6d MCP com chaves por agente e aprovação de ações.
+| Item | What | Front |
+|---|---|---|
+| L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) | Interface + Core |
+| L9 | Export and import settings with a password | Core |
+| L10 | Beta update channel | Disk, network and settings (with stage 8) |
+| L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
+| L12 | Monitor history (1 hour and 1 day) | Core |
+| L13 | Link shortcuts on the desktop | Interface |
+| L14 | Custom app from Compose, URL, `docker run` or a form | Apps and Store |
+| L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network | Apps and Store |
+| L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) | Apps and Store |
+| L17 | File share links with expiry and password | Files app |
+| L19 | Cloud drive as a location in Files (via rclone) | Files app |
+| L21 | Scheduled tasks | Core |
+| L23 | Music that keeps playing, PDF thumbnails | Files app |
+| L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
+| — | Video and music in the browser (ffmpeg, HLS) | Files app |
+| — | Photos with search and faces (Immich ML container) | Apps and Store |
+| — | Virtual machines (libvirt) | Apps and Store |
+| — | MCP with per-agent keys and action approval | Core |
 
-## Etapa 7: Entrega ⏳
-- Instalador e serviço systemd; atualização por binário pronto, com troca atômica e volta automática.
-- Verificação de licenças das dependências (`cargo deny`).
-- `rust-review` completo antes da primeira versão.
-- Importação dos dados do Home io 2.0 (usuários, apps, compartilhamentos, configurações) e troca no Pi do Lucas, com caminho de volta.
+## Stage 7: Migration 🔄
+| Track | Front | Status |
+|---|---|---|
+| 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
+| 7b Home io 2.0 full: shortcuts, tunnels, stores, notifications, backups | Migration | ⏳ |
+| 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
+| 7d Switch Lucas's Pi from Home io to Lar, with a verified full backup first and a way back | Core + Migration | ⏳ |
+
+## Stage 8: Delivery ⏳
+- Installer and systemd service; update by prebuilt binary with atomic swap and automatic rollback.
+- License check of dependencies (`cargo deny`).
+- Full `rust-review` before the first version.
+- Extract reusable crates per ADR 0005 when their criteria hold.
+- Bring the app crates to `#![warn(missing_docs)]`.
+
+## Stage 9: Differentiators ⏳
+After parity. Order follows value and effort in the benchmark.
+
+| Item | What | Front |
+|---|---|---|
+| D1 | Monitor card with Lar's own resource usage | Core |
+| D2 | Timeline of every change with Undo | Core |
+| D3 | App update with automatic rollback | Apps and Store |
+| D4, D5 | Remote access in one place; exposure panel | Remote access |
+| D6 | Automatic monthly restore test | Core |
+| D8 | "When, then" automations | Core |
+| D10 | Passkeys and single sign-on for apps | Core + Remote access |
+| D11 | MCP scoped per app with dry-run mode | Core |
+| D12 | Health in plain language | Interface |
+| D13 | Power and cost | Disk, network and settings |
+| D15 | Backup between friends over the tailnet | Core |
+| D16 | Brazilian catalog section | Apps and Store |
+| D9, D14 | Phone app with actions (Tauri); built-in copilot | later |

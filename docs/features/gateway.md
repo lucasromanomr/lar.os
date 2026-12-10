@@ -62,7 +62,8 @@ On every response from Lar's own UI and API (never on an app's):
 ## Limits
 - Headers up to 64 KiB; beyond that, 431.
 - A connection that sends no headers for 30 s is closed.
-- HTTP/1.1 and HTTP/2 (via ALPN over HTTPS).
+- HTTP/1.1 for now (ALPN offers only `http/1.1`); HTTP/2 later.
+- A TLS handshake that does not finish in 10 s is dropped.
 
 ## API
 All under `/api/v1/gateway`, with a session.

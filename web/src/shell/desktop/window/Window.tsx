@@ -1,0 +1,79 @@
+import { type CSSProperties, type RefObject, Suspense, useEffect, useId, useMemo, useRef } from "react";
+import { AppHostContext } from "@/apps/host";
+import type { AppManifest } from "@/apps/types";
+import { Spinner, cx } from "@/design";
+import { t } from "@/i18n";
+import type { Bounds } from "../../wm/geometry";
+import type { Tile } from "../../wm/overview";
+import type { SnapZone } from "../../wm/snap";
+import type { Win } from "../../wm/windows";
+import type { WindowManager } from "../useWindowManager";
+import { ResizeHandles } from "./ResizeHandles";
+import { TitleBar } from "./TitleBar";
+import { useWindowDrag } from "./useWindowDrag";
+import styles from "./Window.module.css";
+
+type Props = {
+  win: Win;
+  app: AppManifest;
+  wm: WindowManager;
+  bounds: Bounds;
+  focused: boolean;
+  workspace: RefObject<HTMLElement | null>;
+  onPreview: (zone: SnapZone | null) => void;
+  /** Set while Mission Control shows: the window is shrunk into this tile and only picks. */
+  tile?: Tile;
+  /** Animate moves (entering or leaving Mission Control). */
+  gliding?: boolean;
+  onPick?: () => void;
+};
+
+/** One app window: glass frame, title bar, resize handles and the app itself. */
+export function Window({ win, app, wm, bounds, focused, workspace, onPreview, tile, gliding, onPick }: Props) {
+  const titleId = useId();
+  const ref = useRef<HTMLElement>(null);
+  const onDragStart = useWindowDrag({ win, wm, bounds, workspace, onPreview });
+  const host = useMemo(() => ({ layout: "window" as const, close: () => wm.close(win.id) }), [wm, win.id]);
+
+  // Move keyboard focus into a window when it comes to the front.
+  useEffect(() => {
+    if (focused && !ref.current?.contains(document.activeElement)) ref.current?.focus();
+  }, [focused]);
+
+  const { x, y, w, h } = win.rect;
+  const transform = tile ? `translate(${tile.rect.x}px, ${tile.rect.y}px) scale(${tile.scale})` : `translate(${x}px, ${y}px)`;
+  return (
+    <section
+      ref={ref}
+      className={cx(styles.window, "sq", focused && styles.focused, win.zone && styles.snapped, gliding && styles.gliding)}
+      style={{ transform, width: w, height: h, zIndex: win.z, "--tile-scale": tile?.scale } as CSSProperties}
+      role="dialog"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      hidden={win.minimized}
+      data-window={win.id}
+      onPointerDownCapture={() => wm.focus(win.id)}
+    >
+      {tile && (
+        <button type="button" className={styles.pick} aria-label={t(app.titleKey)} onClick={onPick} />
+      )}
+      <TitleBar
+        app={app}
+        titleId={titleId}
+        maximized={win.zone === "maximize"}
+        onDragStart={onDragStart}
+        onMinimize={() => wm.minimize(win.id)}
+        onToggleMaximize={() => wm.toggleMaximize(win.id)}
+        onClose={() => wm.close(win.id)}
+      />
+      <div className={styles.body} inert={Boolean(tile)}>
+        <AppHostContext value={host}>
+          <Suspense fallback={<Spinner label={t("common.loading")} className={styles.loading} />}>
+            <app.Component />
+          </Suspense>
+        </AppHostContext>
+      </div>
+      {win.zone !== "maximize" && !tile && <ResizeHandles win={win} wm={wm} />}
+    </section>
+  );
+}

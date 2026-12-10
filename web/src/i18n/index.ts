@@ -22,7 +22,39 @@ export function translate(primary: Catalog, fallback: Catalog, key: string, vars
   );
 }
 
-export const locale: Locale = pickLocale(globalThis.navigator?.language);
+/** The user's choice: a fixed language, or "auto" to follow the browser. */
+export type LanguagePreference = Locale | "auto";
+const LANGUAGE_KEY = "lar.language";
+
+/** Reads the stored choice; anything unknown means "auto". */
+export function parseLanguagePreference(raw: string | null): LanguagePreference {
+  return raw === "en" || raw === "pt-BR" ? raw : "auto";
+}
+
+function readStoredLanguage(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(LANGUAGE_KEY) ?? null;
+  } catch {
+    return null; // storage blocked: follow the browser
+  }
+}
+
+export const languagePreference: LanguagePreference = parseLanguagePreference(readStoredLanguage());
+
+/** The UI language, fixed for the page's lifetime: English and Portuguese (Brazil) for now. */
+export const locale: Locale =
+  languagePreference === "auto" ? pickLocale(globalThis.navigator?.language) : languagePreference;
+
+/** Stores the choice and reloads, since every string is read once at render time. */
+export function setLanguagePreference(preference: LanguagePreference): void {
+  try {
+    if (preference === "auto") localStorage.removeItem(LANGUAGE_KEY);
+    else localStorage.setItem(LANGUAGE_KEY, preference);
+  } catch {
+    return; // nothing would change after the reload
+  }
+  location.reload();
+}
 
 export function t(key: MessageKey, vars?: Vars): string {
   return translate(catalogs[locale], catalogs.en, key, vars);

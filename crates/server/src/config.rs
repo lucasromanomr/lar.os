@@ -12,6 +12,8 @@ pub struct Config {
     pub data_dir: PathBuf,
     /// `LAR_WEB_DIR`, default `web/dist`. The built web UI, served for every non-API path.
     pub web_dir: PathBuf,
+    /// `LAR_HTTPS_ADDR`, default empty (no HTTPS). Production uses `0.0.0.0:443`.
+    pub https_addr: Option<SocketAddr>,
     /// `LAR_FILES_ROOT`, default `./data/files`. Everything the files feature can reach; production uses `/DATA`.
     pub files_root: PathBuf,
     /// `LAR_STORE_URL`, default the CasaOS app store release zip. A `.zip` or `.tar.gz` in the CasaOS format.
@@ -20,6 +22,11 @@ pub struct Config {
     /// apps write their files as (`$PUID`/`$PGID` in compose files).
     pub apps_puid: u32,
     pub apps_pgid: u32,
+    /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. Lar's Samba include file,
+    /// rewritten from the database; production uses `/etc/samba/lar.conf`.
+    pub samba_conf: PathBuf,
+    /// `LAR_HOMEIO_ENV`, default `/opt/home-server/.env`. Where a Home io install to migrate from keeps its settings.
+    pub homeio_env: PathBuf,
 }
 
 impl Config {
@@ -30,6 +37,13 @@ impl Config {
                 .parse()
                 .context("LAR_ADDR must look like 0.0.0.0:3000")?,
             data_dir: var("LAR_DATA_DIR", "./data").into(),
+            https_addr: match var("LAR_HTTPS_ADDR", "").trim() {
+                "" => None,
+                addr => Some(
+                    addr.parse()
+                        .context("LAR_HTTPS_ADDR must look like 0.0.0.0:443")?,
+                ),
+            },
             web_dir: var("LAR_WEB_DIR", "web/dist").into(),
             files_root: var("LAR_FILES_ROOT", "./data/files").into(),
             store_url: var(
@@ -42,6 +56,8 @@ impl Config {
             apps_pgid: var("LAR_APPS_PGID", "1000")
                 .parse()
                 .context("LAR_APPS_PGID must be a number")?,
+            samba_conf: var("LAR_SAMBA_CONF", "./data/samba/lar.conf").into(),
+            homeio_env: var("LAR_HOMEIO_ENV", "/opt/home-server/.env").into(),
         })
     }
 }

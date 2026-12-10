@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { SplitView, useMediaQuery } from "@/design";
+import { t } from "@/i18n";
+import { FilesSidebar } from "./components/FilesSidebar";
+import { FolderView } from "./components/FolderView";
+import { NavButtons } from "./components/NavButtons";
+import { TrashView } from "./components/TrashView";
+import { UploadPanel } from "./components/UploadPanel";
+import { DropZone } from "./components/DropZone";
+import { useElementWidth } from "./hooks/useElementWidth";
+import { useHistoryNav } from "./hooks/useHistoryNav";
+import { useNotice } from "./hooks/useNotice";
+import { useUploads } from "./hooks/useUploads";
+import type { Location } from "./lib/history";
+import { locationTitle } from "./lib/places";
+import styles from "./Files.module.css";
+
+/** Below this width of the app itself the sidebar floats over the content (as in SplitView). */
+const NARROW_PX = 640;
+/** Below this width of the content panel the toolbar folds its controls into a menu. */
+const COMPACT_PX = 720;
+/** Sidebar column plus the gaps around the panel. */
+const SIDEBAR_PX = 220;
+
+/** The Files app: a Finder-style browser for the server's files root. */
+export function Files() {
+  const nav = useHistoryNav();
+  const frame = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(frame);
+  const narrow = width > 0 && width < NARROW_PX;
+  const touch = useMediaQuery("(pointer: coarse)");
+  const [sidebar, setSidebar] = useState({ wideHidden: false, narrowOpen: false });
+  const sidebarVisible = narrow ? sidebar.narrowOpen : !sidebar.wideHidden;
+  const panelWidth = width - (sidebarVisible && !narrow ? SIDEBAR_PX : 0);
+  const compact = width > 0 && panelWidth < COMPACT_PX;
+  const [notice, setNotice] = useNotice();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const { location } = nav;
+  const dir = location.kind === "dir" ? location.path : null;
+  const dirRef = useRef(dir);
+  useEffect(() => {
+    dirRef.current = dir;
+  }, [dir]);
+  const uploads = useUploads((uploadedTo) => uploadedTo === dirRef.current && setRefreshKey((n) => n + 1));
+
+  const toggleSidebar = () => setSidebar((s) => (narrow ? { ...s, narrowOpen: !s.narrowOpen } : { ...s, wideHidden: !s.wideHidden }));
+  const select = useCallback((to: Location) => {
+    nav.go(to);
+    setSidebar((s) => ({ ...s, narrowOpen: false }));
+  }, [nav]);
+  const addFiles = (files: File[], skippedFolders = false) => {
+    if (dir !== null) uploads.add(files, dir);
+    if (skippedFolders) setNotice(t("files.drop.foldersSkipped"));
+  };
+
+  const title = locationTitle(location);
+  const leading = <NavButtons nav={nav} compact={compact} sidebarVisible={sidebarVisible} onToggleSidebar={toggleSidebar} />;
+  return (
+    <div ref={frame} className={styles.app}>
+      <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} />}>
+        <DropZone target={dir === null ? null : title || t("files.home")} onFiles={addFiles}>
+          {dir === null ? (
+            <TrashView leading={leading} notice={notice} onNotice={setNotice} />
+          ) : (
+            <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} notice={notice} onNotice={setNotice} />
+          )}
+        </DropZone>
+      </SplitView>
+      {narrow && sidebarVisible && (
+        <button type="button" className={styles.scrim} aria-label={t("files.toggleSidebar")} onClick={toggleSidebar} />
+      )}
+      <UploadPanel uploads={uploads} />
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          addFiles(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
+        }}
+      />
+    </div>
+  );
+}

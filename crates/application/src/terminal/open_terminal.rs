@@ -55,7 +55,7 @@ struct Slot(Arc<AtomicUsize>);
 
 impl Slot {
     fn take(open: &Arc<AtomicUsize>) -> Result<Self, DomainError> {
-        open.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+        open.try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
             (n < MAX_SESSIONS).then_some(n + 1)
         })
         .map_err(|_| {
