@@ -27,13 +27,34 @@ pub trait TunnelApi: Send + Sync {
         service: &str,
     ) -> Result<(), DomainError>;
     /// Removes the ingress rule for `hostname`; a missing one is fine.
-    async fn remove_ingress(&self, token: &ApiToken, tunnel: &TunnelToken, hostname: &str) -> Result<(), DomainError>;
+    async fn remove_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        hostname: &str,
+    ) -> Result<(), DomainError>;
     /// The record named `name` in the zone, of any type.
-    async fn find_record(&self, token: &ApiToken, zone_id: &str, name: &str) -> Result<Option<DnsRecord>, DomainError>;
+    async fn find_record(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+    ) -> Result<Option<DnsRecord>, DomainError>;
     /// Creates a proxied `CNAME` and returns its id.
-    async fn create_cname(&self, token: &ApiToken, zone_id: &str, name: &str, target: &str) -> Result<String, DomainError>;
+    async fn create_cname(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+        target: &str,
+    ) -> Result<String, DomainError>;
     /// Deletes a record; a missing one is fine.
-    async fn delete_record(&self, token: &ApiToken, zone_id: &str, record_id: &str) -> Result<(), DomainError>;
+    async fn delete_record(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        record_id: &str,
+    ) -> Result<(), DomainError>;
 }
 
 /// Port: stored publications (`cloudflare_publications`).

@@ -39,7 +39,10 @@ mod tests {
     #[test]
     fn longest_suffix_on_label_boundaries() {
         let zones = [zone("example.com"), zone("home.example.com"), zone("other.org")];
-        assert_eq!(zone_for("tv.home.example.com", &zones).unwrap().name, "home.example.com");
+        assert_eq!(
+            zone_for("tv.home.example.com", &zones).unwrap().name,
+            "home.example.com"
+        );
         assert_eq!(zone_for("tv.example.com", &zones).unwrap().name, "example.com");
         assert_eq!(zone_for("example.com", &zones).unwrap().name, "example.com");
         assert!(zone_for("badexample.com", &zones).is_none());

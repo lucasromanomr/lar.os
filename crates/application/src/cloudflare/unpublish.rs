@@ -56,7 +56,9 @@ impl Unpublish {
         if let Ok((token, tunnel)) = credentials(&*self.tokens, &*self.tunnels).await {
             self.api.remove_ingress(&token, &tunnel, host).await?;
             if let Some(record) = &publication.dns_record_id {
-                self.api.delete_record(&token, &publication.zone_id, record).await?;
+                self.api
+                    .delete_record(&token, &publication.zone_id, record)
+                    .await?;
             }
         }
         if let (Some(route), true) = (publication.route_id, publication.created_route) {
@@ -113,7 +115,10 @@ mod tests {
         assert!(w.api.record_names().is_empty());
         assert!(w.api.ingress.lock().unwrap().is_empty());
         assert!(w.publications.0.lock().unwrap().is_empty());
-        assert!(matches!(unpublish(&w).execute(p.id).await, Err(DomainError::NotFound(_))));
+        assert!(matches!(
+            unpublish(&w).execute(p.id).await,
+            Err(DomainError::NotFound(_))
+        ));
     }
 
     #[tokio::test]

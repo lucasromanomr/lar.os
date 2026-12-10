@@ -58,7 +58,10 @@ impl CloudflareTunnelApi {
             .await
             .map_err(|e| DomainError::external("cloudflare", e))?;
         let status = res.status();
-        let body: Envelope<T> = res.json().await.map_err(|e| DomainError::external("cloudflare", e))?;
+        let body: Envelope<T> = res
+            .json()
+            .await
+            .map_err(|e| DomainError::external("cloudflare", e))?;
         match body.result {
             Some(result) if body.success => Ok(result),
             _ => {
@@ -67,7 +70,9 @@ impl CloudflareTunnelApi {
                     .first()
                     .map_or_else(|| status.to_string(), |e| e.message.clone());
                 if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-                    Err(DomainError::Invalid(format!("Cloudflare refused the token: {message}")))
+                    Err(DomainError::Invalid(format!(
+                        "Cloudflare refused the token: {message}"
+                    )))
                 } else {
                     Err(DomainError::external("cloudflare", message))
                 }
@@ -85,7 +90,9 @@ impl CloudflareTunnelApi {
     }
 
     async fn config(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Value, DomainError> {
-        let req = self.http.get(format!("{}/configurations", self.tunnel_url(tunnel)));
+        let req = self
+            .http
+            .get(format!("{}/configurations", self.tunnel_url(tunnel)));
         let current: Configuration = self.call(req, token).await?;
         Ok(current.config.unwrap_or_else(|| json!({})))
     }
@@ -167,7 +174,10 @@ fn hostname_of(rule: &Value) -> Option<&str> {
 /// added when the list had none.
 fn with_rule(rules: Vec<Value>, hostname: &str, service: &str) -> Vec<Value> {
     let mut rules = without_rule(rules, hostname);
-    let at = rules.iter().position(|r| hostname_of(r).is_none()).unwrap_or(rules.len());
+    let at = rules
+        .iter()
+        .position(|r| hostname_of(r).is_none())
+        .unwrap_or(rules.len());
     rules.insert(at, json!({ "hostname": hostname, "service": service }));
     if rules.iter().all(|r| hostname_of(r).is_some()) {
         rules.push(json!({ "service": CATCH_ALL }));
@@ -185,9 +195,18 @@ fn without_rule(mut rules: Vec<Value>, hostname: &str) -> Vec<Value> {
 impl TunnelApi for CloudflareTunnelApi {
     async fn zones(&self, token: &ApiToken) -> Result<Vec<Zone>, DomainError> {
         // shortcut: first 50 zones only; enough for a home server's domains.
-        let req = self.http.get(format!("{}/zones", self.api)).query(&[("per_page", "50")]);
+        let req = self
+            .http
+            .get(format!("{}/zones", self.api))
+            .query(&[("per_page", "50")]);
         let rows: Vec<ZoneRow> = self.call(req, token).await?;
-        Ok(rows.into_iter().map(|z| Zone { id: z.id, name: z.name }).collect())
+        Ok(rows
+            .into_iter()
+            .map(|z| Zone {
+                id: z.id,
+                name: z.name,
+            })
+            .collect())
     }
 
     async fn check_tunnel(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<(), DomainError> {
@@ -210,12 +229,22 @@ impl TunnelApi for CloudflareTunnelApi {
             .await
     }
 
-    async fn remove_ingress(&self, token: &ApiToken, tunnel: &TunnelToken, hostname: &str) -> Result<(), DomainError> {
+    async fn remove_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        hostname: &str,
+    ) -> Result<(), DomainError> {
         self.edit_ingress(token, tunnel, |rules| without_rule(rules, hostname))
             .await
     }
 
-    async fn find_record(&self, token: &ApiToken, zone_id: &str, name: &str) -> Result<Option<DnsRecord>, DomainError> {
+    async fn find_record(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+    ) -> Result<Option<DnsRecord>, DomainError> {
         let req = self
             .http
             .get(format!("{}/zones/{zone_id}/dns_records", self.api))
@@ -228,7 +257,13 @@ impl TunnelApi for CloudflareTunnelApi {
         }))
     }
 
-    async fn create_cname(&self, token: &ApiToken, zone_id: &str, name: &str, target: &str) -> Result<String, DomainError> {
+    async fn create_cname(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+        target: &str,
+    ) -> Result<String, DomainError> {
         let req = self
             .http
             .post(format!("{}/zones/{zone_id}/dns_records", self.api))
@@ -238,20 +273,29 @@ impl TunnelApi for CloudflareTunnelApi {
                 "content": target,
                 "proxied": true,
                 "ttl": 1,
-                "comment": "Lar tunnel publication",
+                "comment": "LarOS tunnel publication",
             }));
         let created: Created = self.call(req, token).await?;
         Ok(created.id)
     }
 
-    async fn delete_record(&self, token: &ApiToken, zone_id: &str, record_id: &str) -> Result<(), DomainError> {
+    async fn delete_record(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        record_id: &str,
+    ) -> Result<(), DomainError> {
         let req = self
             .http
             .delete(format!("{}/zones/{zone_id}/dns_records/{record_id}", self.api));
         match self.call::<Value>(req, token).await {
             Ok(_) => Ok(()),
             // Already gone (deleted by hand in the dashboard): nothing to do.
-            Err(DomainError::External { reason, .. }) if reason.to_ascii_lowercase().contains("not found") => Ok(()),
+            Err(DomainError::External { reason, .. })
+                if reason.to_ascii_lowercase().contains("not found") =>
+            {
+                Ok(())
+            }
             Err(e) => Err(e),
         }
     }
@@ -277,7 +321,8 @@ mod tests {
                 json!({"service": CATCH_ALL}),
             ]
         );
-        let custom = json!({"hostname": "ssh.example.com", "service": "ssh://localhost:22", "originRequest": {}});
+        let custom =
+            json!({"hostname": "ssh.example.com", "service": "ssh://localhost:22", "originRequest": {}});
         let rules = with_rule(
             vec![custom.clone(), json!({"service": "http_status:503"})],
             "b.example.com",
@@ -313,7 +358,11 @@ mod tests {
                     if let Some((head, rest)) = text.split_once("\r\n\r\n") {
                         let length = head
                             .lines()
-                            .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length: ").map(str::to_owned))
+                            .find_map(|l| {
+                                l.to_ascii_lowercase()
+                                    .strip_prefix("content-length: ")
+                                    .map(str::to_owned)
+                            })
                             .and_then(|v| v.trim().parse::<usize>().ok())
                             .unwrap_or(0);
                         if rest.len() >= length || n == 0 {
@@ -384,17 +433,39 @@ mod tests {
     #[tokio::test]
     async fn zones_records_and_connections() {
         let (base, seen) = fake_api(vec![
-            (200, r#"{"success":true,"result":[{"id":"z1","name":"example.com","status":"active"}]}"#),
-            (200, r#"{"success":true,"result":[{"id":"r9","type":"A","content":"203.0.113.9"}]}"#),
+            (
+                200,
+                r#"{"success":true,"result":[{"id":"z1","name":"example.com","status":"active"}]}"#,
+            ),
+            (
+                200,
+                r#"{"success":true,"result":[{"id":"r9","type":"A","content":"203.0.113.9"}]}"#,
+            ),
             (200, r#"{"success":true,"result":{"id":"r10"}}"#),
-            (200, r#"{"success":true,"result":{"id":"t","connections":[{},{}]}}"#),
-            (404, r#"{"success":false,"errors":[{"message":"Record not found"}],"result":null}"#),
+            (
+                200,
+                r#"{"success":true,"result":{"id":"t","connections":[{},{}]}}"#,
+            ),
+            (
+                404,
+                r#"{"success":false,"errors":[{"message":"Record not found"}],"result":null}"#,
+            ),
         ])
         .await;
         let api = CloudflareTunnelApi::with_endpoint(&base).unwrap();
         let zones = api.zones(&token()).await.unwrap();
-        assert_eq!(zones, vec![Zone { id: "z1".into(), name: "example.com".into() }]);
-        let found = api.find_record(&token(), "z1", "a.example.com").await.unwrap().unwrap();
+        assert_eq!(
+            zones,
+            vec![Zone {
+                id: "z1".into(),
+                name: "example.com".into()
+            }]
+        );
+        let found = api
+            .find_record(&token(), "z1", "a.example.com")
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!((found.id.as_str(), found.kind.as_str()), ("r9", "A"));
         let id = api
             .create_cname(&token(), "z1", "b.example.com", "x.cfargotunnel.com")

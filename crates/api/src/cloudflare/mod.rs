@@ -28,7 +28,10 @@ pub fn routes(state: CloudflareState) -> Router {
             "/tunnel",
             get(tunnel::get).put(tunnel::put).delete(tunnel::delete),
         )
-        .route("/publications", get(publications::list).post(publications::create))
+        .route(
+            "/publications",
+            get(publications::list).post(publications::create),
+        )
         .route("/publications/{id}", delete(publications::delete))
         .with_state(state)
 }

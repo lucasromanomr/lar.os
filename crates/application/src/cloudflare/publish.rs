@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
-use lar_domain::cloudflare::{NewPublication, Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken, zone_for};
+use lar_domain::cloudflare::{
+    NewPublication, Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken, zone_for,
+};
 use lar_domain::gateway::{Hostname, NewRoute, RouteId, RouteRepository};
 
 /// What to publish: a public host name, and optionally the gateway route
@@ -74,11 +76,17 @@ impl Publish {
         }
         let zones = self.api.zones(&token).await?;
         let zone = zone_for(host.as_str(), &zones)
-            .ok_or_else(|| DomainError::Invalid(format!("{host} is in none of the Cloudflare zones this token can see")))?
+            .ok_or_else(|| {
+                DomainError::Invalid(format!(
+                    "{host} is in none of the Cloudflare zones this token can see"
+                ))
+            })?
             .clone();
 
         let mut undo = Vec::new();
-        let result = self.steps(&token, &tunnel, &host, &zone.id, request.route_id, &mut undo).await;
+        let result = self
+            .steps(&token, &tunnel, &host, &zone.id, request.route_id, &mut undo)
+            .await;
         if result.is_err() {
             self.roll_back(&token, &tunnel, &host, undo).await;
         }
@@ -115,7 +123,10 @@ impl Publish {
                 )));
             }
             None => {
-                let id = self.api.create_cname(token, zone_id, host.as_str(), &target).await?;
+                let id = self
+                    .api
+                    .create_cname(token, zone_id, host.as_str(), &target)
+                    .await?;
                 undo.push(Undo::Record {
                     zone_id: zone_id.to_owned(),
                     record_id: id.clone(),
@@ -124,7 +135,9 @@ impl Publish {
             }
         };
 
-        self.api.add_ingress(token, tunnel, host.as_str(), &self.origin).await?;
+        self.api
+            .add_ingress(token, tunnel, host.as_str(), &self.origin)
+            .await?;
         undo.push(Undo::Ingress);
 
         self.publications
@@ -170,7 +183,9 @@ impl Publish {
         for step in undo.into_iter().rev() {
             let _ = match step {
                 Undo::Ingress => self.api.remove_ingress(token, tunnel, host.as_str()).await,
-                Undo::Record { zone_id, record_id } => self.api.delete_record(token, &zone_id, &record_id).await,
+                Undo::Record { zone_id, record_id } => {
+                    self.api.delete_record(token, &zone_id, &record_id).await
+                }
                 Undo::Route(id) => self.routes.delete(id).await,
             };
         }
@@ -249,8 +264,15 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn publishes_lar_itself() {
         let w = world();
-        let p = w.publish().execute(request("lar.example.com", None)).await.unwrap();
-        assert_eq!((p.zone_id.as_str(), p.dns_record_id.as_deref(), p.route_id), ("z1", Some("r1"), None));
+        let p = w
+            .publish()
+            .execute(request("lar.example.com", None))
+            .await
+            .unwrap();
+        assert_eq!(
+            (p.zone_id.as_str(), p.dns_record_id.as_deref(), p.route_id),
+            ("z1", Some("r1"), None)
+        );
         let target = format!("{ID}.cfargotunnel.com");
         assert_eq!(w.api.records.lock().unwrap()[0].1.content, target);
         assert_eq!(
@@ -280,7 +302,12 @@ pub(crate) mod tests {
             .await
             .unwrap();
         assert!(p.created_route);
-        let created = w.routes.all().into_iter().find(|r| Some(r.id) == p.route_id).unwrap();
+        let created = w
+            .routes
+            .all()
+            .into_iter()
+            .find(|r| Some(r.id) == p.route_id)
+            .unwrap();
         assert_eq!(
             (created.hostname.as_str(), created.gate, created.app_id.as_deref()),
             ("photos.example.com", true, Some("immich"))
@@ -322,7 +349,11 @@ pub(crate) mod tests {
                 content: "203.0.113.9".into(),
             },
         ));
-        let p = w.publish().execute(request("ok.example.com", None)).await.unwrap();
+        let p = w
+            .publish()
+            .execute(request("ok.example.com", None))
+            .await
+            .unwrap();
         assert_eq!(p.dns_record_id, None);
         assert!(matches!(
             w.publish().execute(request("taken.example.com", None)).await,
@@ -344,7 +375,12 @@ pub(crate) mod tests {
             .await
             .unwrap();
         *w.api.fail_ingress.lock().unwrap() = Some("app.example.com".into());
-        assert!(w.publish().execute(request("app.example.com", Some(app.id))).await.is_err());
+        assert!(
+            w.publish()
+                .execute(request("app.example.com", Some(app.id)))
+                .await
+                .is_err()
+        );
         assert_eq!(w.routes.all().len(), 1);
         assert!(w.api.record_names().is_empty());
         assert!(w.publications.0.lock().unwrap().is_empty());

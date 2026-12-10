@@ -75,7 +75,9 @@ pub struct FakeTokens(pub Mutex<Option<ApiToken>>);
 
 impl FakeTokens {
     pub fn with_token() -> Self {
-        Self(Mutex::new(Some(ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap())))
+        Self(Mutex::new(Some(
+            ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap(),
+        )))
     }
 }
 
@@ -107,7 +109,12 @@ pub struct FakeApi {
 
 impl FakeApi {
     pub fn record_names(&self) -> Vec<String> {
-        self.records.lock().unwrap().iter().map(|(n, _)| n.clone()).collect()
+        self.records
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(n, _)| n.clone())
+            .collect()
     }
 }
 
@@ -125,9 +132,15 @@ impl TunnelApi for FakeApi {
     async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
         Ok(4)
     }
-    async fn add_ingress(&self, _: &ApiToken, _: &TunnelToken, hostname: &str, service: &str) -> Result<(), DomainError> {
+    async fn add_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        hostname: &str,
+        service: &str,
+    ) -> Result<(), DomainError> {
         if self.fail_ingress.lock().unwrap().as_deref() == Some(hostname) {
-            return Err(DomainError::Unavailable("cloudflare".into()));
+            return Err(DomainError::Unavailable("cloudflare"));
         }
         let mut ingress = self.ingress.lock().unwrap();
         ingress.retain(|(h, _)| h != hostname);
@@ -147,7 +160,13 @@ impl TunnelApi for FakeApi {
             .find(|(n, _)| n == name)
             .map(|(_, r)| r.clone()))
     }
-    async fn create_cname(&self, _: &ApiToken, _: &str, name: &str, target: &str) -> Result<String, DomainError> {
+    async fn create_cname(
+        &self,
+        _: &ApiToken,
+        _: &str,
+        name: &str,
+        target: &str,
+    ) -> Result<String, DomainError> {
         let mut records = self.records.lock().unwrap();
         let id = format!("r{}", records.len() + 1);
         records.push((

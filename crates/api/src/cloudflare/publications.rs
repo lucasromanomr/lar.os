@@ -77,7 +77,10 @@ pub async fn create(
 }
 
 /// `DELETE /api/v1/cloudflare/publications/{id}` (204).
-pub async fn delete(State(state): State<CloudflareState>, Path(id): Path<i64>) -> Result<StatusCode, ApiError> {
+pub async fn delete(
+    State(state): State<CloudflareState>,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, ApiError> {
     state.unpublish.execute(id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

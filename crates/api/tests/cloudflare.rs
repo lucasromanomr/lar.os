@@ -11,9 +11,7 @@ use lar_api::auth::AuthState;
 use lar_api::cloudflare::{self, CloudflareState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, Unpublish,
-};
+use lar_application::cloudflare::{GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, Unpublish};
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
 use lar_domain::auth::{
@@ -22,8 +20,8 @@ use lar_domain::auth::{
 };
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
 use lar_domain::cloudflare::{
-    ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore, TunnelApi,
-    TunnelConnector, TunnelStore, TunnelToken, Zone,
+    ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector,
+    TunnelStore, TunnelToken, Zone,
 };
 use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository};
 use serde_json::{Value, json};
@@ -127,7 +125,13 @@ impl TunnelApi for Api {
     async fn find_record(&self, _: &ApiToken, _: &str, _: &str) -> Result<Option<DnsRecord>, DomainError> {
         Ok(None)
     }
-    async fn create_cname(&self, _: &ApiToken, _: &str, name: &str, target: &str) -> Result<String, DomainError> {
+    async fn create_cname(
+        &self,
+        _: &ApiToken,
+        _: &str,
+        name: &str,
+        target: &str,
+    ) -> Result<String, DomainError> {
         self.log(format!("cname+ {name} {target}"));
         Ok("r1".into())
     }
@@ -396,7 +400,9 @@ async fn needs_a_session() {
         logout: Logout::new(no),
         authenticate,
     };
-    let World { app, connector, api, .. } = world();
+    let World {
+        app, connector, api, ..
+    } = world();
     let app = protect(app, auth);
     for method in ["GET", "PUT", "DELETE"] {
         let (status, _) = send(&app, method, Some(json!({ "token": TOKEN }))).await;
