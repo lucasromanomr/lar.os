@@ -285,8 +285,8 @@ fn app_with(http01: Http01Tokens) -> axum::Router {
     );
     let state = CertificatesState {
         list: ListCertificates::new(store.clone()),
-        enable_local: EnableLocalHttps::new(issuer),
-        disable_local: DisableLocalHttps::new(store.clone(), Arc::new(Serving)),
+        enable_local: EnableLocalHttps::new(issuer.clone()),
+        disable_local: DisableLocalHttps::new(issuer),
         local_ca: GetLocalCa::new(store, Arc::new(Network)),
         acme_settings: GetAcmeSettings::new(acme_store.clone()),
         configure_acme: ConfigureAcme::new(acme_store.clone()),

@@ -107,7 +107,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(pending.kind, ChangeKind::ConnectWifi);
-        assert_eq!(f.guard.log(), ["create wlan0 60"]);
+        assert_eq!(f.guard.log(), ["create wlan0 105"]);
         assert_eq!(f.net.calls(), ["connect Vizinho long-enough false"]);
         assert_eq!(
             pending.expires_at,
@@ -152,7 +152,7 @@ mod tests {
         let f = Fakes::default();
         *f.net.fail.lock().unwrap() = true;
         assert!(uc(&f).execute("Casa", None, false).await.is_err());
-        assert_eq!(f.guard.log(), ["create wlan0 60", "rollback /cp/1"]);
+        assert_eq!(f.guard.log(), ["create wlan0 105", "rollback /cp/1"]);
         *f.net.fail.lock().unwrap() = false;
         assert!(uc(&f).execute("Casa", None, false).await.is_ok());
     }
@@ -168,7 +168,7 @@ mod tests {
         uc(&f).execute("Cafe", None, false).await.unwrap();
         assert_eq!(
             f.guard.log(),
-            ["create wlan0 60", "rollback /cp/1", "create wlan0 60"]
+            ["create wlan0 105", "rollback /cp/1", "create wlan0 105"]
         );
     }
 

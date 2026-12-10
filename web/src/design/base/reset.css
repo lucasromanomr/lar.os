@@ -6,6 +6,8 @@
 }
 
 html {
+  /* No double-tap zoom: a stray zoom left after rotating looks like the app slid into a corner. */
+  touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--canvas);
@@ -15,7 +17,19 @@ html,
 body {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   overscroll-behavior: none;
+}
+
+/*
+ * The document never scrolls; panels inside it do. Pinning the body stops iOS from moving the
+ * page on rotation, resize or keyboard, which would leave an empty band at the top or bottom
+ * (lib/viewport.ts undoes any scroll that still slips through).
+ */
+body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
 }
 
 body {
@@ -26,7 +40,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-  overflow: hidden;
 }
 
 #root {

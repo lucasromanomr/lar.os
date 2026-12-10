@@ -20,6 +20,7 @@ impl BlockDeviceProbe for Disks {
             uuid: None,
             size_bytes: 100,
             mount_point: at.map(PathBuf::from),
+            other_mounts: Vec::new(),
             total_bytes: at.map(|_| 100),
             used_bytes: at.map(|_| 40),
         };

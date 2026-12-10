@@ -172,7 +172,7 @@ Async task scheduling provides happens-before relationships:
 - `.await` on a `JoinHandle` establishes happens-before between the task's completion and the awaiting code
 - Waker mechanics ensure proper ordering between `wake()` calls and subsequent `poll()`
 
-When using atomics across async tasks, `Ordering::Relaxed` is usually sufficient for simple counters and flags, because task scheduling already provides synchronization. Use `Acquire`/`Release` only when you need ordering guarantees beyond what the runtime provides (e.g., custom lock-free structures shared across tasks).
+These edges cover only spawn and join. Between tasks that are already running, scheduling and `.await` give **no** ordering for atomics: a producer that writes a payload and then sets a `Relaxed` flag still lets a consumer see the flag with the old payload. `Ordering::Relaxed` is fine only for independent state, where nothing else is read based on the value (statistics counters, a stop flag whose readers do not then read other data). When a flag or counter *publishes* other data, use a `Release` store paired with an `Acquire` load (or a lock or channel) to create the happens-before edge.
 
 ## Review Questions
 
