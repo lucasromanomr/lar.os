@@ -4,7 +4,7 @@ use lar_domain::system::SystemSummary;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::AppState;
+use super::SystemState;
 use crate::error::ApiError;
 
 /// Wire format of `GET /api/v1/system/summary`.
@@ -34,6 +34,6 @@ impl From<SystemSummary> for SystemSummaryDto {
     }
 }
 
-pub async fn handle(State(state): State<AppState>) -> Result<Json<SystemSummaryDto>, ApiError> {
-    Ok(Json(state.system.get_summary.execute().await?.into()))
+pub async fn handle(State(state): State<SystemState>) -> Result<Json<SystemSummaryDto>, ApiError> {
+    Ok(Json(state.get_summary.execute().await?.into()))
 }

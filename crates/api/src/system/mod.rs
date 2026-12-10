@@ -4,14 +4,16 @@ use axum::Router;
 use axum::routing::get;
 use lar_application::system::GetSystemSummary;
 
-use crate::AppState;
-
 /// Use cases of the system feature.
 #[derive(Debug, Clone)]
 pub struct SystemState {
     pub get_summary: GetSystemSummary,
 }
 
-pub fn routes() -> Router<AppState> {
-    Router::new().route("/summary", get(get_summary::handle))
+/// Routes under `/api/v1/system`, bound to this feature's own state so tests
+/// and other features never need the whole `AppState`.
+pub fn routes(state: SystemState) -> Router {
+    Router::new()
+        .route("/summary", get(get_summary::handle))
+        .with_state(state)
 }

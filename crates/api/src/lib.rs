@@ -18,7 +18,6 @@ pub use state::AppState;
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
-        .nest("/api/v1/system", system::routes())
+        .nest("/api/v1/system", system::routes(state.system))
         .layer(TraceLayer::new_for_http())
-        .with_state(state)
 }
