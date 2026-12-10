@@ -75,7 +75,7 @@ pack() {
   # The ".2.31" suffix links against glibc 2.31, so the binary runs on Debian 11,
   # Ubuntu 20.04, Raspberry Pi OS Bullseye and anything newer (docs/install.md).
   cargo zigbuild --release --locked --target "$target.$GLIBC" -p lar-server
-  local bin="target/$target/release/lar"
+  local bin="${CARGO_TARGET_DIR:-target}/$target/release/lar"
   [[ $(elf_machine "$bin") == "$expected" ]] || fail "$bin is not a $arch binary"
 
   say "packing $name"
