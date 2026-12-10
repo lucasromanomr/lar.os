@@ -41,14 +41,10 @@ impl ChangeGuard for NetworkManagerCheckpoints {
             paths.push(self.bus.device_by_name(name.as_str()).await?);
         }
         let timeout = u32::try_from(rollback_after.as_secs()).unwrap_or(u32::MAX);
+        let flags = checkpoint_flags(paths.is_empty());
         let path: OwnedObjectPath = self
             .bus
-            .call(
-                NM_PATH,
-                NM,
-                "CheckpointCreate",
-                &(paths, timeout, DELETE_NEW_CONNECTIONS | DISCONNECT_NEW_DEVICES),
-            )
+            .call(NM_PATH, NM, "CheckpointCreate", &(paths, timeout, flags))
             .await
             .map_err(|e| match e {
                 // NetworkManager allows one checkpoint per device: an older one (maybe
@@ -83,10 +79,31 @@ impl ChangeGuard for NetworkManagerCheckpoints {
     }
 }
 
+/// NetworkManager refuses `DISCONNECT_NEW_DEVICES` unless the checkpoint covers
+/// every device (an empty list).
+fn checkpoint_flags(all_devices: bool) -> u32 {
+    if all_devices {
+        DELETE_NEW_CONNECTIONS | DISCONNECT_NEW_DEVICES
+    } else {
+        DELETE_NEW_CONNECTIONS
+    }
+}
+
 /// A checkpoint NetworkManager no longer knows was already rolled back or destroyed.
 fn gone(e: DomainError) -> DomainError {
     match e {
         DomainError::Invalid(_) => DomainError::NotFound("checkpoint".into()),
         other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_devices_are_disconnected_only_for_a_full_checkpoint() {
+        assert_eq!(checkpoint_flags(true), 0x6);
+        assert_eq!(checkpoint_flags(false), DELETE_NEW_CONNECTIONS);
     }
 }

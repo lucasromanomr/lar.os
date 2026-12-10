@@ -86,6 +86,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L23 | Music that keeps playing, PDF thumbnails ✅ | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
+| — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info and sidebar API ⏳) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
 | — | Virtual machines (libvirt) | Apps and Store |
 | — | MCP with per-agent keys and action approval | Core |
@@ -93,8 +94,8 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 ## Stage 7: Migration 🔄
 | Track | Front | Status |
 |---|---|---|
-| 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
-| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
+| 7a Home io 2.0: backup script, preview, import the first account (L24) | Migration | ✅ #13 |
+| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shares, time zone, shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
 | 7d Switch Lucas's Pi from Home io to LarOS, with a verified full backup first and a way back | Core + Migration | ⏳ |
 

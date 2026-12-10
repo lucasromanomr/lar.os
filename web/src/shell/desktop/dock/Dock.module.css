@@ -1,7 +1,7 @@
 .dock {
   --sq-r: var(--radius-2xl);
   position: absolute;
-  bottom: 12px;
+  bottom: calc(12px + var(--safe-bottom));
   left: 50%;
   translate: -50% 0;
   z-index: 5000;

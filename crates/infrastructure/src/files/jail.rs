@@ -161,7 +161,7 @@ fn copy_then_remove(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// Copies files, folders and symlinks (as links, never followed).
-fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
+pub(super) fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     let file_type = std::fs::symlink_metadata(from)?.file_type();
     if file_type.is_symlink() {
         std::os::unix::fs::symlink(std::fs::read_link(from)?, to)

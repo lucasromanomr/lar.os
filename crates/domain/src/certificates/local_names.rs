@@ -4,8 +4,10 @@ use std::time::Duration;
 /// How long a server certificate from the local authority lasts.
 pub const LOCAL_CERT_VALIDITY: Duration = Duration::from_secs(90 * 24 * 3600);
 
-/// The names the local certificate must cover: the host name, `<host>.local`,
-/// `localhost` and every private address. Sorted and without repeats, so two
+/// The names the local certificate must cover: `<host>.local`, `localhost` and
+/// every private address. Never the bare host name: the authority may only sign
+/// reserved local namespaces, and a bare `app` constraint would also allow every
+/// public `*.app` name (RFC 5280 name constraints include subdomains). Sorted and without repeats, so two
 /// lists compare equal when they cover the same names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalNames {
@@ -19,7 +21,6 @@ impl LocalNames {
         let mut dns = vec!["localhost".to_owned()];
         if is_label(&host) {
             dns.push(format!("{host}.local"));
-            dns.push(host);
         }
         dns.sort();
         dns.dedup();
@@ -59,10 +60,10 @@ mod tests {
             "Lar",
             vec!["192.168.0.2".parse().unwrap(), "127.0.0.1".parse().unwrap()],
         );
-        assert_eq!(names.dns, ["lar", "lar.local", "localhost"]);
+        assert_eq!(names.dns, ["lar.local", "localhost"]);
         assert_eq!(
             names.all(),
-            ["lar", "lar.local", "localhost", "127.0.0.1", "192.168.0.2"]
+            ["lar.local", "localhost", "127.0.0.1", "192.168.0.2"]
         );
     }
 
@@ -72,7 +73,7 @@ mod tests {
         assert_eq!(names.dns, ["localhost"]);
         assert_eq!(
             LocalNames::new("lar.local", vec![]).dns,
-            ["lar", "lar.local", "localhost"]
+            ["lar.local", "localhost"]
         );
     }
 }

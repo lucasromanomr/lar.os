@@ -63,6 +63,8 @@ The state comes from SMART (`smartctl --json=c --all /dev/<disk>`) and is transl
 | Temperature ≥ 55 °C on an HDD or ≥ 70 °C on an SSD/NVMe | warning |
 | None of the above | healthy |
 
+For NVMe, the critical-warning bits decide: `smartctl` reports the overall test as failed whenever any bit is set, so that verdict is not counted on its own.
+
 - The final state is the worst among the issues found. Each issue becomes an entry in `issues` with a code (the user-facing text lives in the interface, translated).
 - SD cards and eMMC have no SMART: the state is `unknown` with the reason `no_smart`. This is not an error.
 - Flash drives and USB adapters that do not pass SMART through: LarOS retries with `-d sat`; if that still fails, the state is `unknown` with `smart_unsupported`.
@@ -73,7 +75,8 @@ The state comes from SMART (`smartctl --json=c --all /dev/<disk>`) and is transl
 ### Background monitor and alerts
 - A background task reads SMART for every disk at startup and then every 6 hours, one disk at a time, and keeps the result in memory. The list never runs `smartctl`: it only reads that last result.
 - When a disk's state gets worse than its last known state (healthy → warning, warning → failing, healthy → failing), LarOS writes an alert to the `disks_alerts` table and logs a warning. The future notification center reads from that table.
-- `unknown` never raises an alert and does not erase the last known state: a disk in warning that fails one read and comes back in warning does not raise a repeated alert.
+- `unknown` never raises an alert and does not erase the last known state: a disk in warning that fails one read and comes back in warning does not raise a repeated alert. The last known state is kept apart from the shown reading, so healthy → unknown → warning still raises an alert.
+- If writing an alert fails, the last known state does not move: the next check tries again, while the list already shows the new reading.
 - After a server restart, the last known state comes from that disk's most recent alert; so a disk that was already in warning does not raise an alert on every restart.
 - Disks are identified by name (`sda`, `nvme0n1`). If a USB disk changes name between reads, it counts as a new disk.
 - `GET /{name}/health` reads again on the spot, but neither changes the background task's result nor raises an alert.
@@ -82,7 +85,7 @@ The state comes from SMART (`smartctl --json=c --all /dev/<disk>`) and is transl
 ### Mount
 - The client sends only the partition name, never a path. The name must be lowercase letters and digits (`^[a-z0-9]+$`, up to 32 characters) and must exist in the current `lsblk` list.
 - Only partitions of removable or USB-attached disks. Any other disk responds 403.
-- Never partitions of the disk that holds `/`, `LAR_DATA_DIR` or `LAR_FILES_ROOT` (403), even if it is USB.
+- Never partitions of the disk that holds `/`, `LAR_DATA_DIR` or `LAR_FILES_ROOT` (403), even if it is USB. Every mount point counts (`lsblk` `MOUNTPOINTS`, bind mounts, Btrfs subvolumes) and so do devices stacked on a partition (LVM, LUKS, RAID), so the system disk is recognised however `/` reaches it.
 - The partition must have a known file system: ext2/3/4, btrfs, xfs, f2fs, vfat, exfat, ntfs, ntfs3 or hfsplus. Others (swap, LUKS, LVM) respond 400.
 - An already mounted partition responds 409.
 - Target: `<LAR_FILES_ROOT>/Volumes/<label or name>`. The label is sanitized: `/`, `\` and control characters become `_`, surrounding whitespace and leading dots are removed, at most 64 characters; if what is left is empty, `.` or `..`, the partition name is used. If the folder already exists, it tries `Photos 2`, `Photos 3`... up to 99.
@@ -91,7 +94,7 @@ The state comes from SMART (`smartctl --json=c --all /dev/<disk>`) and is transl
 - Two mounts never run at the same time: mount and unmount go through a single lock, and the state is read again after taking the lock. Two requests for the same partition result in one mount and one 409.
 
 ### Unmount
-- Same name rules. The partition must be mounted, and the mount point must be directly inside `<LAR_FILES_ROOT>/Volumes`; anything else (root, internal disks, mounts made outside LarOS) responds 403.
+- Same name rules and the same disk rules as mounting: an internal disk or the system disk responds 403 even when mounted under `Volumes`. The partition must be mounted, and the mount point must be directly inside `<LAR_FILES_ROOT>/Volumes`; anything else (root, internal disks, mounts made outside LarOS) responds 403.
 - A busy disk responds 409.
 - After unmounting, the folder is removed if it is empty.
 
