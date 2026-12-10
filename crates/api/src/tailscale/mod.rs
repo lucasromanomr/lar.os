@@ -1,17 +1,19 @@
 //! HTTP side of the Tailscale feature, under `/api/v1/tailscale`.
 
 mod actions;
+mod exposures;
 mod install;
 mod status;
 mod up;
 
 use axum::Router;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use lar_application::tailscale::{
-    ConnectTailscale, DisconnectTailscale, GetTailscaleStatus, InstallTailscale, LogoutTailscale,
-    StartTailscaleService,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    InstallTailscale, ListExposures, LogoutTailscale, StartTailscaleService,
 };
 
+pub use exposures::{CreateExposureRequest, ExposureDto, ExposureModeDto};
 pub use status::{TailscalePeerDto, TailscaleStateDto, TailscaleStatusDto};
 pub use up::UpRequest;
 
@@ -24,6 +26,9 @@ pub struct TailscaleState {
     pub connect: ConnectTailscale,
     pub disconnect: DisconnectTailscale,
     pub logout: LogoutTailscale,
+    pub list_exposures: ListExposures,
+    pub create_exposure: CreateExposure,
+    pub delete_exposure: DeleteExposure,
 }
 
 /// Routes under `/api/v1/tailscale`.
@@ -35,5 +40,7 @@ pub fn routes(state: TailscaleState) -> Router {
         .route("/up", post(up::handle))
         .route("/down", post(actions::down))
         .route("/logout", post(actions::logout))
+        .route("/exposures", get(exposures::list).post(exposures::create))
+        .route("/exposures/{id}", delete(exposures::delete))
         .with_state(state)
 }

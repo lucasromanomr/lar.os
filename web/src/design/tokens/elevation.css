@@ -27,3 +27,12 @@
     --blur-thick: none;
   }
 }
+
+/* The same, chosen in Settings > Appearance (data-transparency on <html>). */
+:root[data-transparency="reduced"] {
+  --material-thick: var(--panel);
+  --material-regular: var(--panel);
+  --material-thin: var(--surface);
+  --blur-regular: none;
+  --blur-thick: none;
+}

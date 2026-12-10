@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { LucideIcon } from "lucide-react";
-import { Info, Palette } from "lucide-react";
+import { FolderSync, HardDrive, Info, Palette, Wifi, Zap } from "lucide-react";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import type { MessageKey } from "@/i18n";
@@ -20,6 +20,14 @@ export type SettingsPage = {
 export const PAGES: readonly SettingsPage[] = [
   { id: "general", titleKey: "settings.general", icon: Info, tone: "graphite", section: "system",
     Component: lazy(() => import("./GeneralPage").then((m) => ({ default: m.GeneralPage }))) },
+  { id: "network", titleKey: "settings.network", icon: Wifi, tone: "blue", section: "system",
+    Component: lazy(() => import("./network/NetworkPage").then((m) => ({ default: m.NetworkPage }))) },
+  { id: "sharing", titleKey: "settings.sharing", icon: FolderSync, tone: "cyan", section: "system",
+    Component: lazy(() => import("./sharing/SharingPage").then((m) => ({ default: m.SharingPage }))) },
+  { id: "storage", titleKey: "settings.storage", icon: HardDrive, tone: "graphite", section: "system",
+    Component: lazy(() => import("./storage/StoragePage").then((m) => ({ default: m.StoragePage }))) },
+  { id: "energy", titleKey: "settings.energy", icon: Zap, tone: "green", section: "system",
+    Component: lazy(() => import("./energy/EnergyPage").then((m) => ({ default: m.EnergyPage }))) },
   { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal",
     Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },
 ];

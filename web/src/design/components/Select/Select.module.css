@@ -1,0 +1,52 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--label-2);
+}
+
+.wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.select {
+  --sq-r: var(--radius-sm);
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 calc(var(--space-3) + 18px) 0 var(--space-3);
+  border: 0;
+  background: var(--fill);
+  color: var(--label);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.icon {
+  position: absolute;
+  right: var(--space-2);
+  width: 14px;
+  height: 14px;
+  color: var(--label-2);
+  pointer-events: none;
+}

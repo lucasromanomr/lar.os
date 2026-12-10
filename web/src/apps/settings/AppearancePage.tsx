@@ -1,11 +1,19 @@
+import { Layers, PanelBottom } from "lucide-react";
 import type { CSSProperties } from "react";
-import { ACCENTS, ListGroup, THEMES, cx, useAppearance } from "@/design";
+import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, useAppearance } from "@/design";
 import { t } from "@/i18n";
+import { changeAppearance } from "@/shell/common/serverSettings";
+import { useServerSettings } from "@/shell/common/useServerSettings";
 import styles from "./Settings.module.css";
 
-/** Light, dark or automatic theme, and the accent colour. Applies instantly. */
+/**
+ * Theme, accent colour, reduced transparency and Dock magnification. Applies instantly and is
+ * stored on the server, so every device follows.
+ */
 export function AppearancePage() {
-  const [appearance, setAppearance] = useAppearance();
+  useServerSettings();
+  const [appearance] = useAppearance();
+  const setAppearance = changeAppearance;
   return (
     <div className={styles.page}>
       <ListGroup title={t("settings.appearance.theme")}>
@@ -31,6 +39,13 @@ export function AppearancePage() {
               onClick={() => setAppearance({ accent })} />
           ))}
         </div>
+      </ListGroup>
+      <ListGroup title={t("settings.appearance.desktop")}>
+        <ListRow leading={<AppIcon icon={Layers} tone="teal" size={30} />} title={t("settings.appearance.reduceTransparency")}
+          subtitle={t("settings.appearance.reduceTransparency.hint")}
+          trailing={<Toggle label={t("settings.appearance.reduceTransparency")} checked={appearance.reduceTransparency} onChange={(v) => setAppearance({ reduceTransparency: v })} />} />
+        <ListRow leading={<AppIcon icon={PanelBottom} tone="blue" size={30} />} title={t("settings.appearance.dockMagnification")}
+          trailing={<Toggle label={t("settings.appearance.dockMagnification")} checked={appearance.dockMagnification} onChange={(v) => setAppearance({ dockMagnification: v })} />} />
       </ListGroup>
     </div>
   );
