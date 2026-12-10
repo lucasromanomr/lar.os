@@ -16,7 +16,8 @@ type Props = {
   onToggle: (enabled: boolean) => void;
   onJoin: (network: WifiNetworkDto | null) => void;
   onDisconnect: () => void;
-  onForget: (ssid: string) => void;
+  /** Asks first: see `ForgetDialog`. */
+  onForget: (network: WifiNetworkDto) => void;
 };
 
 /** Wi-Fi radio switch, the visible networks and the way into a hidden one. */

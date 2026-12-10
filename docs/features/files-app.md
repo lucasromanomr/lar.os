@@ -59,6 +59,20 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
 - Photos open in a full-window viewer (double-click or pinch to zoom). Videos open in a player with the folder's other videos beside it (below on phones); the next one starts when one ends. Videos the browser cannot play are converted by the server while they play, on the GPU when there is one; see [video-conversion.md](video-conversion.md).
 
+## Recents
+
+- **Recents**, first under Favorites, lists the files opened on this device, newest first (up to 40). Like Finder, each device keeps its own list (`localStorage` key `lar.files.recents`); folders are not recorded.
+- Opening Recents lists each file's folder once to get fresh details; files that were moved, renamed or deleted drop out.
+- It can be filtered with the search field and sorted like a folder; until a sort is picked it keeps the opening order. There is no New Folder or Upload there. The background menu has **Clear Recents**.
+
+## Search
+
+- Typing in the search field filters the open folder at once. With **Subfolders Too** (the default) the server also searches every folder below it, a quarter of a second after typing stops; its results then replace the filtered folder.
+- Case and accents are ignored ("relatorio" finds "Relatório"). Hidden items (names starting with `.`) are skipped and links are listed but never followed.
+- While searching subfolders a bar under the field offers Kind (folders, pictures, videos, music, documents, archives), Size (over 10 MB, 100 MB, 1 GB) and Modified (last 24 hours, 7 days, 30 days, year), plus Clear Filters. The filters stay when moving to another folder; the text does not. On narrow screens the bar scrolls sideways.
+- Results show as a list, nearest folders first, each row naming the folder it sits in. Everything the menus do works on results, and changes reload them.
+- The server stops at 500 results, 300k items visited or 8 seconds and says so ("Type more to narrow the search").
+
 ## Open With
 
 - Double-clicking a file that Files has no viewer for (by its name) opens the **Open With** sheet instead of downloading it. Every file also has **Open With…** in its menu.
@@ -99,6 +113,11 @@ Built on the design system's motion tokens, so Settings > Appearance > Animation
 - Items moved to the Trash shrink away (icons) or slide out (list) while the server moves them; a failure brings them back.
 - The drop zone springs in and its arrow bobs while files hover; upload and import panels rise into the corner; upload rows settle in.
 - Shared badges pop in; the playlist rows press like buttons.
+
+## Tags
+- **Tags…** in the item menu opens a row of seven colours; clicking one switches it on or off for every selected item at once (a dash shows a colour only some of them have). Changes save immediately and roll back with a notice if the server refuses.
+- Tagged items show small overlapping colour dots after their name, in the grid and in the list.
+- The sidebar **Tags** section lists the colours; picking one shows every item with that colour below the root, with the folder each one is in.
 
 ## Drag and drop inside Files
 - Any item can be dragged; dragging a selected item drags the whole selection.

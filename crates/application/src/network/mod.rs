@@ -28,7 +28,7 @@ pub use change_coordinator::{ChangeCoordinator, ROLLBACK_AFTER, Reservation};
 pub use confirm_change::ConfirmChange;
 pub use connect_wifi::ConnectWifi;
 pub use disconnect_wifi::DisconnectWifi;
-pub use forget_wifi::ForgetWifi;
+pub use forget_wifi::{ForgetWifi, Forgotten};
 pub use get_network_status::{GetNetworkStatus, NetworkStatus};
 pub use list_wifi_networks::ListWifiNetworks;
 pub use reapply_primary_link::{Reapplied, ReapplyPrimaryLink};
@@ -55,8 +55,9 @@ fn is_wifi(i: &NetworkInterface) -> bool {
 /// Refuses a change that would take down every link with a default route.
 fn refuse_if_only_link_is_wifi(snapshot: &NetworkSnapshot) -> Result<(), DomainError> {
     if snapshot.only_routes_through(is_wifi) {
-        return Err(DomainError::Conflict(
-            "Wi-Fi is the server's only connection to the network; connect another one first".into(),
+        return Err(DomainError::conflict(
+            "network_wifi_only_uplink",
+            "Wi-Fi is the server's only connection to the network; connect another one first",
         ));
     }
     Ok(())

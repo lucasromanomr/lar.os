@@ -17,8 +17,8 @@ pub use acme::{
 pub use apple_profile::apple_profile;
 pub use authority::{CertificateAuthority, LocalCa, ServerCertRequest};
 pub use certificate::{
-    Certificate, CertificateId, CertificateSource, CertificateStatus, KeyMaterial, RENEW_BEFORE,
-    needs_renewal,
+    AcmeEnvironment, Certificate, CertificateId, CertificateSource, CertificateStatus, KeyMaterial,
+    RENEW_BEFORE, needs_renewal,
 };
 pub use certificate_store::CertificateStore;
 pub use local_names::{LOCAL_CERT_VALIDITY, LocalNames};

@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(f.net.calls(), ["primary wlan0"]);
 
         SetWifiEnabled::new(f.net.clone(), f.changes.clone())
-            .execute(true)
+            .execute(true, lar_domain::network::RequestOrigin::default())
             .await
             .unwrap();
         assert_eq!(uc.execute().await.unwrap(), Reapplied::Busy);

@@ -5,7 +5,8 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::{
-    Certificate, CertificateId, CertificateSource, CertificateStatus, CertificateStore, KeyMaterial, LocalCa,
+    AcmeEnvironment, Certificate, CertificateId, CertificateSource, CertificateStatus, CertificateStore,
+    KeyMaterial, LocalCa,
 };
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -135,6 +136,7 @@ struct Row {
     not_after: i64,
     status: String,
     last_error: Option<String>,
+    acme_environment: Option<String>,
 }
 
 impl Row {
@@ -158,6 +160,12 @@ impl Row {
                 _ => return Err(bad("status")),
             },
             last_error: self.last_error,
+            acme_environment: match self.acme_environment.as_deref() {
+                None => None,
+                Some("production") => Some(AcmeEnvironment::Production),
+                Some("staging") => Some(AcmeEnvironment::Staging),
+                Some(_) => return Err(bad("environment")),
+            },
         })
     }
 }
@@ -167,6 +175,13 @@ fn source_str(s: CertificateSource) -> &'static str {
         CertificateSource::Local => "local",
         CertificateSource::Acme => "acme",
         CertificateSource::Tailscale => "tailscale",
+    }
+}
+
+fn environment_str(e: AcmeEnvironment) -> &'static str {
+    match e {
+        AcmeEnvironment::Production => "production",
+        AcmeEnvironment::Staging => "staging",
     }
 }
 
@@ -188,10 +203,12 @@ async fn upsert(pool: &SqlitePool, cert: &Certificate) -> Result<(), DomainError
     let names =
         serde_json::to_string(&cert.names).map_err(|e| DomainError::external("certificate names", e))?;
     sqlx::query(
-        "INSERT INTO certificates_items (id, source, names, not_after, status, last_error)
-             VALUES (?, ?, ?, ?, ?, ?)
+        "INSERT INTO certificates_items
+                (id, source, names, not_after, status, last_error, acme_environment)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (id) DO UPDATE SET source = excluded.source, names = excluded.names,
-                not_after = excluded.not_after, status = excluded.status, last_error = excluded.last_error",
+                not_after = excluded.not_after, status = excluded.status,
+                last_error = excluded.last_error, acme_environment = excluded.acme_environment",
     )
     .bind(cert.id.as_str())
     .bind(source_str(cert.source))
@@ -199,13 +216,15 @@ async fn upsert(pool: &SqlitePool, cert: &Certificate) -> Result<(), DomainError
     .bind(i64::try_from(not_after).map_err(|e| DomainError::external("certificate date", e))?)
     .bind(status_str(cert.status))
     .bind(&cert.last_error)
+    .bind(cert.acme_environment.map(environment_str))
     .execute(pool)
     .await
     .map_err(db)?;
     Ok(())
 }
 
-const SELECT: &str = "SELECT id, source, names, not_after, status, last_error FROM certificates_items";
+const SELECT: &str =
+    "SELECT id, source, names, not_after, status, last_error, acme_environment FROM certificates_items";
 
 #[async_trait]
 impl CertificateStore for SqliteCertificateStore {
@@ -322,6 +341,7 @@ mod tests {
             not_after: SystemTime::UNIX_EPOCH + Duration::from_secs(1_900_000_000),
             status: CertificateStatus::Active,
             last_error: None,
+            acme_environment: None,
         }
     }
 
@@ -338,6 +358,7 @@ mod tests {
         store.save(&cert("local"), &material()).await.unwrap();
         let mut newer = cert("local");
         newer.names = vec!["lar".into()];
+        newer.acme_environment = Some(AcmeEnvironment::Staging);
         store.save(&newer, &material()).await.unwrap();
         assert_eq!(store.list().await.unwrap(), [newer.clone()]);
         let (loaded, m) = store.load(&CertificateId::local()).await.unwrap().unwrap();

@@ -52,7 +52,7 @@ mod tests {
         assert!(status.execute().await.unwrap().pending.is_none());
 
         SetWifiEnabled::new(f.net.clone(), f.changes.clone())
-            .execute(true)
+            .execute(true, lar_domain::network::RequestOrigin::default())
             .await
             .unwrap();
         f.clock.advance(Duration::from_secs(10));

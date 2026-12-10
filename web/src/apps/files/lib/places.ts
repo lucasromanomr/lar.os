@@ -19,6 +19,8 @@ export function locationTitle(location: Location): string {
   if (location.kind === "trash") return t("files.trash");
   if (location.kind === "links") return t("files.links.title");
   if (location.kind === "cloud") return t("files.cloud.title");
+  if (location.kind === "recents") return t("files.recents.title");
+  if (location.kind === "tag") return t(`files.tags.${location.color}`);
   const favorite = FAVORITES.find((f) => f.path === location.path);
   return favorite ? t(favorite.label) : baseName(location.path);
 }

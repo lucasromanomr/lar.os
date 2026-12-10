@@ -4,7 +4,6 @@ use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{ConnectInfo, State};
 use axum::http::HeaderMap;
-use axum::http::header::SET_COOKIE;
 use axum::response::IntoResponse;
 
 use super::{AuthState, AuthUserDto, CredentialsDto, cookie};
@@ -25,7 +24,7 @@ pub async fn handle(
         .execute(&body.username, &body.password, peer.ip())
         .await?;
     Ok((
-        [(SET_COOKIE, cookie::session(&signed_in.token, &headers))],
+        cookie::session(&signed_in.token, &headers),
         Json(AuthUserDto::from(signed_in.user)),
     ))
 }

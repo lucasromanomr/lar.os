@@ -1,8 +1,9 @@
 import { Check } from "../../icons";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import type { KeyboardEvent, ReactNode } from "react";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, useState } from "react";
 import { cx } from "../../lib/cx";
 import { holdToOpen } from "../../lib/holdToOpen";
+import { type MenuPlacement, placementOf, pointerPlacement } from "../../lib/menuPlacement";
 import styles from "./Menu.module.css";
 
 /** One entry of a menu. A `separator` draws a line; `danger` paints the item red. */
@@ -28,7 +29,8 @@ function Items({ parts, items }: { parts: Parts; items: MenuItem[] }) {
         {item.shortcut && <kbd className={styles.shortcut}>{item.shortcut}</kbd>}
       </>
     );
-    const common = { className: cx(styles.item, item.danger && styles.danger), disabled: item.disabled, onSelect: item.onSelect };
+    // `--i` staggers the items in as the menu opens.
+    const common = { className: cx(styles.item, item.danger && styles.danger), disabled: item.disabled, onSelect: item.onSelect, style: { "--i": index } as CSSProperties };
     // An item with `checked` set is a checkbox item, so screen readers announce its state.
     return item.checked === undefined ? (
       <parts.Item key={item.label} {...common}>{body}</parts.Item>
@@ -53,14 +55,21 @@ export function Menu({ trigger, items, align = "start", side = "bottom" }: MenuP
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className={cx(styles.menu, "material-thick")} align={align} side={side} sideOffset={6} collisionPadding={12}>
-          <Items parts={DropdownMenu} items={items} />
+          <div className={styles.body}>
+            <Items parts={DropdownMenu} items={items} />
+          </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
 }
 
-export type ContextMenuAreaProps = { items: MenuItem[]; children: ReactNode };
+export type ContextMenuAreaProps = {
+  items: MenuItem[];
+  children: ReactNode;
+  /** No menu at all (right-click and long press do nothing), e.g. while the area is being edited. */
+  disabled?: boolean;
+};
 
 /**
  * Opens the menu from the keyboard (Shift+F10 or the Menu key) next to the focused element,
@@ -74,14 +83,32 @@ function openFromKeyboard(event: KeyboardEvent<HTMLElement>): void {
   event.target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at }));
 }
 
-/** Right-click, touch-hold (also on draggable children, see `holdToOpen`) or Shift+F10 menu over `children`. */
-export function ContextMenuArea({ items, children }: ContextMenuAreaProps) {
+/**
+ * Right-click, touch-hold (also on draggable children, see `holdToOpen`) or Shift+F10 menu over
+ * `children`. A mouse menu opens at the pointer; a held finger puts it above or below what was
+ * pressed (see `menuPlacement`), which lifts slightly while the menu is open.
+ */
+export function ContextMenuArea({ items, children, disabled = false }: ContextMenuAreaProps) {
+  const [placement, setPlacement] = useState<MenuPlacement>(() => pointerPlacement(0, 0));
+  const [open, setOpen] = useState(false);
   return (
-    <ContextMenu.Root>
-      <ContextMenu.Trigger asChild onKeyDown={openFromKeyboard} onPointerDownCapture={holdToOpen}>{children}</ContextMenu.Trigger>
+    <ContextMenu.Root onOpenChange={setOpen}>
+      <ContextMenu.Trigger
+        asChild
+        disabled={disabled}
+        data-menu-area=""
+        data-menu-lifted={(open && placement.lift) || undefined}
+        onContextMenu={(event: MouseEvent) => setPlacement(placementOf(event.nativeEvent))}
+        onKeyDown={openFromKeyboard}
+        onPointerDownCapture={disabled ? undefined : holdToOpen}
+      >
+        {children}
+      </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className={cx(styles.menu, "material-thick")} collisionPadding={12}>
-          <Items parts={ContextMenu} items={items} />
+        <ContextMenu.Content className={cx(styles.menu, "material-thick")} side={placement.side} align={placement.align} sideOffset={2} collisionPadding={12} data-touch={placement.side !== "right" || undefined}>
+          <div className={styles.body}>
+            <Items parts={ContextMenu} items={items} />
+          </div>
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>

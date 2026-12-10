@@ -13,7 +13,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - **Icons**: app icons are squircles with a gradient per app (`AppIcon` tones); interface icons come from the icon catalog `@/design/icons` (Hugeicons free set), see `design-system.md`.
 
 ## Layout
-- No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
+- No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right (on the Dock's centre line, always shorter than the Dock, scaling with it under Density) opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
 - **Widgets** as separate blocks: storage, system, network and uptime. By default they form a column at the top right; each one can be dragged over the wallpaper and lands on an invisible grid, like table cells: one step is half a small widget plus half the gap (92 px), so small and wide widgets line up in rows and columns. A widget never lands on another; it takes the nearest free cell. Spots are saved on the server with the app icons (`/api/v1/desktop/layout`, ids `widget:*`), so every device shows the same arrangement. A saved spot that no longer fits a smaller screen is pulled back inside it. Widgets are always shown (they used to hide under 1180 × 640 px, which hid them on an 11" iPad in landscape); they sit under windows.
 - **Dragging icons and widgets**: while dragging, a faint outline shows the cell the item will land in (app icons use their own 96 × 104 px cells, widgets the widget grid). On release the item glides from where it was let go straight into that cell (`shell/desktop/settle.ts`); positions never animate on their own, so nothing flies back to the old cell first.
 - **Isolation.** Links, icons, widgets, the Dock and the clock each render inside their own error boundary: if one of them throws, only that part disappears (and logs to the console) instead of leaving a half-drawn desktop.
@@ -23,6 +23,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - A title bar with the app icon and name on the left and round minimise, maximise and close buttons on the right. The window in front has a stronger shadow.
 - Drag by the title bar, resize from all four edges and corners, with a minimum of 360 × 240 (apps can ask for more).
 - Double-clicking the title bar maximises or restores.
+- On phones and tablets (a touch screen with a home indicator) the screen has rounded corners. A maximised or snapped window, which reaches those corners, gets corners that run parallel to them: the screen's radius minus the 8 px gap, at least 10 px (`lib/displayCorners.ts`). The web has no API for the screen's radius, so it is estimated: about 50 px on a phone, 18 px on a tablet. Full-screen app screens on handheld take the screen's radius itself, so they rise and leave in its shape.
 - A window never leaves the screen: at least 120 px of the title bar stays reachable, and every window is moved back in when the browser is resized.
 - Geometry (position, size, snap zone) is saved in `localStorage` (`lar.windows.v2`), debounced by 400 ms, and reused the next time the app opens.
 
@@ -63,3 +64,15 @@ A column of link tiles under the server pill opens web pages in a new tab; see `
 
 ## Later
 A first-run wizard is planned in `docs/plan.md`.
+
+## Home screen pages (iPhone and iPad in portrait)
+
+The date and account menu stay on top and the Dock always stays at the bottom. Between them, the home screen is a grid sized to the screen (cells of at least 84 x 96 px, an even number of columns, at least 4, rows stretched to fill the height) split into pages that swipe sideways and snap, with page dots above the Dock (tap a dot to jump). The server card takes one full row, a small widget 2 x 2, a wide one the full row and 2 high, the player (while music plays) the full row and 2 high, apps and links one cell each. Items go in order to the first free spot, page by page, so icons fill space left beside or under widgets; a new page starts only when nothing fits (`shell/handheld/home/pages.ts`).
+
+## Home screen editing (iPhone and iPad in portrait)
+
+The handheld home screen is arranged per device, like a phone's own home screen, and saved in `localStorage` (`lar.home`): which widgets it shows, their order, size (`small`, one column, or `wide`, the whole row) and the details each shows (System: CPU, memory, temperature; Network: download, upload, chart; the chart needs a wide widget), plus the order of the app icons. Apps the layout does not know yet go at the end; unknown or broken entries fall back to the default (storage and system side by side, network across).
+
+- A long press on a widget offers Customize, Edit Home Screen and Remove; on an app icon, Open and Edit Home Screen; on the background, Add widget, Add link and Edit Home Screen. Edit Home Screen is also in the account menu.
+- While editing, widgets and icons wiggle (still when animations are off), a finger drags one to a new place while the others step aside, a tap on a widget opens its settings and the round badge removes it. The top bar has Add widget and Done; Escape or a tap on empty space also ends editing.
+- Customize changes size and details at once; the last detail cannot be hidden. Add widget lists every kind (kinds can repeat), up to 12 widgets.

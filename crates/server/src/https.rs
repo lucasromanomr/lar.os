@@ -14,6 +14,7 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use lar_api::gateway::ServedOverHttps;
+use lar_api::network::ServerAddr;
 use tokio_rustls::TlsAcceptor;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -74,8 +75,12 @@ pub async fn serve(
                 Ok(Err(e)) => return tracing::debug!(%peer, error = %e, "tls handshake failed"),
                 Err(_) => return,
             };
+            let local = stream.get_ref().0.local_addr().ok();
             let service = service_fn(move |mut req: hyper::Request<Incoming>| {
                 req.extensions_mut().insert(ConnectInfo(peer));
+                if let Some(local) = local {
+                    req.extensions_mut().insert(ServerAddr(local));
+                }
                 req.extensions_mut().insert(ServedOverHttps);
                 app.clone().oneshot(req.map(Body::new))
             });
