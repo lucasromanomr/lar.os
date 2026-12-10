@@ -3,6 +3,9 @@ import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";
 import { Spinner, cx } from "@/design";
 import { t } from "@/i18n";
+import { noteOpening, recoverFromStaleBuild } from "@/lib/staleBuild";
+import { AppFailed } from "../../common/AppFailed";
+import { Isolate } from "../../common/Isolate";
 import type { Bounds } from "../../wm/geometry";
 import type { Tile } from "../../wm/overview";
 import type { DragPreview } from "../../wm/snapBar";
@@ -37,6 +40,7 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
   const host = useMemo(() => ({ layout: "window" as const, close: () => wm.close(win.id) }), [wm, win.id]);
 
   // Move keyboard focus into a window when it comes to the front.
+  useEffect(() => noteOpening(app.id), [app.id]);
   useEffect(() => {
     if (focused && !ref.current?.contains(document.activeElement)) ref.current?.focus();
   }, [focused]);
@@ -78,9 +82,11 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       />
       <div className={styles.body} inert={Boolean(tile)}>
         <AppHostContext value={host}>
-          <Suspense fallback={<Spinner label={t("common.loading")} className={styles.loading} />}>
-            <app.Component />
-          </Suspense>
+          <Isolate name={app.id} fallback={<AppFailed />} onError={recoverFromStaleBuild}>
+            <Suspense fallback={<Spinner label={t("common.loading")} className={styles.loading} />}>
+              <app.Component />
+            </Suspense>
+          </Isolate>
         </AppHostContext>
       </div>
       {win.zone !== "maximize" && !tile && <ResizeHandles win={win} wm={wm} />}

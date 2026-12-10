@@ -4,6 +4,9 @@ import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";
 import { IconButton, Spinner } from "@/design";
 import { t } from "@/i18n";
+import { noteOpening, recoverFromStaleBuild } from "@/lib/staleBuild";
+import { AppFailed } from "../common/AppFailed";
+import { Isolate } from "../common/Isolate";
 import { useEdgeSwipe } from "./useEdgeSwipe";
 import styles from "./Handheld.module.css";
 
@@ -16,6 +19,7 @@ const CLOSE_FALLBACK_MS = 500;
  */
 export function AppScreen({ app, onClose }: { app: AppManifest; onClose: () => void }) {
   const [leaving, setLeaving] = useState(false);
+  useEffect(() => noteOpening(app.id), [app.id]);
   const close = useMemo(() => () => setLeaving(true), []);
   useEffect(() => {
     if (!leaving) return;
@@ -45,9 +49,11 @@ export function AppScreen({ app, onClose }: { app: AppManifest; onClose: () => v
       </header>
       <div className={styles.screenBody}>
         <AppHostContext value={host}>
-          <Suspense fallback={<Spinner label={t("common.loading")} className={styles.loading} />}>
-            <app.Component />
-          </Suspense>
+          <Isolate name={app.id} fallback={<AppFailed />} onError={recoverFromStaleBuild}>
+            <Suspense fallback={<Spinner label={t("common.loading")} className={styles.loading} />}>
+              <app.Component />
+            </Suspense>
+          </Isolate>
         </AppHostContext>
       </div>
     </section>
