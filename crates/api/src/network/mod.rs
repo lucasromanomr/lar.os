@@ -11,8 +11,8 @@ mod set_wifi_enabled;
 use axum::Router;
 use axum::routing::{delete, get, post, put};
 use lar_application::network::{
-    ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus, ListWifiNetworks,
-    ROLLBACK_AFTER, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+    ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus, ListWifiNetworks, ScanWifi,
+    SetPrimaryLink, SetWifiEnabled,
 };
 use lar_domain::DomainError;
 use lar_domain::network::{ChangeKind, PendingChange};
@@ -67,7 +67,7 @@ impl From<PendingChange> for ChangeDto {
     fn from(p: PendingChange) -> Self {
         Self {
             token: p.token.to_hex(),
-            expires_in_seconds: ROLLBACK_AFTER.as_secs(),
+            expires_in_seconds: p.expires_in.as_secs(),
         }
     }
 }
