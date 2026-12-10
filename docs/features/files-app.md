@@ -66,6 +66,32 @@ Browse, upload, download and organise the server's files from the browser, on de
 - A shared folder's menu also has **Stop Sharing on Network**; the folder and its files stay.
 - Shares and links are loaded once per tab and again whenever a sharing sheet closes. When Samba is missing or a list fails, nothing is marked.
 
+## Settings > Files
+Stored per device in `localStorage` (`lar.files`), like animations; anything unreadable falls back to the defaults.
+- Open folders as icons or list (default icons) and sort by name, date, size or kind (default name). A choice made in a window wins for that window.
+- Keep folders on top (default on).
+- Show hidden files: names starting with a dot (default off; the count in the toolbar follows).
+- Show thumbnails in the icon view (default on; off saves the server's CPU).
+- Ask before moving to Trash (default off: the Trash can restore), with "Move “name” to the Trash?".
+- Play the next video automatically (default on).
+
+## Motion
+Built on the design system's motion tokens, so Settings > Appearance > Animations and the system's reduce-motion setting calm all of it.
+- Folders settle in when opened; icons and list rows appear one after another (capped, so big folders don't wait).
+- Tiles and rows fade their hover and selection colours; a press sinks a tile slightly; a selected icon lifts a little.
+- Thumbnails fade in once they arrive instead of popping in half drawn.
+- Items moved to the Trash shrink away (icons) or slide out (list) while the server moves them; a failure brings them back.
+- The drop zone springs in and its arrow bobs while files hover; upload and import panels rise into the corner; upload rows settle in.
+- Shared badges pop in; the playlist rows press like buttons.
+
+## Drag and drop inside Files
+- Any item can be dragged; dragging a selected item drags the whole selection.
+- Folders in the grid or list, sidebar favourites and network shares accept the drop: it moves the items there, or copies them when Option/Alt (or Ctrl) is held, as in Finder. The target highlights while hovered and the cursor shows copy or move.
+- Dropping on **Trash** in the sidebar moves the items to the Trash.
+- A folder never accepts itself, its own items (nothing would change) or a folder dropped into its own subfolder.
+- Steps run one by one; the first failure shows as a notice and the open folder refreshes.
+- Files dragged in from the computer still upload; drags from Files carry their own type, so the upload zone ignores them.
+
 ## Share links
 The backend is described in `share-links.md`; this is the screen side.
 
@@ -115,6 +141,7 @@ The backend and the reasons behind the sign-in are in `cloud-drives.md`; this is
 - Renaming a cloud drive or switching it to read-only from the screen (the API has `PATCH`); forced unmount.
 - Copying a link's address again later (the server does not keep it); showing a QR code.
 - Picking any folder as an import destination (only the favourites for now) and a full import history view.
-- Drag items to move them between folders, drag to reorder the sidebar, column view.
+- Drag to reorder the sidebar, touch drag on iPhone/iPad, column view.
+- See [files-roadmap.md](files-roadmap.md) for the full gap list and order of work.
 - PDF and text preview.
 - Uploading whole folders.

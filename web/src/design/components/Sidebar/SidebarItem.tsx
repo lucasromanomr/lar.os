@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { dropTargetProps, type DropTarget } from "../../lib/dropTarget";
 import { ContextMenuArea, type MenuItem } from "../Menu/Menu";
 import styles from "./Sidebar.module.css";
 
@@ -18,10 +19,12 @@ export type SidebarItemProps = {
   onSelect: () => void;
   /** Right-click / long-press menu of the item (remove, reorder...). */
   menu?: MenuItem[];
+  /** Lets dragged items land on this place (a folder, the Trash). */
+  dropTarget?: DropTarget;
 };
 
 /** One entry of a SidebarSection. The selected one gets the accent tint. */
-export function SidebarItem({ label, icon, selected, trailing, disabled, onSelect, menu }: SidebarItemProps) {
+export function SidebarItem({ label, icon, selected, trailing, disabled, onSelect, menu, dropTarget }: SidebarItemProps) {
   const button = (
       <button
         type="button"
@@ -29,6 +32,7 @@ export function SidebarItem({ label, icon, selected, trailing, disabled, onSelec
         aria-current={selected ? "page" : undefined}
         aria-disabled={disabled || undefined}
         onClick={disabled ? undefined : onSelect}
+        {...dropTargetProps(disabled ? undefined : dropTarget)}
       >
         {icon}
         <span className={styles.itemLabel}>{label}</span>

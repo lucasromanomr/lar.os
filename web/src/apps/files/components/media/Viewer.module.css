@@ -155,11 +155,17 @@
   color: var(--label);
   font: inherit;
   text-align: start;
-  transition: background var(--duration-fast) var(--ease-out);
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out);
 }
 
 .track:hover {
   background: var(--fill-2);
+}
+
+.track:active {
+  scale: 0.98;
 }
 
 .current {
