@@ -1,14 +1,17 @@
-import { Boxes, ChevronLeft, CircleAlert, Container, PanelLeft } from "lucide-react";
+import { Boxes, ChevronLeft, CircleAlert, PanelLeft, Plus } from "lucide-react";
 import { useState } from "react";
+import { jobsApi } from "@/api/appJobs";
 import { appsApi, type AppDto, type AppsOverviewDto } from "@/api/apps";
-import { AppIcon, Button, EmptyState, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery } from "@/design";
+import { Button, EmptyState, IconButton, PageHeader, Spinner, SplitView, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
+import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
 import { useAppHost } from "../host";
 import { useAsync } from "@/lib/useAsync";
 import { AppList } from "./AppList";
 import { AppPane } from "./AppPane";
+import { InstalledSidebar } from "./InstalledSidebar";
+import { CustomAppDialog } from "./manage/CustomAppDialog";
 import { OtherContainers } from "./OtherContainers";
-import { statusKey, statusTone } from "./status";
 import styles from "./Installed.module.css";
 
 /** Selection: an app id, the loose containers, or nothing (phone list). */
@@ -16,7 +19,7 @@ type Selection = { kind: "app"; id: string } | { kind: "other" } | null;
 
 /**
  * Installed apps: a sidebar with each app and its state, and a pane with the selected app's
- * actions, usage, containers and logs. On a phone the list is the first screen.
+ * actions, jobs, usage, containers and logs. On a phone the list is the first screen.
  */
 export function Installed() {
   const host = useAppHost();
@@ -24,8 +27,13 @@ export function Installed() {
   const stacked = host.layout === "screen" && phone;
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selection, setSelection] = useState<Selection>(null);
+  const [adding, setAdding] = useState(false);
   const overview = useAsync("apps", appsApi.overview);
+  const updatesLoad = useAsync("apps:updates", jobsApi.updates);
+  useReloadOnAppChanges(overview.reload);
+  useReloadOnAppChanges(updatesLoad.reload);
   const data = overview.data;
+  const updates = updatesLoad.data ?? [];
 
   if (overview.failed && !data) {
     return <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={overview.reload}>{t("common.retry")}</Button>} />;
@@ -33,34 +41,6 @@ export function Installed() {
   if (!data) return <Spinner label={t("common.loading")} className={styles.spinner} />;
 
   const selected = pick(data, selection, stacked);
-  const sidebar = (
-    <Sidebar label={t("apps.installed")}>
-      <SidebarSection title={t("installed.apps")}>
-        {data.apps.map((app) => (
-          <SidebarItem
-            key={app.id}
-            label={app.name}
-            icon={<AppIcon icon={Boxes} tone="indigo" size={28} src={app.icon ?? undefined} />}
-            trailing={<span className={styles.dot} data-status={statusTone(app.status)} role="img" aria-label={t(statusKey(app.status))} />}
-            selected={selected?.kind === "app" && selected.app.id === app.id}
-            onSelect={() => setSelection({ kind: "app", id: app.id })}
-          />
-        ))}
-      </SidebarSection>
-      {data.otherContainers.length > 0 && (
-        <SidebarSection title={t("installed.more")}>
-          <SidebarItem
-            label={t("installed.other")}
-            icon={<AppIcon icon={Container} tone="graphite" size={28} />}
-            trailing={data.otherContainers.length}
-            selected={selected?.kind === "other"}
-            onSelect={() => setSelection({ kind: "other" })}
-          />
-        </SidebarSection>
-      )}
-    </Sidebar>
-  );
-
   const leading = stacked && selected ? (
     <IconButton label={t("common.back")} onClick={() => setSelection(null)}>
       <ChevronLeft aria-hidden="true" />
@@ -70,21 +50,28 @@ export function Installed() {
       <PanelLeft aria-hidden="true" />
     </IconButton>
   );
+  const add = (
+    <IconButton label={t("installed.custom.add")} onClick={() => setAdding(true)}>
+      <Plus aria-hidden="true" />
+    </IconButton>
+  );
   const title = selected?.kind === "app" ? selected.app.name : selected?.kind === "other" ? t("installed.other") : t("apps.installed");
+  const sidebarSelection = selected?.kind === "app" ? { kind: "app" as const, id: selected.app.id } : selected;
 
   return (
-    <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}>
-      <PageHeader leading={leading} title={title} />
+    <SplitView sidebar={<InstalledSidebar data={data} updates={updates} selected={sidebarSelection} onSelect={setSelection} />} sidebarVisible={!stacked && sidebarOpen}>
+      <PageHeader leading={leading} title={title} actions={stacked && selected ? undefined : add} />
       {!data.dockerAvailable && <p className={styles.warning}>{t("installed.noDocker")}</p>}
       {selected?.kind === "app" ? (
-        <AppPane key={selected.app.id} app={selected.app} onChanged={overview.reload} />
+        <AppPane key={selected.app.id} app={selected.app} update={updates.find((u) => u.appId === selected.app.id)} onChanged={overview.reload} />
       ) : selected?.kind === "other" ? (
         <OtherContainers containers={data.otherContainers} />
       ) : data.apps.length === 0 ? (
         <EmptyState icon={Boxes} title={t("installed.empty")} description={t("installed.emptyHint")} />
       ) : (
-        <AppList overview={data} onOpen={(id) => setSelection({ kind: "app", id })} onOther={() => setSelection({ kind: "other" })} />
+        <AppList overview={data} updates={updates} onOpen={(id) => setSelection({ kind: "app", id })} onOther={() => setSelection({ kind: "other" })} />
       )}
+      <CustomAppDialog open={adding} onOpenChange={setAdding} onStarted={(id) => setSelection({ kind: "app", id })} />
     </SplitView>
   );
 }

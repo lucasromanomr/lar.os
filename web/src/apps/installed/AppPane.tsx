@@ -1,19 +1,29 @@
 import { ExternalLink, Play, RotateCw, Square } from "lucide-react";
 import { useState } from "react";
+import type { AppUpdateDto } from "@/api/appJobs";
 import { appsApi, type AppAction, type AppDto } from "@/api/apps";
 import { Badge, Button, Card, ListGroup, ListRow, Section } from "@/design";
-import { locale, t } from "@/i18n";
+import { locale, t, type MessageKey } from "@/i18n";
+import { JobProgress } from "@/lib/appJobs/JobProgress";
+import { isFinished } from "@/lib/appJobs/jobs";
+import { useAppEvents } from "@/lib/appJobs/useAppEvents";
 import { formatBytes, formatPercent } from "@/lib/format";
 import { appUrl } from "@/lib/appUrl";
 import { useAsync } from "@/lib/useAsync";
 import { LogViewer } from "./LogViewer";
+import { Maintenance } from "./manage/Maintenance";
 import { portLabel, primaryAction, statusKey, statusTone } from "./status";
 import styles from "./Installed.module.css";
 
-/** One installed app: actions, usage, containers and logs. */
-export function AppPane({ app, onChanged }: { app: AppDto; onChanged: () => void }) {
+type Props = { app: AppDto; update: AppUpdateDto | undefined; onChanged: () => void };
+
+/** One installed app: actions, maintenance jobs, usage, containers and logs. */
+export function AppPane({ app, update, onChanged }: Props) {
   const [busy, setBusy] = useState<AppAction | null>(null);
   const [failed, setFailed] = useState(false);
+  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const job = useAppEvents().jobs.get(app.id);
+  const running = job && !isFinished(job.phase) ? job : undefined;
   const url = appUrl(app.webPort, app.webPath, location.hostname);
   const main = primaryAction(app.status);
 
@@ -47,8 +57,12 @@ export function AppPane({ app, onChanged }: { app: AppDto; onChanged: () => void
         <Button size="sm" disabled={busy !== null || app.status === "missing"} icon={<RotateCw aria-hidden="true" />} onClick={() => act("restart")}>
           {t("installed.restart")}
         </Button>
+        <Maintenance app={app} update={update} busy={running !== undefined} onNotice={setNotice} />
       </div>
+      {running && <JobProgress job={running} />}
+      {job?.phase === "failed" && <p className={styles.error}>{t("installed.jobFailed", { error: job.error ?? "" })}</p>}
       {failed && <p className={styles.error}>{t("installed.actionFailed")}</p>}
+      {notice && <p className={styles.notice}>{t(notice)}</p>}
 
       <Usage appId={app.id} />
 

@@ -1,12 +1,15 @@
 import { Boxes, Container } from "lucide-react";
+import type { AppUpdateDto } from "@/api/appJobs";
 import type { AppsOverviewDto } from "@/api/apps";
-import { AppIcon, Badge, ListGroup, ListRow } from "@/design";
+import { AppIcon, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
-import { statusKey, statusTone } from "./status";
+import { AppTrailing } from "./InstalledSidebar";
 import styles from "./Installed.module.css";
 
+type Props = { overview: AppsOverviewDto; updates: readonly AppUpdateDto[]; onOpen: (id: string) => void; onOther: () => void };
+
 /** Phone first screen: every app with its state, then the loose containers. */
-export function AppList({ overview, onOpen, onOther }: { overview: AppsOverviewDto; onOpen: (id: string) => void; onOther: () => void }) {
+export function AppList({ overview, updates, onOpen, onOther }: Props) {
   return (
     <div className={styles.pane}>
       <ListGroup title={t("installed.apps")}>
@@ -15,7 +18,7 @@ export function AppList({ overview, onOpen, onOther }: { overview: AppsOverviewD
             key={app.id}
             leading={<AppIcon icon={Boxes} tone="indigo" size={30} src={app.icon ?? undefined} />}
             title={app.name}
-            trailing={<Badge tone={statusTone(app.status)} dot>{t(statusKey(app.status))}</Badge>}
+            trailing={<AppTrailing app={app} updates={updates} full />}
             onClick={() => onOpen(app.id)}
           />
         ))}

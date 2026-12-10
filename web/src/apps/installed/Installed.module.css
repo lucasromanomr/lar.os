@@ -101,3 +101,11 @@
 .dot[data-status="success"] { background: var(--success); }
 .dot[data-status="warning"] { background: var(--warning); }
 .dot[data-status="danger"] { background: var(--danger); }
+
+.notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  font-size: var(--text-footnote);
+}
