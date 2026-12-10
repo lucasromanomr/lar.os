@@ -27,7 +27,7 @@ We studied three systems before writing ours.
 - Record: table `apps_installed` (id, name, icon, web port and path, source, version, install date).
 
 ## Rules
-- `AppId`: lowercase letters, digits and inner hyphens, 1 to 48 characters. It becomes a folder and project name, so it never carries `/`, `..` or spaces.
+- `AppId`: lowercase letters, digits and inner hyphens, 1 to 63 characters. It becomes a folder and project name, so it never carries `/`, `..` or spaces.
 - App source: `store` (with the catalog id), `custom` (the user's own compose) or `imported` (adopted from another system, with that system's name, such as `homeio`).
 - App state, derived from the project's containers: `running` (all running), `stopped` (none), `partial` (some), `restarting` (one restarting, usually a crash loop), `missing` (recorded but no container), `unknown` (Docker is down).
 - Start follows container creation order (Compose creates dependencies first); stop follows the reverse order.
