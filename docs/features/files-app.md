@@ -59,6 +59,15 @@ The backend is described in `share-links.md`; this is the screen side.
 - A file shows its icon, kind, size and date and one **Download** button. A folder shows breadcrumbs and its items; folders open in place and each file has its own download button.
 - An unknown, revoked, expired or used-up link shows the same "not available" message, so a visitor cannot tell which.
 - The expiry date ("Available until ...") is shown when the link has one.
+## Import photos
+The backend is described in `imports.md`; this is the screen side.
+
+- In a mounted volume or any folder inside one (`Volumes/<name>/...`), the toolbar shows an **Import Photos…** button, also in the folder's context menu and in the "more" menu on narrow windows. Other folders don't offer it.
+- The dialog asks where to import (one of the sidebar favourites, Media by default), which files (photos and videos, or everything), copy or move (with a note that a source file goes away only after its copy is complete), whether to sort into year/month folders and whether to skip files already imported. Both switches start on.
+- Server refusals become sentences: destination inside the source, destination missing, too many imports waiting.
+- Started and still-running imports appear in a card in the bottom-right corner, above the uploads card: "Camera → Media", a progress bar by bytes, bytes done and the file being copied, "40 of 120 files · 3 skipped · 1 failed", a collapsible list of problems and a Cancel button. Finished ones show the outcome until **Clear**.
+- Progress comes from the job's SSE stream. When the stream breaks before the end, the app reads the job again after two seconds and follows it again if it is still open. When an import ends, the folder on screen reloads if it is the destination.
+- Imports still running when the app opens are picked up from `GET /api/v1/imports`.
 
 ## iPhone and iPad
 - Below 640 px of app width the sidebar floats over the content; it opens from the toolbar button and closes when a place is picked or when tapping outside.
@@ -72,6 +81,7 @@ The backend is described in `share-links.md`; this is the screen side.
 
 ## Out of scope (next steps)
 - Copying a link's address again later (the server does not keep it); showing a QR code.
+- Picking any folder as an import destination (only the favourites for now) and a full import history view.
 - Drag items to move them between folders, copy and paste, column view.
 - Video, audio, PDF and text preview.
 - Uploading whole folders.
