@@ -1,39 +1,53 @@
 import { Plus } from "@/design/icons";
+import { APPS } from "@/apps/registry";
 import { AppIcon, Button, Dialog, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
+import { showApp } from "./homeApps";
 import { MAX_WIDGETS, WIDGET_KINDS, addWidget } from "./homeLayout";
 import { updateHome, useHomeLayout } from "./homeStore";
 import { WIDGET_LOOK, widgetName } from "./WidgetView";
+import styles from "./HomeEdit.module.css";
 
-/** Every widget kind; picking one adds it at the end of the home screen. Kinds can repeat. */
+/**
+ * Add to the home screen: every widget kind (kinds can repeat) and the apps removed from it.
+ * Picking one adds it at the end and closes.
+ */
 export function AddWidget({ onClose }: { onClose: () => void }) {
-  const full = useHomeLayout().widgets.length >= MAX_WIDGETS;
+  const layout = useHomeLayout();
+  const full = layout.widgets.length >= MAX_WIDGETS;
+  const removed = APPS.filter((app) => layout.hidden.includes(app.id));
+  const pick = (change: Parameters<typeof updateHome>[0]) => () => {
+    updateHome(change);
+    onClose();
+  };
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title={t("home.add.title")}
-      description={full ? t("home.add.full", { n: MAX_WIDGETS }) : undefined}
-      actions={<Button onClick={onClose}>{t("common.cancel")}</Button>}
-    >
-      <ListGroup>
-        {WIDGET_KINDS.map((kind) => (
-          <ListRow
-            key={kind}
-            leading={<AppIcon icon={WIDGET_LOOK[kind].icon} tone={WIDGET_LOOK[kind].tone} size={32} />}
-            title={widgetName(kind)}
-            trailing={<Plus aria-hidden="true" />}
-            onClick={
-              full
-                ? undefined
-                : () => {
-                    updateHome((layout) => addWidget(layout, kind));
-                    onClose();
-                  }
-            }
-          />
-        ))}
-      </ListGroup>
+    <Dialog open onOpenChange={(open) => !open && onClose()} title={t("home.add.title")} actions={<Button onClick={onClose}>{t("common.cancel")}</Button>}>
+      <div className={styles.settings}>
+        <ListGroup title={t("home.add.widgets")} footer={full ? t("home.add.full", { n: MAX_WIDGETS }) : undefined}>
+          {WIDGET_KINDS.map((kind) => (
+            <ListRow
+              key={kind}
+              leading={<AppIcon icon={WIDGET_LOOK[kind].icon} tone={WIDGET_LOOK[kind].tone} size={32} />}
+              title={widgetName(kind)}
+              trailing={<Plus aria-hidden="true" />}
+              onClick={full ? undefined : pick((l) => addWidget(l, kind))}
+            />
+          ))}
+        </ListGroup>
+        {removed.length > 0 && (
+          <ListGroup title={t("home.add.apps")}>
+            {removed.map((app) => (
+              <ListRow
+                key={app.id}
+                leading={<AppIcon icon={app.icon} tone={app.tone} size={32} />}
+                title={t(app.titleKey)}
+                trailing={<Plus aria-hidden="true" />}
+                onClick={pick((l) => showApp(l, app.id))}
+              />
+            ))}
+          </ListGroup>
+        )}
+      </div>
     </Dialog>
   );
 }

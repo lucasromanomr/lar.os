@@ -4,7 +4,8 @@
 // page by page, so icons fill the space beside a small widget or under widgets that left a row
 // free; a page is added once nothing fits anywhere.
 
-export type Sized = { id: string; w: number; h: number };
+/** `newPage`: this item starts a page of its own (a break placed by hand); later items stay on or after it. */
+export type Sized = { id: string; w: number; h: number; newPage?: boolean };
 export type Spot = { id: string; page: number; col: number; row: number; w: number; h: number };
 
 /** Cell size the grid aims for; rows stretch to fill the height evenly. */
@@ -38,10 +39,12 @@ function firstFree(used: boolean[][], w: number, h: number, cols: number, rows: 
 export function paginate(items: readonly Sized[], cols: number, rows: number): Spot[] {
   const pages: boolean[][][] = [];
   const spots: Spot[] = [];
+  let first = 0;
   for (const item of items) {
     const w = Math.min(item.w, cols);
     const h = Math.min(item.h, rows);
-    for (let page = 0; ; page++) {
+    if (item.newPage) first = pages.length;
+    for (let page = first; ; page++) {
       pages[page] ??= Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
       const used = pages[page] ?? [];
       const at = firstFree(used, w, h, cols, rows);

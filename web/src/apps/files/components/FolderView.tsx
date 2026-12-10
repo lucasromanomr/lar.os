@@ -45,12 +45,14 @@ export type FolderViewProps = {
   onNotice: (text: string | null) => void;
   /** Folders in the view accept items dragged inside Files. */
   drop: DropInto;
+  /** The panel is wide enough for the column view (not a phone-sized window). */
+  roomForColumns?: boolean;
   /** Shows Recents or a tag colour, gathered from many folders, instead of the folder at `path`. */
   collection?: Collection;
 };
 
 /** One open folder: toolbar, items, menus, dialogs and the photo and video viewers. */
-export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice, drop, collection }: FolderViewProps) {
+export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice, drop, collection, roomForColumns = false }: FolderViewProps) {
   const folder = useFolder(path, refreshKey, collection);
   useLoadTags(folder.entries, folder.listing.items);
   // Search results come from the server too: changes made to them reload both.
@@ -65,6 +67,10 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const [importing, setImporting] = useState(false);
 
   const recents = collection?.kind === "recents";
+  // Columns need room; phone-sized panels and gathered views (Recents, tags) show the list instead.
+  const columnsFit = roomForColumns && !collection;
+  // The column strip stays mounted across folders so it can slide instead of fading in again.
+  const columns = columnsFit && folder.view === "columns";
   const background = collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
@@ -79,7 +85,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         leading={leading}
         title={<PathTitle path={path} title={title} nav={nav} />}
         subtitle={folder.listing.items ? subtitle : undefined}
-        actions={<FolderActions folder={folder} narrow={compact} {...background} />}
+        actions={<FolderActions folder={folder} narrow={compact} columnsFit={columnsFit} {...background} />}
         below={compact || folder.query ? (
           <>
             {compact && <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} />}
@@ -90,8 +96,8 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       <ContextMenuArea items={backgroundItems(background)}>
         {/* The region only catches clicks on empty space and shortcuts bubbling up from its item buttons. */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
-        <section key={path} className={`${styles.content} enter`} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, handlers, paste: "onPaste" in background ? background.onPaste : undefined })}>
-          <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} leaving={actions.leaving} drop={drop} onCreateMissing={createMissing} />
+        <section key={columns ? "columns" : path} className={`${styles.content} enter`} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, handlers, paste: "onPaste" in background ? background.onPaste : undefined })}>
+          <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} leaving={actions.leaving} drop={drop} onCreateMissing={createMissing} onOpenDir={columnsFit ? (to) => nav.go({ kind: "dir", path: to }) : undefined} />
         </section>
       </ContextMenuArea>
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}

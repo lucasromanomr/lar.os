@@ -127,9 +127,13 @@ a.gridApp {
   justify-content: space-around;
 }
 
-/* A phone Dock holds four apps, like iOS; the rest stay on the home grid. */
-@media (max-width: 699px) {
-  .dockRow > li:nth-child(n + 5) { display: none; }
+.dockEmpty {
+  flex: 1;
+  padding-block: 20px;
+  text-align: center;
+  font-size: var(--text-footnote);
+  color: var(--on-wallpaper);
+  opacity: 0.8;
 }
 
 /* iPad: wider grid, card capped, Dock centred and sized to its icons. */
