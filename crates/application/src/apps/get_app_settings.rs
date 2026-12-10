@@ -1,8 +1,8 @@
-//! Reads an app's settings, with the folders it mounts so the user can pick
-//! which of them are read only.
+//! Reads an app's settings, with the folders, services and ports of its file
+//! so the user can pick what to change.
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppSettings};
+use lar_domain::apps::{AppId, AppSettings, ServicePort};
 
 use super::AppsRuntime;
 use super::update_app::current_file;
@@ -14,6 +14,10 @@ pub struct AppSettingsView {
     pub settings: AppSettings,
     /// Host folders the app's original file mounts.
     pub binds: Vec<String>,
+    /// Service names of the original file, the targets of added entries.
+    pub services: Vec<String>,
+    /// Host ports the original file publishes, before the user's changes.
+    pub file_ports: Vec<ServicePort>,
 }
 
 /// Use case: an app's settings.
@@ -31,10 +35,12 @@ impl GetAppSettings {
     /// `NotFound` when the app is not installed.
     pub async fn execute(&self, id: &AppId) -> Result<AppSettingsView, DomainError> {
         super::require(self.rt.repo.as_ref(), id).await?;
-        let binds = current_file(&self.rt, id).await?.bind_sources();
+        let file = current_file(&self.rt, id).await?;
         Ok(AppSettingsView {
             settings: self.rt.settings.get(id).await?,
-            binds,
+            binds: file.bind_sources(),
+            services: file.services().map(|(name, _)| name.to_owned()).collect(),
+            file_ports: file.published_ports(),
         })
     }
 }

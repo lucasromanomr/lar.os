@@ -8,13 +8,15 @@ use lar_domain::apps::{
     carry_ports,
 };
 
+use super::get_app_compose::is_edited;
 use super::image_versions::repin;
 use super::{AppsRuntime, JobHandle, JobTicket};
 
 /// Use case: update an app, going back on its own when the new version does not start.
 ///
 /// Store apps move to the catalog's current file, keeping the ports the user
-/// chose; other apps pull their images again (moving tags such as `latest`).
+/// chose; other apps, and store apps whose file the user edited, pull their
+/// images again (moving tags such as `latest`).
 #[derive(Clone, Debug)]
 pub struct UpdateApp {
     rt: AppsRuntime,
@@ -28,7 +30,8 @@ impl UpdateApp {
     pub async fn execute(&self, id: &AppId) -> Result<JobTicket, DomainError> {
         let mut record = super::require(self.rt.repo.as_ref(), id).await?;
         let current = current_file(&self.rt, id).await?;
-        let next = self.next_file(&mut record, &current)?;
+        let edited = is_edited(&self.rt, id, &current).await?;
+        let next = self.next_file(&mut record, &current, edited)?;
         let job = self.rt.board.start(id, JobKind::Update)?;
         let ticket = JobTicket {
             job_id: job.id(),
@@ -79,20 +82,26 @@ impl UpdateApp {
     pub async fn keeps_permissions(&self, id: &AppId) -> Result<bool, DomainError> {
         let mut record = super::require(self.rt.repo.as_ref(), id).await?;
         let current = current_file(&self.rt, id).await?;
-        let next = self.next_file(&mut record, &current)?;
+        let edited = is_edited(&self.rt, id, &current).await?;
+        let next = self.next_file(&mut record, &current, edited)?;
         let (data, root) = (self.rt.files.data_dir(id), &self.rt.defaults.files_root);
         Ok(Permissions::of(&next, &data, root).within(&Permissions::of(&current, &data, root)))
     }
 
-    /// The file to update to; sets the record's new version.
+    /// The file to update to; sets the record's new version. An app whose
+    /// file the user edited keeps that file and only pulls its images again.
     fn next_file(
         &self,
         record: &mut InstalledApp,
         current: &ComposeFile,
+        edited: bool,
     ) -> Result<ComposeFile, DomainError> {
         let AppSource::Store { store_id } = &record.source else {
             return Ok(current.clone());
         };
+        if edited {
+            return Ok(current.clone());
+        }
         let app = self.rt.store_app(&AppId::parse(store_id)?)?;
         let defaults = &self.rt.defaults;
         let fresh = ComposeFile::render(&app.compose, &defaults.store_render(&record.id, BTreeMap::new()))?;
