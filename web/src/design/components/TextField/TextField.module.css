@@ -33,6 +33,20 @@
   box-shadow: inset 0 0 0 1px var(--danger), 0 0 0 3px var(--focus-ring);
 }
 
+.area {
+  height: auto;
+  min-height: calc(var(--control-lg) * 2);
+  padding: var(--space-2) var(--space-3);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  tab-size: 2;
+}
+
 .error {
   font-size: var(--text-footnote);
   color: var(--danger);
