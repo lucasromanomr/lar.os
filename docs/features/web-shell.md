@@ -11,7 +11,7 @@ The LarOS interface is a single-page app in `web/` (Vite + React + strict TypeSc
 
 ## Layouts
 - **Desktop** (windows) when the viewport is at least 900 px wide and the main pointer is fine (mouse or trackpad), or when it is at least 1100×700 px whatever the pointer: an iPad in landscape, a large touch screen. See `desktop.md`.
-  - On touch, windows are moved by the title bar and resized from any edge or corner with finger-sized grab areas (24 px edges, 44 px corners) and a visible grabber in the bottom-right corner. Dock icons do not lift on tap, because a touch hover sticks.
+  - On touch, windows are moved by the title bar and resized from any edge or corner with finger-sized, invisible grab areas (24 px edges, 44 px corners). Dock icons do not lift on tap, because a touch hover sticks.
   - The choice follows size and pointer only, never the user agent, so it switches live when an iPad rotates or enters split view.
 - **Handheld** otherwise (iPhone, iPad in portrait, iPad split view):
   - Home screen over the wallpaper: date, a server card (name, health, storage), a grid of app icons and a glass Dock with pinned apps. A menu holds About and sign out.
