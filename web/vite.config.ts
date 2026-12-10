@@ -16,7 +16,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": { target: "http://localhost:3000", changeOrigin: true, ws: true },
+      // Host stays the dev server's, matching the page's Origin (the terminal WebSocket checks it).
+      "/api": { target: "http://localhost:3000", changeOrigin: false, ws: true },
     },
   },
   test: {

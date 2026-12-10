@@ -18,6 +18,9 @@ Give Lucas a shell on the server itself inside the web interface, without needin
 
 ## Rules and edge cases
 - The route sits behind the login session like all of `/api/v1`; the cookie is checked on the upgrade request.
+- The upgrade is also refused with 403 `forbidden` when the browser's `Origin` does not name the host and port the request was sent to (`Host`, or `X-Forwarded-Host` from a proxy in front of Lar). Browsers send the session cookie on a WebSocket opened by any page, CORS does not cover WebSockets and `SameSite` treats another port of the same host as the same site; without this check a page served on another port could run commands as root. A request without `Origin` (not a browser) is accepted.
+- Input and output flow independently. If the program stops reading its input, the output keeps flowing and closing the browser still ends the session; input waiting for the program is capped at 1 MiB, past which the session ends.
+- After the terminal closes, the server keeps watching the WebSocket while it waits for the exit code: a program that closed its terminal but keeps running (`exec sleep 600 </dev/null >/dev/null 2>&1`) still ends when the browser leaves.
 - A background process still attached to the terminal after `exit` keeps the session open until it ends (same behaviour as SSH).
 - Terminating the shell sends `SIGHUP`, the normal "the terminal closed" signal. A program that ignores that signal survives the session; if this shows up in practice, `SIGKILL` will be sent after a timeout.
 - Invalid control messages do not bring the session down.
