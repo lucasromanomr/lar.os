@@ -79,10 +79,10 @@ docs/features/files.md            descrição do recurso com palavras próprias
    Uma porta só existe quando há algo do mundo de fora (disco, processo, banco, rede, relógio, aleatoriedade) atrás dela.
 3. **Aplicação**: um arquivo por caso de uso, recebendo portas como `Arc<dyn Porta>`, com testes usando portas falsas no próprio arquivo.
 4. **Infraestrutura**: o adaptador, com testes usando fixtures (`tempfile`, `/proc` falso, `db::memory()`).
-5. **API**: em `api/src/<recurso>/mod.rs`, a struct `<Recurso>State` com os casos de uso e `pub fn routes() -> Router<AppState>`; um arquivo por handler com seu DTO (`#[derive(Serialize, TS)] #[serde(rename_all = "camelCase")] #[ts(export)]`). Testes em `crates/api/tests/<recurso>.rs` com `tower::ServiceExt::oneshot`.
+5. **API**: em `api/src/<recurso>/mod.rs`, a struct `<Recurso>State` com os casos de uso e `pub fn routes(state: <Recurso>State) -> Router`, que já aplica o próprio estado; handlers recebem `State<<Recurso>State>`, nunca o `AppState` inteiro. Um arquivo por handler com seu DTO (`#[derive(Serialize, TS)] #[serde(rename_all = "camelCase")] #[ts(export)]`). Testes em `crates/api/tests/<recurso>.rs` montam só `Router::new().nest("/api/v1/<recurso>", <recurso>::routes(state))` com portas falsas e usam `tower::ServiceExt::oneshot`.
 6. **Registro** (os únicos arquivos compartilhados; mexa só na sua linha):
    - `crates/api/src/state.rs`: um campo `pub <recurso>: crate::<recurso>::<Recurso>State`.
-   - `crates/api/src/lib.rs`: `pub mod <recurso>;` e um `.nest("/api/v1/<recurso>", <recurso>::routes())`.
+   - `crates/api/src/lib.rs`: `pub mod <recurso>;` e um `.nest("/api/v1/<recurso>", <recurso>::routes(state.<recurso>))`.
    - `crates/server/src/main.rs`: a montagem do `<Recurso>State`.
    - `crates/*/src/lib.rs`: `pub mod <recurso>;`.
    - `Cargo.toml` da raiz: novas dependências em `[workspace.dependencies]`, em ordem alfabética dentro do bloco.
