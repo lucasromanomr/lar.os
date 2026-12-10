@@ -53,7 +53,7 @@ async fn follow(url: &str, limits: Limits) -> Result<String, DomainError> {
             let next = next.ok_or(DomainError::Unavailable("a redirect has no target"))?;
             url = parse(
                 url.join(next)
-                    .map_err(|_| invalid("a redirect target is not a link"))?
+                    .map_err(|_| invalid("compose_url_redirect_invalid", "a redirect target is not a link"))?
                     .as_str(),
             )?;
             continue;
@@ -64,18 +64,21 @@ async fn follow(url: &str, limits: Limits) -> Result<String, DomainError> {
         }
         return read_limited(res, limits.max_bytes).await;
     }
-    Err(invalid("the link redirects too many times"))
+    Err(invalid(
+        "compose_url_too_many_redirects",
+        "the link redirects too many times",
+    ))
 }
 
 /// An `https` link with a host and no credentials.
 fn parse(raw: &str) -> Result<Url, DomainError> {
-    let url = Url::parse(raw).map_err(|_| invalid("the link is not valid"))?;
+    let url = Url::parse(raw).map_err(|_| invalid("compose_url_invalid", "the link is not valid"))?;
     if url.scheme() != "https"
         || url.host_str().is_none()
         || !url.username().is_empty()
         || url.password().is_some()
     {
-        return Err(invalid("only https links are allowed"));
+        return Err(invalid("compose_url_not_https", "only https links are allowed"));
     }
     Ok(url)
 }
@@ -94,6 +97,7 @@ async fn public_addrs(url: &Url) -> Result<(String, Vec<SocketAddr>), DomainErro
         .collect();
     if addrs.is_empty() || addrs.iter().any(|a| !is_public_ip(a.ip())) {
         return Err(invalid(
+            "compose_url_private",
             "links to this network or to private addresses are not allowed",
         ));
     }
@@ -105,7 +109,12 @@ pub(crate) async fn read_limited(
     mut res: reqwest::Response,
     max_bytes: usize,
 ) -> Result<String, DomainError> {
-    let too_big = || invalid("the file is too large for a compose file");
+    let too_big = || {
+        invalid(
+            "compose_file_too_large",
+            "the file is too large for a compose file",
+        )
+    };
     if res.content_length().is_some_and(|n| n > max_bytes as u64) {
         return Err(too_big());
     }
@@ -116,7 +125,7 @@ pub(crate) async fn read_limited(
         }
         body.extend_from_slice(&chunk);
     }
-    String::from_utf8(body).map_err(|_| invalid("the file is not text"))
+    String::from_utf8(body).map_err(|_| invalid("compose_file_not_text", "the file is not text"))
 }
 
 /// reqwest is built without a TLS provider; Lar uses ring everywhere (it
@@ -126,8 +135,8 @@ fn use_ring_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
-fn invalid(message: &str) -> DomainError {
-    DomainError::Invalid(message.to_owned())
+fn invalid(code: &'static str, message: &str) -> DomainError {
+    DomainError::invalid(code, message)
 }
 
 fn unreachable(e: reqwest::Error) -> DomainError {
@@ -161,7 +170,7 @@ mod tests {
             "https://0x7f000001/c.yml",
         ] {
             let err = fetch_text(url, LIMITS).await.unwrap_err();
-            assert!(matches!(err, DomainError::Invalid(_)), "{url}: {err:?}");
+            assert!(matches!(err, DomainError::Rule { .. }), "{url}: {err:?}");
         }
     }
 
@@ -187,14 +196,10 @@ mod tests {
         let res = client.get(serve(b"services: {}\n").await).send().await.unwrap();
         assert_eq!(read_limited(res, 64).await.unwrap(), "services: {}\n");
         let res = client.get(serve(&[b'x'; 200]).await).send().await.unwrap();
-        assert!(matches!(
-            read_limited(res, 64).await,
-            Err(DomainError::Invalid(_))
-        ));
+        let err = read_limited(res, 64).await.unwrap_err();
+        assert_eq!(err.code(), Some("compose_file_too_large"));
         let res = client.get(serve(&[0xff, 0xfe]).await).send().await.unwrap();
-        assert!(matches!(
-            read_limited(res, 64).await,
-            Err(DomainError::Invalid(_))
-        ));
+        let err = read_limited(res, 64).await.unwrap_err();
+        assert_eq!(err.code(), Some("compose_file_not_text"));
     }
 }

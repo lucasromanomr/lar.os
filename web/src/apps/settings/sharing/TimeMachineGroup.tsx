@@ -42,18 +42,19 @@ export function TimeMachineGroup({ value, taken, onSave }: Props) {
       <ListRow
         leading={<AppIcon icon={History} tone="green" size={30} />}
         title={t("settings.sharing.tm.enabled")}
-        trailing={<Toggle label={t("settings.sharing.tm.enabled")} checked={form.enabled} onChange={(enabled) => set({ enabled })} />}
+        trailing={<Toggle label={t("settings.sharing.tm.enabled")} checked={form.enabled} disabled={saving} onChange={(enabled) => set({ enabled })} />}
       />
       <li>
         <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
+          {/* Frozen while saving, so the answer is never shown as "Saved" for edits made after it was sent. */}
           <div className={styles.tmFields}>
-            <TextField label={t("settings.sharing.name")} value={form.name} autoComplete="off"
+            <TextField label={t("settings.sharing.name")} value={form.name} disabled={saving} autoComplete="off"
               onChange={(e) => set({ name: e.currentTarget.value })} error={err(errors.name)} />
-            <TextField label={t("settings.sharing.folder")} value={form.path} autoComplete="off"
+            <TextField label={t("settings.sharing.folder")} value={form.path} disabled={saving} autoComplete="off"
               onChange={(e) => set({ path: e.currentTarget.value })} error={err(errors.path)} />
-            <TextField label={t("settings.sharing.tm.quota")} value={form.quota} inputMode="numeric" placeholder={t("settings.sharing.tm.noLimit")}
+            <TextField label={t("settings.sharing.tm.quota")} value={form.quota} disabled={saving} inputMode="numeric" placeholder={t("settings.sharing.tm.noLimit")}
               onChange={(e) => set({ quota: e.currentTarget.value })} error={err(errors.quota)} />
-            <TextField label={t("settings.sharing.users")} value={form.users} autoComplete="off" autoCapitalize="none"
+            <TextField label={t("settings.sharing.users")} value={form.users} disabled={saving} autoComplete="off" autoCapitalize="none"
               onChange={(e) => set({ users: e.currentTarget.value })} error={err(errors.users)} />
           </div>
           <div className={styles.tmActions}>

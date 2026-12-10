@@ -3,10 +3,17 @@ import { energyBars, formatKwh, formatMoney, formatWatts, parseCurrency, parseTa
 
 describe("energyBars", () => {
   it("labels hours, weekdays and months", () => {
-    const day = energyBars("day", [{ start: "2026-12-10T14:00:00Z", kwh: 0.01 }], "en-GB", "UTC");
+    const day = energyBars("day", [{ start: "2026-12-10T14:00:00Z", kwh: 0.01 }], "en-GB", 0);
     expect(day[0]).toEqual({ label: "14", description: "14:00", value: 0.01 });
-    expect(energyBars("week", [{ start: "2026-12-07T00:00:00Z", kwh: 1 }], "en-GB", "UTC")[0]?.label).toBe("Mon");
-    expect(energyBars("year", [{ start: "2026-12-01T00:00:00Z", kwh: 1 }], "pt-BR", "UTC")[0]?.description).toMatch(/dezembro/);
+    expect(energyBars("week", [{ start: "2026-12-07T00:00:00Z", kwh: 1 }], "en-GB", 0)[0]?.label).toBe("Mon");
+    expect(energyBars("year", [{ start: "2026-12-01T00:00:00Z", kwh: 1 }], "pt-BR", 0)[0]?.description).toMatch(/dezembro/);
+  });
+
+  it("names buckets in the server's calendar", () => {
+    // A São Paulo server starts December at 03:00 UTC; a UTC server at 00:00 UTC, whatever the browser's zone.
+    expect(energyBars("year", [{ start: "2026-12-01T03:00:00Z", kwh: 1 }], "en-GB", -3 * 3600)[0]?.label).toBe("Dec");
+    expect(energyBars("year", [{ start: "2026-12-01T00:00:00Z", kwh: 1 }], "en-GB", 0)[0]?.label).toBe("Dec");
+    expect(energyBars("week", [{ start: "2026-12-06T18:30:00Z", kwh: 1 }], "en-GB", 5.5 * 3600)[0]?.label).toBe("Mon");
   });
 });
 

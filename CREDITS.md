@@ -12,6 +12,7 @@ Third-party material included in this repository:
 | `.claude/skills/*` | see `.claude/skills/README.md` | MIT, BSD-3-Clause, CC BY-SA 4.0 |
 | `crates/infrastructure/tests/fixtures/casaos/Apps/*/docker-compose.yml` (4 apps, tests only) | [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore), © IceWhale Technology | Apache-2.0 (see `LICENSE` in the same folder) |
 | `web/public/wallpapers/*.webp` (8 photos: bahamas-shallows, bahamas-blue, patagonia-ice, andes-snow, aurora-green, aurora-limb, orbit-sunset, twilight-limb) | NASA Image and Video Library, ISS crew Earth observations (`iss064e002482`, `iss069e022551`, `iss030e091253`, `iss037e005104`, `iss030e119777`, `iss062e148363`, `iss028e007274`, `iss023e057948`), courtesy of NASA; resized and cropped | Public domain (NASA media guidelines; no NASA endorsement implied) |
+| Nunito and Inter variable fonts (bundled into the web build via `@fontsource-variable/nunito` and `@fontsource-variable/inter`) | [Nunito](https://github.com/googlefonts/nunito) © The Nunito Project Authors; [Inter](https://github.com/rsms/inter) © The Inter Project Authors; packaged by [Fontsource](https://fontsource.org) | SIL Open Font License 1.1 (font files), MIT (Fontsource packaging) |
 
 ## CasaOS AppStore
 The store catalog is read from [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore), Apache-2.0, © IceWhale Technology. LarOS downloads the catalog at run time; the only files from that repository kept here are four test samples, listed in the table above.

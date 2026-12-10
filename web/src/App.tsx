@@ -6,6 +6,7 @@ import { t } from "./i18n";
 import { Wallpaper } from "./shell/common/Wallpaper";
 import { Shell } from "./shell/Shell";
 import { Welcome } from "./welcome/Welcome";
+import styles from "./App.module.css";
 
 /** Root: sign-in or setup until there is a session, then the shell. */
 export function App() {
@@ -17,7 +18,12 @@ export function App() {
       return (
         <>
           <Wallpaper />
-          <EmptyState icon={CloudOff} title={t("app.unreachable")} actions={<Button variant="primary" onClick={retry}>{t("common.retry")}</Button>} />
+          {/* Above the fixed wallpaper, which would otherwise cover the message and the button. */}
+          <main className={styles.overWallpaper}>
+            <div className={`${styles.card} material-thick sq`}>
+              <EmptyState icon={CloudOff} title={t("app.unreachable")} actions={<Button variant="primary" onClick={retry}>{t("common.retry")}</Button>} />
+            </div>
+          </main>
         </>
       );
     case "setup":

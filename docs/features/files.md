@@ -30,7 +30,8 @@ The server runs as root, so a badly resolved path would be an open door to the w
 - `Content-Disposition: attachment` with the name in `filename*` (RFC 5987, UTF-8) and an ASCII version in `filename`. With `&inline=1` the disposition is `inline`, to preview images and play video.
 - Support for `Range: bytes=a-b`, `bytes=a-` and `bytes=-n` (a single range). Answers `206` with `Content-Range`; an unsatisfiable range (start beyond the end) answers `416` with `Content-Range: bytes */<size>`. Multiple ranges or a malformed header are ignored and the whole file is sent. Every response announces `Accept-Ranges: bytes`.
 - Since files come from anywhere, the response carries `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`, so that an uploaded HTML file cannot run scripts with the user's session.
-- Folders cannot be downloaded (`400`).
+- Only regular files download: folders, pipes (FIFOs), sockets and devices answer `400`. The type is checked before the file is opened, because opening a pipe would wait for a writer forever.
+- The body never goes past the size announced in `Content-Length`, even if the file grows while it is sent (a log, for example).
 
 ## Upload
 `POST /api/v1/files/upload?dir=<folder>&name=<name>[&overwrite=1]`, with the raw file as the body:
@@ -63,7 +64,9 @@ The server runs as root, so a badly resolved path would be an open door to the w
 - `GET /trash`: lists the items, newest first.
 - `POST /trash/{id}/restore`: returns the item to its original path, recreating parent folders that disappeared. `409` if something already exists there.
 - `DELETE /trash/{id}`: deletes permanently (`204`, no body).
-- The files root and the data folder may be on different disks. In that case moving is not a simple rename: the item is copied (links stay links) and the original is deleted afterwards.
+- The files root and the data folder may be on different disks. In that case moving is not a simple rename: the item is copied (links stay links) into a private hidden folder `.lar-move-*` next to the destination, published under its final name only when complete (never replacing something that appeared there meanwhile), and the original is deleted afterwards. Folder permissions are kept. A failed copy removes only its own hidden folder.
+- If the copy completed but deleting the original failed, the trash keeps the item listed (and restorable) and the request answers with the error.
+- While an item is moving into the trash, being restored or being deleted, it is hidden from the list and other requests on it answer `404`; so two requests never act on the same item at once. If LarOS stops in the middle, the next listing shows the item again when its copy is in the trash, or drops the record when it is not; a copy that cannot be checked (a read error other than "not found") keeps its record and the listing fails. Recovery never touches an item that another request has claimed in the meantime.
 
 ## Errors
 LarOS's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 conflict`, `500 internal` with no details for the client.
@@ -71,4 +74,4 @@ LarOS's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 confli
 ## Known limits
 - Between the path check and the operation there is a short window in which a link could be swapped on disk. Only someone who can already write inside the root could do this; acceptable for a one-person server.
 - Copies, compress and extract run inside the request: copying a very large folder keeps the request open until it ends.
-- Rename and move check whether the destination is free and then rename; two simultaneous requests for the same name may make one overwrite the other.
+- Rename and move never replace an existing item, even one that appears at the last moment (the kernel's no-replace rename). A file system that cannot do a no-replace rename (some FUSE mounts, such as ntfs-3g) fails the rename or move with `500` instead of risking an overwrite.

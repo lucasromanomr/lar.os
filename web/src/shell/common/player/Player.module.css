@@ -21,7 +21,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--label-on-accent);
 }
 

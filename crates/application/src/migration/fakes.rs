@@ -73,6 +73,7 @@ impl UserRepository for MemoryUsers {
 pub struct Recorder {
     pub calls: Mutex<Vec<String>>,
     pub fail_install: bool,
+    pub fail_park: bool,
 }
 
 impl Recorder {
@@ -85,6 +86,9 @@ impl Recorder {
 impl LegacyStacks for Recorder {
     async fn park(&self, project: &str) -> Result<usize, DomainError> {
         self.log(format!("park {project}"));
+        if self.fail_park {
+            return Err(DomainError::Conflict("name in use".into()));
+        }
         Ok(1)
     }
     async fn restore(&self, project: &str) -> Result<(), DomainError> {

@@ -1452,6 +1452,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
+ "futures-util",
  "hyper",
  "hyper-util",
  "lar-api",

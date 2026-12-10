@@ -35,16 +35,30 @@
   overflow-wrap: anywhere;
 }
 
-
 .linkIcon {
-  --sq-r: var(--radius-xs);
+  --sq-r: var(--radius-sm);
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--sq-r);
-  background: var(--fill);
+  background: var(--accent-soft);
+}
+
+/* Page glyphs sit in the accent colour and follow the label on the selected (accent) row. */
+.glyph {
+  display: inline-flex;
   color: var(--accent);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.glyph svg {
+  width: 16px;
+  height: 16px;
+}
+
+[aria-current="page"] .glyph {
+  color: inherit;
 }
 
 .linkIcon svg {

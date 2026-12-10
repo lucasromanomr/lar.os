@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::files::{ByteRange, Download, Entry, FileStore, RelativePath};
+use lar_domain::files::{ByteRange, Download, Entry, EntryKind, FileStore, RelativePath};
 use lar_domain::share_links::ShareContent;
 
 use crate::files::LocalFileStore;
@@ -22,7 +22,13 @@ impl LocalShareContent {
 #[async_trait]
 impl ShareContent for LocalShareContent {
     async fn stat(&self, path: &RelativePath) -> Result<Entry, DomainError> {
-        self.files.stat(path).await
+        let entry = self.files.stat(path).await?;
+        if entry.kind == EntryKind::Dir {
+            // A folder must be one a link can be scoped to: never the files root
+            // reached through a symlink.
+            self.files.scoped(path).await?;
+        }
+        Ok(entry)
     }
 
     async fn list(&self, folder: &RelativePath, inner: &RelativePath) -> Result<Vec<Entry>, DomainError> {
@@ -78,6 +84,16 @@ mod tests {
         ));
         assert!(matches!(
             content.list(&p("shared"), &p("escape")).await,
+            Err(DomainError::Forbidden)
+        ));
+        // A symlink to the files root is not a folder that may be shared.
+        symlink(root, root.join("alias")).unwrap();
+        assert!(matches!(
+            content.stat(&p("alias")).await,
+            Err(DomainError::Forbidden)
+        ));
+        assert!(matches!(
+            content.list(&p("alias"), &p("private")).await,
             Err(DomainError::Forbidden)
         ));
         // A file share is read straight from the files root.

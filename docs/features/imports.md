@@ -35,7 +35,9 @@ folder, `409` when 32 jobs are already waiting.
 1. **Scan** the source, recursively. Only regular files are taken: symlinks are
    never followed (not to folders, not to files), and sockets, devices, names
    that are not UTF-8 and LarOS's own `.lar-import-*` temp files are skipped. An
-   unreadable sub-folder is skipped with a log line. At most 200,000 files.
+   unreadable sub-folder is skipped with a log line, but an error while reading
+   a folder's entries fails the scan, so no file is left out unnoticed. A
+   cancel is checked before each entry. At most 200,000 files.
 2. **Filter**: `media` keeps photos and videos by extension, case-insensitive:
    jpg, jpeg, heic, heif, png, gif, webp, tif, tiff, avif, the raw formats dng,
    raw, cr2, cr3, nef, nrw, arw, srf, sr2, orf, rw2, raf, pef, srw, x3f, and
@@ -58,7 +60,10 @@ folder, `409` when 32 jobs are already waiting.
      target folder, is flushed to disk, gets the source's modification time and
      is renamed into place without replacing anything. A failure or a cancel
      deletes the temp file, so a half file is never visible;
-   - for `move`, the source file is deleted only after its copy is complete.
+   - for `move`, the source file is deleted only after its copy is complete,
+     and only if it is still the file that was read: if something replaced
+     the name meanwhile (say, an upload), the new file is kept and the item
+     is recorded as failed.
 5. A file that fails (unreadable, disk full, name clash in a race) is recorded
    as `path: reason` and the job goes on. A scan that fails fails the job.
 
@@ -80,7 +85,8 @@ order, so two imports never compete for the same card or disk. Cancelling:
   current chunk and removes its partial file; files already copied stay. A
   queued job is marked cancelled when its turn comes, without touching any file.
   `409` for a finished job, `404` for an unknown one.
-- At server shutdown the running job is cancelled the same way and awaited.
+- At server shutdown the running job is cancelled the same way and awaited;
+  queued jobs stop being tracked, so their event streams end at once.
 - At start-up, jobs left `queued` or `running` by a previous run are marked
   `failed` with "interrupted by a server restart".
 

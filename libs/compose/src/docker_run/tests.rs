@@ -129,7 +129,10 @@ fn rejects_bad_values() {
         "docker run -v 'bad name:/x' nginx",
     ] {
         assert!(
-            matches!(from_docker_run(line), Err(ConvertError::Invalid(_))),
+            matches!(
+                from_docker_run(line),
+                Err(ConvertError::BadValue { .. } | ConvertError::Unsupported(_))
+            ),
             "{line}"
         );
     }

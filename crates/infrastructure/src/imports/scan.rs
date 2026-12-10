@@ -16,7 +16,9 @@ const MAX_FILES: usize = 200_000;
 
 /// Every regular file below `real` (the real path of `source`). Symlinks,
 /// sockets, devices, names that are not UTF-8 and our own temp files are
-/// skipped; unreadable sub-folders are skipped with a warning.
+/// skipped; sub-folders that cannot be opened are skipped with a warning, but
+/// an error while reading a folder's entries fails the scan, so no file goes
+/// missing from the plan unnoticed. Cancelling is checked before every entry.
 pub(super) fn walk(
     real: PathBuf,
     source: RelativePath,
@@ -39,7 +41,11 @@ pub(super) fn walk(
             }
         };
         first = false;
-        for item in read.flatten() {
+        for item in read {
+            if cancel.is_cancelled() {
+                return Ok(Vec::new());
+            }
+            let item = item.map_err(|e| DomainError::external("import scan", e))?;
             let Some(name) = item.file_name().to_str().and_then(|n| FileName::parse(n).ok()) else {
                 continue;
             };

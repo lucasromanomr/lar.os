@@ -52,7 +52,10 @@ impl lar_domain::apps::ComposeSources for World {
 
     fn convert_docker_run(&self, command: &str) -> Result<lar_domain::apps::ConvertedCompose, DomainError> {
         if command.contains("--bogus") {
-            return Err(DomainError::Invalid("unsupported options: --bogus".into()));
+            return Err(
+                DomainError::invalid("custom_flags_unsupported", "unsupported options: --bogus")
+                    .with("flags", "--bogus"),
+            );
         }
         Ok(lar_domain::apps::ConvertedCompose {
             compose: "services:\n  demo:\n    image: busybox\n    privileged: true\n    ports: ['9000:80']\n"

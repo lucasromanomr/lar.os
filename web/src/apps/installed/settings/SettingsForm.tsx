@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type ImagePolicyDto, type RestartPolicyDto } from "@/api/appJobs";
-import { ApiError } from "@/api/client";
+import { apiErrorText } from "@/api/errorKey";
 import { Button, ListGroup, ListRow, Section, Segmented, type SegmentedOption, SheetFooter, TextField, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
@@ -45,7 +45,7 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
         setDraft(draftOf(answer.settings));
         onSaved?.(answer.settings);
       },
-      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.code === "invalid" ? t("installed.settings.invalid") : t("installed.actionFailed"))),
+      (e: unknown) => (setSending(false), setError(apiErrorText(e, { invalid: "installed.settings.invalid" }, "installed.actionFailed"))),
     );
   };
 

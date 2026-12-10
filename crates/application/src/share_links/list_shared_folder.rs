@@ -5,6 +5,7 @@ use lar_domain::files::{Entry, EntryKind, RelativePath};
 use lar_domain::share_links::{ShareContent, ShareToken};
 
 use super::ShareAccess;
+use super::access::hide_missing;
 
 /// Use case (public): list a folder inside a shared folder.
 #[derive(Clone)]
@@ -39,7 +40,7 @@ impl ListSharedFolder {
         if !link.is_folder {
             return Err(DomainError::Invalid("this link shares a single file".into()));
         }
-        let mut entries = self.content.list(&link.path, inner).await?;
+        let mut entries = self.content.list(&link.path, inner).await.map_err(hide_missing)?;
         entries.sort_by_cached_key(|e| (e.kind != EntryKind::Dir, e.name.to_lowercase()));
         Ok(entries)
     }

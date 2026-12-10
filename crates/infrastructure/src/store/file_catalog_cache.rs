@@ -42,7 +42,12 @@ impl CatalogCache for FileCatalogCache {
         let bytes = match tokio::fs::read(&self.path).await {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(DomainError::external(WHAT, e)),
+            // Unreadable is the same as missing: the refresh downloads it again
+            // instead of leaving the store empty.
+            Err(e) => {
+                tracing::warn!(path = %self.path.display(), error = %e, "app catalog cache unreadable, ignored");
+                return Ok(None);
+            }
         };
         let parsed = tokio::task::spawn_blocking(move || serde_json::from_slice::<FileCatalog>(&bytes))
             .await
@@ -58,6 +63,11 @@ impl CatalogCache for FileCatalogCache {
                 return Ok(None);
             }
         };
+        if catalog.apps().is_empty() {
+            // Its ETag would make every refresh answer "unchanged" and keep the store empty.
+            tracing::warn!(path = %self.path.display(), "app catalog cache holds no valid app, ignored");
+            return Ok(None);
+        }
         self.set(Some(catalog.clone()));
         Ok(Some(catalog))
     }
@@ -341,5 +351,28 @@ mod tests {
         let loaded = FileCatalogCache::new(dir.path()).load().await.unwrap().unwrap();
         assert_eq!(loaded.apps().len(), 3);
         assert!(loaded.featured().iter().all(|id| id.as_str() != "qui"));
+    }
+
+    #[tokio::test]
+    async fn a_cache_left_with_no_valid_app_is_a_miss() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = FileCatalogCache::new(dir.path());
+        cache.save(sample("\"v1\"")).await.unwrap();
+        let path = dir.path().join("catalog.json");
+        let text = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"id\":\"", "\"id\":\"../");
+        std::fs::write(&path, text).unwrap();
+        let again = FileCatalogCache::new(dir.path());
+        assert!(again.load().await.unwrap().is_none());
+        assert!(again.current().is_none());
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_cache_is_a_miss() {
+        let dir = tempfile::tempdir().unwrap();
+        // A directory where the file should be cannot be read as one.
+        std::fs::create_dir(dir.path().join("catalog.json")).unwrap();
+        assert!(FileCatalogCache::new(dir.path()).load().await.unwrap().is_none());
     }
 }

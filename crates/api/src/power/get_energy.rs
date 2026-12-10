@@ -40,6 +40,8 @@ pub struct EnergyDto {
     #[ts(as = "PowerSourceDto")]
     pub source: String,
     pub includes_peripherals: bool,
+    /// Seconds east of UTC at which days and months were cut; label points in this calendar.
+    pub utc_offset: i32,
 }
 
 /// `GET /api/v1/power/energy?range=day|week|month|year`.
@@ -65,5 +67,6 @@ pub async fn handle(
         tariff_per_kwh: u.settings.tariff_per_kwh(),
         source: u.source.as_str().to_owned(),
         includes_peripherals: u.source.includes_peripherals(),
+        utc_offset: u.utc_offset.whole_seconds(),
     }))
 }

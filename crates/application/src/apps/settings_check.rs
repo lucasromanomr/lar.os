@@ -34,9 +34,8 @@ pub(super) async fn ensure_free_ports(
 ) -> Result<(), DomainError> {
     let next = base.with_settings(settings, &GpuDevices::default());
     if let Some(port) = next.clashing_port() {
-        return Err(DomainError::Invalid(format!(
-            "host port {port} is published twice"
-        )));
+        let message = format!("host port {port} is published twice");
+        return Err(DomainError::invalid("app_host_port_twice", message).with("port", port));
     }
     let own: BTreeSet<u16> = match rt.files.read_compose(id).await? {
         Some(text) => ComposeFile::parse(&text)

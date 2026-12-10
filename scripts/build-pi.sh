@@ -62,8 +62,17 @@ install -m 644 deploy/lar.service deploy/lar.env.example "$STAGE/"
 install -m 755 deploy/install.sh deploy/uninstall.sh scripts/backup-homeio.sh "$STAGE/"
 install -m 644 docs/features/install.md "$STAGE/INSTALL.md"
 printf '%s %s\n' "$VERSION" "$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" >"$STAGE/VERSION"
-tar -C dist --owner=0 --group=0 -czf "dist/$NAME.tar.gz" "$NAME"
-(cd dist && sha256sum "$NAME.tar.gz" >"$NAME.tar.gz.sha256")
+# Files in the archive belong to root. GNU tar (Linux) and bsdtar (macOS) spell
+# that differently; COPYFILE_DISABLE keeps macOS's ._ metadata files out.
+if [[ $(tar --version 2>/dev/null) == *"GNU tar"* ]]; then
+  OWNER=(--owner=0 --group=0)
+else
+  OWNER=(--uid 0 --gid 0 --uname root --gname root)
+fi
+COPYFILE_DISABLE=1 tar -C dist "${OWNER[@]}" -czf "dist/$NAME.tar.gz" "$NAME"
+# Same "hash  name" line from coreutils (Linux) or shasum (macOS).
+if command -v sha256sum >/dev/null; then SHA256=(sha256sum); else SHA256=(shasum -a 256); fi
+(cd dist && "${SHA256[@]}" "$NAME.tar.gz" >"$NAME.tar.gz.sha256")
 rm -rf "$STAGE"
 
 echo

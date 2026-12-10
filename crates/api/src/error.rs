@@ -2,7 +2,9 @@ use axum::Json;
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use lar_domain::DomainError;
+use std::collections::BTreeMap;
+
+use lar_domain::{DomainError, RuleKind};
 use serde::Serialize;
 
 /// Maps domain errors to HTTP. The only place that knows both.
@@ -10,10 +12,14 @@ use serde::Serialize;
 pub struct ApiError(pub DomainError);
 
 /// Error body of every failed request: `{ "error": "...", "code": "not_found" }`.
+/// A broken rule carries its own code (`app_port_in_use`) and the values the
+/// UI fills into its translated text: `"params": { "port": "8080" }`.
 #[derive(Serialize)]
-struct Body {
+struct Body<'a> {
     error: String,
     code: &'static str,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    params: BTreeMap<&'static str, &'a str>,
 }
 
 impl From<DomainError> for ApiError {
@@ -43,6 +49,10 @@ impl IntoResponse for ApiError {
             DomainError::Invalid(_) => (StatusCode::BAD_REQUEST, "invalid"),
             DomainError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
             DomainError::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
+            DomainError::Rule { code, kind, .. } => match kind {
+                RuleKind::Invalid => (StatusCode::BAD_REQUEST, *code),
+                RuleKind::Conflict => (StatusCode::CONFLICT, *code),
+            },
             DomainError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             DomainError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             DomainError::TrialMode => (StatusCode::FORBIDDEN, "trial_mode"),
@@ -58,6 +68,10 @@ impl IntoResponse for ApiError {
         } else {
             self.0.to_string()
         };
-        (status, Json(Body { error, code })).into_response()
+        let params = match &self.0 {
+            DomainError::Rule { params, .. } => params.iter().map(|(k, v)| (*k, v.as_str())).collect(),
+            _ => BTreeMap::new(),
+        };
+        (status, Json(Body { error, code, params })).into_response()
     }
 }

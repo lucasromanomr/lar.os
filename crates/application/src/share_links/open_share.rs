@@ -6,7 +6,7 @@ use lar_domain::files::Entry;
 use lar_domain::share_links::{ShareContent, ShareToken};
 
 use super::ShareAccess;
-use super::access::not_found;
+use super::access::hide_missing;
 
 /// What a visitor sees when opening a link.
 #[derive(Debug, Clone)]
@@ -44,11 +44,7 @@ impl OpenShare {
         let link = self.access.active(token, now).await?;
         let unlocked = self.access.is_unlocked(&link, grant, now).await?;
         let item = if unlocked {
-            match self.content.stat(&link.path).await {
-                Ok(entry) => Some(entry),
-                Err(DomainError::NotFound(_) | DomainError::Forbidden) => return Err(not_found()),
-                Err(e) => return Err(e),
-            }
+            Some(self.content.stat(&link.path).await.map_err(hide_missing)?)
         } else {
             None
         };

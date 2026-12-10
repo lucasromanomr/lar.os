@@ -147,7 +147,7 @@ fn rejects_unsafe_or_broken_entries() {
     ];
     for o in bad {
         assert!(
-            matches!(o.check(&file(), &ROOTS), Err(DomainError::Invalid(_))),
+            matches!(o.check(&file(), &ROOTS), Err(DomainError::Rule { .. })),
             "{o:?}"
         );
     }

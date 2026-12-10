@@ -10,7 +10,7 @@
   --label: light-dark(#1d1d1f, #f5f5f7);
   --label-2: light-dark(rgb(29 29 31 / 0.68), rgb(245 245 247 / 0.7));
   --label-3: light-dark(rgb(29 29 31 / 0.45), rgb(245 245 247 / 0.45));
-  --label-on-accent: #fff;
+  --label-on-accent: #ffffff;
 
   /* Translucent fills for controls sitting on any surface. */
   --fill: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24));
@@ -39,6 +39,13 @@
   --accent: light-dark(#0a6cf5, #2d8cff);
   --accent-hover: light-dark(#085ed6, #4a9dff);
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  /*
+   * Filled controls (primary buttons, highlighted rows) put --label-on-accent on --accent-fill.
+   * The fill is the same in both themes and keeps that pair at 4.5:1 or more (WCAG AA for
+   * text), hover included; --accent alone is too light for white text in dark mode.
+   */
+  --accent-fill: #0a6cf5;
+  --accent-fill-hover: #085ed6;
   --focus-ring: color-mix(in srgb, var(--accent) 55%, transparent);
 
   /* Text drawn straight on the wallpaper, and the dim layer over it (Mission Control, sheets). */
@@ -50,13 +57,13 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
-:root[data-accent="purple"] { --accent: light-dark(#9a3fd0, #bf5af2); --accent-hover: light-dark(#8634b8, #ca72f5); }
-:root[data-accent="pink"] { --accent: light-dark(#e0306a, #ff375f); --accent-hover: light-dark(#c9285e, #ff5577); }
-:root[data-accent="red"] { --accent: light-dark(#e0352b, #ff453a); --accent-hover: light-dark(#c72d24, #ff6259); }
-:root[data-accent="orange"] { --accent: light-dark(#e86d00, #ff9f0a); --accent-hover: light-dark(#cf6100, #ffb03a); }
-:root[data-accent="yellow"] { --accent: light-dark(#c99500, #ffd60a); --accent-hover: light-dark(#b38500, #ffdf3d); --label-on-accent: light-dark(#fff, #1d1d1f); }
-:root[data-accent="green"] { --accent: light-dark(#23963f, #30d158); --accent-hover: light-dark(#1f8538, #52da74); }
-:root[data-accent="graphite"] { --accent: light-dark(#6e6e73, #98989d); --accent-hover: light-dark(#5c5c61, #aeaeb2); }
+:root[data-accent="purple"] { --accent: light-dark(#9a3fd0, #bf5af2); --accent-hover: light-dark(#8634b8, #ca72f5); --accent-fill: #9a3fd0; --accent-fill-hover: #8634b8; }
+:root[data-accent="pink"] { --accent: light-dark(#e0306a, #ff375f); --accent-hover: light-dark(#c9285e, #ff5577); --accent-fill: #de2562; --accent-fill-hover: #c71e56; }
+:root[data-accent="red"] { --accent: light-dark(#e0352b, #ff453a); --accent-hover: light-dark(#c72d24, #ff6259); --accent-fill: #df2d22; --accent-fill-hover: #c5261d; }
+:root[data-accent="orange"] { --accent: light-dark(#e86d00, #ff9f0a); --accent-hover: light-dark(#cf6100, #ffb03a); --accent-fill: #ba5700; --accent-fill-hover: #a64e00; }
+:root[data-accent="yellow"] { --accent: light-dark(#c99500, #ffd60a); --accent-hover: light-dark(#b38500, #ffdf3d); --label-on-accent: #1d1d1f; --accent-fill: #f0b400; --accent-fill-hover: #ffc933; }
+:root[data-accent="green"] { --accent: light-dark(#23963f, #30d158); --accent-hover: light-dark(#1f8538, #52da74); --accent-fill: #1f8538; --accent-fill-hover: #1c7732; }
+:root[data-accent="graphite"] { --accent: light-dark(#6e6e73, #98989d); --accent-hover: light-dark(#5c5c61, #aeaeb2); --accent-fill: #6e6e73; --accent-fill-hover: #5c5c61; }
 
 /* Fixed swatch colours used by the accent pickers (independent of the current accent). */
 :root {

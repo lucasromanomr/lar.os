@@ -22,9 +22,10 @@ revoke it at any time.
 - **Expiry**: optional, from 1 second up to 365 days after creation.
 - **Password**: optional, same rules as account passwords (at least 8
   characters), stored as an Argon2 hash and never returned.
-- **Download limit**: optional, 1 to 1,000,000. Every download that starts at
-  the first byte counts one; requests that resume a file (a `Range` starting
-  after byte 0) don't count, so video players and resumed downloads are not
+- **Download limit**: optional, 1 to 1,000,000. Every download that sends
+  the first byte counts one (decided on the resolved range, so `bytes=-<n>`
+  covering the whole file counts too); requests that resume a file (a range
+  starting after byte 0) don't count, so video players and resumed downloads are not
   charged several times. For a folder link every file downloaded from it counts.
 - **Unlock grant**: after the right password, the browser receives a cookie that
   opens that link (and only that link) for one hour. Grants are random tokens
@@ -130,13 +131,15 @@ A file link gives `400`.
 File link: no `path`. Folder link: `path` names a file inside the folder.
 Streams the file with single-range support (`Range: bytes=...`, `206`, `416`),
 `Content-Disposition: attachment`, `nosniff`, `no-store`, `no-referrer` and a
-sandbox CSP. A locked link gives `401`; a used-up link `404`.
+sandbox CSP. A locked link gives `401`; a used-up link `404`. `HEAD` is
+refused with `405`: answering it would run the download and use one up.
 
 ## Rules and edge cases
 
 - The path given at creation is checked like every files path: relative, no
   `.`/`..`, no NUL, and its real location (after symlinks) must be inside the
-  files root.
+  files root. A folder whose real location is the files root itself (a symlink
+  to it) is refused with `403`, both at creation and when serving.
 - Paths inside a shared folder are resolved against the **shared folder**, not
   the files root: a symlink inside the folder that points elsewhere in the files
   root is refused with `403`, so a folder link never exposes more than the folder.
@@ -145,7 +148,7 @@ sandbox CSP. A locked link gives `401`; a used-up link `404`.
   downloads at the same moment can never go past the limit. The file is opened
   before counting, so a missing file never uses up a download.
 - If the item is moved or deleted after the link was made, the link answers
-  `404` for the item; the owner sees it still listed and can revoke it.
+  the same `404` as an unknown token (the item's path is never in the answer); the owner sees it still listed and can revoke it.
 - Unlock grants expire after one hour; expired grants are removed whenever a new
   one is created.
 - Rate limiting is in memory, per process: a restart forgets failed attempts

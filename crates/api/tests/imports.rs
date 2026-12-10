@@ -78,6 +78,13 @@ impl ImportProgressHub for Hub {
     fn publish(&self, job: &ImportJob) {
         self.0.lock().unwrap().insert(job.id, job.clone());
     }
+    fn track(&self, job: &ImportJob) {
+        self.0
+            .lock()
+            .unwrap()
+            .entry(job.id)
+            .or_insert_with(|| job.clone());
+    }
     fn latest(&self, id: ImportJobId) -> Option<ImportJob> {
         self.0.lock().unwrap().get(&id).cloned()
     }

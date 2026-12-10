@@ -41,6 +41,9 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const [launcher, setLauncher] = useState(false);
   const [palette, setPalette] = useState(false);
   const mission = useMissionControl();
+  // Mission Control and the launcher never show together: entering it (shortcut, Dock or
+  // palette) closes the launcher. Adjusting state during render, no effect needed.
+  if (mission.active && launcher) setLauncher(false);
   const { links } = useLinks();
   useDesktopShortcuts(wm);
   usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
@@ -52,13 +55,21 @@ export function Desktop({ user, onSignOut }: ShellProps) {
     [mission.active, bounds, windows],
   );
 
-  const open = (id: string) => {
-    setLauncher(false);
-    wm.open(id);
-  };
+  // Opening an app from anywhere (launcher, menu, palette) dismisses the launcher and leaves
+  // Mission Control, so the window shows in front instead of under them or as a tile.
+  const { open: openWindow } = wm;
+  const { active: missionActive, hide: hideMission } = mission;
+  const open = useCallback(
+    (id: string) => {
+      setLauncher(false);
+      if (missionActive) hideMission();
+      openWindow(id);
+    },
+    [missionActive, hideMission, openWindow],
+  );
 
-  useOpenAppRequests(wm.open);
-  const commands = usePaletteCommands({ openApp: wm.open, showMissionControl: mission.show, signOut: onSignOut });
+  useOpenAppRequests(open);
+  const commands = usePaletteCommands({ openApp: open, showMissionControl: mission.show, signOut: onSignOut });
 
   return (
     <div className={styles.desktop}>
@@ -92,9 +103,9 @@ export function Desktop({ user, onSignOut }: ShellProps) {
                 onPreview={setPreview}
                 tile={tiles.find((tile) => tile.id === win.id)}
                 gliding={mission.phase !== "off"}
-                onPick={() => {
+                onPick={(element) => {
                   wm.focus(win.id);
-                  mission.hide();
+                  mission.pick(element);
                 }}
               />
             ) : null;
@@ -113,7 +124,8 @@ export function Desktop({ user, onSignOut }: ShellProps) {
         <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
       </Isolate>
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
-      <CommandPalette open={palette} onOpenChange={setPalette} commands={commands} />
+      {/* Mounted only while open, so every session starts with an empty search. */}
+      {palette && <CommandPalette open onOpenChange={setPalette} commands={commands} />}
     </div>
   );
 }

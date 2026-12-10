@@ -20,6 +20,7 @@ use lar_application::remote_mounts::{
 use lar_domain::DomainError;
 use lar_domain::remote_mounts::{MountStatus, Protocol, ShareKind};
 use serde::{Deserialize, Serialize};
+use tokio_util::task::TaskTracker;
 use ts_rs::TS;
 
 pub use create::CreateRemoteMountRequest;
@@ -37,6 +38,8 @@ pub struct RemoteMountsState {
     pub mount: MountRemote,
     pub unmount: UnmountRemote,
     pub discover: DiscoverShares,
+    /// Every detached mount task, so shutdown can wait for them to finish.
+    pub tasks: TaskTracker,
 }
 
 /// Routes under `/api/v1/remote-mounts`.
@@ -59,13 +62,15 @@ struct ForceQuery {
 
 /// Runs a use case that changes the mount table in its own task, so a client
 /// that hangs up cannot cancel it halfway (between `mount` and recording
-/// where it went, or while the lock is held).
-async fn detached<T, F>(work: F) -> Result<T, DomainError>
+/// where it went, or while the lock is held). The task is tracked by `tasks`,
+/// which the server waits on before it stops.
+async fn detached<T, F>(tasks: TaskTracker, work: F) -> Result<T, DomainError>
 where
     T: Send + 'static,
     F: Future<Output = Result<T, DomainError>> + Send + 'static,
 {
-    tokio::spawn(work)
+    tasks
+        .spawn(work)
         .await
         .map_err(|e| DomainError::external("remote mount task", e))?
 }

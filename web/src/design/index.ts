@@ -35,8 +35,11 @@ export { PageHeader, type PageHeaderProps } from "./layouts/PageHeader/PageHeade
 export { Section, type SectionProps } from "./layouts/Section/Section";
 export { SplitView, type SplitViewProps } from "./layouts/SplitView/SplitView";
 
+export { useElementWidth } from "./hooks/useElementWidth";
 export { useMediaQuery } from "./hooks/useMediaQuery";
 export { cx } from "./lib/cx";
+export { radioGroupItems, type RadioItemProps } from "./lib/radioGroup";
 export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
 export { animationsEnabled, initMotion, setAnimationsEnabled, useAnimations } from "./theme/motion";
+export { FONTS, type FontChoice, currentFont, initFont, setFont, useFont } from "./theme/fonts";

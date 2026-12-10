@@ -29,4 +29,4 @@ pub mod tailscale;
 pub mod terminal;
 pub mod volumes;
 
-pub use error::DomainError;
+pub use error::{DomainError, RuleKind};

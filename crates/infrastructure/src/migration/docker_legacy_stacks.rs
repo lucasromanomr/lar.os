@@ -55,11 +55,11 @@ impl DockerLegacyStacks {
         Ok(list)
     }
 
-    async fn set_restart(&self, id: &str, policy: RestartPolicyNameEnum) -> Result<(), DomainError> {
+    async fn set_restart(&self, id: &str, policy: Policy) -> Result<(), DomainError> {
         let body = ContainerUpdateBody {
             restart_policy: Some(RestartPolicy {
-                name: Some(policy),
-                maximum_retry_count: None,
+                name: Some(policy.name),
+                maximum_retry_count: (policy.retries > 0).then_some(policy.retries),
             }),
             ..ContainerUpdateBody::default()
         };
@@ -92,20 +92,18 @@ impl LegacyStacks for DockerLegacyStacks {
                 .inspect_container(id, None::<InspectContainerOptions>)
                 .await
                 .map_err(map_err)?;
-            let policy = info
-                .host_config
-                .and_then(|h| h.restart_policy)
-                .and_then(|p| p.name)
-                .unwrap_or(RestartPolicyNameEnum::NO);
+            let policy = Policy::of(info.host_config.and_then(|h| h.restart_policy));
+            // Renamed first: the name is the recovery marker that holds the old policy,
+            // so a failure in any later step leaves something `restore` can find.
+            self.rename(id, &parked_name(name, policy)).await?;
             // Without this, Docker would start an `always` container again on its next restart.
-            self.set_restart(id, RestartPolicyNameEnum::NO).await?;
+            self.set_restart(id, Policy::NONE).await?;
             if c.state == Some(ContainerSummaryStateEnum::RUNNING) {
                 docker
                     .stop_container(id, None::<StopContainerOptions>)
                     .await
                     .map_err(map_err)?;
             }
-            self.rename(id, &parked_name(name, policy)).await?;
             parked += 1;
         }
         Ok(parked)
@@ -120,15 +118,46 @@ impl LegacyStacks for DockerLegacyStacks {
             let Some((old, policy)) = unparked(name) else {
                 continue;
             };
-            self.rename(id, old).await?;
+            // The marker goes last, so a failed step can be retried; each step
+            // tolerates being done twice.
             self.set_restart(id, policy).await?;
             // shortcut: starts every parked container, also ones that were stopped before parking.
-            docker
-                .start_container(id, None::<StartContainerOptions>)
-                .await
-                .map_err(map_err)?;
+            if c.state != Some(ContainerSummaryStateEnum::RUNNING) {
+                docker
+                    .start_container(id, None::<StartContainerOptions>)
+                    .await
+                    .map_err(map_err)?;
+            }
+            self.rename(id, old).await?;
         }
         Ok(())
+    }
+}
+
+/// A container's restart policy, kept whole in its parked name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Policy {
+    name: RestartPolicyNameEnum,
+    /// `on-failure`'s retry limit; 0 means none.
+    retries: i64,
+}
+
+impl Policy {
+    const NONE: Self = Self {
+        name: RestartPolicyNameEnum::NO,
+        retries: 0,
+    };
+
+    fn of(policy: Option<RestartPolicy>) -> Self {
+        let Some(policy) = policy else { return Self::NONE };
+        let name = match policy.name {
+            None | Some(RestartPolicyNameEnum::EMPTY) => RestartPolicyNameEnum::NO,
+            Some(other) => other,
+        };
+        Self {
+            name,
+            retries: policy.maximum_retry_count.unwrap_or(0).max(0),
+        }
     }
 }
 
@@ -137,37 +166,64 @@ fn first_name(c: &ContainerSummary) -> Option<&str> {
     c.names.as_ref()?.first().map(|n| n.trim_start_matches('/'))
 }
 
-fn parked_name(name: &str, policy: RestartPolicyNameEnum) -> String {
-    let policy = match policy {
-        RestartPolicyNameEnum::EMPTY => RestartPolicyNameEnum::NO,
-        other => other,
-    };
-    format!("{name}{PARKED}{policy}")
+/// `jellyfin.homeio-parked.unless-stopped`, or `db.homeio-parked.on-failure.5`
+/// when the policy has a retry limit.
+fn parked_name(name: &str, policy: Policy) -> String {
+    match policy.retries {
+        0 => format!("{name}{PARKED}{}", policy.name),
+        n => format!("{name}{PARKED}{}.{n}", policy.name),
+    }
 }
 
-fn unparked(name: &str) -> Option<(&str, RestartPolicyNameEnum)> {
-    let (old, policy) = name.rsplit_once(PARKED)?;
-    Some((old, policy.parse().unwrap_or(RestartPolicyNameEnum::NO)))
+fn unparked(name: &str) -> Option<(&str, Policy)> {
+    let (old, rest) = name.rsplit_once(PARKED)?;
+    let (policy, retries) = rest.split_once('.').unwrap_or((rest, "0"));
+    Some((
+        old,
+        Policy {
+            name: policy.parse().unwrap_or(RestartPolicyNameEnum::NO),
+            retries: retries.parse().unwrap_or(0),
+        },
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn policy(name: RestartPolicyNameEnum, retries: i64) -> Policy {
+        Policy { name, retries }
+    }
+
     #[test]
     fn a_parked_name_keeps_the_old_name_and_restart_policy() {
-        let parked = parked_name("jellyfin", RestartPolicyNameEnum::UNLESS_STOPPED);
+        let parked = parked_name("jellyfin", policy(RestartPolicyNameEnum::UNLESS_STOPPED, 0));
         assert_eq!(parked, "jellyfin.homeio-parked.unless-stopped");
         assert_eq!(
             unparked(&parked),
-            Some(("jellyfin", RestartPolicyNameEnum::UNLESS_STOPPED))
+            Some(("jellyfin", policy(RestartPolicyNameEnum::UNLESS_STOPPED, 0)))
         );
     }
 
     #[test]
+    fn a_parked_name_keeps_the_retry_limit() {
+        let on_failure = Policy::of(Some(RestartPolicy {
+            name: Some(RestartPolicyNameEnum::ON_FAILURE),
+            maximum_retry_count: Some(5),
+        }));
+        let parked = parked_name("db", on_failure);
+        assert_eq!(parked, "db.homeio-parked.on-failure.5");
+        assert_eq!(unparked(&parked), Some(("db", on_failure)));
+    }
+
+    #[test]
     fn an_empty_policy_comes_back_as_no() {
-        let parked = parked_name("db", RestartPolicyNameEnum::EMPTY);
-        assert_eq!(unparked(&parked), Some(("db", RestartPolicyNameEnum::NO)));
+        let empty = Policy::of(Some(RestartPolicy {
+            name: Some(RestartPolicyNameEnum::EMPTY),
+            maximum_retry_count: None,
+        }));
+        let parked = parked_name("db", empty);
+        assert_eq!(unparked(&parked), Some(("db", Policy::NONE)));
     }
 
     #[test]

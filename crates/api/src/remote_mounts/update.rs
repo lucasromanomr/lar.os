@@ -59,6 +59,9 @@ pub async fn handle(
         read_only: req.read_only,
         auto_mount: req.auto_mount,
     };
-    let view = detached(async move { state.update.execute(id, patch).await }).await?;
+    let view = detached(state.tasks.clone(), async move {
+        state.update.execute(id, patch).await
+    })
+    .await?;
     Ok(Json(view.into()))
 }

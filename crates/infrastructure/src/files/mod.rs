@@ -5,6 +5,7 @@ mod local_copier;
 mod local_file_store;
 mod local_trash;
 mod local_tree_measurer;
+mod moving;
 mod pdf_thumbnailer;
 mod sqlite_sidebar_store;
 mod thumbnail_cache;
