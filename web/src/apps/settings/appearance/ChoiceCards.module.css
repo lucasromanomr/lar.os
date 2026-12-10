@@ -1,4 +1,5 @@
-.fonts {
+/* Radio cards with a preview on top and a name under it (font, density). */
+.cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: var(--space-3);
@@ -42,3 +43,21 @@
   font-size: var(--text-footnote);
   font-weight: var(--weight-semibold);
 }
+
+/* Density previews: three rows whose height and spacing follow the option. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(6px * var(--d));
+  width: 70%;
+}
+
+.rows > i {
+  height: calc(8px * var(--d));
+  border-radius: var(--radius-full);
+  background: var(--label-3);
+}
+
+.rows > i:first-child { width: 80%; background: var(--accent); }
+.rows > i:last-child { width: 60%; }
