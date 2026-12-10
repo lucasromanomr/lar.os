@@ -84,7 +84,7 @@ For each app:
 1. The compose file comes from `compose_path`; if missing, from `<STORE_STACKS_ROOT>/<app_id>/docker-compose.yml`; finally from `custom_store_apps`. With none of them: `manual` (the app keeps running under its old project).
 2. `${NAME}` and `${NAME:-default}` variables are filled from the app folder's `.env` and the database's `env_json`, because the compose file moves to another folder and its `.env` does not follow. Unknown variables are left as they are.
 3. **Named volumes** become `external: true` with their old name (`<project>_<volume>`); otherwise Docker would create new, empty volumes in project `lar-<id>`. Volumes with their own `name:` keep it.
-4. `/DATA/...` paths stay the same.
+4. `/DATA/...` paths stay the same, also in trial mode where LarOS's Files root is elsewhere: an imported app is installed with its host folders exactly as written. Relative paths (`./config`, `env_file: .env`) are anchored to the old stack folder, because the compose file moves. A filled value's own `$` is doubled so Compose does not expand it again.
 5. LarOS's id comes from `app_id`, normalized to `[a-z0-9-]` (at most 63 characters); an id with no letter or digit is skipped with a warning. The name is cut to 64 characters, and an icon that is not an http(s) link is dropped (Home io also stores paths inside its own interface).
 6. An app LarOS already has (same id) is `skip`; one without a compose file is `manual`; the rest are `import`.
 

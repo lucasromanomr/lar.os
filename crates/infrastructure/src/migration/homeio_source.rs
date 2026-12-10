@@ -265,16 +265,22 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         }
     }
 
+    // Relative paths in the file pointed at its old folder; a compose kept only in
+    // the database is anchored to the folder Home io would have written it to.
+    let base = found
+        .as_ref()
+        .and_then(|(_, dir)| dir.clone())
+        .unwrap_or_else(|| stacks_root.join(&row.app_id));
     let text = found.map(|(text, _)| text).or(row.custom_compose);
-    let compose = text.and_then(
-        |text| match homeio_compose::adapt(&text, &row.stack_name, &vars) {
+    let compose = text.and_then(|text| {
+        match homeio_compose::adapt(&text, &row.stack_name, &vars, Some(&base)) {
             Ok(compose) => Some(compose),
             Err(e) => {
                 tracing::warn!(app = %row.app_id, error = %e, "Home io compose file could not be adapted");
                 None
             }
-        },
-    );
+        }
+    });
 
     let name = row.display_name.or(row.custom_name).unwrap_or(row.template_name);
     Some(SourceApp {
