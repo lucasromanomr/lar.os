@@ -35,6 +35,12 @@ design/
 - **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
+## Density
+- Settings > Appearance > Density: **Compact**, **Default** or **Large**, device-local (`lar.density`, `data-density` on `<html>`), like the font.
+- It sets `--density` (0.875 / 1 / 1.125), which multiplies every `--space-*` and `--control-*` token, the window title bar height and the Dock (with the room the desktop keeps for it), and `--density-text` (0.94 / 1 / 1.08), which scales the type more gently. Handheld app icons follow it too.
+- Components get this for free by using the tokens; a new fixed size in px that should follow the density is written `calc(<px> * var(--density))`.
+- Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts and density).
+
 ## Glass
 - Glass surfaces (`.material`, `.material-thick`, window frames, the Dock, menus, widgets) blur and tint what is behind them and carry a soft highlight across the top (`--material-sheen`), like light catching a pane.
 - Dialogs, sheets and the command palette sit over a dimmed and slightly blurred backdrop (`--scrim` + `--blur-scrim`), so the page behind reads as out of focus, not just darker.

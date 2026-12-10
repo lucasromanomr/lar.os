@@ -30,6 +30,8 @@ pub struct Apps {
     pub state: AppsState,
     pub jobs: AppJobsState,
     pub background: Vec<JoinHandle<()>>,
+    /// The ports the apps jobs share, for features that read the apps records.
+    pub runtime: AppsRuntime,
 }
 
 /// Builds the apps feature. Jobs and loops stop when `shutdown` fires.
@@ -103,6 +105,7 @@ pub fn build(
             events: watch,
         },
         background,
+        runtime: rt,
     })
 }
 
