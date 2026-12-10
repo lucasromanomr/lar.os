@@ -63,3 +63,11 @@ A column of link tiles under the server pill opens web pages in a new tab; see `
 
 ## Later
 A first-run wizard is planned in `docs/plan.md`.
+
+## Home screen editing (iPhone and iPad in portrait)
+
+The handheld home screen is arranged per device, like a phone's own home screen, and saved in `localStorage` (`lar.home`): which widgets it shows, their order, size (`small`, one column, or `wide`, the whole row) and the details each shows (System: CPU, memory, temperature; Network: download, upload, chart; the chart needs a wide widget), plus the order of the app icons. Apps the layout does not know yet go at the end; unknown or broken entries fall back to the default (storage and system side by side, network across).
+
+- A long press on a widget offers Customize, Edit Home Screen and Remove; on an app icon, Open and Edit Home Screen; on the background, Add widget, Add link and Edit Home Screen. Edit Home Screen is also in the account menu.
+- While editing, widgets and icons wiggle (still when animations are off), a finger drags one to a new place while the others step aside, a tap on a widget opens its settings and the round badge removes it. The top bar has Add widget and Done; Escape or a tap on empty space also ends editing.
+- Customize changes size and details at once; the last detail cannot be hidden. Add widget lists every kind (kinds can repeat), up to 12 widgets.

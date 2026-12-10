@@ -141,6 +141,7 @@ mod tests {
             not_after: request.not_after,
             status: CertificateStatus::Active,
             last_error: None,
+            acme_environment: None,
         };
         (cert, material)
     }
@@ -225,6 +226,7 @@ mod tests {
             not_after: request.not_after,
             status: CertificateStatus::Active,
             last_error: None,
+            acme_environment: None,
         };
         let serving = Arc::new(RustlsCertificates::default());
         serving.install(&cert, &material).unwrap();

@@ -5,6 +5,7 @@ mod apps_wiring;
 mod backup_check;
 mod cloud_drives_wiring;
 mod config;
+mod connection_ends;
 mod disks_monitor;
 mod docker_space_wiring;
 mod energy_sampler;
@@ -19,7 +20,6 @@ mod remote_mounts_boot;
 mod shares_wiring;
 mod store_wiring;
 
-use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -775,8 +775,8 @@ async fn main() -> anyhow::Result<()> {
         }
         stop.cancel();
     });
-    // Peer addresses feed the sign-in rate limit.
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+    // Peer addresses feed the sign-in rate limit; server addresses the Wi-Fi switch.
+    axum::serve(listener, connection_ends::make_service(app))
         .with_graceful_shutdown(shutdown.clone().cancelled_owned())
         .await?;
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.

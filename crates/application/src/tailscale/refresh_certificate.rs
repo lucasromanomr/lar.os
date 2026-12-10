@@ -64,6 +64,7 @@ impl RefreshTailscaleCertificate {
             not_after: issued.not_after,
             status: CertificateStatus::Active,
             last_error: None,
+            acme_environment: None,
         };
         self.store.save(&cert, &issued.material).await?;
         self.serving.install(&cert, &issued.material)?;

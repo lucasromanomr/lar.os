@@ -34,7 +34,7 @@ Forwarding to the app:
 - Method, path, query, body and headers go through as they came, streamed, never buffering a body in memory.
 - Hop-by-hop headers (`Connection`, `Keep-Alive`, `Transfer-Encoding`, `Upgrade` outside WebSocket, `Proxy-*`, `TE`, `Trailer`, and anything listed in `Connection`) are dropped.
 - LarOS writes `X-Forwarded-For` (the client IP, per the rule below), `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Real-IP`, discarding whatever the client sent, and drops `Forwarded`.
-- LarOS's cookies (`lar_session`, `lar_gate`) are removed before the request reaches the app.
+- LarOS's cookies (`lar_session`, `lar_gate`) are removed before the request reaches the app. (`lar_session` is scoped to `Path=/api`, see `auth.md`, so it only shows up when the app's own path starts with `/api`.)
 - WebSocket goes through (an `Upgrade: websocket` request becomes a two-way tunnel).
 - App down: 502 with a simple LarOS page. No response headers within 60 s after the request body has been sent in full: 504 (the wait never starts during a long upload). Bodies and streams have no time limit.
 - Answers from routes with the gate on never go to a shared cache: `public` and `s-maxage` are removed from the app's `Cache-Control` and `private` is added (unless `private` or `no-store` is already there). Open routes keep the app's directives.

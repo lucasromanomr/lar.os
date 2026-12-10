@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetZoom, settleViewport, watchViewport } from "./viewport";
+import { relayout, resetZoom, settleViewport, watchViewport } from "./viewport";
 
 function scrollBy(y: number) {
   Object.defineProperty(window, "scrollY", { configurable: true, value: y });
@@ -57,6 +57,35 @@ describe("watchViewport", () => {
     window.dispatchEvent(new Event("resize"));
     vi.runAllTimers();
     expect(window.scrollY).toBe(10);
+  });
+});
+
+describe("returning to the app", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.scrollTo = vi.fn(() => scrollBy(0)) as unknown as typeof window.scrollTo;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("settles a scroll the browser restored silently once the page is visible again", () => {
+    const stop = watchViewport();
+    vi.runAllTimers();
+    scrollBy(47);
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.runAllTimers();
+    expect(window.scrollY).toBe(0);
+    stop();
+  });
+
+  it("grows the root for one frame only", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    relayout();
+    relayout();
+    expect(document.documentElement.style.minHeight).toBe("calc(100% + 1px)");
+    expect(frames).toHaveLength(1);
+    frames[0]?.(0);
+    expect(document.documentElement.style.minHeight).toBe("");
   });
 });
 
