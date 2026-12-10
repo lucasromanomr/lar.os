@@ -2,7 +2,7 @@
 // Built from the app registry and the Settings page list, so new apps and pages show up alone.
 
 import type { LucideIcon } from "lucide-react";
-import { LogOut, Moon, Sun, SunMoon } from "lucide-react";
+import { LogOut, Moon, PanelsTopLeft, Sun, SunMoon } from "lucide-react";
 import { APPS } from "@/apps/registry";
 import { PAGES } from "@/apps/settings/pages";
 import type { Tone } from "@/design";
@@ -25,6 +25,7 @@ export type CommandContext = {
   openApp: (id: string) => void;
   openSettings: (pageId: string) => void;
   setTheme: (theme: Theme) => void;
+  showMissionControl: () => void;
   signOut: () => void;
 };
 
@@ -63,6 +64,15 @@ export function buildCommands(ctx: CommandContext): Command[] {
     tone,
     run: () => ctx.setTheme(theme),
   }));
+  const mission: Command = {
+    id: "mission-control",
+    kind: "action",
+    title: t("mission.title"),
+    keywords: [t("palette.keyword.windows")],
+    icon: PanelsTopLeft,
+    tone: "blue",
+    run: ctx.showMissionControl,
+  };
   const signOut: Command = {
     id: "sign-out",
     kind: "action",
@@ -72,5 +82,5 @@ export function buildCommands(ctx: CommandContext): Command[] {
     tone: "red",
     run: ctx.signOut,
   };
-  return [...apps, ...settings, ...themes, signOut];
+  return [...apps, ...settings, mission, ...themes, signOut];
 }

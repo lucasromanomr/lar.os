@@ -1,0 +1,81 @@
+.panel {
+  --sq-r: var(--radius-lg);
+  position: absolute;
+  z-index: 5;
+  right: var(--space-5);
+  bottom: calc(var(--space-5) + var(--safe-bottom));
+  width: min(320px, calc(100% - var(--space-8)));
+  max-height: min(360px, 60%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.title {
+  font-size: var(--text-callout);
+  font-weight: var(--weight-semibold);
+}
+
+.summary,
+.status {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-variant-numeric: tabular-nums;
+}
+
+.clear {
+  color: var(--accent);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.rows {
+  overflow: auto;
+  list-style: none;
+  padding: var(--space-1) 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+}
+
+.row[data-status="failed"] .status {
+  color: var(--danger);
+}
+
+.body {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--text-callout);
+}
+
+.choices {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+@container (max-width: 640px) {
+  .panel {
+    right: var(--space-3);
+    left: var(--space-3);
+    width: auto;
+  }
+}

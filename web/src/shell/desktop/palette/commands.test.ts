@@ -4,7 +4,7 @@ import { PAGES } from "@/apps/settings/pages";
 import { buildCommands } from "./commands";
 
 describe("buildCommands", () => {
-  const ctx = { openApp: vi.fn(), openSettings: vi.fn(), setTheme: vi.fn(), signOut: vi.fn() };
+  const ctx = { openApp: vi.fn(), openSettings: vi.fn(), setTheme: vi.fn(), showMissionControl: vi.fn(), signOut: vi.fn() };
   const commands = buildCommands(ctx);
 
   it("lists every app, then every Settings page, then actions", () => {
@@ -21,6 +21,8 @@ describe("buildCommands", () => {
     expect(ctx.openSettings).toHaveBeenCalledWith("appearance");
     commands.find((c) => c.id === "theme:dark")?.run();
     expect(ctx.setTheme).toHaveBeenCalledWith("dark");
+    commands.find((c) => c.id === "mission-control")?.run();
+    expect(ctx.showMissionControl).toHaveBeenCalledOnce();
     commands.find((c) => c.id === "sign-out")?.run();
     expect(ctx.signOut).toHaveBeenCalledOnce();
   });

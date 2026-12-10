@@ -1,18 +1,19 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { findApp } from "@/apps/registry";
-import { openSettingsPage } from "@/apps/settings/navigation";
-import { setAppearance } from "@/design/theme/appearance";
 import { t } from "@/i18n";
 import { Wallpaper } from "../common/Wallpaper";
 import { useSummary } from "../common/useSummary";
 import type { ShellProps } from "../Shell";
+import { overviewLayout } from "../wm/overview";
 import type { SnapZone } from "../wm/snap";
 import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
-import { buildCommands } from "./palette/commands";
 import { CommandPalette } from "./palette/CommandPalette";
+import { usePaletteCommands } from "./palette/usePaletteCommands";
 import { usePaletteShortcut } from "./palette/usePaletteShortcut";
+import { MissionControl } from "./mission/MissionControl";
+import { useMissionControl } from "./mission/useMissionControl";
 import { SnapPreview } from "./SnapPreview";
 import { StatusPill } from "./StatusPill";
 import { useDesktopShortcuts } from "./useDesktopShortcuts";
@@ -31,28 +32,23 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const [preview, setPreview] = useState<SnapZone | null>(null);
   const [launcher, setLauncher] = useState(false);
   const [palette, setPalette] = useState(false);
+  const mission = useMissionControl();
   useDesktopShortcuts(wm);
   usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
+
+  // Tiles only for windows on screen, in opening order so they keep their places.
+  const windows = wm.state.windows;
+  const tiles = useMemo(
+    () => (mission.active && bounds ? overviewLayout(windows.filter((w) => !w.minimized), bounds) : []),
+    [mission.active, bounds, windows],
+  );
 
   const open = (id: string) => {
     setLauncher(false);
     wm.open(id);
   };
 
-  const openApp = wm.open;
-  const commands = useMemo(
-    () =>
-      buildCommands({
-        openApp,
-        openSettings: (pageId) => {
-          openSettingsPage(pageId);
-          openApp("settings");
-        },
-        setTheme: (theme) => setAppearance({ theme }),
-        signOut: onSignOut,
-      }),
-    [openApp, onSignOut],
-  );
+  const commands = usePaletteCommands({ openApp: wm.open, showMissionControl: mission.show, signOut: onSignOut });
 
   return (
     <div className={styles.desktop}>
@@ -61,6 +57,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       <Widgets summary={summary} />
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
         {bounds && <SnapPreview zone={preview} bounds={bounds} />}
+        {mission.active && <MissionControl tiles={tiles} onClose={mission.hide} />}
         {bounds &&
           wm.state.windows.map((win) => {
             const app = findApp(win.id);
@@ -74,11 +71,23 @@ export function Desktop({ user, onSignOut }: ShellProps) {
                 focused={wm.top?.id === win.id}
                 workspace={workspace}
                 onPreview={setPreview}
+                tile={tiles.find((tile) => tile.id === win.id)}
+                gliding={mission.phase !== "off"}
+                onPick={() => {
+                  wm.focus(win.id);
+                  mission.hide();
+                }}
               />
             ) : null;
           })}
       </div>
-      <Dock wm={wm} launcherOpen={launcher} onLauncher={() => setLauncher((v) => !v)} />
+      <Dock
+        wm={wm}
+        launcherOpen={launcher}
+        onLauncher={() => setLauncher((v) => !v)}
+        missionOpen={mission.active}
+        onMission={mission.toggle}
+      />
       <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
       <CommandPalette open={palette} onOpenChange={setPalette} commands={commands} />
