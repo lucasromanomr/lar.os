@@ -10,7 +10,7 @@ mod wallpaper_store;
 
 pub use choices::{Accent, Language, Theme, UpdateChannel};
 pub use entity::{Settings, SettingsPatch};
-pub use image_kind::{ImageKind, MAX_WALLPAPER_BYTES};
+pub use image_kind::{ImageKind, MAX_WALLPAPER_BYTES, MAX_WALLPAPER_SIDE};
 pub use server_name::ServerName;
 pub use settings_store::SettingsStore;
 pub use system_timezone::SystemTimezone;
