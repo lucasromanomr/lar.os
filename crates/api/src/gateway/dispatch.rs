@@ -17,6 +17,9 @@ use super::{GatewayState, gate};
 #[derive(Debug, Clone, Copy)]
 pub struct ServedOverHttps;
 
+/// Path of ACME HTTP-01 proofs; never handed to an app.
+const ACME_CHALLENGE_PREFIX: &str = "/.well-known/acme-challenge/";
+
 /// Wraps the whole app (API and web UI): requests for a routed host name go to
 /// that app; everything else reaches Lar with its security headers added.
 /// Apply it last, after the web fallback, so it sees every request.
@@ -42,7 +45,15 @@ async fn dispatch(
         .or_else(|| req.uri().authority().map(|a| a.as_str()))
         .unwrap_or_default();
 
-    match state.resolve.execute(host).await {
+    // Let's Encrypt checks HTTP-01 proofs on the domain itself, which may also be
+    // an app's route: those requests always reach Lar's challenge handler.
+    let acme_challenge = req.uri().path().starts_with(ACME_CHALLENGE_PREFIX);
+    let route = if acme_challenge {
+        Ok(None)
+    } else {
+        state.resolve.execute(host).await
+    };
+    match route {
         Ok(Some(route)) => serve_route(&state, &route, client, req).await,
         Ok(None) => {
             let mut req = req;

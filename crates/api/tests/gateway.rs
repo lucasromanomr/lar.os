@@ -719,3 +719,21 @@ async fn gated_answers_are_private_to_caches() {
     let res = h.app().oneshot(open).await.unwrap();
     assert!(res.headers().get(header::CACHE_CONTROL).is_none());
 }
+
+#[tokio::test]
+async fn acme_challenges_reach_lar_even_on_a_routed_name() {
+    let h = harness();
+    h.route("home.example.com", spawn_app().await, true).await;
+    let res = h
+        .app()
+        .oneshot(
+            req("GET", "home.example.com", "/.well-known/acme-challenge/tok")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    // Lar's fallback answers here; the app (or its gate) never sees the request.
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(text(res).await, "lar web");
+}
