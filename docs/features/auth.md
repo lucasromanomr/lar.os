@@ -1,7 +1,7 @@
 # Login (auth)
 
 ## Goal
-Only someone with the server's password can use Lar. On first access the owner creates the administrator account; after that, the whole API (except login itself) requires a valid session.
+Only someone with the server's password can use LarOS. On first access the owner creates the administrator account; after that, the whole API (except login itself) requires a valid session.
 
 ## Account
 - For now there is a single account, the administrator. The users table already accepts several rows for when more accounts arrive.

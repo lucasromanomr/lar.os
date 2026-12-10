@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lar_domain::DomainError;
+use lar_domain::cloud_drives::{CloudDriveRepository, CloudMounter, ProcessState};
 use lar_domain::disks::BlockDeviceProbe;
 use lar_domain::files::RelativePath;
 use lar_domain::remote_mounts::{MountTable, RemoteMountRepository, ShareKind};
@@ -16,6 +17,14 @@ pub struct ListVolumes {
     space: Arc<dyn SpaceProbe>,
     files_root: PathBuf,
     volumes_dir: PathBuf,
+    cloud: Option<CloudSource>,
+}
+
+/// Where cloud drives come from, when the feature is wired in.
+#[derive(Clone)]
+struct CloudSource {
+    drives: Arc<dyn CloudDriveRepository>,
+    mounter: Arc<dyn CloudMounter>,
 }
 
 impl std::fmt::Debug for ListVolumes {
@@ -41,7 +50,18 @@ impl ListVolumes {
             space,
             files_root,
             volumes_dir,
+            cloud: None,
         }
+    }
+
+    /// Also lists the cloud drives (mounted while their rclone process runs).
+    pub fn with_cloud_drives(
+        mut self,
+        drives: Arc<dyn CloudDriveRepository>,
+        mounter: Arc<dyn CloudMounter>,
+    ) -> Self {
+        self.cloud = Some(CloudSource { drives, mounter });
+        self
     }
 
     /// Mounted USB partitions (with lsblk's sizes) and every saved SMB/NFS
@@ -92,8 +112,40 @@ impl ListVolumes {
                 used_bytes: usage.map(|u| u.used_bytes),
             });
         }
+        if let Some(cloud) = &self.cloud {
+            volumes.extend(self.cloud_volumes(cloud).await?);
+        }
         volumes.sort_by_cached_key(|v| v.name.to_lowercase());
         Ok(volumes)
+    }
+}
+
+impl ListVolumes {
+    /// Every cloud drive; sizes (the account's quota, as rclone reports it) while mounted.
+    async fn cloud_volumes(&self, cloud: &CloudSource) -> Result<Vec<Volume>, DomainError> {
+        let live = cloud.mounter.live_mounts().await?;
+        let mut out = Vec::new();
+        for drive in cloud.drives.list().await? {
+            let running = cloud.mounter.process_state(drive.id) == ProcessState::Running;
+            let at = drive.mount_point.filter(|at| running && live.contains(at));
+            let usage = match &at {
+                Some(at) => self.space.usage(at).await?,
+                None => None,
+            };
+            let path = at
+                .as_deref()
+                .and_then(|at| relative_to_root(&self.files_root, at))
+                .map_or_else(|| default_path(drive.spec.name.as_str()), Ok)?;
+            out.push(Volume {
+                name: drive.spec.name.as_str().to_owned(),
+                path,
+                kind: VolumeKind::Cloud,
+                mounted: at.is_some(),
+                total_bytes: usage.map(|u| u.total_bytes),
+                used_bytes: usage.map(|u| u.used_bytes),
+            });
+        }
+        Ok(out)
     }
 }
 

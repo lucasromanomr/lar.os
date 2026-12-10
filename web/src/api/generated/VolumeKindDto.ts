@@ -3,4 +3,4 @@
 /**
  * Where a volume comes from.
  */
-export type VolumeKindDto = "usb" | "smb" | "nfs";
+export type VolumeKindDto = "usb" | "smb" | "nfs" | "cloud";

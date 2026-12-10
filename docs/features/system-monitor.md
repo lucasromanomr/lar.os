@@ -1,7 +1,7 @@
 # System monitor
 
 ## Goal
-Show, in the Lar interface, how the server is doing right now: how much processor and memory is in use, how much space is left on each disk, how much traffic goes through each network interface, the board temperature and which processes are running. The target is the Raspberry Pi 5, so collection has to be cheap.
+Show, in the LarOS interface, how the server is doing right now: how much processor and memory is in use, how much space is left on each disk, how much traffic goes through each network interface, the board temperature and which processes are running. The target is the Raspberry Pi 5, so collection has to be cheap.
 
 ## Routes
 All live under `/api/v1/system` and, like the rest of `/api/v1`, require a session once login exists.

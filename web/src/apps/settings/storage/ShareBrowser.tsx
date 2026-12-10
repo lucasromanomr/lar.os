@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Search } from "@/design/icons";
 import { useState } from "react";
 import type { ShareKindDto } from "@/api/generated/ShareKindDto";
 import { remoteMountsApi } from "@/api/remoteMounts";

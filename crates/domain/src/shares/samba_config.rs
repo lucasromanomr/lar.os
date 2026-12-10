@@ -2,7 +2,7 @@ use async_trait::async_trait;
 
 use crate::DomainError;
 
-/// Port: Lar's own Samba include file.
+/// Port: LarOS's own Samba include file.
 #[async_trait]
 pub trait SambaConfig: Send + Sync {
     /// Asks Samba whether `text` is a valid configuration, without using it.

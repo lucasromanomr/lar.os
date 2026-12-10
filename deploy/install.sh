@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs (or upgrades) Lar from an unpacked release folder, next to Home io.
+# Installs (or upgrades) LarOS from an unpacked release folder, next to Home io.
 #
 #   sudo ./install.sh --backup-dir <dir>   # Home io present: a verified backup is required
 #   sudo ./install.sh --no-homeio          # a machine without Home io
@@ -11,7 +11,7 @@
 #   /var/lib/lar/                     database, files root, Samba include (kept)
 #   /etc/systemd/system/lar.service   the service
 #
-# Safe to run again: an upgrade swaps the program and web UI and restarts Lar;
+# Safe to run again: an upgrade swaps the program and web UI and restarts LarOS;
 # settings and data stay as they are.
 set -euo pipefail
 umask 022
@@ -52,13 +52,13 @@ run() {
 # --- checks: nothing is changed before all of them pass ----------------------
 
 check_platform() {
-  [[ $(uname -s) == Linux ]] || fail "Lar runs on Linux only"
+  [[ $(uname -s) == Linux ]] || fail "LarOS runs on Linux only"
   local machine elf
   machine=$(uname -m)
   case $machine in aarch64 | arm64) machine=aarch64 ;; x86_64 | amd64) machine=x86_64 ;;
     *) fail "unsupported CPU $machine (arm64 or x86_64 only)" ;; esac
   [[ -x $SRC/bin/lar && -f $SRC/web/index.html && -f $SRC/lar.service ]] ||
-    fail "$SRC is not an unpacked Lar release (bin/lar, web/, lar.service)"
+    fail "$SRC is not an unpacked LarOS release (bin/lar, web/, lar.service)"
   # ELF e_machine (bytes 18-19): b7 = AArch64, 3e = x86-64.
   elf=$(od -An -tx1 -j18 -N1 "$SRC/bin/lar" | tr -d ' ')
   case $machine:$elf in aarch64:b7 | x86_64:3e) ;;
@@ -69,7 +69,7 @@ check_platform() {
 
 check_root() {
   [[ $EUID -eq 0 ]] && return
-  [[ $DRY_RUN -eq 1 ]] || fail "run as root (sudo): Lar installs a system service"
+  [[ $DRY_RUN -eq 1 ]] || fail "run as root (sudo): LarOS installs a system service"
   echo "warning: not root; continuing only because of --dry-run" >&2
 }
 
@@ -125,7 +125,7 @@ port_in_use() {
   fi
 }
 
-# The port Lar will listen on: the one already in lar.env on an upgrade, or the
+# The port LarOS will listen on: the one already in lar.env on an upgrade, or the
 # first free one from 3100 up on a first install.
 choose_port() {
   if [[ -f $CONF_DIR/lar.env ]]; then
@@ -196,7 +196,7 @@ wait_healthy() {
     sleep 1
   done
   systemctl status lar --no-pager >&2 || true
-  fail "Lar did not answer $url within 30 s; see: journalctl -u lar -n 50"
+  fail "LarOS did not answer $url within 30 s; see: journalctl -u lar -n 50"
 }
 
 main() {
@@ -215,7 +215,7 @@ main() {
   ip=$(hostname -I 2>/dev/null | awk '{print $1}')
   echo
   [[ $DRY_RUN -eq 1 ]] && { echo "dry run finished: nothing was changed"; return; }
-  echo "Lar is running: http://${ip:-<this machine>}:$port"
+  echo "LarOS is running: http://${ip:-<this machine>}:$port"
   echo "Settings: $CONF_DIR/lar.env   Logs: journalctl -u lar -f"
   echo "Remove: sudo $PREFIX/uninstall.sh [--purge]"
 }

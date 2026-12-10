@@ -272,8 +272,7 @@ async fn up_validates_and_passes_options() {
     }
     assert!(fake.calls().is_empty());
 
-    let body =
-        json!({ "authKey": "tskey-auth-k1-ABCdef123", "hostname": "Lar", "ssh": true, "advertiseLan": true });
+    let body = json!({ "authKey": "tskey-auth-k1-ABCdef123", "hostname": "LarOS", "ssh": true, "advertiseLan": true });
     let (status, _) = send(&app, "POST", "/api/v1/tailscale/up", Some(body)).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (status, _) = send(
@@ -287,7 +286,7 @@ async fn up_validates_and_passes_options() {
     assert_eq!(
         fake.calls(),
         [
-            r#"up key=Some("tskey-auth-k1-ABCdef123") host=Some("lar") ssh=true exit=false lan=true"#,
+            r#"up key=Some("tskey-auth-k1-ABCdef123") host=Some("laros") ssh=true exit=false lan=true"#,
             "up key=None host=None ssh=false exit=false lan=false",
         ]
     );

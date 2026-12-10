@@ -53,7 +53,7 @@ The server runs as root, so a badly resolved path would be an open door to the w
 - The files root and the data folder may be on different disks. In that case moving is not a simple rename: the item is copied (links stay links) and the original is deleted afterwards.
 
 ## Errors
-Lar's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 conflict`, `500 internal` with no details for the client.
+LarOS's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 conflict`, `500 internal` with no details for the client.
 
 ## Known limits
 - Between the path check and the operation there is a short window in which a link could be swapped on disk. Only someone who can already write inside the root could do this; acceptable for a one-person server.

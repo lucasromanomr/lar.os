@@ -1,12 +1,12 @@
 # Certificates (local authority and Let's Encrypt)
 
 ## Goal
-Real HTTPS on every access path: at home without a domain (local authority), with the owner's domain (Let's Encrypt) and on the tailnet (Tailscale's certificate, see [`tailscale.md`](tailscale.md)). Lar creates, stores, picks and renews certificates on its own.
+Real HTTPS on every access path: at home without a domain (local authority), with the owner's domain (Let's Encrypt) and on the tailnet (Tailscale's certificate, see [`tailscale.md`](tailscale.md)). LarOS creates, stores, picks and renews certificates on its own.
 
 ## Local authority (HTTPS at home without a domain)
-- Turned on with one button. The first time, Lar creates its own authority: ECDSA P-256 key, valid for 10 years, named "Lar <server name> (local)".
+- Turned on with one button. The first time, LarOS creates its own authority: ECDSA P-256 key, valid for 10 years, named "LarOS <server name> (local)".
 - The authority carries name constraints: it may only sign names under `local`, `home.arpa` and `localhost`, and private IP ranges (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Even if its key leaks, it cannot impersonate other sites. The bare server name is deliberately not among them: a DNS constraint also allows every name below it (RFC 5280 §4.2.1.10), so a server called `app` would let the authority sign any `*.app` site.
-- With it Lar issues the server certificate: valid for 90 days, names `<name>.local`, `localhost` and every current private IP of the network interfaces, all inside the constraints, so clients that enforce them accept the chain (by name and by IP). The bare `<name>` is not included: use `<name>.local` or the IP. Renewed with 30 days left or when the names or IP list change (checked hourly); a new server name still fits the same authority.
+- With it LarOS issues the server certificate: valid for 90 days, names `<name>.local`, `localhost` and every current private IP of the network interfaces, all inside the constraints, so clients that enforce them accept the chain (by name and by IP). The bare `<name>` is not included: use `<name>.local` or the IP. Renewed with 30 days left or when the names or IP list change (checked hourly); a new server name still fits the same authority.
 - Turning local HTTPS on, renewing it and turning it off take turns, from reading the authority to installing or removing the certificate: two clicks never create two authorities, and a renewal under way never serves HTTPS again after it was turned off.
 - An authority created by an older version may still list the bare server name; it keeps working, and re-creating it (turn off, turn on, reinstall on devices) drops that name.
 - Downloads (with a session):
@@ -16,7 +16,7 @@ Real HTTPS on every access path: at home without a domain (local authority), wit
 - The authority's private key never leaves the server.
 
 ## Own domain (Let's Encrypt)
-The owner enters a main domain (for example `home.example.com`). Lar answers at `home.example.com` and each app can get `<app>.home.example.com`.
+The owner enters a main domain (for example `home.example.com`). LarOS answers at `home.example.com` and each app can get `<app>.home.example.com`.
 
 ### ACME account
 - Created on the first issuance, with the owner's optional email. Credentials live in `LAR_DATA_DIR/certificates/acme-account-production.json` or `acme-account-staging.json` (`0600`), one account per environment.
@@ -24,13 +24,13 @@ The owner enters a main domain (for example `home.example.com`). Lar answers at 
 
 ### HTTP-01 challenge
 - For owners who forwarded ports 80 and 443 on the router, with `LAR_ADDR` on port 80. No wildcard; for now the certificate covers the main domain only (app names need DNS-01).
-- Lar keeps the pending token in memory and answers at `/.well-known/acme-challenge/` (see [`gateway.md`](gateway.md)).
+- LarOS keeps the pending token in memory and answers at `/.well-known/acme-challenge/` (see [`gateway.md`](gateway.md)).
 - Planned: before ordering, check that the name resolves to some IP and warn without spending an attempt.
 
 ### DNS-01 challenge
 - Needs no open port and allows a wildcard: one certificate for `home.example.com` and `*.home.example.com`.
 - First provider: Cloudflare, with an API token allowed to edit the zone's DNS (the same token can serve the tunnel). Other providers come later behind the same port.
-- Lar creates the `_acme-challenge` TXT record, waits until Cloudflare's public resolver (`cloudflare-dns.com`, DNS over HTTPS) answers it, polling every 5 s for up to 2 minutes, asks for validation and deletes the TXT at the end, on success or failure.
+- LarOS creates the `_acme-challenge` TXT record, waits until Cloudflare's public resolver (`cloudflare-dns.com`, DNS over HTTPS) answers it, polling every 5 s for up to 2 minutes, asks for validation and deletes the TXT at the end, on success or failure.
 - Planned: "Use this domain at home" also creates an A record pointing at the server's LAN IP. Some routers block DNS answers with private IPs (rebinding protection); the UI warns if the name does not resolve after creation.
 
 ### Renewal
@@ -67,13 +67,13 @@ No name (access by IP) uses the local certificate.
 | `PUT /acme` | `{ domain, email?, staging?, method: "http01" \| "dns01" }`; `dns01` needs a saved Cloudflare token |
 | `POST /acme/issue` | Issue now (202; progress shows in `GET /`; 409 while one is running) |
 | `DELETE /{id}` | Planned: remove an ACME certificate |
-| `PUT /dns/cloudflare` | `{ token }`; Lar checks the token against the Cloudflare API before saving; 204, the token is never returned |
+| `PUT /dns/cloudflare` | `{ token }`; LarOS checks the token against the Cloudflare API before saving; 204, the token is never returned |
 
 `GET /.well-known/acme-challenge/{token}` is public (no session) and answers only tokens of a running order.
 
 ## Edge cases
 - A domain with capitals or a trailing dot: normalised. An IP instead of a domain: refused.
 - Two issuances at once: the second gets 409 Conflict. The first reserves the issuance before answering 202, so the second request always gets the 409 itself.
-- `LAR_HTTPS_ADDR` already in use: Lar does not start (the port is bound before the listeners start), instead of running on HTTP alone.
-- Shutdown: open HTTPS connections get up to 10 s to finish the request in flight before Lar exits. A failing `accept` (out of descriptors) is retried after a short pause, not in a tight loop.
-- Planned: the Pi clock lagging (no RTC before NTP): if the system date is earlier than Lar's build date, issuance and renewal pause with a warning.
+- `LAR_HTTPS_ADDR` already in use: LarOS does not start (the port is bound before the listeners start), instead of running on HTTP alone.
+- Shutdown: open HTTPS connections get up to 10 s to finish the request in flight before LarOS exits. A failing `accept` (out of descriptors) is retried after a short pause, not in a tight loop.
+- Planned: the Pi clock lagging (no RTC before NTP): if the system date is earlier than LarOS's build date, issuance and renewal pause with a warning.

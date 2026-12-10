@@ -1,10 +1,10 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/design/icons";
 import type { ReactNode } from "react";
 import { AppIcon, Card, Sparkline, type Tone } from "@/design";
 import styles from "./Monitor.module.css";
 
 type Props = {
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: Tone;
   title: string;
   value: ReactNode;

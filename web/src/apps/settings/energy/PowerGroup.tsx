@@ -1,4 +1,4 @@
-import { Power, RotateCcw } from "lucide-react";
+import { Power, RotateCcw } from "@/design/icons";
 import { useState } from "react";
 import type { PowerActionDto } from "@/api/generated/PowerActionDto";
 import { powerApi } from "@/api/power";

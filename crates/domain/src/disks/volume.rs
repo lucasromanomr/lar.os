@@ -2,7 +2,7 @@ use std::fmt;
 
 use super::DiskName;
 
-/// Filesystems the Lar mounts. Anything else (swap, LUKS, LVM) stays unmounted.
+/// Filesystems the LarOS mounts. Anything else (swap, LUKS, LVM) stays unmounted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filesystem {
     Ext2,

@@ -1,4 +1,4 @@
-import { HardDrive, type LucideIcon, MemoryStick, Usb } from "lucide-react";
+import { HardDrive, type IconComponent, MemoryStick, Usb } from "@/design/icons";
 import type { PhysicalDiskDto } from "@/api/generated/PhysicalDiskDto";
 import type { TransportDto } from "@/api/generated/TransportDto";
 import { AppIcon, Badge, ListGroup, ListRow, type Tone } from "@/design";
@@ -8,7 +8,7 @@ import { healthTone } from "./diskLogic";
 import { HealthRow } from "./HealthRow";
 import { PartitionRow } from "./PartitionRow";
 
-const TRANSPORT: Record<TransportDto, { icon: LucideIcon; tone: Tone }> = {
+const TRANSPORT: Record<TransportDto, { icon: IconComponent; tone: Tone }> = {
   nvme: { icon: HardDrive, tone: "indigo" },
   sata: { icon: HardDrive, tone: "graphite" },
   usb: { icon: Usb, tone: "orange" },

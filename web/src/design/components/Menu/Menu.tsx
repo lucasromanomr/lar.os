@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "../../icons";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";

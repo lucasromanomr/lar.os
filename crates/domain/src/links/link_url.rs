@@ -59,10 +59,7 @@ fn check_authority(authority: &str) -> Result<(), DomainError> {
     let no_host = || DomainError::Invalid("the address has no valid host".into());
     let (host_ok, port) = if let Some(inner) = authority.strip_prefix('[') {
         let (ip, after) = inner.split_once(']').ok_or_else(no_host)?;
-        let ip_ok = ip.contains(':')
-            && ip
-                .chars()
-                .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '.'));
+        let ip_ok = ip.parse::<std::net::Ipv6Addr>().is_ok();
         let port = match after {
             "" => None,
             _ => Some(after.strip_prefix(':').ok_or_else(no_host)?),
@@ -72,11 +69,7 @@ fn check_authority(authority: &str) -> Result<(), DomainError> {
         let (host, port) = authority
             .split_once(':')
             .map_or((authority, None), |(host, port)| (host, Some(port)));
-        let host_ok = !host.is_empty()
-            && host
-                .chars()
-                .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | '%'));
-        (host_ok, port)
+        (name_ok(host), port)
     };
     if !host_ok {
         return Err(no_host());
@@ -93,6 +86,23 @@ fn check_authority(authority: &str) -> Result<(), DomainError> {
         }
     }
     Ok(())
+}
+
+/// A host name or IPv4 address a browser accepts. A host made only of digits and dots must be a
+/// real IPv4 address (no `999.1.1.1`); `%` escapes are refused rather than decoded.
+fn name_ok(host: &str) -> bool {
+    if host.is_empty() || host.starts_with('.') || host.contains("..") {
+        return false;
+    }
+    if host
+        .trim_end_matches('.')
+        .bytes()
+        .all(|b| b.is_ascii_digit() || b == b'.')
+    {
+        return host.trim_end_matches('.').parse::<std::net::Ipv4Addr>().is_ok();
+    }
+    host.chars()
+        .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_'))
 }
 
 impl fmt::Display for LinkUrl {
@@ -117,6 +127,8 @@ mod tests {
         assert_eq!(ok("http://192.168.1.1:8080"), "http://192.168.1.1:8080");
         assert_eq!(ok("http://[fe80::1]:3000/?a=b#c"), "http://[fe80::1]:3000/?a=b#c");
         assert_eq!(ok("http://[::1]"), "http://[::1]");
+        assert_eq!(ok("http://10.0.0.1/"), "http://10.0.0.1/");
+        assert_eq!(ok("http://nas.local./"), "http://nas.local./");
         assert_eq!(ok("http://localhost:65535"), "http://localhost:65535");
         assert_eq!(
             ok("https://exemplo.com.br/página"),
@@ -146,6 +158,13 @@ mod tests {
             "http://[nothex]/",
             "http://[fe80::1]x/",
             "http://a:1:2/",
+            "https://%/",
+            "https://a%20b/",
+            "https://999.999.999.999/",
+            "https://1.2.3/",
+            "http://[:::]/",
+            "http://[1:2]/",
+            "https://a..b/",
         ] {
             assert!(LinkUrl::parse(bad).is_err(), "{bad}");
         }

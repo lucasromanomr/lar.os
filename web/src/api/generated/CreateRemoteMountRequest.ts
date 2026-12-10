@@ -22,6 +22,6 @@ username?: string, password?: string,
  */
 version?: string, readOnly?: boolean, 
 /**
- * Mount when the Lar starts; defaults to on.
+ * Mount when the LarOS starts; defaults to on.
  */
 autoMount?: boolean, };

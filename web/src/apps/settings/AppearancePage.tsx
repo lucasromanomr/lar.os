@@ -1,4 +1,4 @@
-import { Layers, PanelBottom } from "lucide-react";
+import { Layers, PanelBottom } from "@/design/icons";
 import type { CSSProperties } from "react";
 import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, useAppearance } from "@/design";
 import { t } from "@/i18n";

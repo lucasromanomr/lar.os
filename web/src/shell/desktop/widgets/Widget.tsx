@@ -1,10 +1,10 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/design/icons";
 import type { ReactNode } from "react";
 import { AppIcon, type Tone, cx } from "@/design";
 import styles from "./Widgets.module.css";
 
 type Props = {
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: Tone;
   title: string;
   /** Text at the right of the heading. */

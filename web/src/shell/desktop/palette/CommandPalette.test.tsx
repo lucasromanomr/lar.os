@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { Activity, Settings } from "lucide-react";
+import { Activity, Settings } from "@/design/icons";
 import { describe, expect, it, vi } from "vitest";
 import type { Command } from "./commands";
 import { CommandPalette } from "./CommandPalette";

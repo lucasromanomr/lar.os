@@ -42,7 +42,7 @@ const REFUSED: &[(Method, &str)] = &[
     (Method::PUT, "/api/v1/shares/time-machine"),
 ];
 
-/// Reads and writes that stay inside Lar's own data.
+/// Reads and writes that stay inside LarOS's own data.
 const ALLOWED: &[(Method, &str)] = &[
     (Method::GET, "/api/v1/network/status"),
     (Method::POST, "/api/v1/network/wifi/scan"),

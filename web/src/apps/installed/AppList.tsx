@@ -1,4 +1,4 @@
-import { Boxes, Container } from "lucide-react";
+import { Boxes, Container } from "@/design/icons";
 import type { AppUpdateDto } from "@/api/appJobs";
 import type { AppsOverviewDto } from "@/api/apps";
 import { AppIcon, ListGroup, ListRow } from "@/design";
