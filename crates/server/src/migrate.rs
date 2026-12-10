@@ -6,15 +6,19 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::bail;
-use lar_application::migration::{PreviewMigration, RunMigration};
+use lar_application::migration::{AdoptApp, PreviewMigration, RunMigration};
 use lar_domain::migration::{Action, MigrationPlan};
+use lar_infrastructure::SqlitePool;
+use lar_infrastructure::apps::SqliteAppRepository;
 use lar_infrastructure::auth::SqliteUserRepository;
-use lar_infrastructure::migration::HomeioSource;
+use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
+use tokio_util::sync::CancellationToken;
 
-use crate::backup_check;
 use crate::config::Config;
+use crate::migration_installer::JobInstaller;
+use crate::{apps_wiring, backup_check, store_wiring};
 
-pub async fn run(args: &[String], config: &Config, users: SqliteUserRepository) -> anyhow::Result<()> {
+pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Result<()> {
     let (source, apply) = match args {
         [source] => (source.as_str(), false),
         [source, apply, flag, dir] if apply == "--apply" && flag == "--backup" => {
@@ -27,11 +31,20 @@ pub async fn run(args: &[String], config: &Config, users: SqliteUserRepository) 
         bail!("unknown source {source:?}; supported: homeio");
     }
     let source = Arc::new(HomeioSource::new(&config.homeio_env));
-    let users = Arc::new(users);
+    let users = Arc::new(SqliteUserRepository::new(db.clone()));
+    let apps = Arc::new(SqliteAppRepository::new(db.clone()));
     let plan = if apply {
-        RunMigration::new(source, users).execute().await?
+        // Apps are installed through the same jobs the web interface uses.
+        let shutdown = CancellationToken::new();
+        let (_, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
+        let wired = apps_wiring::build(config, db, catalog, &shutdown)?;
+        let installer = JobInstaller::new(wired.jobs.custom, wired.jobs.jobs);
+        let adopt = AdoptApp::new(Arc::new(DockerLegacyStacks::connect()), Arc::new(installer));
+        let plan = RunMigration::new(source, users, apps, adopt).execute().await;
+        shutdown.cancel();
+        plan?
     } else {
-        PreviewMigration::new(source, users).execute().await?
+        PreviewMigration::new(source, users, apps).execute().await?
     };
     print!("{}", render(&plan));
     if !apply && plan.items.iter().any(|i| i.action == Action::Import) {
@@ -58,6 +71,9 @@ fn render(plan: &MigrationPlan) -> String {
         }
         if let Some(note) = item.note {
             line.push_str(&format!(" — {note:?}"));
+        }
+        if let Some(reason) = &item.reason {
+            line.push_str(&format!(": {reason}"));
         }
         out.push_str(&line);
         out.push('\n');

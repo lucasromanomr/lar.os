@@ -9,10 +9,10 @@ use bollard::models::{ContainerStatsResponse, ContainerSummary, ContainerSummary
 use lar_domain::DomainError;
 use lar_domain::apps::{AppContainer, ContainerState, ContainerStats, LogLine, LogSource, PublishedPort};
 
-pub(super) const PROJECT_LABEL: &str = "com.docker.compose.project";
+pub(crate) const PROJECT_LABEL: &str = "com.docker.compose.project";
 pub(super) const SERVICE_LABEL: &str = "com.docker.compose.service";
 
-pub(super) fn map_err(e: DockerError) -> DomainError {
+pub(crate) fn map_err(e: DockerError) -> DomainError {
     match e {
         DockerError::SocketNotFoundError(_)
         | DockerError::HyperLegacyError { .. }

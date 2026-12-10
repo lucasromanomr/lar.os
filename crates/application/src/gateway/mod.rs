@@ -5,7 +5,7 @@ mod resolve_route;
 mod update_route;
 
 #[cfg(test)]
-mod fake;
+pub(crate) mod fake;
 
 pub use create_route::CreateRoute;
 pub use delete_route::DeleteRoute;

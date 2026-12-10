@@ -7,6 +7,8 @@ use axum::http::header::{self, HeaderMap, HeaderValue};
 use axum::http::{Response, StatusCode};
 use axum::middleware::{self, Next};
 
+use lar_domain::gateway::{Route, RouteId};
+
 use super::proxy::{self, ClientInfo};
 use super::{GatewayState, gate};
 
@@ -41,17 +43,7 @@ async fn dispatch(
         .unwrap_or_default();
 
     match state.resolve.execute(host).await {
-        Ok(Some(route)) => {
-            if route.gate {
-                if req.uri().path().starts_with(gate::PREFIX) {
-                    return gate::handle(&state, client, req).await;
-                }
-                if !gate::signed_in(&state, req.headers()).await {
-                    return gate::challenge(&req);
-                }
-            }
-            proxy::forward(&state.upstreams, &route.target, client, req).await
-        }
+        Ok(Some(route)) => serve_route(&state, &route, client, req).await,
         Ok(None) => {
             let mut req = req;
             if client.https {
@@ -72,6 +64,54 @@ async fn dispatch(
             )
         }
     }
+}
+
+/// Hands `req` to the app behind `route`, after the sign-in gate when it has one.
+async fn serve_route(
+    state: &GatewayState,
+    route: &Route,
+    client: ClientInfo,
+    req: Request,
+) -> Response<Body> {
+    if route.gate {
+        if req.uri().path().starts_with(gate::PREFIX) {
+            return gate::handle(state, client, req).await;
+        }
+        if !gate::signed_in(state, req.headers()).await {
+            return gate::challenge(&req);
+        }
+    }
+    proxy::forward(&state.upstreams, &route.target, client, req).await
+}
+
+/// Serves one route whatever the `Host` header says, for the loopback listeners
+/// Tailscale forwards to (see `docs/features/tailscale.md`). Tailscale ends
+/// TLS before the listener, so the traffic counts as HTTPS. Needs
+/// `ConnectInfo<SocketAddr>` from the server.
+pub fn single_route(state: GatewayState, route_id: RouteId) -> Router {
+    Router::new().fallback(move |ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request| {
+        let state = state.clone();
+        async move {
+            let client = ClientInfo {
+                ip: peer.ip(),
+                https: true,
+            };
+            // shortcut: reads the route list per request; fine for the handful of routes a home has.
+            match state.list.execute().await {
+                Ok(routes) => match routes.into_iter().find(|r| r.id == route_id && r.enabled) {
+                    Some(route) => serve_route(&state, &route, client, req).await,
+                    None => proxy::page(StatusCode::NOT_FOUND, "This app is no longer published."),
+                },
+                Err(e) => {
+                    tracing::error!(error = %e, "route lookup failed");
+                    proxy::page(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Something went wrong on the server.",
+                    )
+                }
+            }
+        }
+    })
 }
 
 /// Headers on every response Lar itself sends (never on an app's).

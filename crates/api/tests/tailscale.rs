@@ -12,8 +12,8 @@ use lar_api::protect;
 use lar_api::tailscale::{self, TailscaleState};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::tailscale::{
-    ConnectTailscale, DisconnectTailscale, GetTailscaleStatus, InstallTailscale, LogoutTailscale,
-    StartTailscaleService,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    InstallTailscale, ListExposures, LogoutTailscale, StartTailscaleService,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::{
@@ -21,8 +21,10 @@ use lar_domain::auth::{
     UserRepository, Username,
 };
 use lar_domain::certificates::Issued;
+use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository, Upstream};
 use lar_domain::tailscale::{
-    TailscaleClient, TailscalePeer, TailscaleState as Client, TailscaleStatus, UpOptions,
+    Exposure, ExposureListeners, ExposureMode, ExposurePort, ExposureStore, ServedPort, TailscaleClient,
+    TailscalePeer, TailscaleState as Client, TailscaleStatus, UpOptions,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -33,6 +35,7 @@ use tower::ServiceExt;
 struct Fake {
     status: Arc<Mutex<TailscaleStatus>>,
     log: Arc<Mutex<Vec<String>>>,
+    served: Arc<Mutex<Vec<ServedPort>>>,
 }
 
 impl Fake {
@@ -40,6 +43,7 @@ impl Fake {
         Self {
             status: Arc::new(Mutex::new(TailscaleStatus::only(state))),
             log: Arc::default(),
+            served: Arc::default(),
         }
     }
     fn calls(&self) -> Vec<String> {
@@ -83,17 +87,114 @@ impl TailscaleClient for Fake {
     async fn certificate(&self, _: &str) -> Result<Issued, DomainError> {
         Err(DomainError::Unavailable("tailscale"))
     }
+    async fn served(&self) -> Result<Vec<ServedPort>, DomainError> {
+        Ok(self.served.lock().unwrap().clone())
+    }
+    async fn serve(&self, e: &ServedPort) -> Result<(), DomainError> {
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("serve {} funnel={}", e.port, e.funnel));
+        self.served.lock().unwrap().push(*e);
+        Ok(())
+    }
+    async fn unserve(&self, port: u16) -> Result<(), DomainError> {
+        self.log.lock().unwrap().push(format!("unserve {port}"));
+        self.served.lock().unwrap().retain(|e| e.port != port);
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Exposures(Mutex<Vec<Exposure>>);
+
+#[async_trait]
+impl ExposureStore for Exposures {
+    async fn list(&self) -> Result<Vec<Exposure>, DomainError> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    async fn insert(
+        &self,
+        route_id: RouteId,
+        mode: ExposureMode,
+        port: ExposurePort,
+        internal_port: u16,
+    ) -> Result<Exposure, DomainError> {
+        let mut all = self.0.lock().unwrap();
+        let e = Exposure {
+            id: i64::try_from(all.len()).unwrap() + 1,
+            route_id,
+            mode,
+            port,
+            internal_port,
+        };
+        all.push(e.clone());
+        Ok(e)
+    }
+    async fn set_internal_port(&self, _: i64, _: u16) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn delete(&self, id: i64) -> Result<(), DomainError> {
+        self.0.lock().unwrap().retain(|e| e.id != id);
+        Ok(())
+    }
+}
+
+struct Listeners;
+#[async_trait]
+impl ExposureListeners for Listeners {
+    async fn open(&self, _: RouteId, _: Option<u16>) -> Result<u16, DomainError> {
+        Ok(41_001)
+    }
+    fn close(&self, _: u16) {}
+}
+
+/// One route, id 1.
+struct OneRoute;
+#[async_trait]
+impl RouteRepository for OneRoute {
+    async fn list(&self) -> Result<Vec<Route>, DomainError> {
+        Ok(vec![Route {
+            id: 1,
+            hostname: Hostname::parse("tv.example.com").unwrap(),
+            target: Upstream::parse("http://127.0.0.1:8096").unwrap(),
+            gate: true,
+            app_id: None,
+            enabled: true,
+        }])
+    }
+    async fn find_enabled(&self, _: &Hostname) -> Result<Option<Route>, DomainError> {
+        Ok(None)
+    }
+    async fn insert(&self, _: NewRoute) -> Result<Route, DomainError> {
+        Err(DomainError::Conflict("read only".into()))
+    }
+    async fn update(&self, _: RouteId, _: RouteChange) -> Result<Route, DomainError> {
+        Err(DomainError::Conflict("read only".into()))
+    }
+    async fn delete(&self, _: RouteId) -> Result<(), DomainError> {
+        Err(DomainError::Conflict("read only".into()))
+    }
 }
 
 fn state(fake: &Fake) -> TailscaleState {
     let client: Arc<dyn TailscaleClient> = Arc::new(fake.clone());
+    let exposures = Arc::new(Exposures::default());
     TailscaleState {
         status: GetTailscaleStatus::new(client.clone()),
         install: InstallTailscale::new(client.clone()),
         start_service: StartTailscaleService::new(client.clone()),
         connect: ConnectTailscale::new(client.clone()),
         disconnect: DisconnectTailscale::new(client.clone()),
-        logout: LogoutTailscale::new(client),
+        logout: LogoutTailscale::new(client.clone()),
+        list_exposures: ListExposures::new(exposures.clone(), client.clone()),
+        create_exposure: CreateExposure::new(
+            exposures.clone(),
+            client.clone(),
+            Arc::new(Listeners),
+            Arc::new(OneRoute),
+        ),
+        delete_exposure: DeleteExposure::new(exposures, client, Arc::new(Listeners)),
     }
 }
 
@@ -210,6 +311,43 @@ async fn actions_need_the_service() {
     assert_eq!(fake.calls(), ["service", "down", "logout"]);
 }
 
+#[tokio::test]
+async fn publishes_and_removes_apps() {
+    let fake = Fake::new(Client::Running);
+    let app = app(&fake);
+    let funnel_unconfirmed = json!({ "routeId": 1, "mode": "funnel", "port": 10000 });
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/v1/tailscale/exposures",
+        Some(funnel_unconfirmed),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/v1/tailscale/exposures",
+        Some(json!({ "routeId": 2, "mode": "tailnet", "port": 8443 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let body = json!({ "routeId": 1, "mode": "funnel", "port": 10000, "confirmFunnel": true });
+    let (status, created) = send(&app, "POST", "/api/v1/tailscale/exposures", Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(
+        created,
+        json!({ "id": 1, "routeId": 1, "mode": "funnel", "port": 10000, "active": true })
+    );
+
+    let (_, list) = send(&app, "GET", "/api/v1/tailscale/exposures", None).await;
+    assert_eq!(list[0]["active"], true);
+    let (status, _) = send(&app, "DELETE", "/api/v1/tailscale/exposures/1", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(fake.calls(), ["serve 10000 funnel=true", "unserve 10000"]);
+}
+
 // ---- session ----------------------------------------------------------------
 
 /// Auth ports with no users and no sessions: every protected request is anonymous.
@@ -289,6 +427,9 @@ async fn needs_a_session() {
         ("POST", "/api/v1/tailscale/up"),
         ("POST", "/api/v1/tailscale/down"),
         ("POST", "/api/v1/tailscale/logout"),
+        ("GET", "/api/v1/tailscale/exposures"),
+        ("POST", "/api/v1/tailscale/exposures"),
+        ("DELETE", "/api/v1/tailscale/exposures/1"),
     ] {
         let (status, _) = send(&app, method, uri, None).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");
