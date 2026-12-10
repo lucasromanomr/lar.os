@@ -1,39 +1,39 @@
-# Ajustes
+# Settings
 
-## Objetivo
-Guardar no servidor as preferências que valem para todos os aparelhos.
+## Goal
+Store on the server the preferences that apply to every device.
 
-## Itens
-- Nome do servidor (1 a 63 caracteres depois de tirar espaços das pontas, sem caracteres de controle; aparece na barra de menus e no título da página). Padrão: `Lar`.
-- Idioma (`pt-BR` ou `en`). Padrão: `pt-BR`.
-- Aparência: tema `light`, `dark` ou `auto` (padrão `auto`); cor de destaque (`blue`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `graphite`; padrão `blue`); reduzir transparência (padrão desligado); ampliação do Dock (padrão ligado).
-- Papel de parede: um dos embutidos, pelo id (padrão `default`), ou o enviado pelo usuário (JPEG, PNG ou WebP, até 20 MB), servido por `GET /api/v1/settings/wallpaper`.
-- Fuso horário (nome IANA). Padrão: `UTC`.
-- Canal de atualização (`updateChannel`): `stable` ou `beta`, padrão `stable`. Por enquanto só fica guardado; quem vai ler é o atualizador da etapa 7.
+## Items
+- Server name (1 to 63 characters after trimming surrounding whitespace, no control characters; shown in the menu bar and the page title). Default: `Lar`.
+- Language (`pt-BR` or `en`). Default: `pt-BR`.
+- Appearance: theme `light`, `dark` or `auto` (default `auto`); accent color (`blue`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `graphite`; default `blue`); reduce transparency (default off); Dock magnification (default on).
+- Wallpaper: one of the built-in ones, by id (default `default`), or the one uploaded by the user (JPEG, PNG or WebP, up to 20 MB), served by `GET /api/v1/settings/wallpaper`.
+- Time zone (IANA name). Default: `UTC`.
+- Update channel (`updateChannel`): `stable` or `beta`, default `stable`. For now it is only stored; the updater from stage 7 will read it.
 
 ## API
-- `GET /api/v1/settings` devolve tudo; `PATCH /api/v1/settings` muda só os campos enviados e devolve o resultado completo.
-- O papel de parede trafega como `{ "kind": "builtin", "id": "dunes" }` ou `{ "kind": "custom" }`.
-- `PUT /api/v1/settings/wallpaper` recebe a imagem crua no corpo, em streaming, e já a deixa selecionada. Responde com todos os ajustes.
-- `GET /api/v1/settings/wallpaper` devolve a imagem enviada com o `Content-Type` certo e `Cache-Control: no-cache` (a URL é sempre a mesma). Responde 404 enquanto um papel de parede embutido estiver selecionado ou se nenhum foi enviado.
-- Todas as rotas exigem sessão.
+- `GET /api/v1/settings` returns everything; `PATCH /api/v1/settings` changes only the fields sent and returns the full result.
+- The wallpaper travels as `{ "kind": "builtin", "id": "dunes" }` or `{ "kind": "custom" }`.
+- `PUT /api/v1/settings/wallpaper` takes the raw image in the body, streamed, and selects it right away. It responds with all the settings.
+- `GET /api/v1/settings/wallpaper` returns the uploaded image with the correct `Content-Type` and `Cache-Control: no-cache` (the URL never changes). It responds 404 while a built-in wallpaper is selected or if none was uploaded.
+- Every route requires a session.
 
-## Regras
-- O `PATCH` confere todos os campos antes de gravar. Se qualquer um estiver errado, responde `Invalid` (400) e nada é gravado.
-- Os ids de papel de parede embutido são só letras minúsculas, números e hífens internos, até 32 caracteres. O servidor confere só o formato; a lista de imagens fica com a interface.
-- `{ "kind": "custom" }` só pode ser escolhido depois de algum envio; antes disso é `Invalid`.
-- Tudo numa tabela `settings_values` chave/valor (JSON), com o padrão quando a chave não existe. Uma linha que não dá para ler (editada à mão ou de versão mais nova) vale como o padrão, com um aviso no log, em vez de quebrar a leitura.
-- Cada `PATCH` grava numa única transação e só as chaves que vieram. Dois `PATCH` ao mesmo tempo em campos diferentes não apagam um ao outro.
+## Rules
+- The `PATCH` validates every field before writing. If any of them is wrong, it responds `Invalid` (400) and nothing is written.
+- Built-in wallpaper ids are only lowercase letters, digits and inner hyphens, up to 32 characters. The server checks only the format; the list of images belongs to the interface.
+- `{ "kind": "custom" }` can only be chosen after some upload; before that it is `Invalid`.
+- Everything lives in a key/value (JSON) table `settings_values`, with the default when the key does not exist. A row that cannot be read (edited by hand or from a newer version) counts as the default, with a warning in the log, instead of breaking the read.
+- Each `PATCH` writes in a single transaction and only the keys that were sent. Two concurrent `PATCH` requests on different fields do not overwrite each other.
 
-## Fuso horário
-- O nome precisa ter cara de nome IANA: partes com letras, números, `_`, `+` ou `-`, separadas por `/`, sem `..`, sem começar com `.`, até 64 caracteres. Isso garante que ele nunca sai da pasta de fusos.
-- Além do formato, o fuso precisa existir na máquina: um arquivo TZif em `/usr/share/zoneinfo/<nome>`. `UTC` vale sempre, mesmo sem essa pasta. Sem a pasta, outros fusos respondem `Unavailable` (503).
-- Depois de gravar, o servidor tenta aplicar o fuso ao sistema com `timedatectl set-timezone <nome>` (limite de 10 s). Se não der (programa ausente, sem systemd, sem permissão), o ajuste continua gravado e a falha só vai para o log; o `PATCH` não falha por isso.
-- Trocas de fuso são feitas uma de cada vez (gravar e aplicar juntos), para que a máquina nunca fique num fuso diferente do gravado quando dois pedidos chegam juntos.
-- O `PATCH` termina mesmo se o cliente desconectar no meio, para não gravar sem aplicar.
+## Time zone
+- The name must look like an IANA name: parts made of letters, digits, `_`, `+` or `-`, separated by `/`, no `..`, not starting with `.`, up to 64 characters. This guarantees it never escapes the time zone folder.
+- Beyond the format, the time zone must exist on the machine: a TZif file at `/usr/share/zoneinfo/<name>`. `UTC` is always valid, even without that folder. Without the folder, other time zones respond `Unavailable` (503).
+- After writing, the server tries to apply the time zone to the system with `timedatectl set-timezone <name>` (10 s limit). If that fails (program missing, no systemd, no permission), the setting stays stored and the failure only goes to the log; the `PATCH` does not fail because of it.
+- Time zone changes happen one at a time (write and apply together), so the machine is never in a time zone different from the stored one when two requests arrive together.
+- The `PATCH` finishes even if the client disconnects midway, so it never writes without applying.
 
-## Envio do papel de parede
-- O tipo é decidido pelos primeiros bytes (JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`, WebP `RIFF....WEBP`), nunca pelo nome ou pelo `Content-Type` do cliente. Qualquer outra coisa (SVG, GIF, vazio) é `Invalid`.
-- O corpo vai direto para o disco; só o primeiro pedaço fica na memória para conferir o tipo.
-- Acima de 20 MB: com `Content-Length` declarado maior que o limite, a resposta é 413 antes de ler qualquer byte; sem tamanho declarado, o envio é cortado no limite e responde `Invalid` (400).
-- O arquivo fica em `<LAR_DATA_DIR>/wallpaper/custom`. Cada envio escreve num arquivo temporário de nome único na mesma pasta e depois renomeia por cima, de uma vez. Assim um envio que falha não deixa arquivo pela metade, quem lê vê a imagem antiga ou a nova inteira, e dois envios ao mesmo tempo não misturam bytes (vale o último).
+## Wallpaper upload
+- The type is decided by the first bytes (JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`, WebP `RIFF....WEBP`), never by the client's file name or `Content-Type`. Anything else (SVG, GIF, empty) is `Invalid`.
+- The body goes straight to disk; only the first chunk stays in memory to check the type.
+- Above 20 MB: with a declared `Content-Length` larger than the limit, the response is 413 before reading any byte; with no declared size, the upload is cut at the limit and responds `Invalid` (400).
+- The file lives at `<LAR_DATA_DIR>/wallpaper/custom`. Each upload writes to a uniquely named temporary file in the same folder and then renames it over the old one in one step. So a failed upload never leaves a half-written file, readers see either the old image or the whole new one, and two concurrent uploads never mix bytes (the last one wins).
