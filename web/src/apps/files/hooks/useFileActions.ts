@@ -4,6 +4,8 @@ import { errorText } from "../lib/messages";
 import { filesPrefs } from "./useFilesPrefs";
 import { joinPath } from "../lib/path";
 
+const NONE: ReadonlySet<string> = new Set();
+
 export type NameDialogState = { mode: "newFolder" } | { mode: "rename"; entry: FileEntry } | null;
 
 /** Starts a browser download without leaving the app. */
@@ -38,12 +40,16 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
     [dialog, dir, reload],
   );
 
+  // Paths fading out while the server moves them; a failure brings them back.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(NONE);
   const moveToTrash = useCallback(
     async (entries: readonly FileEntry[]) => {
+      setLeaving(new Set(entries.map((e) => e.path)));
       const results = await Promise.allSettled(entries.map((e) => filesApi.trash(e.path)));
       const failed = results.find((r) => r.status === "rejected");
       if (failed) setNotice(errorText(failed.reason));
       reload();
+      setLeaving(NONE);
     },
     [reload, setNotice],
   );
@@ -64,8 +70,8 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
   }, []);
 
   return useMemo(
-    () => ({ dialog, setDialog, submitName, trash, confirmTrash, download }),
-    [dialog, submitName, trash, confirmTrash, download],
+    () => ({ dialog, setDialog, submitName, trash, confirmTrash, leaving, download }),
+    [dialog, submitName, trash, confirmTrash, leaving, download],
   );
 }
 

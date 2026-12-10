@@ -27,7 +27,7 @@ function statusText(task: UploadTask): string {
 export function UploadRow({ task, onCancel, onResolve }: UploadRowProps) {
   const entry = { name: task.file.name, path: task.file.name, kind: "file" as const, sizeBytes: task.file.size, modified: "" };
   return (
-    <li className={styles.row} data-status={task.status}>
+    <li className={`${styles.row} enter`} data-status={task.status}>
       <FileIcon entry={entry} size={28} />
       <div className={styles.body}>
         <p className={`${styles.name} truncate`}>{task.file.name}</p>
