@@ -1372,6 +1372,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lar-compose"
+version = "0.1.0"
+dependencies = [
+ "serde-saphyr",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lar-domain"
 version = "0.1.0"
 dependencies = [
