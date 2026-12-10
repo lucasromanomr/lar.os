@@ -15,8 +15,12 @@ let settings: SettingsDto = {
   dockMagnification: true,
 };
 
-/** Answers GET and PATCH on the settings record. */
+/** Answers GET and PATCH on the settings record, and the wallpaper upload (the image itself stays in the page). */
 export const settingsMock: MockRoute = (method, url, body) => {
+  if (url.pathname === "/api/v1/settings/wallpaper" && method === "PUT") {
+    settings = { ...settings, wallpaper: { kind: "custom" } };
+    return json(200, settings);
+  }
   if (url.pathname !== "/api/v1/settings") return undefined;
   if (method === "PATCH") settings = { ...settings, ...(body as SettingsPatchDto) };
   return json(200, settings);
