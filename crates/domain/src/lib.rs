@@ -5,6 +5,7 @@
 
 pub mod apps;
 pub mod auth;
+pub mod disks;
 pub mod error;
 pub mod files;
 pub mod gateway;

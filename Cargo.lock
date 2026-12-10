@@ -1011,6 +1011,7 @@ dependencies = [
  "lar-domain",
  "portable-pty",
  "rustix",
+ "serde",
  "serde_json",
  "sha2",
  "sqlx",
@@ -1025,11 +1026,14 @@ name = "lar-server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "lar-api",
  "lar-application",
+ "lar-domain",
  "lar-infrastructure",
  "tokio",
+ "tokio-util",
  "tower-http",
  "tracing",
  "tracing-subscriber",

@@ -4,6 +4,7 @@
 
 pub mod apps;
 pub mod auth;
+pub mod disks;
 pub mod files;
 pub mod gateway;
 pub mod settings;
