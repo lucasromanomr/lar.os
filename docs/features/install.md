@@ -3,6 +3,8 @@
 ## Goal
 Try LarOS on the Pi 5 that already runs Home io 2.0, **side by side**, without changing Home io. The first install is a *trial*: LarOS gets its own port, its own data folder and its own Files root, so turning it off (or removing it) leaves the machine exactly as Home io had it. Once LarOS has taken over, the same install switches to the *real* setup by editing one settings file.
 
+This page is about the Pi that runs Home io. On a machine **without** Home io, `install.sh --no-homeio` (what `deploy/get.sh` runs) writes the normal setup instead of the trial one: port 80 when free (else the first free from 3100), HTTPS on 443 when free, `LAR_FILES_ROOT=/DATA`, `LAR_SAMBA_CONF=/etc/samba/lar.conf`, `LAR_TRIAL=0`. The user guide for that case is [`docs/install.md`](../install.md). `install.sh --upgrade` (used by the in-app updater and by `get.sh` on a machine that already has LarOS) skips the Home io checks, keeps the running version as `/opt/lar/bin/lar.previous` and `/opt/lar/web.previous`, and puts them back when the new version does not answer `/api/health` within 60 s.
+
 ## What gets installed
 
 | Path | What | On upgrade | On uninstall |

@@ -68,6 +68,12 @@ impl ReleaseFeed for GithubReleaseFeed {
             .send()
             .await
             .map_err(github)?;
+        // 404: the repository has no releases yet, or it is private (anonymous
+        // requests cannot see private repositories). Neither is an error for
+        // the user: there is simply nothing to update to.
+        if res.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(Vec::new());
+        }
         if !res.status().is_success() {
             return Err(github(format!("GitHub answered {}", res.status())));
         }
@@ -155,6 +161,17 @@ mod tests {
         assert_eq!(releases[1].notes, "Notes");
         assert_eq!(releases[1].assets[0].url, "https://gh.test/a");
         assert_eq!(releases[1].published_at.as_deref(), Some("2026-12-01T00:00:00Z"));
+    }
+
+    #[tokio::test]
+    async fn a_missing_or_private_repository_has_no_releases() {
+        let base = serve(Router::new()).await;
+        let releases = GithubReleaseFeed::with_api(&base, &repo())
+            .unwrap()
+            .releases()
+            .await
+            .unwrap();
+        assert!(releases.is_empty());
     }
 
     #[tokio::test]

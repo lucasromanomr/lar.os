@@ -2,7 +2,7 @@
 
 The single guide for any agent (Claude Code, Codex, Cursor...) and for people. `CLAUDE.md` only imports this file.
 
-LarOS is a personal home server written in Rust: Docker apps, files, system monitor, network, backup and a web UI for desktop, iPhone and iPad. The target is a Raspberry Pi 5 (arm64, 8 GB). The repository is private and belongs to Lucas Romano.
+LarOS is a personal home server written in Rust: Docker apps, files, system monitor, network, backup and a web UI for desktop, iPhone and iPad. The target is a Raspberry Pi 5 (arm64, 8 GB). The repository belongs to Lucas Romano and is source-available under PolyForm Strict 1.0.0 with a contribution-only permission ([LICENSING.md](LICENSING.md)); outside contributions come in under the [CLA](CLA.md) and follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Internal identifiers (`lar-*` crates, the `lar` binary, `LAR_*` variables, `lar_session`, `/opt/lar`, Docker labels `lar.*`) keep the short name on purpose; see [ADR 0006](docs/adr/0006-product-name-laros.md).
 
@@ -215,19 +215,22 @@ How tests are organised, the current coverage and the web coverage floor are in 
 ## 9. Workflow
 
 ### Checks
-**No GitHub Actions.** The repository has no workflows, and none may be added (not even manual ones) until Lucas says otherwise: Actions minutes are billed to him. Do not request Copilot or any other Actions-based review either. All validation is local:
+All validation is one script, run locally before every PR:
 
 ```sh
-scripts/ci.sh      # fmt, clippy -D warnings, tests, architecture, generated types, web
+scripts/ci.sh          # server (fmt, clippy -D warnings, tests, architecture, generated types), then web
+scripts/ci.sh server   # only the Rust part; scripts/ci.sh web: only the web part
 ```
 
 A PR is opened only with `scripts/ci.sh` passing, and the result goes in the description.
+
+GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` and `web`, required by the branch protection of `main`) and `.github/workflows/release.yml` (release archives). **Every job is skipped while the repository is private**, because private Actions minutes are billed to Lucas; on a public repository they are free. Do not add workflows without that guard, and never turn on Copilot or any other Actions-based review.
 
 ### Branches, worktrees and PRs
 - One plan task = one branch = one PR against `main`. Large tasks are cut into slices, each its own PR, merged as soon as it is green so `main` always shows progress.
 - Parallel work uses **one git worktree per task** (`git worktree add ../lar-<topic> -b feature/<topic> origin/main`), never sharing a directory.
 - Each task touches only its feature's files, plus the registration lines from section 2. Conflicts in those lines are resolved by whoever integrates, keeping both entries.
-- PR with the template `.github/pull_request_template.md`, in English. **Squash merge** after review.
+- PR with the template `.github/pull_request_template.md`, in English. **Squash merge** after review. Once `main` is protected, only Lucas approves and merges.
 - Before asking for review: merge the latest `main` and run `scripts/ci.sh` again.
 
 ### Review
@@ -273,7 +276,8 @@ Ponytail asks for the smallest change that solves everything, and it respects th
 ## 11. Build and delivery
 
 - Toolchain pinned in `rust-toolchain.toml` (latest stable, edition 2024).
-- Pi binary: `cargo zigbuild --release --target aarch64-unknown-linux-gnu -p lar-server`. **Never** build on the Pi.
+- Release archives (arm64 and x86_64): `scripts/build-release.sh [aarch64|x86_64]`, cross-compiled with cargo-zigbuild against glibc 2.31. **Never** build on the Pi.
+- Releases, betas and the updater contract: [docs/releasing.md](docs/releasing.md). User install guide and requirements: [docs/install.md](docs/install.md); the one-line installer is `deploy/get.sh`.
 - `release` profile with thin LTO, `codegen-units = 1` and `strip`.
 - Budget on the Pi: idle memory under 60 MB for the whole server; measure whenever a feature adds background tasks.
 - Before anything is installed on Lucas's Pi, the existing Home io installation is fully backed up (`scripts/backup-homeio.sh`) and the backup is verified.
