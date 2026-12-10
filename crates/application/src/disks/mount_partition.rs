@@ -56,7 +56,7 @@ impl MountPartition {
         }
         let fs = partition
             .filesystem()
-            .ok_or_else(|| DomainError::Invalid(format!("{name} has no filesystem the Lar can mount")))?;
+            .ok_or_else(|| DomainError::Invalid(format!("{name} has no filesystem the LarOS can mount")))?;
         let volume = VolumeName::from_label(partition.label.as_deref(), &name);
         self.mounter.mount(&name, fs, &volume).await
     }

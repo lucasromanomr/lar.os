@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, PanelLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight, PanelLeft } from "@/design/icons";
 import { IconButton } from "@/design";
 import { t } from "@/i18n";
 import type { HistoryNav } from "../hooks/useHistoryNav";

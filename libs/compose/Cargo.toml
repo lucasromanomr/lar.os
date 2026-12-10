@@ -1,0 +1,16 @@
+[package]
+name = "lar-compose"
+description = "Builds Docker Compose files from `docker run` commands and simple app forms."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde-saphyr.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+thiserror.workspace = true
+
+[lints]
+workspace = true

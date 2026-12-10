@@ -1,4 +1,4 @@
-import { CloudUpload } from "lucide-react";
+import { CloudUpload } from "@/design/icons";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { cx } from "@/design";
 import { t } from "@/i18n";

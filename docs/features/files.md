@@ -56,7 +56,7 @@ The server runs as root, so a badly resolved path would be an open door to the w
 - While an item is moving into the trash, being restored or being deleted, it is hidden from the list and other requests on it answer `404`; so two requests never act on the same item at once. If Lar stops in the middle, the next listing shows the item again when its copy is in the trash, or drops the record when it is not.
 
 ## Errors
-Lar's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 conflict`, `500 internal` with no details for the client.
+LarOS's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 conflict`, `500 internal` with no details for the client.
 
 ## Known limits
 - Between the path check and the operation there is a short window in which a link could be swapped on disk. Only someone who can already write inside the root could do this; acceptable for a one-person server.

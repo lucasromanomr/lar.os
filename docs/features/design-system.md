@@ -1,6 +1,6 @@
 # Design system
 
-Lar's own description. The visual reference is macOS and Home io 2.0 with the changes from our fork PRs (light windows with a sidebar on glass, a rounded inset content panel, colourful squircle icons, a glass Dock). No code, CSS, icons or text are taken from other projects.
+LarOS's own description. The visual reference is macOS and Home io 2.0 with the changes from our fork PRs (light windows with a sidebar on glass, a rounded inset content panel, colourful squircle icons, a glass Dock). No code, CSS, icons or text are taken from other projects.
 
 ## Where it lives
 Everything is in `web/src/design/`, and apps import it only through `@/design` (`@` points to `web/src`).
@@ -31,6 +31,14 @@ design/
 - **Touch**: under `pointer: coarse` controls grow (`--control-*`) and text moves to the iOS sizes.
 - **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
+
+## Icons
+- One catalog, `web/src/design/icons/catalog.ts`, imported as `@/design/icons`. Screens never import an icon package directly; a new icon is one line in the catalog.
+- The glyphs are Hugeicons' free stroke-rounded set (`@hugeicons/core-free-icons`, MIT). The paid styles (solid, duotone, bulk...) are not used. Stroke width 1.75 by default.
+- Catalog names are what the screen needs (`Folder`, `Trash2`, `Settings`), not the package's names, so changing the glyph behind a name touches one line.
+- Glyphs are decorative (`aria-hidden`) unless given an `aria-label`; the control around them carries the name.
+- **Motion**: an icon can declare a hover motion (`spin`, `down`, `up`, `forward`, `back`, `wiggle`, `pop`, `pulse`). It plays when the control that holds it (button, link, menu item, option, tab, or any `data-icon-host` element) is hovered or focused, once and briefly, and never with reduced motion. Pick a motion only when it says something: settings turn, downloads drop, trash wiggles, add pops. CSS in `base/icon-motion.css`.
+- App icons stay `AppIcon`: a squircle with the app's gradient and a white glyph from the catalog.
 
 ## Component notes
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.

@@ -36,4 +36,11 @@ describe("TextArea", () => {
     expect(area.getAttribute("rows")).toBe("6");
     expect(area.getAttribute("aria-invalid")).toBe("true");
   });
+
+  it("keeps the error linked next to a caller's description", () => {
+    render(<TextArea label="Notes" error="Too long" aria-describedby="help" />);
+    const ids = screen.getByLabelText("Notes").getAttribute("aria-describedby") ?? "";
+    expect(ids.split(" ")).toHaveLength(2);
+    expect(ids.startsWith("help ")).toBe(true);
+  });
 });

@@ -11,8 +11,8 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use lar_api::apps::{self, AppJobsState};
 use lar_application::apps::{
-    CheckUpdates, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp, RollbackApp,
-    UpdateApp, WatchAppEvents,
+    CheckUpdates, ConvertCustomApp, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp,
+    RollbackApp, UpdateApp, WatchAppEvents,
 };
 use support::app_jobs_world::{STORE_COMPOSE, World};
 use tower::ServiceExt;
@@ -23,6 +23,7 @@ fn app(world: &Arc<World>) -> axum::Router {
         plan: PlanInstall::new(rt.clone()),
         install: InstallStoreApp::new(rt.clone()),
         custom: InstallCustomApp::new(rt.clone()),
+        convert: ConvertCustomApp::new(rt.clone(), world.clone()),
         update: UpdateApp::new(rt.clone()),
         rollback: RollbackApp::new(rt.clone()),
         remove: RemoveApp::new(rt.clone()),

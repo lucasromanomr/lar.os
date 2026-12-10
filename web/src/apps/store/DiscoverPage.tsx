@@ -1,4 +1,4 @@
-import { CloudOff, RefreshCw } from "lucide-react";
+import { CloudOff, RefreshCw } from "@/design/icons";
 import { useState } from "react";
 import { storeApi, type StoreHomeDto } from "@/api/apps";
 import { AppIcon, Button, EmptyState, Section } from "@/design";

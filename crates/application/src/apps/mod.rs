@@ -1,5 +1,6 @@
 mod check_updates;
 mod control_app;
+mod convert_custom_app;
 mod get_app_logs;
 mod get_app_stats;
 mod install_custom_app;
@@ -21,6 +22,7 @@ mod fakes_world;
 
 pub use check_updates::{AppUpdate, CheckUpdates};
 pub use control_app::ControlApp;
+pub use convert_custom_app::{ConvertCustomApp, CustomDraft};
 pub use get_app_logs::GetAppLogs;
 pub use get_app_stats::{AppUsage, GetAppStats};
 pub use install_custom_app::InstallCustomApp;

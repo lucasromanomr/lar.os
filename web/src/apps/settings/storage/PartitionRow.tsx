@@ -1,4 +1,4 @@
-import { Eject, HardDriveDownload } from "lucide-react";
+import { Eject, HardDriveDownload } from "@/design/icons";
 import type { PartitionDto } from "@/api/generated/PartitionDto";
 import type { PhysicalDiskDto } from "@/api/generated/PhysicalDiskDto";
 import { Button, ListRow, ProgressBar } from "@/design";

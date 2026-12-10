@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "../../icons";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./ListGroup.module.css";

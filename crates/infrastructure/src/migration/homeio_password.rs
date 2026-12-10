@@ -6,7 +6,7 @@ use base64::engine::general_purpose::STANDARD_NO_PAD;
 
 const KEY_HEX_LEN: usize = 128;
 
-/// The same hash as a PHC string that Lar's password check accepts, or `None` if it is not in that shape.
+/// The same hash as a PHC string that LarOS's password check accepts, or `None` if it is not in that shape.
 pub fn to_phc(stored: &str) -> Option<String> {
     let (salt, key_hex) = stored.split_once(':')?;
     if salt.is_empty() || salt.len() > 48 || key_hex.len() != KEY_HEX_LEN {

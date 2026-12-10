@@ -1,5 +1,5 @@
-import { EthernetPort, Network, Wifi } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { EthernetPort, Network, Wifi } from "@/design/icons";
+import type { IconComponent } from "@/design/icons";
 import type { InterfaceKindDto } from "@/api/generated/InterfaceKindDto";
 import type { LinkStateDto } from "@/api/generated/LinkStateDto";
 import type { NetworkInterfaceDto } from "@/api/generated/NetworkInterfaceDto";
@@ -7,7 +7,7 @@ import { AppIcon, Badge, type BadgeTone, ListGroup, ListRow, type Tone } from "@
 import { t } from "@/i18n";
 import styles from "./Network.module.css";
 
-const KIND: Record<InterfaceKindDto, { icon: LucideIcon; tone: Tone }> = {
+const KIND: Record<InterfaceKindDto, { icon: IconComponent; tone: Tone }> = {
   ethernet: { icon: EthernetPort, tone: "green" },
   wifi: { icon: Wifi, tone: "blue" },
   other: { icon: Network, tone: "graphite" },

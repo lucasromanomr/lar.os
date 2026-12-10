@@ -1,4 +1,4 @@
-import { CircleAlert, X } from "lucide-react";
+import { CircleAlert, X } from "@/design/icons";
 import { cx } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Notice.module.css";
