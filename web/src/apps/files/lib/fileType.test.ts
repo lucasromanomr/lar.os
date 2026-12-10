@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileEntry } from "@/api/files";
-import { fileType, isAudio, isPreviewable } from "./fileType";
+import { fileType, isAudio, isPdf, isPreviewable } from "./fileType";
 import { nextSort, sortEntries } from "./sort";
 
 const entry = (name: string, kind: FileEntry["kind"] = "file", sizeBytes = 0, modified = "2026-01-01T00:00:00Z"): FileEntry => ({
@@ -21,6 +21,8 @@ describe("fileType", () => {
     expect(isPreviewable(entry("a.heic"))).toBe(false);
     expect(isAudio(entry("song.FLAC"))).toBe(true);
     expect(isAudio(entry("clip.mp4"))).toBe(false);
+    expect(isPdf(entry("Invoice.PDF"))).toBe(true);
+    expect(isPdf(entry("x.pdf", "dir"))).toBe(false);
     expect(isPreviewable(entry("x.png", "dir"))).toBe(false);
   });
 

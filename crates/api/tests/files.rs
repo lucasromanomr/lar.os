@@ -11,12 +11,13 @@ use futures_util::{StreamExt, stream};
 use http_body_util::BodyExt;
 use lar_api::files::{self, FilesState};
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, TrashEntry, UploadFile,
+    CreateDirectory, DeleteFromTrash, DownloadFile, GetThumbnail, ListDirectory, ListTrash, MoveEntry,
+    RenameEntry, RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
-    ByteRange, ByteStream, Download, Entry, EntryKind, FileName, FileStore, RelativePath, Trash, TrashItem,
+    ByteRange, ByteStream, Download, Entry, EntryKind, FileName, FileStore, RelativePath, Thumbnailer, Trash,
+    TrashItem,
 };
 use tower::ServiceExt;
 
@@ -166,11 +167,23 @@ fn item(path: RelativePath) -> TrashItem {
     }
 }
 
+#[async_trait]
+impl Thumbnailer for Fake {
+    async fn pdf_first_page(&self, path: &RelativePath) -> Result<Vec<u8>, DomainError> {
+        match path.as_str() {
+            p if p.starts_with("missing") => Err(DomainError::NotFound(p.to_owned())),
+            p if p.starts_with("broken") => Err(DomainError::Invalid("the PDF could not be drawn".into())),
+            _ => Ok(b"\x89PNG".to_vec()),
+        }
+    }
+}
+
 fn app() -> axum::Router {
     let store = Arc::new(Fake);
     let state = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
+        thumbnail: GetThumbnail::new(store.clone()),
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
@@ -538,5 +551,26 @@ async fn trash_round_trip() {
             .unwrap(),
     )
     .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn thumbnail_is_a_cached_png_of_pdfs_only() {
+    let r = get("/api/v1/files/thumbnail?path=docs/Invoice.pdf").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.header(header::CONTENT_TYPE), "image/png");
+    assert_eq!(r.header(header::CACHE_CONTROL), "private, max-age=86400");
+    assert_eq!(&r.body[..], b"\x89PNG");
+
+    let r = get("/api/v1/files/thumbnail?path=docs/a.txt").await;
+    assert_eq!(
+        (r.status, r.code().as_str()),
+        (StatusCode::BAD_REQUEST, "invalid")
+    );
+    let r = get("/api/v1/files/thumbnail?path=broken.pdf").await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = get("/api/v1/files/thumbnail?path=missing.pdf").await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = get("/api/v1/files/thumbnail?path=../etc/x.pdf").await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }
