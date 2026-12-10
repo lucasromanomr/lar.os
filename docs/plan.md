@@ -30,14 +30,25 @@ Integrada em 10/12/2026 (PRs 3 a 8). Servidor completo no teste: 10 MB de RAM em
 
 A interface trabalha contra os contratos descritos em `docs/features/` de cada trilha; onde a API ainda não existe, usa dados de exemplo atrás do mesmo cliente (`VITE_MOCK=1`).
 
-Próxima: **2f Interface de Arquivos e Terminal** ⏳ (`feature/web-files-terminal`), ligando as janelas às APIs das trilhas 2c e 2d.
+A trilha 2f (Arquivos e Terminal na interface) foi absorvida pela etapa 3.
 
-## Etapa 3: Apps ⏳
-- 3a Motor Docker (`bollard`): contêineres, iniciar/parar/reiniciar, logs, uso de CPU e memória.
-- 3b Loja: catálogo em formato próprio, importação de compose no estilo CasaOS, instalar e remover com `docker compose`, atualizações.
-- 3c Notificações: central no app, e-mail (`lettre`) e webhooks.
-- 3d Configurações: nome do servidor, idioma, tema, papel de parede.
-- 3e Interface: janelas de Apps, Loja e Configurações.
+## Etapa 3: Visual estilo macOS, apps e Loja 🔄
+Pedido do Lucas em 10/12/2026: interface bem próxima do macOS (janelas, Finder, Ajustes do Sistema), janelas que encaixam ao arrastar, cantos contínuos (squircle) e uma Loja baseada na loja mantida do CasaOS. Tudo escrito do zero (ver `docs/features/desktop.md`).
+
+Fase A, em paralelo:
+
+| Trilha | Branch | Entrega | Arquivos próprios |
+|---|---|---|---|
+| 3a Área de trabalho | `feature/macos-shell` | Tokens de design claro/escuro, squircle com reserva para WebKit, barra de menus, Dock com ampliação, janelas com semáforos, arrastar com encaixe (metades, quartos, maximizar), redimensionar, Mission Control simples, layout de iPhone/iPad; apps Finder (Arquivos) e Terminal (xterm.js) ligados às APIs | pasta `web/` |
+| 3b Apps e Loja | `feature/apps-store` | Docker via `bollard` (lista, iniciar, parar, reiniciar, logs, uso); catálogo da loja do CasaOS (Apache-2.0) baixado e convertido para formato próprio; instalar, atualizar e remover com `docker compose` | módulos `apps` e `store`, migrações `apps_*`/`store_*` |
+| 3c Ajustes | `feature/settings` | Nome do servidor, idioma, tema (claro/escuro/automático), cor de destaque, papel de parede (embutidos e enviado), fuso horário | módulo `settings`, migração `settings_*` |
+
+Fase B, depois da fase A integrada:
+
+| Trilha | Branch | Entrega |
+|---|---|---|
+| 3d Telas | `feature/macos-apps` | Ajustes no estilo Ajustes do Sistema, Loja no estilo App Store, app de Apps instalados, ícones de apps na área de trabalho e no Dock |
+| 3e Notificações | `feature/notifications` | Central de notificações, e-mail (`lettre`) e webhooks |
 
 ## Etapa 4: Sistema ⏳
 - 4a Discos: uso, saúde SMART (`smartctl --json`), alertas, montagem de USB.
