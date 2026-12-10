@@ -1,19 +1,22 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::apps::AppRepository;
-use lar_domain::auth::{UserRepository, Username};
-use lar_domain::migration::{Action, ItemKind, MigrationPlan, MigrationSource, Note};
+use lar_domain::auth::Username;
+use lar_domain::migration::{
+    Action, ItemKind, MigrationPlan, MigrationSource, Note, PlanItem, Snapshot, SourceShare, Target,
+};
+use lar_domain::shares::{ShareName, ShareSpec};
 
-use super::{AdoptApp, current_target};
+use super::{AdoptApp, LarSide};
+use crate::shares::CreateShare;
 
 /// Use case: bring over everything the plan marks `Import`, and report what was done.
 #[derive(Clone)]
 pub struct RunMigration {
     source: Arc<dyn MigrationSource>,
-    users: Arc<dyn UserRepository>,
-    apps: Arc<dyn AppRepository>,
+    lar: LarSide,
     adopt: AdoptApp,
+    create_share: CreateShare,
 }
 
 impl std::fmt::Debug for RunMigration {
@@ -25,22 +28,22 @@ impl std::fmt::Debug for RunMigration {
 impl RunMigration {
     pub fn new(
         source: Arc<dyn MigrationSource>,
-        users: Arc<dyn UserRepository>,
-        apps: Arc<dyn AppRepository>,
+        lar: LarSide,
         adopt: AdoptApp,
+        create_share: CreateShare,
     ) -> Self {
         Self {
             source,
-            users,
-            apps,
+            lar,
             adopt,
+            create_share,
         }
     }
 
     pub async fn execute(&self) -> Result<MigrationPlan, DomainError> {
         let snapshot = self.source.read().await?;
-        let target = current_target(&*self.users, &*self.apps).await?;
-        let mut plan = MigrationPlan::build(self.source.kind(), &snapshot, target);
+        let target = self.lar.target().await?;
+        let mut plan = MigrationPlan::build(self.source.kind(), &snapshot, target.clone());
 
         // The plan marks at most the first account `Import`, and only with a readable hash.
         let item = plan
@@ -52,7 +55,7 @@ impl RunMigration {
             && let Some(hash) = &account.password_hash
         {
             let username = Username::parse(&account.username)?;
-            match self.users.create_first(&username, hash).await {
+            match self.lar.users.create_first(&username, hash).await {
                 Ok(_) => (item.action, item.note) = (Action::Done, None),
                 // Someone finished first-run setup in between: the account they made stays.
                 Err(DomainError::Conflict(_)) => {
@@ -77,17 +80,79 @@ impl RunMigration {
                 }
             }
         }
+
+        let owner = self.owner(&snapshot).await?;
+        let share_items = plan.items.iter_mut().filter(|i| i.kind == ItemKind::Share);
+        for (item, share) in share_items.zip(&snapshot.shares) {
+            if item.action == Action::Import {
+                let result = self.add_share(&target, share, owner.clone()).await;
+                finish(item, result);
+            }
+        }
         Ok(plan)
+    }
+
+    /// The LarOS account that matches the old system's first one, if it exists:
+    /// it can sign in to imported shares to write.
+    async fn owner(&self, snapshot: &Snapshot) -> Result<Option<Username>, DomainError> {
+        let Some(name) = snapshot
+            .accounts
+            .first()
+            .and_then(|a| Username::parse(&a.username).ok())
+        else {
+            return Ok(None);
+        };
+        Ok(self
+            .lar
+            .users
+            .find_credentials(&name)
+            .await?
+            .map(|c| c.user.username))
+    }
+
+    /// Shares the same folder under the same name. Home io lets anyone on the
+    /// network in as a guest, so guests keep reading; the owner signs in to write.
+    async fn add_share(
+        &self,
+        target: &Target,
+        share: &SourceShare,
+        owner: Option<Username>,
+    ) -> Result<(), DomainError> {
+        let path = target
+            .share_path(&share.path)
+            .ok_or_else(|| DomainError::Invalid("the folder is outside the Files root".into()))?;
+        let spec = ShareSpec::new(
+            ShareName::parse(&share.name)?,
+            path,
+            false,
+            true,
+            owner.into_iter().collect(),
+        )?;
+        self.create_share.execute(spec).await.map(drop)
+    }
+}
+
+fn finish(item: &mut PlanItem, result: Result<(), DomainError>) {
+    match result {
+        Ok(()) => item.action = Action::Done,
+        Err(e) => {
+            item.action = Action::Manual;
+            item.note = Some(Note::ImportFailed);
+            item.reason = Some(e.to_string());
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lar_domain::apps::AppId;
+    use lar_domain::auth::UserRepository as _;
     use lar_domain::migration::SourceApp;
+    use lar_domain::shares::ShareStore as _;
 
     use super::*;
-    use crate::migration::fakes::{Apps, FixedSource, MemoryUsers, Recorder, snapshot_with};
+    use crate::migration::fakes::{FixedSource, MemoryUsers, Recorder, lar_side, snapshot_with};
+    use crate::shares::fakes::World;
 
     fn app(id: &str) -> SourceApp {
         SourceApp {
@@ -103,11 +168,14 @@ mod tests {
     fn run(users: Arc<MemoryUsers>, world: Arc<Recorder>, apps: Vec<SourceApp>) -> RunMigration {
         let mut snapshot = snapshot_with("Lucas");
         snapshot.apps = apps;
+        let shares = World::new();
+        let mut lar = lar_side(users);
+        lar.shares = shares.store.clone();
         RunMigration::new(
             Arc::new(FixedSource(snapshot)),
-            users,
-            Arc::new(Apps::default()),
+            lar,
             AdoptApp::new(world.clone(), world),
+            CreateShare::new(shares.coordinator(), shares.users()),
         )
     }
 
@@ -189,6 +257,58 @@ mod tests {
                 .filter(|c| c.starts_with("restore"))
                 .count(),
             2
+        );
+    }
+
+    #[tokio::test]
+    async fn shares_the_same_folders_with_guests_and_the_owner() {
+        let shares = World::new();
+        let mut snapshot = snapshot_with("lucas");
+        snapshot.shares = vec![
+            SourceShare {
+                name: "torrents".into(),
+                path: "/DATA/Media".into(),
+            },
+            SourceShare {
+                name: "gone".into(),
+                path: "/DATA/gone".into(),
+            },
+            SourceShare {
+                name: "usb".into(),
+                path: "/mnt/usb".into(),
+            },
+        ];
+        let mut lar = lar_side(Arc::default());
+        lar.shares = shares.store.clone();
+        let world = Arc::new(Recorder::default());
+        let plan = RunMigration::new(
+            Arc::new(FixedSource(snapshot)),
+            lar,
+            AdoptApp::new(world.clone(), world),
+            CreateShare::new(shares.coordinator(), shares.users()),
+        )
+        .execute()
+        .await
+        .unwrap();
+        let items: Vec<_> = plan.items.iter().filter(|i| i.kind == ItemKind::Share).collect();
+        assert_eq!(items[0].action, Action::Done, "{:?}", items[0].reason);
+        assert_eq!(
+            (items[1].action, items[1].note),
+            (Action::Manual, Some(Note::ImportFailed))
+        );
+        assert!(items[1].reason.as_deref().unwrap().contains("gone"));
+        assert_eq!(
+            (items[2].action, items[2].note),
+            (Action::Later, Some(Note::OutsideFilesRoot))
+        );
+        let saved = shares.store.list().await.unwrap();
+        assert_eq!(saved.len(), 1);
+        let spec = &saved[0].spec;
+        assert_eq!(spec.path().as_str(), "Media");
+        assert!(spec.guest_access() && !spec.read_only());
+        assert_eq!(
+            spec.users().iter().map(Username::as_str).collect::<Vec<_>>(),
+            ["lucas"]
         );
     }
 }
