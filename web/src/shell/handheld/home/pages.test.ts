@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gridFor, pageCount, paginate } from "./pages";
+import { dropAt, gridFor, pageCount, paginate } from "./pages";
 
 const icon = (id: string) => ({ id, w: 1, h: 1 });
 
@@ -27,5 +27,29 @@ describe("paginate", () => {
   it("clamps items larger than a page and always has one page", () => {
     expect(paginate([{ id: "x", w: 9, h: 9 }], 4, 3)[0]).toMatchObject({ w: 4, h: 3 });
     expect(pageCount([])).toBe(1);
+  });
+  it("puts pinned items exactly on their cell, gaps included, and fills around them", () => {
+    const spots = paginate([icon("a"), icon("b"), icon("c")], 4, 3, { b: { page: 0, col: 3, row: 2 } });
+    expect(spots.map(({ id, col, row }) => `${id}@${col},${row}`)).toEqual(["a@0,0", "b@3,2", "c@1,0"]);
+  });
+  it("ignores pins that no longer fit or are taken, and drops empty pages", () => {
+    const spots = paginate([icon("a"), icon("b"), { id: "w", w: 2, h: 2 }], 4, 3, { a: { page: 3, col: 0, row: 0 }, b: { page: 3, col: 0, row: 0 }, w: { page: 0, col: 3, row: 0 } });
+    expect(spots.map((s) => [s.id, s.page, s.col, s.row])).toEqual([["a", 1, 0, 0], ["b", 0, 0, 0], ["w", 0, 1, 0]]);
+  });
+});
+
+describe("dropAt", () => {
+  const spots = paginate([icon("a"), icon("b"), icon("c")], 4, 3);
+  it("keeps every other item where it shows and leaves gaps", () => {
+    expect(dropAt(spots, "a", { page: 0, col: 2, row: 2 })).toEqual({ a: { page: 0, col: 2, row: 2 }, b: { page: 0, col: 1, row: 0 }, c: { page: 0, col: 2, row: 0 } });
+  });
+  it("swaps with an icon it lands on", () => {
+    const pins = dropAt(spots, "a", { page: 0, col: 2, row: 0 });
+    expect(pins.c).toEqual({ page: 0, col: 0, row: 0 });
+    expect(paginate([icon("a"), icon("b"), icon("c")], 4, 3, pins).map(({ id, col }) => `${id}@${col}`)).toEqual(["a@2", "b@1", "c@0"]);
+  });
+  it("sends a bigger item it lands on to the first free spot", () => {
+    const withWidget = paginate([icon("a"), { id: "w", w: 2, h: 2 }], 4, 3);
+    expect(dropAt(withWidget, "a", { page: 0, col: 1, row: 0 }).w).toBeUndefined();
   });
 });

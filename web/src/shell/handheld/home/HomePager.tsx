@@ -1,7 +1,9 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { cx } from "@/design";
 import { t } from "@/i18n";
+import type { Pin, Pins } from "./homeLayout";
 import { gridFor, pageCount, paginate } from "./pages";
+import type { GridControl } from "./useGridDrag";
 import { useBoxSize } from "./useBoxSize";
 import edit from "./HomeEdit.module.css";
 import styles from "./HomePager.module.css";
@@ -11,9 +13,6 @@ const GAP = 12;
 /** Wider than any grid: takes the whole row. */
 export const FULL = 99;
 
-/** What a drag needs from the pager: turn the page, and tell whether it is on the spare page. */
-export type PagerControl = { flip: (direction: -1 | 1) => boolean; onSparePage: () => boolean };
-
 export type PagerItem = {
   id: string;
   w: number;
@@ -21,31 +20,33 @@ export type PagerItem = {
   /** A page break placed by hand: this item starts a page. */
   newPage?: boolean;
   node: ReactNode;
-  /** Items of one group drag to reorder among themselves while editing. */
-  sort?: { group: string; index: number; begin: (index: number) => (event: PointerEvent<HTMLElement>) => void; lifted: boolean };
+  /** While editing, a press starts dragging the item to any free cell. */
+  drag?: { begin: (event: PointerEvent<HTMLElement>) => void; lifted: boolean };
 };
 
 type Props = {
   items: readonly PagerItem[];
   editing: boolean;
-  /** An item is being dragged: the others animate as they step aside. */
-  sorting: boolean;
+  /** Cells picked by hand. */
+  pins: Pins;
+  /** Where the held item would land: outlined. */
+  target: (Pin & { w: number; h: number }) | null;
   onBackground: () => void;
   label: string;
-  controlRef?: RefObject<PagerControl | null>;
+  controlRef?: RefObject<GridControl | null>;
 };
 
 /**
  * The home screen between the header and the Dock: a grid sized to the screen, split into
  * pages that swipe sideways and snap, with page dots under them. While editing there is one
- * spare empty page at the end: an app dropped there starts a page of its own.
+ * spare empty page at the end, so an item can be dropped on a page of its own.
  */
-export function HomePager({ items, editing, sorting, onBackground, label, controlRef }: Props) {
+export function HomePager({ items, editing, pins, target, onBackground, label, controlRef }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const { width, height } = useBoxSize(scroller);
   const [current, setCurrent] = useState(0);
   const { cols, rows } = gridFor(width, height, GAP);
-  const spots = width > 0 ? paginate(items, cols, rows) : [];
+  const spots = width > 0 ? paginate(items, cols, rows, pins) : [];
   const used = pageCount(spots);
   const total = editing ? used + 1 : used;
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -59,7 +60,19 @@ export function HomePager({ items, editing, sorting, onBackground, label, contro
       go(next);
       return true;
     },
-    onSparePage: () => editing && pageNow() === used,
+    cellAt: (x, y, w, h) => {
+      const page = pageNow();
+      const el = scroller.current?.children[page];
+      if (!el) return null;
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const left = box.left + parseFloat(style.paddingLeft);
+      const inner = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const step = [(inner + GAP) / cols, (box.height + GAP) / rows];
+      const clamp = (n: number, max: number) => Math.max(0, Math.min(max, Math.round(n)));
+      return { page, col: clamp((x - left) / (step[0] ?? 1), cols - Math.min(w, cols)), row: clamp((y - box.top) / (step[1] ?? 1), rows - Math.min(h, rows)) };
+    },
+    spots: () => spots,
   }));
   // Leaving edit mode drops the spare page; don't stay scrolled onto it.
   useEffect(() => {
@@ -71,8 +84,7 @@ export function HomePager({ items, editing, sorting, onBackground, label, contro
       <div
         ref={scroller}
         className={styles.scroller}
-        data-sort-root=""
-        data-sorting={sorting || undefined}
+        data-sorting={target ? "" : undefined}
         aria-label={label}
         role="region"
         onScroll={(e) => setCurrent(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
@@ -80,20 +92,22 @@ export function HomePager({ items, editing, sorting, onBackground, label, contro
         {Array.from({ length: total }, (_, page) => (
           // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a tap on empty space ends editing; Escape and Done do it from the keyboard
           <div key={page} className={styles.page} style={grid} role="group" aria-label={t("home.page", { n: page + 1, total })} onClick={(e) => e.target === e.currentTarget && onBackground()}>
+            {target?.page === page && (
+              <div className={cx(edit.target, "sq")} style={{ gridColumn: `${target.col + 1} / span ${target.w}`, gridRow: `${target.row + 1} / span ${target.h}` }} aria-hidden="true" />
+            )}
             {spots
               .filter((spot) => spot.page === page)
               .map((spot) => {
                 const item = byId.get(spot.id);
                 if (!item) return null;
-                const sortable = editing && item.sort;
+                const drag = editing ? item.drag : undefined;
                 return (
                   <div
                     key={spot.id}
-                    className={cx(styles.cell, editing && edit.wiggle, editing && spot.w === 1 && edit.icon, item.sort?.lifted && edit.lifted)}
+                    className={cx(styles.cell, editing && edit.wiggle, editing && spot.w === 1 && edit.icon, drag?.lifted && edit.lifted)}
                     style={{ gridColumn: `${spot.col + 1} / span ${spot.w}`, gridRow: `${spot.row + 1} / span ${spot.h}` }}
-                    data-sort-group={item.sort?.group}
-                    data-sort-index={item.sort?.index}
-                    onPointerDown={sortable && item.sort ? item.sort.begin(item.sort.index) : undefined}
+                    data-home-item={spot.id}
+                    onPointerDown={drag?.begin}
                   >
                     {item.node}
                   </div>
