@@ -41,6 +41,7 @@ export { useElementWidth } from "./hooks/useElementWidth";
 export { useMediaQuery } from "./hooks/useMediaQuery";
 export { cx } from "./lib/cx";
 export { radioGroupItems, type RadioItemProps } from "./lib/radioGroup";
+export { dropTargetProps, type DropTarget } from "./lib/dropTarget";
 export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
 export { animationsEnabled, initMotion, setAnimationsEnabled, useAnimations } from "./theme/motion";

@@ -110,3 +110,10 @@
 @media (pointer: coarse) {
   .item { min-height: 48px; }
 }
+
+/* Something droppable hovers the item (see `dropTargetProps`). */
+.item[data-drop-over] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  scale: 1.02;
+}
