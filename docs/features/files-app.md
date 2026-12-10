@@ -1,0 +1,61 @@
+# Files app
+
+Lar's own description. The visual reference is the macOS Finder and the Home io 2.0 Files app as changed by our PRs; no code, CSS, icons or text come from there. The app uses the API in [`files.md`](files.md) and the design system ([`design-system.md`](design-system.md)).
+
+## Goal
+Browse, upload, download and organise the server's files from the browser, on desktop (a window) and on iPhone/iPad (full screen), feeling like a native file manager.
+
+## Screen layout
+- **Sidebar** (`SplitView` + `Sidebar`):
+  - Favorites: **Home** (the files root), **Documents** (`Documents`), **Downloads** (`Downloads`), **Media** (`Media`).
+  - **Trash**.
+  - At the bottom, disk usage: the biggest disk the system metrics report, with a bar and "x free of y". Known shortcut: the client does not know which disk holds the files root, so it shows the biggest one.
+- **Toolbar**: sidebar toggle, back and forward, the folder name (its menu jumps to any enclosing folder), search in the folder, view mode (icons or list), sort, new folder and upload.
+- **Content**: an icon grid (images show a thumbnail) or a list with Name, Date Modified, Size and Kind columns. Clicking a column header sorts by it; clicking again flips the direction. Folders always come before files, whatever the order.
+
+## Navigation
+- History is a stack with a cursor: opening a folder drops the "forward" part; back and forward move along the stack.
+- Desktop: click selects, double click (or Enter) opens. Touch: a tap opens, a long press opens the menu.
+- Opening a folder enters it; opening an image shows the preview; opening any other file downloads it.
+- A favourite folder that does not exist yet shows a notice with a **Create Folder** button.
+
+## Selection and keyboard
+- Click selects one item; Cmd/Ctrl + click adds or removes; clicking empty space clears.
+- Enter or Cmd/Ctrl + Down opens, Delete or Cmd/Ctrl + Backspace moves to the Trash, Cmd/Ctrl + Up goes to the enclosing folder, Cmd/Ctrl + [ and ] go back and forward.
+
+## Context menus
+- On an item: Open, Download (files only), Rename, Move to Trash. When the item is part of a larger selection, Download and Move to Trash apply to the whole selection and Open/Rename are left out.
+- On empty space: New Folder, Upload Files, Refresh.
+- In the Trash: Put Back and Delete Immediately (with confirmation); Empty Trash in the toolbar.
+
+## New folder and rename
+- A dialog with the name prefilled ("untitled folder" or the current name, with the extension left out of the selection).
+- The name is checked like the server does: not empty, no `/`, not `.` or `..`, at most 255 bytes. The button stays disabled while the name is invalid or unchanged.
+- If the name is taken, the server's answer shows inside the dialog.
+
+## Upload
+- Dragging files from the computer over the content shows a "Drop to upload" frame. Dropped folders are skipped, with a notice.
+- The Upload button opens the system file picker (several files at once).
+- Each file becomes a task with a progress bar in a card in the corner, sent one at a time in order. A task can be cancelled.
+- If the name already exists, the task stops and asks **Replace** or **Skip**.
+- When an upload into the open folder finishes, the folder reloads. A batch that ended without problems clears itself after a few seconds.
+
+## Image preview
+- Images (jpg, jpeg, png, gif, webp, avif, bmp, svg) open in a dark layer over everything, with the name, the position ("2 of 6"), previous/next arrows over the images of the same folder, Download and Close. Esc closes; the arrow keys move.
+- The image comes from `download?inline=1`, which the server already sends with `Content-Security-Policy: sandbox`.
+- Grid thumbnails load the original file, so images over 8 MB show the kind icon instead (shortcut until the server makes thumbnails).
+
+## iPhone and iPad
+- Below 640 px of app width the sidebar floats over the content; it opens from the toolbar button and closes when a place is picked or when tapping outside.
+- Below 720 px of content width the toolbar folds New Folder, view and sort into a "more" menu, hides Forward and moves search to its own row.
+- Below 640 px of content width the list keeps only the name, with date and size on a second line, and the grid uses smaller cells.
+- Touch targets are at least 44 px; nothing depends on hovering.
+
+## Errors
+- Failed listing: a message with **Try again**.
+- Failed action: a short notice over the top of the content that goes away by itself. Server error text is never shown; known codes become sentences.
+
+## Out of scope (next steps)
+- Drag items to move them between folders, copy and paste, column view.
+- Video, audio, PDF and text preview.
+- Uploading whole folders.

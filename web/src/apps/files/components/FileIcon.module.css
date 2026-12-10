@@ -1,0 +1,76 @@
+.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+}
+
+.folder {
+  width: 100%;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--tone-b) 35%, transparent));
+}
+
+.folderBack {
+  fill: var(--tone-b);
+}
+
+.folderFront {
+  fill: var(--tone-a);
+}
+
+.document {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  aspect-ratio: 48 / 60;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--label) 22%, transparent));
+}
+
+.sheet {
+  fill: var(--surface);
+  stroke: var(--separator);
+  stroke-width: 1;
+}
+
+.fold {
+  fill: var(--fill-strong);
+  stroke: var(--separator);
+  stroke-width: 1;
+}
+
+.badge {
+  position: relative;
+  width: 42%;
+  height: 42%;
+  margin-top: 14%;
+  color: var(--tone-b);
+}
+
+.plain {
+  width: 100%;
+  height: 100%;
+  color: var(--tone-b);
+}
+
+.thumb {
+  --sq-r: var(--radius-xs);
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--fill-2);
+  box-shadow: 0 0 0 0.5px var(--border), var(--shadow-sm);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
