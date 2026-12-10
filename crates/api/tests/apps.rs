@@ -1,0 +1,251 @@
+#![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, UNIX_EPOCH};
+
+use async_trait::async_trait;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use futures_util::stream;
+use http_body_util::BodyExt;
+use lar_api::apps::{self, AppsState};
+use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
+use lar_domain::DomainError;
+use lar_domain::apps::{
+    AppContainer, AppId, AppRepository, AppSource, ComposeProject, ContainerAction, ContainerEngine,
+    ContainerState, ContainerStats, ContainerUsage, InstalledApp, LogLine, LogLines, LogQuery, LogSource,
+    PublishedPort,
+};
+use tower::ServiceExt;
+
+struct Repo;
+
+#[async_trait]
+impl AppRepository for Repo {
+    async fn list(&self) -> Result<Vec<InstalledApp>, DomainError> {
+        Ok(vec![InstalledApp {
+            id: AppId::parse("jellyfin").unwrap(),
+            name: "Jellyfin".into(),
+            icon: Some("https://example.com/j.svg".into()),
+            web_port: Some(8097),
+            web_path: "/".into(),
+            source: AppSource::Store {
+                store_id: "jellyfin".into(),
+            },
+            version: Some("10.10".into()),
+            installed_at: UNIX_EPOCH + Duration::from_secs(1_765_000_000),
+        }])
+    }
+    async fn get(&self, id: &AppId) -> Result<Option<InstalledApp>, DomainError> {
+        Ok(self.list().await?.into_iter().find(|a| &a.id == id))
+    }
+    async fn save(&self, _: &InstalledApp) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn delete(&self, _: &AppId) -> Result<bool, DomainError> {
+        Ok(false)
+    }
+}
+
+/// `up: false` plays a stopped Docker daemon.
+struct Engine {
+    up: bool,
+    calls: Mutex<Vec<String>>,
+}
+
+impl Engine {
+    fn check(&self) -> Result<(), DomainError> {
+        if self.up {
+            Ok(())
+        } else {
+            Err(DomainError::Unavailable("docker"))
+        }
+    }
+}
+
+#[async_trait]
+impl ContainerEngine for Engine {
+    async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError> {
+        self.check()?;
+        let c = |name: &str, project: Option<&str>| AppContainer {
+            id: format!("id-{name}"),
+            name: name.into(),
+            project: project.map(Into::into),
+            service: project.map(|_| name.into()),
+            image: "img:1".into(),
+            state: ContainerState::Running,
+            status: "Up 1 hour".into(),
+            ports: vec![PublishedPort {
+                host_port: 8097,
+                container_port: 8096,
+                protocol: "tcp".into(),
+            }],
+        };
+        Ok(vec![c("jellyfin", Some("lar-jellyfin")), c("portainer", None)])
+    }
+    async fn control(&self, project: &ComposeProject, action: ContainerAction) -> Result<(), DomainError> {
+        self.check()?;
+        self.calls.lock().unwrap().push(format!("{action:?} {project}"));
+        Ok(())
+    }
+    async fn logs(&self, _: &ComposeProject, _: LogQuery) -> Result<LogLines, DomainError> {
+        self.check()?;
+        let line = |text: &str, source| LogLine {
+            service: "jellyfin".into(),
+            source,
+            text: text.into(),
+        };
+        Ok(LogLines::new(stream::iter([
+            Ok(line("started", LogSource::Stdout)),
+            Ok(line("warn: slow disk", LogSource::Stderr)),
+        ])))
+    }
+    async fn stats(&self, _: &ComposeProject) -> Result<Vec<ContainerUsage>, DomainError> {
+        self.check()?;
+        Ok(vec![ContainerUsage {
+            name: "jellyfin".into(),
+            service: Some("jellyfin".into()),
+            stats: ContainerStats {
+                cpu_percent: 12.5,
+                memory_bytes: 300,
+                memory_limit_bytes: 8000,
+            },
+        }])
+    }
+}
+
+fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
+    let repo = Arc::new(Repo);
+    let engine = Arc::new(Engine {
+        up,
+        calls: Mutex::default(),
+    });
+    let state = AppsState {
+        list: ListApps::new(repo.clone(), engine.clone()),
+        control: ControlApp::new(repo.clone(), engine.clone()),
+        logs: GetAppLogs::new(repo.clone(), engine.clone()),
+        stats: GetAppStats::new(repo, engine.clone()),
+    };
+    (
+        axum::Router::new().nest("/api/v1/apps", apps::routes(state)),
+        engine,
+    )
+}
+
+async fn send(app: &axum::Router, method: &str, uri: &str) -> (StatusCode, String, serde_json::Value) {
+    let res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = res.status();
+    let kind = res
+        .headers()
+        .get("content-type")
+        .map(|v| v.to_str().unwrap().to_owned())
+        .unwrap_or_default();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let json = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::String(
+        String::from_utf8_lossy(&bytes).into_owned(),
+    ));
+    (status, kind, json)
+}
+
+#[tokio::test]
+async fn lists_apps_and_loose_containers() {
+    let (app, _) = app_with(true);
+    let (status, _, json) = send(&app, "GET", "/api/v1/apps").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["dockerAvailable"], true);
+    let a = &json["apps"][0];
+    assert_eq!(a["id"], "jellyfin");
+    assert_eq!(a["status"], "running");
+    assert_eq!(a["webPort"], 8097);
+    assert_eq!(a["source"]["kind"], "store");
+    assert_eq!(a["source"]["storeId"], "jellyfin");
+    assert_eq!(a["installedAt"], "2025-12-06T05:46:40Z");
+    assert_eq!(a["containers"][0]["ports"][0]["hostPort"], 8097);
+    assert_eq!(json["otherContainers"][0]["name"], "portainer");
+}
+
+#[tokio::test]
+async fn list_survives_docker_being_down() {
+    let (app, _) = app_with(false);
+    let (status, _, json) = send(&app, "GET", "/api/v1/apps").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["dockerAvailable"], false);
+    assert_eq!(json["apps"][0]["status"], "unknown");
+}
+
+#[tokio::test]
+async fn controls_an_app() {
+    let (app, engine) = app_with(true);
+    let (status, _, _) = send(&app, "POST", "/api/v1/apps/jellyfin/restart").await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(*engine.calls.lock().unwrap(), ["Restart lar-jellyfin"]);
+}
+
+#[tokio::test]
+async fn control_rejects_bad_input() {
+    let (app, _) = app_with(true);
+    for (uri, code) in [
+        ("/api/v1/apps/jellyfin/explode", StatusCode::BAD_REQUEST),
+        ("/api/v1/apps/Bad_Id/start", StatusCode::BAD_REQUEST),
+        ("/api/v1/apps/unknown/start", StatusCode::NOT_FOUND),
+    ] {
+        let (status, _, json) = send(&app, "POST", uri).await;
+        assert_eq!(status, code, "{uri}");
+        assert!(json["code"].is_string(), "{uri}: {json}");
+    }
+    let (app, _) = app_with(false);
+    let (status, _, json) = send(&app, "POST", "/api/v1/apps/jellyfin/stop").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(json["code"], "unavailable");
+}
+
+#[tokio::test]
+async fn logs_as_json_and_as_events() {
+    let (app, _) = app_with(true);
+    let (status, _, json) = send(&app, "GET", "/api/v1/apps/jellyfin/logs?tail=50").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json[0]["text"], "started");
+    assert_eq!(json[1]["source"], "stderr");
+
+    let (status, kind, body) = send(&app, "GET", "/api/v1/apps/jellyfin/logs?follow=true").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(kind.starts_with("text/event-stream"), "{kind}");
+    let body = body.as_str().unwrap();
+    assert!(body.contains("event: log"), "{body}");
+    assert!(body.contains("\"text\":\"warn: slow disk\""), "{body}");
+}
+
+#[tokio::test]
+async fn logs_reject_bad_query() {
+    let (app, _) = app_with(true);
+    for uri in [
+        "/api/v1/apps/jellyfin/logs?tail=0",
+        "/api/v1/apps/jellyfin/logs?tail=abc",
+        "/api/v1/apps/jellyfin/logs?tail=5001",
+        "/api/v1/apps/jellyfin/logs?follow=maybe",
+    ] {
+        let (status, _, json) = send(&app, "GET", uri).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(json["code"], "invalid");
+    }
+}
+
+#[tokio::test]
+async fn stats_sum_containers() {
+    let (app, _) = app_with(true);
+    let (status, _, json) = send(&app, "GET", "/api/v1/apps/jellyfin/stats").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["cpuPercent"], 12.5);
+    assert_eq!(json["memoryBytes"], 300);
+    assert_eq!(json["containers"][0]["memoryLimitBytes"], 8000);
+}
