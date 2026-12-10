@@ -1,5 +1,7 @@
 pub(crate) mod command;
+pub(crate) mod detach;
 mod lsblk_probe;
+pub(crate) mod pinned_dir;
 mod smartctl_reader;
 mod sqlite_alert_store;
 pub(crate) mod system_mounter;

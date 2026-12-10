@@ -91,15 +91,24 @@ For NVMe, the critical-warning bits decide: `smartctl` reports the overall test 
 - Target: `<LAR_FILES_ROOT>/Volumes/<label or name>`. The label is sanitized: `/`, `\` and control characters become `_`, surrounding whitespace and leading dots are removed, at most 64 characters; if what is left is empty, `.` or `..`, the partition name is used. If the folder already exists, it tries `Photos 2`, `Photos 3`... up to 99.
 - Options are always `nosuid,nodev,noexec`: nothing on the external disk can become a privileged program on the server.
 - If `mount` fails, the created folder is removed.
+- The folder is held by descriptor from its creation to the mount, so Files cannot swap `Volumes` or the new folder for a symlink in between (see "Mount folders held by descriptor" below).
 - Two mounts never run at the same time: mount and unmount go through a single lock, and the state is read again after taking the lock. Two requests for the same partition result in one mount and one 409.
 
 ### Unmount
 - Same name rules and the same disk rules as mounting: an internal disk or the system disk responds 403 even when mounted under `Volumes`. The partition must be mounted, and the mount point must be directly inside `<LAR_FILES_ROOT>/Volumes`; anything else (root, internal disks, mounts made outside LarOS) responds 403.
 - A busy disk responds 409.
+- The unmount is a `umount2` call with `UMOUNT_NOFOLLOW` on the folder reached through the held `Volumes` descriptor, so a symlink in place of `Volumes` or of the folder never makes LarOS detach some other mount of the machine.
 - After unmounting, the folder is removed if it is empty.
 
 ### External processes
-- `lsblk`, `smartctl`, `mount` and `umount` run with separate arguments, no shell, and a timeout (10 s for `lsblk`, 60 s for `smartctl`, 30 s for mount and unmount). Once the limit passes, the process is killed and the response is an error.
+- `lsblk`, `smartctl` and `mount` run with separate arguments, no shell, and a timeout (10 s for `lsblk`, 60 s for `smartctl`, 30 s for mount; the unmount call gets 30 s too). Once the limit passes, the process is killed and the response is an error.
+
+### Mount folders held by descriptor
+Files can rename, delete and create anything under the files root, `Volumes` included, while a mount runs as root. A check on a path followed by `mount <path>` would leave a window in which the path is swapped for a symlink and the mount lands outside the files root. USB disks, network shares and cloud drives therefore share one rule:
+- The files root (configuration) is opened as is; `Volumes` is opened from it with `O_NOFOLLOW | O_DIRECTORY`, and the mount folder is created with `mkdirat` and opened the same way from that descriptor. A symlink at either step is refused.
+- `mount(8)` inherits the folder as descriptor 3 and gets `--no-canonicalize` with the target `/proc/self/fd/3`. The kernel follows that link to the very folder that was checked, whatever its path has become. `mount.cifs` changes into that folder and mounts on `.`, so network shares over SMB get the same guarantee.
+- Unmounting and removing the folder go through the held `Volumes` descriptor (`umount2` with `UMOUNT_NOFOLLOW`, `unlinkat`).
+- Known limit: helpers that turn the target back into a name before mounting (`mount.nfs`, `fusermount3` for rclone, `ntfs-3g`) re-resolve the path once, inside the helper. The window shrinks from "check, then run the tool" to that helper's own resolve-then-mount; for cloud drives it also covers every restart of rclone, which reuses the held folder (`/proc/<pid>/fd/<n>/.`, as `fusermount3` cannot inherit descriptors from rclone). A cloud drive that lands elsewhere is not taken as ready (the mount table must show it at the folder), so the attempt fails and rclone is stopped.
 - A missing program responds 503 (`unavailable`).
 - Only one `smartctl` runs at a time across the whole server: repeated health requests queue up instead of each opening a process.
 - Mount and unmount run to the end even if the browser gives up on the request midway, so no empty folder or stuck lock is left behind.
