@@ -1,19 +1,19 @@
-# Monitor do sistema
+# System monitor
 
-## Objetivo
-Mostrar, na interface do Lar, como o servidor está agora: quanto de processador e memória está em uso, quanto espaço resta em cada disco, quanto tráfego passa por cada placa de rede, a temperatura da placa e quais processos estão rodando. O alvo é o Raspberry Pi 5, então a coleta precisa ser barata.
+## Goal
+Show, in the Lar interface, how the server is doing right now: how much processor and memory is in use, how much space is left on each disk, how much traffic goes through each network interface, the board temperature and which processes are running. The target is the Raspberry Pi 5, so collection has to be cheap.
 
-## Rotas
-Todas ficam em `/api/v1/system` e, como o resto de `/api/v1`, exigem sessão quando o login existir.
+## Routes
+All live under `/api/v1/system` and, like the rest of `/api/v1`, require a session once login exists.
 
-| Rota | O que devolve |
+| Route | What it returns |
 |---|---|
-| `GET /summary` | Resumo já existente (nome, tempo ligado, carga, memória). Não muda. |
-| `GET /metrics` | Uma amostra das métricas (formato abaixo). |
-| `GET /processes?sort=cpu\|memory&limit=N` | Lista de processos ordenada. |
-| `GET /stream` | Server-Sent Events com uma amostra de métricas a cada 2 s. |
+| `GET /summary` | The existing summary (name, uptime, load, memory). Unchanged. |
+| `GET /metrics` | One sample of the metrics (format below). |
+| `GET /processes?sort=cpu\|memory&limit=N` | Sorted list of processes. |
+| `GET /stream` | Server-Sent Events with one metrics sample every 2 s. |
 
-### Métricas
+### Metrics
 ```json
 {
   "cpu": { "totalPercent": 12.5, "perCorePercent": [10.0, 15.0, 12.0, 13.0] },
@@ -24,55 +24,55 @@ Todas ficam em `/api/v1/system` e, como o resto de `/api/v1`, exigem sessão qua
 }
 ```
 
-### Processos
+### Processes
 ```json
 [{ "pid": 1, "name": "systemd", "user": "root", "cpuPercent": 0.1, "memoryBytes": 12000000, "command": "/sbin/init" }]
 ```
 
-## Comportamento
+## Behaviour
 
-### Processador
-- O uso vem da diferença entre duas leituras dos contadores do kernel (`/proc/stat`): tempo ocupado dividido pelo tempo total passado entre as leituras. Tempo de espera por disco (iowait) conta como ocioso.
-- Há um valor para a máquina inteira e um para cada núcleo.
-- O servidor guarda só a leitura anterior. A primeira chamada depois de ligar não tem com o que comparar e responde 0.
-- Valores em porcentagem com uma casa decimal.
+### Processor
+- Usage comes from the difference between two readings of the kernel counters (`/proc/stat`): busy time divided by the total time elapsed between the readings. Time waiting on disk (iowait) counts as idle.
+- There is one value for the whole machine and one for each core.
+- The server keeps only the previous reading. The first call after startup has nothing to compare against and answers 0.
+- Values are percentages with one decimal place.
 
-### Memória
-- Total e usada vêm de `/proc/meminfo`; usada é o total menos a memória disponível (o que o kernel pode liberar sem trocar para o disco).
-- Swap: total e usado (total menos livre).
+### Memory
+- Total and used come from `/proc/meminfo`; used is the total minus the available memory (what the kernel can free without swapping to disk).
+- Swap: total and used (total minus free).
 
-### Discos
-- Lista os sistemas de arquivos montados (`/proc/mounts`) que guardam dados de verdade: ext2/3/4, xfs, btrfs, vfat, exfat, ntfs (incluindo ntfs3 e o ntfs-3g, que aparece como `fuseblk`), f2fs e zfs.
-- Ignora sistemas virtuais (tmpfs, overlay, proc, sysfs, cgroup e afins).
-- O mesmo dispositivo montado em vários lugares (bind mounts, subvolumes, volumes do Docker) aparece uma vez só, no primeiro ponto de montagem.
-- Tamanho e uso vêm de `statvfs` no ponto de montagem. Usado é o espaço total menos o livre, igual ao `df`. Um ponto que não responde é omitido, sem derrubar a resposta.
-- Caminhos com espaço (codificados como `\040` pelo kernel) são decodificados.
+### Disks
+- Lists mounted file systems (`/proc/mounts`) that hold real data: ext2/3/4, xfs, btrfs, vfat, exfat, ntfs (including ntfs3 and ntfs-3g, which shows up as `fuseblk`), f2fs and zfs.
+- Ignores virtual file systems (tmpfs, overlay, proc, sysfs, cgroup and the like).
+- The same device mounted in several places (bind mounts, subvolumes, Docker volumes) appears only once, at the first mount point.
+- Size and usage come from `statvfs` on the mount point. Used is the total space minus the free space, like `df`. A mount point that does not respond is omitted, without failing the response.
+- Paths with spaces (encoded as `\040` by the kernel) are decoded.
 
-### Rede
-- Taxa de recepção e envio em bytes por segundo, pela diferença entre duas leituras de `/proc/net/dev` dividida pelo tempo real passado.
-- A interface de loopback (`lo`) fica de fora.
-- Se um contador voltar para trás (interface reiniciada), a taxa daquela amostra é 0.
-- A primeira leitura responde 0, como no processador.
+### Network
+- Receive and transmit rates in bytes per second, from the difference between two readings of `/proc/net/dev` divided by the real time elapsed.
+- The loopback interface (`lo`) is left out.
+- If a counter goes backwards (interface restarted), the rate for that sample is 0.
+- The first reading answers 0, as with the processor.
 
-### Temperatura
-- A maior leitura entre as zonas térmicas (`/sys/class/thermal/thermal_zone*/temp`, em milésimos de grau). Sem zona legível, o valor é `null`.
+### Temperature
+- The highest reading among the thermal zones (`/sys/class/thermal/thermal_zone*/temp`, in thousandths of a degree). With no readable zone, the value is `null`.
 
-### Processos
-- Lê cada `/proc/<pid>`: nome e tempos de CPU de `stat`, dono e memória residente de `status`, linha de comando de `cmdline`.
-- Usuário pelo nome em `/etc/passwd`; se o uid não estiver lá, aparece o número.
-- `cpuPercent` é a fatia da máquina inteira usada pelo processo desde a chamada anterior (um núcleo cheio num Pi de 4 núcleos dá 25%). Na primeira chamada é 0.
-- A linha de comando é cortada em 1 KiB para manter a resposta leve.
-- Processos do kernel não têm linha de comando nem memória própria: o comando aparece como `[nome]` e a memória como 0.
-- Um processo que termina durante a leitura é simplesmente pulado.
-- `sort` aceita `cpu` (padrão) ou `memory`, sempre do maior para o menor. `limit` vai de 1 a 500, padrão 50. Valor fora disso ou não numérico responde 400 com `code: "invalid"`.
+### Processes
+- Reads each `/proc/<pid>`: name and CPU times from `stat`, owner and resident memory from `status`, command line from `cmdline`.
+- User by name from `/etc/passwd`; if the uid is not there, the number is shown.
+- `cpuPercent` is the share of the whole machine used by the process since the previous call (one full core on a 4-core Pi gives 25%). On the first call it is 0.
+- The command line is cut at 1 KiB to keep the response light.
+- Kernel processes have no command line or memory of their own: the command shows up as `[name]` and memory as 0.
+- A process that exits during the reading is simply skipped.
+- `sort` accepts `cpu` (default) or `memory`, always largest first. `limit` goes from 1 to 500, default 50. A value outside that range or non-numeric answers 400 with `code: "invalid"`.
 
-### Fluxo em tempo real
-- `GET /stream` responde `text/event-stream`. Cada evento tem o nome `metrics` e os dados são o mesmo JSON de `/metrics`.
-- A primeira amostra sai logo na conexão; depois, uma a cada 2 s. Um comentário de keep-alive mantém a conexão viva atrás de proxies.
-- Não existe tarefa permanente: a coleta só acontece enquanto há alguém conectado e para quando a conexão fecha.
-- Se uma amostra falhar, o erro vai para o log e o cliente recebe só um comentário; o fluxo continua.
+### Real-time stream
+- `GET /stream` answers `text/event-stream`. Each event is named `metrics` and its data is the same JSON as `/metrics`.
+- The first sample is sent right on connection; after that, one every 2 s. A keep-alive comment keeps the connection alive behind proxies.
+- There is no permanent task: collection only happens while someone is connected and stops when the connection closes.
+- If a sample fails, the error goes to the log and the client receives only a comment; the stream continues.
 
-## Casos de borda
-- Vários clientes ao mesmo tempo dividem a mesma leitura anterior. Como as taxas usam o tempo real entre leituras, os valores continuam corretos, só com janelas menores.
-- Máquinas sem swap respondem 0 nos campos de swap.
-- Máquinas sem sensor (contêineres, algumas VMs) respondem `temperatureCelsius: null`.
+## Edge cases
+- Several clients at the same time share the same previous reading. Since rates use the real time between readings, the values stay correct, just with smaller windows.
+- Machines without swap answer 0 in the swap fields.
+- Machines without a sensor (containers, some VMs) answer `temperatureCelsius: null`.

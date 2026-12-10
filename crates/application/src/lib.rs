@@ -2,10 +2,12 @@
 //!
 //! Depends only on `lar-domain`. Never on axum, sqlx or any adapter.
 
+pub mod apps;
 pub mod auth;
 pub mod disks;
 pub mod files;
 pub mod gateway;
+pub mod migration;
 pub mod network;
 pub mod settings;
 pub mod system;

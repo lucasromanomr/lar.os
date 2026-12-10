@@ -1,0 +1,54 @@
+# Apps (Docker)
+
+## Goal
+Run, watch and maintain the server's apps (Jellyfin, Immich, Home Assistant...) in Docker containers, as easily as on a phone: install with one tap, see whether an app is up, open it, update it without fear and remove it without leaving junk behind. This document covers the app engine; the catalog is described in [`store.md`](store.md).
+
+## How others do it
+We studied three systems before writing ours.
+
+- **CasaOS and ZimaOS** (IceWhale): the catalog is a Git repository with one folder per app, each holding a `docker-compose.yml` with metadata in an `x-casaos` extension (id, architectures, main service, web UI port, translated texts). The app service, written in Go, embeds the Compose library and talks to Docker through its API. Installing means pulling the images and bringing the project up; updating swaps the image tags for the catalog's and recreates; moving tags such as `latest` are checked by registry digest. There is no automatic rollback when a new version fails. Data lives in `/DATA/AppData/<app>`.
+- **umbrelOS**: also a Git repository, with a `docker-compose.yml` and its own manifest per app. Images are pinned by `sha256` digest, which makes updates predictable. Each app sits behind a proxy that requires the system login, and may ship hook scripts (before start, after install) for migrations. Per-app secrets are derived from a server seed. The catalog's license does not allow reuse, so it is only a behavioural reference.
+- **What we learned**: Compose is the format everyone understands and the one the CasaOS catalog already uses; pinning image versions and keeping the previous one is what separates a safe update from a risky one; nobody shows the user, before installing, what the app will be allowed to do on the machine.
+
+## Lar's decisions
+1. **Docker through its API, straight from Rust.** Listing, starting, stopping, restarting, logs, CPU and memory use, pulling images and tagging go through the Engine API over the local socket (the `bollard` crate). No process spawned per click.
+2. **`docker compose` only to bring projects up and down.** Networks, volumes and `depends_on` are Compose's job; Lar runs `docker compose -p lar-<id> -f <file> up -d --pull never --wait` and `down` as a process with separate arguments (never `sh -c`).
+3. **Lar pulls the images itself.** Before `up`, each image is pulled through the API with real per-layer progress (bytes downloaded and extracted). At most **2 pulls at a time** for the whole server, so the Pi's SD card or SSD is not saturated.
+4. **One job per operation.** Install, update and remove run as background jobs. Each app has a lock: a second operation on the same app answers `Conflict` until the first one ends. Progress goes out on a broadcast channel and reaches the UI over SSE at `/api/v1/apps/events`.
+5. **Updates that roll back.** Before updating, every image in use gets the tag `lar-rollback/<id>-<service>:prev` and the current compose is copied to `docker-compose.prev.yml`. If the app does not come up (`--wait` fails or times out), Lar goes back to the previous compose and images on its own. The last previous version is kept for a **Roll back** button. Known limit: if the app migrated its own database in the new version, restoring the image does not undo that migration.
+6. **Permissions before installing.** The compose file is read and the user sees what the app asks for: host network, privileged mode, devices (`/dev/...`), access to the Docker socket, folders outside `AppData`, and published ports.
+7. **Knowing when an update exists.** For store apps, the installed version is compared with the catalog's. For moving tags (`latest`, `stable`, `main`...), the local digest is compared with the registry's once a day in the background.
+8. **State from events, not polling.** The app list reads Docker when it is requested; for live updates Lar listens to Docker events (started, stopped, died, health) and forwards them on the same event stream, instead of polling every few seconds.
+
+## Where things live
+- Final compose: `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` (plus `docker-compose.prev.yml` after an update).
+- Compose project: `lar-<id>`. Only projects with this prefix **and** a database record are Lar apps; everything else shows up as "other containers".
+- App data: `<LAR_FILES_ROOT>/AppData/<id>/` (with `LAR_FILES_ROOT=/DATA`, the same path CasaOS and Home io use).
+- Record: table `apps_installed` (id, name, icon, web port and path, source, version, install date).
+
+## Rules
+- `AppId`: lowercase letters, digits and inner hyphens, 1 to 48 characters. It becomes a folder and project name, so it never carries `/`, `..` or spaces.
+- App source: `store` (with the catalog id), `custom` (the user's own compose) or `imported` (adopted from another system, with that system's name, such as `homeio`).
+- App state, derived from the project's containers: `running` (all running), `stopped` (none), `partial` (some), `restarting` (one restarting, usually a crash loop), `missing` (recorded but no container), `unknown` (Docker is down).
+- Start follows container creation order (Compose creates dependencies first); stop follows the reverse order.
+- Logs merge the output of all the app's containers, each line tagged with its service and whether it came from stdout or stderr; `tail` from 1 to 5000 lines (default 200).
+- CPU use is "% of one core" (4 busy cores = 400%), computed like `docker stats`; memory excludes the file cache the kernel can reclaim.
+
+## API
+| Route | What it does |
+|---|---|
+| `GET /api/v1/apps` | Installed apps with state and containers, plus `otherContainers` and `dockerAvailable` |
+| `POST /api/v1/apps/{id}/start` · `stop` · `restart` | Acts on all the app's containers; 204 |
+| `GET /api/v1/apps/{id}/logs?tail=200` | Last lines as JSON; with `follow=true`, SSE with one `log` event per line |
+| `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
+
+## Edge cases
+- Docker missing or stopped: the server still starts; the list shows apps as `unknown` with `dockerAvailable: false`; actions answer 503 `unavailable`.
+- App recorded without containers (removed by hand): state `missing`; start answers 404.
+- A `lar-*` project without a record (left over from an interrupted removal): shown under "other containers", so nothing stays hidden.
+
+## Slices
+- **Slice 1 (this one)**: domain, SQLite record, Docker adapter, list, start/stop/restart, logs and usage. The `CustomApp` and `AppSource` types are already defined for the migration work.
+- **Slice 2**: store catalog (see `store.md`).
+- **Slice 3**: install (from the store, from a custom compose, imported), update with rollback, remove, permissions, port conflicts, SSE event stream, daily update check, Docker events.
+- **Slice 4**: Store and Apps screens in the UI.

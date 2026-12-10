@@ -1,60 +1,60 @@
-# Arquivos
+# Files
 
-## Objetivo
-Dar ao Lucas um gerenciador de arquivos no navegador para a pasta de dados do servidor: ver o que há em cada pasta, baixar e assistir arquivos, enviar arquivos grandes do celular ou do computador, organizar (criar pasta, renomear, mover) e apagar com segurança, podendo voltar atrás pela lixeira.
+## Goal
+Give Lucas an in-browser file manager for the server's data folder: see what is in each folder, download and play files, upload large files from a phone or computer, organise (create folder, rename, move) and delete safely, with the option of going back through the trash.
 
-## Raiz
-- Tudo acontece dentro de uma única pasta raiz, `LAR_FILES_ROOT` (padrão `./data/files`; no Pi, `/DATA`). Ela é criada na partida se não existir.
-- O cliente só fala em **caminhos relativos** à raiz, separados por `/`. O caminho vazio é a própria raiz.
+## Root
+- Everything happens inside a single root folder, `LAR_FILES_ROOT` (default `./data/files`; on the Pi, `/DATA`). It is created at startup if it does not exist.
+- The client only speaks in **paths relative** to the root, separated by `/`. The empty path is the root itself.
 
-## Regras de caminho (o coração do recurso)
-O servidor roda como root, então um caminho mal resolvido seria uma porta aberta para o sistema inteiro. Por isso há duas barreiras:
+## Path rules (the heart of the feature)
+The server runs as root, so a badly resolved path would be an open door to the whole system. That is why there are two barriers:
 
-1. **Forma do caminho** (domínio, sem tocar no disco). Um caminho é recusado com `400 invalid` quando:
-   - começa com `/` (absoluto);
-   - tem um trecho `..` ou `.`;
-   - tem trecho vazio (`a//b`);
-   - contém o caractere NUL.
-   Uma barra final é tolerada e ignorada (`fotos/` vale `fotos`).
-   Um **nome** (o novo nome ao renomear, o nome de um envio) é um único trecho: não vazio, sem `/`, sem NUL, diferente de `.` e `..`, com no máximo 255 bytes.
-2. **Caminho real** (adaptador). Antes de qualquer operação o caminho é resolvido no disco seguindo os links simbólicos, e o resultado tem de continuar dentro da raiz. Um link que aponte para fora (por exemplo `atalho -> /etc`) é recusado com `403 forbidden`, tanto para ler quanto para escrever através dele.
-   - Operações sobre o próprio item (renomear, mover, mandar para a lixeira) resolvem só a pasta-mãe e agem sobre o item sem segui-lo; assim um link é tratado como link, e o alvo dele nunca é tocado.
+1. **Path shape** (domain, without touching the disk). A path is rejected with `400 invalid` when it:
+   - starts with `/` (absolute);
+   - has a `..` or `.` segment;
+   - has an empty segment (`a//b`);
+   - contains the NUL character.
+   A trailing slash is tolerated and ignored (`photos/` means `photos`).
+   A **name** (the new name when renaming, the name of an upload) is a single segment: not empty, no `/`, no NUL, different from `.` and `..`, at most 255 bytes.
+2. **Real path** (adapter). Before any operation the path is resolved on disk following symbolic links, and the result must remain inside the root. A link pointing outside (for example `shortcut -> /etc`) is rejected with `403 forbidden`, both for reading and for writing through it.
+   - Operations on the item itself (rename, move, send to trash) resolve only the parent folder and act on the item without following it; that way a link is treated as a link, and its target is never touched.
 
-## Listar
-`GET /api/v1/files/list?path=<pasta>` devolve `{ path, entries }`. Cada item tem `name`, `path` (relativo à raiz), `kind` (`file`, `dir` ou `symlink`, sem seguir o link), `sizeBytes` e `modified` (RFC 3339 em UTC). Pastas vêm primeiro; depois a ordem é pelo nome sem diferenciar maiúsculas. Nomes que não são UTF-8 ficam de fora. Listagens muito grandes são cortadas num limite fixo.
+## List
+`GET /api/v1/files/list?path=<folder>` returns `{ path, entries }`. Each entry has `name`, `path` (relative to the root), `kind` (`file`, `dir` or `symlink`, without following the link), `sizeBytes` and `modified` (RFC 3339 in UTC). Folders come first; after that the order is by name, case-insensitive. Names that are not UTF-8 are left out. Very large listings are cut at a fixed limit.
 
-## Baixar e assistir
-`GET /api/v1/files/download?path=<arquivo>`:
-- O corpo é enviado em pedaços, sem carregar o arquivo na memória.
-- `Content-Type` vem da extensão; desconhecida vira `application/octet-stream`.
-- `Content-Disposition: attachment` com o nome em `filename*` (RFC 5987, UTF-8) e uma versão ASCII em `filename`. Com `&inline=1` a disposição é `inline`, para pré-visualizar imagens e tocar vídeo.
-- Suporte a `Range: bytes=a-b`, `bytes=a-` e `bytes=-n` (um único intervalo). Responde `206` com `Content-Range`; um intervalo impossível (começo além do fim) responde `416` com `Content-Range: bytes */<tamanho>`. Vários intervalos ou cabeçalho malformado são ignorados e o arquivo vai inteiro. Toda resposta anuncia `Accept-Ranges: bytes`.
-- Como os arquivos vêm de qualquer lugar, a resposta leva `X-Content-Type-Options: nosniff` e `Content-Security-Policy: sandbox`, para que um HTML enviado não rode scripts com a sessão do usuário.
-- Pastas não podem ser baixadas (`400`).
+## Download and play
+`GET /api/v1/files/download?path=<file>`:
+- The body is sent in chunks, without loading the file into memory.
+- `Content-Type` comes from the extension; an unknown one becomes `application/octet-stream`.
+- `Content-Disposition: attachment` with the name in `filename*` (RFC 5987, UTF-8) and an ASCII version in `filename`. With `&inline=1` the disposition is `inline`, to preview images and play video.
+- Support for `Range: bytes=a-b`, `bytes=a-` and `bytes=-n` (a single range). Answers `206` with `Content-Range`; an unsatisfiable range (start beyond the end) answers `416` with `Content-Range: bytes */<size>`. Multiple ranges or a malformed header are ignored and the whole file is sent. Every response announces `Accept-Ranges: bytes`.
+- Since files come from anywhere, the response carries `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`, so that an uploaded HTML file cannot run scripts with the user's session.
+- Folders cannot be downloaded (`400`).
 
-## Enviar
-`POST /api/v1/files/upload?dir=<pasta>&name=<nome>[&overwrite=1]`, com o arquivo cru como corpo:
-- O corpo é gravado aos poucos num arquivo temporário escondido na mesma pasta e só no fim é renomeado para o nome final. O nome final nunca aponta para um arquivo pela metade (só o temporário oculto `.lar-upload-*` aparece enquanto o envio corre); se a conexão cair, o temporário é apagado.
-- Se o nome já existe e não há `overwrite=1`, responde `409 conflict` antes de ler o corpo. Uma pasta nunca é sobrescrita.
-- Não há limite de tamanho nessa rota (as outras mantêm o limite padrão).
-- Responde `201` com o item criado.
+## Upload
+`POST /api/v1/files/upload?dir=<folder>&name=<name>[&overwrite=1]`, with the raw file as the body:
+- The body is written gradually to a hidden temporary file in the same folder and only renamed to the final name at the end. The final name never points to a half-written file (only the hidden temporary `.lar-upload-*` shows up while the upload runs); if the connection drops, the temporary file is deleted.
+- If the name already exists and there is no `overwrite=1`, it answers `409 conflict` before reading the body. A folder is never overwritten.
+- There is no size limit on this route (the others keep the default limit).
+- Answers `201` with the created entry.
 
-## Organizar
-- `POST /mkdir { path }`: cria uma pasta (a mãe precisa existir). `201` com o item; `409` se já existe.
-- `POST /rename { path, newName }`: troca o nome dentro da mesma pasta. `200` com o item; `409` se o nome está ocupado.
-- `POST /move { from, toDir }`: move para outra pasta mantendo o nome. `200` com o item; `409` se o nome está ocupado no destino; `400` ao tentar mover uma pasta para dentro dela mesma.
-- A raiz não pode ser renomeada, movida nem mandada para a lixeira (`400`).
+## Organise
+- `POST /mkdir { path }`: creates a folder (the parent must exist). `201` with the entry; `409` if it already exists.
+- `POST /rename { path, newName }`: changes the name within the same folder. `200` with the entry; `409` if the name is taken.
+- `POST /move { from, toDir }`: moves to another folder keeping the name. `200` with the entry; `409` if the name is taken at the destination; `400` when trying to move a folder into itself.
+- The root cannot be renamed, moved or sent to the trash (`400`).
 
-## Lixeira
-- `POST /trash { path }`: tira o item da raiz e guarda em `<LAR_DATA_DIR>/trash/<id>`, registrando no banco (tabela `files_trash`: id, caminho original, nome, tipo, tamanho e quando foi para a lixeira). Responde `{ id }`. O tamanho de uma pasta é a soma dos arquivos dentro dela.
-- `GET /trash`: lista os itens, do mais recente para o mais antigo.
-- `POST /trash/{id}/restore`: devolve o item ao caminho original, recriando as pastas-mãe que sumiram. `409` se já existe algo lá.
-- `DELETE /trash/{id}`: apaga de vez (`204`, sem corpo).
-- A raiz dos arquivos e a pasta de dados podem estar em discos diferentes. Nesse caso mover não é uma simples troca de nome: o item é copiado (links continuam links) e o original é apagado depois.
+## Trash
+- `POST /trash { path }`: takes the item out of the root and stores it in `<LAR_DATA_DIR>/trash/<id>`, recording it in the database (table `files_trash`: id, original path, name, kind, size and when it was trashed). Answers `{ id }`. A folder's size is the sum of the files inside it.
+- `GET /trash`: lists the items, newest first.
+- `POST /trash/{id}/restore`: returns the item to its original path, recreating parent folders that disappeared. `409` if something already exists there.
+- `DELETE /trash/{id}`: deletes permanently (`204`, no body).
+- The files root and the data folder may be on different disks. In that case moving is not a simple rename: the item is copied (links stay links) and the original is deleted afterwards.
 
-## Erros
-Os de sempre do Lar: `400 invalid`, `403 forbidden`, `404 not_found`, `409 conflict`, `500 internal` sem detalhes para o cliente.
+## Errors
+Lar's usual ones: `400 invalid`, `403 forbidden`, `404 not_found`, `409 conflict`, `500 internal` with no details for the client.
 
-## Limites conhecidos
-- Entre a checagem do caminho e a operação existe uma janela curta em que um link poderia ser trocado no disco. Só quem já escreve dentro da raiz conseguiria isso; aceitável para um servidor de uma pessoa.
-- Renomear e mover checam se o destino está livre e depois renomeiam; dois pedidos simultâneos para o mesmo nome podem fazer um sobrescrever o outro.
+## Known limits
+- Between the path check and the operation there is a short window in which a link could be swapped on disk. Only someone who can already write inside the root could do this; acceptable for a one-person server.
+- Rename and move check whether the destination is free and then rename; two simultaneous requests for the same name may make one overwrite the other.

@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn rejects_other_characters() {
-        for bad in ["lu cas", "lucas!", "luçás", "lu/cas", "ação"] {
+        for bad in ["lu cas", "lucas!", "luçás", "lu/cas", "zoë"] {
             assert!(Username::parse(bad).is_err(), "{bad}");
         }
     }

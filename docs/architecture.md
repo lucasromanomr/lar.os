@@ -1,45 +1,45 @@
-# Arquitetura
+# Architecture
 
-## Camadas
+## Layers
 
-| Crate | Responsabilidade | Pode depender de |
+| Crate | Responsibility | May depend on |
 |---|---|---|
-| `lar-domain` | Regras e vocabulário do sistema; portas | `thiserror`, `async-trait` |
-| `lar-application` | Casos de uso (um por arquivo) | `lar-domain` |
-| `lar-infrastructure` | Adaptadores do mundo real (um por porta) | `lar-domain`, crates de I/O |
-| `lar-api` | HTTP: rotas, DTOs, erros HTTP | `lar-application`, `lar-domain`, axum |
-| `lar-server` | Raiz de composição e binário `lar` | todas |
+| `lar-domain` | System rules and vocabulary; ports | `thiserror`, `async-trait` |
+| `lar-application` | Use cases (one per file) | `lar-domain` |
+| `lar-infrastructure` | Real-world adapters (one per port) | `lar-domain`, I/O crates |
+| `lar-api` | HTTP: routes, DTOs, HTTP errors | `lar-application`, `lar-domain`, axum |
+| `lar-server` | Composition root and the `lar` binary | all |
 
-O compilador garante a direção das dependências entre crates; `scripts/check-architecture.sh` garante que frameworks não vazem para dentro.
+The compiler enforces the direction of dependencies between crates; `scripts/check-architecture.sh` makes sure frameworks do not leak inward.
 
-## Fatia de exemplo: resumo do sistema
+## Example slice: system summary
 
-Um pedido `GET /api/v1/system/summary` atravessa tudo:
+A `GET /api/v1/system/summary` request goes through every layer:
 
-1. `api/system/get_summary.rs` recebe o pedido e chama o caso de uso.
-2. `application/system/get_system_summary.rs` pede à porta `SystemProbe`.
-3. `infrastructure/system/procfs_probe.rs` lê `/proc/uptime`, `/proc/loadavg`, `/proc/meminfo` e `/etc/hostname`.
-4. O handler converte `SystemSummary` em `SystemSummaryDto` (JSON camelCase).
+1. `api/system/get_summary.rs` receives the request and calls the use case.
+2. `application/system/get_system_summary.rs` asks the `SystemProbe` port.
+3. `infrastructure/system/procfs_probe.rs` reads `/proc/uptime`, `/proc/loadavg`, `/proc/meminfo` and `/etc/hostname`.
+4. The handler converts `SystemSummary` into `SystemSummaryDto` (camelCase JSON).
 
-Cada recurso novo copia esse formato: entidade e porta no domínio, caso de uso, adaptador, handler e testes em cada camada.
+Every new feature copies this shape: entity and port in the domain, use case, adapter, handler and tests in each layer.
 
-## Mapa de crates previsto
+## Planned crate map
 
-| Área | Crate |
+| Area | Crate |
 |---|---|
 | HTTP, WebSocket, SSE | axum, tower-http |
-| Banco | sqlx + SQLite (WAL) |
-| Docker | bollard; `docker compose` por processo |
+| Database | sqlx + SQLite (WAL) |
+| Docker | bollard; `docker compose` as a process |
 | Terminal | portable-pty |
-| Rede, systemd | zbus |
-| Discos | `smartctl --json` por processo |
+| Network, systemd | zbus |
+| Disks | `smartctl --json` as a process |
 | HTTPS | instant-acme, rustls |
 | E-mail, webhooks | lettre, reqwest |
 | MCP | rmcp |
-| Senhas, 2FA | argon2, totp-rs |
-| Imagens | image, fast_image_resize |
-| Tipos para a interface | ts-rs ou specta |
+| Passwords, 2FA | argon2, totp-rs |
+| Images | image, fast_image_resize |
+| Types for the interface | ts-rs or specta |
 
 ## Interface
 
-Aplicação web (React + Vite + TypeScript) em `web/`, escrita do zero, servida como arquivos estáticos pelo binário. Usa só bibliotecas de licença permissiva (Radix, shadcn/ui, xterm.js, hls.js). Ver `docs/adr/0003-interface-web.md`.
+Web application (React + Vite + TypeScript) in `web/`, written from scratch and served as static files by the binary. It uses only permissively licensed libraries (Radix, shadcn/ui, xterm.js, hls.js). See `docs/adr/0003-web-ui.md`.
