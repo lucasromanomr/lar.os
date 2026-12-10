@@ -1,6 +1,8 @@
 use super::{FeatureKind, LeftoverKind, Snapshot, SourceKind};
 use crate::apps::AppId;
 use crate::auth::Username;
+use crate::files::RelativePath;
+use crate::shares::ShareName;
 
 /// What LarOS already has, which changes what can be brought over.
 #[derive(Debug, Clone, Default)]
@@ -8,6 +10,22 @@ pub struct Target {
     pub has_account: bool,
     /// Apps LarOS already runs; an old app with the same id is not taken over again.
     pub installed_apps: Vec<AppId>,
+    /// Network shares LarOS already has; an old share with the same name is not added again.
+    pub shares: Vec<ShareName>,
+    /// LarOS's Files root as an absolute path. Shares are folders inside it.
+    pub files_root: String,
+}
+
+impl Target {
+    /// Where an old share's folder sits inside LarOS's Files root, if it does.
+    pub fn share_path(&self, folder: &str) -> Option<RelativePath> {
+        let root = self.files_root.trim_end_matches('/');
+        let rest = folder.trim_end_matches('/').strip_prefix(root)?;
+        if !(rest.is_empty() || rest.starts_with('/')) {
+            return None;
+        }
+        RelativePath::parse(rest.trim_start_matches('/')).ok()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,7 +74,11 @@ pub enum Note {
     AdoptionFailed,
     KeepsRunning,
     WaitingForLinks,
-    WaitingForShares,
+    /// The shared folder is outside LarOS's Files root; point `LAR_FILES_ROOT` at it first.
+    OutsideFilesRoot,
+    InvalidShareName,
+    /// Bringing the item over failed; see the reason.
+    ImportFailed,
     PasswordNeeded,
     WaitingForSettings,
     /// LarOS does not have this feature yet; its secrets will have to be typed again.
@@ -151,12 +173,24 @@ impl MigrationPlan {
             ));
         }
         for share in &snapshot.shares {
-            items.push(item(
-                ItemKind::Share,
-                &share.name,
-                Action::Later,
-                Note::WaitingForShares,
-            ));
+            let (action, note) = match ShareName::parse(&share.name) {
+                Err(_) => (Action::Manual, Some(Note::InvalidShareName)),
+                Ok(name) if target.shares.iter().any(|s| s.same_as(&name)) => {
+                    (Action::Skip, Some(Note::AlreadyInLar))
+                }
+                Ok(_) if target.share_path(&share.path).is_none() => {
+                    (Action::Later, Some(Note::OutsideFilesRoot))
+                }
+                Ok(_) => (Action::Import, None),
+            };
+            items.push(PlanItem {
+                kind: ItemKind::Share,
+                name: share.name.clone(),
+                count: None,
+                action,
+                note,
+                reason: None,
+            });
         }
         for mount in &snapshot.network_mounts {
             let name = format!("//{}/{}", mount.host, mount.share);
@@ -215,7 +249,7 @@ fn item(kind: ItemKind, name: &str, action: Action, note: Note) -> PlanItem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::{Leftover, SourceAccount, SourceApp, SourceFeature, SourceMount};
+    use crate::migration::{Leftover, SourceAccount, SourceApp, SourceFeature, SourceMount, SourceShare};
 
     fn account(name: &str, hash: Option<&str>, two_factor: bool) -> SourceAccount {
         SourceAccount {
@@ -281,6 +315,56 @@ mod tests {
     }
 
     #[test]
+    fn shares_come_over_when_their_folder_is_in_the_files_root() {
+        let share = |name: &str, path: &str| SourceShare {
+            name: name.into(),
+            path: path.into(),
+        };
+        let snapshot = Snapshot {
+            shares: vec![
+                share("torrents", "/DATA/torrents"),
+                share("Media", "/DATA/Media"),
+                share("usb", "/mnt/usb"),
+                share("bad/name", "/DATA/x"),
+            ],
+            ..Snapshot::default()
+        };
+        let target = Target {
+            shares: vec![ShareName::parse("media").unwrap()],
+            files_root: "/DATA".into(),
+            ..Target::default()
+        };
+        let plan = MigrationPlan::build(SourceKind::Homeio, &snapshot, target);
+        let got: Vec<_> = plan
+            .items
+            .iter()
+            .filter(|i| i.kind == ItemKind::Share)
+            .map(|i| (i.name.as_str(), i.action, i.note))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("torrents", Action::Import, None),
+                ("Media", Action::Skip, Some(Note::AlreadyInLar)),
+                ("usb", Action::Later, Some(Note::OutsideFilesRoot)),
+                ("bad/name", Action::Manual, Some(Note::InvalidShareName)),
+            ]
+        );
+    }
+
+    #[test]
+    fn share_paths_stay_inside_the_files_root() {
+        let target = Target {
+            files_root: "/DATA/".into(),
+            ..Target::default()
+        };
+        assert_eq!(target.share_path("/DATA/torrents/").unwrap().as_str(), "torrents");
+        assert!(target.share_path("/DATA").unwrap().is_root());
+        assert!(target.share_path("/DATABASE/x").is_none());
+        assert!(target.share_path("/DATA/../etc").is_none());
+    }
+
+    #[test]
     fn apps_are_taken_over_unless_missing_or_present() {
         let app = |id: &str, compose: Option<&str>| SourceApp {
             id: AppId::parse(id).unwrap(),
@@ -321,6 +405,7 @@ mod tests {
         let target = Target {
             has_account: false,
             installed_apps: vec![AppId::parse("immich").unwrap()],
+            ..Target::default()
         };
         let plan = MigrationPlan::build(SourceKind::Homeio, &snapshot, target);
         let apps = find(&plan, ItemKind::App);
