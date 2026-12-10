@@ -7,6 +7,8 @@ pub mod auth;
 pub mod disks;
 pub mod error;
 pub mod files;
+pub mod gateway;
+pub mod settings;
 pub mod system;
 pub mod terminal;
 

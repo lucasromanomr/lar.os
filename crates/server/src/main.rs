@@ -12,6 +12,8 @@ use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
+use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::settings::SettingsState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
@@ -23,6 +25,8 @@ use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
 };
+use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::auth::{
@@ -32,6 +36,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
+use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use tokio_util::sync::CancellationToken;
@@ -94,12 +100,32 @@ async fn main() -> anyhow::Result<()> {
     let refresh_disks =
         RefreshDiskHealth::new(disk_probe, smart, disk_alerts, disk_health, Arc::new(SystemClock));
 
+    let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
+    let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
+    let settings = SettingsState {
+        get: GetSettings::new(settings_store.clone()),
+        update: UpdateSettings::new(
+            settings_store.clone(),
+            wallpapers.clone(),
+            Arc::new(HostTimezone::system()),
+        ),
+        upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
+        get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
+    };
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
+    let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
     let tokens = Arc::new(OsTokenSource);
     let authenticate = Authenticate::new(sessions.clone(), clock.clone());
+    let login = Login::new(
+        users.clone(),
+        hasher.clone(),
+        sessions.clone(),
+        clock.clone(),
+        tokens.clone(),
+    );
 
     let state = AppState {
         auth: AuthState {
@@ -111,9 +137,9 @@ async fn main() -> anyhow::Result<()> {
                 clock.clone(),
                 tokens.clone(),
             ),
-            login: Login::new(users, hasher, sessions.clone(), clock, tokens),
-            logout: Logout::new(sessions),
-            authenticate,
+            login: login.clone(),
+            logout: Logout::new(sessions.clone()),
+            authenticate: authenticate.clone(),
         },
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
@@ -125,11 +151,27 @@ async fn main() -> anyhow::Result<()> {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
         disks,
+        settings,
+        gateway: GatewayState {
+            list: ListRoutes::new(routes.clone()),
+            create: CreateRoute::new(routes.clone()),
+            update: UpdateRoute::new(routes.clone()),
+            delete: DeleteRoute::new(routes.clone()),
+            resolve: ResolveRoute::new(routes),
+            // Same limiter as the main sign-in: one budget per client address.
+            login,
+            logout: Logout::new(sessions),
+            authenticate,
+            upstreams: Upstreams::default(),
+        },
     };
+    let gateway = state.gateway.clone();
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
     let app = lar_api::router(state).fallback_service(web);
+    // Outermost: requests for app host names never reach Lar's own routes.
+    let app = lar_api::gateway::front(app, gateway);
 
     // Background tasks stop when this fires, right after the shutdown signal.
     let shutdown = CancellationToken::new();
