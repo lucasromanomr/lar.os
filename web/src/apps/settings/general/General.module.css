@@ -1,0 +1,11 @@
+.nameField {
+  width: min(16rem, 100%);
+}
+
+.zoneField {
+  width: min(16rem, 100%);
+}
+
+.error {
+  color: var(--danger);
+}

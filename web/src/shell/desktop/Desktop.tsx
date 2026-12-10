@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { findApp } from "@/apps/registry";
 import { t } from "@/i18n";
 import { Wallpaper } from "../common/Wallpaper";
+import { useServerSettings } from "../common/useServerSettings";
 import { useSummary } from "../common/useSummary";
 import type { ShellProps } from "../Shell";
 import type { SnapZone } from "../wm/snap";
@@ -23,6 +24,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const bounds = useWorkspaceBounds(workspace);
   const wm = useWindowManager(bounds);
   const summary = useSummary();
+  const settings = useServerSettings();
   const [preview, setPreview] = useState<SnapZone | null>(null);
   const [launcher, setLauncher] = useState(false);
   useDesktopShortcuts(wm);
@@ -35,7 +37,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   return (
     <div className={styles.desktop}>
       <Wallpaper />
-      <StatusPill hostname={summary?.hostname ?? ""} online={summary !== null} />
+      <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
       <Widgets summary={summary} />
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
         {bounds && <SnapPreview zone={preview} bounds={bounds} />}
