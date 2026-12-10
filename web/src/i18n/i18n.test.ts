@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import en from "./en.json";
+import ptBR from "./pt-BR.json";
+import { pickLocale, translate } from "./index";
+
+describe("pickLocale", () => {
+  it("maps every Portuguese variant to pt-BR", () => {
+    expect(pickLocale("pt-BR")).toBe("pt-BR");
+    expect(pickLocale("pt-PT")).toBe("pt-BR");
+    expect(pickLocale("PT")).toBe("pt-BR");
+  });
+
+  it("falls back to English", () => {
+    expect(pickLocale("en-US")).toBe("en");
+    expect(pickLocale("de")).toBe("en");
+    expect(pickLocale(undefined)).toBe("en");
+  });
+});
+
+describe("translate", () => {
+  it("uses the primary catalog first", () => {
+    expect(translate({ hi: "Oi" }, { hi: "Hi" }, "hi")).toBe("Oi");
+  });
+
+  it("falls back to the fallback catalog, then to the key", () => {
+    expect(translate({}, { hi: "Hi" }, "hi")).toBe("Hi");
+    expect(translate({}, {}, "missing.key")).toBe("missing.key");
+  });
+
+  it("fills variables and leaves unknown ones untouched", () => {
+    expect(translate({ x: "{n} of {total} ({other})" }, {}, "x", { n: 1, total: 4 })).toBe(
+      "1 of 4 ({other})",
+    );
+  });
+});
+
+describe("catalogs", () => {
+  it("pt-BR has every English key", () => {
+    expect(Object.keys(ptBR).sort()).toEqual(Object.keys(en).sort());
+  });
+});

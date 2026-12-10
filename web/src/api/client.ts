@@ -1,0 +1,123 @@
+import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
+import type {
+  AuthStatus,
+  AuthUser,
+  Credentials,
+  ProcessInfo,
+  ProcessSort,
+  SystemMetrics,
+} from "./contracts";
+import { mockFetch } from "./mock";
+
+/** A non-2xx answer. `code` comes from the `{ error, code }` body, or is derived from the status. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+const useMock = import.meta.env.VITE_MOCK === "1";
+let transport: FetchLike = useMock ? mockFetch : (input, init) => fetch(input, init);
+let onUnauthorized: () => void = () => {};
+
+/** Called on any 401 outside the sign-in calls, so the app can go back to the sign-in screen. */
+export function setUnauthorizedHandler(handler: () => void): void {
+  onUnauthorized = handler;
+}
+
+/** Test seam: swap the network for a fake. */
+export function setTransport(next: FetchLike): void {
+  transport = next;
+}
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await transport(`/api${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (cause) {
+    throw new ApiError(0, "network", cause instanceof Error ? cause.message : String(cause));
+  }
+
+  if (!response.ok) {
+    const error = await readError(response);
+    if (response.status === 401 && !path.startsWith("/v1/auth/")) onUnauthorized();
+    throw error;
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+async function readError(response: Response): Promise<ApiError> {
+  let message = response.statusText;
+  let code = response.status === 401 ? "unauthorized" : `http_${response.status}`;
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object") {
+      const { error, code: bodyCode } = body as { error?: unknown; code?: unknown };
+      if (typeof error === "string") message = error;
+      if (typeof bodyCode === "string") code = bodyCode;
+    }
+  } catch {
+    // Not JSON (proxy page, empty body): keep the status-based code.
+  }
+  return new ApiError(response.status, code, message);
+}
+
+export const api = {
+  authStatus: () => request<AuthStatus>("GET", "/v1/auth/status"),
+  setup: (credentials: Credentials) => request<AuthUser>("POST", "/v1/auth/setup", credentials),
+  login: (credentials: Credentials) => request<AuthUser>("POST", "/v1/auth/login", credentials),
+  logout: () => request<void>("POST", "/v1/auth/logout"),
+  summary: () => request<SystemSummaryDto>("GET", "/v1/system/summary"),
+  metrics: () => request<SystemMetrics>("GET", "/v1/system/metrics"),
+  processes: (sort: ProcessSort, limit: number) =>
+    request<ProcessInfo[]>("GET", `/v1/system/processes?sort=${sort}&limit=${limit}`),
+};
+
+/**
+ * Live metrics: the SSE stream, or polling `/metrics` every 3 s when the stream fails
+ * (or in mock mode). Returns a function that stops everything.
+ */
+export function subscribeMetrics(onMetrics: (metrics: SystemMetrics) => void): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let source: EventSource | undefined;
+
+  const poll = () => {
+    if (stopped || timer) return;
+    const tick = () => api.metrics().then((m) => !stopped && onMetrics(m), () => {});
+    tick();
+    timer = setInterval(tick, 3000);
+  };
+
+  if (useMock || typeof EventSource === "undefined") {
+    poll();
+  } else {
+    source = new EventSource("/api/v1/system/stream");
+    source.addEventListener("metrics", (event) => {
+      onMetrics(JSON.parse((event as MessageEvent<string>).data) as SystemMetrics);
+    });
+    source.onerror = () => {
+      source?.close();
+      poll();
+    };
+  }
+
+  return () => {
+    stopped = true;
+    source?.close();
+    clearInterval(timer);
+  };
+}

@@ -1,0 +1,123 @@
+// Fake backend for `VITE_MOCK=1`: development without the server, and screenshots.
+// Sign-in accepts any password except "wrong" (401) and "toomany" (429).
+// Open the app with `?setup` to see the first-access form.
+
+import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
+import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
+
+const GiB = 1024 ** 3;
+const USER_KEY = "lar.mock.user";
+const startedAt = Date.now();
+
+function storedUser(): string | null {
+  return globalThis.sessionStorage?.getItem(USER_KEY) ?? null;
+}
+
+function setUser(username: string | null): void {
+  if (username === null) globalThis.sessionStorage?.removeItem(USER_KEY);
+  else globalThis.sessionStorage?.setItem(USER_KEY, username);
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/** Smooth pseudo-random wave in 0..1, so numbers move like a real machine. */
+function wave(seed: number, seconds: number): number {
+  return 0.5 + 0.35 * Math.sin(seconds / 7 + seed) + 0.15 * Math.sin(seconds / 2.3 + seed * 3);
+}
+
+function metrics(): SystemMetrics {
+  const s = (Date.now() - startedAt) / 1000;
+  const cores = [0, 1, 2, 3].map((i) => Math.round(wave(i, s) * 700) / 10);
+  return {
+    cpu: { totalPercent: cores.reduce((a, b) => a + b, 0) / cores.length, perCorePercent: cores },
+    memory: {
+      totalBytes: 8 * GiB,
+      usedBytes: Math.round((2.6 + wave(9, s) * 0.8) * GiB),
+      swapTotalBytes: 2 * GiB,
+      swapUsedBytes: Math.round(0.18 * GiB),
+    },
+    disks: [
+      { mountPoint: "/", device: "/dev/nvme0n1p2", fsType: "ext4", totalBytes: 476 * GiB, usedBytes: 131 * GiB },
+      { mountPoint: "/boot/firmware", device: "/dev/nvme0n1p1", fsType: "vfat", totalBytes: 0.5 * GiB, usedBytes: 0.07 * GiB },
+      { mountPoint: "/mnt/storage", device: "/dev/sda1", fsType: "ext4", totalBytes: 3726 * GiB, usedBytes: 3130 * GiB },
+    ],
+    network: [
+      { interface: "eth0", rxBytesPerSec: Math.round(wave(4, s) * 2_400_000), txBytesPerSec: Math.round(wave(5, s) * 380_000) },
+      { interface: "wlan0", rxBytesPerSec: Math.round(wave(6, s) * 9_000), txBytesPerSec: Math.round(wave(7, s) * 3_000) },
+    ],
+    temperatureCelsius: 48 + wave(8, s) * 9,
+  };
+}
+
+const NAMES = ["lar-server", "dockerd", "containerd", "jellyfin", "immich-server", "postgres", "redis-server", "smbd", "nmbd", "sshd", "systemd", "systemd-journald", "NetworkManager", "cloudflared", "tailscaled", "node", "python3", "nginx", "cron", "bash"];
+
+function processes(sort: string, limit: number): ProcessInfo[] {
+  const s = (Date.now() - startedAt) / 1000;
+  const list = Array.from({ length: 64 }, (_, i): ProcessInfo => {
+    const name = NAMES[i % NAMES.length] ?? "worker";
+    return {
+      pid: 100 + i * 37,
+      name,
+      user: i % 3 === 0 ? "root" : i % 3 === 1 ? "lar" : "999",
+      cpuPercent: Math.round(wave(i, s) * (i < 6 ? 40 : 4) * 10) / 10,
+      memoryBytes: Math.round((i < 6 ? 400 : 40) * wave(i + 20, 0) * 1024 ** 2),
+      command: `/usr/bin/${name} --config /etc/${name}/config.toml`,
+    };
+  });
+  const key = sort === "memory" ? "memoryBytes" : "cpuPercent";
+  return list.sort((a, b) => b[key] - a[key]).slice(0, limit);
+}
+
+function route(method: string, url: URL, body: unknown): Response {
+  const user = storedUser();
+  const path = url.pathname;
+  const signedIn = user !== null;
+
+  if (path === "/api/v1/auth/status") {
+    const status: AuthStatus = {
+      setupRequired: !signedIn && globalThis.location?.search.includes("setup") === true,
+      user: user ? { username: user } : null,
+    };
+    return json(200, status);
+  }
+  if (method === "POST" && (path === "/api/v1/auth/login" || path === "/api/v1/auth/setup")) {
+    const { username, password } = body as Credentials;
+    if (password === "wrong") return json(401, { error: "invalid credentials", code: "unauthorized" });
+    if (password === "toomany") return json(429, { error: "too many attempts", code: "rate_limited" });
+    setUser(username);
+    return json(path.endsWith("setup") ? 201 : 200, { username });
+  }
+  if (method === "POST" && path === "/api/v1/auth/logout") {
+    setUser(null);
+    return new Response(null, { status: 204 });
+  }
+  if (!signedIn) return json(401, { error: "sign in required", code: "unauthorized" });
+
+  if (path === "/api/v1/system/summary") {
+    const summary: SystemSummaryDto = {
+      hostname: "lar",
+      uptimeSeconds: 3 * 86_400 + 4 * 3_600 + 720 + Math.floor((Date.now() - startedAt) / 1000),
+      load: [0.42, 0.51, 0.47],
+      memoryTotalBytes: 8 * GiB,
+      memoryUsedBytes: 3 * GiB,
+    };
+    return json(200, summary);
+  }
+  if (path === "/api/v1/system/metrics") return json(200, metrics());
+  if (path === "/api/v1/system/processes") {
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
+  }
+  return json(404, { error: "not found", code: "not_found" });
+}
+
+export async function mockFetch(input: string, init?: RequestInit): Promise<Response> {
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
+  return route(init?.method ?? "GET", new URL(input, "http://mock.local"), body);
+}
