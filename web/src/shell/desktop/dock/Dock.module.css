@@ -60,6 +60,11 @@
   transform: translateY(-4px) scale(1.08);
 }
 
+/* Settings > Appearance > Dock magnification off: icons stay put under the pointer. */
+:global(html[data-dock-magnification="off"]) .button:hover {
+  transform: none;
+}
+
 .button:active {
   transform: scale(0.94);
 }

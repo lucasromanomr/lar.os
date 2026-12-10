@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import { usagePercent } from "@/lib/format";
 import { formatUptimeShort } from "@/lib/uptime";
 import { useMetrics } from "../common/useMetrics";
+import { useServerSettings } from "../common/useServerSettings";
 import { mainDisk } from "../common/mainDisk";
 import styles from "./Handheld.module.css";
 
@@ -22,13 +23,14 @@ function Gauge({ label, percent }: { label: string; percent: number | null }) {
 /** Glass card at the top of the home screen: server name, status, uptime and three gauges. */
 export function ServerCard({ summary }: { summary: SystemSummaryDto | null }) {
   const metrics = useMetrics();
+  const settings = useServerSettings();
   const disk = metrics ? mainDisk(metrics.disks) : undefined;
   return (
     <section className={`${styles.serverCard} material sq`} aria-label={t("shell.server")}>
       <div className={styles.serverInfo}>
         <div className={styles.serverName}>
           <AppIcon icon={Server} tone="dark" size={28} />
-          <span className="truncate">{summary?.hostname ?? t("app.name")}</span>
+          <span className="truncate">{settings?.name ?? summary?.hostname ?? t("app.name")}</span>
         </div>
         <Badge tone={summary ? "success" : "warning"} dot>
           {summary ? t("shell.online") : t("shell.offline")}
