@@ -1,8 +1,11 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod backup_check;
 mod config;
 mod disks_monitor;
+mod https;
+mod migrate;
 mod network_watch;
 mod remote_mounts_boot;
 
@@ -11,16 +14,25 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
+use lar_api::apps::AppsState;
 use lar_api::auth::AuthState;
+use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
+use lar_api::shares::SharesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
+use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
+use lar_application::certificates::{
+    ActivateStoredCertificates, DisableLocalHttps, EnableLocalHttps, GetLocalCa, ListCertificates,
+    LocalIssuer, RenewLocalCertificate,
+};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
@@ -30,6 +42,7 @@ use lar_application::files::{
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
@@ -39,16 +52,25 @@ use lar_application::remote_mounts::{
     RemoteMountDeps, UnmountRemote, UpdateRemoteMount,
 };
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
+use lar_application::shares::{
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
+    SyncShares, UpdateShare,
+};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
+use lar_infrastructure::apps::{BollardEngine, SqliteAppRepository};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
+};
+use lar_infrastructure::certificates::{
+    RcgenAuthority, RustlsCertificates, SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
 };
@@ -56,6 +78,9 @@ use lar_infrastructure::remote_mounts::{
     CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
+use lar_infrastructure::shares::{
+    FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
+};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use tokio_util::sync::CancellationToken;
@@ -72,6 +97,12 @@ async fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
+
+    // `lar migrate <source> [--apply]` runs a migration instead of the server.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "migrate") {
+        return migrate::run(&args[1..], &config, SqliteUserRepository::new(db)).await;
+    }
 
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
     let trash = Arc::new(LocalTrash::open(
@@ -90,6 +121,14 @@ async fn main() -> anyhow::Result<()> {
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
+    };
+    let app_repo = Arc::new(SqliteAppRepository::new(db.clone()));
+    let engine = Arc::new(BollardEngine::connect());
+    let apps = AppsState {
+        list: ListApps::new(app_repo.clone(), engine.clone()),
+        control: ControlApp::new(app_repo.clone(), engine.clone()),
+        logs: GetAppLogs::new(app_repo.clone(), engine.clone()),
+        stats: GetAppStats::new(app_repo, engine),
     };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
@@ -181,7 +220,61 @@ async fn main() -> anyhow::Result<()> {
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
+    let share_changes = SharesCoordinator::new(
+        Arc::new(SqliteShareStore::new(db.clone())),
+        Arc::new(FilesRootFolders::new(files_root.clone())),
+        Arc::new(SambaConfFile::new(
+            &config.samba_conf,
+            "/etc/samba/smb.conf".into(),
+        )?),
+        Arc::new(SystemSamba::default()),
+    );
+    let shares = SharesState {
+        list: ListShares::new(share_changes.clone()),
+        create: CreateShare::new(share_changes.clone(), users.clone()),
+        update: UpdateShare::new(share_changes.clone(), users.clone()),
+        delete: DeleteShare::new(share_changes.clone()),
+        set_password: SetSmbPassword::new(share_changes.clone(), users.clone(), Arc::new(SmbpasswdUsers)),
+        get_time_machine: GetTimeMachine::new(share_changes.clone()),
+        set_time_machine: SetTimeMachine::new(share_changes.clone(), users.clone()),
+    };
+    // Rewrites Samba's include file from the database once at start (nothing without Samba).
+    // Cancelling midway is safe: the file is swapped in by a single rename.
+    let sync_shares = SyncShares::new(share_changes);
+    let shares_sync_stop = shutdown.child_token();
+    tokio::spawn(async move {
+        tokio::select! {
+            () = shares_sync_stop.cancelled() => {}
+            result = sync_shares.execute() => {
+                if let Err(e) = result {
+                    tracing::warn!(error = %e, "could not sync Samba shares at start-up");
+                }
+            }
+        }
+    });
+    let migration = MigrationState {
+        preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
+    };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
+    let cert_store = Arc::new(SqliteCertificateStore::open(
+        db.clone(),
+        config.data_dir.join("certificates"),
+    )?);
+    let serving = Arc::new(RustlsCertificates::default());
+    let identity = Arc::new(SystemNetworkIdentity);
+    let local_issuer = LocalIssuer::new(
+        Arc::new(RcgenAuthority),
+        cert_store.clone(),
+        serving.clone(),
+        identity.clone(),
+        Arc::new(SystemClock),
+    );
+    for (id, e) in ActivateStoredCertificates::new(cert_store.clone(), serving.clone())
+        .execute()
+        .await?
+    {
+        tracing::warn!(%id, error = %e, "stored certificate not served");
+    }
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
@@ -218,10 +311,13 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        apps,
+        migration,
         network,
         disks,
         remote_mounts,
         settings,
+        shares,
         gateway: GatewayState {
             list: ListRoutes::new(routes.clone()),
             create: CreateRoute::new(routes.clone()),
@@ -234,8 +330,15 @@ async fn main() -> anyhow::Result<()> {
             authenticate,
             upstreams: Upstreams::default(),
         },
+        certificates: CertificatesState {
+            list: ListCertificates::new(cert_store.clone()),
+            enable_local: EnableLocalHttps::new(local_issuer.clone()),
+            disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
+            local_ca: GetLocalCa::new(cert_store, identity),
+        },
     };
     let gateway = state.gateway.clone();
+    spawn_local_renewal(RenewLocalCertificate::new(local_issuer), shutdown.clone());
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
@@ -243,6 +346,15 @@ async fn main() -> anyhow::Result<()> {
     // Outermost: requests for app host names never reach Lar's own routes.
     let app = lar_api::gateway::front(app, gateway);
 
+    let https = match config.https_addr {
+        Some(addr) => Some(tokio::spawn(https::serve(
+            addr,
+            serving.server_config()?,
+            app.clone(),
+            shutdown.clone(),
+        ))),
+        None => None,
+    };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let remote_boot = remote_mounts_boot::spawn(
@@ -255,22 +367,41 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.addr))?;
     tracing::info!(addr = %config.addr, "lar listening");
+    let stop = shutdown.clone();
+    tokio::spawn(async move {
+        let _ = tokio::signal::ctrl_c().await;
+        stop.cancel();
+    });
     // Peer addresses feed the sign-in rate limit.
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown({
-            let shutdown = shutdown.clone();
-            async move {
-                let _ = tokio::signal::ctrl_c().await;
-                shutdown.cancel();
-            }
-        })
+        .with_graceful_shutdown(shutdown.clone().cancelled_owned())
         .await?;
-    // Stops the network watcher; re-applying is idempotent, so stopping it midway is safe.
+    // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
+    if let Some(https) = https {
+        https.await??;
+    }
     Ok(())
+}
+
+/// Checks the local certificate every hour: new addresses or a near end re-issue it.
+fn spawn_local_renewal(renew: RenewLocalCertificate, shutdown: CancellationToken) {
+    tokio::spawn(async move {
+        let mut every = tokio::time::interval(std::time::Duration::from_secs(3600));
+        loop {
+            tokio::select! {
+                () = shutdown.cancelled() => return,
+                _ = every.tick() => match renew.execute().await {
+                    Ok(true) => tracing::info!("local certificate renewed"),
+                    Ok(false) => {}
+                    Err(e) => tracing::warn!(error = %e, "local certificate renewal failed"),
+                },
+            }
+        }
+    });
 }
 
 /// Sets `dir` to mode 0700: it holds the database with saved share passwords.
