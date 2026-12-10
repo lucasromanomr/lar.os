@@ -6,6 +6,7 @@ pub mod db;
 pub mod disks;
 pub mod files;
 pub mod gateway;
+pub mod migration;
 pub mod network;
 pub mod settings;
 pub mod system;
