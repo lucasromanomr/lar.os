@@ -70,7 +70,7 @@ mod tests {
             .insert(&request(), std::time::SystemTime::UNIX_EPOCH)
             .await
             .unwrap();
-        WatchImport::new(fx.deps()).execute(job.id).await.unwrap();
+        let _stream = WatchImport::new(fx.deps()).execute(job.id).await.unwrap();
         assert_eq!(fx.hub.latest_status(job.id), Some(JobStatus::Queued));
         assert!(!fx.hub.is_finished(job.id));
     }
@@ -85,7 +85,7 @@ mod tests {
             .unwrap();
         job.status = JobStatus::Done;
         fx.store.save(&job).await.unwrap();
-        WatchImport::new(fx.deps()).execute(job.id).await.unwrap();
+        let _stream = WatchImport::new(fx.deps()).execute(job.id).await.unwrap();
         assert_eq!(fx.hub.latest_status(job.id), None);
     }
 
