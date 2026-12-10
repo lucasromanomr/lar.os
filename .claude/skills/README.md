@@ -25,6 +25,17 @@ Instalações contadas no skills.sh em 10/12/2026.
 | idiomatic-rust | Rust que não parece tradução | rewrite-rs/skills (3401e96) | BSD-3-Clause | 179 |
 | port-to-rust | Migração com contrato de paridade | rewrite-rs/skills (3401e96) | BSD-3-Clause | 156 |
 
+### Interface (React + TypeScript)
+
+| Skill | Para quê | Origem (commit) | Licença | Instalações |
+|---|---|---|---|---:|
+| vercel-react-best-practices | Desempenho e padrões de React (ignorar as partes de Next.js) | vercel-labs/agent-skills (5a37a63) | MIT | 976.819 |
+| web-design-guidelines | Revisão de interface: acessibilidade, foco, formulários, toque | vercel-labs/agent-skills (5a37a63) | MIT | 964.393 |
+| vercel-composition-patterns | Componentes compostos, sem excesso de props booleanas, APIs do React 19 | vercel-labs/agent-skills (5a37a63) | MIT | 499.680 |
+| vercel-react-view-transitions | Animações com View Transitions sem biblioteca | vercel-labs/agent-skills (5a37a63) | MIT | 220.772 |
+| typescript-advanced-types | Genéricos, tipos condicionais e mapeados, uniões discriminadas | wshobson/agents (31c8c6b) | MIT | 106.491 |
+| accessibility | WCAG 2.2: contraste, teclado, leitores de tela | addyosmani/web-quality-skills (afa8da9) | MIT | 79.815 |
+
 Não existe skill popular de migração TypeScript → Rust; `port-to-rust` e `rust-refactor` cobrem o método. Quando as regras de uma skill conflitarem com o `CLAUDE.md`, vale o `CLAUDE.md`.
 
 Plugins (em `.claude/settings.json`): **ponytail** (DietrichGebert/ponytail, MIT, modo "lazy senior": menor mudança completa) e **rust-analyzer-lsp** (diretório oficial da Anthropic). O ponytail roda hooks em Node, então precisa de `node` no PATH.

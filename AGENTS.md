@@ -134,11 +134,14 @@ Variável nova: adicione o campo em `Config`, uma linha nesta tabela e um padrã
 
 ## 6. Interface web (`web/`)
 
-- React + Vite + TypeScript estrito. Componentes com Radix UI e estilo próprio (CSS com variáveis), sem copiar nada do Home io.
+- React 19 + Vite + TypeScript 7 estrito, sempre nas versões mais recentes. Componentes com Radix UI (`radix-ui`) e estilo próprio, sem copiar nada do Home io.
+- **Design system** em `web/src/design/` (ver [`docs/features/design-system.md`](docs/features/design-system.md)): tokens, squircle, componentes e layouts. Apps importam só de `@/design`; um componente por pasta com `.tsx` + `.module.css`; nada de cor, espaço ou raio fora dos tokens.
+- Apps em `web/src/apps/<app>/`, um arquivo por componente, lógica pura em arquivos `.ts` próprios com teste. Shell (área de trabalho, Dock, janelas, tela inicial) em `web/src/shell/`.
+- Lint com oxlint (`web/.oxlintrc.json`): no máximo 200 linhas por arquivo e 90 por função, sem `any`, sem `export default`, sem ciclos de import.
 - Chamadas à API só por `web/src/api/` (cliente `fetch` fino) usando os tipos gerados.
 - Funciona em três formatos: desktop com janelas, iPad e iPhone (toque, safe areas, teclado virtual). Teste em 390, 820 e 1440 px de largura.
 - Textos sempre por chaves de tradução (`pt-BR` e `en` de início); nada de texto solto em componente.
-- Scripts esperados em `web/package.json`: `dev`, `build`, `check` (tsc + lint + testes).
+- Scripts em `web/package.json`: `dev`, `build`, `typecheck`, `lint`, `test` e `check` (os três juntos).
 
 ## 7. Testes
 
@@ -196,6 +199,7 @@ Um PR só é aberto com `scripts/ci.sh` passando, e o resultado vai na descriç�
   - migração de recursos: `port-to-rust`, `rust-refactor`
   - revisão e segurança: `m15-anti-pattern`, `rust-review`
   - build do Pi: `rust-cross`
+  - interface: `vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-view-transitions`, `typescript-advanced-types`, `web-design-guidelines`, `accessibility`
 - Quando uma skill contradiz este arquivo, vale este arquivo.
 
 ### Ponytail dentro da arquitetura

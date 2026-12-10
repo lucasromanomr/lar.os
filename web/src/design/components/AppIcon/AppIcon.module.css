@@ -1,0 +1,27 @@
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+  color: #fff;
+  background: linear-gradient(180deg, var(--tone-a), var(--tone-b));
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+
+.icon svg {
+  width: 56%;
+  height: 56%;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.15));
+}
+
+.image {
+  background: #fff;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
+
+.image img {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
