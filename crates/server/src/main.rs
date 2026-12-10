@@ -686,9 +686,17 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.addr))?;
     tracing::info!(addr = %config.addr, "lar listening");
+    // SIGTERM is what systemd sends on stop, reboot and poweroff (including the
+    // power feature's own actions): both signals shut down gracefully, so the
+    // energy hour in progress is flushed.
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .context("listen for SIGTERM")?;
     let stop = shutdown.clone();
     tokio::spawn(async move {
-        let _ = tokio::signal::ctrl_c().await;
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = sigterm.recv() => {}
+        }
         stop.cancel();
     });
     // Peer addresses feed the sign-in rate limit.
