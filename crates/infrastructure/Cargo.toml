@@ -13,6 +13,7 @@ lar-domain.workspace = true
 argon2.workspace = true
 async-trait.workspace = true
 bollard.workspace = true
+command-fds.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 if-addrs.workspace = true
