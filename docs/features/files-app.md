@@ -116,5 +116,6 @@ The backend and the reasons behind the sign-in are in `cloud-drives.md`; this is
 - Copying a link's address again later (the server does not keep it); showing a QR code.
 - Picking any folder as an import destination (only the favourites for now) and a full import history view.
 - Drag items to move them between folders, drag to reorder the sidebar, column view.
+- See [files-roadmap.md](files-roadmap.md) for the full gap list and order of work.
 - PDF and text preview.
 - Uploading whole folders.
