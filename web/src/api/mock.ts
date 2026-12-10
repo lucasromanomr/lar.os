@@ -4,6 +4,8 @@
 
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
+import { networkMock } from "./mockNetwork";
+import { sharesMock } from "./mockShares";
 
 const GiB = 1024 ** 3;
 const USER_KEY = "lar.mock.user";
@@ -113,6 +115,8 @@ function route(method: string, url: URL, body: unknown): Response {
     const limit = Number(url.searchParams.get("limit") ?? 50);
     return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
   }
+  const feature = networkMock(method, path, body) ?? sharesMock(method, path, body);
+  if (feature) return feature;
   return json(404, { error: "not found", code: "not_found" });
 }
 
