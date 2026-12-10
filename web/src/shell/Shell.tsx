@@ -2,19 +2,18 @@ import type { AuthUser } from "@/api/contracts";
 import { useEffect } from "react";
 import { requestOpenApp } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
-import { useMediaQuery } from "@/design";
 import { PwaPrompts } from "@/pwa/PwaPrompts";
 import { useServerSettings } from "./common/useServerSettings";
 import { Desktop } from "./desktop/Desktop";
-import { DESKTOP_QUERY } from "./desktopQuery";
 import { Handheld } from "./handheld/Handheld";
+import { useDesktopShell } from "./useDesktopShell";
 
 export type ShellProps = { user: AuthUser; onSignOut: () => void };
 
 export function Shell(props: ShellProps) {
   useServerSettings(); // loads the server-wide appearance and name right after sign-in
   useLaunchApp();
-  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const desktop = useDesktopShell();
   return (
     <>
       {desktop ? <Desktop {...props} /> : <Handheld {...props} />}
