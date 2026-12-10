@@ -1,4 +1,5 @@
 mod archive;
+mod content_identifier;
 mod ffmpeg_thumbnailer;
 pub(crate) mod jail;
 mod local_copier;
@@ -11,6 +12,7 @@ mod sqlite_sidebar_store;
 mod thumbnail_cache;
 
 pub use archive::LocalArchiver;
+pub use content_identifier::ContentIdentifier;
 pub use ffmpeg_thumbnailer::FfmpegThumbnailer;
 pub use local_copier::LocalCopier;
 pub use local_file_store::LocalFileStore;

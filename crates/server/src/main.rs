@@ -62,8 +62,8 @@ use lar_application::disks::{
 };
 use lar_application::files::{
     CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
-    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
-    TrashEntry, UploadFile,
+    GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
+    RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -118,8 +118,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer,
-    PdftoppmThumbnailer, SqliteSidebarStore,
+    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash,
+    LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -203,6 +203,7 @@ async fn main() -> anyhow::Result<()> {
         copy: CopyEntry::new(store.clone(), Arc::new(LocalCopier::open(&config.files_root)?)),
         compress: CompressEntries::new(store.clone(), archiver.clone()),
         extract: ExtractArchive::new(store, archiver),
+        identify: IdentifyFile::new(Arc::new(ContentIdentifier::open(&config.files_root)?)),
         info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
         get_sidebar: GetSidebar::new(sidebar.clone()),
         set_sidebar: SetSidebar::new(sidebar),

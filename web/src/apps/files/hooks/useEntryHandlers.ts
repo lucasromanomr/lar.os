@@ -7,6 +7,7 @@ import type { EntryHandlers } from "../components/entryMenu";
 import { useClip } from "../lib/clipboard";
 import { addPlace } from "../lib/sidebarPlaces";
 import { isAudio, isPreviewable, isVideo } from "../lib/fileType";
+import { opensAsText } from "../lib/openWith";
 import type { EntryOps } from "./useEntryOps";
 import type { FileActions } from "./useFileActions";
 import type { HistoryNav } from "./useHistoryNav";
@@ -14,7 +15,7 @@ import { refreshShared, shareMarkOf } from "./useShared";
 import { savePlaces, useSidebarPlaces } from "./useSidebarPlaces";
 
 /** A sheet about one item: public link, network share or Get Info. */
-export type EntrySheet = { kind: "share" | "network" | "info"; entry: FileEntry } | null;
+export type EntrySheet = { kind: "share" | "network" | "info" | "openWith" | "text"; entry: FileEntry } | null;
 
 /** What every item menu, double click and shortcut does in one folder, and the sheet it opened. */
 export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav, actions: FileActions, ops: EntryOps, onError: (text: string) => void) {
@@ -27,7 +28,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
       if (entry.kind === "dir") nav.go({ kind: "dir", path: entry.path });
       else if (isPreviewable(entry) || isVideo(entry)) setPreview(entry.path);
       else if (isAudio(entry)) playAudio(entry, entries.filter(isAudio));
-      else actions.download([entry]);
+      else setSheet({ kind: opensAsText(entry) ? "text" : "openWith", entry });
     },
     onDownload: actions.download,
     onRename: (entry) => actions.setDialog({ mode: "rename", entry }),
@@ -35,6 +36,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     onShare: (entry) => setSheet({ kind: "share", entry }),
     onShareNetwork: (entry) => setSheet({ kind: "network", entry }),
     onInfo: (entry) => setSheet({ kind: "info", entry }),
+    onOpenWith: (entry) => setSheet({ kind: "openWith", entry }),
     onDuplicate: (group) => void ops.duplicate(group),
     onCompress: (group) => void ops.compress(group),
     onExtract: (entry) => void ops.extract(entry),
