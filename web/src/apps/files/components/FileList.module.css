@@ -1,0 +1,123 @@
+.list {
+  --cols: minmax(0, 1fr) 180px 90px 130px;
+  padding: var(--space-2) var(--space-3) var(--space-4);
+}
+
+.header,
+.row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0 var(--space-3);
+  text-align: left;
+}
+
+.header {
+  border-bottom: 0.5px solid var(--separator);
+  margin-bottom: var(--space-1);
+}
+
+.column {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.column:hover,
+.column[data-sorted] {
+  color: var(--label);
+}
+
+.column svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rows {
+  list-style: none;
+}
+
+.rows > li:nth-child(even) .row {
+  background: var(--fill-2);
+}
+
+.row {
+  min-height: 30px;
+  border-radius: var(--radius-sm);
+  color: var(--label-2);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.rows > li .row[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--label-on-accent);
+}
+
+.row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--label);
+}
+
+.row[aria-pressed="true"] .name {
+  color: inherit;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.details {
+  display: none;
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.row[aria-pressed="true"] .details {
+  color: inherit;
+}
+
+@media (pointer: coarse) {
+  .row { min-height: var(--tap); }
+}
+
+/* Trash: name, original location, date deleted, size. */
+.list.trash {
+  --cols: minmax(0, 1fr) 160px 170px 80px;
+}
+
+@container (max-width: 760px) {
+  .list { --cols: minmax(0, 1fr) 150px 80px; }
+  .list.trash { --cols: minmax(0, 1fr) 130px 150px; }
+  .header > [data-col="type"],
+  .row > [data-col="type"] { display: none; }
+}
+
+@container (max-width: 520px) {
+  .list,
+  .list.trash { --cols: minmax(0, 1fr); padding: var(--space-2); }
+  .header { display: none; }
+  .row { min-height: 52px; }
+  .row > [data-col="modified"],
+  .row > [data-col="size"],
+  .row > [data-col="type"] { display: none; }
+  .details { display: block; }
+}

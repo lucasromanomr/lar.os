@@ -1,0 +1,75 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { FileEntry } from "@/api/files";
+import type { Folder } from "../hooks/useFolder";
+import type { Selection } from "../hooks/useSelection";
+import type { MenuItem } from "@/design";
+import { entryItems, type EntryHandlers } from "./entryMenu";
+import { FileList } from "./FileList";
+import { FolderBody } from "./FolderBody";
+import { UploadRow } from "./UploadRow";
+
+const entry = (name: string, kind: FileEntry["kind"] = "file"): FileEntry => ({ name, path: `Docs/${name}`, kind, sizeBytes: 2048, modified: "2026-12-10T12:00:00Z" });
+const handlers: EntryHandlers = { onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn() };
+const selection: Selection = { paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
+const labels = (items: MenuItem[]) => items.map((i) => (i.kind === "separator" ? "—" : i.label));
+
+describe("entry menu", () => {
+  it("offers single-item actions for one item", () => {
+    expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual(["Open", "Download", "Rename…", "—", "Move to Trash"]);
+    expect(labels(entryItems(entry("Photos", "dir"), [], handlers))).toEqual(["Open", "Rename…", "—", "Move to Trash"]);
+  });
+
+  it("acts on the whole selection when the item is part of it", () => {
+    const selected = [entry("a.txt"), entry("b.txt")];
+    const items = entryItems(selected[0]!, selected, handlers);
+    expect(labels(items)).toEqual(["Download", "—", "Move to Trash"]);
+    const trash = items.at(-1);
+    if (trash && trash.kind !== "separator") trash.onSelect();
+    expect(handlers.onTrash).toHaveBeenCalledWith(selected);
+  });
+});
+
+describe("FileList", () => {
+  it("renders columns, the sort direction and one row per item", () => {
+    const html = renderToStaticMarkup(
+      <FileList entries={[entry("Photos", "dir"), entry("a.txt")]} selection={selection} selected={[]} tapOpens={false} handlers={handlers} sort={{ key: "size", ascending: false }} onSort={vi.fn()} />,
+    );
+    expect(html).toContain("Date Modified");
+    expect(html).toContain("Descending");
+    expect(html).toContain('data-path="Docs/a.txt"');
+    expect(html).toContain("2 KB");
+    expect(html).toContain("—");
+  });
+});
+
+describe("FolderBody", () => {
+  const folder = (listing: Folder["listing"]): Folder => ({ listing, entries: [], query: "" }) as unknown as Folder;
+
+  it("offers to create a missing favourite folder", () => {
+    const html = renderToStaticMarkup(<FolderBody folder={folder({ status: "error", code: "not_found", reload: vi.fn() })} tapOpens={false} handlers={handlers} onCreateMissing={vi.fn()} />);
+    expect(html).toContain("Create Folder");
+  });
+
+  it("shows retry for other errors and the empty state", () => {
+    expect(renderToStaticMarkup(<FolderBody folder={folder({ status: "error", code: "network", reload: vi.fn() })} tapOpens={false} handlers={handlers} />)).toContain("Try again");
+    expect(renderToStaticMarkup(<FolderBody folder={folder({ status: "ready", items: [], reload: vi.fn() })} tapOpens={false} handlers={handlers} />)).toContain("This folder is empty");
+  });
+});
+
+describe("UploadRow", () => {
+  const task = { id: 1, file: new File(["x"], "a.txt"), dir: "", sentBytes: 0, overwrite: false };
+
+  it("asks to replace or skip on conflict", () => {
+    const html = renderToStaticMarkup(<UploadRow task={{ ...task, status: "conflict" }} onCancel={vi.fn()} onResolve={vi.fn()} />);
+    expect(html).toContain("Replace");
+    expect(html).toContain("Skip");
+    expect(html).not.toContain("Cancel upload");
+  });
+
+  it("shows progress while uploading", () => {
+    const html = renderToStaticMarkup(<UploadRow task={{ ...task, status: "uploading" }} onCancel={vi.fn()} onResolve={vi.fn()} />);
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain("Cancel upload");
+  });
+});
