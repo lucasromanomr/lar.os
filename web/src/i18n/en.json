@@ -1145,5 +1145,16 @@
   "appMenu.ports": "Change port",
   "appMenu.env": "Environment variables",
   "appMenu.remove": "Remove…",
-  "desktop.icons": "Apps on the desktop"
+  "desktop.icons": "Apps on the desktop",
+  "pwa.update": "A new version of LarOS is ready.",
+  "pwa.reload": "Reload",
+  "pwa.install.title": "Install LarOS",
+  "pwa.install.hint": "Open it from your home screen like an app.",
+  "pwa.install.action": "Install",
+  "pwa.install.later": "Not now",
+  "pwa.ios.title": "Add LarOS to your Home Screen",
+  "pwa.ios.step1": "Tap Share in Safari's toolbar.",
+  "pwa.ios.step2": "Choose Add to Home Screen.",
+  "pwa.ios.step3": "Tap Add, then open LarOS from its icon.",
+  "pwa.ios.done": "Got it"
 }
