@@ -15,7 +15,7 @@ use http_body_util::BodyExt;
 use lar_api::gateway::{self, GatewayState, Upstreams};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_domain::DomainError;
 use lar_domain::auth::{
     Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
@@ -214,6 +214,7 @@ fn harness() -> Harness {
         logout: Logout::new(accounts),
         authenticate,
         upstreams: Upstreams::default(),
+        trust: ProxyTrust::default(),
     };
     Harness {
         routes,
@@ -680,6 +681,62 @@ async fn single_route_serves_its_app_for_any_host_behind_the_gate() {
         .await
         .unwrap();
     assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+}
+
+// ---- real client address behind local proxies ------------------------------
+
+#[tokio::test]
+async fn cf_connecting_ip_counts_only_from_loopback_with_a_tunnel() {
+    let h = harness();
+    h.route("tv.example.com", spawn_app().await, false).await;
+    let from = |peer: [u8; 4]| {
+        let lar = axum::Router::new().fallback(|| async { "lar web" });
+        gateway::front(lar, h.gateway.clone()).layer(MockConnectInfo(SocketAddr::from((peer, 50000))))
+    };
+    let visit = || {
+        req("GET", "tv.example.com", "/")
+            .header("cf-connecting-ip", "203.0.113.7")
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    // No tunnel configured: the header is ignored even from loopback.
+    let echo = text(from([127, 0, 0, 1]).oneshot(visit()).await.unwrap()).await;
+    assert!(
+        echo.contains("xff=127.0.0.1 ") && echo.contains("proto=http "),
+        "{echo}"
+    );
+
+    h.gateway.trust.set_cloudflare(true);
+    let echo = text(from([127, 0, 0, 1]).oneshot(visit()).await.unwrap()).await;
+    assert!(
+        echo.contains("xff=203.0.113.7 ") && echo.contains("proto=https "),
+        "{echo}"
+    );
+
+    // From the network it is always a forgery.
+    let echo = text(from([192, 168, 0, 10]).oneshot(visit()).await.unwrap()).await;
+    assert!(echo.contains("xff=192.168.0.10 "), "{echo}");
+}
+
+#[tokio::test]
+async fn single_route_takes_the_client_from_tailscale() {
+    let h = harness();
+    h.route("tv.example.com", spawn_app().await, false).await;
+    let id = h.routes.list().await.unwrap()[0].id;
+    let app = gateway::single_route(h.gateway.clone(), id)
+        .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50000))));
+    let res = app
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/")
+                .header("x-forwarded-for", "6.6.6.6, 100.64.0.3")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let echo = text(res).await;
+    assert!(echo.contains("xff=100.64.0.3 "), "{echo}");
 }
 
 #[tokio::test]

@@ -32,11 +32,16 @@ design/
 - **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
+## Component notes
+- `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
+- `AppIcon`: with `src` it shows the logo on a white tile; if the image fails to load it falls back to the glyph and tone, and tries again when `src` changes.
+- `TextArea`: the multi-line sibling of `TextField`, same label and error wiring, resizable vertically; `code` makes it monospaced.
+
 ## Macro components
 - `SplitView`: sidebar on the window's glass and a rounded content panel. Below 640 px of **window** width (container query) the sidebar floats over the panel and the app decides when to show it.
 - `Panel`: the inset rounded content area of apps without a sidebar.
-- `PageHeader`: eyebrow, large title, subtitle and actions on the right.
-- `Section`: a block with an optional title whose children stack or flow in a responsive card grid.
+- `PageHeader`: eyebrow, large title, subtitle and actions on the right. In a narrow window the title wraps and the actions stay beside it while they fit, moving to their own row only when they do not.
+- `Section`: a block with an optional title whose children stack or flow in a responsive card grid. `inset={false}` drops its padding, for a section inside a box that already has some.
 - `ListGroup` + `ListRow`: a card of rows separated by hairlines, as in Settings.
 
 ## Tooling

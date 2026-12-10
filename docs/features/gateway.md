@@ -12,7 +12,7 @@ Be the server's only HTTP entry point: serve Lar's UI, give each app its own add
 - Both listeners serve the same app. HTTPS picks the certificate by the requested name (SNI), as described in [`certificates.md`](certificates.md).
 - Over HTTP, `/.well-known/acme-challenge/<token>` answers the pending ACME challenge and nothing else; an unknown token is a 404.
 - "Force HTTPS" (a setting, off by default): HTTP requests for a name with a valid certificate get a 308 to `https://`. Requests by IP, or for a name without a certificate, stay on HTTP so nobody gets locked out.
-- Traffic from a connector that already ended TLS (Tailscale, the Cloudflare tunnel) reaches its own internal listener (below), never `LAR_ADDR`. That listener knows the visitor's scheme (Tailscale: always HTTPS; the tunnel: Cloudflare's `X-Forwarded-Proto`, trusted on that listener only), so a visitor already on HTTPS never gets the 308 again and the redirect cannot loop.
+- Traffic from a connector that already ended TLS counts as HTTPS when deciding on that 308: the Cloudflare tunnel's (recognised as described under "Client IP") and the Tailscale exposure listeners'. So a visitor already on HTTPS never gets redirected again and the redirect cannot loop, even though the connector reaches Lar over plain HTTP.
 
 ## Routes by name
 A route links a host name to a target.
@@ -50,11 +50,8 @@ For routes with `gate` on:
 
 ## Client IP
 - By default it is the TCP peer address.
-- Trust is tied to the listener a request arrives on, never to "it came from loopback": several connectors run on the machine itself, and one must not be able to speak for another. Each integration gets its own internal listener on `127.0.0.1`, used by that connector alone:
-  - the Cloudflare tunnel's listener (the `service` Lar writes into the tunnel's ingress) is the only place where `CF-Connecting-IP` and Cloudflare's `X-Forwarded-Proto` are read;
-  - the Tailscale exposure listeners (see [`tailscale.md`](tailscale.md)) read no client header at all.
-- On `LAR_ADDR`, `LAR_HTTPS_ADDR` and every other listener, those headers are ignored, whoever sends them.
-- This IP is what the sign-in attempt limit counts.
+- Only when the connection comes from the machine itself (loopback) and a Cloudflare tunnel token is saved does Lar use `CF-Connecting-IP`; that traffic also counts as HTTPS, since the tunnel only serves visitors over HTTPS. On the loopback listeners of Tailscale exposures (which only Tailscale serve forwards to), Lar uses the right-most `X-Forwarded-For`. No other IP header is trusted.
+- This IP is what the sign-in attempt limit counts, for Lar's own sign-in too: the gateway hands it to every handler behind it.
 
 ## Security headers
 On every response from Lar's own UI and API (never on an app's):
