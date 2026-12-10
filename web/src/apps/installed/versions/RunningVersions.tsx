@@ -1,8 +1,9 @@
 import { jobsApi, type ServiceImageDto } from "@/api/appJobs";
-import { Badge, ListGroup, ListRow, Section } from "@/design";
+import { ListGroup, ListRow, Section } from "@/design";
 import { locale, t } from "@/i18n";
 import { useAsync } from "@/lib/useAsync";
 import { availableText, runningText, type Text } from "./versions";
+import styles from "./RunningVersions.module.css";
 
 type Props = {
   appId: string;
@@ -29,21 +30,17 @@ export function RunningVersions({ appId, refresh }: Props) {
   );
 }
 
+/** Title: the running version. Subtitle: what is newer, else the image (and whether it is pinned). */
 function ServiceRow({ service: s, now }: { service: ServiceImageDto; now: number }) {
   const available = availableText(s);
   const image = `${s.service} · ${s.image}${s.tag ? `:${s.tag}` : ""}`;
-  const subtitle = available && s.kind === "newBuild" && s.availableDigest ? `${image} · ${t("installed.versions.newDigest", { build: s.availableDigest })}` : image;
-  return (
-    <ListRow
-      title={say(runningText(s, now, locale))}
-      subtitle={subtitle}
-      trailing={
-        available ? (
-          <Badge tone="accent">{say(available)}</Badge>
-        ) : s.pinned ? (
-          <Badge>{t("installed.versions.pinned")}</Badge>
-        ) : undefined
-      }
-    />
+  const digest = s.kind === "newBuild" && s.availableDigest ? ` (${s.availableDigest})` : "";
+  const subtitle = available ? (
+    <span className={styles.available}>{`${say(available)}${digest}`}</span>
+  ) : s.pinned ? (
+    `${t("installed.versions.pinned")} · ${image}`
+  ) : (
+    image
   );
+  return <ListRow title={say(runningText(s, now, locale))} subtitle={subtitle} />;
 }

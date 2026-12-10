@@ -376,7 +376,6 @@
   "installed.versions.fixed": "{version}",
   "installed.versions.labelled": "{version} · {tag}",
   "installed.versions.newBuild": "New build of {tag} available",
-  "installed.versions.newDigest": "new build {build}",
   "installed.versions.pinned": "Pinned",
   "installed.versions.title": "Running version",
   "installed.versions.updateBuild": "Update to new build",
