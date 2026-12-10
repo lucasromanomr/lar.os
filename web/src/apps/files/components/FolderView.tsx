@@ -3,11 +3,12 @@ import { ContextMenuArea, SearchField, useMediaQuery } from "@/design";
 import { filesApi, type FileEntry } from "@/api/files";
 import type { NewImport } from "@/api/imports";
 import { t } from "@/i18n";
+import { playAudio } from "@/shell/common/player";
 import { useFileActions } from "../hooks/useFileActions";
 import { useFolder } from "../hooks/useFolder";
 import { folderKeyHandler } from "../hooks/useFolderKeys";
 import type { HistoryNav } from "../hooks/useHistoryNav";
-import { isPreviewable } from "../lib/fileType";
+import { isAudio, isPreviewable } from "../lib/fileType";
 import { canImportFrom } from "../lib/imports";
 import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
@@ -53,6 +54,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
     onOpen: (entry: FileEntry) => {
       if (entry.kind === "dir") nav.go({ kind: "dir", path: entry.path });
       else if (isPreviewable(entry)) setPreview(entry.path);
+      else if (isAudio(entry)) playAudio(entry, folder.entries.filter(isAudio));
       else actions.download([entry]);
     },
     onDownload: actions.download,
