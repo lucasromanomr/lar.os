@@ -22,7 +22,9 @@ export function SourceStep({ kind, onKind, draft, onDraft }: Props) {
   const text = kind === "compose" ? draft.compose : draft.command;
   return (
     <div className={styles.form}>
-      <Segmented label={t("installed.custom.kindLabel")} options={options} value={kind} onChange={onKind} />
+      <div className={styles.scroll}>
+        <Segmented label={t("installed.custom.kindLabel")} options={options} value={kind} onChange={onKind} />
+      </div>
       {kind === "url" && (
         <TextField
           label={t("installed.custom.url")}

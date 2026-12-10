@@ -20,7 +20,14 @@
 
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
+}
+
+/* Segmented controls keep their width; on a phone they scroll sideways instead of widening the sheet. */
+.scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .pair {

@@ -90,7 +90,9 @@ export function SettingsForm({ appId, initial, gpu, busy }: Props) {
       </div>
       <div className={styles.choice}>
         <span className={styles.label}>{t("installed.settings.network")}</span>
-        <Segmented label={t("installed.settings.network")} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
+        <div className={styles.scroll}>
+          <Segmented label={t("installed.settings.network")} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
+        </div>
         <span className={styles.hint}>{t(`installed.networkHint.${draft.network}`)}</span>
       </div>
       <ReadOnlyFolders binds={saved.binds} readOnly={draft.readOnly} onChange={(readOnly) => set("readOnly", readOnly)} />

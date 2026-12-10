@@ -40,12 +40,14 @@ export function FormFields({ form, onChange }: Props) {
         </div>
       ))}
       <span className={styles.label}>{t("installed.custom.restart")}</span>
-      <Segmented
-        label={t("installed.custom.restart")}
-        options={restartOptions}
-        value={form.restart === "" ? "no" : form.restart}
-        onChange={(value) => set("restart", value)}
-      />
+      <div className={styles.scroll}>
+        <Segmented
+          label={t("installed.custom.restart")}
+          options={restartOptions}
+          value={form.restart === "" ? "no" : form.restart}
+          onChange={(value) => set("restart", value)}
+        />
+      </div>
     </>
   );
 }
