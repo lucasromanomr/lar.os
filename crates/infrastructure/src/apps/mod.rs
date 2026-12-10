@@ -13,6 +13,7 @@ mod host_gpu_probe;
 mod local_app_files;
 mod proc_host_ports;
 mod public_https;
+mod settings_overrides_json;
 mod sqlite_app_repository;
 mod sqlite_app_settings;
 mod tokio_task_runner;

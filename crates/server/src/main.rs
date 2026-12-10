@@ -235,8 +235,19 @@ async fn main() -> anyhow::Result<()> {
     let disks = DisksState {
         list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
         health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
-        mount: MountPartition::new(disk_probe.clone(), mounter.clone(), mount_lock.clone(), protected),
-        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes.clone()),
+        mount: MountPartition::new(
+            disk_probe.clone(),
+            mounter.clone(),
+            mount_lock.clone(),
+            protected.clone(),
+        ),
+        unmount: UnmountPartition::new(
+            disk_probe.clone(),
+            mounter,
+            mount_lock,
+            volumes.clone(),
+            protected,
+        ),
         list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
         dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
     };
@@ -528,6 +539,7 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            shutdown: shutdown.child_token(),
             trial: config.trial,
         },
         files,
@@ -578,7 +590,7 @@ async fn main() -> anyhow::Result<()> {
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
-            disable_local: DisableLocalHttps::new(cert_store.clone(), serving.clone()),
+            disable_local: DisableLocalHttps::new(local_issuer.clone()),
             local_ca: GetLocalCa::new(cert_store.clone(), identity),
             acme_settings: GetAcmeSettings::new(acme_settings.clone()),
             configure_acme: ConfigureAcme::new(acme_settings.clone()),
@@ -649,7 +661,7 @@ async fn main() -> anyhow::Result<()> {
 
     let https = match config.https_addr {
         Some(addr) => Some(tokio::spawn(https::serve(
-            addr,
+            https::bind(addr).await?,
             serving.server_config()?,
             app.clone(),
             shutdown.clone(),
@@ -688,9 +700,17 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.addr))?;
     tracing::info!(addr = %config.addr, "lar listening");
+    // SIGTERM is what systemd sends on stop, reboot and poweroff (including the
+    // power feature's own actions): both signals shut down gracefully, so the
+    // energy hour in progress is flushed.
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .context("listen for SIGTERM")?;
     let stop = shutdown.clone();
     tokio::spawn(async move {
-        let _ = tokio::signal::ctrl_c().await;
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = sigterm.recv() => {}
+        }
         stop.cancel();
     });
     // Peer addresses feed the sign-in rate limit.

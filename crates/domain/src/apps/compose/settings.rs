@@ -26,6 +26,7 @@ impl ComposeFile {
     // a per-service choice can come if an app needs it.
     pub fn with_settings(&self, settings: &AppSettings, gpu: &GpuDevices) -> Self {
         let mut file = self.clone();
+        file.apply_overrides(&settings.overrides);
         for (name, s) in file.services_mut() {
             pin(name, s, &settings.image_policy);
             if let Some(policy) = settings.restart {

@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -26,6 +27,7 @@ pub fn part(n: &str, mount: Option<&str>) -> Partition {
         uuid: None,
         size_bytes: 1000,
         mount_point: mount.map(PathBuf::from),
+        other_mounts: Vec::new(),
         total_bytes: None,
         used_bytes: None,
     }
@@ -174,17 +176,25 @@ impl SmartReader for FakeSmart {
 }
 
 #[derive(Default)]
-pub struct FakeAlerts(Mutex<Vec<DiskAlert>>);
+pub struct FakeAlerts(Mutex<Vec<DiskAlert>>, AtomicBool);
 
 impl FakeAlerts {
     pub fn count(&self) -> usize {
         self.0.lock().unwrap().len()
+    }
+
+    /// Makes `record` fail until called again with `false`.
+    pub fn fail_writes(&self, fail: bool) {
+        self.1.store(fail, Ordering::SeqCst);
     }
 }
 
 #[async_trait]
 impl AlertStore for FakeAlerts {
     async fn record(&self, a: NewDiskAlert) -> Result<DiskAlert, DomainError> {
+        if self.1.load(Ordering::SeqCst) {
+            return Err(DomainError::external("sqlite", "locked"));
+        }
         let mut all = self.0.lock().unwrap();
         let alert = DiskAlert {
             id: i64::try_from(all.len()).unwrap() + 1,

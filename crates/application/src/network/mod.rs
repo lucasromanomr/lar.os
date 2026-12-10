@@ -31,7 +31,7 @@ pub use disconnect_wifi::DisconnectWifi;
 pub use forget_wifi::ForgetWifi;
 pub use get_network_status::{GetNetworkStatus, NetworkStatus};
 pub use list_wifi_networks::ListWifiNetworks;
-pub use reapply_primary_link::ReapplyPrimaryLink;
+pub use reapply_primary_link::{Reapplied, ReapplyPrimaryLink};
 pub use scan_wifi::ScanWifi;
 pub use set_primary_link::SetPrimaryLink;
 pub use set_wifi_enabled::SetWifiEnabled;

@@ -27,7 +27,21 @@ const initial = (id: string): AppSettingsDto => ({
   gpu: "none",
   imagePolicy: "follow",
   binds: id === "movie-night" ? ["/DATA/Media/Movies", "/DATA/AppData/movie-night/config"] : [`/DATA/AppData/${id}`],
+  displayName: null,
+  iconUrl: null,
+  ports: [],
+  env: id === "movie-night" ? [{ service: id, name: "TZ", value: "America/Sao_Paulo" }] : [],
+  volumes: [],
+  labels: [],
+  services: id === "home-brain" ? [id, `${id}-db`] : [id],
+  filePorts: [{ service: id, containerPort: 8096, protocol: "tcp", hostPort: 8096 }],
 });
+
+/** An app of the list with the name and icon the user chose in the mock settings. */
+export function mockNamed<T extends { id: string; name: string; icon: string | null }>(app: T): T & { customName: boolean; customIcon: boolean } {
+  const s = saved.get(app.id);
+  return { ...app, name: s?.displayName ?? app.name, icon: s?.iconUrl ?? app.icon, customName: Boolean(s?.displayName), customIcon: Boolean(s?.iconUrl) };
+}
 
 function patch(id: string, body: AppSettingsPatch): AppSettingsSaved {
   const old = saved.get(id) ?? initial(id);
@@ -38,7 +52,7 @@ function patch(id: string, body: AppSettingsPatch): AppSettingsSaved {
     binds: old.binds,
   };
   saved.set(id, next);
-  const restarts = Object.keys(body).some((key) => key !== "autoUpdate");
+  const restarts = Object.keys(body).some((key) => !["autoUpdate", "displayName", "iconUrl"].includes(key));
   return { settings: next, job: restarts ? startMockJob(id, "reconfigure") : null };
 }
 

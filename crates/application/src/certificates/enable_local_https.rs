@@ -16,6 +16,7 @@ impl EnableLocalHttps {
     }
 
     pub async fn execute(&self) -> Result<Certificate, DomainError> {
+        let _turn = self.issuer.take_turn().await;
         let ca = match self.issuer.store.load_ca().await? {
             Some(ca) => ca,
             None => {
@@ -42,10 +43,7 @@ mod tests {
         let f = Fakes::default();
         let enable = EnableLocalHttps::new(f.issuer());
         let cert = enable.execute().await.unwrap();
-        assert_eq!(
-            cert.names,
-            ["lar", "lar.local", "localhost", "127.0.0.1", "192.168.0.2"]
-        );
+        assert_eq!(cert.names, ["lar.local", "localhost", "127.0.0.1", "192.168.0.2"]);
         assert_eq!(
             f.calls(),
             ["create ca lar", "save ca", "issue", "save local", "install local"]

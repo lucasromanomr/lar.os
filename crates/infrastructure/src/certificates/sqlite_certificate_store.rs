@@ -11,8 +11,9 @@ use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use tokio::io::AsyncWriteExt;
 
-/// Metadata in `certificates_items`, PEM files under `dir/<id>/` and the local
-/// authority under `dir/ca/`. Key files are created `0600`.
+/// Metadata in `certificates_items`, the key and chain of each certificate in
+/// one `dir/<id>/material.json` and the local authority under `dir/ca/`.
+/// Files are created `0600`.
 #[derive(Debug, Clone)]
 pub struct SqliteCertificateStore {
     pool: SqlitePool,
@@ -86,6 +87,40 @@ async fn remove_dir(path: &Path) -> Result<(), DomainError> {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io("remove certificate files")(e)),
         _ => Ok(()),
     }
+}
+
+/// One file holding a certificate's key and chain.
+const MATERIAL: &str = "material.json";
+/// The layout before `material.json`: two files written one after the other.
+const LEGACY_KEY: &str = "key.pem";
+const LEGACY_CHAIN: &str = "cert.pem";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct StoredPair {
+    key_pem: String,
+    chain_pem: String,
+}
+
+/// The key and chain in `folder`, from `material.json` or the older two files.
+async fn read_material(folder: &Path) -> Result<Option<KeyMaterial>, DomainError> {
+    if let Some(json) = read_optional(&folder.join(MATERIAL)).await? {
+        let pair: StoredPair =
+            serde_json::from_slice(&json).map_err(|e| DomainError::external("certificate file", e))?;
+        return Ok(Some(KeyMaterial {
+            chain_pem: pair.chain_pem,
+            key_pem: pair.key_pem,
+        }));
+    }
+    let (Some(chain), Some(key)) = (
+        read_optional(&folder.join(LEGACY_CHAIN)).await?,
+        read_optional(&folder.join(LEGACY_KEY)).await?,
+    ) else {
+        return Ok(None);
+    };
+    Ok(Some(KeyMaterial {
+        chain_pem: text(chain)?,
+        key_pem: text(key)?,
+    }))
 }
 
 fn text(bytes: Vec<u8>) -> Result<String, DomainError> {
@@ -224,15 +259,8 @@ impl CertificateStore for SqliteCertificateStore {
             .await
             .map_err(db)?;
         let Some(row) = row else { return Ok(None) };
-        let (Some(chain), Some(key)) = (
-            read_optional(&folder.join("cert.pem")).await?,
-            read_optional(&folder.join("key.pem")).await?,
-        ) else {
+        let Some(material) = read_material(&folder).await? else {
             return Ok(None);
-        };
-        let material = KeyMaterial {
-            chain_pem: text(chain)?,
-            key_pem: text(key)?,
         };
         Ok(Some((row.into_certificate()?, material)))
     }
@@ -242,8 +270,17 @@ impl CertificateStore for SqliteCertificateStore {
         tokio::fs::create_dir_all(&folder)
             .await
             .map_err(io("create certificate folder"))?;
-        write_private(&folder.join("key.pem"), material.key_pem.as_bytes()).await?;
-        write_private(&folder.join("cert.pem"), material.chain_pem.as_bytes()).await?;
+        // Key and chain in one file, replaced by a single rename: a crash can
+        // never leave a new key next to the old certificate.
+        let pair = StoredPair {
+            key_pem: material.key_pem.clone(),
+            chain_pem: material.chain_pem.clone(),
+        };
+        let json = serde_json::to_vec(&pair).map_err(|e| DomainError::external("certificate file", e))?;
+        write_private(&folder.join(MATERIAL), &json).await?;
+        for legacy in [LEGACY_KEY, LEGACY_CHAIN] {
+            let _ = tokio::fs::remove_file(folder.join(legacy)).await;
+        }
         upsert(&self.pool, cert).await
     }
 
@@ -305,7 +342,7 @@ mod tests {
         assert_eq!(store.list().await.unwrap(), [newer.clone()]);
         let (loaded, m) = store.load(&CertificateId::local()).await.unwrap().unwrap();
         assert_eq!((loaded, m), (newer, material()));
-        let key = tmp.path().join("certs/local/key.pem");
+        let key = tmp.path().join("certs/local/material.json");
         assert_eq!(
             std::fs::metadata(key).unwrap().permissions().mode() & 0o777,
             0o600
@@ -338,5 +375,23 @@ mod tests {
         for bad in ["../x", "ca", "", ".hidden", "a/b"] {
             assert!(store.save(&cert(bad), &material()).await.is_err(), "{bad}");
         }
+    }
+
+    #[tokio::test]
+    async fn reads_the_older_two_file_layout_and_replaces_it() {
+        let (store, tmp) = store().await;
+        store.record(&cert("local")).await.unwrap();
+        let folder = tmp.path().join("certs/local");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("cert.pem"), "chain").unwrap();
+        std::fs::write(folder.join("key.pem"), "key").unwrap();
+        let (_, m) = store.load(&CertificateId::local()).await.unwrap().unwrap();
+        assert_eq!(m, material());
+
+        store.save(&cert("local"), &material()).await.unwrap();
+        assert!(!folder.join("key.pem").exists());
+        assert!(!folder.join("cert.pem").exists());
+        let (_, m) = store.load(&CertificateId::local()).await.unwrap().unwrap();
+        assert_eq!(m, material());
     }
 }
