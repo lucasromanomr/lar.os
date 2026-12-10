@@ -122,10 +122,15 @@
   color: var(--label-on-accent);
 }
 
+/* Section glyphs sit in the accent colour, like menu icons, and turn white on the selected row. */
 .navIcon {
   display: inline-flex;
   flex: none;
+  color: var(--accent);
+  transition: color var(--duration-fast) var(--ease-out);
 }
+
+.navCurrent .navIcon { color: inherit; }
 
 .navIcon svg {
   width: 16px;

@@ -2,7 +2,7 @@ import { ShieldAlert, TriangleAlert } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type InstallPreviewDto } from "@/api/appJobs";
 import { apiErrorText } from "@/api/errorKey";
-import { Button, Sheet, SheetFooter } from "@/design";
+import { Button, Sheet, SheetFooter, Skeleton } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
@@ -31,7 +31,7 @@ function PlanSkeleton() {
   return (
     <div className={styles.skeleton} role="status" aria-label={t("common.loading")}>
       {[70, 90, 55, 80].map((width) => (
-        <span key={width} className={styles.ghost} style={{ width: `${width}%` }} />
+        <Skeleton key={width} width={`${width}%`} height={14} />
       ))}
     </div>
   );
