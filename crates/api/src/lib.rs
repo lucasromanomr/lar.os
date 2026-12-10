@@ -94,7 +94,10 @@ pub fn router(state: AppState) -> Router {
 /// Unknown paths under `/api` answer a JSON 404, never the web UI's
 /// `index.html` the server falls back to for every other path.
 fn with_api_not_found(app: Router) -> Router {
-    app.route("/api/{*rest}", any(api_not_found))
+    // `{*rest}` needs at least one segment, so `/api` and `/api/` are listed too.
+    app.route("/api", any(api_not_found))
+        .route("/api/", any(api_not_found))
+        .route("/api/{*rest}", any(api_not_found))
 }
 
 async fn api_not_found() -> ApiError {
@@ -138,7 +141,9 @@ mod tests {
             status(app.clone(), "/api/v1/system/missing").await,
             StatusCode::NOT_FOUND
         );
-        assert_eq!(status(app.clone(), "/api/v2").await, StatusCode::NOT_FOUND);
+        for path in ["/api/v2", "/api", "/api/"] {
+            assert_eq!(status(app.clone(), path).await, StatusCode::NOT_FOUND, "{path}");
+        }
         assert_eq!(status(app, "/files/some/folder").await, StatusCode::OK);
     }
 }

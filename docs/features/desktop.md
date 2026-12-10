@@ -35,6 +35,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - Dragging a snapped window restores its previous size and keeps the pointer at the same proportion of the title bar.
 - Holding Alt (Option) while dragging turns snapping off.
 - Keyboard: Ctrl+Alt+←/→ snap left/right, Ctrl+Alt+↑ maximises, Ctrl+Alt+↓ restores, Ctrl+Alt+W closes the front window.
+- Every snap position is also in the title bar's **Position** menu (a button reachable with Tab, opened with Enter or Space, items moved with the arrow keys), so snapping never depends on dragging or on shortcuts that a screen reader may take (VoiceOver uses Ctrl+Option with the arrows). The menu also has **Restore**.
 - Snapped windows keep an 8 px gap from the edges.
 
 ## Edge cases

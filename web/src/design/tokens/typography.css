@@ -1,7 +1,12 @@
-/* Type scale: the system font first, so macOS and iOS render SF Pro. */
+/*
+ * Type scale and the interface font, chosen in Settings > Appearance (data-font on <html>):
+ * Nunito by default, Inter, or the system font (SF Pro on Apple devices). Nunito and Inter are
+ * bundled (theme/fonts.ts), never fetched from a CDN.
+ */
 :root {
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
+  --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
+  --font: "Nunito Variable", var(--font-system);
+  --font-display: "Nunito Variable", var(--font-system);
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   --text-caption: 11px;
@@ -31,4 +36,14 @@
     --text-headline: 17px;
     --text-footnote: 13px;
   }
+}
+
+:root[data-font="inter"] {
+  --font: "Inter Variable", var(--font-system);
+  --font-display: "Inter Variable", var(--font-system);
+}
+
+:root[data-font="system"] {
+  --font: var(--font-system);
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
 }

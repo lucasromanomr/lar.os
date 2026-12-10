@@ -104,6 +104,7 @@ impl LocalTrash {
 
     /// Rows a previous run left claimed: shown again when their slot holds the
     /// item, dropped when it does not (the move never happened or had finished).
+    /// A slot that cannot be checked keeps its row and fails the listing.
     async fn recover_interrupted(&self) -> Result<(), DomainError> {
         let stale: Vec<i64> = sqlx::query_scalar("SELECT id FROM files_trash WHERE pending NOT IN (0, ?)")
             .bind(self.run)
@@ -111,11 +112,22 @@ impl LocalTrash {
             .await
             .map_err(db_error)?;
         for id in stale {
-            if tokio::fs::symlink_metadata(self.slot(id)).await.is_ok() {
-                self.release(id).await?;
-            } else {
-                self.forget(id).await?;
-            }
+            let sql = match tokio::fs::symlink_metadata(self.slot(id)).await {
+                Ok(_) => "UPDATE files_trash SET pending = 0 WHERE id = ? AND pending NOT IN (0, ?)",
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    "DELETE FROM files_trash WHERE id = ? AND pending NOT IN (0, ?)"
+                }
+                Err(e) => return Err(DomainError::external("trash", e)),
+            };
+            // The predicate is checked again when the statement runs: another
+            // listing may have recovered the row meanwhile and a restore or
+            // purge claimed it for this run, and that claim must stay.
+            sqlx::query(sql)
+                .bind(id)
+                .bind(self.run)
+                .execute(&self.db)
+                .await
+                .map_err(db_error)?;
         }
         Ok(())
     }
@@ -405,5 +417,45 @@ mod tests {
             ..f.trash.clone()
         };
         assert_eq!(next_run.list().await.unwrap(), std::slice::from_ref(&item));
+    }
+
+    #[tokio::test]
+    async fn recovery_leaves_fresh_claims_alone() {
+        let f = fixture().await;
+        let kept = f.trash.put(&p("docs/a.txt")).await.unwrap();
+        let gone = f.trash.put(&p("docs/sub")).await.unwrap();
+        // Another listing already recovered both rows, then this run claimed
+        // them again (a restore in progress); the slot of one is already empty.
+        f.trash.claim(kept.id).await.unwrap();
+        f.trash.claim(gone.id).await.unwrap();
+        fs::remove_dir_all(f.bin.join(gone.id.to_string())).unwrap();
+        f.trash.recover_interrupted().await.unwrap();
+        let pending: Vec<i64> = sqlx::query_scalar("SELECT pending FROM files_trash ORDER BY id")
+            .fetch_all(&f.trash.db)
+            .await
+            .unwrap();
+        assert_eq!(pending, [f.trash.run, f.trash.run]);
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_slot_keeps_its_row() {
+        let f = fixture().await;
+        let item = f.trash.put(&p("docs/a.txt")).await.unwrap();
+        f.trash.claim(item.id).await.unwrap();
+        // A trash folder that is a file makes every slot check fail with
+        // NotADirectory instead of NotFound.
+        let blocked = f._tmp.path().join("blocked");
+        fs::write(&blocked, "").unwrap();
+        let next_run = LocalTrash {
+            run: f.trash.run + 2,
+            dir: blocked,
+            ..f.trash.clone()
+        };
+        assert!(next_run.list().await.is_err());
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM files_trash")
+            .fetch_one(&f.trash.db)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1);
     }
 }

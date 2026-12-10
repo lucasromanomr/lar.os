@@ -1,0 +1,44 @@
+.fonts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-4);
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: start;
+}
+
+.sample {
+  --sq-r: var(--radius-md);
+  display: grid;
+  place-items: center;
+  height: 72px;
+  background: var(--fill-2);
+  box-shadow: 0 0 0 0.5px var(--border);
+  font-size: 30px;
+  font-weight: var(--weight-bold);
+  transition: box-shadow var(--duration-fast), scale var(--duration-base) var(--ease-spring);
+}
+
+.option[data-font-sample="nunito"] .sample { font-family: "Nunito Variable", var(--font-system); }
+.option[data-font-sample="inter"] .sample { font-family: "Inter Variable", var(--font-system); }
+.option[data-font-sample="system"] .sample { font-family: var(--font-system); }
+
+@media (hover: hover) {
+  .option:hover .sample { scale: 1.03; }
+}
+
+.option:active .sample { scale: 0.97; }
+
+.option[aria-checked="true"] .sample {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.name {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
