@@ -12,20 +12,23 @@ type Props = { tiles: Tile[]; onClose: () => void };
 export function MissionControl({ tiles, onClose }: Props) {
   return (
     <>
-      <button type="button" className={styles.backdrop} aria-label={t("mission.close")} onClick={onClose} />
-      {tiles.length === 0 && <p className={styles.empty}>{t("mission.empty")}</p>}
-      {tiles.map((tile) => {
-        const app = findApp(tile.id);
-        return app ? (
-          <span
-            key={tile.id}
-            className={styles.label}
-            style={{ transform: `translate(${tile.rect.x}px, ${tile.rect.y + tile.rect.h + 8}px)`, width: tile.rect.w }}
-          >
-            {t(app.titleKey)}
-          </span>
-        ) : null;
-      })}
+      <button type="button" className={styles.backdrop} aria-label={t("mission.close")} onClick={() => onClose()} />
+      {/* Not a direct workspace child, so the workspace's `> *` pointer rule leaves these alone. */}
+      <div className={styles.decorations}>
+        {tiles.length === 0 && <p className={styles.empty}>{t("mission.empty")}</p>}
+        {tiles.map((tile) => {
+          const app = findApp(tile.id);
+          return app ? (
+            <span
+              key={tile.id}
+              className={styles.label}
+              style={{ transform: `translate(${tile.rect.x}px, ${tile.rect.y + tile.rect.h + 8}px)`, width: tile.rect.w }}
+            >
+              {t(app.titleKey)}
+            </span>
+          ) : null;
+        })}
+      </div>
     </>
   );
 }

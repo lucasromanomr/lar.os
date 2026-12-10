@@ -14,8 +14,9 @@ function errorCode(error: unknown): string {
 /**
  * Loads `load()` whenever `key` changes and on `reload()`. While a reload of the same key runs,
  * the previous items stay available so the view does not flash. A `null` key loads nothing.
+ * A change of `version` reloads the same key the same way (new data from outside, like an upload).
  */
-export function useListing<T>(key: string | null, load: () => Promise<T[]>): Listing<T> & { reload: () => void } {
+export function useListing<T>(key: string | null, load: () => Promise<T[]>, version = 0): Listing<T> & { reload: () => void } {
   const [tick, setTick] = useState(0);
   const [result, setResult] = useState<Result<T>>({ key: "", request: "" });
   const loader = useRef(load);
@@ -23,7 +24,7 @@ export function useListing<T>(key: string | null, load: () => Promise<T[]>): Lis
     loader.current = load;
   });
 
-  const request = key === null ? "" : `${key}#${tick}`;
+  const request = key === null ? "" : `${key}#${version}#${tick}`;
   useEffect(() => {
     if (!request) return;
     let live = true;
