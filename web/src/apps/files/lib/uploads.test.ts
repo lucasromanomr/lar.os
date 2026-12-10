@@ -38,8 +38,8 @@ describe("uploads", () => {
   });
 
   it("marks a waiting retry until progress resumes", () => {
-    const added = uploadsReducer([], { type: "add", files: [file("big.bin", 10)], dir: "", firstId: 1 });
-    const waiting = uploadsReducer(added, { type: "retrying", id: 1 });
+    const one = uploadsReducer([], { type: "add", files: [file("big.bin", 10)], dir: "", firstId: 1 });
+    const waiting = uploadsReducer(one, { type: "retrying", id: 1 });
     expect(waiting[0]?.retrying).toBe(true);
     expect(uploadsReducer(waiting, { type: "progress", id: 1, sentBytes: 5 })[0]?.retrying).toBe(false);
   });

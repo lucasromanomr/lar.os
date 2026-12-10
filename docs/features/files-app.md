@@ -47,6 +47,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 - The Upload button opens the system file picker (several files at once).
 - Each file becomes a task with a progress bar in a card in the corner, sent one at a time in order. A task can be cancelled.
 - If the name already exists, the task stops and asks **Replace** or **Skip**.
+- Files of 32 MB or more go in 8 MB parts. When the connection drops, the row says "Connection lost. Trying again…" and the app waits (1 s, 2 s, 4 s … up to 30 s, eight tries), asks the server how much it kept and continues from there. Cancelling, or giving up, deletes the half-sent bytes on the server.
 - When an upload into the open folder finishes, the folder reloads. A batch that ended without problems clears itself after a few seconds.
 
 ## Image preview
