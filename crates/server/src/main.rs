@@ -653,13 +653,18 @@ async fn main() -> anyhow::Result<()> {
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
-    let schedule = power_schedule::spawn(
-        get_power_schedule,
-        request_power,
-        power_clock,
-        power_schedule::BOOT_GRACE,
-        shutdown.child_token(),
-    );
+    // Trial mode never powers the host off; a saved schedule waits for normal mode.
+    let schedule = if config.trial {
+        tokio::spawn(async {})
+    } else {
+        power_schedule::spawn(
+            get_power_schedule,
+            request_power,
+            power_clock,
+            power_schedule::BOOT_GRACE,
+            shutdown.child_token(),
+        )
+    };
     let import_worker = imports_worker::spawn(
         import_jobs,
         RunImport::new(import_deps.clone()),

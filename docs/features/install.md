@@ -75,7 +75,13 @@ Running `install.sh` again with a newer release upgrades in place; settings and 
 
 ## 5. Open
 
-Open the printed address, for example `http://192.168.1.20:3100`, create the account (or run `sudo /opt/lar/bin/lar migrate homeio` first to preview what would come over from Home io; see "Trial mode limits" before using `--apply`).
+Open the printed address, for example `http://192.168.1.20:3100`, create the account, or first preview what would come over from Home io. The command needs the service's settings (`/etc/lar/lar.env`, which systemd loads for the service but `sudo` does not); without them it would look at `./data` instead of `/var/lib/lar`:
+
+```sh
+sudo bash -c 'set -a; . /etc/lar/lar.env; cd /var/lib/lar && exec /opt/lar/bin/lar migrate homeio'
+```
+
+Adding `--apply --backup <dir>` (same command) takes Home io's apps over right away; read "Trial mode limits" first.
 
 Useful commands:
 
@@ -140,7 +146,7 @@ What trial mode does not block, and why:
 | Apps | LarOS lists every Docker container, Home io's included, as loose containers. Start/stop/restart only work for apps installed through LarOS, so Home io's containers are read-only today. | Not today; revisit when loose-container controls land. |
 | Disks | USB partitions can be mounted under `/var/lib/lar/files/Volumes`. Already mounted partitions (Home io's `/DATA` disk) are refused, but in trial mode `/DATA` is not on the protected list, which only covers `/`, the data folder and the Files root. | Only if a disk Home io expects is unmounted at the time. |
 | Certificates | Let's Encrypt HTTP-01 needs port 80, which Home io holds, so only the Cloudflare DNS-01 challenge works in trial mode. The local CA works. | No. |
-| Migration `--apply` | `lar migrate homeio --apply --backup <dir>` creates LarOS's account from Home io's; it also takes every Home io app over: its containers are stopped and renamed (never deleted) and the app is started under LarOS with the same images, volumes and `/DATA` folders. | Yes, once apps are imported: that is the switch, not the trial. The preview (without `--apply`) only reads. |
+| Migration `--apply` | `lar migrate homeio --apply --backup <dir>` creates LarOS's account from Home io's; it also takes every Home io app over: its containers are stopped and renamed (never deleted) and the app is started under LarOS with the same images, volumes and `/DATA` folders. | Yes, at once: every Home io app stops running under Home io. `LAR_TRIAL` does not block this command, because it is the switch, not the trial. While trying LarOS out, run only the preview (without `--apply`), which only reads. |
 | Tailscale | Installing or starting Tailscale adds a system package and service. | Only its own service; Home io does not use Tailscale. |
 | Memory limits | Terminal sessions are children of the service and count against `MemoryHigh`/`MemoryMax`. | No. |
 
