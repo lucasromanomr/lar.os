@@ -13,6 +13,7 @@ mod form;
 mod gpu;
 mod install;
 mod list;
+mod permissions_dto;
 mod plan;
 mod remove;
 mod rollback;
@@ -43,7 +44,8 @@ pub use events::ContainerEventDto;
 pub use form::{AppFormDto, EnvVarDto, FormPortDto, FormVolumeDto};
 pub use gpu::GpuDto;
 pub use install::InstallRequest;
-pub use plan::{InstallPreviewDto, PermissionsDto, PlannedPortDto};
+pub use permissions_dto::PermissionsDto;
+pub use plan::{InstallPreviewDto, PlannedPortDto};
 pub use settings_advanced_dto::{
     EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto,
 };
@@ -51,6 +53,7 @@ pub use settings_dto::{
     AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuModeDto, ImagePolicyDto, RestartPolicyDto,
 };
 pub use settings_patch::AppSettingsSaved;
+pub use update::UpdateRequest;
 pub use updates::AppUpdateDto;
 pub use versions::{AppVersionsDto, ServiceImageDto, UpdateKindDto};
 

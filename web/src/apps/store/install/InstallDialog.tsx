@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { useAsync } from "@/lib/useAsync";
+import { PermissionConsent } from "./PermissionConsent";
 import { PermissionList } from "./PermissionList";
 import { PortFields } from "./PortFields";
 import { changedChoices, choicesProblem, initialChoices, type PortChoices } from "./ports";
@@ -41,12 +42,16 @@ function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; nam
   const [choices, setChoices] = useState<PortChoices>(() => initialChoices(plan.ports));
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [allowed, setAllowed] = useState(false);
   const problem = choicesProblem(plan.ports, choices);
+  // Host-level power is installed only with the user's approval of exactly these permissions.
+  const elevated = plan.permissions.elevated;
 
   const install = () => {
     setSending(true);
     setError(null);
-    jobsApi.install({ storeId: plan.appId, ports: changedChoices(plan.ports, choices) }).then(
+    const approval = elevated ? { approved: plan.permissions } : {};
+    jobsApi.install({ storeId: plan.appId, ports: changedChoices(plan.ports, choices), ...approval }).then(
       (ticket) => (noteStarted(queuedJob(ticket, "install")), onOpenChange(false)),
       (e: unknown) => (setSending(false), setError(apiErrorText(e, { conflict: "apps.store.install.conflict" }, "apps.store.install.failed"))),
     );
@@ -69,6 +74,7 @@ function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; nam
           <section>
             <h3 className={styles.heading}>{t("apps.store.perm.title")}</h3>
             <PermissionList permissions={plan.permissions} />
+            {elevated && <PermissionConsent checked={allowed} onChange={setAllowed} />}
           </section>
           {plan.ports.length > 0 && (
             <section>
@@ -82,7 +88,7 @@ function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; nam
         cancel={t("common.cancel")}
         start={(problem || error) && <span className={styles.problemText} role="alert">{error ?? (problem && t(problem))}</span>}
       >
-        <Button variant="primary" disabled={!plan.supported || problem !== null || sending} onClick={install}>
+        <Button variant="primary" disabled={!plan.supported || problem !== null || sending || (elevated && !allowed)} onClick={install}>
           {t("apps.store.install.confirm")}
         </Button>
       </SheetFooter>

@@ -16,7 +16,7 @@ We studied three systems before writing ours.
 3. **LarOS pulls the images itself.** Before `up`, each image is pulled through the API with real per-layer progress (bytes downloaded and extracted). At most **2 pulls at a time** for the whole server, so the Pi's SD card or SSD is not saturated.
 4. **One job per operation.** Install, update and remove run as background jobs. Each app has a lock: a second operation on the same app answers `Conflict` until the first one ends. Progress goes out on a broadcast channel and reaches the UI over SSE at `/api/v1/apps/events`.
 5. **Updates that roll back.** Before updating, every image in use gets the tag `lar-rollback/<id>-<service>:prev` and the current compose is copied to `docker-compose.prev.yml`. If the app does not come up (`--wait` fails or times out), LarOS goes back to the previous compose and images on its own. The last previous version is kept for a **Roll back** button. Known limit: if the app migrated its own database in the new version, restoring the image does not undo that migration.
-6. **Permissions before installing.** The compose file is read and the user sees what the app asks for: host network, privileged mode, devices (`/dev/...`), access to the Docker socket, folders outside `AppData`, and published ports.
+6. **Permissions before installing, denied by default.** The compose file is read and the user sees what the app asks for: host network, privileged mode, devices (`/dev/...`), access to the Docker socket, folders outside `AppData`, and published ports. Host-level power is refused unless the user approves it; see "Approving host-level power" below.
 7. **Knowing when an update exists.** For store apps, the installed version is compared with the catalog's. For moving tags (`latest`, `stable`, `main`...), the local digest is compared with the registry's once a day in the background, and the result says it is a new build of the same tag, not a new version.
 8. **State from events, not polling.** The app list reads Docker when it is requested; for live updates LarOS listens to Docker events (started, stopped, died, health) and forwards them on the same event stream, instead of polling every few seconds.
 
@@ -55,9 +55,19 @@ We studied three systems before writing ours.
 
 The preview reuses the store's: suggested id (from `--name`, the image, the file's `name:` or its first service), permissions, ports (a taken port is shown; custom apps are never moved, so the user edits the file) and the first TCP port as web port.
 
+### Approving host-level power
+An app that asks for power over the whole server is never installed or updated silently. The review of the CasaOS catalog showed why: its Frigate file runs privileged, and the catalog is a mutable remote branch. CasaOS and Runtipi install such files as written; umbrelOS relies on reviewing its own store; Portainer lets an administrator switch off, for other users, privileged mode, host namespaces, device mapping, capabilities, sysctls, security options and bind mounts. LarOS has one user role, so it asks that user instead, like a phone asks before an app gets a new permission.
+
+- **What counts** (`Permissions::is_elevated`): `privileged: true`; `network_mode: host`; `pid`, `ipc`, `uts`, `userns_mode` or `cgroup` set to `host`; any `cap_add`; `devices` and `device_cgroup_rules`; `security_opt` entries that switch a guard off (`seccomp:unconfined`, `apparmor:unconfined`, `label:disable`...); the Docker socket; and bind mounts of system paths. A system path is anything outside the files root (`/`, `/etc`, `/root`, `/proc`, `/sys`, `/dev`, `/boot`, LarOS's data dir...), the files root itself or its `AppData` folder, another app's data folder, and any path with a `..` segment (paths are compared as text). Bind mounts are read in both the short (`/a:/b`) and the long (`{source: /a}`) form. Folders of the user's files are listed but do not need approval.
+- **Install**: the install sheet (store and custom apps) lists the permissions and keeps Install off until the user turns on "Allow these permissions"; the request sends the listed permissions back as `approved`. The server reads the effective file again (variables filled in, `/DATA` moved, ports chosen) and refuses with `app_permissions_unapproved` unless `approved` covers everything it asks for, so a file edited after the review, or a catalog that changed meanwhile, is never installed on an older consent. Apps a migration imports already ran with those powers on this server and need no approval.
+- **The accepted file**: when a job writes an app's original file (`docker-compose.base.yml`), it also writes its SHA-256 (`approval.sha256` next to it). That file is the accepted one.
+- **Update**: an update to the accepted file (pulling its images again) needs nothing. Another file needs approval when it has host-level power, or when it asks for anything the accepted file did not. A stored digest that no longer matches the original file (changed outside LarOS) leaves nothing accepted. Apps installed before approvals existed count their current file as accepted, since their permissions were shown at install. The daily check reports `approvalRequired` with the update's `permissions`; the Update button and the app menu then open a sheet with the list and the same switch. Automatic updates hold such updates (`held`).
+- **Compose editor**: the user writes the edited file and the check lists what it asks for, so saving it makes it the accepted file.
+- Known limit: settings the user adds to an app (devices, folders, the host network) are the user's own choice and are applied on top of the accepted file without another approval.
+
 ### App settings
 Each installed app has settings kept in the `apps_settings` table; an app without a row has the defaults, which change nothing:
-- **Automatic updates** (off by default): the daily check installs the update of an app that has this on, unless the new file asks for a permission the installed one did not have (privileged, host network, a device, a capability, a folder...). Those stay listed as updates for the user to accept.
+- **Automatic updates** (off by default): the daily check installs the update of an app that has this on, unless the update needs the user's approval (see "Approving host-level power"): a new file for an app with host-level power, or one that asks for something the accepted file did not (privileged, host network, a device, a capability, a folder...). Those stay listed as updates for the user to accept.
 - **Restart policy**: `no`, `always`, `unless-stopped` or `on-failure`, or the app's own.
 - **Memory limit** in MiB (32 to 1 048 576), or the app's own. Any `deploy.resources.limits.memory` is dropped, because Compose refuses two limits that disagree.
 - **Read-only folders**: any of the app's bind mounts (host paths) can be mounted `:ro`.
@@ -128,9 +138,9 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 | `GET /api/v1/apps/{id}/logs?tail=200` | Last lines as JSON; with `follow=true`, SSE with one `log` event per line |
 | `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
 | `GET /api/v1/apps/plan?storeId=` | `InstallPreviewDto`: `supported`, `installed`, `permissions` (with `elevated`), `ports` (`port`, `target`, `protocol`, `hostPort`, `inUse`, `suggestion`), `webPort` |
-| `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
+| `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 }, approved?: PermissionsDto }` → 202 `{ jobId, appId }`; 409 `app_permissions_unapproved` when the app is elevated and `approved` does not cover it |
 | `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |
-| `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
+| `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose, approved? }` → 202 `{ jobId, appId }`; 409 `app_permissions_unapproved` as for `install` |
 | `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), imagePolicy ("follow", "pinned"), binds, displayName, iconUrl, ports, env, volumes, labels, services, filePorts }`; `ports` and `filePorts` are `{ service, containerPort, protocol ("tcp", "udp"), hostPort }`, `env` `{ service, name, value }`, `volumes` `{ service, hostPath, containerPath, readOnly }`, `labels` `{ service, key, value }` |
 | `GET /api/v1/apps/{id}/compose` | `{ yaml, edited }` |
 | `POST /api/v1/apps/{id}/compose/check` | `{ yaml }` → `{ errors: { error, code, params }[], permissions }` (each problem shaped like an error body); changes nothing |
@@ -139,10 +149,10 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 | `GET /api/v1/apps/{id}/versions` | `{ pinned, services: ServiceImageDto[] }`: per service `image`, `tag`, `moving`, `pinned`, `currentVersion`, `currentDigest`, `builtAt`, and from the last check `kind` (`"version"`, `"newBuild"` or `null`), `availableVersion`, `availableDigest` |
 | `GET /api/v1/apps/gpu` | `{ renderNodes, videoDevices, groups, nvidia, available }` |
 | `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit, `displayName: null` and `iconUrl: null` go back to the app's own, each list replaces the whole list) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate`, the name or the icon changed |
-| `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
+| `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }`; `update` takes an optional `{ approved?: PermissionsDto }` and answers 409 `app_permissions_unapproved` when the update needs approval without it |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/jobs` | Running and recent jobs, newest first |
-| `GET /api/v1/apps/updates` | Apps with an update, from the last daily check: `appId`, `currentVersion`, `storeVersion`, `newerImages` and `services` (as in `/versions`) |
+| `GET /api/v1/apps/updates` | Apps with an update, from the last daily check: `appId`, `currentVersion`, `storeVersion`, `newerImages`, `services` (as in `/versions`), `permissions` of the updated file and `approvalRequired` |
 | `GET /api/v1/apps/events` | SSE: `job` and `app` events, with keep-alive |
 
 ## Edge cases

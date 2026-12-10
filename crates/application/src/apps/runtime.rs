@@ -133,12 +133,12 @@ impl AppsRuntime {
         Ok(())
     }
 
-    /// Keeps `base` as the app's original file, then brings the app up with
-    /// its saved settings applied.
+    /// Keeps `base` as the app's original file (and as the file the user
+    /// accepted), then brings the app up with its saved settings applied.
     pub(super) async fn start(&self, job: &JobHandle, base: &ComposeFile) -> Result<(), DomainError> {
         let id = job.app();
         let settings = self.settings.get(id).await?;
-        self.files.write_base(id, &base.to_yaml()?).await?;
+        super::consent::keep_base(self, id, base).await?;
         self.launch(job, base, &settings).await
     }
 

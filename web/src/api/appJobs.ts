@@ -41,7 +41,8 @@ export const jobsApi = {
   install: (body: InstallRequest) => request<JobTicketDto>("POST", "/v1/apps/install", body),
   custom: (body: CustomAppRequest) => request<JobTicketDto>("POST", "/v1/apps/custom", body),
   convert: (body: ConvertRequest) => request<ConvertedAppDto>("POST", "/v1/apps/custom/convert", body),
-  update: (id: string) => request<JobTicketDto>("POST", `${app(id)}/update`),
+  /** `approved`: the update's permissions, once the user allowed them (when `approvalRequired`). */
+  update: (id: string, approved?: PermissionsDto) => request<JobTicketDto>("POST", `${app(id)}/update`, approved ? { approved } : {}),
   gpu: () => request<GpuDto>("GET", "/v1/apps/gpu"),
   settings: (id: string) => request<AppSettingsDto>("GET", `${app(id)}/settings`),
   saveSettings: (id: string, body: AppSettingsPatch) => request<AppSettingsSaved>("PATCH", `${app(id)}/settings`, body),
