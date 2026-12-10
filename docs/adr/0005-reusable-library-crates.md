@@ -34,7 +34,9 @@ Lucas asked whether parts of LarOS should become separate, reusable modules, whi
 | `lar-importers` | Readers for Home io, CasaOS, umbrelOS and ZimaOS data | migration |
 | `lar-proxy` | Host-based reverse proxy core and forward-auth hook | gateway |
 
-Each is extracted by the thread that owns the feature, when the criteria hold. The i18n catalogs stay in `web/` (they are TypeScript and UI-only).
+Each is extracted by the thread that owns the feature, when the criteria hold.
+
+**Extracted so far:** `lar-compose` started with the `docker run` and form converters for custom apps. The compose renderer stays in `lar-domain` for now, because its port moves, data paths and permission rules are Lar's own. The i18n catalogs stay in `web/` (they are TypeScript and UI-only).
 
 ## Consequences
 - Faster incremental builds and smaller blast radius when a library changes.

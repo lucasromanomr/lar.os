@@ -1,6 +1,9 @@
+mod auto_update_apps;
 mod check_updates;
 mod control_app;
+mod convert_custom_app;
 mod get_app_logs;
+mod get_app_settings;
 mod get_app_stats;
 mod install_custom_app;
 mod install_store_app;
@@ -12,16 +15,22 @@ mod remove_app;
 mod rollback_app;
 mod runtime;
 mod update_app;
+mod update_app_settings;
 mod watch_app_events;
 
 #[cfg(test)]
 pub(crate) mod fakes;
 #[cfg(test)]
+mod fakes_settings;
+#[cfg(test)]
 mod fakes_world;
 
+pub use auto_update_apps::{AutoUpdateApps, AutoUpdateRound};
 pub use check_updates::{AppUpdate, CheckUpdates};
 pub use control_app::ControlApp;
+pub use convert_custom_app::{ConvertCustomApp, CustomDraft};
 pub use get_app_logs::GetAppLogs;
+pub use get_app_settings::{AppSettingsView, GetAppSettings};
 pub use get_app_stats::{AppUsage, GetAppStats};
 pub use install_custom_app::InstallCustomApp;
 pub use install_store_app::InstallStoreApp;
@@ -33,6 +42,7 @@ pub use remove_app::RemoveApp;
 pub use rollback_app::RollbackApp;
 pub use runtime::{AppsRuntime, JobTicket};
 pub use update_app::UpdateApp;
+pub use update_app_settings::UpdateAppSettings;
 pub use watch_app_events::WatchAppEvents;
 
 use lar_domain::DomainError;

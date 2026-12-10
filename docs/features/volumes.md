@@ -13,6 +13,10 @@ each kind comes from.
   stale record after a reboot shows as not mounted. Sizes come from
   `statvfs(2)`, run off the async threads with a 2-second deadline: a dead
   network server must not hang the list, it just shows no size.
+- **Cloud**: every saved cloud drive (see `cloud-drives.md`). It counts as
+  mounted only when its rclone mount is in the live mount table *and* its
+  rclone process is running (a FUSE mount left by a dead process is not
+  usable). Sizes are what rclone reports for the account's quota.
 
 ## API
 
@@ -28,4 +32,4 @@ each kind comes from.
 - `path` is relative to the files root and can be passed to the files API or
   used as an import source.
 - An unmounted network share shows the path it will have once mounted.
-- `kind` is `usb`, `smb` or `nfs`.
+- `kind` is `usb`, `smb`, `nfs` or `cloud`.

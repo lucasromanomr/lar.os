@@ -8,15 +8,17 @@ import { mockLinks } from "./mockLinks";
 import { disksMock } from "./mocks/disks";
 import { filesMock } from "./mocks/files";
 import { powerMock } from "./mocks/power";
+import { remoteAccessMock } from "./mocks/remoteAccess";
 import { remoteMountsMock } from "./mocks/remoteMounts";
 import type { MockRoute } from "./mocks/respond";
 import { settingsMock } from "./mocks/settings";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [settingsMock, disksMock, filesMock, remoteMountsMock, powerMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [settingsMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
+import { settingsMockRoute } from "./mockSettings";
 import { jobsMockRoute } from "./mockJobs";
 
 const GiB = 1024 ** 3;
@@ -135,7 +137,7 @@ function route(method: string, url: URL, body: unknown): Response {
   }
   const feature = networkMock(method, path, body) ?? sharesMock(method, path, body);
   if (feature) return feature;
-  const answer = jobsMockRoute(method, url, body) ?? appsMockRoute(method, url);
+  const answer = jobsMockRoute(method, url, body) ?? settingsMockRoute(method, url, body) ?? appsMockRoute(method, url);
   if (answer === null) return new Response(null, { status: 204 });
   if (answer !== undefined) return json(200, answer);
   return json(404, { error: "not found", code: "not_found" });

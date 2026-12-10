@@ -5,6 +5,9 @@
 
 mod ports;
 mod render;
+mod settings;
+#[cfg(test)]
+mod settings_tests;
 mod substitute;
 
 use serde_json::{Map, Value};
@@ -44,6 +47,11 @@ impl ComposeFile {
     /// The file as YAML, ready for `docker compose`.
     pub fn to_yaml(&self) -> Result<String, DomainError> {
         serde_saphyr::to_string(&self.0).map_err(|e| DomainError::Invalid(format!("compose file: {e}")))
+    }
+
+    /// The top-level `name:`, the project name the file asks for.
+    pub fn project_name(&self) -> Option<String> {
+        self.0.get("name").and_then(Value::as_str).map(str::to_owned)
     }
 
     /// Service names with their settings, in file order.

@@ -1,6 +1,8 @@
 // Fake job backend for `VITE_MOCK=1`: installs and updates advance with the clock, so the
 // progress UI can be seen without a server.
 import type { AppUpdateDto } from "./generated/AppUpdateDto";
+import type { ConvertRequest } from "./generated/ConvertRequest";
+import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
 import type { JobDto } from "./generated/JobDto";
 import type { JobKindDto } from "./generated/JobKindDto";
@@ -18,7 +20,8 @@ export const mockInstalled = new Set<string>();
 export const mockRemoved = new Set<string>();
 const mockUpdated = new Set<string>();
 
-function start(appId: string, kind: JobKindDto): { jobId: number; appId: string } {
+/** Starts a fake job that runs with the clock. */
+export function startMockJob(appId: string, kind: JobKindDto): { jobId: number; appId: string } {
   const id = nextId++;
   started.push({ job: { id, appId, kind, bytesTotal: kind === "remove" ? 0 : 180 * MiB }, at: Date.now() });
   return { jobId: id, appId };
@@ -64,6 +67,20 @@ function plan(storeId: string): InstallPreviewDto {
   };
 }
 
+const CONVERTED =
+  "services:\n  web:\n    image: nginx:alpine\n    restart: unless-stopped\n    ports:\n      - 8080:80\n    volumes:\n      - /DATA/web:/usr/share/nginx/html:ro\n";
+
+/** A fixed conversion: enough to see the review step. */
+function convert(body: ConvertRequest): ConvertedAppDto {
+  const base = plan("web");
+  const ports = [{ service: "web", port: 8080, target: 80, protocol: "tcp", hostPort: 8080, inUse: false, suggestion: null }];
+  return {
+    compose: body.kind === "compose" ? body.compose : CONVERTED,
+    warnings: body.kind === "dockerRun" ? ["--rm is ignored: apps are kept until removed"] : [],
+    preview: { ...base, name: "Web", webPort: 8080, ports, permissions: { ...base.permissions, sharedFolders: ["/DATA/web"] } },
+  };
+}
+
 const updates = (): AppUpdateDto[] =>
   mockUpdated.has("movie-night") ? [] : [{ appId: "movie-night", currentVersion: "1.4.2", storeVersion: "1.5.0", newerImages: [] }];
 
@@ -73,13 +90,14 @@ export function jobsMockRoute(method: string, url: URL, body: unknown): unknown 
   if (path === "/api/v1/apps/plan") return plan(url.searchParams.get("storeId") ?? "");
   if (path === "/api/v1/apps/jobs") return started.map((s) => snapshot(s));
   if (path === "/api/v1/apps/updates") return updates();
-  if (method === "POST" && path === "/api/v1/apps/install") return start((body as { storeId: string }).storeId, "install");
-  if (method === "POST" && path === "/api/v1/apps/custom") return start((body as { id: string }).id, "install");
+  if (method === "POST" && path === "/api/v1/apps/install") return startMockJob((body as { storeId: string }).storeId, "install");
+  if (method === "POST" && path === "/api/v1/apps/custom/convert") return convert(body as ConvertRequest);
+  if (method === "POST" && path === "/api/v1/apps/custom") return startMockJob((body as { id: string }).id, "install");
   const action = path.match(/^\/api\/v1\/apps\/([^/]+)\/(update|rollback)$/);
   // Imported apps have no earlier version to go back to: fall through to a 404.
   if (action?.[1] === "home-brain" && action[2] === "rollback") return undefined;
-  if (method === "POST" && action) return start(action[1] ?? "", action[2] === "update" ? "update" : "rollback");
+  if (method === "POST" && action) return startMockJob(action[1] ?? "", action[2] === "update" ? "update" : "rollback");
   const removed = path.match(/^\/api\/v1\/apps\/([^/]+)$/);
-  if (method === "DELETE" && removed) return start(removed[1] ?? "", "remove");
+  if (method === "DELETE" && removed) return startMockJob(removed[1] ?? "", "remove");
   return undefined;
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ContextMenuArea, SearchField, useMediaQuery } from "@/design";
 import { filesApi, type FileEntry } from "@/api/files";
+import type { NewImport } from "@/api/imports";
 import { t } from "@/i18n";
 import { playAudio } from "@/shell/common/player";
 import { useFileActions } from "../hooks/useFileActions";
@@ -8,6 +9,7 @@ import { useFolder } from "../hooks/useFolder";
 import { folderKeyHandler } from "../hooks/useFolderKeys";
 import type { HistoryNav } from "../hooks/useHistoryNav";
 import { isAudio, isPreviewable } from "../lib/fileType";
+import { canImportFrom } from "../lib/imports";
 import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
 import type { EntryHandlers } from "./entryMenu";
@@ -15,6 +17,7 @@ import { FolderActions } from "./FolderActions";
 import { FolderBody } from "./FolderBody";
 import { backgroundItems } from "./folderMenus";
 import { ImagePreview } from "./ImagePreview";
+import { ImportDialog } from "./imports/ImportDialog";
 import { NameDialog } from "./NameDialog";
 import { Notice } from "./Notice";
 import { PathTitle } from "./PathTitle";
@@ -32,17 +35,19 @@ export type FolderViewProps = {
   compact: boolean;
   leading: ReactNode;
   onPickFiles: () => void;
+  onStartImport: (request: NewImport) => Promise<void>;
   notice: string | null;
   onNotice: (text: string | null) => void;
 };
 
 /** One open folder: toolbar, items, menus, dialogs and the image preview. */
-export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, notice, onNotice }: FolderViewProps) {
+export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice }: FolderViewProps) {
   const folder = useFolder(path, refreshKey);
   const actions = useFileActions(path, folder.listing.reload, onNotice);
   const tapOpens = useMediaQuery("(pointer: coarse)");
   const [preview, setPreview] = useState<string | null>(null);
   const [sharing, setSharing] = useState<FileEntry | null>(null);
+  const [importing, setImporting] = useState(false);
   const images = useMemo(() => folder.entries.filter(isPreviewable), [folder.entries]);
 
   const handlers: EntryHandlers = {
@@ -57,7 +62,8 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
     onTrash: actions.trash,
     onShare: setSharing,
   };
-  const background = { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload };
+  const background = { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload,
+    onImport: canImportFrom(path) ? () => setImporting(true) : undefined };
   const { selection, selected, total } = folder;
   const subtitle = selected.length > 0 ? t("files.count.selected", { n: selected.length, total }) : countText(total);
   const createMissing = isFavorite(path) && path ? () => void filesApi.mkdir(path).then(folder.listing.reload, () => onNotice(t("files.error.generic"))) : undefined;
@@ -82,6 +88,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
       {sharing && <ShareDialog entry={sharing} onClose={() => setSharing(null)} />}
+      {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
       {previewIndex >= 0 && (
         <ImagePreview images={images} index={previewIndex} onIndex={(i) => setPreview(images[i]?.path ?? null)} onClose={() => setPreview(null)} onDownload={(e) => actions.download([e])} />
       )}

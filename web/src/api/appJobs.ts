@@ -1,6 +1,13 @@
 // Calls that start or follow app jobs (`/api/v1/apps`): install, update, roll back, remove.
 import type { AppUpdateDto } from "./generated/AppUpdateDto";
+import type { AppFormDto } from "./generated/AppFormDto";
+import type { AppNetworkDto } from "./generated/AppNetworkDto";
+import type { AppSettingsDto } from "./generated/AppSettingsDto";
+import type { AppSettingsPatch } from "./generated/AppSettingsPatch";
+import type { AppSettingsSaved } from "./generated/AppSettingsSaved";
 import type { ContainerEventDto } from "./generated/ContainerEventDto";
+import type { ConvertRequest } from "./generated/ConvertRequest";
+import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { CustomAppRequest } from "./generated/CustomAppRequest";
 import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
 import type { InstallRequest } from "./generated/InstallRequest";
@@ -8,9 +15,10 @@ import type { JobDto } from "./generated/JobDto";
 import type { JobTicketDto } from "./generated/JobTicketDto";
 import type { PermissionsDto } from "./generated/PermissionsDto";
 import type { PlannedPortDto } from "./generated/PlannedPortDto";
+import type { RestartPolicyDto } from "./generated/RestartPolicyDto";
 import { request } from "./client";
 
-export type { AppUpdateDto, ContainerEventDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
+export type { AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, RestartPolicyDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
 
 const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
 
@@ -18,7 +26,10 @@ export const jobsApi = {
   plan: (storeId: string) => request<InstallPreviewDto>("GET", `/v1/apps/plan?storeId=${encodeURIComponent(storeId)}`),
   install: (body: InstallRequest) => request<JobTicketDto>("POST", "/v1/apps/install", body),
   custom: (body: CustomAppRequest) => request<JobTicketDto>("POST", "/v1/apps/custom", body),
+  convert: (body: ConvertRequest) => request<ConvertedAppDto>("POST", "/v1/apps/custom/convert", body),
   update: (id: string) => request<JobTicketDto>("POST", `${app(id)}/update`),
+  settings: (id: string) => request<AppSettingsDto>("GET", `${app(id)}/settings`),
+  saveSettings: (id: string, body: AppSettingsPatch) => request<AppSettingsSaved>("PATCH", `${app(id)}/settings`, body),
   rollback: (id: string) => request<JobTicketDto>("POST", `${app(id)}/rollback`),
   remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
   jobs: () => request<JobDto[]>("GET", "/v1/apps/jobs"),

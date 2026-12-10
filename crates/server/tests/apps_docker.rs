@@ -13,7 +13,7 @@ use lar_domain::apps::{AppId, ContainerEngine, InstallDefaults, Job, JobId, JobP
 use lar_domain::store::{Catalog, CatalogCache, LocalizedText, StoreApp};
 use lar_infrastructure::apps::{
     BollardEngine, BroadcastAppEvents, DockerComposeCli, LocalAppFiles, ProcHostPorts, SqliteAppRepository,
-    TokioTaskRunner, docker_arch,
+    SqliteAppSettings, TokioTaskRunner, docker_arch,
 };
 use lar_infrastructure::store::FileCatalogCache;
 use tokio_util::sync::CancellationToken;
@@ -90,7 +90,9 @@ async fn install_update_with_rollback_and_remove() {
     let engine = Arc::new(BollardEngine::connect());
     let shutdown = CancellationToken::new();
     let rt = AppsRuntime {
-        repo: Arc::new(SqliteAppRepository::new(db)),
+        repo: Arc::new(SqliteAppRepository::new(db.clone())),
+        settings: Arc::new(SqliteAppSettings::new(db)),
+        networks: engine.clone(),
         engine: engine.clone(),
         images: engine.clone(),
         compose: Arc::new(DockerComposeCli::default()),
