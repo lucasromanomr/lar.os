@@ -10,12 +10,12 @@ import { loadLinks, useLinks } from "../../common/links/linksStore";
 import { useMetrics } from "../../common/useMetrics";
 import { ServerCard } from "../ServerCard";
 import { AppTile } from "./AppTile";
-import { addToDock, dockIds, hideApp, homeEntries, moveApp, moveToNewPage } from "./homeApps";
-import { FULL, type PagerControl, type PagerItem } from "./HomePager";
-import { move } from "./homeLayout";
+import { addToDock, dockIds, hideApp, homeEntries } from "./homeApps";
+import { FULL, type PagerItem } from "./HomePager";
+import type { Pin } from "./homeLayout";
 import { updateHome, useHomeLayout } from "./homeStore";
 import { LinkTile } from "./LinkTile";
-import { useReorder } from "./useReorder";
+import { type GridControl, useGridDrag } from "./useGridDrag";
 import { WidgetTile } from "./WidgetTile";
 
 type Options = {
@@ -25,7 +25,7 @@ type Options = {
   onEditHome: () => void;
   onCustomize: (id: string) => void;
   onEditLink: (link: Link) => void;
-  pager: RefObject<PagerControl | null>;
+  pager: RefObject<GridControl | null>;
   /** How many apps the Dock holds on this screen. */
   dockMax: number;
 };
@@ -37,11 +37,10 @@ const apps = (ids: readonly string[]) => ids.map(findApp).filter((app): app is A
 /**
  * Everything the home screen shows, in order and with its size in grid cells: the server card,
  * this device's widgets, the player while music plays, the apps not in the Dock (with the page
- * breaks placed by hand) and the link shortcuts; plus the Dock's apps. Widgets and apps drag to
- * reorder while editing; holding one at a screen edge turns the page, and an app dropped on the
- * spare last page starts a page of its own.
+ * breaks placed by hand) and the link shortcuts; plus the Dock's apps. While editing, every item
+ * drags to any cell of any page and stays exactly where it is dropped.
  */
-export function useHomeItems(options: Options): { items: PagerItem[]; sorting: boolean; dock: AppManifest[] } {
+export function useHomeItems(options: Options): { items: PagerItem[]; target: (Pin & { w: number; h: number }) | null; dock: AppManifest[] } {
   const { summary, editing, onOpen, onEditHome, onCustomize, onEditLink, pager, dockMax } = options;
   const layout = useHomeLayout();
   const metrics = useMetrics();
@@ -53,15 +52,9 @@ export function useHomeItems(options: Options): { items: PagerItem[]; sorting: b
   }, []);
   const dock = dockIds(layout, KNOWN, PINNED, dockMax);
   const entries = homeEntries(layout, KNOWN, dock);
-  const onEdge = (direction: -1 | 1) => pager.current?.flip(direction) ?? false;
-  const widgetSort = useReorder((from, to) => updateHome((l) => ({ ...l, widgets: move(l.widgets, from, to) })), { onEdge });
-  const appSort = useReorder((from, to) => updateHome((l) => ({ ...l, apps: moveApp(entries, from, to) })), {
-    onEdge,
-    droppedElsewhere: () => pager.current?.onSparePage() ?? false,
-    onDropElsewhere: (from) => updateHome((l) => ({ ...l, apps: moveToNewPage(entries, from) })),
-  });
+  const grid = useGridDrag(pager, (pins) => updateHome((l) => ({ ...l, pins })));
+  const drag = (id: string) => ({ begin: grid.begin(id), lifted: grid.dragging === id });
 
-  let appIndex = 0;
   let breakBefore = false;
   const appItems: PagerItem[] = [];
   for (const entry of entries) {
@@ -71,7 +64,6 @@ export function useHomeItems(options: Options): { items: PagerItem[]; sorting: b
     }
     const app = findApp(entry.id);
     if (!app) continue;
-    const index = appIndex++;
     const name = t(app.titleKey);
     const hide = () => updateHome((l) => hideApp(l, app.id));
     appItems.push({
@@ -92,23 +84,23 @@ export function useHomeItems(options: Options): { items: PagerItem[]; sorting: b
           remove={{ label: t("home.removeAppNamed", { name }), onRemove: hide }}
         />
       ),
-      sort: { group: "apps", index, begin: appSort.begin, lifted: appSort.dragging === index },
+      drag: drag(`app:${app.id}`),
     });
     breakBefore = false;
   }
 
   const items: PagerItem[] = [
-    { id: "server", w: FULL, h: 1, node: <ServerCard summary={summary} /> },
-    ...layout.widgets.map((widget, index) => ({
+    { id: "server", w: FULL, h: 1, node: <ServerCard summary={summary} />, drag: drag("server") },
+    ...layout.widgets.map((widget) => ({
       id: `widget:${widget.id}`,
       w: widget.size === "small" ? 2 : FULL,
       h: 2,
-      node: <WidgetTile widget={widget} metrics={metrics} summary={summary} editing={editing} dragged={widgetSort.dragged} onEditHome={onEditHome} onCustomize={onCustomize} />,
-      sort: { group: "widgets", index, begin: widgetSort.begin, lifted: widgetSort.dragging === index },
+      node: <WidgetTile widget={widget} metrics={metrics} summary={summary} editing={editing} dragged={grid.dragged} onEditHome={onEditHome} onCustomize={onCustomize} />,
+      drag: drag(`widget:${widget.id}`),
     })),
-    ...(playing ? [{ id: "player", w: FULL, h: 2, node: <NowPlaying className="material" /> }] : []),
+    ...(playing ? [{ id: "player", w: FULL, h: 2, node: <NowPlaying className="material" />, drag: drag("player") }] : []),
     ...appItems,
-    ...links.map((link) => ({ id: `link:${link.id}`, w: 1, h: 1, node: <LinkTile link={link} onEdit={onEditLink} /> })),
+    ...links.map((link) => ({ id: `link:${link.id}`, w: 1, h: 1, node: <LinkTile link={link} onEdit={onEditLink} />, drag: drag(`link:${link.id}`) })),
   ];
-  return { items, sorting: widgetSort.dragging !== null || appSort.dragging !== null, dock: apps(dock) };
+  return { items, target: grid.target, dock: apps(dock) };
 }

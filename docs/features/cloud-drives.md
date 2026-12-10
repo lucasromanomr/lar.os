@@ -132,7 +132,7 @@ Exactly one of:
 ## Behavior
 
 ### Where things live
-- Mount folder: `<LAR_FILES_ROOT>/Volumes/<name>`, claimed with the same atomic `create_dir` as USB disks and network shares (`<name> 2` … when taken), so the three can never share a folder. A previous folder is reused after a restart only when it is directly under `Volumes/`, a plain empty directory, and any dead FUSE mount on it could be detached.
+- Mount folder: `<LAR_FILES_ROOT>/Volumes/<name>`, claimed with the same atomic `mkdirat` and held by descriptor like USB disks and network shares (see "Mount folders held by descriptor" in `disks.md`) (`<name> 2` … when taken), so the three can never share a folder. A previous folder is reused after a restart only when it is directly under `Volumes/`, a plain empty directory, and any dead FUSE mount on it could be detached.
 - rclone config: `<LAR_DATA_DIR>/cloud-drives/<id>.conf`, one file per drive, in a `0700` directory (a symlink in its place is refused), written atomically (fresh `0600` temporary file, renamed). One file per drive because rclone rewrites its config when it refreshes the token; with a shared file two processes could overwrite each other's fresh tokens.
 - VFS cache: `<LAR_DATA_DIR>/cloud-drives/cache/<id>/`, removed with the drive.
 - Database `cloud_drives_entries`: name, provider, the OAuth client id and secret, options and the last mount folder. **No token.**
@@ -158,12 +158,12 @@ The token is re-serialised as compact JSON (always one line, newlines inside val
 - A new mount must appear in `/proc/self/mountinfo` as `fuse.rclone` within 30 seconds. If rclone exits first, the mount fails with rclone's last error line and is **not** restarted (it would only fail again, for example with a bad token). The folder is removed.
 
 ### Supervision
-- Once mounted, a crashed rclone is restarted with back-off: 1 s, 2 s, 4 s … doubling up to 5 minutes; a run of at least 60 seconds resets it. Before each restart the dead FUSE mount is detached lazily (`fusermount3 -uz`), since a dead mount answers "transport endpoint is not connected" and blocks a new one. While restarting, the state is `mounting`.
+- Once mounted, a crashed rclone is restarted with back-off: 1 s, 2 s, 4 s … doubling up to 5 minutes; a run of at least 60 seconds resets it. Before each restart the dead FUSE mount is detached lazily (`umount2` with `MNT_DETACH | UMOUNT_NOFOLLOW`), since a dead mount answers "transport endpoint is not connected" and blocks a new one. While restarting, the state is `mounting`.
 - rclone's output is read line by line; each line is scrubbed (control characters removed, capped at 300 characters, anything that looks like a token, refresh token or client secret, such as `access_token`, `ya29.`, `1//`, `GOCSPX`, or anything after `token =`, replaced by `[redacted]`) before it is logged or kept as the error message. The last 20 lines explain an exit.
 
 ### Unmounting
 - The folder must be directly under `Volumes/` (`403` otherwise).
-- Lar marks the process as "stopping", then runs `fusermount3 -u <folder>` (15 s limit). rclone exits by itself once its mount is gone, and the supervisor does not restart it.
+- Lar marks the process as "stopping", then detaches the folder with `umount2` and `UMOUNT_NOFOLLOW` through the held `Volumes` descriptor (15 s limit). rclone exits by itself once its mount is gone, and the supervisor does not restart it.
 - Busy (or no answer): `409` unless `force`; the process is left running and unmarked. With `force`, or after a clean unmount, the supervisor is cancelled: it detaches lazily what is left, waits up to 5 seconds for rclone to exit, then kills it.
 - The folder is removed when empty.
 - A dead mount left without a process (Lar crashed) is detached lazily on delete and before reuse of its folder.
@@ -179,7 +179,7 @@ Every supervisor's token is a child of the server's shutdown token. At shutdown 
 - The token exchange (`rclone authorize` talking to Google, up to 60 s) runs **before** that lock is taken; the drive is read again under the lock, so a drive deleted meanwhile answers `404` and nothing is written.
 - Sign-ins: one slot behind a plain mutex (held only to look at, put or take the slot, never across an await) plus an async lock that serialises starts. Without that lock two starts could each wait for the port the other's rclone holds. Eight simultaneous starts leave exactly one sign-in, the other seven rclone processes stopped (tested). The rclone process of a sign-in is owned by its own task, which holds the port lock until the process is reaped; dropping the pending sign-in fires a drop guard that stops it (tested: the next sign-in gets the port).
 - A pasted address is checked against the slot without taking it; a wrong one leaves the sign-in waiting. A right one is taken out atomically, so two requests cannot both finish one sign-in.
-- Supervisors are tasks with a `watch` channel for their state and an `AtomicBool` "stop requested" flag set during an unmount, so an exit caused by our own `fusermount3 -u` is not taken for a crash; it is cleared again when the unmount is refused as busy. The running supervisors sit in a plain mutex held only to insert or remove a handle.
+- Supervisors are tasks with a `watch` channel for their state and an `AtomicBool` "stop requested" flag set during an unmount, so an exit caused by our own unmount is not taken for a crash; it is cleared again when the unmount is refused as busy. The running supervisors sit in a plain mutex held only to insert or remove a handle.
 - Handlers that change state run the use case in its own task, so a client hanging up cannot cancel it halfway (with a sign-in taken but its token not saved, or rclone started but not recorded).
 - Listing takes no lock.
 - Supervisor restart, back-off reset, stop-with-grace, kill of a stuck process, cancel during back-off and "exit during unmount is not a crash" are tested with a fake process and paused Tokio time.

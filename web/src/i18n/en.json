@@ -206,6 +206,8 @@
   "errors.networkWifiOnlyUplink": "Wi-Fi is the server's only connection to the network right now. Plug in a cable first.",
   "errors.tagsUnsupported": "This disk can't store tags (FAT, exFAT and NTFS drives don't support them).",
   "errors.trialMode": "Disabled in trial mode while Home io runs on this machine.",
+  "errors.wallpaperTooManyPixels": "Pick an image up to {max} pixels wide and tall.",
+  "errors.wallpaperUnreadable": "The image is damaged or incomplete. Pick another one.",
   "files.back": "Back",
   "files.busy.compress": "Compressing…",
   "files.busy.duplicate": "Duplicating…",
