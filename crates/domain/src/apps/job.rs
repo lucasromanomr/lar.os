@@ -5,6 +5,15 @@ use std::fmt;
 
 use super::AppId;
 
+/// The name and icon a job shows its app with, taken when the job starts, so
+/// an app that is not installed yet can already have an icon on the desktop.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AppLabel {
+    pub name: String,
+    /// Icon URL, when the app has one.
+    pub icon: Option<String>,
+}
+
 /// Identifier of a job, unique while the server runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct JobId(pub u64);
@@ -53,6 +62,8 @@ impl JobPhase {
 pub struct Job {
     pub id: JobId,
     pub app_id: AppId,
+    /// The app's name and icon as the job started.
+    pub label: AppLabel,
     pub kind: JobKind,
     pub phase: JobPhase,
     /// From 0 to 1, for a progress bar.

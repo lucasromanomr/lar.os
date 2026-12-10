@@ -4,19 +4,30 @@ import { isShown } from "../lib/filesPrefs";
 import { DEFAULT_FILTERS, type SearchFilters } from "../lib/search";
 import { sortEntries, type Sort } from "../lib/sort";
 import { useDeepSearch } from "./useDeepSearch";
+import type { TagColor } from "../lib/tags";
 import { loadRecents } from "./useRecents";
 import { useFilesPrefs } from "./useFilesPrefs";
 import { useListing } from "./useListing";
 import { useSelection } from "./useSelection";
 
-export type ViewMode = "icons" | "list";
+export type ViewMode = "icons" | "list" | "columns";
+
+/** Items gathered from many folders instead of one: Recents, or everything of one tag colour. */
+export type Collection = { kind: "recents" } | { kind: "tag"; color: TagColor };
+
+function loader(path: string, collection: Collection | undefined): () => Promise<FileEntry[]> {
+  if (collection?.kind === "recents") return loadRecents;
+  if (collection?.kind === "tag") return () => filesApi.tagged("", collection.color).then((r) => r.entries);
+  return () => filesApi.list(path).then((l) => l.entries);
+}
 
 /** Everything one open folder needs: its items, the search, the sort and the selection. */
-export function useFolder(path: string, refreshKey: number, recents = false) {
+export function useFolder(path: string, refreshKey: number, collection?: Collection) {
+  const recents = collection?.kind === "recents";
   // The path is the listing's identity; `refreshKey` only reloads it, keeping the items on screen.
   // Recents is no folder: its files come from many, newest opened first.
-  const load = recents ? loadRecents : () => filesApi.list(path).then((l) => l.entries);
-  const listing = useListing<FileEntry>(recents ? "\0recents" : path, load, refreshKey);
+  const key = collection ? `\0${collection.kind === "tag" ? `tag:${collection.color}` : "recents"}` : path;
+  const listing = useListing<FileEntry>(key, loader(path, collection), refreshKey);
   const prefs = useFilesPrefs();
   // A choice made in this window wins; until then the defaults from Settings > Files apply.
   const [chosenView, setView] = useState<ViewMode | null>(null);
@@ -28,7 +39,7 @@ export function useFolder(path: string, refreshKey: number, recents = false) {
   // The filters outlive a folder change, like Finder's search bar; the text does not.
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   // Recents is filtered in place; a search through subfolders makes no sense there.
-  const deep = useDeepSearch(path, recents ? "" : query, filters);
+  const deep = useDeepSearch(path, collection ? "" : query, filters);
   const selection = useSelection(path);
 
   const all = listing.items;
@@ -47,7 +58,7 @@ export function useFolder(path: string, refreshKey: number, recents = false) {
 
   return {
     path,
-    recents,
+    collection,
     listing,
     entries,
     total: all?.filter((e) => isShown(e.name, prefs)).length ?? 0,

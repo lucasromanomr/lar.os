@@ -2,13 +2,14 @@ import { CloudUpload } from "@/design/icons";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { cx } from "@/design";
 import { t } from "@/i18n";
-import { carriesFiles, droppedFiles } from "../lib/dropped";
+import { carriesFiles, droppedItems, type FsEntry } from "../lib/dropped";
 import styles from "./DropZone.module.css";
 
 export type DropZoneProps = {
   /** Folder name shown in the hint; null disables dropping (the Trash). */
   target: string | null;
-  onFiles: (files: File[], skippedFolders: boolean) => void;
+  /** Loose files, and folders still to be read (see `readFolder`). */
+  onFiles: (files: File[], folders: FsEntry[]) => void;
   children: ReactNode;
 };
 
@@ -40,8 +41,8 @@ export function DropZone({ target, onFiles, children }: DropZoneProps) {
       event.preventDefault();
       depth.current = 0;
       setOver(false);
-      const { files, skippedFolders } = droppedFiles(event.dataTransfer.items);
-      onFiles(files, skippedFolders);
+      const { files, folders } = droppedItems(event.dataTransfer.items);
+      onFiles(files, folders);
     },
   };
 

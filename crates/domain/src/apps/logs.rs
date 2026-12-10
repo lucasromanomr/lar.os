@@ -24,6 +24,22 @@ impl LogTail {
         Ok(Self(lines))
     }
 
+    /// Default length of a downloaded log.
+    pub const DOWNLOAD_DEFAULT: Self = Self(10_000);
+    /// Longest downloaded log.
+    pub const DOWNLOAD_MAX: u32 = 100_000;
+
+    /// A tail for a download, which may be longer than one shown on screen.
+    pub fn for_download(lines: u32) -> Result<Self, DomainError> {
+        if !(1..=Self::DOWNLOAD_MAX).contains(&lines) {
+            return Err(DomainError::Invalid(format!(
+                "tail must be between 1 and {}",
+                Self::DOWNLOAD_MAX
+            )));
+        }
+        Ok(Self(lines))
+    }
+
     pub fn get(self) -> u32 {
         self.0
     }

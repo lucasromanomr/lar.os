@@ -22,6 +22,7 @@ export type EntrySheet = { kind: "share" | "network" | "info" | "openWith" | "te
 export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav, actions: FileActions, ops: EntryOps, onError: (text: string) => void) {
   const [sheet, setSheet] = useState<EntrySheet>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [tagging, setTagging] = useState<FileEntry[] | null>(null);
   const clip = useClip();
   const places = useSidebarPlaces();
   const handlers: EntryHandlers = {
@@ -40,6 +41,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     onShareNetwork: (entry) => setSheet({ kind: "network", entry }),
     onInfo: (entry) => setSheet({ kind: "info", entry }),
     onOpenWith: (entry) => setSheet({ kind: "openWith", entry }),
+    onTags: setTagging,
     onDuplicate: (group) => void ops.duplicate(group),
     onCompress: (group) => void ops.compress(group),
     onExtract: (entry) => void ops.extract(entry),
@@ -53,5 +55,5 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     },
     onPasteInto: clip ? (dir) => void ops.paste(dir.path) : undefined,
   };
-  return { handlers, sheet, setSheet, preview, setPreview, canPaste: clip !== null };
+  return { handlers, sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste: clip !== null };
 }

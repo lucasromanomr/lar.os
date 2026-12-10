@@ -46,7 +46,9 @@ pub(super) async fn replace_base(
 ) -> Result<JobTicket, DomainError> {
     let previous = current_file(rt, id).await?;
     let previous_original = rt.files.read_original(id).await?;
-    let job = rt.board.start(id, JobKind::Reconfigure)?;
+    let record = super::require(rt.repo.as_ref(), id).await?;
+    let label = rt.label_of(&record).await?;
+    let job = rt.board.start(id, JobKind::Reconfigure, label)?;
     let ticket = JobTicket {
         job_id: job.id(),
         app_id: id.clone(),

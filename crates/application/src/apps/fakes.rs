@@ -112,3 +112,46 @@ impl AppEvents for Events {
 }
 
 pub use super::fakes_world::{World, installed_store_app, store_app};
+
+/// A live job log feed over a Tokio channel that also remembers what it sent.
+pub struct Logs {
+    tx: tokio::sync::broadcast::Sender<JobLogEvent>,
+    pub sent: Mutex<Vec<JobLogEvent>>,
+}
+
+impl Default for Logs {
+    fn default() -> Self {
+        Self {
+            tx: tokio::sync::broadcast::channel(4096).0,
+            sent: Mutex::default(),
+        }
+    }
+}
+
+impl JobLogFeed for Logs {
+    fn publish(&self, event: JobLogEvent) {
+        self.sent.lock().unwrap().push(event.clone());
+        let _ = self.tx.send(event);
+    }
+    fn subscribe(&self) -> EventStream<JobLogEvent> {
+        EventStream::new(stream::unfold(self.tx.subscribe(), |mut rx| async move {
+            rx.recv().await.ok().map(|e| (e, rx))
+        }))
+    }
+}
+
+/// A board with fake feeds, for tests that only need jobs.
+pub fn board() -> std::sync::Arc<super::JobBoard> {
+    super::JobBoard::new(
+        std::sync::Arc::new(Events::default()),
+        std::sync::Arc::new(Logs::default()),
+    )
+}
+
+/// A label naming the app after its id.
+pub fn label(id: &str) -> AppLabel {
+    AppLabel {
+        name: id.to_uppercase(),
+        icon: None,
+    }
+}

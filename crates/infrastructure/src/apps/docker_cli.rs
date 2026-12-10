@@ -1,11 +1,13 @@
 //! Running the `docker` command line. Arguments are always passed one by one,
 //! never through a shell, and the server's own environment is withheld.
 
+use std::collections::VecDeque;
 use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
 use lar_domain::DomainError;
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
 /// Environment `docker` may see. Everything else is withheld, so a compose
@@ -47,6 +49,60 @@ pub(super) async fn run(cmd: &mut Command, what: &'static str, timeout: Duration
         return Ok(());
     }
     Err(failure(what, &String::from_utf8_lossy(&output.stderr)))
+}
+
+/// Stderr lines kept for the error message of a failed run.
+const KEPT_STDERR: usize = 50;
+
+/// Runs `cmd` to the end, handing every line it prints to `on_line` as it
+/// comes (`true` for standard error). `what` names the action in errors.
+pub(super) async fn run_lines(
+    cmd: &mut Command,
+    what: &'static str,
+    timeout: Duration,
+    on_line: &(dyn Fn(String, bool) + Send + Sync),
+) -> Result<(), DomainError> {
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = match cmd.spawn() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(DomainError::Unavailable("docker")),
+        Err(e) => return Err(DomainError::external(what, e)),
+        Ok(child) => child,
+    };
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let work = async {
+        let read_out = async {
+            if let Some(out) = stdout {
+                let mut lines = BufReader::new(out).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    on_line(line, false);
+                }
+            }
+        };
+        let read_err = async {
+            let mut tail = VecDeque::with_capacity(KEPT_STDERR);
+            if let Some(err) = stderr {
+                let mut lines = BufReader::new(err).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    if tail.len() == KEPT_STDERR {
+                        tail.pop_front();
+                    }
+                    tail.push_back(line.clone());
+                    on_line(line, true);
+                }
+            }
+            tail
+        };
+        let ((), tail) = tokio::join!(read_out, read_err);
+        (child.wait().await, tail)
+    };
+    // On timeout the child is dropped, and `kill_on_drop` stops it.
+    match tokio::time::timeout(timeout, work).await {
+        Err(_) => Err(DomainError::external(what, "took too long and was stopped")),
+        Ok((Err(e), _)) => Err(DomainError::external(what, e)),
+        Ok((Ok(status), _)) if status.success() => Ok(()),
+        Ok((Ok(_), tail)) => Err(failure(what, &Vec::from(tail).join("\n"))),
+    }
 }
 
 /// Reads what `docker` printed when it failed. Only the last lines are kept:

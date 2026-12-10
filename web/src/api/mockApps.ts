@@ -10,23 +10,10 @@ import type { StoreAppDto } from "./generated/StoreAppDto";
 import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
 import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
 import type { StoreHomeDto } from "./generated/StoreHomeDto";
-import { mockInstalled, mockRemoved } from "./mockJobs";
+import { mockInstalled, mockJobsNow, mockRemoved } from "./mockJobs";
+import { SEEDS, type Seed } from "./mocks/storeSeeds";
+import { withPresence, presenceOverview } from "./mocks/presence";
 import { mockNamed } from "./mockSettings";
-
-type Seed = [id: string, name: string, category: string, tagline: string, webPort: number | null];
-
-const SEEDS: Seed[] = [
-  ["photo-vault", "Photo Vault", "Media", "Back up every photo from your phone", 2283],
-  ["movie-night", "Movie Night", "Media", "Stream your films to any screen", 8096],
-  ["tunes", "Tunes", "Media", "Your music library, everywhere", 4533],
-  ["notes-hub", "Notes Hub", "Productivity", "Notes and to-dos that sync", 3010],
-  ["doc-box", "Doc Box", "Productivity", "Scan, tag and find your papers", 8000],
-  ["home-brain", "Home Brain", "Home", "Lights, sensors and routines in one place", 8123],
-  ["dns-shield", "DNS Shield", "Networking", "Block ads for the whole house", 3000],
-  ["tunnel", "Tunnel", "Networking", "Reach home from anywhere", null],
-  ["chat-local", "Chat Local", "AI", "Run language models on your own server", 3080],
-  ["pennies", "Pennies", "Finance", "Budgets without a cloud", 5006],
-];
 
 const CATEGORY_ICONS: Record<string, string> = {
   Media: "play-circle-outline",
@@ -76,7 +63,7 @@ function detail(app: StoreAppSummaryDto): StoreAppDto {
   };
 }
 
-type BaseApp = Omit<AppDto, "customName" | "customIcon">;
+type BaseApp = Omit<AppDto, "customName" | "customIcon" | "presence" | "progress">;
 
 const overview = (): AppsOverviewDto => ({
   dockerAvailable: true,
@@ -84,7 +71,7 @@ const overview = (): AppsOverviewDto => ({
     { id: "movie-night", name: "Movie Night", icon: null, webPort: 8096, webPath: "/", source: { kind: "store", storeId: "movie-night" }, version: "1.4.2", installedAt: "2026-12-01T10:00:00Z", status: "running", containers: [container("movie-night", "running", 8096)] },
     { id: "dns-shield", name: "DNS Shield", icon: null, webPort: 3000, webPath: "/admin", source: { kind: "store", storeId: "dns-shield" }, version: "2.1.0", installedAt: "2026-12-02T10:00:00Z", status: "stopped", containers: [container("dns-shield", "exited", 3000)] },
     { id: "home-brain", name: "Home Brain", icon: null, webPort: 8123, webPath: "/", source: { kind: "imported", from: "homeio" }, version: null, installedAt: "2026-12-03T10:00:00Z", status: "partial", containers: [container("home-brain", "running", 8123), container("home-brain-db", "exited", null)] },
-  ] satisfies BaseApp[]).map(mockNamed),
+  ] satisfies BaseApp[]).map((app) => withPresence(mockNamed(app), mockJobsNow())),
   otherContainers: [container("portainer", "running", 9000)],
 });
 
@@ -92,7 +79,7 @@ const overview = (): AppsOverviewDto => ({
 function withMockInstalls(data: AppsOverviewDto): AppsOverviewDto {
   const extra = [...mockInstalled]
     .filter((id) => !data.apps.some((a) => a.id === id))
-    .map((id) => ({ ...data.apps[0], id, name: APPS.find((a) => a.id === id)?.name ?? id, source: { kind: "store", storeId: id }, version: "1.4.2", status: "running" }) as AppDto);
+    .map((id) => withPresence({ ...data.apps[0], id, name: APPS.find((a) => a.id === id)?.name ?? id, source: { kind: "store", storeId: id }, version: "1.4.2", status: "running" } as AppDto, mockJobsNow()));
   return { ...data, apps: [...data.apps, ...extra].filter((a) => !mockRemoved.has(a.id) || mockInstalled.has(a.id)) };
 }
 
@@ -129,6 +116,7 @@ export function appsMockRoute(method: string, url: URL): unknown {
     return app ? detail(app) : undefined;
   }
   if (path === "/api/v1/apps") return withMockInstalls(overview());
+  if (path === "/api/v1/apps/presence") return presenceOverview(withMockInstalls(overview()), mockJobsNow());
   if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return usage();
   if (/^\/api\/v1\/apps\/[^/]+\/logs$/.test(path)) return logs();
   if (method === "POST" && /^\/api\/v1\/apps\/[^/]+\/(start|stop|restart)$/.test(path)) return null;

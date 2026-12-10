@@ -16,10 +16,12 @@ mod image_version;
 mod install_defaults;
 mod installed_app;
 mod job;
+mod job_log;
 mod logs;
 mod permissions;
 mod port_plan;
 mod ports_runtime;
+mod presence;
 mod status;
 
 pub use app_id::{AppId, ComposeProject};
@@ -39,12 +41,17 @@ pub use image_ref::{ImageRef, short_digest};
 pub use image_version::{AvailableImage, ImagePolicy, LocalImage, ServiceImage, UpdateKind, VERSION_LABEL};
 pub use install_defaults::InstallDefaults;
 pub use installed_app::{CustomApp, InstalledApp};
-pub use job::{AppEvent, Job, JobId, JobKind, JobPhase};
+pub use job::{AppEvent, AppLabel, Job, JobId, JobKind, JobPhase};
+pub use job_log::{
+    JOB_LOG_BYTES, JOB_LOG_LINE_BYTES, JOB_LOG_LINES, JobLog, JobLogEvent, JobLogFeed, JobLogLevel,
+    JobLogLine,
+};
 pub use logs::{LogLine, LogLines, LogQuery, LogSource, LogTail};
 pub use permissions::Permissions;
 pub use port_plan::{PortConflict, PortPlan, carry_ports, plan_ports};
 pub use ports_runtime::{
-    AppEvents, AppFiles, AppNetworks, BackgroundTask, ComposeRunner, ContainerEvent, ContainerEvents,
-    HostPorts, ImageStore, PullProgress, TaskRunner,
+    AppEvents, AppFiles, AppNetworks, BackgroundTask, ComposeLine, ComposeRunner, ContainerEvent,
+    ContainerEvents, HostPorts, ImageStore, PullProgress, TaskRunner,
 };
+pub use presence::AppPresence;
 pub use status::AppStatus;

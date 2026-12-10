@@ -1,7 +1,7 @@
 // One shared feed of app jobs and container changes for the whole UI. It opens a single
 // EventSource while anyone listens, reloads `/jobs` whenever the stream (re)opens or breaks,
 // and retries with a growing delay. In mock mode, where there is no stream, it polls `/jobs`.
-import { canStreamEvents, jobsApi, streamAppEvents, type JobDto } from "@/api/appJobs";
+import { canStreamEvents, jobsApi, streamAppEvents, type JobDto, type PresenceEventDto } from "@/api/appJobs";
 import { anyActive, applyJob, fromList, isFinished, mergeList, type JobsByApp } from "./jobs";
 
 /** What listeners see: jobs per app, and a counter that moves whenever installed apps may have changed. */
@@ -9,6 +9,7 @@ export type AppEventsState = { jobs: JobsByApp; appsVersion: number };
 
 let state: AppEventsState = { jobs: new Map(), appsVersion: 0 };
 const listeners = new Set<() => void>();
+const presenceListeners = new Set<(event: PresenceEventDto) => void>();
 let stop: (() => void) | null = null;
 // When each app last got a live job update, on a counter that moves with every update: a `/jobs`
 // answer must not undo updates that arrived while it was on its way.
@@ -50,6 +51,9 @@ function connectStream(): () => void {
     closeSource = streamAppEvents({
       onJob,
       onApp: () => publish({ ...state, appsVersion: state.appsVersion + 1 }),
+      onPresence: (event) => {
+        for (const listener of presenceListeners) listener(event);
+      },
       onOpen: () => {
         delay = 1_000;
         // After a break, containers may have changed unseen: installed apps reload too.
@@ -96,6 +100,17 @@ export function subscribe(listener: () => void): () => void {
       stop();
       stop = null;
     }
+  };
+}
+
+/**
+ * Hears `presence` events while the feed runs (never in mock mode, which polls). It does not
+ * keep the feed open by itself: pair it with `subscribe`.
+ */
+export function onPresenceEvent(listener: (event: PresenceEventDto) => void): () => void {
+  presenceListeners.add(listener);
+  return () => {
+    presenceListeners.delete(listener);
   };
 }
 

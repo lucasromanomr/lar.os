@@ -13,12 +13,21 @@ import { PortFields } from "./PortFields";
 import { changedChoices, choicesProblem, initialChoices, type PortChoices } from "./ports";
 import styles from "./Install.module.css";
 
-type Props = { storeId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void };
+type Props = {
+  storeId: string;
+  name: string;
+  /** The store's icon, shown with the app while it installs. */
+  icon?: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The install started as job `jobId`. */
+  onStarted?: (jobId: number) => void;
+};
 
 /** Shows what installing an app means (permissions, ports) and starts the install. */
-export function InstallDialog({ storeId, name, open, onOpenChange }: Props) {
+export function InstallDialog({ storeId, name, icon, open, onOpenChange, onStarted }: Props) {
   const plan = useAsync(open ? `plan:${storeId}` : "closed", () => (open ? jobsApi.plan(storeId) : Promise.resolve(undefined)));
-  if (open && plan.data) return <PlanDialog key={storeId} plan={plan.data} name={name} onOpenChange={onOpenChange} />;
+  if (open && plan.data) return <PlanDialog key={storeId} plan={plan.data} name={name} icon={icon} onOpenChange={onOpenChange} onStarted={onStarted} />;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={t("apps.store.install.title", { name })} description={t("apps.store.install.description")} closeLabel={t("common.close")}>
       {plan.failed ? <p className={styles.problem}>{t("common.loadFailed")}</p> : <PlanSkeleton />}
@@ -38,7 +47,9 @@ function PlanSkeleton() {
   );
 }
 
-function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; name: string; onOpenChange: (open: boolean) => void }) {
+type PlanProps = Pick<Props, "name" | "icon" | "onOpenChange" | "onStarted"> & { plan: InstallPreviewDto };
+
+function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   const [choices, setChoices] = useState<PortChoices>(() => initialChoices(plan.ports));
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -52,7 +63,7 @@ function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; nam
     setError(null);
     const approval = elevated ? { approved: plan.permissions } : {};
     jobsApi.install({ storeId: plan.appId, ports: changedChoices(plan.ports, choices), ...approval }).then(
-      (ticket) => (noteStarted(queuedJob(ticket, "install")), onOpenChange(false)),
+      (ticket) => (noteStarted(queuedJob(ticket, "install", { name, icon })), onOpenChange(false), onStarted?.(ticket.jobId)),
       (e: unknown) => (setSending(false), setError(apiErrorText(e, { conflict: "apps.store.install.conflict" }, "apps.store.install.failed"))),
     );
   };

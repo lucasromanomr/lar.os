@@ -10,13 +10,28 @@ use async_trait::async_trait;
 use super::{AppEvent, AppId, ComposeProject, EventStream, ImageRef, LocalImage};
 use crate::DomainError;
 
+/// One line Compose printed while it worked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComposeLine {
+    pub text: String,
+    /// Printed on standard error, where Compose writes its progress too, so
+    /// this alone does not mean something went wrong.
+    pub stderr: bool,
+}
+
 /// Port: `docker compose`, for what only Compose does well (networks,
 /// volumes, dependency order, waiting for health).
 #[async_trait]
 pub trait ComposeRunner: Send + Sync {
     /// Creates or updates the project's containers from `file` without pulling,
     /// and waits until they run (and are healthy, where a check exists).
-    async fn up(&self, project: &ComposeProject, file: &Path) -> Result<(), DomainError>;
+    /// Every line Compose prints goes to `output` as it comes.
+    async fn up(
+        &self,
+        project: &ComposeProject,
+        file: &Path,
+        output: &(dyn Fn(ComposeLine) + Send + Sync),
+    ) -> Result<(), DomainError>;
     /// Stops and removes the project's containers; with `volumes`, its named volumes too.
     async fn down(
         &self,

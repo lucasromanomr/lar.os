@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppFiles, AppId, AppNetwork, AppNetworks, AppRepository, AppSettings, AppSettingsRepository, ComposeFile,
-    ComposeRunner, ContainerEngine, GpuDevices, GpuMode, GpuProbe, HostPorts, ImageRef, ImageStore,
-    InstallDefaults, JobPhase, SHARED_NETWORK, TaskRunner,
+    AppFiles, AppId, AppLabel, AppNetwork, AppNetworks, AppRepository, AppSettings, AppSettingsRepository,
+    ComposeFile, ComposeLine, ComposeRunner, ContainerEngine, GpuDevices, GpuMode, GpuProbe, HostPorts,
+    ImageStore, InstallDefaults, InstalledApp, JobLogLevel, JobPhase, SHARED_NETWORK, TaskRunner,
 };
 use lar_domain::store::{CatalogCache, StoreApp};
 
@@ -102,37 +102,6 @@ impl AppsRuntime {
         }));
     }
 
-    /// Pulls every image of `file`, reporting progress on `job`. Images are
-    /// pulled one after the other; the engine also limits pulls server-wide.
-    pub(super) async fn pull_all(&self, job: &JobHandle, file: &ComposeFile) -> Result<(), DomainError> {
-        let mut images: Vec<ImageRef> = file.images().into_iter().map(|(_, image)| image).collect();
-        images.dedup();
-        self.pull(job, images).await
-    }
-
-    /// Pulls only the images of `file` that are not on the machine yet. An app
-    /// taken over from another system keeps the exact images it ran with.
-    pub(super) async fn pull_missing(&self, job: &JobHandle, file: &ComposeFile) -> Result<(), DomainError> {
-        let mut images: Vec<ImageRef> = Vec::new();
-        for (_, image) in file.images() {
-            if !images.contains(&image) && !self.images.exists(&image).await? {
-                images.push(image);
-            }
-        }
-        self.pull(job, images).await
-    }
-
-    async fn pull(&self, job: &JobHandle, images: Vec<ImageRef>) -> Result<(), DomainError> {
-        let steps = images.len();
-        for (step, image) in images.iter().enumerate() {
-            job.phase(JobPhase::Pulling, format!("downloading {image}"));
-            self.images
-                .pull(image, &|bytes| job.pull_progress(step, steps, bytes))
-                .await?;
-        }
-        Ok(())
-    }
-
     /// Keeps `base` as the app's original file (and as the file the user
     /// accepted), then brings the app up with its saved settings applied.
     pub(super) async fn start(&self, job: &JobHandle, base: &ComposeFile) -> Result<(), DomainError> {
@@ -163,13 +132,25 @@ impl AppsRuntime {
             .write_compose(id, &base.with_settings(settings, &gpu).to_yaml()?)
             .await?;
         job.phase(JobPhase::Starting, "starting containers");
-        self.compose.up(&id.project(), &path).await
+        let output = |line: ComposeLine| job.log(compose_level(&line.text), line.text.trim());
+        self.compose.up(&id.project(), &path, &output).await
+    }
+
+    /// The name and icon jobs show `app` with: the user's own when set.
+    pub(super) async fn label_of(&self, app: &InstalledApp) -> Result<AppLabel, DomainError> {
+        let settings = self.settings.get(&app.id).await?;
+        Ok(AppLabel {
+            name: settings.display_name.unwrap_or_else(|| app.name.clone()),
+            icon: settings.icon_url.or_else(|| app.icon.clone()),
+        })
     }
 
     /// Undoes a failed install: containers, compose files and, when the install
     /// created it, the data folder. Errors here are logged, not returned.
-    pub(super) async fn clean_failed_install(&self, id: &AppId, created_data: bool) {
+    pub(super) async fn clean_failed_install(&self, job: &JobHandle, created_data: bool) {
+        let id = job.app();
         tracing::info!(app = %id, delete_data = created_data, "removing a failed install");
+        job.log(JobLogLevel::Warn, "The install failed: removing what it created");
         let path = self.files.compose_path(id);
         let steps = [
             self.compose.down(&id.project(), Some(&path), false).await,
@@ -182,6 +163,16 @@ impl AppsRuntime {
         ];
         for e in steps.into_iter().filter_map(Result::err) {
             tracing::warn!(app = %id, error = %e, "cleanup after a failed install");
+            job.log(JobLogLevel::Warn, &format!("Cleanup step failed: {e}"));
         }
+    }
+}
+
+/// Compose prints progress and failures alike; a line that names an error is a warning.
+fn compose_level(text: &str) -> JobLogLevel {
+    if text.to_ascii_lowercase().contains("error") {
+        JobLogLevel::Warn
+    } else {
+        JobLogLevel::Info
     }
 }

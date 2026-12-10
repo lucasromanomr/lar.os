@@ -26,7 +26,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 
 ## Context menus
 - On an item: Open, Download (files only), Get Info, Rename / Duplicate, Compress, Extract Here (zip, tar, tar.gz) / Copy, Cut, Paste into Folder (folders, when something was copied) / Share Link, Share on Network and Add to Sidebar (folders) / Move to Trash. With a larger selection the group actions (Download, Duplicate, Compress, Copy, Cut, Move to Trash) apply to all of it and single-item ones are left out.
-- On empty space: Paste (when something was copied), New Folder, Upload Files, Refresh.
+- On empty space: Paste (when something was copied), New Folder, Upload Files, Upload Folder, Refresh.
 - The clipboard is shared by every Files window of the tab. Pasting cut items moves them (items already in the folder stay), copied items are copied with a free "copy" name; a folder is never pasted into itself. Steps run one at a time and the toolbar subtitle names the running one ("Compressing…").
 - Shortcuts: Cmd/Ctrl + C, X, V, D (duplicate) and I (Get Info); menus show them as ⌘ on Apple devices and Ctrl elsewhere.
 - **Get Info**: kind, size (a folder's size and item count come from `GET /files/info`), where and modified date.
@@ -43,7 +43,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 - If the name is taken, the server's answer shows inside the dialog.
 
 ## Upload
-- Dragging files from the computer over the content shows a "Drop to upload" frame. Dropped folders are skipped, with a notice.
+- Dragging files from the computer over the content shows a "Drop to upload" frame. Dropped folders upload whole: their folder tree is created first (merging into folders that already exist, empty ones included), then the files queue as usual, each into its own folder. **Upload Folder…** does the same through the system folder picker (browsers leave empty folders out there). A folder with more than 10,000 items is refused with a notice.
 - The Upload button opens the system file picker (several files at once).
 - Each file becomes a task with a progress bar in a card in the corner, sent one at a time in order. A task can be cancelled.
 - If the name already exists, the task stops and asks **Replace** or **Skip**.
@@ -114,6 +114,17 @@ Built on the design system's motion tokens, so Settings > Appearance > Animation
 - The drop zone springs in and its arrow bobs while files hover; upload and import panels rise into the corner; upload rows settle in.
 - Shared badges pop in; the playlist rows press like buttons.
 
+## Column view
+- A third view, **Columns**, next to Icons and List (toolbar, the "more" menu and Settings > Files). It shows the folders above the open one (up to six), each with the way down highlighted, then the open folder, then a preview of the selected file (large icon or thumbnail, kind, size, date).
+- One click on a folder opens it in the next column; Cmd/Ctrl/Shift-click selects it instead. Clicking an item in a parent column opens that folder (or the folder itself for a file). The strip scrolls to the newest column.
+- Phone-sized windows (under 640 px), Recents and tag views show the list instead; the choice is kept for wider windows.
+- Parent columns keep their last answer per folder so they draw at once while the fresh list loads.
+
+## Tags
+- **Tags…** in the item menu opens a row of seven colours; clicking one switches it on or off for every selected item at once (a dash shows a colour only some of them have). Changes save immediately and roll back with a notice if the server refuses.
+- Tagged items show small overlapping colour dots after their name, in the grid and in the list.
+- The sidebar **Tags** section lists the colours; picking one shows every item with that colour below the root, with the folder each one is in.
+
 ## Drag and drop inside Files
 - Any item can be dragged; dragging a selected item drags the whole selection.
 - Folders in the grid or list, sidebar favourites and network shares accept the drop: it moves the items there, or copies them when Option/Alt (or Ctrl) is held, as in Finder. The target highlights while hovered and the cursor shows copy or move.
@@ -174,4 +185,3 @@ The backend and the reasons behind the sign-in are in `cloud-drives.md`; this is
 - Drag to reorder the sidebar, touch drag on iPhone/iPad, column view.
 - See [files-roadmap.md](files-roadmap.md) for the full gap list and order of work.
 - PDF and text preview.
-- Uploading whole folders.

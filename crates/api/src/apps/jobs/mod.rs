@@ -1,5 +1,6 @@
 //! Background work on apps: install, update, roll back and remove run as jobs
-//! that answer `202` right away; the UI follows them on `GET /events`.
+//! that answer `202` right away; the UI follows them on `GET /events`, their
+//! logs on `GET /jobs/{id}/log`, and app icons on `GET /presence`.
 
 mod compose;
 mod compose_check;
@@ -12,9 +13,12 @@ mod events;
 mod form;
 mod gpu;
 mod install;
+mod job_log;
+mod job_log_stream;
 mod list;
 mod permissions_dto;
 mod plan;
+mod presence;
 mod remove;
 mod rollback;
 mod settings;
@@ -30,9 +34,10 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::{delete, get, post};
 use lar_application::apps::{
-    CheckAppCompose, CheckUpdates, ConvertCustomApp, EditAppCompose, GetAppCompose, GetAppSettings,
-    GetAppVersions, GetGpu, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp,
-    ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
+    CheckAppCompose, CheckUpdates, ConvertCustomApp, EditAppCompose, FollowJobLog, GetAppCompose,
+    GetAppSettings, GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, ListJobs,
+    ListPresence, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings,
+    WatchAppEvents,
 };
 
 pub use compose::{AppComposeDto, ComposeRequest};
@@ -44,6 +49,7 @@ pub use events::ContainerEventDto;
 pub use form::{AppFormDto, EnvVarDto, FormPortDto, FormVolumeDto};
 pub use gpu::GpuDto;
 pub use install::InstallRequest;
+pub use job_log::{JobLogDto, JobLogLevelDto, JobLogLineDto};
 pub use permissions_dto::PermissionsDto;
 pub use plan::{InstallPreviewDto, PlannedPortDto};
 pub use settings_advanced_dto::{
@@ -75,6 +81,9 @@ pub struct AppJobsState {
     pub reset_compose: ResetAppCompose,
     pub gpu: GetGpu,
     pub jobs: ListJobs,
+    pub job_log: GetJobLog,
+    pub follow_log: FollowJobLog,
+    pub presence: ListPresence,
     pub updates: Arc<CheckUpdates>,
     pub versions: GetAppVersions,
     pub events: WatchAppEvents,
@@ -88,6 +97,9 @@ pub fn job_routes(state: AppJobsState) -> Router {
         .route("/custom", post(custom::handle))
         .route("/custom/convert", post(convert::handle))
         .route("/jobs", get(list::handle))
+        .route("/jobs/{id}/log", get(job_log::handle))
+        .route("/jobs/{id}/log/stream", get(job_log_stream::handle))
+        .route("/presence", get(presence::handle))
         .route("/updates", get(updates::handle))
         .route("/gpu", get(gpu::handle))
         .route("/events", get(events::handle))

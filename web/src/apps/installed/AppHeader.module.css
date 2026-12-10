@@ -70,3 +70,14 @@
     border-top: 0.5px solid var(--separator);
   }
 }
+
+/* A job or a restart runs: the pill breathes. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .busy {
+    animation: busy 1.6s var(--ease-in-out) infinite;
+  }
+}
+
+@keyframes busy {
+  50% { opacity: 0.6; }
+}

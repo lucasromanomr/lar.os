@@ -111,3 +111,8 @@
   height: 12px;
   stroke-width: 2.4;
 }
+
+/* The link to the running (or failed) job's log, under its progress. */
+.jobLog {
+  margin: calc(var(--space-2) * -1) 0 0;
+}

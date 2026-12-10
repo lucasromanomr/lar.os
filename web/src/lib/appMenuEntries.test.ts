@@ -26,4 +26,11 @@ describe("app context menu", () => {
     expect(find(entries, "installed.menu.settings")).toMatchObject({ disabled: false });
     expect(find(entries, "installed.open")).toMatchObject({ disabled: true });
   });
+
+  it("offers the running job's log, named after an install or any other job", () => {
+    const base = { url: null, updatable: false, locked: true };
+    expect(find(appMenuEntries(app("running"), { ...base, job: "install" }), "appMenu.installLog")).toMatchObject({ action: { kind: "settings", section: "joblog" }, disabled: false });
+    expect(find(appMenuEntries(app("running"), { ...base, job: "update" }), "appMenu.jobLog")).toBeTruthy();
+    expect(keys(appMenuEntries(app("running"), { ...base, job: null }))).not.toContain("appMenu.jobLog");
+  });
 });
