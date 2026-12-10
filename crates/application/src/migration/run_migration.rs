@@ -7,6 +7,7 @@ use lar_domain::migration::{
 };
 use lar_domain::shares::{ShareName, ShareSpec};
 
+use super::adopt_app::note_unpinned;
 use super::{AdoptApp, LarSide};
 use crate::shares::CreateShare;
 
@@ -72,7 +73,10 @@ impl RunMigration {
                 continue;
             }
             match self.adopt.execute(plan.source, app).await {
-                Ok(()) => item.action = Action::Done,
+                Ok(unpinned) => {
+                    item.action = Action::Done;
+                    note_unpinned(item, &unpinned);
+                }
                 Err(e) => {
                     item.action = Action::Manual;
                     item.note = Some(Note::AdoptionFailed);
@@ -161,7 +165,7 @@ mod tests {
             icon: None,
             web_port: Some(8096),
             project: id.into(),
-            compose: Some("services: {}".into()),
+            compose: Some("services:\n  web:\n    image: jellyfin/jellyfin:10.9\n".into()),
         }
     }
 
@@ -224,8 +228,8 @@ mod tests {
         .await
         .unwrap();
         let apps: Vec<_> = plan.items.iter().filter(|i| i.kind == ItemKind::App).collect();
-        assert!(apps.iter().all(|i| i.action == Action::Done));
-        assert_eq!(world.calls.lock().unwrap().len(), 4);
+        assert!(apps.iter().all(|i| i.action == Action::Done && i.note.is_none()));
+        assert_eq!(world.calls.lock().unwrap().len(), 6);
     }
 
     #[tokio::test]

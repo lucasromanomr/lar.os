@@ -42,6 +42,7 @@ pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Re
         shares: Arc::new(SqliteShareStore::new(db.clone())),
         files_root: files_root.to_string_lossy().into_owned(),
     };
+    let legacy = Arc::new(DockerLegacyStacks::connect());
     let plan = if apply {
         // Apps are installed through the same jobs the web interface uses.
         let shutdown = CancellationToken::new();
@@ -55,14 +56,14 @@ pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Re
         )?);
         let wired = apps_wiring::build(config, db, catalog, trash, &shutdown)?;
         let installer = JobInstaller::new(wired.jobs.custom, wired.jobs.jobs);
-        let adopt = AdoptApp::new(Arc::new(DockerLegacyStacks::connect()), Arc::new(installer));
+        let adopt = AdoptApp::new(legacy, Arc::new(installer));
         let plan = RunMigration::new(source, lar, adopt, create_share)
             .execute()
             .await;
         shutdown.cancel();
         plan?
     } else {
-        PreviewMigration::new(source, lar).execute().await?
+        PreviewMigration::new(source, lar, legacy).execute().await?
     };
     print!("{}", render(&plan));
     if !apply && plan.items.iter().any(|i| i.action == Action::Import) {

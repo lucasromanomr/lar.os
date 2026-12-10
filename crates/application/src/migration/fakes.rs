@@ -8,7 +8,7 @@ use lar_domain::DomainError;
 use lar_domain::apps::{AppRepository, CustomApp, InstalledApp};
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
 use lar_domain::migration::{
-    AppInstaller, LegacyStacks, MigrationSource, Snapshot, SourceAccount, SourceKind,
+    AppInstaller, LegacyStacks, MigrationSource, RunningImage, Snapshot, SourceAccount, SourceKind,
 };
 
 pub struct FixedSource(pub Snapshot);
@@ -74,6 +74,8 @@ pub struct Recorder {
     pub calls: Mutex<Vec<String>>,
     pub fail_install: bool,
     pub fail_park: bool,
+    /// The compose file of the last install.
+    pub installed: Mutex<Option<String>>,
 }
 
 impl Recorder {
@@ -95,12 +97,30 @@ impl LegacyStacks for Recorder {
         self.log(format!("restore {project}"));
         Ok(())
     }
+    /// Every project runs `jellyfin/jellyfin:10.9` from the registry as `web`
+    /// and a locally built `local/tool` as `tool`.
+    async fn images(&self, project: &str) -> Result<Vec<RunningImage>, DomainError> {
+        self.log(format!("images {project}"));
+        Ok(vec![
+            RunningImage {
+                service: "web".into(),
+                image: "jellyfin/jellyfin:10.9".into(),
+                repo_digests: vec!["jellyfin/jellyfin@sha256:running".into()],
+            },
+            RunningImage {
+                service: "tool".into(),
+                image: "local/tool".into(),
+                repo_digests: vec![],
+            },
+        ])
+    }
 }
 
 #[async_trait]
 impl AppInstaller for Recorder {
     async fn install(&self, app: CustomApp) -> Result<(), DomainError> {
         self.log(format!("install {} from {:?}", app.id, app.source));
+        *self.installed.lock().unwrap() = Some(app.compose.clone());
         if self.fail_install {
             return Err(DomainError::Conflict("port 8096 is taken".into()));
         }
