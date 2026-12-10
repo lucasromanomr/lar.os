@@ -123,7 +123,7 @@ async fn updates_rolls_back_and_removes_installed_apps() {
     let (status, body) = send(&app, "DELETE", "/api/v1/apps/notes", None).await;
     assert_eq!(
         (status, body["code"].as_str()),
-        (StatusCode::CONFLICT, Some("conflict")),
+        (StatusCode::CONFLICT, Some("app_busy")),
         "one job per app"
     );
 }

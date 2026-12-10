@@ -26,7 +26,7 @@ export function UsageGroup({ range, onRange: setRange }: UsageGroupProps) {
     >
       <li className={styles.chart}>
         {data ? (
-          <BarChart label={t(`settings.energy.chart.${range}`)} data={energyBars(range, data.points, locale)} highlightLast
+          <BarChart label={t(`settings.energy.chart.${range}`)} data={energyBars(range, data.points, locale, data.utcOffset)} highlightLast
             formatValue={(kwh) => formatKwh(kwh, locale)} />
         ) : <div className={styles.chartPlaceholder} aria-hidden="true" />}
       </li>

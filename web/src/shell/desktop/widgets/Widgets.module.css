@@ -35,10 +35,24 @@
 
 .widget {
   --sq-r: var(--radius-2xl);
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 14px 16px;
+  gap: var(--space-2);
+  padding: 14px 16px 16px;
   min-width: 0;
+  isolation: isolate;
+}
+
+/* A faint glow of the widget's colour from the top corner (::before holds the glass). */
+.widget::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--tone-b) 16%, transparent), transparent 60%);
+  pointer-events: none;
 }
 
 .head {
@@ -49,8 +63,10 @@
 
 .title {
   flex: 1;
-  font-size: var(--text-body);
+  font-size: var(--text-footnote);
   font-weight: var(--weight-semibold);
+  letter-spacing: 0.01em;
+  color: var(--label-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -65,28 +81,59 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: var(--space-2);
   min-height: 0;
 }
 
 .storage {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  justify-content: flex-start;
 }
 
-.bigNumber {
+.ringValue,
+.gaugeValue {
   font-family: var(--font-display);
-  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+
+.ringValue {
+  font-size: 19px;
+}
+
+.ringValue small {
+  font-size: 11px;
+  color: var(--label-2);
+}
+
+.value {
+  font-family: var(--font-display);
+  font-size: 19px;
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
-.bigNumber small {
+.bigNumber {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  margin-top: auto;
+}
+
+.unitPair small {
+  margin-left: 2px;
   font-size: 15px;
+  font-weight: var(--weight-semibold);
+  color: var(--label-2);
 }
 
 .footnote {
@@ -95,31 +142,64 @@
   color: var(--label-2);
 }
 
-.meterRow {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.meterHead {
+.gauges {
   display: flex;
   justify-content: space-between;
-  font-size: var(--text-footnote);
+  margin-top: auto;
+}
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.gaugeValue {
+  font-size: 13px;
+}
+
+.gaugeLabel {
+  font-size: 11px;
   font-weight: var(--weight-semibold);
+  color: var(--label-2);
+}
+
+.network {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-4);
 }
 
 .rates {
   display: flex;
+  flex-direction: column;
   gap: var(--space-3);
+  min-width: 96px;
 }
 
-.rates span {
-  display: inline-flex;
-  align-items: center;
+.rate {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
 }
 
-.rates svg {
-  width: 13px;
-  height: 13px;
+.rateLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  color: var(--label-2);
+}
+
+.rateLabel svg {
+  width: 12px;
+  height: 12px;
+}
+
+.netChart {
+  align-self: stretch;
 }

@@ -11,7 +11,14 @@ use lar_domain::cloudflare::{
 };
 
 #[derive(Default)]
-pub struct FakeStore(pub Mutex<Option<TunnelToken>>);
+pub struct FakeStore(pub Mutex<Option<TunnelToken>>, pub Mutex<bool>);
+
+impl FakeStore {
+    /// While set, `save` fails.
+    pub fn fail_save(&self) -> &Mutex<bool> {
+        &self.1
+    }
+}
 
 #[async_trait]
 impl TunnelStore for FakeStore {
@@ -19,6 +26,9 @@ impl TunnelStore for FakeStore {
         Ok(self.0.lock().unwrap().clone())
     }
     async fn save(&self, t: &TunnelToken) -> Result<(), DomainError> {
+        if *self.1.lock().unwrap() {
+            return Err(DomainError::external("sqlite", "disk full"));
+        }
         *self.0.lock().unwrap() = Some(t.clone());
         Ok(())
     }

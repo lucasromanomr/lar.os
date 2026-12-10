@@ -24,7 +24,7 @@ export function AppList({ overview, menu, onOpen, onOther }: Props) {
               <ListRow
                 leading={<AppIcon icon={Boxes} tone="indigo" size={30} src={app.icon ?? undefined} />}
                 title={app.name}
-                trailing={<AppTrailing app={app} updates={menu.updates} full />}
+                trailing={<AppTrailing app={app} updates={menu.updates} jobs={menu.jobs} full />}
                 onClick={() => onOpen(app.id)}
               />
             </AppMenuArea>

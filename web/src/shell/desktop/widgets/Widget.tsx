@@ -12,12 +12,12 @@ type Props = {
   children: ReactNode;
 };
 
-/** Glass card with a coloured icon and a title; the frame shared by every desktop widget. */
+/** Glass card with a coloured icon, a title and a faint glow of its colour; the frame of every desktop widget. */
 export function Widget({ icon, tone, title, aside, children }: Props) {
   return (
-    <section className={cx(styles.widget, "material", "sq")} aria-label={title}>
+    <section className={cx(styles.widget, "material", "sq")} data-tone={tone} aria-label={title}>
       <header className={styles.head}>
-        <AppIcon icon={icon} tone={tone} size={22} />
+        <AppIcon icon={icon} tone={tone} size={20} />
         <h3 className={styles.title}>{title}</h3>
         {aside && <span className={styles.aside}>{aside}</span>}
       </header>

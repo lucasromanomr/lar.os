@@ -71,9 +71,8 @@ pub(super) async fn replace_base(
             what: "compose edit and rollback",
             reason: format!("{e}; rollback: {back}"),
         })?;
-        Err(DomainError::Conflict(format!(
-            "the app did not start with the edited file, so the previous one is back: {e}"
-        )))
+        let message = format!("the app did not start with the edited file, so the previous one is back: {e}");
+        Err(DomainError::conflict("app_compose_rolled_back", message))
     });
     Ok(ticket)
 }

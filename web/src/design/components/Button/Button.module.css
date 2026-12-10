@@ -28,8 +28,8 @@
 .md { font-size: var(--text-body); }
 .lg { height: var(--control-lg); padding: 0 var(--space-5); font-size: var(--text-callout); }
 
-.primary { background: var(--accent); color: var(--label-on-accent); }
-.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.primary { background: var(--accent-fill); color: var(--label-on-accent); }
+.primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
 
 .secondary { background: var(--fill); color: var(--label); }
 .secondary:hover:not(:disabled) { background: var(--fill-strong); }

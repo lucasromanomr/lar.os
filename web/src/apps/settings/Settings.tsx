@@ -55,7 +55,8 @@ export function Settings() {
   );
 
   return (
-    <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}>
+    <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("settings.toggleSidebar")}>
       {!page ? (
         <PageList onOpen={setPageId} />
       ) : (

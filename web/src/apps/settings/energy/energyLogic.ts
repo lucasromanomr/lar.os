@@ -21,12 +21,17 @@ const LONG: Record<EnergyRange, Intl.DateTimeFormatOptions> = {
   year: { month: "long", year: "numeric" },
 };
 
-/** Chart bars of an energy series, labelled in the viewer's time zone and language. */
-export function energyBars(range: EnergyRange, points: readonly EnergyPointDto[], locale: string, timeZone?: string): BarDatum[] {
-  const axis = new Intl.DateTimeFormat(locale, { ...AXIS[range], timeZone });
-  const long = new Intl.DateTimeFormat(locale, { ...LONG[range], timeZone });
+/**
+ * Chart bars of an energy series, labelled in the viewer's language and in the server's calendar:
+ * the server cuts days and months at `utcOffsetSeconds`, so a bucket must be named in that same
+ * calendar, whatever the browser's own time zone is.
+ */
+export function energyBars(range: EnergyRange, points: readonly EnergyPointDto[], locale: string, utcOffsetSeconds: number): BarDatum[] {
+  // Shift to the server's wall clock and read it as UTC: Intl takes zone names, not plain offsets.
+  const axis = new Intl.DateTimeFormat(locale, { ...AXIS[range], timeZone: "UTC" });
+  const long = new Intl.DateTimeFormat(locale, { ...LONG[range], timeZone: "UTC" });
   return points.map((p) => {
-    const date = new Date(p.start);
+    const date = new Date(Date.parse(p.start) + utcOffsetSeconds * 1000);
     return { label: axis.format(date), description: long.format(date), value: p.kwh };
   });
 }

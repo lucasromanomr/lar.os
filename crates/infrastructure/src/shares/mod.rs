@@ -4,6 +4,7 @@
 mod command;
 mod files_root_folders;
 mod samba_conf_file;
+mod smb_conf_include;
 mod smbpasswd_users;
 mod sqlite_share_store;
 mod system_samba;

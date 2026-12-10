@@ -6,19 +6,8 @@
 .pane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
   padding: 0 var(--space-6) var(--space-8);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.spacer {
-  flex: 1;
 }
 
 .muted {
@@ -26,61 +15,27 @@
   font-size: var(--text-footnote);
 }
 
+/* Problems and notes as tinted callouts, not loose red text. */
 .error,
+.warning,
+.notice {
+  --c: var(--danger);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--c) 25%, transparent);
+  color: var(--c);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
 .warning {
   margin: 0 var(--space-6) var(--space-4);
-  color: var(--danger);
-  font-size: var(--text-footnote);
 }
 
-.error {
-  margin: 0;
-}
-
-.usage {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.stat {
-  font-family: var(--font-display);
-  font-size: var(--text-title2);
-  font-weight: var(--weight-bold);
-}
-
-.logs {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.logsBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.logBox {
-  --sq-r: var(--radius-md);
-  height: 280px;
-  margin: 0;
-  overflow: auto;
-  padding: var(--space-3);
-  background: var(--fill-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-caption);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.stderr {
-  color: var(--danger);
-}
-
-.service {
-  color: var(--label-3);
+.notice {
+  --c: var(--label-2);
 }
 
 /* Sidebar state dot: the full badge does not fit next to a name there. */
@@ -92,17 +47,9 @@
   background: var(--label-3);
 }
 
-.dot[data-status="success"] { background: var(--success); }
-.dot[data-status="warning"] { background: var(--warning); }
-.dot[data-status="danger"] { background: var(--danger); }
-
-.notice {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--fill);
-  font-size: var(--text-footnote);
-}
+.dot[data-status="success"] { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 20%, transparent); }
+.dot[data-status="warning"] { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 20%, transparent); }
+.dot[data-status="danger"] { background: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent); }
 
 /* Going into an app slides its page in from the right; going back brings the list from the left. */
 .forward {
@@ -119,4 +66,48 @@
 
 @keyframes from-left {
   from { opacity: 0; translate: -16px 0; }
+}
+
+@container (max-width: 520px) {
+  .pane {
+    gap: var(--space-5);
+    padding-inline: var(--space-4);
+  }
+
+  .warning {
+    margin-inline: var(--space-4);
+  }
+}
+
+/* A job runs: a small turning arc inside the pill. */
+.busy {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: turn 0.9s linear infinite;
+}
+
+@keyframes turn {
+  to { rotate: 1turn; }
+}
+
+.dot[data-status="accent"] { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Sidebar "update available": a small accent disc with an arrow. */
+.pip {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--label-on-accent);
+}
+
+.pip svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
 }

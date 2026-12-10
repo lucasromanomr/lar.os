@@ -47,6 +47,14 @@ impl RunImport {
         d.cancels.remove(id);
     }
 
+    /// Stops tracking a queued job that will not run before shutdown, so its
+    /// open progress streams end and never hold up the server's shutdown.
+    /// The stored job stays queued; the next start marks it failed.
+    pub fn abandon(&self, id: ImportJobId) {
+        self.deps.hub.finish(id);
+        self.deps.cancels.remove(id);
+    }
+
     async fn run(&self, job: &mut ImportJob, cancel: &CancelSignal) -> Result<(), DomainError> {
         let d = &self.deps;
         if cancel.is_cancelled() {

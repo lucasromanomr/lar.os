@@ -56,6 +56,8 @@ async fn reads_checks_saves_and_resets_the_file() {
     let broken = json!({"yaml": "services: ["});
     let (_, body) = send(&app, "POST", "/api/v1/apps/web/compose/check", Some(broken)).await;
     assert_eq!(body["errors"].as_array().unwrap().len(), 1);
+    assert_eq!(body["errors"][0]["code"], "compose_file_broken");
+    assert!(body["errors"][0]["params"]["detail"].is_string());
 
     let (status, body) = send(&app, "PUT", "/api/v1/apps/web/compose", Some(check)).await;
     assert_eq!(status, StatusCode::ACCEPTED);
@@ -75,12 +77,12 @@ async fn rejects_bad_files_and_unknown_apps() {
     let (status, body) = send(&app, "PUT", "/api/v1/apps/web/compose", Some(bad)).await;
     assert_eq!(
         (status, &body["code"]),
-        (StatusCode::BAD_REQUEST, &json!("invalid"))
+        (StatusCode::BAD_REQUEST, &json!("compose_no_services"))
     );
     let (status, body) = send(&app, "DELETE", "/api/v1/apps/web/compose", None).await;
     assert_eq!(
         (status, &body["code"]),
-        (StatusCode::BAD_REQUEST, &json!("invalid"))
+        (StatusCode::BAD_REQUEST, &json!("app_compose_not_edited"))
     );
     let (status, _) = send(&app, "GET", "/api/v1/apps/ghost/compose", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);

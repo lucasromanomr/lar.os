@@ -7,14 +7,16 @@ mod get_time_machine;
 mod list;
 mod set_password;
 mod set_time_machine;
+mod setup;
 mod update;
 
 use std::future::Future;
 
 use axum::Router;
-use axum::routing::{get, patch, put};
+use axum::routing::{get, patch, post, put};
 use lar_application::shares::{
-    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, UpdateShare,
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
+    UpdateShare,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::Username;
@@ -27,6 +29,7 @@ use crate::error::ApiError;
 pub use create::CreateShareRequest;
 pub use set_password::SetSmbPasswordRequest;
 pub use set_time_machine::SetTimeMachineRequest;
+pub use setup::SambaSetupDto;
 pub use update::UpdateShareRequest;
 
 /// Use cases of the shares feature.
@@ -39,6 +42,8 @@ pub struct SharesState {
     pub set_password: SetSmbPassword,
     pub get_time_machine: GetTimeMachine,
     pub set_time_machine: SetTimeMachine,
+    /// Adds the `include =` line to `smb.conf` on request.
+    pub setup: SetUpSamba,
 }
 
 /// Routes under `/api/v1/shares`.
@@ -46,6 +51,7 @@ pub fn routes(state: SharesState) -> Router {
     Router::new()
         .route("/", get(list::handle).post(create::handle))
         .route("/{id}", patch(update::handle).delete(delete::handle))
+        .route("/setup", post(setup::handle))
         .route("/users/{username}/password", put(set_password::handle))
         .route(
             "/time-machine",
@@ -111,7 +117,8 @@ pub struct SambaStatusDto {
     pub installed: bool,
     pub running: bool,
     /// `smb.conf` lacks `include = <configPath>` in its `[global]` section:
-    /// shares are saved but not served until it is added.
+    /// shares are saved but not served until `POST /api/v1/shares/setup` (or
+    /// the start-up sync outside trial mode) adds it.
     pub needs_include: bool,
     /// LarOS's include file.
     pub config_path: String,

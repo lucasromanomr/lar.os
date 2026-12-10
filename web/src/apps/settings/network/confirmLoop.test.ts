@@ -7,7 +7,7 @@ class HttpError extends Error {
   }
 }
 
-function setup(confirm: (token: string) => Promise<void>, expiresInSeconds = 60) {
+function setup(confirm: (token: string, signal: AbortSignal) => Promise<void>, expiresInSeconds = 60) {
   const ticks: number[] = [];
   const done: ConfirmOutcome[] = [];
   const loop = startConfirmLoop({
@@ -28,7 +28,7 @@ describe("startConfirmLoop", () => {
     const confirm = vi.fn(() => Promise.resolve());
     const { done, ticks } = setup(confirm);
     await vi.advanceTimersByTimeAsync(0);
-    expect(confirm).toHaveBeenCalledWith("t0k");
+    expect(confirm).toHaveBeenCalledWith("t0k", expect.any(AbortSignal));
     expect(done).toEqual(["kept"]);
     expect(ticks[0]).toBe(60);
   });
@@ -110,6 +110,24 @@ describe("startConfirmLoop", () => {
     resolve();
     await vi.advanceTimersByTimeAsync(0);
     // The server already kept it: reporting "kept" is the truth.
+    expect(done).toEqual(["kept"]);
+  });
+
+  it("aborts an attempt that stalls and tries again", async () => {
+    const signals: AbortSignal[] = [];
+    const confirm = vi.fn((_token: string, signal: AbortSignal) => {
+      signals.push(signal);
+      if (signals.length > 1) return Promise.resolve();
+      // Never answers by itself; only the abort ends it.
+      return new Promise<void>((_resolve, reject) => signal.addEventListener("abort", () => reject(new HttpError(0))));
+    });
+    const { done } = setup(confirm);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(signals[0]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[0]?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(confirm).toHaveBeenCalledTimes(2);
     expect(done).toEqual(["kept"]);
   });
 });

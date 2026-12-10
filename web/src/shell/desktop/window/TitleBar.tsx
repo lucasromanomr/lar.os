@@ -19,12 +19,14 @@ type Props = {
   onClose: () => void;
   onSnap: (zone: SnapZone) => void;
   onRestore: () => void;
+  /** Set in Mission Control, where only the tile picks. */
+  inert?: boolean;
 };
 
 /** App icon and name on the left, round minimize / zoom / close buttons on the right. */
-export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimize, onToggleMaximize, onClose, onSnap, onRestore }: Props) {
+export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimize, onToggleMaximize, onClose, onSnap, onRestore, inert }: Props) {
   return (
-    <header className={styles.titleBar} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
+    <header className={styles.titleBar} inert={inert} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
       <AppIcon icon={app.icon} tone={app.tone} size={26} />
       <h2 id={titleId} className={styles.title}>
         {t(app.titleKey)}

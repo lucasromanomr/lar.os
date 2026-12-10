@@ -8,7 +8,8 @@ use lar_domain::files::{ByteRange, ByteStream, Download, Entry, FileName, FileSt
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio_util::io::{ReaderStream, StreamReader};
 
-use super::jail::{Jail, ensure_free, entry_at, entry_from, io_error, move_path};
+use super::jail::{Jail, ensure_free, entry_at, entry_from, io_error};
+use super::moving::move_path;
 
 /// Chunk size of downloads: large enough for video, small enough for a Pi.
 const CHUNK: usize = 64 * 1024;
@@ -46,6 +47,17 @@ impl LocalFileStore {
     }
 }
 
+/// Only regular files download: folders, FIFOs, sockets and devices are refused.
+fn regular_file(meta: &std::fs::Metadata, path: &RelativePath) -> Result<(), DomainError> {
+    if meta.is_dir() {
+        return Err(DomainError::Invalid(format!("{path} is a folder")));
+    }
+    if !meta.is_file() {
+        return Err(DomainError::Invalid(format!("{path} is not a regular file")));
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl FileStore for LocalFileStore {
     async fn list(&self, dir: &RelativePath) -> Result<Vec<Entry>, DomainError> {
@@ -73,16 +85,18 @@ impl FileStore for LocalFileStore {
 
     async fn download(&self, path: &RelativePath, range: Option<ByteRange>) -> Result<Download, DomainError> {
         let real = self.jail.real(path).await?;
+        // Checked before opening: opening a FIFO for reading blocks until a writer shows up.
+        let meta = tokio::fs::metadata(&real).await.map_err(|e| io_error(e, path))?;
+        regular_file(&meta, path)?;
         let mut file = tokio::fs::File::open(&real)
             .await
             .map_err(|e| io_error(e, path))?;
         let meta = file.metadata().await.map_err(|e| io_error(e, path))?;
-        if meta.is_dir() {
-            return Err(DomainError::Invalid(format!("{path} is a folder")));
-        }
+        regular_file(&meta, path)?;
         let entry = entry_from(path.clone(), &meta);
         let Some(range) = range else {
-            let body = ByteStream::new(ReaderStream::with_capacity(file, CHUNK));
+            // Never more than the announced Content-Length, even if the file grows meanwhile.
+            let body = ByteStream::new(ReaderStream::with_capacity(file.take(entry.size_bytes), CHUNK));
             return Ok(Download::Full { entry, body });
         };
         let Some((first, last)) = range.resolve(entry.size_bytes) else {
@@ -191,7 +205,9 @@ impl FileStore for LocalFileStore {
         let new_path = to_dir.child(&name);
         let target = dir.join(name.as_str());
         ensure_free(&target, &new_path).await?;
-        move_path(&source, &target).await.map_err(|e| io_error(e, from))?;
+        move_path(&source, &target)
+            .await
+            .map_err(|e| io_error(e.into_io(), from))?;
         entry_at(&target, new_path).await
     }
 }
@@ -438,6 +454,43 @@ mod tests {
             f.store.download(&p("nope"), None).await,
             Err(DomainError::NotFound(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn fifos_are_refused_without_blocking() {
+        let f = fixture();
+        let fifo = f.root.join("docs/pipe");
+        rustix::fs::mknodat(
+            rustix::fs::CWD,
+            &fifo,
+            rustix::fs::FileType::Fifo,
+            rustix::fs::Mode::from_raw_mode(0o600),
+            0,
+        )
+        .unwrap();
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            f.store.download(&p("docs/pipe"), None),
+        )
+        .await
+        .expect("download blocked on a FIFO");
+        assert!(matches!(result, Err(DomainError::Invalid(_))));
+    }
+
+    #[tokio::test]
+    async fn full_downloads_stop_at_the_announced_size() {
+        use std::io::Write as _;
+        let f = fixture();
+        let Download::Full { entry, body } = f.store.download(&p("docs/a.txt"), None).await.unwrap() else {
+            panic!("expected a full download");
+        };
+        fs::OpenOptions::new()
+            .append(true)
+            .open(f.root.join("docs/a.txt"))
+            .unwrap()
+            .write_all(b" and more")
+            .unwrap();
+        assert_eq!(read_all(body).await.len() as u64, entry.size_bytes);
     }
 
     fn names_in(dir: &Path) -> Vec<String> {

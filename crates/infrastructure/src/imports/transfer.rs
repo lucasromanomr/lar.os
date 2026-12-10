@@ -1,7 +1,7 @@
 //! One streamed copy into the files root: hidden temp file next to the target,
 //! fsync, modification time, then an atomic rename that never overwrites.
 
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::PathBuf;
 
 use lar_domain::DomainError;
@@ -39,12 +39,8 @@ pub(super) async fn transfer(
         .open(&source)
         .await
         .map_err(|e| io_error(e, &op.source))?;
-    if !input
-        .metadata()
-        .await
-        .map_err(|e| io_error(e, &op.source))?
-        .is_file()
-    {
+    let opened = input.metadata().await.map_err(|e| io_error(e, &op.source))?;
+    if !opened.is_file() {
         return Err(DomainError::Invalid(format!(
             "{} is not a regular file",
             op.source
@@ -92,6 +88,19 @@ pub(super) async fn transfer(
     .map_err(|e| io_error(e, &op.target))?;
 
     if mode == ImportMode::Move {
+        // Only the file that was read is removed: if something replaced the
+        // name meanwhile (an upload that finished), that new file is kept.
+        // shortcut: the check and the unlink are two steps; Linux has no unlink
+        // by file handle, and a replacement in that instant is not caught.
+        let now = tokio::fs::symlink_metadata(&source)
+            .await
+            .map_err(|e| DomainError::external("import (copied, but the source was not removed)", e))?;
+        if (now.dev(), now.ino()) != (opened.dev(), opened.ino()) {
+            return Err(DomainError::Conflict(format!(
+                "{} was copied, but it was replaced meanwhile, so it was kept",
+                op.source
+            )));
+        }
         tokio::fs::remove_file(&source)
             .await
             .map_err(|e| DomainError::external("import (copied, but the source was not removed)", e))?;

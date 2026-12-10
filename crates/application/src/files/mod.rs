@@ -27,7 +27,7 @@ pub use download_file::DownloadFile;
 pub use extract_archive::ExtractArchive;
 pub use get_entry_info::GetEntryInfo;
 pub use get_sidebar::GetSidebar;
-pub use get_thumbnail::GetThumbnail;
+pub use get_thumbnail::{GetThumbnail, Thumbnail};
 pub use list_directory::ListDirectory;
 pub use list_trash::ListTrash;
 pub use move_entry::MoveEntry;

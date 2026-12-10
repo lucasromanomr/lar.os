@@ -1,6 +1,6 @@
 import { Layers, PanelBottom, Sparkles } from "@/design/icons";
 import type { CSSProperties } from "react";
-import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, useAnimations, useAppearance } from "@/design";
+import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, radioGroupItems, useAnimations, useAppearance } from "@/design";
 import { t } from "@/i18n";
 import { changeAppearance } from "@/shell/common/serverSettings";
 import { useServerSettings } from "@/shell/common/useServerSettings";
@@ -18,12 +18,14 @@ export function AppearancePage() {
   const [appearance] = useAppearance();
   const [animations, setAnimations] = useAnimations();
   const setAppearance = changeAppearance;
+  const themeItem = radioGroupItems(THEMES, appearance.theme, (theme) => setAppearance({ theme }));
+  const accentItem = radioGroupItems(ACCENTS, appearance.accent, (accent) => setAppearance({ accent }));
   return (
     <div className={styles.page}>
       <ListGroup title={t("settings.appearance.theme")}>
         <div className={styles.themes} role="radiogroup" aria-label={t("settings.appearance.theme")}>
           {THEMES.map((theme) => (
-            <button key={theme} type="button" role="radio" aria-checked={appearance.theme === theme} className={styles.themeOption} onClick={() => setAppearance({ theme })}>
+            <button key={theme} type="button" {...themeItem(theme)} className={styles.themeOption}>
               <span className={cx(styles.themePreview, "sq")} data-preview={theme} aria-hidden="true">
                 <i style={{ left: "8%", top: "12%", width: "30%", height: "46%" }} />
                 <i style={{ right: "8%", top: "12%", width: "16%", height: "24%" }} />
@@ -37,10 +39,9 @@ export function AppearancePage() {
       <ListGroup title={t("settings.appearance.accent")}>
         <div className={styles.swatches} role="radiogroup" aria-label={t("settings.appearance.accent")}>
           {ACCENTS.map((accent) => (
-            <button key={accent} type="button" role="radio" aria-checked={appearance.accent === accent}
+            <button key={accent} type="button" {...accentItem(accent)}
               aria-label={t(`settings.accent.${accent}`)} title={t(`settings.accent.${accent}`)}
-              className={styles.swatch} data-swatch={accent} style={{ "--swatch": `var(--swatch-${accent})` } as CSSProperties}
-              onClick={() => setAppearance({ accent })} />
+              className={styles.swatch} data-swatch={accent} style={{ "--swatch": `var(--swatch-${accent})` } as CSSProperties} />
           ))}
         </div>
       </ListGroup>

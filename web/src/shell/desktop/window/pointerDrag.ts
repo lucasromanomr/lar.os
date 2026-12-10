@@ -1,6 +1,14 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 
-export type DragMove = { dx: number; dy: number; clientX: number; clientY: number; altKey: boolean };
+export type DragMove = {
+  dx: number;
+  dy: number;
+  clientX: number;
+  clientY: number;
+  altKey: boolean;
+  /** Only on the end callback: the browser cancelled the gesture (its coordinates mean nothing). */
+  cancelled?: boolean;
+};
 
 /**
  * Follows a primary-button pointer drag started on `event.currentTarget` and reports the
@@ -29,7 +37,7 @@ export function startPointerDrag(
     target.removeEventListener("pointermove", move);
     target.removeEventListener("pointerup", end);
     target.removeEventListener("pointercancel", end);
-    onEnd(toMove(e));
+    onEnd({ ...toMove(e), cancelled: e.type === "pointercancel" });
   };
   target.addEventListener("pointermove", move);
   target.addEventListener("pointerup", end);

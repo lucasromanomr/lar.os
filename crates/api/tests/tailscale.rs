@@ -12,7 +12,7 @@ use lar_api::protect;
 use lar_api::tailscale::{self, TailscaleState};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::tailscale::{
-    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, GetTailscaleStatus,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
     InstallTailscale, ListExposures, LogoutTailscale, StartTailscaleService,
 };
 use lar_domain::DomainError;
@@ -89,6 +89,9 @@ impl TailscaleClient for Fake {
     }
     async fn served(&self) -> Result<Vec<ServedPort>, DomainError> {
         Ok(self.served.lock().unwrap().clone())
+    }
+    async fn ports_in_use(&self) -> Result<Vec<u16>, DomainError> {
+        Ok(self.served.lock().unwrap().iter().map(|e| e.port).collect())
     }
     async fn serve(&self, e: &ServedPort) -> Result<(), DomainError> {
         self.log
@@ -180,6 +183,7 @@ impl RouteRepository for OneRoute {
 fn state(fake: &Fake) -> TailscaleState {
     let client: Arc<dyn TailscaleClient> = Arc::new(fake.clone());
     let exposures = Arc::new(Exposures::default());
+    let lock = ExposureLock::default();
     TailscaleState {
         status: GetTailscaleStatus::new(client.clone()),
         install: InstallTailscale::new(client.clone()),
@@ -193,8 +197,9 @@ fn state(fake: &Fake) -> TailscaleState {
             client.clone(),
             Arc::new(Listeners),
             Arc::new(OneRoute),
+            lock.clone(),
         ),
-        delete_exposure: DeleteExposure::new(exposures, client, Arc::new(Listeners)),
+        delete_exposure: DeleteExposure::new(exposures, client, Arc::new(Listeners), lock),
     }
 }
 
