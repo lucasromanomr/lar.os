@@ -6,7 +6,8 @@
 export type SambaStatusDto = { installed: boolean, running: boolean, 
 /**
  * `smb.conf` lacks `include = <configPath>` in its `[global]` section:
- * shares are saved but not served until it is added.
+ * shares are saved but not served until `POST /api/v1/shares/setup` (or
+ * the start-up sync outside trial mode) adds it.
  */
 needsInclude: boolean, 
 /**

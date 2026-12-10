@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
@@ -8,12 +9,12 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use lar_api::auth::AuthState;
-use lar_api::protect;
 use lar_api::shares::{self, SharesState};
+use lar_api::{protect, trial};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::shares::{
-    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
-    UpdateShare,
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
+    SharesCoordinator, UpdateShare,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::{
@@ -22,8 +23,8 @@ use lar_domain::auth::{
 };
 use lar_domain::files::RelativePath;
 use lar_domain::shares::{
-    SambaConfig, SambaService, SambaUsers, Share, ShareFolders, ShareId, ShareSpec, ShareStore, SmbPassword,
-    TimeMachine,
+    IncludeChange, SambaConfig, SambaService, SambaUsers, Share, ShareFolders, ShareId, ShareSpec,
+    ShareStore, SmbPassword, TimeMachine,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -86,6 +87,21 @@ struct Samba {
     installed: bool,
     files: Mutex<Vec<String>>,
     passwords: Mutex<Vec<String>>,
+    /// smb.conf already includes our file.
+    included: AtomicBool,
+    /// Adding the include fails this way: `missing`, `refused` or `no-testparm`.
+    setup_fails: Option<&'static str>,
+    /// smbd can be neither reloaded nor restarted.
+    stuck: bool,
+}
+
+impl Samba {
+    fn installed() -> Self {
+        Self {
+            installed: true,
+            ..Self::default()
+        }
+    }
 }
 
 #[async_trait]
@@ -101,7 +117,16 @@ impl SambaConfig for Samba {
         "/etc/samba/lar.conf"
     }
     async fn is_included(&self) -> Result<bool, DomainError> {
-        Ok(false)
+        Ok(self.included.load(Ordering::SeqCst))
+    }
+    async fn add_include(&self) -> Result<IncludeChange, DomainError> {
+        match self.setup_fails {
+            Some("missing") => Err(DomainError::NotFound("/etc/samba/smb.conf".into())),
+            Some("refused") => Err(DomainError::Invalid("Samba refused smb.conf".into())),
+            Some(_) => Err(DomainError::Unavailable("testparm")),
+            None if self.included.swap(true, Ordering::SeqCst) => Ok(IncludeChange::AlreadyPresent),
+            None => Ok(IncludeChange::Added),
+        }
     }
 }
 
@@ -114,6 +139,15 @@ impl SambaService for Samba {
         self.installed
     }
     async fn reload(&self) -> Result<(), DomainError> {
+        if self.stuck {
+            return Err(DomainError::external("smbcontrol", "smbd not running"));
+        }
+        Ok(())
+    }
+    async fn restart(&self) -> Result<(), DomainError> {
+        if self.stuck {
+            return Err(DomainError::external("systemctl", "smbd failed"));
+        }
         Ok(())
     }
 }
@@ -169,7 +203,8 @@ fn state_with(samba: Arc<Samba>) -> SharesState {
         delete: DeleteShare::new(coordinator.clone()),
         set_password: SetSmbPassword::new(coordinator.clone(), users.clone(), samba),
         get_time_machine: GetTimeMachine::new(coordinator.clone()),
-        set_time_machine: SetTimeMachine::new(coordinator, users),
+        set_time_machine: SetTimeMachine::new(coordinator.clone(), users),
+        setup: SetUpSamba::new(coordinator),
     }
 }
 
@@ -439,6 +474,64 @@ async fn concurrent_creates_all_land_in_the_file() {
     }
 }
 
+#[tokio::test]
+async fn setup_adds_the_include_and_the_status_follows() {
+    let app = app_with(Arc::new(Samba::installed()));
+    let (_, before, _) = send(&app, "GET", "/api/v1/shares", None).await;
+    assert_eq!(before["status"]["needsInclude"], true);
+    let (status, json, _) = send(&app, "POST", "/api/v1/shares/setup", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json, json!({ "changed": true, "reloaded": true }));
+    let (_, after, _) = send(&app, "GET", "/api/v1/shares", None).await;
+    assert_eq!(after["status"]["needsInclude"], false);
+    let (_, again, _) = send(&app, "POST", "/api/v1/shares/setup", None).await;
+    assert_eq!(again, json!({ "changed": false, "reloaded": true }));
+}
+
+#[tokio::test]
+async fn setup_failures_have_their_own_codes() {
+    for (fails, code, name) in [
+        ("missing", StatusCode::NOT_FOUND, "not_found"),
+        ("refused", StatusCode::BAD_REQUEST, "invalid"),
+        ("no-testparm", StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+    ] {
+        let app = app_with(Arc::new(Samba {
+            setup_fails: Some(fails),
+            ..Samba::installed()
+        }));
+        let (status, json, _) = send(&app, "POST", "/api/v1/shares/setup", None).await;
+        assert_eq!(status, code, "{fails}");
+        assert_eq!(json["code"], name, "{fails}");
+        let (_, list, _) = send(&app, "GET", "/api/v1/shares", None).await;
+        assert_eq!(list["status"]["needsInclude"], true, "{fails}");
+    }
+    let (status, json, _) = send(&app(), "POST", "/api/v1/shares/setup", None).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "no Samba at all");
+    assert_eq!(json["code"], "unavailable");
+}
+
+#[tokio::test]
+async fn setup_reports_a_samba_that_would_not_reload() {
+    let app = app_with(Arc::new(Samba {
+        stuck: true,
+        ..Samba::installed()
+    }));
+    let (status, json, _) = send(&app, "POST", "/api/v1/shares/setup", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json, json!({ "changed": true, "reloaded": false }));
+}
+
+#[tokio::test]
+async fn setup_is_refused_in_trial_mode_and_changes_nothing() {
+    let samba = Arc::new(Samba::installed());
+    let app = trial::guard(app_with(samba.clone()));
+    let (status, json, _) = send(&app, "POST", "/api/v1/shares/setup", None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(json["code"], "trial_mode");
+    assert!(!samba.included.load(Ordering::SeqCst));
+    assert!(samba.files.lock().unwrap().is_empty());
+}
+
 // ---- session ----------------------------------------------------------------
 
 /// Auth ports with no users and no sessions: every protected request is anonymous.
@@ -518,6 +611,7 @@ async fn needs_a_session() {
         ("PUT", "/api/v1/shares/users/lucas/password"),
         ("GET", "/api/v1/shares/time-machine"),
         ("PUT", "/api/v1/shares/time-machine"),
+        ("POST", "/api/v1/shares/setup"),
     ] {
         let (status, json, _) = send(&app, method, uri, None).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");

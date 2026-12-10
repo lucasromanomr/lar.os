@@ -1,5 +1,7 @@
 // Fake `/api/v1/shares` for `VITE_MOCK=1`. `?samba=missing` or `?samba=include` show the other
-// Samba states; by default Samba is installed and running.
+// Samba states; by default Samba is installed and running. With `?samba=include` the "Set up
+// automatically" button works; `?samba=setupfails` shows the same state but the setup is refused
+// by Samba's check (testparm). Add `trial` (`?samba=include&trial`) to see trial mode.
 
 import type { ShareDto } from "./generated/ShareDto";
 import type { SambaStatusDto } from "./generated/SambaStatusDto";
@@ -11,16 +13,33 @@ let shares: ShareDto[] = [
   { id: 1, name: "Media", path: "Media", readOnly: false, guestAccess: false, users: ["lucas"] },
   { id: 2, name: "Fotos", path: "Photos", readOnly: true, guestAccess: true, users: ["lucas"] },
 ];
+/** Set once the fake setup succeeded, so the include is no longer missing. */
+let includeAdded = false;
 let timeMachine: TimeMachineDto = { enabled: true, name: "Time Machine", path: "TimeMachine", quotaGb: 500, users: ["lucas"] };
 
+function sambaMode(): string | null {
+  return new URLSearchParams(globalThis.location?.search ?? "").get("samba");
+}
+
 function sambaStatus(): SambaStatusDto {
-  const mode = new URLSearchParams(globalThis.location?.search ?? "").get("samba");
+  const mode = sambaMode();
   return {
     installed: mode !== "missing",
     running: mode !== "missing",
-    needsInclude: mode === "include",
+    needsInclude: (mode === "include" || mode === "setupfails") && !includeAdded,
     configPath: "/etc/samba/lar.conf",
   };
+}
+
+function setup(): Response {
+  if (globalThis.location?.search.includes("trial") === true) {
+    return apiError(403, "trial_mode", "disabled in trial mode while Home io runs on this machine");
+  }
+  if (!sambaStatus().installed) return apiError(503, "unavailable", "samba is not available on this machine");
+  if (sambaMode() === "setupfails") return apiError(400, "invalid", "Samba refused smb.conf with LarOS's include line");
+  const changed = sambaStatus().needsInclude;
+  includeAdded = true;
+  return json(200, { changed, reloaded: true });
 }
 
 function nameTaken(name: string, exceptId: number | null): boolean {
@@ -49,6 +68,7 @@ export function sharesMock(method: string, pathname: string, body: unknown): Res
   const rest = pathname.slice("/api/v1/shares".length).replace(/^\//, "");
   if (rest === "" && method === "GET") return json(200, { shares, status: sambaStatus() });
   if (rest === "" && method === "POST") return upsert(null, body as Partial<ShareDto>);
+  if (rest === "setup" && method === "POST") return setup();
   if (rest === "time-machine") {
     if (method === "PUT") timeMachine = { quotaGb: null, users: [], ...(body as Partial<TimeMachineDto>) } as TimeMachineDto;
     return json(200, timeMachine);

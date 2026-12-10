@@ -12,21 +12,22 @@ pub struct ThumbnailQuery {
     path: String,
 }
 
-/// `GET /api/v1/files/thumbnail?path=<file.pdf>`: PNG of the first page, cached by the browser for a day.
+/// `GET /api/v1/files/thumbnail?path=<file>`: PNG of a PDF's first page or JPEG of a photo or video
+/// frame, cached by the browser for a day.
 pub async fn handle(
     State(state): State<FilesState>,
     Query(q): Query<ThumbnailQuery>,
 ) -> Result<Response, ApiError> {
     let path = RelativePath::parse(&q.path)?;
-    let png = state.thumbnail.execute(&path).await?;
+    let thumbnail = state.thumbnail.execute(&path).await?;
     Ok((
         [
-            (header::CONTENT_TYPE, "image/png"),
+            (header::CONTENT_TYPE, thumbnail.mime),
             // The URL does not change when the file does; a day is the trade-off for a Pi.
             (header::CACHE_CONTROL, "private, max-age=86400"),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         ],
-        png,
+        thumbnail.bytes,
     )
         .into_response())
 }
