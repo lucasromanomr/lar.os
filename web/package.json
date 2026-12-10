@@ -19,6 +19,7 @@
     "@hugeicons/react": "^1.1.11",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "pdfjs-dist": "^6.5.438",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
