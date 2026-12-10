@@ -1,0 +1,96 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--label-2);
+}
+
+.input {
+  --sq-r: var(--radius-sm);
+  height: var(--control-lg);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+  transition: box-shadow var(--duration-fast);
+}
+
+.input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 0.5px var(--separator), 0 0 0 3px var(--focus-ring);
+}
+
+.input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.error {
+  font-size: var(--text-footnote);
+  color: var(--danger);
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--fill);
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--space-3);
+  width: 15px;
+  height: 15px;
+  color: var(--label-2);
+  pointer-events: none;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 calc(var(--space-3) + 20px) 0 calc(var(--space-3) + 22px);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+}
+
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.searchInput::placeholder {
+  color: var(--label-2);
+}
+
+.searchInput:focus {
+  outline: none;
+}
+
+.search:focus-within {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.clear {
+  position: absolute;
+  right: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--label-3);
+  color: var(--surface);
+}
+
+.clear svg {
+  width: 11px;
+  height: 11px;
+}
