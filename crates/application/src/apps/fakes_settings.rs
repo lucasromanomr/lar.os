@@ -1,8 +1,8 @@
-//! The fake machine's settings store and Docker networks.
+//! The fake machine's settings store, Docker networks and GPU.
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppNetworks, AppSettings, AppSettingsRepository};
+use lar_domain::apps::{AppId, AppNetworks, AppSettings, AppSettingsRepository, GpuDevices, GpuProbe};
 
 use super::fakes_world::World;
 
@@ -43,5 +43,17 @@ impl AppNetworks for World {
             }
         });
         Ok(())
+    }
+}
+
+/// A server with one render node owned by group 993.
+#[async_trait]
+impl GpuProbe for World {
+    async fn detect(&self) -> Result<GpuDevices, DomainError> {
+        Ok(GpuDevices {
+            render_nodes: vec!["/dev/dri/renderD128".into()],
+            groups: vec![993],
+            ..GpuDevices::default()
+        })
     }
 }

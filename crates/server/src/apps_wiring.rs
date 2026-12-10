@@ -8,15 +8,15 @@ use anyhow::Context;
 use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
     AppsRuntime, AutoUpdateApps, CheckUpdates, ControlApp, ConvertCustomApp, GetAppLogs, GetAppSettings,
-    GetAppStats, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp,
-    RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
+    GetAppStats, GetGpu, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall,
+    RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::{
-    BollardEngine, BroadcastAppEvents, DockerComposeCli, LarComposeSources, LocalAppFiles, ProcHostPorts,
-    SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch, host_timezone,
+    BollardEngine, BroadcastAppEvents, DockerComposeCli, HostGpuProbe, LarComposeSources, LocalAppFiles,
+    ProcHostPorts, SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch, host_timezone,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -46,6 +46,7 @@ pub fn build(
         repo: repo.clone(),
         settings: Arc::new(SqliteAppSettings::new(db)),
         networks: engine.clone(),
+        gpu: Arc::new(HostGpuProbe::new("/dev", engine.as_ref().clone())),
         engine: engine.clone(),
         images: engine.clone(),
         compose: Arc::new(DockerComposeCli::default()),
@@ -88,6 +89,7 @@ pub fn build(
             remove: RemoveApp::new(rt.clone()),
             settings: GetAppSettings::new(rt.clone()),
             update_settings: UpdateAppSettings::new(rt.clone()),
+            gpu: GetGpu::new(rt.gpu.clone()),
             jobs: ListJobs::new(rt.board.clone()),
             updates,
             events: watch,

@@ -7,8 +7,8 @@ use std::sync::Arc;
 use lar_domain::DomainError;
 use lar_domain::apps::{
     AppFiles, AppId, AppNetwork, AppNetworks, AppRepository, AppSettings, AppSettingsRepository, ComposeFile,
-    ComposeRunner, ContainerEngine, HostPorts, ImageRef, ImageStore, InstallDefaults, JobPhase,
-    SHARED_NETWORK, TaskRunner,
+    ComposeRunner, ContainerEngine, GpuDevices, GpuMode, GpuProbe, HostPorts, ImageRef, ImageStore,
+    InstallDefaults, JobPhase, SHARED_NETWORK, TaskRunner,
 };
 use lar_domain::store::{CatalogCache, StoreApp};
 
@@ -21,6 +21,7 @@ pub struct AppsRuntime {
     pub repo: Arc<dyn AppRepository>,
     pub settings: Arc<dyn AppSettingsRepository>,
     pub networks: Arc<dyn AppNetworks>,
+    pub gpu: Arc<dyn GpuProbe>,
     pub engine: Arc<dyn ContainerEngine>,
     pub images: Arc<dyn ImageStore>,
     pub compose: Arc<dyn ComposeRunner>,
@@ -133,9 +134,13 @@ impl AppsRuntime {
         if settings.network == AppNetwork::Shared {
             self.networks.ensure_network(SHARED_NETWORK).await?;
         }
+        let gpu = match settings.gpu {
+            GpuMode::Auto => self.gpu.detect().await?,
+            GpuMode::None => GpuDevices::default(),
+        };
         let path = self
             .files
-            .write_compose(id, &base.with_settings(settings).to_yaml()?)
+            .write_compose(id, &base.with_settings(settings, &gpu).to_yaml()?)
             .await?;
         job.phase(JobPhase::Starting, "starting containers");
         self.compose.up(&id.project(), &path).await

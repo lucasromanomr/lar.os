@@ -1,8 +1,8 @@
-//! The pretend machine's other ports: settings, networks and custom sources.
+//! The pretend machine's other ports: settings, networks, GPU and custom sources.
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppNetworks, AppSettings, AppSettingsRepository};
+use lar_domain::apps::{AppId, AppNetworks, AppSettings, AppSettingsRepository, GpuDevices, GpuProbe};
 
 use super::app_jobs_world::{STORE_COMPOSE, World};
 
@@ -17,6 +17,19 @@ impl AppSettingsRepository for World {
     }
     async fn delete(&self, _: &AppId) -> Result<(), DomainError> {
         Ok(())
+    }
+}
+
+/// A Raspberry Pi: a render node and the codec nodes, owned by groups 44 and 993.
+#[async_trait]
+impl GpuProbe for World {
+    async fn detect(&self) -> Result<GpuDevices, DomainError> {
+        Ok(GpuDevices {
+            render_nodes: vec!["/dev/dri/renderD128".into()],
+            video_devices: vec!["/dev/video10".into(), "/dev/media0".into()],
+            groups: vec![44, 993],
+            nvidia: false,
+        })
     }
 }
 
