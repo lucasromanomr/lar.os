@@ -9,18 +9,24 @@ export type SidebarItemProps = {
   selected?: boolean;
   /** Count or status shown on the right. */
   trailing?: ReactNode;
+  /**
+   * Shown but not available (an unmounted disk). It stays focusable so screen readers can still
+   * find it and read why, but it is announced as unavailable and does nothing when activated.
+   */
+  disabled?: boolean;
   onSelect: () => void;
 };
 
 /** One entry of a SidebarSection. The selected one gets the accent tint. */
-export function SidebarItem({ label, icon, selected, trailing, onSelect }: SidebarItemProps) {
+export function SidebarItem({ label, icon, selected, trailing, disabled, onSelect }: SidebarItemProps) {
   return (
     <li>
       <button
         type="button"
         className={cx(styles.item, selected && styles.selected, "sq")}
         aria-current={selected ? "page" : undefined}
-        onClick={onSelect}
+        aria-disabled={disabled || undefined}
+        onClick={disabled ? undefined : onSelect}
       >
         {icon}
         <span className={styles.itemLabel}>{label}</span>
