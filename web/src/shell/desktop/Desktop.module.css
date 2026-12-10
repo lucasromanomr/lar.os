@@ -12,7 +12,8 @@
 /* Windows live here: everything above the Dock. */
 .workspace {
   position: absolute;
-  inset: 0 0 84px;
+  /* Inside the safe area: on an iPad or a phone in windowed mode, never under the status bar or home indicator. */
+  inset: var(--safe-top) var(--safe-right) calc(84px + var(--safe-bottom)) var(--safe-left);
   z-index: 10;
   pointer-events: none;
 }
@@ -43,8 +44,8 @@
 
 .statusPill {
   position: absolute;
-  top: 20px;
-  left: 20px;
+  top: calc(20px + var(--safe-top));
+  left: calc(20px + var(--safe-left));
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -72,8 +73,8 @@
 .clockPill {
   --sq-r: var(--radius-2xl);
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: calc(12px + var(--safe-right));
+  bottom: calc(12px + var(--safe-bottom));
   z-index: 5000;
   display: flex;
   align-items: center;
@@ -130,6 +131,10 @@
   width: 300px;
   padding: var(--space-4);
   animation: pop var(--duration-base) var(--ease-spring);
+}
+
+.popover[data-state="closed"] {
+  animation: pop var(--duration-fast) var(--ease-out) reverse forwards;
 }
 
 @keyframes pop {

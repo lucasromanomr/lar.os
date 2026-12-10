@@ -15,7 +15,7 @@ mod sync_shares;
 mod update_share;
 
 #[cfg(test)]
-mod fakes;
+pub(crate) mod fakes;
 
 pub use coordinator::SharesCoordinator;
 pub use create_share::CreateShare;

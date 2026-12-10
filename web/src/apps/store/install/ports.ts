@@ -17,7 +17,10 @@ export function initialChoices(ports: readonly PlannedPortDto[]): PortChoices {
 /** Problem with the choices, as a translation key, or `null` when they can be sent. */
 export function choicesProblem(ports: readonly PlannedPortDto[], choices: PortChoices) {
   const finals = ports.map((p) => choices[String(p.port)] ?? p.hostPort);
-  if (ports.some((p) => p.inUse && choices[String(p.port)] === undefined)) return "apps.store.ports.stillInUse" as const;
+  // Host ports the server reported as taken: choosing one of them again does not free anything.
+  const taken = new Set(ports.filter((p) => p.inUse).map((p) => p.hostPort));
+  const clash = ports.some((p, i) => (p.inUse && choices[String(p.port)] === undefined) || (choices[String(p.port)] !== undefined && taken.has(finals[i] ?? 0)));
+  if (clash) return "apps.store.ports.stillInUse" as const;
   if (new Set(finals).size < new Set(ports.map((p) => p.port)).size) return "apps.store.ports.duplicate" as const;
   return null;
 }

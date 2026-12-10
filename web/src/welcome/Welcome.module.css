@@ -10,14 +10,33 @@
 .card {
   --sq-r: var(--radius-2xl);
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   width: min(560px, 100%);
   max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 32px);
   padding: var(--space-6);
-  box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-lg);
+  box-shadow: var(--shadow-lg);
   animation: rise var(--duration-slow) var(--ease-spring);
+}
+
+/*
+ * The glass sits on its own layer behind the content. Safari draws a backdrop-filter outside
+ * the rounded corners when the same element also holds a scrolling child (the step body),
+ * which showed as a square patch of wallpaper at a corner and a pale band on one side.
+ */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(--material-thick);
+  box-shadow: inset 0 0 0 0.5px var(--material-edge);
+  -webkit-backdrop-filter: var(--blur-thick);
+  backdrop-filter: var(--blur-thick);
 }
 
 .header {
@@ -135,6 +154,14 @@
   border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 0.5px var(--separator);
   font-size: 16px; /* no zoom on iOS */
+}
+
+/* The trial-mode time zone: same box as the picker, plainly not editable. */
+.readOnly {
+  display: flex;
+  align-items: center;
+  background: var(--fill-2);
+  color: var(--label-2);
 }
 
 .done {

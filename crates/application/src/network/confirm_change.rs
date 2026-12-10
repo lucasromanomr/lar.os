@@ -45,7 +45,7 @@ mod tests {
         let token = pending(&f).await;
         let confirm = ConfirmChange::new(f.changes.clone());
         confirm.execute(&token).await.unwrap();
-        assert_eq!(f.guard.log(), ["create wlan0 60", "confirm /cp/1"]);
+        assert_eq!(f.guard.log(), ["create wlan0 105", "confirm /cp/1"]);
         assert!(f.changes.pending().is_none());
         // Used once only.
         assert!(matches!(

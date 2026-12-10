@@ -1,6 +1,15 @@
-// Calls that start or follow app jobs (`/api/v1/apps`): install, update, roll back, remove.
+// Calls that start or follow app jobs (`/api/v1/apps`): install, update, roll back, remove,
+// settings and the compose editor.
 import type { AppUpdateDto } from "./generated/AppUpdateDto";
+import type { AppVersionsDto } from "./generated/AppVersionsDto";
+import type { AppComposeDto } from "./generated/AppComposeDto";
 import type { AppFormDto } from "./generated/AppFormDto";
+import type { ComposeCheckDto } from "./generated/ComposeCheckDto";
+import type { EnvOverrideDto } from "./generated/EnvOverrideDto";
+import type { LabelOverrideDto } from "./generated/LabelOverrideDto";
+import type { PortOverrideDto } from "./generated/PortOverrideDto";
+import type { PortProtocolDto } from "./generated/PortProtocolDto";
+import type { VolumeOverrideDto } from "./generated/VolumeOverrideDto";
 import type { AppNetworkDto } from "./generated/AppNetworkDto";
 import type { AppSettingsDto } from "./generated/AppSettingsDto";
 import type { AppSettingsPatch } from "./generated/AppSettingsPatch";
@@ -8,6 +17,7 @@ import type { AppSettingsSaved } from "./generated/AppSettingsSaved";
 import type { ContainerEventDto } from "./generated/ContainerEventDto";
 import type { GpuDto } from "./generated/GpuDto";
 import type { GpuModeDto } from "./generated/GpuModeDto";
+import type { ImagePolicyDto } from "./generated/ImagePolicyDto";
 import type { ConvertRequest } from "./generated/ConvertRequest";
 import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { CustomAppRequest } from "./generated/CustomAppRequest";
@@ -18,9 +28,11 @@ import type { JobTicketDto } from "./generated/JobTicketDto";
 import type { PermissionsDto } from "./generated/PermissionsDto";
 import type { PlannedPortDto } from "./generated/PlannedPortDto";
 import type { RestartPolicyDto } from "./generated/RestartPolicyDto";
+import type { ServiceImageDto } from "./generated/ServiceImageDto";
 import { request } from "./client";
 
-export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, RestartPolicyDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
+export type { AppComposeDto, ComposeCheckDto, EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto };
+export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, AppVersionsDto, ImagePolicyDto, RestartPolicyDto, ServiceImageDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
 
 const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
 
@@ -33,10 +45,15 @@ export const jobsApi = {
   gpu: () => request<GpuDto>("GET", "/v1/apps/gpu"),
   settings: (id: string) => request<AppSettingsDto>("GET", `${app(id)}/settings`),
   saveSettings: (id: string, body: AppSettingsPatch) => request<AppSettingsSaved>("PATCH", `${app(id)}/settings`, body),
+  compose: (id: string) => request<AppComposeDto>("GET", `${app(id)}/compose`),
+  checkCompose: (id: string, yaml: string) => request<ComposeCheckDto>("POST", `${app(id)}/compose/check`, { yaml }),
+  saveCompose: (id: string, yaml: string) => request<JobTicketDto>("PUT", `${app(id)}/compose`, { yaml }),
+  resetCompose: (id: string) => request<JobTicketDto>("DELETE", `${app(id)}/compose`),
   rollback: (id: string) => request<JobTicketDto>("POST", `${app(id)}/rollback`),
   remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
   jobs: () => request<JobDto[]>("GET", "/v1/apps/jobs"),
   updates: () => request<AppUpdateDto[]>("GET", "/v1/apps/updates"),
+  versions: (id: string) => request<AppVersionsDto>("GET", `${app(id)}/versions`),
 };
 
 /** Live job and container events can stream here (not in mock mode, which has no server). */

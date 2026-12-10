@@ -7,7 +7,7 @@ use std::pin::Pin;
 
 use async_trait::async_trait;
 
-use super::{AppEvent, AppId, ComposeProject, EventStream, ImageRef};
+use super::{AppEvent, AppId, ComposeProject, EventStream, ImageRef, LocalImage};
 use crate::DomainError;
 
 /// Port: `docker compose`, for what only Compose does well (networks,
@@ -41,6 +41,11 @@ pub trait AppFiles: Send + Sync {
     /// The original compose file, if one was written (apps installed before
     /// settings existed only have the compose file they run from).
     async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// The file the app came with, kept aside while the user's own edit of
+    /// it is the original file; `None` when the user never edited it.
+    async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Keeps `yaml` as the file the app came with, or forgets it (`None`).
+    async fn write_original(&self, id: &AppId, yaml: Option<&str>) -> Result<(), DomainError>;
     /// Keeps a copy of the original compose file (or, without one, the
     /// running one) as the previous version.
     async fn save_previous(&self, id: &AppId) -> Result<(), DomainError>;
@@ -89,8 +94,8 @@ pub trait ImageStore: Send + Sync {
     async fn tag(&self, source: &ImageRef, target: &ImageRef) -> Result<(), DomainError>;
     /// Whether `image` is on this machine.
     async fn exists(&self, image: &ImageRef) -> Result<bool, DomainError>;
-    /// Registry digests of the local image (`repo@sha256:…`).
-    async fn local_digests(&self, image: &ImageRef) -> Result<Vec<String>, DomainError>;
+    /// What Docker knows about the local image; `None` when it is not here.
+    async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError>;
     /// Digest the registry serves for `image` now (`sha256:…`).
     async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError>;
 }

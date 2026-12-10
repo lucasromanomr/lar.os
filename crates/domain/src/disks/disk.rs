@@ -35,6 +35,9 @@ pub struct Partition {
     pub uuid: Option<String>,
     pub size_bytes: u64,
     pub mount_point: Option<PathBuf>,
+    /// Every other place this partition, or a device stacked on it (LVM, LUKS,
+    /// RAID), is mounted. Never shown; only used to recognise system disks.
+    pub other_mounts: Vec<PathBuf>,
     /// Filesystem size and use; only known while mounted.
     pub total_bytes: Option<u64>,
     pub used_bytes: Option<u64>,
@@ -54,11 +57,10 @@ impl Disk {
     /// True when any partition is mounted at one of `paths` or above it, so the
     /// disk holds the system, the LarOS's data or the files root.
     pub fn holds_any(&self, paths: &[PathBuf]) -> bool {
-        self.partitions.iter().any(|p| {
-            p.mount_point
-                .as_deref()
-                .is_some_and(|m| paths.iter().any(|path| path.starts_with(m)))
-        })
+        self.partitions
+            .iter()
+            .flat_map(|p| p.mount_point.iter().chain(&p.other_mounts))
+            .any(|m| paths.iter().any(|path| path.starts_with(m)))
     }
 
     pub fn partition(&self, name: &DiskName) -> Option<&Partition> {
@@ -89,6 +91,7 @@ mod tests {
             uuid: None,
             size_bytes: 1,
             mount_point: mount.map(PathBuf::from),
+            other_mounts: Vec::new(),
             total_bytes: None,
             used_bytes: None,
         }
@@ -120,6 +123,13 @@ mod tests {
     fn other_mounts_do_not_hold_data_dir() {
         let d = disk(vec![part("sda1", Some("/DATA/Volumes/x")), part("sda2", None)]);
         assert!(!d.holds_any(&["/".into(), "/var/lib/lar".into(), "/DATA".into()]));
+    }
+
+    #[test]
+    fn stacked_or_extra_mounts_hold_the_system() {
+        let mut lvm = part("sda2", None);
+        lvm.other_mounts = vec!["/".into()];
+        assert!(disk(vec![part("sda1", None), lvm]).holds_any(&["/var/lib/lar".into()]));
     }
 
     #[test]

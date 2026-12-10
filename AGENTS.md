@@ -175,6 +175,7 @@ Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`
 | `LAR_APPS_PUID` | `1000` | User id apps write their files as (`$PUID` in compose files) |
 | `LAR_APPS_PGID` | `1000` | Group id apps write their files as (`$PGID` in compose files) |
 | `LAR_TRIAL` | off (`1` or `true` turns it on) | Trial mode next to Home io: network, power, Samba and time-zone changes answer 403 `trial_mode` (see `docs/features/install.md`) |
+| `LAR_HOMEIO_ENV` | `/opt/home-server/.env` | Home io settings file read by the migration preview and `lar migrate homeio`; change it when Home io is installed elsewhere |
 | `RUST_LOG` | `info` | Log level (`tracing`) |
 
 A new variable: add the field to `Config`, a row to this table and a default that works in development.
@@ -199,7 +200,7 @@ A new variable: add the field to `Config`, a row to this table and a default tha
 | application | Use cases with fake ports (structs that implement the trait) |
 | infrastructure | Real fixtures: `tempfile`, fake `/proc`, `db::memory()`; no file-system mocks |
 | libs | Unit tests in the crate, fixtures under `libs/<name>/tests/fixtures/` |
-| api | `crates/api/tests/<feature>.rs` with `router(...)` and `oneshot`, covering success, validation error and missing session |
+| api | `crates/api/tests/<feature>.rs` mounting only `<feature>::routes(state)` with `oneshot`, covering success and validation errors; the missing-session check lives in the router tests that install the auth middleware (`lar_api::router(...)`) |
 | web logic | Vitest for pure functions and hooks |
 | web components | Vitest + Testing Library for every design-system primitive and app component with behaviour (rendering states, keyboard, accessibility roles) |
 | web layout | Playwright screenshots at the three widths when a layout changes |
@@ -209,7 +210,7 @@ Non-trivial new logic (loop, parser, security rule, money, file path) always shi
 ## 9. Workflow
 
 ### Checks
-GitHub Actions is **manual only** for now. All validation is local:
+**No GitHub Actions.** The repository has no workflows, and none may be added (not even manual ones) until Lucas says otherwise: Actions minutes are billed to him. Do not request Copilot or any other Actions-based review either. All validation is local:
 
 ```sh
 scripts/ci.sh      # fmt, clippy -D warnings, tests, architecture, generated types, web

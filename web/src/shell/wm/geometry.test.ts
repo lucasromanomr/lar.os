@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KEEP_VISIBLE, MIN_SIZE, TITLE_H, clampRect, defaultRect, resizeRect } from "./geometry";
+import { KEEP_VISIBLE, MIN_SIZE, TITLE_H, clampRect, defaultRect, NO_RESERVE, desktopReserve, resizeRect } from "./geometry";
 
 const bounds = { width: 1200, height: 800 };
 
@@ -25,6 +25,19 @@ describe("defaultRect", () => {
     const second = defaultRect(1, bounds, { w: 800, h: 600 });
     expect(first.x).toBe(200);
     expect(second.x - first.x).toBe(28);
+  });
+
+  it("keeps clear of the links and widgets when the window fits between them", () => {
+    const wide = { width: 1440, height: 816 };
+    const reserve = desktopReserve(wide);
+    expect(reserve).toEqual({ left: 104, right: 388 });
+    expect(defaultRect(0, wide, { w: 800, h: 600 }, reserve)).toMatchObject({ x: 178, w: 800 });
+    // A little too wide: narrowed to the room between the columns.
+    expect(defaultRect(0, wide, { w: 1100, h: 600 }, reserve)).toMatchObject({ x: 128, w: 900 });
+    // Far too wide: centred on the whole workspace, over the columns.
+    expect(defaultRect(0, { width: 1200, height: 816 }, { w: 1100, h: 600 }, reserve)).toMatchObject({ x: 60, w: 1080 });
+    expect(desktopReserve({ width: 1180, height: 816 })).toEqual(NO_RESERVE);
+    expect(desktopReserve({ width: 1440, height: 556 })).toEqual(NO_RESERVE);
   });
 });
 

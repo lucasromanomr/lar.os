@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -17,7 +18,7 @@ const REAL_FS: &[&str] = &[
 pub struct ProcfsMetricsProbe {
     proc_root: PathBuf,
     sys_root: PathBuf,
-    previous: Mutex<Option<Sample>>,
+    previous: Arc<Mutex<Option<Sample>>>,
 }
 
 impl Default for ProcfsMetricsProbe {
@@ -32,7 +33,7 @@ impl ProcfsMetricsProbe {
         Self {
             proc_root: proc_root.into(),
             sys_root: sys_root.into(),
-            previous: Mutex::new(None),
+            previous: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -41,14 +42,17 @@ impl ProcfsMetricsProbe {
 impl MetricsProbe for ProcfsMetricsProbe {
     async fn metrics(&self) -> Result<SystemMetrics, DomainError> {
         // Calls take turns so each one compares against the sample just before it.
-        let mut previous = self.previous.lock().await;
+        // The guard moves into the blocking task: if the caller is cancelled, the
+        // sample still lands and the next call waits for it instead of overlapping.
+        let mut previous = self.previous.clone().lock_owned().await;
         let (proc_root, sys_root) = (self.proc_root.clone(), self.sys_root.clone());
-        let prev = previous.take();
-        let (metrics, sample) = tokio::task::spawn_blocking(move || measure(&proc_root, &sys_root, prev))
-            .await
-            .map_err(|e| DomainError::external("metrics sampler", e))??;
-        *previous = Some(sample);
-        Ok(metrics)
+        tokio::task::spawn_blocking(move || {
+            let (metrics, sample) = measure(&proc_root, &sys_root, previous.take())?;
+            *previous = Some(sample);
+            Ok(metrics)
+        })
+        .await
+        .map_err(|e| DomainError::external("metrics sampler", e))?
     }
 }
 

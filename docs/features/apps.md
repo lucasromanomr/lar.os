@@ -17,7 +17,7 @@ We studied three systems before writing ours.
 4. **One job per operation.** Install, update and remove run as background jobs. Each app has a lock: a second operation on the same app answers `Conflict` until the first one ends. Progress goes out on a broadcast channel and reaches the UI over SSE at `/api/v1/apps/events`.
 5. **Updates that roll back.** Before updating, every image in use gets the tag `lar-rollback/<id>-<service>:prev` and the current compose is copied to `docker-compose.prev.yml`. If the app does not come up (`--wait` fails or times out), LarOS goes back to the previous compose and images on its own. The last previous version is kept for a **Roll back** button. Known limit: if the app migrated its own database in the new version, restoring the image does not undo that migration.
 6. **Permissions before installing.** The compose file is read and the user sees what the app asks for: host network, privileged mode, devices (`/dev/...`), access to the Docker socket, folders outside `AppData`, and published ports.
-7. **Knowing when an update exists.** For store apps, the installed version is compared with the catalog's. For moving tags (`latest`, `stable`, `main`...), the local digest is compared with the registry's once a day in the background.
+7. **Knowing when an update exists.** For store apps, the installed version is compared with the catalog's. For moving tags (`latest`, `stable`, `main`...), the local digest is compared with the registry's once a day in the background, and the result says it is a new build of the same tag, not a new version.
 8. **State from events, not polling.** The app list reads Docker when it is requested; for live updates LarOS listens to Docker events (started, stopped, died, health) and forwards them on the same event stream, instead of polling every few seconds.
 
 ## Where things live
@@ -44,7 +44,7 @@ We studied three systems before writing ours.
 - Store apps move to the catalog's current file, keeping the host ports the user chose (matched by service, container port and protocol). Other apps pull their images again (useful for moving tags).
 - Before anything changes, every image in use is tagged `lar-rollback/<id>-<service>:prev` and the compose file is copied to `docker-compose.prev.yml`. If pulling or starting fails, the job goes to `rollingBack`, the images get their names back, the old file goes up again, and the job ends `failed` with "the update failed and the previous version is back: ...".
 - `POST /{id}/rollback` does the same by hand with `docker-compose.prev.yml` (404 when there is none).
-- Update check: once a day (first run 5 minutes after start), store apps compare their version with the catalog's, and images on moving tags (`latest`, `stable`, `main`, `master`, `nightly`, `edge`, `release`, `lts`) compare their local digests with the registry's. An unreachable registry only skips that image. `GET /updates` answers the last result.
+- Update check: once a day (first run 5 minutes after start), store apps compare their version with the catalog's, and images on moving tags (see [Moving tags and image versions](#moving-tags-and-image-versions)) compare their local digests with the registry's, unless the app is pinned. An unreachable registry only skips that image. `GET /updates` answers the last result.
 
 ### Custom app sources
 "Add custom app" accepts four things and always ends in a Compose file that the user reviews before `POST /custom`:
@@ -67,18 +67,63 @@ Each installed app has settings kept in the `apps_settings` table; an app withou
 
 The app's original file is kept as `docker-compose.base.yml`; the file it runs from (`docker-compose.yml`) is that file with the settings applied, so turning a setting off leaves no trace and updates start from the original. Apps installed before settings existed get their base file the first time a setting changes. Changing anything but automatic updates runs a `reconfigure` job: write the new file, `up --wait`, and if the app does not start, the previous settings are saved and applied again and the job fails with the reason. Restart, memory, network and GPU apply to every service of the app (a known shortcut).
 
+### Advanced settings and compose editor
+Next to restart, memory and network, an app's settings hold what the user adds to its containers, comparable to what CasaOS, umbrelOS and Portainer offer. The desktop opens them from an app icon's context menu straight at a section.
+
+- **Name and icon** (`displayName`, `iconUrl`): replace the app's own in the app list and on the desktop. A name has 1 to 64 characters after trimming; an icon is an `http(s)` link or a server path starting with `/` (not `//`), at most 2048 bytes. `null` goes back to the app's own. Changing them never restarts the app.
+- **Ports**: per service, a container port and protocol published on another host port. The entry rewrites the file's own mapping of that container port (keeping its address) or publishes it when the file does not. Host ports are 1 to 65535, used once per protocol, and must be free: ports the app publishes now are its own, anything else listening or published by another container is refused with `conflict` and a suggestion.
+- **Environment**: per service, variables set or replaced in `environment` (map or list form). Names match `[A-Za-z_][A-Za-z0-9_]*`; values are at most 4096 bytes and are never written to logs.
+- **Folders**: per service, extra bind mounts in long form. The host path must be absolute, without `.`, `..` or empty parts, and inside the files root or the app's own data folder; everything else (`/`, `/etc`, the Docker socket) is refused. The container path is absolute and not `/`.
+- **Labels**: per service, extra container labels. Keys use letters, digits and `. - _ /`; keys starting with `com.docker.`, `lar.` or `io.lar.` are reserved.
+
+Each list holds at most 128 entries and must name services the file has. Values are written with `$` doubled so Compose takes them literally. The lists live in a JSON column (`overrides`) of `apps_settings`; like restart and memory they are applied when the running file is rendered, before the network (so host networking still drops every published port), and any change runs the `reconfigure` job with rollback.
+
+**Compose editor.** The user can edit the app's original file (`docker-compose.base.yml`); settings keep applying on top of it. A check parses the file with the LarOS's variables filled in and `/DATA` moved like at install, makes sure the saved settings still fit it (services, read-only folders) and that new host ports are free, and answers the permissions it asks for, without changing anything. Saving runs a `reconfigure` job: the first edit keeps the file the app came with aside (`docker-compose.original.yml`), writes the new original, pulls missing images and starts the app; if it does not start, the previous files come back and the app starts from them. Resetting puts the kept file back the same way and forgets it. `edited` is true while the kept file differs from the original.
+
+**Updates of an edited app.** A store app whose file the user edited keeps that file on update: the update only pulls its images again, like a custom app, and the store's new file is not applied. Resetting the compose file brings the app back on the store's track, and the next update moves it to the store's current file. This never overwrites the user's work and keeps the rollback simple; the store's version keeps showing as available until then.
+
+**In the interface.** An app's page lists its settings as rows (name and icon, runtime, ports, variables, folders, labels, compose file); each opens one large settings sheet at that part. The sheet has its sections in a column on the left (a strip that scrolls sideways on a phone), a body that scrolls and a footer that stays at the bottom with Close and Save. Each part saves on its own; parts stay mounted while the sheet is open, so a draft on one survives a look at another, and the sheet loads fresh settings every time it opens. Ports, variables, folders and labels are one line per entry on shared columns when there is room, with the labels shown once above the first line, and cards with stacked fields on a phone. The compose editor is tall, monospaced and does not wrap lines. On a wide screen the sheet is up to 960 px wide and 85% of the height; on a tablet it takes nearly the whole width; on a phone it is full screen inside the safe areas. "Add custom app" and the install dialog use the same sheet.
+
+**Context menu.** Every app of the Apps list (sidebar and phone list) has a context menu: right-click, a 500 ms touch hold (the item shrinks a little while held) or Shift+F10 and the Menu key. It offers Open, Start or Stop, Restart, Settings, Edit Compose, Logs, Update (only when there is one) and Uninstall. Settings, Edit Compose and Logs go through `openAppSettings`, the same entry the desktop uses. Start, Stop, Restart, Update and Uninstall are off while a job runs for the app or Docker is unreachable; the same rule holds for the buttons on the app's page and for "Add custom app".
+
+Known limits: folder paths are checked as text, so a link inside the files root that points elsewhere is followed by Docker; the compose editor accepts any file a custom app accepts, so the permissions shown by the check are the safety net, as at install.
+
+### Moving tags and image versions
+**Why `latest` shows an update that is not a bug.** A tag like `latest` is a pointer the image's publisher moves whenever they push a new build. Docker resolves it once, when the image is pulled, and the container keeps running that exact build (its digest) until someone pulls again and recreates the container. So "the app runs `latest`" says nothing about what runs: a month later the registry's `latest` is a different image from the one on the server. Systems that only compare digests show a generic "update available" for these apps, which people read as an error because the tag did not change. LarOS shows instead which build runs and that the tag moved.
+
+**Moving or fixed.** A tag with no digit in it names a channel, not a release, and is treated as moving: `latest`, `stable`, `main`, `master`, `nightly`, `edge`, `beta`, `dev`, `alpine`, or no tag at all (Docker reads that as `latest`). A tag with a number (`1.27`, `v2-alpine`, `2024.10.1`) is fixed. A reference with a digest (`image@sha256:...`) never moves.
+
+**The version in use**, for each service, from what is on the machine (`docker image inspect`):
+1. the image's `org.opencontainers.image.version` label, when it has one;
+2. otherwise the tag, when it is fixed;
+3. otherwise the short registry digest (`sha256:ab12cd34`), shown with the tag and the build date when the image records it: "latest · build sha256:ab12cd34, 12 days ago".
+
+**What is newer**, per service, from the daily check:
+- `version`: the store's file names another image for the service. The new version is the new tag when it is fixed, else the store's version ("Update to 1.3.0").
+- `newBuild`: the service is on a moving tag and the registry's digest for it is not among the local image's digests. The new build's short digest is shown ("New build of latest available"). Its version label or build date cannot be known without downloading the image, so none is shown.
+
+**Image policy** (per app, in Settings → Image updates):
+- `follow` (default): the app runs what its tags point to; new builds are reported, and installing the update (by hand, or by the daily round when automatic updates are on) pulls the tag again and recreates the containers on the new build.
+- `pinned`: the exact builds running when the policy was set are written in the settings (service → `repository:tag@sha256:...`) and the running file names each image by digest (`image: repository@sha256:...`); the original file keeps its tags. No new builds are looked for, so automatic updates never move a pinned app. A store version update still shows; installing any update by hand pulls the new images and moves the pins to them. A pin made for another image (the app moved to another tag since) is ignored. Images built on the machine have no registry digest and cannot be pinned; an app where no image can be pinned is refused with `invalid`.
+- Going back to `follow` drops the pins and renders the original file again, so the app runs whatever its tags point to on the machine (normally the build it was pinned to, until the next update).
+
+Changing the policy is a settings change: it runs the `reconfigure` job, which goes back to the previous settings when the app does not start. Nothing recreates an app outside the update and reconfigure jobs, and both roll back on failure.
+
+Known limit: pins are taken from the image the tag names on the machine. LarOS only pulls inside update jobs, which recreate the containers right away, so that is the running build unless someone pulled the tag by hand outside LarOS.
+
 ### Removing
 `docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`.
 
 ### Jobs and events
 - Phases: `queued` → `pulling` → `starting` → `done`, or `rollingBack` and `removing` on those paths; `failed` with an `error`. Progress goes from 0 to 1 and moves in steps of at least 1% so the event stream stays small.
 - One job per app at a time (`409` otherwise). The last 50 finished jobs are kept in memory; a job interrupted by a shutdown ends `failed`.
+- The interface keeps one shared feed: a `/jobs` reload never undoes a newer update that arrived over the stream while it was on its way, a freshly started job's placeholder never hides what the server already reported, installed apps reload when the stream reconnects, and the mock poller stops when nothing listens.
 - `GET /events` streams `job` events (a full job snapshot) and `app` events (`{ appId, action }` from Docker's container events of `lar-*` projects). A reader that falls behind skips events and should reload the lists. Docker's event feed reconnects with a pause growing from 5 s to 5 min.
 
 ## API
 | Route | What it does |
 |---|---|
-| `GET /api/v1/apps` | Installed apps with state and containers, plus `otherContainers` and `dockerAvailable` |
+| `GET /api/v1/apps` | Installed apps with state and containers (`name` and `icon` are the user's when set, with `customName` and `customIcon`), plus `otherContainers` and `dockerAvailable` |
 | `POST /api/v1/apps/{id}/start` · `stop` · `restart` | Acts on all the app's containers; 204 |
 | `GET /api/v1/apps/{id}/logs?tail=200` | Last lines as JSON; with `follow=true`, SSE with one `log` event per line |
 | `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
@@ -86,13 +131,18 @@ The app's original file is kept as `docker-compose.base.yml`; the file it runs f
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
 | `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
-| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), binds }` |
+| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), imagePolicy ("follow", "pinned"), binds, displayName, iconUrl, ports, env, volumes, labels, services, filePorts }`; `ports` and `filePorts` are `{ service, containerPort, protocol ("tcp", "udp"), hostPort }`, `env` `{ service, name, value }`, `volumes` `{ service, hostPath, containerPath, readOnly }`, `labels` `{ service, key, value }` |
+| `GET /api/v1/apps/{id}/compose` | `{ yaml, edited }` |
+| `POST /api/v1/apps/{id}/compose/check` | `{ yaml }` → `{ errors: string[], permissions }`; changes nothing |
+| `PUT /api/v1/apps/{id}/compose` | `{ yaml }` → 202 `{ jobId, appId }` (`reconfigure` with rollback); 400 `invalid` or 409 `conflict` when the check fails |
+| `DELETE /api/v1/apps/{id}/compose` | Back to the file the app came with → 202 `{ jobId, appId }`; 400 `invalid` when it was never edited |
+| `GET /api/v1/apps/{id}/versions` | `{ pinned, services: ServiceImageDto[] }`: per service `image`, `tag`, `moving`, `pinned`, `currentVersion`, `currentDigest`, `builtAt`, and from the last check `kind` (`"version"`, `"newBuild"` or `null`), `availableVersion`, `availableDigest` |
 | `GET /api/v1/apps/gpu` | `{ renderNodes, videoDevices, groups, nvidia, available }` |
-| `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate` changed |
+| `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit, `displayName: null` and `iconUrl: null` go back to the app's own, each list replaces the whole list) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate`, the name or the icon changed |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/jobs` | Running and recent jobs, newest first |
-| `GET /api/v1/apps/updates` | Apps with an update, from the last daily check |
+| `GET /api/v1/apps/updates` | Apps with an update, from the last daily check: `appId`, `currentVersion`, `storeVersion`, `newerImages` and `services` (as in `/versions`) |
 | `GET /api/v1/apps/events` | SSE: `job` and `app` events, with keep-alive |
 
 ## Edge cases
@@ -110,3 +160,4 @@ The app's original file is kept as `docker-compose.base.yml`; the file it runs f
 - **Slice 5a**: custom apps from a link, a `docker run` command or a form, with a review step.
 - **Slice 5b**: per-app settings (automatic updates, restart, memory, read-only folders, network) with a `reconfigure` job.
 - **Slice 5c**: GPU for apps (render nodes, Raspberry Pi V4L2 codecs, NVIDIA).
+- **Slice 5d**: advanced settings (name, icon, ports, environment, folders, labels) and the compose editor.

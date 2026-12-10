@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AppSettingsDto } from "@/api/appJobs";
 import { draftOf, gpuSummary, parseMemory, patchOf, restartsApp, toggleReadOnly } from "./draft";
 
-const saved: AppSettingsDto = { autoUpdate: false, restart: "file", memoryMib: 512, readOnly: ["/a"], network: "default", gpu: "none", binds: ["/a", "/b"] };
+const saved: AppSettingsDto = { autoUpdate: false, restart: "file", memoryMib: 512, readOnly: ["/a"], network: "default", gpu: "none", imagePolicy: "follow", binds: ["/a", "/b"],
+  displayName: null, iconUrl: null, ports: [], env: [], volumes: [], labels: [], services: ["web"], filePorts: [] };
 
 describe("app settings draft", () => {
   it("starts from the saved settings and sends nothing unchanged", () => {
@@ -31,6 +32,11 @@ describe("app settings draft", () => {
     expect(patchOf(saved, { ...draftOf(saved), gpu: "auto" })).toEqual({ gpu: "auto" });
     const gpu = { renderNodes: ["/dev/dri/renderD128"], videoDevices: ["/dev/video19"], groups: [993], nvidia: true, available: true };
     expect(gpuSummary(gpu)).toBe("NVIDIA, renderD128, video19");
+  });
+
+  it("sends the image policy", () => {
+    expect(patchOf(saved, { ...draftOf(saved), imagePolicy: "pinned" })).toEqual({ imagePolicy: "pinned" });
+    expect(restartsApp({ imagePolicy: "pinned" })).toBe(true);
   });
 
   it("toggles read-only folders", () => {
