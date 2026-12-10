@@ -3,6 +3,7 @@
 
 mod config;
 mod disks_monitor;
+mod network_watch;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use lar_api::auth::AuthState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::network::NetworkState;
 use lar_api::settings::SettingsState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
@@ -26,6 +28,10 @@ use lar_application::files::{
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::network::{
+    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
+    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+};
 use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
@@ -37,6 +43,9 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::network::{
+    NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+};
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
@@ -73,6 +82,32 @@ async fn main() -> anyhow::Result<()> {
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
     };
+    let nm = NmBus::default();
+    let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
+    let network_changes = ChangeCoordinator::new(
+        Arc::new(NetworkManagerCheckpoints::new(nm.clone())),
+        Arc::new(SqlitePrimaryLinkStore::new(db.clone())),
+        Arc::new(SystemClock),
+        Arc::new(OsTokenSource),
+    );
+    let network = NetworkState {
+        status: GetNetworkStatus::new(network_control.clone(), network_changes.clone()),
+        scan: ScanWifi::new(network_control.clone()),
+        list_networks: ListWifiNetworks::new(network_control.clone()),
+        connect: ConnectWifi::new(network_control.clone(), network_changes.clone()),
+        disconnect: DisconnectWifi::new(network_control.clone(), network_changes.clone()),
+        forget: ForgetWifi::new(network_control.clone(), network_changes.clone()),
+        set_wifi_enabled: SetWifiEnabled::new(network_control.clone(), network_changes.clone()),
+        set_primary: SetPrimaryLink::new(network_control.clone(), network_changes.clone()),
+        confirm: ConfirmChange::new(network_changes.clone()),
+    };
+    let shutdown = CancellationToken::new();
+    tokio::spawn(network_watch::keep_primary_link(
+        ReapplyPrimaryLink::new(network_control, network_changes),
+        nm,
+        shutdown.clone(),
+    ));
+
     // The disks holding these are never mounted or unmounted from the UI.
     let files_root = std::fs::canonicalize(&config.files_root)
         .with_context(|| format!("resolve {}", config.files_root.display()))?;
@@ -150,6 +185,7 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        network,
         disks,
         settings,
         gateway: GatewayState {
@@ -173,8 +209,7 @@ async fn main() -> anyhow::Result<()> {
     // Outermost: requests for app host names never reach Lar's own routes.
     let app = lar_api::gateway::front(app, gateway);
 
-    // Background tasks stop when this fires, right after the shutdown signal.
-    let shutdown = CancellationToken::new();
+    // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
 
     let listener = tokio::net::TcpListener::bind(config.addr)
@@ -191,6 +226,7 @@ async fn main() -> anyhow::Result<()> {
             }
         })
         .await?;
+    // Stops the network watcher; re-applying is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
     Ok(())
