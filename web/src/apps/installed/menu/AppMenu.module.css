@@ -12,14 +12,9 @@
   user-select: none;
 }
 
-/* A held item shrinks a little until the menu opens, then springs back. */
-.press[data-pressing] > * {
-  scale: 0.96;
-  transition-duration: 500ms;
-}
-
+/* Radix marks the trigger open while its menu shows; the item springs back. */
 .press[data-state="open"] > * {
-  scale: 1;
+  scale: 0.98;
   transition-timing-function: var(--ease-spring);
 }
 
