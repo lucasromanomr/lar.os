@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 lar-domain.workspace = true
+futures-util = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 async-trait.workspace = true

@@ -51,7 +51,7 @@ Fase B, depois da fase A integrada:
 | 3e Notificações | `feature/notifications` | Central de notificações, e-mail (`lettre`) e webhooks |
 
 ## Etapa 4: Sistema ⏳
-- 4a Discos: uso, saúde SMART (`smartctl --json`), alertas, montagem de USB.
+- 4a Discos: uso, saúde SMART (`smartctl --json`), alertas, montagem de USB. ✅ branch `feature/disks` (ver `docs/features/disks.md`)
 - 4b Compartilhamentos de rede (Samba).
 - 4c Rede e Wi-Fi via NetworkManager (`zbus`), com volta automática se a conexão cair.
 - 4d Energia: reiniciar, desligar, agenda, Wake-on-LAN.

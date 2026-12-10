@@ -2,6 +2,7 @@
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
 mod config;
+mod disks_monitor;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -9,10 +10,15 @@ use std::sync::Arc;
 use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
+use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
+use lar_application::disks::{
+    DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
+    UnmountPartition,
+};
 use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
@@ -22,9 +28,13 @@ use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
+use lar_infrastructure::disks::{
+    LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
+};
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
+use tokio_util::sync::CancellationToken;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
 
@@ -57,6 +67,33 @@ async fn main() -> anyhow::Result<()> {
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
     };
+    // The disks holding these are never mounted or unmounted from the UI.
+    let files_root = std::fs::canonicalize(&config.files_root)
+        .with_context(|| format!("resolve {}", config.files_root.display()))?;
+    let protected = vec![
+        "/".into(),
+        std::fs::canonicalize(&config.data_dir)
+            .with_context(|| format!("resolve {}", config.data_dir.display()))?,
+        files_root.clone(),
+    ];
+    let volumes = files_root.join("Volumes");
+    let disk_probe = Arc::new(LsblkProbe);
+    let smart = Arc::new(SmartctlReader::default());
+    let disk_alerts = Arc::new(SqliteAlertStore::new(db.clone()));
+    let disk_health = Arc::new(WatchHealthCache::default());
+    let mounter = Arc::new(SystemMounter::new(volumes.clone()));
+    let mount_lock = MountLock::default();
+    let disks = DisksState {
+        list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
+        health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
+        mount: MountPartition::new(disk_probe.clone(), mounter.clone(), mount_lock.clone(), protected),
+        unmount: UnmountPartition::new(disk_probe.clone(), mounter, mount_lock, volumes),
+        list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
+        dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
+    };
+    let refresh_disks =
+        RefreshDiskHealth::new(disk_probe, smart, disk_alerts, disk_health, Arc::new(SystemClock));
+
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -87,11 +124,16 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        disks,
     };
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
     let app = lar_api::router(state).fallback_service(web);
+
+    // Background tasks stop when this fires, right after the shutdown signal.
+    let shutdown = CancellationToken::new();
+    let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
 
     let listener = tokio::net::TcpListener::bind(config.addr)
         .await
@@ -99,9 +141,15 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!(addr = %config.addr, "lar listening");
     // Peer addresses feed the sign-in rate limit.
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+        .with_graceful_shutdown({
+            let shutdown = shutdown.clone();
+            async move {
+                let _ = tokio::signal::ctrl_c().await;
+                shutdown.cancel();
+            }
         })
         .await?;
+    shutdown.cancel();
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
     Ok(())
 }
