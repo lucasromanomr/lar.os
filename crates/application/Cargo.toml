@@ -1,0 +1,18 @@
+[package]
+name = "lar-application"
+description = "Use cases: one struct per action, orchestrating domain ports."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+lar-domain.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true
