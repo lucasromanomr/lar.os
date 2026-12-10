@@ -46,6 +46,15 @@ We studied three systems before writing ours.
 - `POST /{id}/rollback` does the same by hand with `docker-compose.prev.yml` (404 when there is none).
 - Update check: once a day (first run 5 minutes after start), store apps compare their version with the catalog's, and images on moving tags (`latest`, `stable`, `main`, `master`, `nightly`, `edge`, `release`, `lts`) compare their local digests with the registry's. An unreachable registry only skips that image. `GET /updates` answers the last result.
 
+### Custom app sources
+"Add custom app" accepts four things and always ends in a Compose file that the user reviews before `POST /custom`:
+- **Compose**: pasted as is.
+- **Link**: an `https` link to a Compose file (a raw GitHub file, a project's example). The download is guarded because Lar runs as root inside the home network: only `https`, no credentials in the link, every address the host resolves to must be public (no loopback, private, link-local, CGNAT, multicast or documentation ranges, IPv4-mapped IPv6 included), the connection is pinned to the checked addresses so a second DNS answer cannot redirect it, no proxy, at most 3 redirects (each checked again), 15 seconds and 1 MiB in all, and the body must be UTF-8.
+- **docker run**: the command people copy from a README, with `sudo`, `podman`, `container run`, quotes, backslash line breaks and grouped short options (`-dit`, `-p8080:80`). It becomes a one-service Compose file through the `lar-compose` library (see its README for the supported options). Unknown options are an error that lists all of them; options with no meaning for an installed app (`--rm`, `--pull`, other networks than `host`/`none`) become warnings. `--gpus` becomes an NVIDIA device reservation.
+- **Form**: image, name, ports (`host:container[/udp]`), folders (`/host:/container[:ro]` or a volume name), variables, restart policy and memory limit (MiB, at least 6).
+
+The preview reuses the store's: suggested id (from `--name`, the image, the file's `name:` or its first service), permissions, ports (a taken port is shown; custom apps are never moved, so the user edits the file) and the first TCP port as web port.
+
 ### Removing
 `docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`.
 
@@ -63,6 +72,7 @@ We studied three systems before writing ours.
 | `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
 | `GET /api/v1/apps/plan?storeId=` | `InstallPreviewDto`: `supported`, `installed`, `permissions` (with `elevated`), `ports` (`port`, `target`, `protocol`, `hostPort`, `inUse`, `suggestion`), `webPort` |
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
+| `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
@@ -81,4 +91,5 @@ We studied three systems before writing ours.
 - **Slice 1 (done)**: domain, SQLite record, Docker adapter, list, start/stop/restart, logs and usage. The `CustomApp` and `AppSource` types are already defined for the migration work.
 - **Slice 2 (done)**: store catalog (see `store.md`).
 - **Slice 3 (done)**: install (from the store, from a custom compose, imported), update with rollback, remove, permissions, port conflicts, SSE event stream, daily update check, Docker events.
-- **Slice 4**: Store and Apps screens in the UI.
+- **Slice 4 (done)**: Store and Apps screens in the UI.
+- **Slice 5a**: custom apps from a link, a `docker run` command or a form, with a review step.
