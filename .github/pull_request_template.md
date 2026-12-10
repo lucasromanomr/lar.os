@@ -1,11 +1,11 @@
-## O que muda
+## What changes
 
-## Etapa do plano
-<!-- ex.: Etapa 2 · login (docs/plan.md) -->
+## Plan stage
+<!-- e.g.: Stage 2 · login (docs/plan.md) -->
 
-## Como foi testado
-- [ ] `scripts/ci.sh` passou localmente
-- [ ] Testes novos para a lógica nova (caso de uso com porta falsa, adaptador com fixture, rota com oneshot)
-- [ ] Descrição do recurso em `docs/features/` escrita com palavras próprias (reescrita limpa)
+## How it was tested
+- [ ] `scripts/ci.sh` passed locally
+- [ ] New tests for the new logic (use case with a fake port, adapter with a fixture, route with oneshot)
+- [ ] Feature description in `docs/features/` written in our own words (clean-room rewrite)
 
-## Fora do escopo / riscos
+## Out of scope / risks

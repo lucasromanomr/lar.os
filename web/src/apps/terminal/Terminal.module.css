@@ -1,0 +1,32 @@
+.panel {
+  overflow: hidden;
+}
+
+.host {
+  position: absolute;
+  inset: var(--space-3) var(--space-2) var(--space-2) var(--space-4);
+}
+
+.host :global(.xterm-viewport) {
+  background: transparent !important;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.exited {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-4);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}

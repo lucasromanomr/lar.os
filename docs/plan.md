@@ -32,8 +32,8 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | Track | Branch | Front | Status |
 |---|---|---|---|
 | 3a Design system | `feature/design-system` | Interface | ✅ #11 |
-| 3a Desktop shell (menu bar, Dock, snapping windows, Mission Control, handheld home) | `feature/macos-shell` | Interface | 🔄 |
-| 3b.1 Apps on the Docker Engine API | `feature/apps-docker` | Apps and Store | 🔄 #19 |
+| 3a Desktop shell (menu bar, Dock, snapping windows, Mission Control, handheld home) | `feature/macos-shell` | Interface | ✅ #22 |
+| 3b.1 Apps on the Docker Engine API | `feature/apps-docker` | Apps and Store | ✅ #19 |
 | 3b.2 Store catalog from the CasaOS AppStore | `feature/store-catalog` | Apps and Store | ⏳ |
 | 3b.3 Install, update, uninstall with progress and rollback | `feature/apps-install` | Apps and Store | ⏳ |
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
@@ -44,10 +44,11 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | Track | Front | Status |
 |---|---|---|
 | 4a Disks: usage, SMART, alerts, USB mount | Disk, network and settings | ✅ #17 |
-| 4b Network shares (Samba), Time Machine over SMB (L22) | Disk, network and settings | ⏳ |
+| 4b Network shares (Samba), Time Machine over SMB (L22) | Disk, network and settings | ✅ #26 |
 | 4c Network and Wi-Fi via NetworkManager with automatic rollback | Disk, network and settings | ✅ #20 |
 | 4d Power: restart, shut down, schedule, Wake-on-LAN | Disk, network and settings | ⏳ |
-| 4e Mount SMB/NFS from other machines (L20), import photos and copy a USB stick (L18) | Disk, network and settings | ⏳ |
+| 4e.1 Mount SMB/NFS from other machines (L20) | Disk, network and settings | ✅ #27 |
+| 4e.2 Import photos and copy a USB stick (L18) | Disk, network and settings | ⏳ |
 | 4f Screens for disks, network, shares and power | Interface | ⏳ |
 
 ## Stage 5: Access and data 🔄
@@ -56,7 +57,8 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | Track | Front | Status |
 |---|---|---|
 | 5a.1 Gateway: name-based reverse proxy, sign-in gate (L1, L6) | Remote access | ✅ #14 |
-| 5a.2 Certificates: HTTPS listener, local CA with iOS profile, Let's Encrypt HTTP-01 and DNS-01 (L2, L3) | Remote access | 🔄 |
+| 5a.2 Certificates: HTTPS listener and local CA with iOS profile (L3) | Remote access | ✅ #23 |
+| 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | 🔄 |
 | 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ⏳ |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ⏳ |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
@@ -91,7 +93,7 @@ Items from the benchmark that Home io 2.0 already has and Lar can do on its own.
 ## Stage 7: Migration 🔄
 | Track | Front | Status |
 |---|---|---|
-| 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | 🔄 #13 |
+| 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
 | 7b Home io 2.0 full: shortcuts, tunnels, stores, notifications, backups | Migration | ⏳ |
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
 | 7d Switch Lucas's Pi from Home io to Lar, with a verified full backup first and a way back | Core + Migration | ⏳ |

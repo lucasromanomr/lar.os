@@ -18,11 +18,7 @@
   },
   "ignorePatterns": [
     "dist",
-    "src/api/generated",
-    "src/App.tsx",
-    "src/shell",
-    "src/apps",
-    "src/auth"
+    "src/api/generated"
   ],
   "rules": {
     "react/rules-of-hooks": "error",

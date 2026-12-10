@@ -1,13 +1,18 @@
 //! Infrastructure layer: adapters for Linux, Docker, the database and other
 //! outside systems. Each adapter implements one domain port, one per file.
 
+pub mod apps;
 pub mod auth;
+pub mod certificates;
 pub mod db;
 pub mod disks;
 pub mod files;
 pub mod gateway;
+pub mod migration;
 pub mod network;
+pub mod remote_mounts;
 pub mod settings;
+pub mod shares;
 pub mod system;
 pub mod terminal;
 

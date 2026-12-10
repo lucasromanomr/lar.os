@@ -52,3 +52,15 @@
 :root[data-accent="yellow"] { --accent: light-dark(#c99500, #ffd60a); --accent-hover: light-dark(#b38500, #ffdf3d); --label-on-accent: light-dark(#fff, #1d1d1f); }
 :root[data-accent="green"] { --accent: light-dark(#23963f, #30d158); --accent-hover: light-dark(#1f8538, #52da74); }
 :root[data-accent="graphite"] { --accent: light-dark(#6e6e73, #98989d); --accent-hover: light-dark(#5c5c61, #aeaeb2); }
+
+/* Fixed swatch colours used by the accent pickers (independent of the current accent). */
+:root {
+  --swatch-blue: #0a6cf5;
+  --swatch-purple: #9a3fd0;
+  --swatch-pink: #e0306a;
+  --swatch-red: #e0352b;
+  --swatch-orange: #e86d00;
+  --swatch-yellow: #f0b400;
+  --swatch-green: #23963f;
+  --swatch-graphite: #6e6e73;
+}

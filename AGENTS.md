@@ -167,6 +167,8 @@ Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`
 | `LAR_DATA_DIR` | `./data` (production: `/var/lib/lar`) | Database and state |
 | `LAR_WEB_DIR` | `web/dist` | Built UI |
 | `LAR_FILES_ROOT` | `./data/files` (production: `/DATA`) | Root of the files feature; nothing outside it is reachable |
+| `LAR_HTTPS_ADDR` | empty (no HTTPS) (production: `0.0.0.0:443`) | HTTPS listener; certificates per `docs/features/certificates.md` |
+| `LAR_SAMBA_CONF` | `./data/samba/lar.conf` (production: `/etc/samba/lar.conf`) | Samba include file that Lar rewrites from its database (shares, Time Machine) |
 | `RUST_LOG` | `info` | Log level (`tracing`) |
 
 A new variable: add the field to `Config`, a row to this table and a default that works in development.
