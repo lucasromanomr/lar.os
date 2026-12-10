@@ -1,9 +1,14 @@
+//! Adapter: container images through the Docker API (pull, tag, inspect, registry digests).
+
 use async_trait::async_trait;
 use bollard::errors::Error as DockerError;
+use bollard::models::ImageInspect;
 use bollard::query_parameters::{CreateImageOptionsBuilder, TagImageOptionsBuilder};
 use futures_util::StreamExt;
 use lar_domain::DomainError;
-use lar_domain::apps::{ImageRef, ImageStore, PullProgress};
+use lar_domain::apps::{ImageRef, ImageStore, LocalImage, PullProgress, VERSION_LABEL};
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
 use super::BollardEngine;
 use super::docker_convert::map_err;
@@ -16,6 +21,20 @@ fn image_err(image: &ImageRef, e: DockerError) -> DomainError {
             DomainError::NotFound(format!("image {image}"))
         }
         other => map_err(other),
+    }
+}
+
+/// The parts of `docker image inspect` the version display needs.
+fn local_image(found: ImageInspect) -> LocalImage {
+    LocalImage {
+        repo_digests: found.repo_digests.unwrap_or_default(),
+        version: found
+            .config
+            .and_then(|c| c.labels)
+            .and_then(|mut labels| labels.remove(VERSION_LABEL)),
+        created: found
+            .created
+            .and_then(|c| OffsetDateTime::parse(&c, &Rfc3339).ok()),
     }
 }
 
@@ -81,16 +100,21 @@ impl ImageStore for BollardEngine {
         }
     }
 
-    async fn local_digests(&self, image: &ImageRef) -> Result<Vec<String>, DomainError> {
-        let found = self
+    async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError> {
+        match self
             .docker()?
             .inspect_image(
                 &image.to_string(),
                 None::<bollard::query_parameters::InspectImageOptions>,
             )
             .await
-            .map_err(|e| image_err(image, e))?;
-        Ok(found.repo_digests.unwrap_or_default())
+        {
+            Ok(found) => Ok(Some(local_image(found))),
+            Err(e) => match image_err(image, e) {
+                DomainError::NotFound(_) => Ok(None),
+                other => Err(other),
+            },
+        }
     }
 
     async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError> {
@@ -103,5 +127,32 @@ impl ImageStore for BollardEngine {
             .descriptor
             .digest
             .ok_or_else(|| DomainError::external("registry", "no digest in the answer"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use bollard::models::ImageConfig;
+
+    use super::*;
+
+    #[test]
+    fn reads_digests_version_label_and_build_date() {
+        let found = ImageInspect {
+            repo_digests: Some(vec!["nginx@sha256:aa".into()]),
+            created: Some("2026-11-28T10:20:30.123456789Z".into()),
+            config: Some(ImageConfig {
+                labels: Some(HashMap::from([(VERSION_LABEL.to_owned(), "1.27.3".to_owned())])),
+                ..ImageConfig::default()
+            }),
+            ..ImageInspect::default()
+        };
+        let image = local_image(found);
+        assert_eq!(image.repo_digests, ["nginx@sha256:aa"]);
+        assert_eq!(image.version.as_deref(), Some("1.27.3"));
+        assert_eq!(image.created.map(|c| c.unix_timestamp()), Some(1_795_861_230));
+        assert_eq!(local_image(ImageInspect::default()), LocalImage::default());
     }
 }
