@@ -10,7 +10,8 @@ publish.workspace = true
 [dependencies]
 lar-domain.workspace = true
 async-trait.workspace = true
-tokio.workspace = true
+portable-pty.workspace = true
+tokio = { workspace = true, features = ["sync"] }
 sqlx.workspace = true
 
 [lints]

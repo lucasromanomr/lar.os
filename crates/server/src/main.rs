@@ -8,8 +8,11 @@ use std::sync::Arc;
 use anyhow::Context;
 use lar_api::AppState;
 use lar_api::system::SystemState;
+use lar_api::terminal::TerminalState;
 use lar_application::system::GetSystemSummary;
+use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::system::ProcfsSystemProbe;
+use lar_infrastructure::terminal::PtyShellSpawner;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
 
@@ -27,6 +30,9 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
+        },
+        terminal: TerminalState {
+            open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
     };
 

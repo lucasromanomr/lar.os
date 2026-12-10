@@ -5,5 +5,6 @@
 
 pub mod error;
 pub mod system;
+pub mod terminal;
 
 pub use error::DomainError;

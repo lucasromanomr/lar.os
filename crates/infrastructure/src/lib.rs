@@ -3,5 +3,6 @@
 
 pub mod db;
 pub mod system;
+pub mod terminal;
 
 pub use sqlx::SqlitePool;

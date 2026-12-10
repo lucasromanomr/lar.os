@@ -6,6 +6,7 @@
 pub mod error;
 mod state;
 pub mod system;
+pub mod terminal;
 
 use axum::Router;
 use axum::routing::get;
@@ -19,5 +20,6 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(|| async { "ok" }))
         .nest("/api/v1/system", system::routes(state.system))
+        .nest("/api/v1/terminal", terminal::routes(state.terminal))
         .layer(TraceLayer::new_for_http())
 }
