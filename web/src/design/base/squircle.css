@@ -1,0 +1,26 @@
+/*
+ * Continuous corners. Add `sq` to any rounded element and set `--sq-r` to the radius it should
+ * look like (defaults to --radius-md).
+ * - Chromium: native `corner-shape: squircle`. A squircle reads smaller than a circular arc of
+ *   the same radius, so the radius is scaled by 1.6 to keep the same visual size.
+ * - WebKit/Firefox: plain `border-radius`. Elements that also carry `sq-clip` (icons, tiles,
+ *   thumbnails: things without an outer shadow) get a 9-slice SVG mask with the same curve,
+ *   so the shape matches in Safari too. The mask would cut shadows and focus rings, which is
+ *   why it is opt-in.
+ */
+.sq {
+  border-radius: var(--sq-r, var(--radius-md));
+}
+
+@supports (corner-shape: squircle) {
+  .sq {
+    corner-shape: squircle;
+    border-radius: calc(var(--sq-r, var(--radius-md)) * 1.6);
+  }
+}
+
+@supports not (corner-shape: squircle) {
+  .sq-clip {
+    -webkit-mask-box-image: url("/images/squircle-mask.svg") 50 fill / calc(var(--sq-r, var(--radius-md)) * 1.6) stretch;
+  }
+}

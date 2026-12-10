@@ -16,7 +16,6 @@ WEB='axum|axum-core|hyper|tower|tower-http|reqwest'
 IO='tokio|sqlx|bollard|zbus'
 check lar-domain        "$WEB|$IO|lar-application|lar-infrastructure|lar-api"
 check lar-application   "$WEB|$IO|lar-infrastructure|lar-api"
-# Adapters may use HTTP clients (reqwest, bollard) and the hyper/tower stack under them
-# to reach outside systems, but never the web server framework.
-check lar-infrastructure "axum|axum-core|lar-application|lar-api"
+# HTTP clients (bollard, reqwest) bring hyper and tower; only the web framework is off limits here.
+check lar-infrastructure "axum|axum-core|tower-http|lar-application|lar-api"
 check lar-api           "lar-infrastructure|sqlx|bollard|zbus"
