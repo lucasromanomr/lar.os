@@ -3,4 +3,8 @@
 /**
  * Wire format of `GET /api/v1/system/summary`.
  */
-export type SystemSummaryDto = { hostname: string, uptimeSeconds: number, load: [number, number, number], memoryTotalBytes: number, memoryUsedBytes: number, };
+export type SystemSummaryDto = { hostname: string, uptimeSeconds: number, load: [number, number, number], memoryTotalBytes: number, memoryUsedBytes: number, 
+/**
+ * True in trial mode: network, power, Samba and time-zone changes answer `trial_mode`.
+ */
+trial: boolean, };
