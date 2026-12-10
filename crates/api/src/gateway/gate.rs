@@ -38,7 +38,7 @@ fn cookie_pairs(headers: &HeaderMap) -> impl Iterator<Item = (&str, &str)> {
         .filter_map(|pair| pair.trim().split_once('='))
 }
 
-/// Removes Lar's session cookies before a request reaches an app.
+/// Removes LarOS's session cookies before a request reaches an app.
 pub fn strip_lar_cookies(headers: &mut HeaderMap) {
     let kept: Vec<String> = cookie_pairs(headers)
         .filter(|(name, _)| *name != COOKIE && *name != "lar_session")
@@ -77,7 +77,7 @@ pub fn challenge(req: &Request<Body>) -> Response<Body> {
         let next = req.uri().path_and_query().map_or("/", |p| p.as_str());
         return redirect(StatusCode::FOUND, &format!("{PREFIX}login?next={}", encode(next)));
     }
-    super::proxy::page(StatusCode::UNAUTHORIZED, "Sign in to Lar to use this app.")
+    super::proxy::page(StatusCode::UNAUTHORIZED, "Sign in to LarOS to use this app.")
 }
 
 #[derive(Debug, Deserialize)]
@@ -190,9 +190,9 @@ fn login_page(status: StatusCode, next: &str, error: Option<&str>) -> Response<B
     });
     let html = format!(
         "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width\">\
-<title>Lar</title><body style=\"font:16px system-ui;margin:0;min-height:100vh;display:grid;place-items:center;background:#f2f2f7;color:#1c1c1e\">\
+<title>LarOS</title><body style=\"font:16px system-ui;margin:0;min-height:100vh;display:grid;place-items:center;background:#f2f2f7;color:#1c1c1e\">\
 <form method=post action=\"/.lar/login\" style=\"background:#fff;padding:2rem;border-radius:1.25rem;width:min(20rem,90vw);display:grid;gap:.75rem;box-shadow:0 8px 30px #0001\">\
-<h1 style=\"font-size:1.25rem;margin:0\">Lar</h1><p style=\"margin:0;color:#6e6e73\">Sign in to open this app.</p>{error}\
+<h1 style=\"font-size:1.25rem;margin:0\">LarOS</h1><p style=\"margin:0;color:#6e6e73\">Sign in to open this app.</p>{error}\
 <input name=username autocomplete=username placeholder=User required style=\"font:inherit;padding:.6rem;border:1px solid #d1d1d6;border-radius:.6rem\">\
 <input name=password type=password autocomplete=current-password placeholder=Password required style=\"font:inherit;padding:.6rem;border:1px solid #d1d1d6;border-radius:.6rem\">\
 <input type=hidden name=next value=\"{next}\">\

@@ -32,6 +32,11 @@ pub struct TunnelDto {
     pub configured: bool,
     pub tunnel_id: Option<String>,
     pub connector: ConnectorStateDto,
+    /// A Cloudflare API token is saved (`PUT /api/v1/certificates/dns/cloudflare`),
+    /// so host names can be published.
+    pub api_token_configured: bool,
+    /// Open connections to Cloudflare, when the API could tell.
+    pub connections: Option<u32>,
 }
 
 /// Body of `PUT /tunnel`: the token, or the whole command Cloudflare shows.
@@ -54,6 +59,8 @@ impl From<TunnelOverview> for TunnelDto {
         Self {
             configured: o.tunnel_id.is_some(),
             tunnel_id: o.tunnel_id,
+            api_token_configured: o.api_token_configured,
+            connections: o.connections,
             connector: match o.connector {
                 ConnectorState::Absent => ConnectorStateDto::Absent,
                 ConnectorState::Running => ConnectorStateDto::Running,

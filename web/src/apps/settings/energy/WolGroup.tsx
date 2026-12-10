@@ -1,4 +1,4 @@
-import { Monitor, Trash2 } from "lucide-react";
+import { Monitor, Trash2 } from "@/design/icons";
 import { useCallback, useState } from "react";
 import { powerApi } from "@/api/power";
 import { AppIcon, Button, IconButton, ListGroup, ListRow } from "@/design";

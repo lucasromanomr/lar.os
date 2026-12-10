@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 /// Longest sleep between two looks at the schedule.
 const RECHECK: Duration = Duration::from_secs(60);
 
-/// No scheduled action this soon after Lar starts. A Raspberry Pi without an
+/// No scheduled action this soon after LarOS starts. A Raspberry Pi without an
 /// RTC battery can boot with a clock minutes behind and would otherwise
 /// restart again and again at the scheduled minute.
 pub const BOOT_GRACE: Duration = Duration::from_secs(10 * 60);
@@ -75,7 +75,7 @@ pub fn spawn(
             if started.elapsed() < grace {
                 tracing::warn!(
                     action = action.as_str(),
-                    "scheduled power action skipped: Lar started less than ten minutes ago"
+                    "scheduled power action skipped: LarOS started less than ten minutes ago"
                 );
                 continue;
             }

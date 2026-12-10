@@ -1,4 +1,4 @@
-import { Globe, Plus } from "lucide-react";
+import { Globe, Plus } from "@/design/icons";
 import { useEffect, useState } from "react";
 import type { Link } from "@/api/links";
 import { AppIcon, ContextMenuArea } from "@/design";

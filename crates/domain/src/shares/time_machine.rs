@@ -82,7 +82,7 @@ impl TimeMachine {
         self.quota_gb
     }
 
-    /// Lar users allowed to back up here.
+    /// LarOS users allowed to back up here.
     pub fn users(&self) -> &[Username] {
         &self.users
     }

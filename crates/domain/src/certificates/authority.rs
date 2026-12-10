@@ -5,7 +5,7 @@ use std::time::SystemTime;
 use super::KeyMaterial;
 use crate::DomainError;
 
-/// The certificate authority Lar creates for the home network.
+/// The certificate authority LarOS creates for the home network.
 #[derive(Clone, PartialEq, Eq)]
 pub struct LocalCa {
     pub cert_pem: String,

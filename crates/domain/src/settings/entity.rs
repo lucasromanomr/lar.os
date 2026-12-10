@@ -82,7 +82,7 @@ mod tests {
     #[test]
     fn defaults_match_the_spec() {
         let s = Settings::default();
-        assert_eq!(s.name.as_str(), "Lar");
+        assert_eq!(s.name.as_str(), "LarOS");
         assert_eq!(s.language, Language::PtBr);
         assert_eq!(s.theme, Theme::Auto);
         assert_eq!(s.accent, Accent::Blue);
@@ -104,7 +104,7 @@ mod tests {
         .apply_to(&mut s);
         assert_eq!(s.theme, Theme::Dark);
         assert!(!s.dock_magnification);
-        assert_eq!(s.name.as_str(), "Lar");
+        assert_eq!(s.name.as_str(), "LarOS");
         assert_eq!(s.accent, Accent::Blue);
 
         let before = s.clone();

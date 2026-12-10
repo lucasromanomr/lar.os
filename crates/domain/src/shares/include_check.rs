@@ -1,7 +1,7 @@
 /// True when the `smb.conf` text `main` has an active `include = <ours>` line.
 ///
 /// Comment lines (`#` or `;`) do not count; the parameter name is matched
-/// without case and with any spacing around `=`, as Samba reads it. Lar only
+/// without case and with any spacing around `=`, as Samba reads it. LarOS only
 /// checks this and reports it; it never edits the user's `smb.conf`.
 pub fn includes_file(main: &str, ours: &str) -> bool {
     main.lines().any(|line| {

@@ -1,4 +1,4 @@
-//! `$Name` / `${Name}` replacement for the variables the Lar itself defines.
+//! `$Name` / `${Name}` replacement for the variables the LarOS itself defines.
 
 /// Replaces `$Name` and `${Name}` for the given names only, so Compose still
 /// sees every other variable. `$$` is Compose's escaped dollar and stays; a

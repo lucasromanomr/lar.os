@@ -1,15 +1,15 @@
-# Benchmark: Lar against other home server systems
+# Benchmark: LarOS against other home server systems
 
-Surveyed on 2026-12-10. Goal: know what Lar needs to replace Home io 2.0 on Lucas's Pi, and where it can get ahead of all of them.
+Surveyed on 2026-12-10. Goal: know what LarOS needs to replace Home io 2.0 on Lucas's Pi, and where it can get ahead of all of them.
 
 Sources are listed at the end. Versions and dates are the ones the sources show on that date; anything I could not confirm is marked "?".
 
 ## Summary
 
-1. **The basic package is now standard.** Docker app store, HTTPS, remote access, photos with local AI, GPU for apps, virtual machines and an MCP server for AI agents: umbrelOS 2.0, ZimaOS 1.8 and Home io 2.0 already have nearly all of it. Having these does not set Lar apart, but lacking them rules it out.
-2. **Lar needs all of Home io 2.0 except `name.homeio.me`** (their paid remote service). That is about 70 items; today Lar has sign-in, monitor, processes, files (API), terminal and the first UI. The plan already covers most of them in stages 3 to 7, but 26 items are in no stage yet (list in section 4).
-3. **Remote access and HTTPS are mandatory, and Lar can do them better than anyone.** Tailscale, Cloudflare Tunnel, own domain with Let's Encrypt, per-app reverse proxy and HTTPS on the local network, all inside the binary itself, with no separate nginx, Caddy or Traefik. No competitor combines all five.
-4. **Performance is the advantage Lar already has.** Lar uses 10 MB of RAM; Home io 2.0 uses about 370 MB (Node + Postgres) and builds on the Pi at every update. The others also carry Node, Postgres, MongoDB or a whole operating system.
+1. **The basic package is now standard.** Docker app store, HTTPS, remote access, photos with local AI, GPU for apps, virtual machines and an MCP server for AI agents: umbrelOS 2.0, ZimaOS 1.8 and Home io 2.0 already have nearly all of it. Having these does not set LarOS apart, but lacking them rules it out.
+2. **LarOS needs all of Home io 2.0 except `name.homeio.me`** (their paid remote service). That is about 70 items; today LarOS has sign-in, monitor, processes, files (API), terminal and the first UI. The plan already covers most of them in stages 3 to 7, but 26 items are in no stage yet (list in section 4).
+3. **Remote access and HTTPS are mandatory, and LarOS can do them better than anyone.** Tailscale, Cloudflare Tunnel, own domain with Let's Encrypt, per-app reverse proxy and HTTPS on the local network, all inside the binary itself, with no separate nginx, Caddy or Traefik. No competitor combines all five.
+4. **Performance is the advantage LarOS already has.** LarOS uses 10 MB of RAM; Home io 2.0 uses about 370 MB (Node + Postgres) and builds on the Pi at every update. The others also carry Node, Postgres, MongoDB or a whole operating system.
 5. **Where nobody has arrived:** trust (timeline with undo, app updates with automatic rollback, backup restore tests), native automations, an internet exposure panel, migration from another system, and the phone as a remote control. These are the differentiators proposed in section 5.
 
 ## 1. Who was compared
@@ -34,7 +34,7 @@ Also looked at, outside the matrix: **HexOS** (UI on top of TrueNAS, with a plan
 
 | System | Idle RAM | Install | How it updates | Pi (arm64) |
 |---|---|---|---|---|
-| **Lar** (today) | **10 MB** (28 MB peak) | 6.7 MB binary + 664 KB UI | prebuilt binary, atomic swap with rollback (stage 7) | yes, main target |
+| **LarOS** (today) | **10 MB** (28 MB peak) | 6.7 MB binary + 664 KB UI | prebuilt binary, atomic swap with rollback (stage 7) | yes, main target |
 | Home io 2.0 | ≈370 MB (Node 224 + Postgres 145, measured) | ≈1.6 GB | `git pull` + build on the device; rolls back if the build fails | yes |
 | umbrelOS | ? (full OS + Node; uses zram) | OS image | OTA image | yes |
 | ZimaOS | ? (Go, lighter) | OS image | A/B with rollback | x86 focus |
@@ -44,17 +44,17 @@ Also looked at, outside the matrix: **HexOS** (UI on top of TrueNAS, with a plan
 | YunoHost | medium (Python + nginx + services) | distribution | apt | yes |
 | TrueNAS / Unraid | high (ZFS, VMs) | OS | image | no |
 
-Numbers marked "?" were not measured by me. Lar's budget is to stay below 60 MB with everything on (`AGENTS.md`, section 10). That number should become a visible argument: a card in the Monitor showing how much Lar itself uses.
+Numbers marked "?" were not measured by me. LarOS's budget is to stay below 60 MB with everything on (`AGENTS.md`, section 10). That number should become a visible argument: a card in the Monitor showing how much LarOS itself uses.
 
 ## 3. Feature matrix
 
 Legend: ● has it · ◐ partial or paid · — does not have it · ? not confirmed.
-**Lar** column: ✅ done · 🔄 in progress · ⏳N planned in stage N of `docs/plan.md` · ➕ **not in the plan** (proposal).
+**LarOS** column: ✅ done · 🔄 in progress · ⏳N planned in stage N of `docs/plan.md` · ➕ **not in the plan** (proposal).
 Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C** CasaOS · **Co** Cosmos · **R** Runtipi · **Y** YunoHost · **N** TrueNAS/Unraid.
 
 ### 3.1 Remote access, HTTPS and exposure (essential for Lucas)
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | Tailscale: install, join the tailnet and see status from the UI | ● | ◐ (app) | ◐ (app) | — | — | ◐ (app) | — | ◐ (plugin/app) | ⏳5b.1 |
 | SSH accepted only over the tailnet | ● | — | — | — | — | — | — | — | ➕ |
@@ -75,7 +75,7 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 ### 3.2 Core, accounts and security
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | First visit creates the administrator | ● | ● | ● | ● | ● | ● | ● | ● | ✅ |
 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore backup) | ● | ● | ● | — | ● | — | ● | ● | ➕ |
@@ -92,7 +92,7 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 ### 3.3 Interface
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | Desktop with windows, Dock, snapping | ● | ◐ (no windows) | ◐ | — | — | — | — | — | 🔄3 |
 | Phone and tablet layout on the web | — (closed app only) | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ (base) / 🔄3 |
@@ -107,7 +107,7 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 ### 3.4 Apps and Store
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | Own reviewed store | ● | ● | ● | ● | ● | ● | ● | ● | 🔄3 (CasaOS catalog) |
 | Extra stores (CasaOS and others) | ● | ● (community stores) | ● | ● | ● | ● | — | ◐ | 🔄3 |
@@ -124,7 +124,7 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 ### 3.5 Files, media and photos
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | File manager with streaming upload, trash, move, rename | ● | ● | ● | ● | — | — | — | ● | ✅ (API) / 🔄3 |
 | Text and code editor | ● | ● (2.1: documents) | ● | ◐ | — | — | — | ◐ | ➕ |
@@ -139,11 +139,11 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 | Samba sharing | ● | ● | ● | ● | — | — | ◐ | ● | ⏳4 |
 | Time Machine over the network | — | ● | ● | — | — | — | — | ● | ➕ |
 | Mount an SMB/NFS share from another machine | ● | ● | ● | ● | ◐ | — | — | ● | ➕ |
-| Serve WebDAV (mount Lar as a drive in Finder/Explorer) | — | ◐ (Mac app) | ◐ (Zima Client) | — | — | — | ◐ | ● | ➕ |
+| Serve WebDAV (mount LarOS as a drive in Finder/Explorer) | — | ◐ (Mac app) | ◐ (Zima Client) | — | — | — | ◐ | ● | ➕ |
 
 ### 3.6 Disks, network and hardware
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | List, partition, format, mount and wipe disks | ● | ● | ● | ◐ | ◐ | — | — | ● | ⏳4 |
 | SMART health with alerts | ● | ● | ● | — | — | — | — | ● | ⏳4 |
@@ -157,7 +157,7 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 ### 3.7 Backup
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | Scheduled backup and restore (database, settings, apps) | ● | ● | ● | — | ● | ● | ● | ● | ⏳5 |
 | Encrypted, to a network share | ● | ● | ● | — | ● | — | — | ● | ⏳5 |
@@ -169,7 +169,7 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 ### 3.8 Notifications, automation and AI
 
-| Feature | H | U | Z | C | Co | R | Y | N | Lar |
+| Feature | H | U | Z | C | Co | R | Y | N | LarOS |
 |---|---|---|---|---|---|---|---|---|---|
 | Email (SMTP) and webhook notifications (Discord, Slack, Home Assistant) | ● | ◐ | ◐ | — | ● | — | ● (email) | ● | ⏳3 |
 | Quiet hours | ● | — | — | — | — | — | — | — | ⏳3 |
@@ -192,7 +192,7 @@ Update: right after this survey, stage 5 was split and started (5a.1 gateway mer
 | L3 | HTTPS on the local network with its own CA and an "install certificate" button for iPhone/Mac | Remote access/HTTPS | S | `rcgen` creates the CA; `.mobileconfig` profile for the iPhone |
 | L4 | Publish an app on Cloudflare Tunnel (DNS + ingress rule through the API) | Remote access/HTTPS | S | `cloudflared` as a process or container; catch-all rule always last |
 | L5 | Tailscale: SSH only over the tailnet and `*.ts.net` HTTPS (`tailscale serve`/`cert`) | Remote access/HTTPS | S | CLI calls with separate arguments; auth key in a 0600 file |
-| L6 | Public app behind the Lar sign-in (forward auth) with a per-address limit | Remote access/HTTPS | M | Lives in the L1 proxy. The `lar_session` cookie never reaches app subdomains: the proxy issues a narrowly scoped cookie per app (it only unlocks that app) and strips Lar cookies before forwarding the request |
+| L6 | Public app behind the LarOS sign-in (forward auth) with a per-address limit | Remote access/HTTPS | M | Lives in the L1 proxy. The `lar_session` cookie never reaches app subdomains: the proxy issues a narrowly scoped cookie per app (it only unlocks that app) and strips LarOS cookies before forwarding the request |
 | L7 | DDNS (Cloudflare, DuckDNS) | Remote access/HTTPS | S | Background task with a `CancellationToken` |
 | L8 | First-run wizard | UI + core | M | Time zone, disk, remote access, 2FA, first app and backup restore |
 | L9 | Export and import settings with a password | Core | S | `age` or AES-GCM; includes extra stores, shortcuts, tunnels |
@@ -214,13 +214,13 @@ Update: right after this survey, stage 5 was split and started (5a.1 gateway mer
 | L25 | WireGuard server with a QR code for the phone | Remote access/HTTPS | M | `wg` and `ip` as external processes with separate arguments; keys in 0600 files |
 | L26 | Text and code editor in Files | UI | M | CodeMirror (MIT) loaded on demand; save with a version check |
 
-## 5. Where Lar can get ahead
+## 5. Where LarOS can get ahead
 
 Gaps that **no competitor covers well**, prioritized by value and effort. The order follows dependencies: the timeline and automatic rollback come before letting an AI act.
 
 | # | Differentiator | What it is | Closest competitor | Value | Effort | Track |
 |---|---|---|---|---|---|---|
-| D1 | **Truly light** | Everything running below 60 MB, fitting a 1 GB Pi or a Pi Zero 2; a Monitor card with Lar's own usage | CasaOS (stalled) | High | S (already done, needs showing) | Core |
+| D1 | **Truly light** | Everything running below 60 MB, fitting a 1 GB Pi or a Pi Zero 2; a Monitor card with LarOS's own usage | CasaOS (stalled) | High | S (already done, needs showing) | Core |
 | D2 | **Timeline with undo** | One log of every change (install, compose edit, setting, update, agent action), with who did it, what changed and an Undo button when reversible | Nobody | High | M | Core |
 | D3 | **App update with automatic rollback** | Copies volumes and compose before updating; if the app is not healthy within N minutes, rolls back on its own and notifies | Runtipi (partial) | High | M | Apps/Store |
 | D4 | **Remote access in one place** | A "Reach from outside" screen combining Tailscale, Cloudflare Tunnel, own domain, WireGuard and DDNS, with a "can I open it from outside?" test and the state of each path | Nobody combines all five | High | M (L1–L7 and L25) | Remote access/HTTPS |
@@ -233,8 +233,8 @@ Gaps that **no competitor covers well**, prioritized by value and effort. The or
 | D11 | **Per-app scoped agent and dry-run mode** | MCP key limited to specific apps or folders; a mode that shows what the agent would do without doing it; all logged in D2 | Umbrel (per-agent token, no dry run) | Medium | M | Core |
 | D12 | **Health in plain language** | A home screen card with short sentences ("2 apps without backup", "disk 3 runs hot at night") and a Fix button on each | Partial everywhere | Medium | S to M | UI |
 | D13 | **Power and cost in reais** | Estimated consumption or read from a smart plug, monthly cost from the tariff, disk spin-down | Unraid (spin-down) | Medium | S to M | Disk/settings |
-| D14 | **Built-in copilot** | Chat inside Lar (local Ollama or own key) that reads metrics, logs and the timeline, explains and proposes a fix with approval | Talome | Medium | L | Core + UI |
-| D15 | **Backup between friends** | Two Lar servers keep each other's encrypted backup over the tailnet | HexOS (promised) | Medium | M | Core (backup) |
+| D14 | **Built-in copilot** | Chat inside LarOS (local Ollama or own key) that reads metrics, logs and the timeline, explains and proposes a fix with approval | Talome | Medium | L | Core + UI |
+| D15 | **Backup between friends** | Two LarOS servers keep each other's encrypted backup over the tailnet | HexOS (promised) | Medium | M | Core (backup) |
 | D16 | **Brazilian catalog** | A store section with apps and guides useful in Brazil, all in Portuguese | Nobody | Low | S | Apps/Store |
 
 ### Suggested sequence
@@ -251,7 +251,7 @@ Gaps that **no competitor covers well**, prioritized by value and effort. The or
 ## 6. Out of scope
 
 - **Own paid remote service** (`name.homeio.me`, Zima relay, Unraid Connect): Lucas asked to leave it out. Tailscale and Cloudflare Tunnel cover the same case without a server of ours.
-- **Own operating system with A/B updates** (ZimaOS, umbrelOS): Lar runs on Raspberry Pi OS/Debian; the atomic binary swap with rollback gives the same result for what is ours.
+- **Own operating system with A/B updates** (ZimaOS, umbrelOS): LarOS runs on Raspberry Pi OS/Debian; the atomic binary swap with rollback gives the same result for what is ours.
 - **ZFS and LXC** (TrueNAS): too heavy for the Pi; MergerFS + SnapRAID or `mdadm` cover the home case, if Lucas wants a disk pool.
 - **Kubernetes** (Olares): does not fit the memory budget.
 

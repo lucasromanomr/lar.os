@@ -4,7 +4,7 @@
 - Date: 2026-12-10
 
 ## Context
-Lucas asked whether parts of Lar should become separate, reusable modules, while keeping one monorepo. Several pieces solve general problems that have nothing to do with Lar's domain: reading `/proc`, parsing the CasaOS store format, rendering Docker Compose files, talking to the Docker Engine, the reverse-proxy core, reading Home io / CasaOS / umbrelOS data for migration. Today they live inside `lar-infrastructure`, mixed with Lar-specific adapters. That crate will keep growing with every feature, which slows builds and makes these pieces hard to reuse or test alone.
+Lucas asked whether parts of LarOS should become separate, reusable modules, while keeping one monorepo. Several pieces solve general problems that have nothing to do with LarOS's domain: reading `/proc`, parsing the CasaOS store format, rendering Docker Compose files, talking to the Docker Engine, the reverse-proxy core, reading Home io / CasaOS / umbrelOS data for migration. Today they live inside `lar-infrastructure`, mixed with LarOS-specific adapters. That crate will keep growing with every feature, which slows builds and makes these pieces hard to reuse or test alone.
 
 ## Decision
 1. **One monorepo, two kinds of crates.**
@@ -17,7 +17,7 @@ Lucas asked whether parts of Lar should become separate, reusable modules, while
    - `lar-infrastructure` adapters wrap a library and implement a domain port, converting the library's types and errors to domain entities and `DomainError`. That conversion is the only place the two meet.
    - `lar-server` may use a library directly only for process-level concerns (for example the gateway listener).
 4. **When to extract.** All of these must hold:
-   - the code has no Lar domain types and no Lar configuration;
+   - the code has no LarOS domain types and no LarOS configuration;
    - it has a stable, small public API (a handful of functions or one client type);
    - it is either large (roughly over 500 lines) or a second user exists or is planned.
    Small helpers stay where they are. Extraction is a dedicated `chore/extract-<name>` PR with no behaviour change.
@@ -27,14 +27,16 @@ Lucas asked whether parts of Lar should become separate, reusable modules, while
 ## First candidates
 | Library | Content today | Users |
 |---|---|---|
-| `lar-procfs` | `/proc` readers for CPU, memory, network, processes | system monitor, future Lar usage card |
+| `lar-procfs` | `/proc` readers for CPU, memory, network, processes | system monitor, future LarOS usage card |
 | `lar-compose` | Compose YAML model, variable substitution, path and port rewriting | apps install, custom apps, migration |
 | `lar-casaos-store` | CasaOS AppStore archive and `x-casaos` parser | store, CasaOS migration |
 | `lar-docker` | Docker Engine client wrapper (containers, stats, logs, events) | apps, migration (adopting containers) |
 | `lar-importers` | Readers for Home io, CasaOS, umbrelOS and ZimaOS data | migration |
 | `lar-proxy` | Host-based reverse proxy core and forward-auth hook | gateway |
 
-Each is extracted by the thread that owns the feature, when the criteria hold. The i18n catalogs stay in `web/` (they are TypeScript and UI-only).
+Each is extracted by the thread that owns the feature, when the criteria hold.
+
+**Extracted so far:** `lar-compose` started with the `docker run` and form converters for custom apps. The compose renderer stays in `lar-domain` for now, because its port moves, data paths and permission rules are Lar's own. The i18n catalogs stay in `web/` (they are TypeScript and UI-only).
 
 ## Consequences
 - Faster incremental builds and smaller blast radius when a library changes.

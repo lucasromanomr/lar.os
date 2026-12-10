@@ -22,12 +22,12 @@ pub struct Config {
     /// apps write their files as (`$PUID`/`$PGID` in compose files).
     pub apps_puid: u32,
     pub apps_pgid: u32,
-    /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. Lar's Samba include file,
+    /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. LarOS's Samba include file,
     /// rewritten from the database; production uses `/etc/samba/lar.conf`.
     pub samba_conf: PathBuf,
     /// `LAR_HOMEIO_ENV`, default `/opt/home-server/.env`. Where a Home io install to migrate from keeps its settings.
     pub homeio_env: PathBuf,
-    /// `LAR_TRIAL`, default off; `1` or `true` turns it on. Lar runs next to
+    /// `LAR_TRIAL`, default off; `1` or `true` turns it on. LarOS runs next to
     /// Home io, so actions that change the whole machine are refused.
     pub trial: bool,
 }

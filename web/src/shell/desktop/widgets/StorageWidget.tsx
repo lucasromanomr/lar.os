@@ -1,4 +1,4 @@
-import { HardDrive } from "lucide-react";
+import { HardDrive } from "@/design/icons";
 import type { SystemMetrics } from "@/api/contracts";
 import { Ring } from "@/design";
 import { locale, t } from "@/i18n";

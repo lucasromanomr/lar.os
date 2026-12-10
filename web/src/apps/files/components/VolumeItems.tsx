@@ -1,14 +1,15 @@
-import { HardDrive, Server, Usb, type LucideIcon } from "lucide-react";
+import { Cloud, HardDrive, Server, Usb, type IconComponent } from "@/design/icons";
 import { AppIcon, SidebarItem, SidebarSection, type Tone } from "@/design";
 import type { VolumeKind } from "@/api/volumes";
 import { t } from "@/i18n";
 import { useVolumes } from "../hooks/useVolumes";
 import { sameLocation, type Location } from "../lib/history";
 
-const LOOKS: Record<VolumeKind, { icon: LucideIcon; tone: Tone }> = {
+const LOOKS: Record<VolumeKind, { icon: IconComponent; tone: Tone }> = {
   usb: { icon: Usb, tone: "orange" },
   smb: { icon: Server, tone: "teal" },
   nfs: { icon: HardDrive, tone: "teal" },
+  cloud: { icon: Cloud, tone: "blue" },
 };
 
 export type VolumeItemsProps = {

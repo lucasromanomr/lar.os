@@ -1,4 +1,4 @@
-import { Power } from "lucide-react";
+import { Power } from "@/design/icons";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import { locale, t } from "@/i18n";
 import { formatUptimeShort } from "@/lib/uptime";

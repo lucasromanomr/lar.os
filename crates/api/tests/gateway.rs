@@ -224,7 +224,7 @@ fn harness() -> Harness {
 }
 
 impl Harness {
-    /// Lar's own app (one API route plus a web fallback) behind the gateway front.
+    /// LarOS's own app (one API route plus a web fallback) behind the gateway front.
     fn app(&self) -> axum::Router {
         let lar = axum::Router::new()
             .route("/api/health", get(|| async { "ok" }))
@@ -456,7 +456,7 @@ async fn open_route_is_proxied_with_clean_headers() {
     assert_eq!(res.status(), StatusCode::OK);
     assert!(
         res.headers().get("x-frame-options").is_none(),
-        "Lar headers stay off apps"
+        "LarOS headers stay off apps"
     );
     let echo = text(res).await;
     assert!(echo.starts_with("POST /web/index.html?a=1&b=2 "), "{echo}");
@@ -527,7 +527,7 @@ async fn gate_sends_browsers_to_login_and_refuses_others() {
         StatusCode::UNAUTHORIZED
     );
 
-    // The main Lar session is not a gate session.
+    // The main LarOS session is not a gate session.
     let main = req("GET", "tv.example.com", "/")
         .header(header::COOKIE, h.session_cookie().await)
         .body(Body::empty())

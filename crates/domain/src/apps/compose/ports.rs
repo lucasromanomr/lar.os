@@ -34,7 +34,7 @@ pub struct ServicePort {
 }
 
 /// Every single host port `service` publishes. Ranges and container-only ports
-/// are skipped: they cannot clash in a way the Lar can fix.
+/// are skipped: they cannot clash in a way the LarOS can fix.
 pub(super) fn published(service: &str, settings: &Map<String, Value>) -> Vec<ServicePort> {
     let Some(list) = settings.get("ports").and_then(Value::as_array) else {
         return vec![];

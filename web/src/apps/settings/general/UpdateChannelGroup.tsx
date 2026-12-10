@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/design/icons";
 import { useState } from "react";
 import type { UpdateChannelDto } from "@/api/generated/UpdateChannelDto";
 import { AppIcon, ListGroup, ListRow, Segmented } from "@/design";

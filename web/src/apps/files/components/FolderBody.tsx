@@ -1,4 +1,4 @@
-import { FolderOpen, FolderX, SearchX, TriangleAlert } from "lucide-react";
+import { FolderOpen, FolderX, SearchX, TriangleAlert } from "@/design/icons";
 import { Button, EmptyState, Spinner } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";

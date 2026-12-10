@@ -1,4 +1,4 @@
-import { HardDrive } from "lucide-react";
+import { HardDrive } from "@/design/icons";
 import { Button, EmptyState } from "@/design";
 import { t } from "@/i18n";
 import { disksApi } from "@/api/disks";

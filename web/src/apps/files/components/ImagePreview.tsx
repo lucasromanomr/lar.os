@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, X } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import type { KeyboardEvent } from "react";
 import { IconButton } from "@/design";

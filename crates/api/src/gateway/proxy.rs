@@ -159,7 +159,7 @@ fn clean_request_headers(headers: &mut HeaderMap, websocket: bool) {
         headers.insert(header::CONNECTION, HeaderValue::from_static("upgrade"));
         headers.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
     }
-    // Lar's own credentials stay with Lar.
+    // LarOS's own credentials stay with LarOS.
     gate::strip_lar_cookies(headers);
     for name in [
         "x-forwarded-for",

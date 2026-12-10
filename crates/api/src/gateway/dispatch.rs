@@ -21,7 +21,7 @@ pub struct ServedOverHttps;
 const ACME_CHALLENGE_PREFIX: &str = "/.well-known/acme-challenge/";
 
 /// Wraps the whole app (API and web UI): requests for a routed host name go to
-/// that app; everything else reaches Lar with its security headers added.
+/// that app; everything else reaches LarOS with its security headers added.
 /// Apply it last, after the web fallback, so it sees every request.
 pub fn front(app: Router, state: GatewayState) -> Router {
     app.layer(middleware::from_fn_with_state(state, dispatch))
@@ -65,7 +65,7 @@ async fn dispatch(
         Ok(Some(route)) => serve_route(&state, &route, client, req).await,
         Ok(None) => {
             if client.https {
-                // Lar's own handlers read the scheme from here (e.g. the `Secure` cookie flag).
+                // LarOS's own handlers read the scheme from here (e.g. the `Secure` cookie flag).
                 req.headers_mut()
                     .insert("x-forwarded-proto", HeaderValue::from_static("https"));
             }
@@ -189,7 +189,7 @@ fn tailscale_client(headers: &HeaderMap) -> Option<IpAddr> {
     last.to_str().ok()?.rsplit(',').next()?.trim().parse().ok()
 }
 
-/// Headers on every response Lar itself sends (never on an app's).
+/// Headers on every response LarOS itself sends (never on an app's).
 fn add_security_headers(h: &mut HeaderMap, api: bool) {
     let mut set = |name: header::HeaderName, value: &'static str| {
         h.entry(name).or_insert(HeaderValue::from_static(value));

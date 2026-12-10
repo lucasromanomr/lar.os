@@ -31,7 +31,7 @@ impl fmt::Display for CertificateId {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CertificateSource {
-    /// Signed by the authority Lar created for the home network.
+    /// Signed by the authority LarOS created for the home network.
     Local,
     /// Issued by Let's Encrypt for the owner's domain.
     Acme,
@@ -46,7 +46,7 @@ pub enum CertificateStatus {
     Failed,
 }
 
-/// What Lar knows about a certificate. The key never lives here.
+/// What LarOS knows about a certificate. The key never lives here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Certificate {
     pub id: CertificateId,
