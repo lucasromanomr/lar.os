@@ -1,4 +1,4 @@
-import { ArrowUpDown, Ellipsis, FolderPlus, LayoutGrid, List, Upload } from "lucide-react";
+import { ArrowUpDown, Ellipsis, FolderPlus, LayoutGrid, List, Upload } from "@/design/icons";
 import { IconButton, Menu, SearchField } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";

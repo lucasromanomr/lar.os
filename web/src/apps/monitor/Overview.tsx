@@ -1,4 +1,4 @@
-import { Cpu, MemoryStick, Thermometer, Wifi } from "lucide-react";
+import { Cpu, MemoryStick, Thermometer, Wifi } from "@/design/icons";
 import type { SystemMetrics } from "@/api/contracts";
 import { locale, t } from "@/i18n";
 import { formatBytes, formatRate, usagePercent } from "@/lib/format";

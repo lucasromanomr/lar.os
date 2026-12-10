@@ -1,4 +1,4 @@
-import { BellRing } from "lucide-react";
+import { BellRing } from "@/design/icons";
 import type { DiskAlertDto } from "@/api/generated/DiskAlertDto";
 import { AppIcon, Button, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";

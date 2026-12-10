@@ -10,7 +10,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - **Materials**: the Dock, widgets, pills, menus and sidebars use glass (`backdrop-filter: blur() saturate()`) with a thin inner border, and fall back to a solid tint without support or when the user asks for less transparency.
 - **Colour**: light and dark themes plus an accent colour (blue by default; purple, pink, red, orange, yellow, green, graphite), all as CSS variables built with `light-dark()`.
 - **Motion**: short spring curves for opening, minimising and snapping; `prefers-reduced-motion` turns them off.
-- **Icons**: app icons are squircles with a gradient per app (`AppIcon` tones); interface icons come from `lucide-react`.
+- **Icons**: app icons are squircles with a gradient per app (`AppIcon` tones); interface icons come from the icon catalog `@/design/icons` (Hugeicons free set), see `design-system.md`.
 
 ## Layout
 - No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).

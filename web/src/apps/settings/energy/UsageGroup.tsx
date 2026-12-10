@@ -1,4 +1,4 @@
-import { Coins, Gauge } from "lucide-react";
+import { Coins, Gauge } from "@/design/icons";
 import { useCallback } from "react";
 import { type EnergyRange, powerApi } from "@/api/power";
 import { AppIcon, BarChart, ListGroup, ListRow, Segmented } from "@/design";

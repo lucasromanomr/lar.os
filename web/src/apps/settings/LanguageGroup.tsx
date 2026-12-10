@@ -1,4 +1,4 @@
-import { Globe } from "lucide-react";
+import { Globe } from "@/design/icons";
 import { AppIcon, ListGroup, ListRow, Segmented } from "@/design";
 import { type LanguagePreference, languagePreference, setLanguagePreference, t } from "@/i18n";
 import { patchServerSettings } from "@/shell/common/serverSettings";

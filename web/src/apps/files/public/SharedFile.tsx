@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download } from "@/design/icons";
 import type { SharedItem } from "@/api/shareLinks";
 import { publicDownloadUrl } from "@/api/shareLinks";
 import { Button } from "@/design";
