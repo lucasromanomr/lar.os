@@ -20,7 +20,11 @@ Instalações contadas no skills.sh em 10/12/2026.
 | domain-web | axum, middleware, auth | actionbook/rust-skills (5c40d3a) | MIT (README) | 3.772 |
 | rust-cross | Compilar para arm64 (Pi 5) | mohitmishra786/low-level-dev-skills (92ded2d) | MIT | 677 |
 | rust-refactor | Refatoração e migração incremental | pproenca/dot-skills (cf93c57) | MIT | 342 |
+| review-verification-protocol | Evidência `arquivo:linha` antes de cada achado de revisão (usada pela `tokio-async-code-review`) | existential-birds/beagle (ab52fb8) | Apache-2.0 | 278 |
 | rust-errors | Tipos de erro e política de panic | rewrite-rs/skills (3401e96) | BSD-3-Clause | 174 |
+| async-rust | Bloqueio no executor, guarda atravessando `.await`, segurança de cancelamento | rewrite-rs/skills (3401e96) | BSD-3-Clause | 166 |
+| rust-concurrency | Ordem de locks, poison, ordenação de atômicos, loom e miri | rewrite-rs/skills (3401e96) | BSD-3-Clause | 156 |
+| tokio-async-code-review | Revisão de tokio: spawn, canais, locks, select!, com severidade | existential-birds/beagle (ab52fb8) | Apache-2.0 | 104 |
 | ownership-not-clone | Evitar clone/Arc<Mutex> desnecessários | rewrite-rs/skills (3401e96) | BSD-3-Clause | 168 |
 | idiomatic-rust | Rust que não parece tradução | rewrite-rs/skills (3401e96) | BSD-3-Clause | 179 |
 | port-to-rust | Migração com contrato de paridade | rewrite-rs/skills (3401e96) | BSD-3-Clause | 156 |
