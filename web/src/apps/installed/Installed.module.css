@@ -103,3 +103,20 @@
   background: var(--fill);
   font-size: var(--text-footnote);
 }
+
+/* Going into an app slides its page in from the right; going back brings the list from the left. */
+.forward {
+  animation: from-right var(--duration-base) var(--ease-out);
+}
+
+.back {
+  animation: from-left var(--duration-base) var(--ease-out);
+}
+
+@keyframes from-right {
+  from { opacity: 0; translate: 16px 0; }
+}
+
+@keyframes from-left {
+  from { opacity: 0; translate: -16px 0; }
+}
