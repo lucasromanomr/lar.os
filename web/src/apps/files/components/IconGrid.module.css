@@ -29,7 +29,7 @@
 }
 
 .tile[aria-pressed="true"] .name {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--label-on-accent);
 }
 
