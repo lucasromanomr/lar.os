@@ -17,7 +17,9 @@ Branch `chore/foundation`, feita em sequência porque todas as trilhas dependem 
 - Tipos TypeScript gerados pelo `ts-rs` em `web/src/api/generated/`.
 - `scripts/ci.sh` para validação local; GitHub Actions só manual.
 
-## Etapa 2: Núcleo 🔄
+## Etapa 2: Núcleo ✅
+Integrada em 10/12/2026 (PRs 3 a 8). Servidor completo no teste: 10 MB de RAM em uso, pico de 28 MB, binário de 6,7 MB, interface de 664 KB.
+
 | Trilha | Branch | Entrega | Arquivos próprios |
 |---|---|---|---|
 | 2a Login | `feature/auth` | Primeiro acesso cria o administrador; login e logout com cookie de sessão; middleware que protege `/api/v1` (menos `/api/v1/auth/*`); limite de tentativas de login | módulos `auth`, migração `auth_*` |
@@ -28,7 +30,7 @@ Branch `chore/foundation`, feita em sequência porque todas as trilhas dependem 
 
 A interface trabalha contra os contratos descritos em `docs/features/` de cada trilha; onde a API ainda não existe, usa dados de exemplo atrás do mesmo cliente (`VITE_MOCK=1`).
 
-Depois da integração: **2f Interface de Arquivos e Terminal** (`feature/web-files-terminal`), ligando as janelas às APIs das trilhas 2c e 2d.
+Próxima: **2f Interface de Arquivos e Terminal** ⏳ (`feature/web-files-terminal`), ligando as janelas às APIs das trilhas 2c e 2d.
 
 ## Etapa 3: Apps ⏳
 - 3a Motor Docker (`bollard`): contêineres, iniciar/parar/reiniciar, logs, uso de CPU e memória.
