@@ -11,6 +11,9 @@ pub async fn handle(
     Path(id): Path<i64>,
     Query(q): Query<ForceQuery>,
 ) -> Result<Json<RemoteMountDto>, ApiError> {
-    let view = detached(async move { state.unmount.execute(id, q.force).await }).await?;
+    let view = detached(state.tasks.clone(), async move {
+        state.unmount.execute(id, q.force).await
+    })
+    .await?;
     Ok(Json(view.into()))
 }

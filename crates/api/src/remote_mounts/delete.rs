@@ -10,6 +10,9 @@ pub async fn handle(
     Path(id): Path<i64>,
     Query(q): Query<ForceQuery>,
 ) -> Result<StatusCode, ApiError> {
-    detached(async move { state.delete.execute(id, q.force).await }).await?;
+    detached(state.tasks.clone(), async move {
+        state.delete.execute(id, q.force).await
+    })
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
