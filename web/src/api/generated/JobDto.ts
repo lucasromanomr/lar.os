@@ -5,7 +5,15 @@ import type { JobPhaseDto } from "./JobPhaseDto";
 /**
  * A snapshot of one job.
  */
-export type JobDto = { id: number, appId: string, kind: JobKindDto, phase: JobPhaseDto, 
+export type JobDto = { id: number, appId: string, 
+/**
+ * The app's name as the job started: the store's for an install.
+ */
+appName: string, 
+/**
+ * The app's icon URL as the job started, when it has one.
+ */
+appIcon: string | null, kind: JobKindDto, phase: JobPhaseDto, 
 /**
  * From 0 to 1.
  */

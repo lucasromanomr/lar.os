@@ -1,5 +1,6 @@
 // Which entries an installed app's context menu offers, and which are available right now.
 import type { AppDto } from "@/api/apps";
+import type { JobKindDto } from "@/api/generated/JobKindDto";
 import type { AppSettingsSection } from "@/apps/installed/openAppSettings";
 import { primaryAction } from "@/apps/installed/status";
 import type { MessageKey } from "@/i18n";
@@ -20,6 +21,8 @@ export type AppMenuState = {
   updatable: boolean;
   /** A job runs for the app, or Docker is not reachable: nothing may change it now. */
   locked: boolean;
+  /** The kind of the job running on the app, if any: its log gets an entry. */
+  job?: JobKindDto | null;
 };
 
 const settings = (key: MessageKey, section: AppSettingsSection): AppMenuEntry => ({
@@ -28,8 +31,11 @@ const settings = (key: MessageKey, section: AppSettingsSection): AppMenuEntry =>
   disabled: false,
 });
 
-/** Open, Start/Stop, Restart, the settings pages, Logs, Update (when there is one) and Uninstall. */
-export function appMenuEntries(app: AppDto, { url, updatable, locked }: AppMenuState): AppMenuEntry[] {
+/**
+ * Open, Start/Stop, Restart, the settings pages, Logs, the running job's log (while one runs),
+ * Update (when there is one) and Uninstall.
+ */
+export function appMenuEntries(app: AppDto, { url, updatable, locked, job }: AppMenuState): AppMenuEntry[] {
   const main = primaryAction(app.status);
   const entries: AppMenuEntry[] = [{ key: "installed.open", action: { kind: "open" }, disabled: url === null }, "separator"];
   if (main) entries.push({ key: main === "start" ? "installed.start" : "installed.stop", action: { kind: "lifecycle", action: main }, disabled: locked });
@@ -42,6 +48,7 @@ export function appMenuEntries(app: AppDto, { url, updatable, locked }: AppMenuS
     settings("appMenu.env", "env"),
     settings("installed.logs", "logs"),
   );
+  if (job) entries.push(settings(job === "install" ? "appMenu.installLog" : "appMenu.jobLog", "joblog"));
   if (updatable) entries.push("separator", { key: "installed.updateBadge", action: { kind: "update" }, disabled: locked });
   entries.push("separator", { key: "installed.menu.uninstall", action: { kind: "remove" }, disabled: locked, danger: true });
   return entries;

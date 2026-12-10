@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{ComposeProject, ComposeRunner};
+use lar_domain::apps::{ComposeLine, ComposeProject, ComposeRunner};
 
 use super::docker_cli;
 
@@ -34,12 +34,13 @@ impl DockerComposeCli {
         }
     }
 
-    async fn compose(
+    /// `docker compose` for `project` (and `file`), with `args` after them.
+    fn command(
         &self,
         project: &ComposeProject,
         file: Option<&Path>,
         args: &[&str],
-    ) -> Result<(), DomainError> {
+    ) -> tokio::process::Command {
         let mut all: Vec<OsString> = vec!["compose".into(), "--project-name".into(), project.as_str().into()];
         if let Some(file) = file {
             all.extend(["--file".into(), file.into()]);
@@ -50,13 +51,27 @@ impl DockerComposeCli {
         if let Some(dir) = file.and_then(Path::parent) {
             cmd.current_dir(dir);
         }
-        docker_cli::run(&mut cmd, "docker compose", TIMEOUT).await
+        cmd
+    }
+
+    async fn compose(
+        &self,
+        project: &ComposeProject,
+        file: Option<&Path>,
+        args: &[&str],
+    ) -> Result<(), DomainError> {
+        docker_cli::run(&mut self.command(project, file, args), "docker compose", TIMEOUT).await
     }
 }
 
 #[async_trait]
 impl ComposeRunner for DockerComposeCli {
-    async fn up(&self, project: &ComposeProject, file: &Path) -> Result<(), DomainError> {
+    async fn up(
+        &self,
+        project: &ComposeProject,
+        file: &Path,
+        output: &(dyn Fn(ComposeLine) + Send + Sync),
+    ) -> Result<(), DomainError> {
         let wait = WAIT_SECONDS.to_string();
         let args = [
             "up",
@@ -68,7 +83,9 @@ impl ComposeRunner for DockerComposeCli {
             "--wait-timeout",
             &wait,
         ];
-        self.compose(project, Some(file), &args).await
+        let mut cmd = self.command(project, Some(file), &args);
+        let on_line = |text: String, stderr: bool| output(ComposeLine { text, stderr });
+        docker_cli::run_lines(&mut cmd, "docker compose", TIMEOUT, &on_line).await
     }
 
     async fn down(
@@ -132,7 +149,16 @@ mod tests {
         let cli = DockerComposeCli::with_binary(fake_docker(dir.path(), 0));
         let file = dir.path().join("my app; rm -rf x.yml");
         let p = project();
-        settled(|| cli.up(&p, &file)).await.unwrap();
+        let seen = std::sync::Mutex::new(Vec::new());
+        let output = |line: ComposeLine| seen.lock().unwrap().push(line);
+        settled(|| cli.up(&p, &file, &output)).await.unwrap();
+        assert_eq!(
+            seen.lock().unwrap().last(),
+            Some(&ComposeLine {
+                text: "container web is unhealthy".into(),
+                stderr: true
+            })
+        );
         let args = std::fs::read_to_string(dir.path().join("args.txt")).unwrap();
         let expected = format!(
             "compose\n--project-name\nlar-web\n--file\n{}\nup\n--detach\n--pull\nnever\n--remove-orphans\n--wait\n--wait-timeout\n300\nPKG=\n",
@@ -158,9 +184,19 @@ mod tests {
             matches!(&err, DomainError::External { reason, .. } if reason == "container web is unhealthy"),
             "{err:?}"
         );
+        let file = dir.path().join("app.yml");
+        let err = settled(|| cli.up(&p, &file, &|_| ())).await.unwrap_err();
+        assert!(
+            matches!(&err, DomainError::External { reason, .. } if reason == "container web is unhealthy"),
+            "{err:?}"
+        );
         let missing = DockerComposeCli::with_binary(dir.path().join("nope"));
         assert!(matches!(
             missing.down(&project(), None, false).await,
+            Err(DomainError::Unavailable("docker"))
+        ));
+        assert!(matches!(
+            missing.up(&project(), &file, &|_| ()).await,
             Err(DomainError::Unavailable("docker"))
         ));
     }

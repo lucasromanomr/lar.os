@@ -1,5 +1,6 @@
 mod bollard_engine;
 mod broadcast_app_events;
+mod broadcast_job_logs;
 mod compose_sources;
 mod convert_error;
 mod docker_cli;
@@ -21,6 +22,7 @@ mod tokio_task_runner;
 
 pub use bollard_engine::BollardEngine;
 pub use broadcast_app_events::BroadcastAppEvents;
+pub use broadcast_job_logs::BroadcastJobLogs;
 pub use compose_sources::LarComposeSources;
 pub use docker_compose_cli::DockerComposeCli;
 pub(crate) use docker_convert::{COMPONENT_LABEL, PROJECT_LABEL, map_err};

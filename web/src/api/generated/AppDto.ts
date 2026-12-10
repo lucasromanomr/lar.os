@@ -2,6 +2,7 @@
 import type { AppSourceDto } from "./AppSourceDto";
 import type { AppStatusDto } from "./AppStatusDto";
 import type { ContainerDto } from "./ContainerDto";
+import type { PresenceDto } from "./PresenceDto";
 
 /**
  * An installed app with its live state.
@@ -26,4 +27,12 @@ customIcon: boolean, webPort: number | null, webPath: string, source: AppSourceD
 /**
  * RFC 3339, UTC.
  */
-installedAt: string, status: AppStatusDto, containers: Array<ContainerDto>, };
+installedAt: string, status: AppStatusDto, 
+/**
+ * What the app's icon shows: its running job, else its state.
+ */
+presence: PresenceDto, 
+/**
+ * The running job's progress, from 0 to 1; `null` without a job.
+ */
+progress: number | null, containers: Array<ContainerDto>, };

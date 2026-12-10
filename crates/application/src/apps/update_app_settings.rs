@@ -25,7 +25,7 @@ impl UpdateAppSettings {
     /// Saves `next`. Returns the job applying it, or `None` when only fields
     /// that leave the containers as they are changed.
     pub async fn execute(&self, id: &AppId, next: AppSettings) -> Result<Option<JobTicket>, DomainError> {
-        super::require(self.rt.repo.as_ref(), id).await?;
+        let record = super::require(self.rt.repo.as_ref(), id).await?;
         let base = current_file(&self.rt, id).await?;
         check_settings(&self.rt, id, &next, &base)?;
         let previous = self.rt.settings.get(id).await?;
@@ -40,7 +40,8 @@ impl UpdateAppSettings {
             return Ok(None);
         }
         ensure_free_ports(&self.rt, id, &base, &next).await?;
-        let job = self.rt.board.start(id, JobKind::Reconfigure)?;
+        let label = self.rt.label_of(&record).await?;
+        let job = self.rt.board.start(id, JobKind::Reconfigure, label)?;
         let ticket = JobTicket {
             job_id: job.id(),
             app_id: id.clone(),

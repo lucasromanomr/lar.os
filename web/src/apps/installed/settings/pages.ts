@@ -2,8 +2,8 @@
 import type { MessageKey } from "@/i18n";
 import type { AppSettingsSection } from "../openAppSettings";
 
-/** Every section of the settings sheet: all of `AppSettingsSection` except the logs, which stay on the app's page. */
-export type SettingsPage = Exclude<AppSettingsSection, "logs">;
+/** Every section of the settings sheet: all of `AppSettingsSection` except the logs, which have their own views. */
+export type SettingsPage = Exclude<AppSettingsSection, "logs" | "joblog">;
 
 export const SETTINGS_PAGES: readonly SettingsPage[] = ["general", "runtime", "ports", "env", "volumes", "labels", "compose"];
 
@@ -16,5 +16,5 @@ export function pageTitle(page: SettingsPage): MessageKey {
 
 /** A request for a section of the sheet, or `null` for one that is not in it. */
 export function asPage(section: AppSettingsSection | undefined): SettingsPage | null {
-  return section && section !== "logs" ? section : null;
+  return section && section !== "logs" && section !== "joblog" ? section : null;
 }

@@ -4,11 +4,15 @@ import type { AppAction, AppDto } from "@/api/apps";
 import { AppIcon, Badge, Button, IconButton, useMediaQuery } from "@/design";
 import { t, type MessageKey } from "@/i18n";
 import { Maintenance } from "./manage/Maintenance";
-import { primaryAction, statusKey, statusTone } from "./status";
+import type { PresenceDto } from "@/api/appJobs";
+import { presenceBadge } from "@/lib/appJobs/presence";
+import { primaryAction } from "./status";
 import styles from "./AppHeader.module.css";
 
 type Props = {
   app: AppDto;
+  /** What the app is doing: its running job, else its state. */
+  presence: PresenceDto;
   /** The app's web page, or null when it has none. */
   url: string | null;
   /** Start, stop and restart wait while a job or another action runs. */
@@ -22,11 +26,12 @@ type Props = {
 };
 
 /** Top of an app's page: large icon, name, state and version, then the quick actions. */
-export function AppHeader({ app, url, locked, onAct, onSettings, update, maintenanceBusy, onNotice }: Props) {
+export function AppHeader({ app, presence, url, locked, onAct, onSettings, update, maintenanceBusy, onNotice }: Props) {
   const main = primaryAction(app.status);
   // Phones: smaller round buttons so every action fits one row.
   const compact = useMediaQuery("(max-width: 640px)");
   const size = compact ? "sm" : "md";
+  const badge = presenceBadge(presence);
   return (
     <header className={`${styles.band} sq`} data-tone="indigo">
       <span className={styles.icon}>
@@ -35,8 +40,8 @@ export function AppHeader({ app, url, locked, onAct, onSettings, update, mainten
       <div className={styles.text}>
         <h2 className={styles.name}>{app.name}</h2>
         <p className={styles.meta}>
-          <Badge tone={statusTone(app.status)} dot>
-            {t(statusKey(app.status))}
+          <Badge tone={badge.tone} dot className={badge.busy ? styles.busy : undefined}>
+            {t(badge.labelKey)}
           </Badge>
           {app.version && <span className={styles.version}>{t("installed.version", { version: app.version })}</span>}
         </p>
