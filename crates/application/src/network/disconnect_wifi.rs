@@ -60,7 +60,10 @@ mod tests {
         let uc = DisconnectWifi::new(f.net.clone(), f.changes.clone());
         assert!(matches!(
             uc.execute().await.unwrap_err(),
-            DomainError::Conflict(_)
+            DomainError::Rule {
+                code: "network_wifi_only_uplink",
+                ..
+            }
         ));
         assert!(f.net.calls().is_empty());
         assert!(f.guard.log().is_empty());
