@@ -4,8 +4,8 @@ use futures_util::lock::{Mutex, MutexGuard};
 use lar_domain::DomainError;
 use lar_domain::files::RelativePath;
 use lar_domain::shares::{
-    ConfigValue, ResolvedShare, ResolvedTimeMachine, SambaConfig, SambaService, SambaStatus, ShareFolders,
-    ShareSpec, ShareStore, TimeMachine, render_config,
+    ConfigValue, IncludeChange, ResolvedShare, ResolvedTimeMachine, SambaConfig, SambaService, SambaSetup,
+    SambaStatus, ShareFolders, ShareSpec, ShareStore, TimeMachine, render_config,
 };
 
 /// Shared by every shares use case: the ports, and the one lock that
@@ -136,6 +136,53 @@ impl SharesCoordinator {
             tracing::warn!(error = %e, "could not make Samba reload its configuration");
         }
         Ok(())
+    }
+
+    /// Renders the include file for what the database holds now.
+    pub(super) async fn prepare_saved(&self) -> Result<Prepared, DomainError> {
+        let store = self.store();
+        let specs: Vec<ShareSpec> = store.list().await?.into_iter().map(|s| s.spec).collect();
+        let time_machine = store.time_machine().await?;
+        self.prepare(&specs, &time_machine).await
+    }
+
+    /// True when Samba is installed and `smb.conf` does not load LarOS's file
+    /// yet. A `smb.conf` that cannot be read counts as needing it, so the
+    /// setup that follows reports the real problem.
+    pub(super) async fn needs_include(&self) -> bool {
+        self.inner.service.installed().await && !self.inner.config.is_included().await.unwrap_or(false)
+    }
+
+    /// Writes the prepared include file, adds its `include =` line to
+    /// `smb.conf` when missing, and makes Samba load the result: a reload, or
+    /// a restart when the server cannot be reached. Hold the lock. Without
+    /// Samba this is `Unavailable`.
+    pub(super) async fn set_up_include(&self, prepared: Prepared) -> Result<SambaSetup, DomainError> {
+        if !prepared.installed {
+            return Err(DomainError::Unavailable("samba"));
+        }
+        // Our file goes first, so Samba's check of smb.conf sees what it will include.
+        self.inner.config.install(&prepared.text).await?;
+        let change = self.inner.config.add_include().await?;
+        let changed = change == IncludeChange::Added;
+        if changed {
+            tracing::info!(
+                include = self.config_path(),
+                "added LarOS's include line to smb.conf"
+            );
+        }
+        let service = &self.inner.service;
+        let reloaded = match service.reload().await {
+            Ok(()) => true,
+            Err(reload) => match service.restart().await {
+                Ok(()) => true,
+                Err(restart) => {
+                    tracing::warn!(%reload, %restart, "Samba could neither reload nor restart");
+                    false
+                }
+            },
+        };
+        Ok(SambaSetup { changed, reloaded })
     }
 
     /// Samba's state on this machine.
