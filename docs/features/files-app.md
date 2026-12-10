@@ -45,6 +45,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Images (jpg, jpeg, png, gif, webp, avif, bmp, svg) open in a dark layer over everything, with the name, the position ("2 of 6"), previous/next arrows over the images of the same folder, Download and Close. Esc closes; the arrow keys move.
 - The image comes from `download?inline=1`, which the server already sends with `Content-Security-Policy: sandbox`.
 - Grid thumbnails load the original file, so images over 8 MB show the kind icon instead (shortcut until the server makes thumbnails).
+- PDFs show their first page in the grid, drawn by the server ([pdf-thumbnails.md](pdf-thumbnails.md)). Any error keeps the kind icon.
 
 ## Audio
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).

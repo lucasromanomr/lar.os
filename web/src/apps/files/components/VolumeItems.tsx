@@ -34,7 +34,8 @@ export function VolumeItems({ location, onSelect, iconSize }: VolumeItemsProps) 
             icon={<AppIcon icon={look.icon} tone={volume.mounted ? look.tone : "graphite"} size={iconSize} />}
             selected={sameLocation(location, target)}
             trailing={volume.mounted ? undefined : t("files.volume.notMounted")}
-            onSelect={() => volume.mounted && onSelect(target)}
+            disabled={!volume.mounted}
+            onSelect={() => onSelect(target)}
           />
         );
       })}
