@@ -25,7 +25,6 @@ export function NetworkWidget({ metrics }: { metrics: SystemMetrics | null }) {
       icon={Wifi}
       tone="blue"
       title={t("monitor.network")}
-      size="wide"
       aside={
         <span className={styles.rates}>
           <span><ArrowDown aria-hidden="true" style={{ color: DOWN }} /> {down}</span>
