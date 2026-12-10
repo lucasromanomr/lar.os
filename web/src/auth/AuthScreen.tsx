@@ -48,7 +48,7 @@ export function AuthScreen({ mode, onDone }: Props) {
 
   return (
     <main className="wallpaper center-screen">
-      <form className="auth-card glass" onSubmit={submit} aria-describedby={error ? `${id}-error` : undefined}>
+      <form className="auth-card sq" onSubmit={submit} aria-describedby={error ? `${id}-error` : undefined}>
         <Logo className="auth-logo" />
         <h1>{t(setup ? "auth.setup.title" : "auth.signin.title")}</h1>
         <p className="muted">{t(setup ? "auth.setup.subtitle" : "auth.signin.subtitle")}</p>
@@ -56,7 +56,7 @@ export function AuthScreen({ mode, onDone }: Props) {
         <label className="field">
           <span>{t("auth.username")}</span>
           <input
-            className="input"
+            className="input sq"
             name="username"
             autoComplete="username"
             autoCapitalize="none"
@@ -70,7 +70,7 @@ export function AuthScreen({ mode, onDone }: Props) {
         <label className="field">
           <span>{t("auth.password")}</span>
           <input
-            className="input"
+            className="input sq"
             type="password"
             name="password"
             autoComplete={setup ? "new-password" : "current-password"}
@@ -83,7 +83,7 @@ export function AuthScreen({ mode, onDone }: Props) {
           <label className="field">
             <span>{t("auth.confirmPassword")}</span>
             <input
-              className="input"
+              className="input sq"
               type="password"
               name="confirm-password"
               autoComplete="new-password"
@@ -100,7 +100,7 @@ export function AuthScreen({ mode, onDone }: Props) {
           </p>
         )}
 
-        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+        <button className="btn btn-primary btn-lg btn-block sq" type="submit" disabled={busy}>
           {t(setup ? "auth.setup.submit" : "auth.signin.submit")}
         </button>
       </form>

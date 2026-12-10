@@ -7,7 +7,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  background: var(--bg);
+  background: var(--wallpaper-base);
 }
 
 html,
@@ -19,12 +19,15 @@ body {
 
 body {
   font-family: var(--font);
-  font-size: var(--text-md);
-  line-height: 1.45;
-  color: var(--fg);
+  font-size: var(--text-base);
+  line-height: 1.38;
+  letter-spacing: -0.003em;
+  color: var(--label);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
+  cursor: default;
 }
 
 #root {
@@ -34,26 +37,33 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
+ol,
 dl,
-dd {
+dd,
+figure {
   margin: 0;
 }
 
-ul {
+ul,
+ol {
   padding: 0;
   list-style: none;
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
+  letter-spacing: inherit;
 }
 
 button {
-  cursor: pointer;
+  cursor: default;
   touch-action: manipulation;
 }
 
@@ -61,13 +71,21 @@ svg {
   flex-shrink: 0;
 }
 
+img {
+  -webkit-user-drag: none;
+}
+
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 1px;
 }
 
 [hidden] {
   display: none !important;
+}
+
+::selection {
+  background: var(--accent-soft);
 }
 
 .sr-only {
@@ -80,7 +98,7 @@ svg {
 }
 
 .muted {
-  color: var(--fg-muted);
+  color: var(--label-2);
 }
 
 .small {
@@ -92,11 +110,57 @@ svg {
   text-align: right;
 }
 
-/* Wallpaper and screen layouts */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ---------- Continuous corners ----------
+ * `.sq` with `--sq-r` (the radius as the eye reads it). Chromium draws a real squircle with
+ * `corner-shape`, which needs a ~1.6x larger radius to look the same size. WebKit has no
+ * corner-shape: there a 9-slice SVG mask with the same superellipse (exponent 4) is stretched
+ * over the corners. Masks cut box-shadows, so elements that need a big shadow put it on a
+ * wrapper with `filter: drop-shadow()` (see `.sq-shadow`).
+ */
+.sq {
+  --sq-r: var(--r-lg);
+  border-radius: var(--sq-r);
+}
+
+@supports (corner-shape: squircle) {
+  .sq {
+    corner-shape: squircle;
+    border-radius: calc(var(--sq-r) * 1.6);
+  }
+}
+
+@supports (not (corner-shape: squircle)) and (-webkit-mask-box-image: none) {
+  .sq {
+    border-radius: 0;
+    -webkit-mask-box-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cpath d='M0 40L0.1 27.48L0.39 22.33L0.87 18.45L1.55 15.26L2.44 12.54L3.53 10.19L4.83 8.14L6.36 6.36L8.14 4.83L10.19 3.53L12.54 2.44L15.26 1.55L18.45 0.87L22.33 0.39L27.48 0.1L40 0L56 0L68.52 0.1L73.67 0.39L77.55 0.87L80.74 1.55L83.46 2.44L85.81 3.53L87.86 4.83L89.64 6.36L91.17 8.14L92.47 10.19L93.56 12.54L94.45 15.26L95.13 18.45L95.61 22.33L95.9 27.48L96 40L96 56L95.9 68.52L95.61 73.67L95.13 77.55L94.45 80.74L93.56 83.46L92.47 85.81L91.17 87.86L89.64 89.64L87.86 91.17L85.81 92.47L83.46 93.56L80.74 94.45L77.55 95.13L73.67 95.61L68.52 95.9L56 96L40 96L27.48 95.9L22.33 95.61L18.45 95.13L15.26 94.45L12.54 93.56L10.19 92.47L8.14 91.17L6.36 89.64L4.83 87.86L3.53 85.81L2.44 83.46L1.55 80.74L0.87 77.55L0.39 73.67L0.1 68.52L0 56Z'/%3E%3C/svg%3E")
+      40 fill / calc(var(--sq-r) * 1.6) stretch;
+  }
+
+  /* The mask would cut these shadows: the wrapper draws them instead. */
+  .sq.sq-masked-shadow {
+    box-shadow: none !important;
+  }
+
+  .sq-shadow {
+    filter: var(--sq-drop, drop-shadow(0 8px 24px rgb(0 0 0 / 0.25)));
+  }
+}
+
+/* ---------- Materials ---------- */
+.material {
+  background: var(--mat-menu);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+}
+
+/* ---------- Wallpaper ---------- */
 .wallpaper {
   min-height: 100dvh;
-  background: var(--wallpaper);
-  background-color: var(--bg);
+  background: var(--wallpaper-base) var(--wallpaper-image) center / cover no-repeat;
 }
 
 .center-screen {
@@ -108,47 +172,43 @@ svg {
   height: 100dvh;
 }
 
-/* Glass: translucent with blur where supported, solid elsewhere. */
-.glass {
-  background: var(--glass-solid);
-  border: 1px solid var(--glass-border);
-}
-
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass {
-    background: var(--glass);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
-    backdrop-filter: blur(24px) saturate(1.6);
-  }
-}
-
-/* Controls */
+/* ---------- Controls ---------- */
 .btn {
+  --sq-r: var(--r-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding: 0 var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  font-weight: 600;
+  gap: 6px;
+  min-height: 22px;
+  padding: 2px 12px;
+  border: 0;
+  background: var(--control-bg);
+  box-shadow: var(--control-shadow);
+  font-size: var(--text-base);
+  font-weight: 450;
+  white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  filter: brightness(0.94);
 }
 
 .btn-primary {
-  border-color: transparent;
-  background: var(--accent);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 88%, white), var(--accent));
   color: var(--accent-fg);
+  box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.2), inset 0 0.5px 0 rgb(255 255 255 / 0.25);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+.btn-lg {
+  --sq-r: var(--r-md);
+  min-height: 34px;
+  padding: 6px 18px;
+  font-size: var(--text-md);
+  font-weight: 560;
 }
 
 .btn:disabled {
-  opacity: 0.6;
-  cursor: default;
+  opacity: 0.5;
 }
 
 .btn-block {
@@ -156,19 +216,37 @@ svg {
 }
 
 .icon-btn {
+  --sq-r: var(--r-sm);
   display: inline-grid;
   place-items: center;
-  width: var(--tap);
-  height: var(--tap);
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--r-round);
-  background: var(--glass);
+  border: 0;
+  background: transparent;
+  color: var(--label-2);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--label);
+}
+
+.icon-btn:active:not(:disabled),
+.icon-btn[aria-pressed="true"],
+.icon-btn[data-state="open"] {
+  background: var(--fill-2);
+  color: var(--label);
+}
+
+.icon-btn:disabled {
+  color: var(--label-4);
 }
 
 .icon-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.75;
 }
 
 .field {
@@ -176,16 +254,19 @@ svg {
   gap: var(--space-1);
   text-align: start;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--label-2);
 }
 
 .input {
+  --sq-r: var(--r-md);
   width: 100%;
-  min-height: 46px;
+  min-height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border: 0;
   background: var(--input-bg);
+  box-shadow: inset 0 0 0 1px var(--control-border);
+  color: var(--label);
   /* 16px keeps iOS Safari from zooming into the field. */
   font-size: 16px;
   font-weight: 400;
@@ -193,56 +274,199 @@ svg {
 
 .input:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3.5px var(--accent-ring);
 }
 
 .form-error {
   color: var(--danger);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
 }
 
-.card {
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.pill {
+/* Segmented control */
+.segmented {
+  --sq-r: var(--r-sm);
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border-radius: var(--r-round);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  padding: 1px;
+  gap: 1px;
+  background: var(--fill-2);
 }
 
-.pill svg {
+.segmented button {
+  --sq-r: 5px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--label-2);
+  font-size: var(--text-sm);
+}
+
+.segmented button svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+}
+
+.segmented button[aria-pressed="true"],
+.segmented button[aria-checked="true"] {
+  background: var(--control-bg);
+  box-shadow: var(--control-shadow);
+  color: var(--label);
+}
+
+:root[data-theme="dark"] .segmented button[aria-pressed="true"],
+:root[data-theme="dark"] .segmented button[aria-checked="true"] {
+  background: rgb(255 255 255 / 0.2);
+}
+
+/* Switch (macOS style) */
+.switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-round);
+  background: var(--fill-3);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+  transition: background 0.2s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  transition: transform 0.28s var(--spring-snappy);
+}
+
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.switch[aria-checked="true"]::after {
+  transform: translateX(14px);
+}
+
+/* Search field */
+.search {
+  --sq-r: var(--r-sm);
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search svg {
+  position: absolute;
+  left: 7px;
   width: 14px;
   height: 14px;
+  color: var(--label-2);
+  pointer-events: none;
 }
 
-/* Sign-in */
+.search input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 26px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--fill);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+  font-size: var(--text-base);
+}
+
+.search input::placeholder {
+  color: var(--label-3);
+}
+
+.search input:focus {
+  outline: none;
+  background: var(--input-bg);
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-ring);
+}
+
+/* Usage bar */
+.meter {
+  --sq-r: 3px;
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--r-round);
+  background: var(--fill-2);
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.6s var(--ease-out);
+}
+
+.meter.is-warning .meter-fill {
+  background: var(--warn);
+}
+
+.meter.is-critical .meter-fill {
+  background: var(--danger);
+}
+
+/* Empty / status states */
+.empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  min-height: 160px;
+  padding: var(--space-5);
+  color: var(--label-2);
+  text-align: center;
+}
+
+.empty svg {
+  width: 40px;
+  height: 40px;
+  stroke-width: 1.25;
+  color: var(--label-3);
+}
+
+.empty strong {
+  color: var(--label);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+/* ---------- Sign-in ---------- */
 .auth-card {
+  --sq-r: var(--r-2xl);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: min(400px, 100%);
+  width: min(360px, 100%);
   padding: var(--space-6) var(--space-5) var(--space-5);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-lg);
+  background: var(--mat-hud);
+  -webkit-backdrop-filter: var(--blur-strong);
+  backdrop-filter: var(--blur-strong);
+  box-shadow: var(--shadow-menu);
   text-align: center;
 }
 
 .auth-card h1 {
+  font-family: var(--font-display);
   font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 .auth-card .btn {
@@ -250,31 +474,12 @@ svg {
 }
 
 .auth-logo {
-  width: 56px;
-  height: 56px;
+  width: 72px;
+  height: 72px;
   margin: 0 auto var(--space-2);
-  filter: drop-shadow(0 6px 14px rgb(204 90 53 / 0.35));
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.22));
 }
 
-/* Squircle corners where the browser supports them; plain radii elsewhere. */
-@supports (corner-shape: squircle) {
-  :root {
-    --r-md: 16px;
-    --r-lg: 22px;
-    --r-xl: 34px;
-    --r-icon: 32%;
-  }
-
-  .btn,
-  .input,
-  .card,
-  .auth-card,
-  .window,
-  .dock,
-  .home-dock,
-  .menu,
-  .app-icon,
-  .sheet-back {
-    corner-shape: squircle;
-  }
+.auth-card .field {
+  color: var(--label-2);
 }

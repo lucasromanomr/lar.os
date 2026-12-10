@@ -45,9 +45,9 @@ export function App() {
     case "error":
       return (
         <main className="wallpaper center-screen">
-          <div className="auth-card glass" role="alert">
+          <div className="auth-card sq" role="alert">
             <p>{t("app.unreachable")}</p>
-            <button className="btn btn-primary" type="button" onClick={load}>
+            <button className="btn btn-primary btn-lg sq" type="button" onClick={load}>
               {t("common.retry")}
             </button>
           </div>
