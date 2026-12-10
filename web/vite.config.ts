@@ -41,7 +41,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/api/generated/**", "src/**/*.d.ts", "src/main.tsx"],
+      // The fake backend for `VITE_MOCK=1` (api/mock*) is a development aid, not product code.
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/api/generated/**", "src/api/mock*.ts", "src/api/mocks/**", "src/**/*.d.ts", "src/main.tsx"],
       reporter: ["text-summary", "html", "lcov", "json-summary"],
       reportsDirectory: "coverage",
     },
