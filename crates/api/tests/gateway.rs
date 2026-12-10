@@ -738,3 +738,59 @@ async fn single_route_takes_the_client_from_tailscale() {
     let echo = text(res).await;
     assert!(echo.contains("xff=100.64.0.3 "), "{echo}");
 }
+
+#[tokio::test]
+async fn the_name_lar_answers_on_cannot_become_a_route() {
+    let h = harness();
+    let cookie = h.session_cookie().await;
+    let res = h
+        .app()
+        .oneshot(
+            req("POST", "Lar.Example.com:443", "/api/v1/gateway/routes")
+                .header(header::COOKIE, cookie)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"hostname":"lar.example.com","target":"http://127.0.0.1:8096"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn gated_answers_are_private_to_caches() {
+    let h = harness();
+    h.route("tv.example.com", spawn_app().await, true).await;
+    h.route("open.example.com", spawn_app().await, false).await;
+    let cookie = h.session_cookie().await.replace("lar_session=", "lar_gate=");
+    let gated = req("GET", "tv.example.com", "/")
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .unwrap();
+    let res = h.app().oneshot(gated).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()[header::CACHE_CONTROL], "private");
+    let open = req("GET", "open.example.com", "/").body(Body::empty()).unwrap();
+    let res = h.app().oneshot(open).await.unwrap();
+    assert!(res.headers().get(header::CACHE_CONTROL).is_none());
+}
+
+#[tokio::test]
+async fn acme_challenges_reach_lar_even_on_a_routed_name() {
+    let h = harness();
+    h.route("home.example.com", spawn_app().await, true).await;
+    let res = h
+        .app()
+        .oneshot(
+            req("GET", "home.example.com", "/.well-known/acme-challenge/tok")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    // Lar's fallback answers here; the app (or its gate) never sees the request.
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(text(res).await, "lar web");
+}
