@@ -8,9 +8,12 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use lar_api::system::{self, SystemState};
-use lar_application::system::GetSystemSummary;
+use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_domain::DomainError;
-use lar_domain::system::{LoadAverage, Memory, SystemProbe, SystemSummary};
+use lar_domain::system::{
+    CpuUsage, DiskUsage, LoadAverage, Memory, MemoryUsage, MetricsProbe, NetworkRate, ProcessInfo,
+    ProcessProbe, SystemMetrics, SystemProbe, SystemSummary,
+};
 use tower::ServiceExt;
 
 struct Fixed(Result<SystemSummary, &'static str>);
@@ -22,9 +25,63 @@ impl SystemProbe for Fixed {
     }
 }
 
+struct FakeMetrics;
+
+#[async_trait]
+impl MetricsProbe for FakeMetrics {
+    async fn metrics(&self) -> Result<SystemMetrics, DomainError> {
+        Ok(SystemMetrics {
+            cpu: CpuUsage {
+                total_percent: 12.5,
+                per_core_percent: vec![10.0, 15.0],
+            },
+            memory: MemoryUsage {
+                total_bytes: 8_000_000_000,
+                used_bytes: 2_000_000_000,
+                swap_total_bytes: 0,
+                swap_used_bytes: 0,
+            },
+            disks: vec![DiskUsage {
+                mount_point: "/".into(),
+                device: "/dev/nvme0n1p2".into(),
+                fs_type: "ext4".into(),
+                total_bytes: 500,
+                used_bytes: 100,
+            }],
+            network: vec![NetworkRate {
+                interface: "eth0".into(),
+                rx_bytes_per_sec: 1000,
+                tx_bytes_per_sec: 50,
+            }],
+            temperature_celsius: Some(48.5),
+        })
+    }
+}
+
+struct FakeProcesses;
+
+#[async_trait]
+impl ProcessProbe for FakeProcesses {
+    async fn processes(&self) -> Result<Vec<ProcessInfo>, DomainError> {
+        Ok([(1, 0.5, 900), (2, 30.0, 100), (3, 2.0, 500)]
+            .into_iter()
+            .map(|(pid, cpu_percent, memory_bytes)| ProcessInfo {
+                pid,
+                name: format!("p{pid}"),
+                user: "root".into(),
+                cpu_percent,
+                memory_bytes,
+                command: format!("/bin/p{pid} --flag"),
+            })
+            .collect())
+    }
+}
+
 fn app(probe: Fixed) -> axum::Router {
     let state = SystemState {
         get_summary: GetSystemSummary::new(Arc::new(probe)),
+        get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
+        list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
     };
     axum::Router::new().nest("/api/v1/system", system::routes(state))
 }
@@ -69,4 +126,78 @@ async fn unavailable_probe_maps_to_503() {
     let (status, json) = get(app(Fixed(Err("procfs"))), "/api/v1/system/summary").await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert!(json["error"].as_str().unwrap().contains("procfs"));
+}
+
+fn ok_app() -> axum::Router {
+    app(Fixed(Err("procfs")))
+}
+
+fn pids(json: &serde_json::Value) -> Vec<u64> {
+    json.as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["pid"].as_u64().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn metrics_returns_camel_case_json() {
+    let (status, json) = get(ok_app(), "/api/v1/system/metrics").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["cpu"]["totalPercent"], 12.5);
+    assert_eq!(json["cpu"]["perCorePercent"][1], 15.0);
+    assert_eq!(json["memory"]["usedBytes"], 2_000_000_000u64);
+    assert_eq!(json["memory"]["swapTotalBytes"], 0);
+    assert_eq!(json["disks"][0]["mountPoint"], "/");
+    assert_eq!(json["disks"][0]["fsType"], "ext4");
+    assert_eq!(json["network"][0]["rxBytesPerSec"], 1000);
+    assert_eq!(json["temperatureCelsius"], 48.5);
+}
+
+#[tokio::test]
+async fn processes_sort_and_limit() {
+    let (status, json) = get(ok_app(), "/api/v1/system/processes").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pids(&json), [2, 3, 1]);
+    assert_eq!(json[0]["cpuPercent"], 30.0);
+    assert_eq!(json[0]["memoryBytes"], 100);
+    assert_eq!(json[0]["command"], "/bin/p2 --flag");
+
+    let (_, json) = get(ok_app(), "/api/v1/system/processes?sort=memory&limit=2").await;
+    assert_eq!(pids(&json), [1, 3]);
+}
+
+#[tokio::test]
+async fn processes_reject_bad_query() {
+    for uri in [
+        "/api/v1/system/processes?sort=name",
+        "/api/v1/system/processes?limit=0",
+        "/api/v1/system/processes?limit=501",
+        "/api/v1/system/processes?limit=abc",
+    ] {
+        let (status, json) = get(ok_app(), uri).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(json["code"], "invalid", "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn stream_sends_metrics_events() {
+    let res = ok_app()
+        .oneshot(Request::get("/api/v1/system/stream").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(
+        res.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/event-stream")
+    );
+    // The first event goes out at once; the stream itself never ends.
+    let mut body = res.into_body();
+    let frame = body.frame().await.unwrap().unwrap().into_data().unwrap();
+    let text = std::str::from_utf8(&frame).unwrap();
+    assert!(text.starts_with("event: metrics\n"), "{text}");
+    assert!(text.contains("\"totalPercent\":12.5"), "{text}");
 }

@@ -11,11 +11,11 @@ use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::system::SystemState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_application::system::GetSystemSummary;
+use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
-use lar_infrastructure::system::ProcfsSystemProbe;
+use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
 
@@ -53,6 +53,8 @@ async fn main() -> anyhow::Result<()> {
         },
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
+            get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
+            list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
         },
     };
 
