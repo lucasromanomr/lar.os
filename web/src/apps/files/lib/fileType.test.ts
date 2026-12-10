@@ -40,6 +40,10 @@ describe("sortEntries", () => {
     expect(sortEntries(list, { key: "name", ascending: false }).map((e) => e.name)).toEqual(["Zeta", "alpha", "b.txt", "a10.txt", "a2.txt"]);
   });
 
+  it("mixes folders with files when folders-first is off", () => {
+    expect(sortEntries(list, { key: "name", ascending: true }, false).map((e) => e.name)).toEqual(["a2.txt", "a10.txt", "alpha", "b.txt", "Zeta"]);
+  });
+
   it("sorts by size and date", () => {
     expect(sortEntries(list, { key: "size", ascending: false }).map((e) => e.name).slice(2)).toEqual(["a2.txt", "b.txt", "a10.txt"]);
     expect(sortEntries(list, { key: "modified", ascending: false }).map((e) => e.name)[2]).toBe("b.txt");

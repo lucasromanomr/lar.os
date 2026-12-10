@@ -10,10 +10,12 @@ export type EntriesViewProps = {
   /** Touch screens open on a single tap, like iOS; mice select on click and open on double. */
   tapOpens: boolean;
   handlers: EntryHandlers;
+  /** Items on their way to the Trash: they fade out while the server moves them. */
+  leaving?: ReadonlySet<string>;
 };
 
 /** Pointer handlers shared by the icon grid and the list. */
-export function pressProps(entry: FileEntry, { selection, tapOpens, handlers }: EntriesViewProps) {
+export function pressProps(entry: FileEntry, { selection, tapOpens, handlers, leaving }: EntriesViewProps) {
   return {
     onClick: (event: MouseEvent) => {
       event.stopPropagation();
@@ -32,5 +34,6 @@ export function pressProps(entry: FileEntry, { selection, tapOpens, handlers }: 
     },
     "aria-pressed": selection.paths.has(entry.path),
     "data-path": entry.path,
+    "data-leaving": leaving?.has(entry.path) || undefined,
   };
 }

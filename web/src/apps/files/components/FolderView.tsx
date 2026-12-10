@@ -19,6 +19,7 @@ import { backgroundItems } from "./folderMenus";
 import { MediaViewer } from "./media/MediaViewer";
 import { ImportDialog } from "./imports/ImportDialog";
 import { NameDialog } from "./NameDialog";
+import { TrashConfirm } from "./TrashConfirm";
 import { Notice } from "./Notice";
 import { PathTitle } from "./PathTitle";
 import { Toolbar } from "./Toolbar";
@@ -68,10 +69,11 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         {/* The region only catches clicks on empty space and shortcuts bubbling up from its item buttons. */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
         <section key={path} className={`${styles.content} enter`} tabIndex={0} aria-label={title} onClick={selection.clear} onKeyDown={folderKeyHandler({ path, selected, nav, handlers, paste: background.onPaste })}>
-          <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} onCreateMissing={createMissing} />
+          <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} leaving={actions.leaving} onCreateMissing={createMissing} />
         </section>
       </ContextMenuArea>
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
+      {actions.confirmTrash && <TrashConfirm {...actions.confirmTrash} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
       <EntrySheets sheet={sheet} onClose={() => setSheet(null)} />
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}

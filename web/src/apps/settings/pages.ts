@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { FolderSync, Globe, HardDrive, Info, Palette, Wifi, Zap } from "@/design/icons";
+import { Folder, FolderSync, Globe, HardDrive, Info, Palette, Wifi, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import type { MessageKey } from "@/i18n";
@@ -30,6 +30,8 @@ export const PAGES: readonly SettingsPage[] = [
     Component: lazy(() => import("./storage/StoragePage").then((m) => ({ default: m.StoragePage }))) },
   { id: "energy", titleKey: "settings.energy", icon: Zap, tone: "green", section: "system",
     Component: lazy(() => import("./energy/EnergyPage").then((m) => ({ default: m.EnergyPage }))) },
+  { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal",
+    Component: lazy(() => import("@/apps/files/settings/FilesSettingsPage").then((m) => ({ default: m.FilesSettingsPage }))) },
   { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal",
     Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },
 ];

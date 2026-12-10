@@ -127,3 +127,21 @@
   align-items: center;
   min-width: 0;
 }
+
+/* Motion: hover, press and selection fade; rows leaving for the Trash slide out. */
+.row {
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.row:active {
+  background: var(--fill-2);
+}
+
+.row[data-leaving] {
+  pointer-events: none;
+  animation: leave var(--duration-base) var(--ease-out) forwards;
+}
+
+@keyframes leave {
+  to { opacity: 0; translate: 16px 0; }
+}
