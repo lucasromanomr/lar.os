@@ -8,6 +8,8 @@ use lar_domain::tailscale::{
     Exposure, ExposureListeners, ExposureMode, ExposurePort, ExposureStore, TailscaleClient, TailscaleState,
 };
 
+use super::ExposureLock;
+
 /// What the owner asked to publish.
 #[derive(Debug, Clone, Copy)]
 pub struct ExposureRequest {
@@ -27,6 +29,7 @@ pub struct CreateExposure {
     client: Arc<dyn TailscaleClient>,
     listeners: Arc<dyn ExposureListeners>,
     routes: Arc<dyn RouteRepository>,
+    lock: ExposureLock,
 }
 
 impl std::fmt::Debug for CreateExposure {
@@ -41,12 +44,14 @@ impl CreateExposure {
         client: Arc<dyn TailscaleClient>,
         listeners: Arc<dyn ExposureListeners>,
         routes: Arc<dyn RouteRepository>,
+        lock: ExposureLock,
     ) -> Self {
         Self {
             store,
             client,
             listeners,
             routes,
+            lock,
         }
     }
 
@@ -63,8 +68,16 @@ impl CreateExposure {
         if self.client.status().await?.state != TailscaleState::Running {
             return Err(DomainError::Invalid("connect Tailscale first".into()));
         }
+        let _turn = self.lock.acquire().await;
         if self.store.list().await?.iter().any(|e| e.port == port) {
             return Err(DomainError::Conflict("that port already publishes an app".into()));
+        }
+        // Serving a port replaces whatever Tailscale had there, set up by
+        // LarOS or by hand: a port in use anywhere is taken.
+        if self.client.ports_in_use().await?.contains(&port.get()) {
+            return Err(DomainError::Conflict(
+                "Tailscale already serves something on that port".into(),
+            ));
         }
 
         let internal = self.listeners.open(req.route_id, None).await?;
@@ -109,7 +122,13 @@ mod tests {
             .await
             .unwrap()
             .id;
-        let create = CreateExposure::new(store.clone(), Arc::new(client.clone()), listeners.clone(), routes);
+        let create = CreateExposure::new(
+            store.clone(),
+            Arc::new(client.clone()),
+            listeners.clone(),
+            routes,
+            ExposureLock::default(),
+        );
         World {
             client,
             store,
@@ -145,6 +164,19 @@ mod tests {
             .execute(request(w.route, ExposureMode::Tailnet, 8443, false))
             .await;
         assert!(matches!(again, Err(DomainError::Conflict(_))));
+    }
+
+    #[tokio::test]
+    async fn a_port_tailscale_serves_for_someone_else_is_taken() {
+        let w = world(TailscaleState::Running).await;
+        w.client.foreign.lock().unwrap().push(8443);
+        let r = w
+            .create
+            .execute(request(w.route, ExposureMode::Tailnet, 8443, false))
+            .await;
+        assert!(matches!(r, Err(DomainError::Conflict(_))));
+        assert!(w.client.calls().is_empty(), "nothing was replaced");
+        assert!(w.listeners.open.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

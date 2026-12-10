@@ -49,13 +49,13 @@ Each exposure links a gateway route (see [`gateway.md`](gateway.md)) to an HTTPS
 
 Port 443 is never used for an exposure: on the tailnet it keeps reaching LarOS itself.
 
-- Creating one needs Tailscale `running`, an existing route and a free port. For each exposure the gateway opens a listener on `127.0.0.1` (a port the system picks) bound to that route, whatever `Host` arrives, sign-in gate included. LarOS runs `tailscale serve --bg --https=<port> http://127.0.0.1:<internal port>`, or `tailscale funnel --bg …` in Funnel mode. So traffic always goes through LarOS's gate. If a step fails, the earlier ones are undone.
+- Creating one needs Tailscale `running`, an existing route and a free port: free in LarOS's list and in Tailscale's own serve config (anything served there by hand, web or TCP, makes it a 409, because serving a port replaces what was there). For each exposure the gateway opens a listener on `127.0.0.1` (a port the system picks) bound to that route, whatever `Host` arrives. The sign-in gate is always on there, even for a route whose own `gate` is off: through Funnel that listener is on the internet. LarOS runs `tailscale serve --bg --https=<port> http://127.0.0.1:<internal port>`, or `tailscale funnel --bg …` in Funnel mode. So traffic always goes through LarOS's gate. If a step fails, the earlier ones are undone. Creating, removing and restoring take turns, so a removal never slips in while a creation is still talking to Tailscale.
 - Tailscale ends TLS, so the listener treats the traffic as HTTPS (`Secure` gate cookie, `X-Forwarded-Proto: https`). Every client shows as `127.0.0.1` to LarOS: apps see that address and the gate's sign-in limit is shared by everyone coming through Tailscale. Headers such as `CF-Connecting-IP` arriving here are never trusted.
 - Funnel needs `confirmFunnel: true` in the request; the UI asks with a red confirmation naming the public address and the app. Funnel is never inherited from another exposure.
-- Exposures are stored (`tailscale_exposures`). At startup LarOS reopens each listener (on its old port when free, otherwise a new one that it records), reads `serve status --json` and serves again only what is missing, so nothing is duplicated.
-- Removing an exposure runs `tailscale funnel --https=<port> off` and `tailscale serve --https=<port> off`, then checks the config; with Tailscale missing or its service down, only LarOS's side is removed.
-- A deleted route: its listener answers 404 right away, and the next start removes the exposure and its Tailscale entry.
-- With Tailscale down, exposures show `active: false` and are not deleted.
+- Exposures are stored (`tailscale_exposures`). At startup LarOS reopens each listener (on its old port when free, otherwise a new one that it records), reads `serve status --json` and serves again only what is missing, so nothing is duplicated. One exposure failing does not stop the others; the failures are logged together.
+- Removing an exposure runs `tailscale funnel --https=<port> off` and `tailscale serve --https=<port> off`, then checks the config. With Tailscale not installed only LarOS's side is removed. With it installed but its service down (or no `/dev/net/tun`) the removal is refused with 503: Tailscale keeps the entry and would serve it again on its next start, aimed at a loopback port that may belong to something else by then.
+- A deleted route: its listener answers 404 right away, and the next start removes the exposure once Tailscale confirms its entry is gone (with Tailscale down it waits for a later start). Route ids are never reused, so a new route can never inherit an old exposure.
+- An exposure is `active` only while Tailscale is `running` and its serve config has the entry (the config outlives `tailscale down`). With Tailscale down, exposures show `active: false` and are not deleted.
 
 ## API
 `/api/v1/tailscale`, with a session.
@@ -69,7 +69,7 @@ Port 443 is never used for an exposure: on the tailnet it keeps reaching LarOS i
 | `POST /down`, `POST /logout` | Turn off / sign out (204; 503 when the service is down) |
 | `GET /exposures` | `[{ id, routeId, mode, port, active }]`; the app is at `https://<dnsName>:<port>` |
 | `POST /exposures` | `{ routeId, mode: "tailnet" \| "funnel", port, confirmFunnel? }` (201; 409 when the port is taken) |
-| `DELETE /exposures/{id}` | Stop publishing (204) |
+| `DELETE /exposures/{id}` | Stop publishing (204; 503 while `tailscaled` is down) |
 
 ## Later
 - "SSH only over the tailnet": bind `sshd` to the `100.x` IP, with automatic rollback if the connection drops. Belongs to the network stage (4c), which already has the rollback mechanism.

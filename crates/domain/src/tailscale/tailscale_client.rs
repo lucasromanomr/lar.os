@@ -26,6 +26,9 @@ pub trait TailscaleClient: Send + Sync {
     async fn certificate(&self, dns_name: &str) -> Result<Issued, DomainError>;
     /// What Tailscale serves now (HTTPS ports to loopback targets).
     async fn served(&self) -> Result<Vec<ServedPort>, DomainError>;
+    /// Every port Tailscale serves anything on, whoever set it up: web
+    /// handlers of any kind and TCP forwards, not only LarOS's entries.
+    async fn ports_in_use(&self) -> Result<Vec<u16>, DomainError>;
     /// Serves `entry` in the background (persisted by Tailscale), Funnel included when set.
     async fn serve(&self, entry: &ServedPort) -> Result<(), DomainError>;
     /// Stops serving `port` (and its Funnel).
