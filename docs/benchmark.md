@@ -7,7 +7,7 @@ Fontes ao final. Versões e datas são as que as fontes mostram nesta data; onde
 ## Resumo
 
 1. **O pacote básico virou padrão.** Loja de apps em Docker, HTTPS, acesso remoto, fotos com IA local, GPU para apps, máquinas virtuais e um servidor MCP para agentes de IA: umbrelOS 2.0, ZimaOS 1.8 e Home io 2.0 já têm quase tudo isso. Ter esses itens não diferencia, mas não tê-los desqualifica.
-2. **O Lar precisa de todo o Home io 2.0, menos o `name.homeio.me`** (o serviço remoto pago deles). Isso soma uns 70 itens; o Lar tem hoje login, monitor, processos, arquivos (API), terminal e a interface inicial. O plano já cobre a maioria nas etapas 3 a 7, mas faltam 24 itens que não estão em nenhuma etapa (lista na seção 4).
+2. **O Lar precisa de todo o Home io 2.0, menos o `name.homeio.me`** (o serviço remoto pago deles). Isso soma uns 70 itens; o Lar tem hoje login, monitor, processos, arquivos (API), terminal e a interface inicial. O plano já cobre a maioria nas etapas 3 a 7, mas faltam 26 itens que não estão em nenhuma etapa (lista na seção 4).
 3. **Acesso remoto e HTTPS são obrigatórios e o Lar pode fazer melhor que todos.** Tailscale, Cloudflare Tunnel, domínio próprio com Let's Encrypt, proxy reverso por app e HTTPS na rede local, tudo dentro do próprio binário, sem nginx, Caddy ou Traefik à parte. Nenhum concorrente junta os cinco.
 4. **Desempenho é a vantagem que já existe.** O Lar usa 10 MB de RAM; o Home io 2.0 usa cerca de 370 MB (Node + Postgres) e compila no Pi a cada atualização. Os outros também carregam Node, Postgres, MongoDB ou um sistema operacional inteiro.
 5. **Onde ninguém chegou:** confiança (linha do tempo com desfazer, atualização de app com volta automática, teste de restauração do backup), automações nativas, painel de exposição à internet, migração de outro sistema e celular como controle remoto. São os diferenciais propostos na seção 5.
@@ -25,7 +25,7 @@ Fontes ao final. Versões e datas são as que as fontes mostram nesta data; onde
 | **YunoHost** | 12.x (12.0 em nov/2024) | Distribuição Debian, Python, pacotes nativos (sem Docker); AGPL-3.0 | Auto-hospedagem de e-mail, sites e apps web | SSO e portal do usuário, e-mail completo, catálogo enorme | Evolução lenta, não usa contêineres, sem foco em mídia ou NAS |
 | **TrueNAS 26** | beta.2 (jun/2026), estável ainda não confirmada | Debian + ZFS; GPL | NAS sério | ZFS, LXC com GPU, WebShare com busca, proteção contra ransomware, MCP em prévia | Só x86, curva alta, pouco amigável |
 | **Unraid** | 7.4.x (2026) | Slackware; pago | NAS caseiro com discos de tamanhos diferentes | Paridade com discos mistos, boot interno desde 7.3, limites de memória por contêiner, API e SSO | Pago, só x86 |
-| **Olares** | 2026 | Kubernetes; licença própria | IA local em hardware próprio | GPU compartilhada entre nós, agentes com modelos locais, Tailscale/Headscale/Cloudflare/FRP embutidos | Kubernetes num Pi é pesado demais |
+| **Olares** | 2026 | Kubernetes; AGPL-3.0 | IA local em hardware próprio | GPU compartilhada entre nós, agentes com modelos locais, Tailscale/Headscale/Cloudflare/FRP embutidos | Kubernetes num Pi é pesado demais |
 | **StartOS** | 0.4.0 (jul/2026) | Distribuição própria; MIT | Bitcoin e privacidade | Backups criptografados, acesso por Tor, StartTunnel (WireGuard próprio) | Catálogo estreito |
 
 Também olhei, sem entrar na matriz: **HexOS** (interface sobre o TrueNAS, com "Buddy Backup" entre amigos), **Pangolin** (túnel com proxy reverso hospedado num VPS próprio, alternativa ao Cloudflare Tunnel) e **Talome** (IA como interface principal).
@@ -66,7 +66,7 @@ Colunas: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 | Proxy reverso embutido, um subdomínio por app | ● (nginx) | ● | — | — | ● | ● (Traefik) | ● | ◐ | ➕ |
 | HTTPS na rede local com CA própria (sem aviso do navegador depois de instalar a CA) | — | ● (HTTPS automático) | — | — | ◐ | ● | — | — | ➕ |
 | DNS dinâmico (DDNS) | — | — | — | — | ● | — | ● | ◐ | ➕ |
-| Servidor WireGuard próprio com QR code para o celular | — | — | ◐ (ZeroTier?) | — | ● (Constellation) | — | — | ◐ | ➕ |
+| Servidor WireGuard próprio com QR code para o celular | — | — | — | — | — (VPN Constellation é Nebula) | — | — | ◐ | ➕ |
 | App público atrás do login do servidor, com limite por endereço | ● | — | — | — | ● (SmartShield) | — | ● (SSO) | — | ➕ |
 | Login único (SSO/OpenID) para os apps instalados | — | — | — | — | ● | — | ● | ◐ (Unraid) | ➕ |
 | IP fixo que se desfaz sozinho se o servidor ficar inacessível | ● | — | — | — | — | — | — | — | ⏳4 |
@@ -96,7 +96,7 @@ Colunas: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 |---|---|---|---|---|---|---|---|---|---|
 | Área de trabalho com janelas, Dock, encaixe | ● | ◐ (sem janelas) | ◐ | — | — | — | — | — | 🔄3 |
 | Layout de celular e tablet na web | — (só app fechado) | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✅ (base) / 🔄3 |
-| App nativo (iOS/Android) | ● (fechado) | ● (Mac, Android, Windows; iOS em teste) | ● (Zima Client) | — | — | — | — | — | ⏳ (Tauri, sem etapa) |
+| App nativo (iOS/Android) | ● (fechado) | ● (iOS, Mac, Android, Windows) | ● (Zima Client) | — | — | — | — | — | ⏳ (Tauri, sem etapa) |
 | Busca global (⌘K) | ● | ● (busca por conteúdo) | ● (Spotlight) | — | — | — | — | — | ➕ |
 | Monitor com histórico de 1 h e 1 dia | ● | ● | ● | ◐ | ● | ◐ | — | ● | ◐ (tempo real ✅, histórico ➕) |
 | Processos do servidor | ● | — | — | — | — | — | — | ◐ | ✅ |
@@ -127,7 +127,8 @@ Colunas: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 | Funcionalidade | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
 | Gerenciador com upload em streaming, lixeira, mover, renomear | ● | ● | ● | ● | — | — | — | ● | ✅ (API) / 🔄3 |
-| Editor de texto e código, prévia de PDF e imagens | ● | ● (2.1: documentos) | ● | ◐ | — | — | — | ◐ | 🔄3 |
+| Editor de texto e código | ● | ● (2.1: documentos) | ● | ◐ | — | — | — | ◐ | ➕ |
+| Prévia de PDF e imagens | ● | ● | ● | ◐ | — | — | — | ◐ | 🔄3 |
 | Links de compartilhamento | ● | ◐ | ● (1.8.1) | — | — | — | — | ● (WebShare) | ➕ |
 | Vídeo e música no navegador (ffmpeg, HLS), música que segue tocando | ● | ● | ● | ◐ | — | — | — | — | ⏳6 |
 | Fotos com rostos, mapa e busca por conteúdo | ● | ● | ● | — | — | — | — | — | ⏳6 |
@@ -189,7 +190,7 @@ Itens que o Home io 2.0 tem (ou que o Lucas pediu como essenciais) e que **não 
 | L3 | HTTPS na rede local com CA própria e botão "instalar certificado" para iPhone/Mac | Acesso remoto/HTTPS | P | `rcgen` gera a CA; perfil `.mobileconfig` para o iPhone |
 | L4 | Publicar app no Cloudflare Tunnel (DNS + regra de entrada pela API) | Acesso remoto/HTTPS | P | `cloudflared` como processo ou contêiner; regra curinga sempre por último |
 | L5 | Tailscale: SSH só pela tailnet e HTTPS `*.ts.net` (`tailscale serve`/`cert`) | Acesso remoto/HTTPS | P | Chamadas ao CLI com argumentos separados; chave de autenticação em arquivo 0600 |
-| L6 | App público atrás do login do Lar (forward auth) com limite por endereço | Acesso remoto/HTTPS | M | Fica no proxy do L1; a sessão `lar_session` vale para os subdomínios |
+| L6 | App público atrás do login do Lar (forward auth) com limite por endereço | Acesso remoto/HTTPS | M | Fica no proxy do L1. O cookie `lar_session` nunca vai para os subdomínios dos apps: o proxy emite um cookie próprio por app, de escopo restrito (só libera aquele app), e remove cookies do Lar antes de encaminhar o pedido |
 | L7 | DDNS (Cloudflare, DuckDNS) | Acesso remoto/HTTPS | P | Tarefa de fundo com `CancellationToken` |
 | L8 | Assistente de primeira configuração | Interface + núcleo | M | Junta fuso, disco, acesso remoto, 2FA, primeiro app e restaurar backup |
 | L9 | Exportar e importar configurações com senha | Núcleo | P | `age` ou AES-GCM; inclui lojas extras, atalhos, túneis |
@@ -198,7 +199,7 @@ Itens que o Home io 2.0 tem (ou que o Lucas pediu como essenciais) e que **não 
 | L12 | Histórico do Monitor (1 h e 1 dia) | Núcleo | P | Amostra a cada 5 s em anel na memória; cabe no orçamento de RAM |
 | L13 | Atalhos de link na área de trabalho | Interface | P | Nome, endereço, ícone opcional |
 | L14 | App próprio por Compose, URL, `docker run` ou formulário | Apps/Loja | M | Validar antes de gravar; conferir conflito de portas |
-| L15 | Atualização automática de apps, política de reinício, limite de memória, pastas só leitura, rede do app | Apps/Loja | M | Tudo vira campos do app instalado e flags do `docker compose` |
+| L15 | Atualização automática de apps, política de reinício, limite de memória, pastas só leitura, rede do app | Apps/Loja | M | Tudo vira campos do app instalado, gravados no YAML do compose (`restart`, `mem_limit`, volumes `:ro`, `network_mode`) |
 | L16 | GPU passada para apps (NVIDIA, AMD, Intel; no Pi, `/dev/dri` e V4L2) | Apps/Loja | M | Detectar e injetar `devices`/`runtime` no compose |
 | L17 | Links de compartilhamento de arquivo | Disco/ajustes (arquivos) | P | Token aleatório com validade, senha opcional |
 | L18 | Importar fotos do pendrive e copiar o pendrive inteiro | Disco/ajustes | P | Junto com 4a |
@@ -208,6 +209,8 @@ Itens que o Home io 2.0 tem (ou que o Lucas pediu como essenciais) e que **não 
 | L22 | Time Machine pela rede | Disco/ajustes | P | Opção no Samba (4b) |
 | L23 | Música que segue tocando, miniaturas de PDF | Interface | P | Junto com 6a |
 | L24 | Migração do Home io 2.0 completa (não só usuários e apps: atalhos, túneis, lojas, notificações, backups) | Migração | M | Ler o banco do Home io e o `.env`; testar no Pi com caminho de volta |
+| L25 | Servidor WireGuard com QR code para o celular | Acesso remoto/HTTPS | M | `wg` e `ip` como processos externos com argumentos separados; chaves em arquivo 0600 |
+| L26 | Editor de texto e código no Arquivos | Interface | M | CodeMirror (MIT) carregado sob demanda; salvar com checagem de versão |
 
 ## 5. Onde o Lar pode ficar à frente
 
@@ -218,7 +221,7 @@ Lacunas que **nenhum concorrente cobre bem**, priorizadas por valor e esforço. 
 | D1 | **Leve de verdade** | Tudo rodando em menos de 60 MB, cabendo num Pi de 1 GB ou num Pi Zero 2; cartão no Monitor com o consumo do próprio Lar | CasaOS (mas parado) | Alto | P (já está feito, falta mostrar) | Núcleo |
 | D2 | **Linha do tempo com desfazer** | Registro único de toda mudança (instalação, edição de compose, ajuste, update, ação de agente), com quem fez, o que mudou e botão Desfazer quando der | Ninguém | Alto | M | Núcleo |
 | D3 | **Update de app com volta automática** | Antes de atualizar, copia volumes e compose; se o app não ficar saudável em N minutos, volta sozinho e avisa | Runtipi (parcial) | Alto | M | Apps/Loja |
-| D4 | **Acesso remoto em um lugar só** | Uma tela "Acesso de fora" que junta Tailscale, Cloudflare Tunnel, domínio próprio, WireGuard e DDNS, com um teste "consigo abrir de fora?" e o estado de cada caminho | Ninguém junta os cinco | Alto | M (somando L1–L7) | Acesso remoto/HTTPS |
+| D4 | **Acesso remoto em um lugar só** | Uma tela "Acesso de fora" que junta Tailscale, Cloudflare Tunnel, domínio próprio, WireGuard e DDNS, com um teste "consigo abrir de fora?" e o estado de cada caminho | Ninguém junta os cinco | Alto | M (somando L1–L7 e L25) | Acesso remoto/HTTPS |
 | D5 | **Painel de exposição** | Responde "o que está aberto para a internet?": portas publicadas, hostnames do túnel, apps sem login na frente, senhas padrão, imagens com CVE (Trivy/Grype por contêiner), com botão de correção | Cosmos (parcial) | Alto | M | Acesso remoto/HTTPS |
 | D6 | **Teste de restauração automático** | Todo mês restaura o backup num diretório temporário, sobe os apps isolados e confere que respondem; manda relatório | Ninguém | Alto | M | Núcleo (backup) |
 | D7 | **Migrar de qualquer um** | Importa Home io, CasaOS, umbrelOS e Runtipi lendo os contêineres e volumes existentes, sem reinstalar | Home io adota contêineres soltos | Alto | M | Migração |
@@ -235,7 +238,7 @@ Lacunas que **nenhum concorrente cobre bem**, priorizadas por valor e esforço. 
 ### Sequência sugerida
 
 1. **Agora (etapa 3 em andamento):** D1 (cartão de consumo), L13 atalhos, L12 histórico do Monitor, L14 e L15 na Loja.
-2. **Etapa 5 antecipada para logo depois da 3**, porque o Lucas disse que é essencial: L1–L7 juntos como D4, mais 2FA. Ficam prontos antes de discos e rede.
+2. **Etapa 5 antecipada para logo depois da 3**, porque o Lucas disse que é essencial: L1–L7 e L25 juntos como D4, mais 2FA. Ficam prontos antes de discos e rede.
 3. **Rede de segurança:** D2 linha do tempo, D3 update com volta, D6 teste de restauração.
 4. **Etapa 4** (discos, Samba, Wi-Fi), incluindo L17, L18, L20, L22 e D13.
 5. **Segurança e automação:** D5, D8 (sobre L21), D10.
