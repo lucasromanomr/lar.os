@@ -1391,6 +1391,11 @@
   "settings.font.nunito": "Nunito",
   "settings.font.inter": "Inter",
   "settings.font.system": "Do sistema",
+  "settings.appearance.density": "Densidade",
+  "settings.appearance.density.hint": "Espaçamento, botões, barras de título e Dock. Só neste aparelho.",
+  "settings.density.compact": "Compacta",
+  "settings.density.default": "Padrão",
+  "settings.density.large": "Grande",
   "shell.appFailed": "Não foi possível abrir este app.",
   "shell.appFailed.hint": "O LarOS pode ter sido atualizado enquanto esta página estava aberta. Recarregue para usar a versão nova.",
   "shell.reload": "Recarregar"
