@@ -10,15 +10,73 @@
 
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
   border-bottom: 0.5px solid var(--separator);
 }
 
+/* Search grows into the room left; on a phone it takes its own row under the state. */
+.search {
+  display: flex;
+  flex: 1 1 240px;
+  order: 3;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.searchField {
+  flex: 1;
+  min-width: 0;
+}
+
+.count {
+  flex: none;
+  color: var(--label-3);
+  font-size: var(--text-footnote);
+  font-variant-numeric: tabular-nums;
+}
+
+.tools {
+  display: inline-flex;
+  order: 2;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.service {
+  min-width: 120px;
+}
+
+@container (min-width: 720px) {
+  .search { order: 2; }
+  .tools { order: 3; margin-left: 0; }
+}
+
+.frame {
+  position: relative;
+}
+
+.latest {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  box-shadow: var(--shadow-sm);
+}
+
+.hit {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: inherit;
+}
+
+
 .state {
   display: inline-flex;
+  order: 1;
   align-items: center;
   gap: var(--space-2);
   color: var(--label-2);
@@ -99,4 +157,14 @@
 
 .line[data-level="error"]:hover {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* The match the search is on, above any level colour. */
+.line[data-current],
+.line[data-current][data-level] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.line[data-current] .hit {
+  background: color-mix(in srgb, var(--warning) 70%, transparent);
 }
