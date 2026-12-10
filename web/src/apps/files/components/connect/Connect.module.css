@@ -1,0 +1,32 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.row > * {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.row > button {
+  flex: none;
+}
+
+.hint {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-footnote);
+}

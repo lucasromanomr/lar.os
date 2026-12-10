@@ -3,6 +3,7 @@ import { ApiError, request } from "./client";
 import type { EntryDto } from "./generated/EntryDto";
 import type { EntryInfoDto } from "./generated/EntryInfoDto";
 import type { ListingDto } from "./generated/ListingDto";
+import type { SidebarDto } from "./generated/SidebarDto";
 import type { TrashedDto } from "./generated/TrashedDto";
 import type { TrashItemDto } from "./generated/TrashItemDto";
 
@@ -24,6 +25,9 @@ export const filesApi = {
   compress: (paths: string[]) => request<EntryDto>("POST", "/v1/files/compress", { paths }),
   /** Unpacks a .zip, .tar or .tar.gz into a new folder next to it. */
   extract: (path: string) => request<EntryDto>("POST", "/v1/files/extract", { path }),
+  /** Pinned sidebar folders; `places` is null until first changed (show the defaults). */
+  sidebar: () => request<SidebarDto>("GET", "/v1/files/sidebar"),
+  setSidebar: (places: string[]) => request<SidebarDto>("PUT", "/v1/files/sidebar", { places }),
   info: (path: string) => request<EntryInfoDto>("GET", `/v1/files/info?path=${q(path)}`),
   trash: (path: string) => request<TrashedDto>("POST", "/v1/files/trash", { path }),
   trashList: () => request<TrashItemDto[]>("GET", "/v1/files/trash"),
