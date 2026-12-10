@@ -1,0 +1,63 @@
+// Calls of the Store (`/api/v1/store`) and Apps (`/api/v1/apps`) features.
+import type { AppsOverviewDto } from "./generated/AppsOverviewDto";
+import type { AppUsageDto } from "./generated/AppUsageDto";
+import type { LogLineDto } from "./generated/LogLineDto";
+import type { RefreshDto } from "./generated/RefreshDto";
+import type { StoreAppDto } from "./generated/StoreAppDto";
+import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
+import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
+import type { StoreHomeDto } from "./generated/StoreHomeDto";
+import { request } from "./client";
+import { locale } from "@/i18n";
+
+export type { AppDto } from "./generated/AppDto";
+export type { AppStatusDto as AppStatus } from "./generated/AppStatusDto";
+export type { ContainerDto } from "./generated/ContainerDto";
+export type { AppsOverviewDto, AppUsageDto, LogLineDto, StoreAppDto, StoreAppSummaryDto, StoreCategoryDto, StoreHomeDto };
+
+export type AppAction = "start" | "stop" | "restart";
+
+const lang = () => `lang=${encodeURIComponent(locale)}`;
+
+/** Store listing filters; both optional. */
+export type StoreQuery = { category?: string; q?: string };
+
+export function storeAppsPath({ category, q }: StoreQuery): string {
+  const params = new URLSearchParams();
+  if (category) params.set("category", category);
+  if (q) params.set("q", q);
+  params.set("lang", locale);
+  return `/v1/store/apps?${params.toString()}`;
+}
+
+export const storeApi = {
+  home: () => request<StoreHomeDto>("GET", `/v1/store?${lang()}`),
+  categories: () => request<StoreCategoryDto[]>("GET", "/v1/store/categories"),
+  apps: (query: StoreQuery) => request<StoreAppSummaryDto[]>("GET", storeAppsPath(query)),
+  app: (id: string) => request<StoreAppDto>("GET", `/v1/store/apps/${encodeURIComponent(id)}?${lang()}`),
+  refresh: () => request<RefreshDto>("POST", "/v1/store/refresh"),
+};
+
+export const appsApi = {
+  overview: () => request<AppsOverviewDto>("GET", "/v1/apps"),
+  act: (id: string, action: AppAction) => request<void>("POST", `/v1/apps/${encodeURIComponent(id)}/${action}`),
+  stats: (id: string) => request<AppUsageDto>("GET", `/v1/apps/${encodeURIComponent(id)}/stats`),
+  logs: (id: string, tail: number) => request<LogLineDto[]>("GET", `/v1/apps/${encodeURIComponent(id)}/logs?tail=${tail}`),
+};
+
+/** Whether live log streaming works here (not in mock mode, which has no server). */
+export const canFollowLogs = import.meta.env.VITE_MOCK !== "1" && typeof EventSource !== "undefined";
+
+/**
+ * The last `tail` lines, then live ones, over SSE (`log` events). Returns a function that
+ * closes the stream.
+ */
+export function followLogs(id: string, tail: number, onLine: (line: LogLineDto) => void, onError: () => void): () => void {
+  const source = new EventSource(`/api/v1/apps/${encodeURIComponent(id)}/logs?follow=true&tail=${tail}`);
+  source.addEventListener("log", (event) => onLine(JSON.parse((event as MessageEvent<string>).data) as LogLineDto));
+  source.addEventListener("error", () => {
+    source.close();
+    onError();
+  });
+  return () => source.close();
+}
