@@ -24,6 +24,7 @@ use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
+use lar_api::cloudflare::CloudflareState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
@@ -45,6 +46,7 @@ use lar_application::certificates::{
     GetAcmeSettings, GetLocalCa, Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer,
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
+use lar_application::cloudflare::{GetTunnel, RemoveTunnel, RestoreTunnel, SetTunnel};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
@@ -53,7 +55,7 @@ use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
 };
-use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
@@ -96,6 +98,7 @@ use lar_infrastructure::certificates::{
     CloudflareDns, InstantAcmeClient, RcgenAuthority, RustlsCertificates, SqliteAcmeSettings,
     SqliteCertificateStore, SystemNetworkIdentity,
 };
+use lar_infrastructure::cloudflare::{DockerConnector, SqliteTunnelStore};
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
@@ -134,6 +137,9 @@ async fn main() -> anyhow::Result<()> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     let config = config::Config::from_env()?;
+    if config.trial {
+        tracing::info!("trial mode: network, power, Samba and time-zone changes are refused");
+    }
 
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
@@ -277,11 +283,18 @@ async fn main() -> anyhow::Result<()> {
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
-        update: UpdateSettings::new(
-            settings_store.clone(),
-            wallpapers.clone(),
-            Arc::new(HostTimezone::system()),
-        ),
+        update: {
+            let update = UpdateSettings::new(
+                settings_store.clone(),
+                wallpapers.clone(),
+                Arc::new(HostTimezone::system()),
+            );
+            if config.trial {
+                update.lock_timezone()
+            } else {
+                update
+            }
+        },
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
@@ -411,6 +424,7 @@ async fn main() -> anyhow::Result<()> {
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
+    let db_for_tunnel = db.clone();
     let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -425,6 +439,11 @@ async fn main() -> anyhow::Result<()> {
         tokens.clone(),
     );
 
+    // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
+    let proxy_trust = ProxyTrust::default();
+    let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
+    let connector = Arc::new(DockerConnector::connect());
+    let restore_tunnel = RestoreTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone());
     let gateway_state = GatewayState {
         list: ListRoutes::new(routes.clone()),
         create: CreateRoute::new(routes.clone()),
@@ -436,6 +455,7 @@ async fn main() -> anyhow::Result<()> {
         logout: Logout::new(sessions.clone()),
         authenticate: authenticate.clone(),
         upstreams: Upstreams::default(),
+        trust: proxy_trust.clone(),
     };
     // Loopback listeners Tailscale forwards published apps to; each serves one route.
     let exposure_listeners = Arc::new(exposure_listeners::LoopbackListeners::new(
@@ -485,6 +505,7 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            trial: config.trial,
         },
         files,
         terminal: TerminalState {
@@ -504,6 +525,11 @@ async fn main() -> anyhow::Result<()> {
         volumes: volumes_state,
         imports,
         gateway: gateway_state,
+        cloudflare: CloudflareState {
+            get_tunnel: GetTunnel::new(tunnel_store.clone(), connector.clone()),
+            set_tunnel: SetTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone()),
+            remove_tunnel: RemoveTunnel::new(tunnel_store, connector, proxy_trust),
+        },
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
@@ -531,8 +557,17 @@ async fn main() -> anyhow::Result<()> {
             ),
             delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners),
         },
+        trial: config.trial,
     };
     let gateway = state.gateway.clone();
+    // In the background: recreating a missing connector downloads its image.
+    tokio::spawn(async move {
+        match restore_tunnel.execute().await {
+            Ok(true) => tracing::info!("cloudflare connector recreated"),
+            Ok(false) => {}
+            Err(e) => tracing::warn!(error = %e, "cloudflare connector not restored"),
+        }
+    });
     match restore_exposures.execute().await {
         Ok(0) => {}
         Ok(n) => tracing::info!(count = n, "tailscale exposures served again"),
