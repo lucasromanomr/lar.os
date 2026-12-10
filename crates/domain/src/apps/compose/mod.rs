@@ -46,6 +46,11 @@ impl ComposeFile {
         serde_saphyr::to_string(&self.0).map_err(|e| DomainError::Invalid(format!("compose file: {e}")))
     }
 
+    /// The top-level `name:`, the project name the file asks for.
+    pub fn project_name(&self) -> Option<String> {
+        self.0.get("name").and_then(Value::as_str).map(str::to_owned)
+    }
+
     /// Service names with their settings, in file order.
     pub fn services(&self) -> impl Iterator<Item = (&str, &Map<String, Value>)> {
         self.0
