@@ -15,6 +15,7 @@ mod migration_installer;
 mod network_watch;
 mod power_schedule;
 mod remote_mounts_boot;
+mod shares_wiring;
 mod store_wiring;
 
 use std::net::SocketAddr;
@@ -64,7 +65,7 @@ use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
 use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
-use lar_application::migration::PreviewMigration;
+use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
@@ -84,8 +85,8 @@ use lar_application::share_links::{
     ShareAccess, UnlockShare,
 };
 use lar_application::shares::{
-    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SharesCoordinator,
-    SyncShares, UpdateShare,
+    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SyncShares,
+    UpdateShare,
 };
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
@@ -128,9 +129,7 @@ use lar_infrastructure::remote_mounts::{
 };
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
-use lar_infrastructure::shares::{
-    FilesRootFolders, SambaConfFile, SmbpasswdUsers, SqliteShareStore, SystemSamba,
-};
+use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
@@ -362,15 +361,7 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
-    let share_changes = SharesCoordinator::new(
-        Arc::new(SqliteShareStore::new(db.clone())),
-        Arc::new(FilesRootFolders::new(files_root.clone())),
-        Arc::new(SambaConfFile::new(
-            &config.samba_conf,
-            "/etc/samba/smb.conf".into(),
-        )?),
-        Arc::new(SystemSamba::default()),
-    );
+    let share_changes = shares_wiring::coordinator(&config, db.clone(), &files_root)?;
     let shares = SharesState {
         list: ListShares::new(share_changes.clone()),
         create: CreateShare::new(share_changes.clone(), users.clone()),
@@ -397,8 +388,12 @@ async fn main() -> anyhow::Result<()> {
     let migration = MigrationState {
         preview_homeio: PreviewMigration::new(
             Arc::new(HomeioSource::new(&config.homeio_env)),
-            users.clone(),
-            Arc::new(lar_infrastructure::apps::SqliteAppRepository::new(db.clone())),
+            LarSide {
+                users: users.clone(),
+                apps: Arc::new(lar_infrastructure::apps::SqliteAppRepository::new(db.clone())),
+                shares: Arc::new(SqliteShareStore::new(db.clone())),
+                files_root: files_root.to_string_lossy().into_owned(),
+            },
         ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
