@@ -32,3 +32,8 @@ export function isPreviewable(entry: Pick<FileEntry, "kind" | "name">): boolean 
 export function isAudio(entry: Pick<FileEntry, "kind" | "name">): boolean {
   return fileType(entry) === "audio";
 }
+
+/** PDFs, whose first page the server can draw as a thumbnail. */
+export function isPdf(entry: Pick<FileEntry, "kind" | "name">): boolean {
+  return entry.kind !== "dir" && extension(entry.name) === "pdf";
+}

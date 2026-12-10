@@ -1,5 +1,5 @@
 // Mock of `GET /api/v1/files/list`: a few read-only folders, enough to try the Files app and the
-// audio player. Downloads are not mocked (an <audio> element does not go through fetch).
+// audio player. Downloads and thumbnails are not mocked (an <audio> element does not go through fetch).
 import type { EntryDto } from "../generated/EntryDto";
 import { failure, json, type MockRoute } from "./respond";
 
@@ -13,7 +13,7 @@ function entry(path: string, kind: EntryDto["kind"], sizeBytes = 0, daysAgo = 3)
 const ALBUM = "Media/Morning Light";
 const TREE: Record<string, EntryDto[]> = {
   "": [entry("Documents", "dir"), entry("Downloads", "dir"), entry("Media", "dir")],
-  Documents: [entry("Documents/Invoice 2026-11.pdf", "file", 184_220, 12), entry("Documents/Notes.md", "file", 2_410, 1)],
+  Documents: [entry("Documents/Invoice 2026-11.pdf", "file", 184_220, 12), entry("Documents/Notes.md", "file", 2_410, 1), entry("Documents/Router manual.pdf", "file", 96_512, 40)],
   Downloads: [],
   Media: [entry(ALBUM, "dir")],
   [ALBUM]: [
