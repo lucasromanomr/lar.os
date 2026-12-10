@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 lar-domain.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
