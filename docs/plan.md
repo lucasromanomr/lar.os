@@ -23,7 +23,7 @@ Each front is a separate conversation that opens its own PRs. The core front rev
 Five-crate workspace, dependency rule enforced, first slice (`GET /api/v1/system/summary`), skills and plugins, credits and ADRs.
 
 ## Stage 1: Shared base ✅
-`AGENTS.md`, `DomainError` with HTTP mapping, SQLite with timestamped migrations, `LAR_*` config, per-feature API state, `ts-rs` generated types, `scripts/ci.sh` (GitHub Actions manual only).
+`AGENTS.md`, `DomainError` with HTTP mapping, SQLite with timestamped migrations, `LAR_*` config, per-feature API state, `ts-rs` generated types, `scripts/ci.sh` (no GitHub Actions workflows).
 
 ## Stage 2: Core ✅
 Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, system monitor with SSE, files with ranges and trash, terminal over WebSocket, first web shell. Full server: 10 MB RSS, 28 MB peak, 6.7 MB binary.
@@ -64,7 +64,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
 | 5c Encrypted, scheduled backup with restore | Core | ⏳ |
 | 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | ⏳ |
-| 5e Screens for all of the above | Interface | ⏳ |
+| 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
 
 ## Stage 6: Parity with Home io 2.0 (local features) ⏳
 Items from the benchmark that Home io 2.0 already has and LarOS can do on its own.
@@ -78,14 +78,15 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L12 | Monitor history (1 hour and 1 day) | Core |
 | L13 | Link shortcuts on the desktop ✅ | Interface |
 | L14 | Custom app from Compose, URL, `docker run` or a form ✅ | Apps and Store |
-| L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network | Apps and Store |
-| L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) | Apps and Store |
+| L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network ✅ | Apps and Store |
+| L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) ✅ | Apps and Store |
 | L17 | File share links with expiry and password | Files app |
 | L19 | Cloud drive as a location in Files (via rclone) | Files app |
 | L21 | Scheduled tasks | Core |
-| L23 | Music that keeps playing, PDF thumbnails | Files app |
+| L23 | Music that keeps playing, PDF thumbnails ✅ | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
+| — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info, sidebar, compress and extract API ⏳) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
 | — | Virtual machines (libvirt) | Apps and Store |
 | — | MCP with per-agent keys and action approval | Core |
@@ -93,8 +94,8 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 ## Stage 7: Migration 🔄
 | Track | Front | Status |
 |---|---|---|
-| 7a Home io 2.0: backup script, preview, import users, apps, settings (L24) | Migration | ✅ #13 |
-| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
+| 7a Home io 2.0: backup script, preview, import the first account (L24) | Migration | ✅ #13 |
+| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shares, time zone, shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
 | 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
 | 7d Switch Lucas's Pi from Home io to LarOS, with a verified full backup first and a way back | Core + Migration | ⏳ |
 

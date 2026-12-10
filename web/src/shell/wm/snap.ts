@@ -1,9 +1,38 @@
 // Snapping while a window is dragged: which zone the pointer is in, and the rectangle that
-// zone fills. Zones follow the screen edges: top = maximize, sides = halves, corners = quarters.
+// zone fills. Screen edges: top = maximize, sides = halves, corners = quarters. Thirds and
+// two-thirds are reached from the snap bar (snapBar.ts).
 
 import type { Bounds, Rect } from "./geometry";
 
-export type SnapZone = "maximize" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+export type SnapZone =
+  | "maximize"
+  | "left"
+  | "right"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right"
+  | "left-third"
+  | "center-third"
+  | "right-third"
+  | "left-two-thirds"
+  | "right-two-thirds";
+
+/** Each zone as a share of the workspace: [x, y, width, height], all from 0 to 1. */
+export const ZONE_SHARE: Record<SnapZone, readonly [number, number, number, number]> = {
+  maximize: [0, 0, 1, 1],
+  left: [0, 0, 1 / 2, 1],
+  right: [1 / 2, 0, 1 / 2, 1],
+  "top-left": [0, 0, 1 / 2, 1 / 2],
+  "top-right": [1 / 2, 0, 1 / 2, 1 / 2],
+  "bottom-left": [0, 1 / 2, 1 / 2, 1 / 2],
+  "bottom-right": [1 / 2, 1 / 2, 1 / 2, 1 / 2],
+  "left-third": [0, 0, 1 / 3, 1],
+  "center-third": [1 / 3, 0, 1 / 3, 1],
+  "right-third": [2 / 3, 0, 1 / 3, 1],
+  "left-two-thirds": [0, 0, 2 / 3, 1],
+  "right-two-thirds": [1 / 3, 0, 2 / 3, 1],
+};
 
 /** Pointer distance from a screen edge that arms a snap. */
 export const EDGE = 6;
@@ -29,25 +58,18 @@ export function zoneAt(x: number, y: number, bounds: Bounds): SnapZone | null {
   return null;
 }
 
-/** Rectangle a zone fills, leaving GAP around and between windows. */
+/**
+ * Rectangle a zone fills, leaving GAP around and between windows. Each share of the workspace
+ * owns its gap on the right and bottom, so neighbouring zones sit exactly GAP apart.
+ */
 export function zoneRect(zone: SnapZone, bounds: Bounds): Rect {
-  const fullW = bounds.width - GAP * 2;
-  const fullH = bounds.height - GAP * 2;
-  const halfW = (fullW - GAP) / 2;
-  const halfH = (fullH - GAP) / 2;
-  const rightX = GAP + halfW + GAP;
-  const bottomY = GAP + halfH + GAP;
-  const rects: Record<SnapZone, Rect> = {
-    maximize: { x: GAP, y: GAP, w: fullW, h: fullH },
-    left: { x: GAP, y: GAP, w: halfW, h: fullH },
-    right: { x: rightX, y: GAP, w: halfW, h: fullH },
-    "top-left": { x: GAP, y: GAP, w: halfW, h: halfH },
-    "top-right": { x: rightX, y: GAP, w: halfW, h: halfH },
-    "bottom-left": { x: GAP, y: bottomY, w: halfW, h: halfH },
-    "bottom-right": { x: rightX, y: bottomY, w: halfW, h: halfH },
-  };
-  const r = rects[zone];
-  return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) };
+  const [fx, fy, fw, fh] = ZONE_SHARE[zone];
+  const spanW = bounds.width - GAP;
+  const spanH = bounds.height - GAP;
+  // Round the edges, not the sizes, so neighbours never drift a pixel apart.
+  const x = Math.round(GAP + fx * spanW);
+  const y = Math.round(GAP + fy * spanH);
+  return { x, y, w: Math.round(GAP + (fx + fw) * spanW) - GAP - x, h: Math.round(GAP + (fy + fh) * spanH) - GAP - y };
 }
 
 /**

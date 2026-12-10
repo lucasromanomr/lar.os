@@ -1,7 +1,15 @@
+use std::time::Duration;
+
 use async_trait::async_trait;
 
 use super::{NetworkSnapshot, PrimaryLink, Ssid, WifiNetwork, WifiPassword};
 use crate::DomainError;
+
+/// Longest one change (`connect_wifi`, `disconnect_wifi`, `forget_wifi`,
+/// `set_wifi_enabled`, `apply_primary`) may run. An implementation gives up once
+/// it passes and sends nothing more, so no change lands after its restore point
+/// has been rolled back.
+pub const CHANGE_LIMIT: Duration = Duration::from_secs(45);
 
 /// Port: reads and changes the machine's network through its network manager.
 /// `Unavailable` when there is no network manager or no Wi-Fi device.

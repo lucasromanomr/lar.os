@@ -68,6 +68,8 @@ pub struct PendingChange {
     pub token: ChangeToken,
     pub kind: ChangeKind,
     pub expires_at: SystemTime,
+    /// Time left to confirm, measured on the same clock as `expires_at`.
+    pub expires_in: std::time::Duration,
 }
 
 #[cfg(test)]

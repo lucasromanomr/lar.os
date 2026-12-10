@@ -1,8 +1,8 @@
 import { Archive, Code, File, FileText, Film, Image, Music, type IconComponent } from "@/design/icons";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
 import { cx, type Tone } from "@/design";
-import { downloadUrl, type FileEntry } from "@/api/files";
-import { fileType, isPreviewable, type FileType } from "../lib/fileType";
+import { downloadUrl, thumbnailUrl, type FileEntry } from "@/api/files";
+import { fileType, isPdf, isPreviewable, type FileType } from "../lib/fileType";
 import { DocumentGlyph, FolderGlyph } from "./glyphs";
 import styles from "./FileIcon.module.css";
 
@@ -41,18 +41,28 @@ export type FileIconProps = {
   entry: FileEntry;
   /** Edge in px: 64 in the icon grid, 20 in the list. */
   size: number;
-  /** Show a picture of the image itself when cheap enough. */
+  /** Show a picture of the image itself, or of a PDF's first page, when cheap enough. */
   thumbnail?: boolean;
 };
 
-/** The glyph of a file or folder, tinted by kind; images can show a thumbnail. */
+/** Where the picture of `entry` comes from, or null when it only gets its kind glyph. */
+function thumbnailSource(entry: FileEntry): { src: string; page: boolean } | null {
+  if (isPdf(entry)) return { src: thumbnailUrl(entry.path), page: true };
+  if (isPreviewable(entry) && entry.sizeBytes <= THUMBNAIL_MAX_BYTES) return { src: downloadUrl(entry.path, true), page: false };
+  return null;
+}
+
+/** The glyph of a file or folder, tinted by kind; images and PDFs can show a thumbnail. */
 export function FileIcon({ entry, size, thumbnail }: FileIconProps) {
   const type = fileType(entry);
   const style = { "--size": `${size}px` } as CSSProperties;
-  if (thumbnail && isPreviewable(entry) && entry.sizeBytes <= THUMBNAIL_MAX_BYTES) {
+  // The source that failed to load, so a new file (or a changed one) tries again.
+  const [failed, setFailed] = useState<string | null>(null);
+  const source = thumbnail ? thumbnailSource(entry) : null;
+  if (source && source.src !== failed) {
     return (
-      <span className={cx(styles.icon, styles.thumb)} style={style} aria-hidden="true">
-        <img src={downloadUrl(entry.path, true)} alt="" loading="lazy" decoding="async" draggable={false} />
+      <span className={cx(styles.icon, styles.thumb, source.page && styles.page)} style={style} aria-hidden="true">
+        <img src={source.src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(source.src)} />
       </span>
     );
   }

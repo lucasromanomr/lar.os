@@ -2,39 +2,18 @@
 
 #[allow(dead_code)] // shared with app_jobs.rs, which uses the rest
 mod support {
+    pub mod app_jobs_router;
     pub mod app_jobs_world;
+    pub mod app_world_ports;
 }
-
-use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use lar_api::apps::{self, AppJobsState};
-use lar_application::apps::{
-    CheckUpdates, ConvertCustomApp, InstallCustomApp, InstallStoreApp, ListJobs, PlanInstall, RemoveApp,
-    RollbackApp, UpdateApp, WatchAppEvents,
-};
 use serde_json::{Value, json};
+use support::app_jobs_router::app;
 use support::app_jobs_world::World;
 use tower::ServiceExt;
-
-fn app(world: &Arc<World>) -> axum::Router {
-    let rt = world.runtime();
-    let state = AppJobsState {
-        plan: PlanInstall::new(rt.clone()),
-        install: InstallStoreApp::new(rt.clone()),
-        custom: InstallCustomApp::new(rt.clone()),
-        convert: ConvertCustomApp::new(rt.clone(), world.clone()),
-        update: UpdateApp::new(rt.clone()),
-        rollback: RollbackApp::new(rt.clone()),
-        remove: RemoveApp::new(rt.clone()),
-        jobs: ListJobs::new(rt.board.clone()),
-        updates: Arc::new(CheckUpdates::new(rt)),
-        events: WatchAppEvents::new(world.clone(), world.clone()),
-    };
-    axum::Router::new().nest("/api/v1/apps", apps::job_routes(state))
-}
 
 async fn convert(body: Value) -> (StatusCode, Value) {
     let req = Request::post("/api/v1/apps/custom/convert")

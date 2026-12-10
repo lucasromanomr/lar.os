@@ -21,6 +21,8 @@ pub enum JobKind {
     Install,
     Update,
     Rollback,
+    /// Applies changed settings, going back to the old ones if the app does not start.
+    Reconfigure,
     Remove,
 }
 

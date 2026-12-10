@@ -11,9 +11,15 @@ use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
 
 pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDto, PortDto};
 pub use jobs::{
-    AppFormDto, AppJobsState, AppUpdateDto, ContainerEventDto, ConvertRequest, ConvertedAppDto,
-    CustomAppRequest, EnvVarDto, FormPortDto, FormVolumeDto, InstallPreviewDto, InstallRequest, JobDto,
-    JobKindDto, JobPhaseDto, JobTicketDto, PermissionsDto, PlannedPortDto, job_routes,
+    AppComposeDto, ComposeCheckDto, ComposeRequest, EnvOverrideDto, LabelOverrideDto, PortOverrideDto,
+    PortProtocolDto, VolumeOverrideDto,
+}; // the compose editor and the user's additions to an app
+pub use jobs::{
+    AppFormDto, AppJobsState, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved,
+    AppUpdateDto, AppVersionsDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest,
+    EnvVarDto, FormPortDto, FormVolumeDto, GpuDto, GpuModeDto, ImagePolicyDto, InstallPreviewDto,
+    InstallRequest, JobDto, JobKindDto, JobPhaseDto, JobTicketDto, PermissionsDto, PlannedPortDto,
+    RestartPolicyDto, ServiceImageDto, UpdateKindDto, job_routes,
 };
 pub use list::AppsOverviewDto;
 pub use logs::{LogLineDto, LogSourceDto};

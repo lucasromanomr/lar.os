@@ -13,6 +13,14 @@ pub enum PortProtocol {
 }
 
 impl PortProtocol {
+    /// The Compose spelling.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Tcp => "tcp",
+            Self::Udp => "udp",
+        }
+    }
+
     fn parse(text: &str) -> Self {
         if text.eq_ignore_ascii_case("udp") {
             Self::Udp
@@ -56,7 +64,7 @@ pub(super) fn published(service: &str, settings: &Map<String, Value>) -> Vec<Ser
 }
 
 /// `[ip:]published:target[/proto]` → its numbers.
-fn parse_short(short: &str) -> Option<(u16, u16, PortProtocol)> {
+pub(super) fn parse_short(short: &str) -> Option<(u16, u16, PortProtocol)> {
     let (spec, proto) = short.split_once('/').unwrap_or((short, "tcp"));
     if spec.contains('[') {
         return None; // IPv6 address in the spec: rare, left alone.
@@ -72,7 +80,7 @@ fn parse_short(short: &str) -> Option<(u16, u16, PortProtocol)> {
     ))
 }
 
-fn parse_long(long: &Map<String, Value>) -> Option<(u16, u16, PortProtocol)> {
+pub(super) fn parse_long(long: &Map<String, Value>) -> Option<(u16, u16, PortProtocol)> {
     let number = |key: &str| match long.get(key)? {
         Value::Number(n) => n.as_u64().and_then(|n| u16::try_from(n).ok()),
         Value::String(s) => s.trim().parse().ok(),
@@ -112,16 +120,21 @@ pub(super) fn move_published(settings: &mut Map<String, Value>, moves: &BTreeMap
 
 fn move_short(short: &str, moves: &BTreeMap<u16, u16>) -> Option<String> {
     let (published, _, _) = parse_short(short)?;
-    let new = moves.get(&published)?;
+    Some(with_published(short, *moves.get(&published)?))
+}
+
+/// The short form `short` publishing on `new` instead, keeping address and protocol.
+pub(super) fn with_published(short: &str, new: u16) -> String {
     let (spec, proto) = match short.split_once('/') {
         Some((spec, proto)) => (spec, Some(proto)),
         None => (short, None),
     };
     let mut parts: Vec<String> = spec.split(':').map(str::to_owned).collect();
-    let at = parts.len() - 2;
-    parts[at] = new.to_string();
+    if let Some(at) = parts.len().checked_sub(2) {
+        parts[at] = new.to_string();
+    }
     let joined = parts.join(":");
-    Some(proto.map_or(joined.clone(), |p| format!("{joined}/{p}")))
+    proto.map_or(joined.clone(), |p| format!("{joined}/{p}"))
 }
 
 #[cfg(test)]

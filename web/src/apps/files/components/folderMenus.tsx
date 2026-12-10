@@ -1,8 +1,9 @@
-import { FolderPlus, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
+import { ClipboardPaste, FolderPlus, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
 import type { Folder, ViewMode } from "../hooks/useFolder";
+import { modKey } from "../lib/shortcut";
 import { nextSort, type SortKey } from "../lib/sort";
 
 export const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
@@ -37,11 +38,14 @@ export type BackgroundHandlers = {
   onRefresh: () => void;
   /** Present only in folders an import can start from (a volume or a folder in one). */
   onImport?: () => void;
+  /** Present when the clipboard holds something. */
+  onPaste?: () => void;
 };
 
 /** Menu for the empty space of a folder (and the "more" button on narrow windows). */
-export function backgroundItems({ onNewFolder, onUpload, onRefresh, onImport }: BackgroundHandlers): MenuItem[] {
+export function backgroundItems({ onNewFolder, onUpload, onRefresh, onImport, onPaste }: BackgroundHandlers): MenuItem[] {
   return [
+    ...(onPaste ? [{ label: t("files.paste"), icon: <ClipboardPaste aria-hidden="true" />, shortcut: modKey("V"), onSelect: onPaste }, { kind: "separator" as const }] : []),
     ...(onImport ? [{ label: t("files.import.menu"), icon: <HardDriveDownload aria-hidden="true" />, onSelect: onImport }] : []),
     { label: t("files.newFolder"), icon: <FolderPlus aria-hidden="true" />, onSelect: onNewFolder },
     { label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload },

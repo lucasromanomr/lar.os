@@ -5,7 +5,7 @@ import { Spinner, cx } from "@/design";
 import { t } from "@/i18n";
 import type { Bounds } from "../../wm/geometry";
 import type { Tile } from "../../wm/overview";
-import type { SnapZone } from "../../wm/snap";
+import type { DragPreview } from "../../wm/snapBar";
 import type { Win } from "../../wm/windows";
 import type { WindowManager } from "../useWindowManager";
 import { ResizeHandles } from "./ResizeHandles";
@@ -20,7 +20,7 @@ type Props = {
   bounds: Bounds;
   focused: boolean;
   workspace: RefObject<HTMLElement | null>;
-  onPreview: (zone: SnapZone | null) => void;
+  onPreview: (preview: DragPreview | null) => void;
   /** Set while Mission Control shows: the window is shrunk into this tile and only picks. */
   tile?: Tile;
   /** Animate moves (entering or leaving Mission Control). */
@@ -52,6 +52,8 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       tabIndex={-1}
       hidden={win.minimized}
       data-window={win.id}
+      data-leaving={wm.leaving.get(win.id)}
+      onAnimationEnd={(event) => event.target === event.currentTarget && wm.settle(win.id)}
       onPointerDownCapture={() => wm.focus(win.id)}
     >
       {tile && (

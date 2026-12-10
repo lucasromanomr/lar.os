@@ -7,6 +7,7 @@ pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
 pub mod db;
+pub mod desktop;
 pub mod disks;
 pub mod files;
 pub mod gateway;

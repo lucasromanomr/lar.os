@@ -23,7 +23,7 @@ hyper = { workspace = true, features = ["server"] }
 hyper-util = { workspace = true, features = ["server"] }
 tokio.workspace = true
 tokio-rustls.workspace = true
-tokio-util.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
 time.workspace = true
 tower.workspace = true
 tracing.workspace = true
@@ -32,6 +32,8 @@ tracing-subscriber.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 

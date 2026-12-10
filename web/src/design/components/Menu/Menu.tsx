@@ -1,6 +1,6 @@
 import { Check } from "../../icons";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./Menu.module.css";
 
@@ -12,6 +12,8 @@ export type MenuItem =
 type Parts = typeof DropdownMenu | typeof ContextMenu;
 
 function Items({ parts, items }: { parts: Parts; items: MenuItem[] }) {
+  // The check column only takes room in menus that have checkable items.
+  const checkable = items.some((item) => item.kind !== "separator" && item.checked !== undefined);
   return items.map((item, index) => {
     if (item.kind === "separator") {
       // oxlint-disable-next-line react/no-array-index-key -- separators have no identity
@@ -19,7 +21,7 @@ function Items({ parts, items }: { parts: Parts; items: MenuItem[] }) {
     }
     const body = (
       <>
-        <span className={styles.check}>{item.checked && <Check aria-hidden="true" />}</span>
+        {checkable && <span className={styles.check}>{item.checked && <Check aria-hidden="true" />}</span>}
         {item.icon && <span className={styles.icon}>{item.icon}</span>}
         <span className={styles.label}>{item.label}</span>
         {item.shortcut && <kbd className={styles.shortcut}>{item.shortcut}</kbd>}
@@ -49,7 +51,7 @@ export function Menu({ trigger, items, align = "start", side = "bottom" }: MenuP
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className={cx(styles.menu, "material-thick")} align={align} side={side} sideOffset={6} collisionPadding={8}>
+        <DropdownMenu.Content className={cx(styles.menu, "material-thick")} align={align} side={side} sideOffset={6} collisionPadding={12}>
           <Items parts={DropdownMenu} items={items} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -59,13 +61,25 @@ export function Menu({ trigger, items, align = "start", side = "bottom" }: MenuP
 
 export type ContextMenuAreaProps = { items: MenuItem[]; children: ReactNode };
 
-/** Right-click (or long-press) menu over `children`. */
+/**
+ * Opens the menu from the keyboard (Shift+F10 or the Menu key) next to the focused element,
+ * the same way in every browser: some never send `contextmenu` for these keys.
+ */
+function openFromKeyboard(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+  event.preventDefault();
+  const box = (event.target as HTMLElement).getBoundingClientRect();
+  const at = { clientX: box.left + Math.min(24, box.width / 2), clientY: box.top + box.height / 2 };
+  event.target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at }));
+}
+
+/** Right-click, touch-hold or Shift+F10 menu over `children`. */
 export function ContextMenuArea({ items, children }: ContextMenuAreaProps) {
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+      <ContextMenu.Trigger asChild onKeyDown={openFromKeyboard}>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className={cx(styles.menu, "material-thick")} collisionPadding={8}>
+        <ContextMenu.Content className={cx(styles.menu, "material-thick")} collisionPadding={12}>
           <Items parts={ContextMenu} items={items} />
         </ContextMenu.Content>
       </ContextMenu.Portal>
