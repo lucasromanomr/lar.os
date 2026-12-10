@@ -8,7 +8,9 @@ use crate::DomainError;
 pub trait LegacyStacks: Send + Sync {
     /// Stops the project's containers and renames them aside, so the new project
     /// can use their names and ports. Nothing is deleted. Returns how many were parked.
+    /// A failure can leave the project partly parked; `restore` undoes that too.
     async fn park(&self, project: &str) -> Result<usize, DomainError>;
-    /// Undoes `park`: original names back, and the containers that were running start again.
+    /// Undoes `park`, also a partial one: original names and restart policies back,
+    /// and the containers start again. Safe to retry after a failure.
     async fn restore(&self, project: &str) -> Result<(), DomainError>;
 }
