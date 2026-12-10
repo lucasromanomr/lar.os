@@ -10,7 +10,8 @@ Store on the server the preferences that apply to every device.
 - Wallpaper: one of the built-in ones, by id (default `default`), or the one uploaded by the user (JPEG, PNG or WebP, up to 20 MB), served by `GET /api/v1/settings/wallpaper`.
 - Wallpaper picker (Settings > Appearance): the built-in list lives in `web/src/shell/common/wallpapers.ts`. Wallpapers come in four categories. **LarOS**: `default`, the day/night dunes, which follow the theme. **Abstract**: LarOS's own art made of gradients and curves (`scripts/wallpapers/generate.py`), each a light and a dark SVG of a few KB that switch with the theme (Appearance choice or the system's). **Earth from orbit** and **Space**: public-domain NASA photos (ISS, Webb, Hubble, Cassini, credited in `CREDITS.md`), shipped as 2560 px WebP plus a 480 px thumbnail (about 4 MB in all). Then comes the uploaded image, with a tile to upload or replace it. The client refuses files over 20 MB before sending; the server checks the type and decodes the whole image. An upload shows at once from the picked file. The last built-in choice is cached on the device (`lar.wallpaper`), so the sign-in screen shows it; an uploaded image needs a session, so the sign-in screen falls back to the default. An unknown id falls back to the default.
 - Time zone (IANA name). Default: `UTC`.
-- Update channel (`updateChannel`): `stable` or `beta`, default `stable`. For now it is only stored; the updater from stage 7 will read it.
+- Update channel (`updateChannel`): `stable` or `beta`, default `stable`. The updater follows it (`docs/features/updates.md`).
+- Install updates automatically (`autoInstallUpdates`): default off. When on, the updater installs a newer version of the channel between 03:00 and 05:00 local time.
 
 ## API
 - `GET /api/v1/settings` returns everything; `PATCH /api/v1/settings` changes only the fields sent and returns the full result.

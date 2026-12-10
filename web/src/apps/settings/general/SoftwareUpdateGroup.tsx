@@ -1,0 +1,39 @@
+import { useState } from "react";
+import { CalendarClock, Tag } from "@/design/icons";
+import type { SettingsDto } from "@/api/generated/SettingsDto";
+import type { SettingsPatchDto } from "@/api/generated/SettingsPatchDto";
+import { AppIcon, ListGroup, ListRow, Toggle } from "@/design";
+import { t } from "@/i18n";
+import { patchServerSettings } from "@/shell/common/serverSettings";
+import { errorMessageKey } from "../errorMessage";
+import styles from "./General.module.css";
+import { LatestVersionRow } from "./LatestVersionRow";
+import { UpdateChannelRow } from "./UpdateChannelRow";
+import { statusErrorKey } from "./updateLogic";
+import { useUpdates } from "./useUpdates";
+
+/**
+ * "Software update": the running version, the channel, the newest version with its notes and
+ * the buttons to check and install, and the nightly automatic install.
+ */
+export function SoftwareUpdateGroup({ settings }: { settings: SettingsDto | null }) {
+  const updates = useUpdates();
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { status } = updates;
+  const save = (change: SettingsPatchDto) => {
+    setSaveError(null);
+    patchServerSettings(change).then(updates.reload, (cause: unknown) => setSaveError(t(errorMessageKey(cause))));
+  };
+  const statusError = status?.state === "failed" && status.errorCode ? t(statusErrorKey(status.errorCode)) : null;
+  const error = saveError ?? updates.error ?? statusError;
+  const autoTitle = t("settings.update.auto");
+  return (
+    <ListGroup title={t("settings.general.update")} footer={error ? <span className={styles.error} role="alert">{error}</span> : t("settings.general.channel.hint")}>
+      <ListRow leading={<AppIcon icon={Tag} tone="green" size={30} />} title={t("settings.update.current")} trailing={status?.currentVersion ?? __APP_VERSION__} />
+      <UpdateChannelRow channel={settings?.updateChannel} onChange={(updateChannel) => save({ updateChannel })} />
+      {status && <LatestVersionRow status={status} busy={updates.busy} onCheck={updates.check} onInstall={updates.install} />}
+      <ListRow leading={<AppIcon icon={CalendarClock} tone="purple" size={30} />} title={autoTitle} subtitle={t("settings.update.auto.hint")}
+        trailing={<Toggle label={autoTitle} checked={settings?.autoInstallUpdates ?? false} disabled={!settings || status?.enabled === false} onChange={(autoInstallUpdates) => save({ autoInstallUpdates })} />} />
+    </ListGroup>
+  );
+}
