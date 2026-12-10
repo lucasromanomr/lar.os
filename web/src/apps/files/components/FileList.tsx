@@ -7,6 +7,7 @@ import { resultFolder } from "../lib/search";
 import type { Sort, SortKey } from "../lib/sort";
 import { FileIcon } from "./FileIcon";
 import { ShareBadge } from "./ShareBadge";
+import { TagDots } from "./TagDots";
 import { SORT_KEYS } from "./folderMenus";
 import { entryItems } from "./entryMenu";
 import { pressProps, type EntriesViewProps } from "./entryPress";
@@ -54,6 +55,7 @@ export function FileList(props: FileListProps) {
                     <span className={styles.nameLine}>
                       <span className="truncate">{entry.name}</span>
                       <ShareBadge path={entry.path} placement="inline" />
+                      <TagDots path={entry.path} />
                     </span>
                     {searchBase !== undefined && <Location path={entry.path} base={searchBase} />}
                     <span className={styles.details}>{`${dateText(entry.modified)} · ${sizeText(entry)}`}</span>

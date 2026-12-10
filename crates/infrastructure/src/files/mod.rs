@@ -11,6 +11,8 @@ mod moving;
 mod pdf_thumbnailer;
 mod sqlite_sidebar_store;
 mod thumbnail_cache;
+mod tree_walk;
+mod xattr_tag_store;
 
 pub use archive::LocalArchiver;
 pub use content_identifier::ContentIdentifier;
@@ -22,3 +24,4 @@ pub use local_trash::LocalTrash;
 pub use local_tree_measurer::LocalTreeMeasurer;
 pub use pdf_thumbnailer::PdftoppmThumbnailer;
 pub use sqlite_sidebar_store::SqliteSidebarStore;
+pub use xattr_tag_store::XattrTagStore;
