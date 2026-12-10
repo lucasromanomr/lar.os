@@ -1544,5 +1544,6 @@
   "wallpaper.cosmicCliffs": "Penhascos Cósmicos",
   "wallpaper.pillars": "Pilares da Criação",
   "wallpaper.deepField": "Campo profundo",
-  "wallpaper.saturnShadow": "Sombra de Saturno"
+  "wallpaper.saturnShadow": "Sombra de Saturno",
+  "home.page": "Página {n} de {total}"
 }

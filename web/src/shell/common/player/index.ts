@@ -1,4 +1,5 @@
 export { MiniPlayer } from "./MiniPlayer";
 export { NowPlaying } from "./NowPlaying";
-export { playAudio, stopPlayer } from "./playerStore";
+export { currentTrack, playAudio, stopPlayer } from "./playerStore";
+export { usePlayer } from "./usePlayer";
 export type { Track } from "./queue";
