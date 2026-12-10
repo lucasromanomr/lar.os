@@ -18,6 +18,7 @@ export function isFavorite(path: string): boolean {
 export function locationTitle(location: Location): string {
   if (location.kind === "trash") return t("files.trash");
   if (location.kind === "links") return t("files.links.title");
+  if (location.kind === "cloud") return t("files.cloud.title");
   const favorite = FAVORITES.find((f) => f.path === location.path);
   return favorite ? t(favorite.label) : baseName(location.path);
 }
