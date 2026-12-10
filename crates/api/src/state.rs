@@ -9,6 +9,7 @@ pub struct AppState {
     pub apps: crate::apps::AppsState,
     pub migration: crate::migration::MigrationState,
     pub network: crate::network::NetworkState,
+    pub power: crate::power::PowerState,
     pub disks: crate::disks::DisksState,
     pub remote_mounts: crate::remote_mounts::RemoteMountsState,
     pub settings: crate::settings::SettingsState,

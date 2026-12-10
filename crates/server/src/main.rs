@@ -4,12 +4,15 @@
 mod backup_check;
 mod config;
 mod disks_monitor;
+mod energy_sampler;
 mod https;
 mod migrate;
 mod network_watch;
+mod power_schedule;
 mod remote_mounts_boot;
 
 use std::net::SocketAddr;
+use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Context;
@@ -22,6 +25,7 @@ use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
+use lar_api::power::PowerState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
 use lar_api::shares::SharesState;
@@ -46,6 +50,11 @@ use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+};
+use lar_application::power::{
+    AddWolDevice, EnergyLedger, GetEnergySettings, GetEnergyUsage, GetPowerNow, GetPowerSchedule,
+    ListWolDevices, PowerActionGate, RecordEnergySample, RemoveWolDevice, RequestPowerAction,
+    UpdateEnergySettings, UpdatePowerSchedule, WakeWolDevice,
 };
 use lar_application::remote_mounts::{
     AutoMountRemotes, CreateRemoteMount, DeleteRemoteMount, DiscoverShares, ListRemoteMounts, MountRemote,
@@ -73,6 +82,10 @@ use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+};
+use lar_infrastructure::power::{
+    DateOffset, PmicMeter, SqliteEnergySettingsStore, SqliteEnergyStore, SqlitePowerScheduleStore,
+    SqliteWolDeviceStore, SystemctlPower, UdpWakeSender, probe_power_meter,
 };
 use lar_infrastructure::remote_mounts::{
     CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
@@ -219,6 +232,53 @@ async fn main() -> anyhow::Result<()> {
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
+    let power_offset = Arc::new(DateOffset::system());
+    let power_clock = Arc::new(SystemClock);
+    let power_schedules = Arc::new(SqlitePowerScheduleStore::new(db.clone()));
+    let get_power_schedule =
+        GetPowerSchedule::new(power_schedules.clone(), power_offset.clone(), power_clock.clone());
+    // One gate for the HTTP actions and the schedule: never two restarts at once.
+    let request_power =
+        RequestPowerAction::new(Arc::new(SystemctlPower::system()), PowerActionGate::default());
+    let power_meter = probe_power_meter(
+        PmicMeter::system(),
+        Path::new("/sys/class/powercap"),
+        Path::new("/proc"),
+    )
+    .await;
+    let energy_settings = Arc::new(SqliteEnergySettingsStore::new(db.clone()));
+    let energy_store = Arc::new(SqliteEnergyStore::new(db.clone()));
+    let energy_ledger = EnergyLedger::default();
+    let wol_devices = Arc::new(SqliteWolDeviceStore::new(db.clone()));
+    let power = PowerState {
+        request: request_power.clone(),
+        action_delay: std::time::Duration::from_secs(1),
+        get_schedule: get_power_schedule.clone(),
+        update_schedule: UpdatePowerSchedule::new(power_schedules, get_power_schedule.clone()),
+        list_devices: ListWolDevices::new(wol_devices.clone()),
+        add_device: AddWolDevice::new(wol_devices.clone()),
+        remove_device: RemoveWolDevice::new(wol_devices.clone()),
+        wake_device: WakeWolDevice::new(wol_devices, Arc::new(UdpWakeSender::broadcast())),
+        now: GetPowerNow::new(energy_ledger.clone()),
+        energy: GetEnergyUsage::new(
+            energy_store.clone(),
+            energy_settings.clone(),
+            power_offset,
+            power_meter.clone(),
+            power_clock.clone(),
+            energy_ledger.clone(),
+        ),
+        get_energy_settings: GetEnergySettings::new(energy_settings.clone()),
+        update_energy_settings: UpdateEnergySettings::new(energy_settings.clone()),
+    };
+    let record_energy = RecordEnergySample::new(
+        power_meter,
+        energy_settings,
+        energy_store,
+        power_clock.clone(),
+        energy_ledger,
+    );
+
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
     let share_changes = SharesCoordinator::new(
         Arc::new(SqliteShareStore::new(db.clone())),
@@ -314,6 +374,7 @@ async fn main() -> anyhow::Result<()> {
         apps,
         migration,
         network,
+        power,
         disks,
         remote_mounts,
         settings,
@@ -357,6 +418,14 @@ async fn main() -> anyhow::Result<()> {
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
+    let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
+    let schedule = power_schedule::spawn(
+        get_power_schedule,
+        request_power,
+        power_clock,
+        power_schedule::BOOT_GRACE,
+        shutdown.child_token(),
+    );
     let remote_boot = remote_mounts_boot::spawn(
         auto_mount,
         remote_mounts_boot::RETRY_AFTER,
@@ -378,7 +447,10 @@ async fn main() -> anyhow::Result<()> {
         .await?;
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), disk_monitor).await;
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let _ = tokio::join!(disk_monitor, sampler, schedule);
+    })
+    .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
     if let Some(https) = https {
