@@ -1,4 +1,5 @@
 use axum::Json;
+use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use lar_domain::DomainError;
@@ -18,6 +19,21 @@ struct Body {
 impl From<DomainError> for ApiError {
     fn from(e: DomainError) -> Self {
         Self(e)
+    }
+}
+
+/// A body axum could not read (bad JSON, missing field, wrong content type)
+/// answers with our JSON envelope, not axum's plain-text rejection.
+impl From<JsonRejection> for ApiError {
+    fn from(e: JsonRejection) -> Self {
+        Self(DomainError::Invalid(e.body_text()))
+    }
+}
+
+/// Same for a query string axum could not read (for example a repeated key).
+impl From<QueryRejection> for ApiError {
+    fn from(e: QueryRejection) -> Self {
+        Self(DomainError::Invalid(e.body_text()))
     }
 }
 

@@ -6,6 +6,7 @@ mod stream_metrics;
 use axum::Router;
 use axum::routing::get;
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
+use tokio_util::sync::CancellationToken;
 
 /// Use cases of the system feature.
 #[derive(Debug, Clone)]
@@ -13,6 +14,8 @@ pub struct SystemState {
     pub get_summary: GetSystemSummary,
     pub get_metrics: GetSystemMetrics,
     pub list_processes: ListProcesses,
+    /// Fires on server shutdown so open metric streams end and the drain can finish.
+    pub shutdown: CancellationToken,
 }
 
 /// Routes under `/api/v1/system`, bound to this feature's own state so tests
