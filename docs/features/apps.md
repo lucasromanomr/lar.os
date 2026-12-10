@@ -55,6 +55,16 @@ We studied three systems before writing ours.
 
 The preview reuses the store's: suggested id (from `--name`, the image, the file's `name:` or its first service), permissions, ports (a taken port is shown; custom apps are never moved, so the user edits the file) and the first TCP port as web port.
 
+### App settings
+Each installed app has settings kept in the `apps_settings` table; an app without a row has the defaults, which change nothing:
+- **Automatic updates** (off by default): the daily check installs the update of an app that has this on, unless the new file asks for a permission the installed one did not have (privileged, host network, a device, a capability, a folder...). Those stay listed as updates for the user to accept.
+- **Restart policy**: `no`, `always`, `unless-stopped` or `on-failure`, or the app's own.
+- **Memory limit** in MiB (32 to 1 048 576), or the app's own. Any `deploy.resources.limits.memory` is dropped, because Compose refuses two limits that disagree.
+- **Read-only folders**: any of the app's bind mounts (host paths) can be mounted `:ro`.
+- **Network**: the project's own network (default); the host network (`network_mode: host`, ports and networks removed); or shared, which adds the external network `lar-shared` (created on demand) next to the networks each service already uses, so apps reach each other by service name.
+
+The app's original file is kept as `docker-compose.base.yml`; the file it runs from (`docker-compose.yml`) is that file with the settings applied, so turning a setting off leaves no trace and updates start from the original. Apps installed before settings existed get their base file the first time a setting changes. Changing anything but automatic updates runs a `reconfigure` job: write the new file, `up --wait`, and if the app does not start, the previous settings are saved and applied again and the job fails with the reason. Restart, memory and network apply to every service of the app (a known shortcut).
+
 ### Removing
 `docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`.
 
@@ -74,6 +84,8 @@ The preview reuses the store's: suggested id (from `--name`, the image, the file
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
 | `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
+| `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), binds }` |
+| `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate` changed |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/jobs` | Running and recent jobs, newest first |
@@ -93,3 +105,4 @@ The preview reuses the store's: suggested id (from `--name`, the image, the file
 - **Slice 3 (done)**: install (from the store, from a custom compose, imported), update with rollback, remove, permissions, port conflicts, SSE event stream, daily update check, Docker events.
 - **Slice 4 (done)**: Store and Apps screens in the UI.
 - **Slice 5a**: custom apps from a link, a `docker run` command or a form, with a review step.
+- **Slice 5b**: per-app settings (automatic updates, restart, memory, read-only folders, network) with a `reconfigure` job.

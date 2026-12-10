@@ -1,0 +1,44 @@
+.choice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--label-2);
+}
+
+.hint {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.error {
+  font-size: var(--text-footnote);
+  color: var(--danger);
+}
+
+/* Five restart choices do not fit a phone's width: scroll them sideways there. */
+.scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.memory {
+  width: 96px;
+}
+
+.path {
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

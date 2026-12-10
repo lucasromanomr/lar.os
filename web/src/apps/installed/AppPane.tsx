@@ -12,6 +12,7 @@ import { appUrl } from "@/lib/appUrl";
 import { useAsync } from "@/lib/useAsync";
 import { LogViewer } from "./LogViewer";
 import { Maintenance } from "./manage/Maintenance";
+import { AppSettings } from "./settings/AppSettings";
 import { portLabel, primaryAction, statusKey, statusTone } from "./status";
 import styles from "./Installed.module.css";
 
@@ -65,6 +66,8 @@ export function AppPane({ app, update, onChanged }: Props) {
       {notice && <p className={styles.notice}>{t(notice)}</p>}
 
       <Usage appId={app.id} />
+
+      <AppSettings appId={app.id} busy={running !== undefined} />
 
       <Section title={t("installed.containers")}>
         <ListGroup>
