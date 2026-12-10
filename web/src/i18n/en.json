@@ -129,7 +129,7 @@
   "files.cloud.help.console": "Open the Google Cloud console",
   "files.cloud.help.guide": "Detailed guide (rclone)",
   "files.cloud.help.project": "In the Google Cloud console, create a project (any name).",
-  "files.cloud.help.publish": "In Audience, choose Publish app. Otherwise Google removes the access after 7 days. At sign-in, Google warns the app is unverified: choose Advanced → Go to….",
+  "files.cloud.help.publish": "In Audience, choose Publish app. Otherwise Google removes the access after 7 days. At sign-in, Google warns the app is unverified: choose Advanced → Go to …",
   "files.cloud.help.scope": "In Data access, add the scope https://www.googleapis.com/auth/drive.",
   "files.cloud.help.title": "How to create the client",
   "files.cloud.method": "How to finish",

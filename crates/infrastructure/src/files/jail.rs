@@ -53,10 +53,14 @@ impl Jail {
 
     /// A jail rooted at the folder `dir` inside this one: paths resolved by it
     /// can never leave `dir`, even through symlinks that stay inside this root.
+    /// A `dir` that is this root itself (say, a symlink to it) is `Forbidden`:
+    /// the scope would be no scope at all.
     pub(super) async fn scoped(&self, dir: &RelativePath) -> Result<Self, DomainError> {
-        Ok(Self {
-            root: self.real_dir(dir).await?,
-        })
+        let root = self.real_dir(dir).await?;
+        if root == self.root {
+            return Err(DomainError::Forbidden);
+        }
+        Ok(Self { root })
     }
 
     /// Like [`Jail::real`], and it must be a folder.

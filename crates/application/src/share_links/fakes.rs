@@ -195,15 +195,24 @@ impl ShareContent for FakeContent {
         &self,
         shared: &RelativePath,
         inner: &RelativePath,
-        _: Option<ByteRange>,
+        range: Option<ByteRange>,
     ) -> Result<Download, DomainError> {
         if inner.as_str().starts_with("missing") {
             return Err(DomainError::NotFound(inner.to_string()));
         }
         let entry = self.stat(shared).await?;
-        Ok(Download::Full {
-            entry,
-            body: ByteStream::new(stream::empty()),
+        let body = ByteStream::new(stream::empty());
+        Ok(match range.map(|r| r.resolve(entry.size_bytes)) {
+            None => Download::Full { entry, body },
+            Some(Some((first, last))) => Download::Partial {
+                entry,
+                first,
+                last,
+                body,
+            },
+            Some(None) => Download::RangeNotSatisfiable {
+                size: entry.size_bytes,
+            },
         })
     }
 }
