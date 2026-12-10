@@ -1,14 +1,15 @@
 // Back/forward history: a stack of locations with a cursor.
 
-/** A place the app can show: a folder (by path) or the trash. */
-export type Location = { kind: "dir"; path: string } | { kind: "trash" };
+/** A place the app can show: a folder (by path), the trash or the shared links. */
+export type Location = { kind: "dir"; path: string } | { kind: "trash" } | { kind: "links" };
 
 export type History = { stack: Location[]; index: number };
 
 export const ROOT: Location = { kind: "dir", path: "" };
 
 export function sameLocation(a: Location, b: Location): boolean {
-  return a.kind === b.kind && (a.kind === "trash" || (b.kind === "dir" && a.path === b.path));
+  if (a.kind === "dir") return b.kind === "dir" && a.path === b.path;
+  return a.kind === b.kind;
 }
 
 export function startHistory(at: Location = ROOT): History {
