@@ -1,0 +1,56 @@
+# Runs scripts/ci.sh on every pull request and every push to main.
+#
+# While the repository is PRIVATE every job is skipped (the `if:` below), so no
+# paid Actions minutes are used: a skipped job never starts a runner. Once the
+# repository is public, Actions minutes are free and the jobs run. Branch
+# protection on main requires the "server" and "web" checks to pass.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      # rustup is preinstalled; it reads rust-toolchain.toml on the first cargo call.
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Server checks
+        run: scripts/ci.sh server
+
+  web:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web checks
+        run: scripts/ci.sh web
