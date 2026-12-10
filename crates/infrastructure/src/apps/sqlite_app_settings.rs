@@ -9,6 +9,8 @@ use lar_domain::apps::{
 };
 use sqlx::SqlitePool;
 
+use super::settings_overrides_json as overrides_json;
+
 /// App settings in SQLite; an app without a row has the default settings.
 #[derive(Debug, Clone)]
 pub struct SqliteAppSettings {
@@ -32,6 +34,9 @@ struct Row {
     gpu: String,
     image_policy: String,
     image_pins: String,
+    display_name: Option<String>,
+    icon_url: Option<String>,
+    overrides: String,
 }
 
 impl Row {
@@ -71,6 +76,9 @@ impl Row {
                 }
                 _ => return Err(bad("image policy")),
             },
+            display_name: self.display_name,
+            icon_url: self.icon_url,
+            overrides: overrides_json::from_json(&self.overrides)?,
         })
     }
 }
@@ -101,7 +109,8 @@ fn db(e: sqlx::Error) -> DomainError {
 impl AppSettingsRepository for SqliteAppSettings {
     async fn get(&self, id: &AppId) -> Result<AppSettings, DomainError> {
         sqlx::query_as::<_, Row>(
-            "SELECT auto_update, restart, memory_mib, read_only, network, gpu, image_policy, image_pins \
+            "SELECT auto_update, restart, memory_mib, read_only, network, gpu, image_policy, image_pins, \
+             display_name, icon_url, overrides \
              FROM apps_settings WHERE app_id = ?",
         )
         .bind(id.as_str())
@@ -117,8 +126,9 @@ impl AppSettingsRepository for SqliteAppSettings {
         let (policy, pins) = policy_columns(&s.image_policy)?;
         sqlx::query(
             "INSERT OR REPLACE INTO apps_settings \
-             (app_id, auto_update, restart, memory_mib, read_only, network, gpu, image_policy, image_pins) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (app_id, auto_update, restart, memory_mib, read_only, network, gpu, image_policy, image_pins, \
+             display_name, icon_url, overrides) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(id.as_str())
         .bind(s.auto_update)
@@ -132,6 +142,9 @@ impl AppSettingsRepository for SqliteAppSettings {
         })
         .bind(policy)
         .bind(pins)
+        .bind(&s.display_name)
+        .bind(&s.icon_url)
+        .bind(overrides_json::to_json(&s.overrides)?)
         .execute(&self.pool)
         .await
         .map(drop)
@@ -150,6 +163,10 @@ impl AppSettingsRepository for SqliteAppSettings {
 
 #[cfg(test)]
 mod tests {
+    use lar_domain::apps::{
+        AppOverrides, EnvOverride, LabelOverride, PortOverride, PortProtocol, VolumeOverride,
+    };
+
     use super::*;
     use crate::db;
 
@@ -169,6 +186,32 @@ mod tests {
                 "web".to_owned(),
                 ImageRef::parse("nginx:alpine@sha256:aa"),
             )])),
+            display_name: Some("Site".into()),
+            icon_url: Some("/icons/site.png".into()),
+            overrides: AppOverrides {
+                ports: vec![PortOverride {
+                    service: "web".into(),
+                    container_port: 53,
+                    protocol: PortProtocol::Udp,
+                    host_port: 5353,
+                }],
+                env: vec![EnvOverride {
+                    service: "web".into(),
+                    name: "TOKEN".into(),
+                    value: "s3cret".into(),
+                }],
+                volumes: vec![VolumeOverride {
+                    service: "web".into(),
+                    host_path: "/DATA/Media".into(),
+                    container_path: "/media".into(),
+                    read_only: true,
+                }],
+                labels: vec![LabelOverride {
+                    service: "web".into(),
+                    key: "traefik.enable".into(),
+                    value: "true".into(),
+                }],
+            },
         };
         repo.save(&id, &settings).await.unwrap();
         assert_eq!(repo.get(&id).await.unwrap(), settings);

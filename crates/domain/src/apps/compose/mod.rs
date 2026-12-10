@@ -4,6 +4,9 @@
 //! keys the LarOS does not know survive untouched when it is written back.
 
 mod gpu;
+mod overrides;
+#[cfg(test)]
+mod overrides_tests;
 mod ports;
 mod render;
 mod settings;

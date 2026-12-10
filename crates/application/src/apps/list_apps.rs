@@ -3,13 +3,19 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppContainer, AppRepository, AppStatus, ComposeProject, ContainerEngine, InstalledApp,
+    AppContainer, AppRepository, AppSettingsRepository, AppStatus, ComposeProject, ContainerEngine,
+    InstalledApp,
 };
 
 /// An installed app with what Docker says about it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AppView {
+    /// The record, with the name and icon the user chose in place of its own.
     pub app: InstalledApp,
+    /// Whether the name is the user's.
+    pub custom_name: bool,
+    /// Whether the icon is the user's.
+    pub custom_icon: bool,
     pub status: AppStatus,
     pub containers: Vec<AppContainer>,
 }
@@ -30,6 +36,7 @@ pub struct AppsOverview {
 pub struct ListApps {
     repo: Arc<dyn AppRepository>,
     engine: Arc<dyn ContainerEngine>,
+    settings: Arc<dyn AppSettingsRepository>,
 }
 
 impl std::fmt::Debug for ListApps {
@@ -39,11 +46,31 @@ impl std::fmt::Debug for ListApps {
 }
 
 impl ListApps {
-    pub fn new(repo: Arc<dyn AppRepository>, engine: Arc<dyn ContainerEngine>) -> Self {
-        Self { repo, engine }
+    pub fn new(
+        repo: Arc<dyn AppRepository>,
+        engine: Arc<dyn ContainerEngine>,
+        settings: Arc<dyn AppSettingsRepository>,
+    ) -> Self {
+        Self {
+            repo,
+            engine,
+            settings,
+        }
     }
 
     pub async fn execute(&self) -> Result<AppsOverview, DomainError> {
+        let mut overview = self.overview().await?;
+        for view in &mut overview.apps {
+            let s = self.settings.get(&view.app.id).await?;
+            view.custom_name = s.display_name.is_some();
+            view.custom_icon = s.icon_url.is_some();
+            view.app.name = s.display_name.unwrap_or(std::mem::take(&mut view.app.name));
+            view.app.icon = s.icon_url.or(view.app.icon.take());
+        }
+        Ok(overview)
+    }
+
+    async fn overview(&self) -> Result<AppsOverview, DomainError> {
         let installed = self.repo.list().await?;
         let containers = match self.engine.list_containers().await {
             Ok(c) => c,
@@ -52,6 +79,8 @@ impl ListApps {
                     .into_iter()
                     .map(|app| AppView {
                         app,
+                        custom_name: false,
+                        custom_icon: false,
                         status: AppStatus::Unknown,
                         containers: vec![],
                     })
@@ -85,6 +114,8 @@ impl ListApps {
             .map(|app| {
                 let containers = by_project.remove(app.id.project().as_str()).unwrap_or_default();
                 AppView {
+                    custom_name: false,
+                    custom_icon: false,
                     status: AppStatus::of(&containers),
                     app,
                     containers,
@@ -102,9 +133,10 @@ impl ListApps {
 
 #[cfg(test)]
 mod tests {
+    use lar_domain::apps::AppSettings;
     use lar_domain::apps::ContainerState::*;
 
-    use super::super::fakes::{Engine, Repo, app, container};
+    use super::super::fakes::{Engine, Repo, World, app, container};
     use super::*;
 
     #[tokio::test]
@@ -119,20 +151,41 @@ mod tests {
             ]),
             ..Default::default()
         };
-        let list = ListApps::new(Arc::new(Repo(vec![app("blog"), app("wiki")])), Arc::new(engine));
+        let settings = World::new(vec![]);
+        settings.set_settings(
+            "wiki",
+            AppSettings {
+                display_name: Some("Team wiki".into()),
+                ..AppSettings::default()
+            },
+        );
+        let repo = Arc::new(Repo(vec![app("blog"), app("wiki")]));
+        let list = ListApps::new(repo, Arc::new(engine), Arc::new(settings));
         let o = list.execute().await.unwrap();
         assert!(o.docker_available);
         assert_eq!(o.apps.len(), 2);
         assert_eq!(o.apps[0].status, AppStatus::Partial);
         assert_eq!(o.apps[0].containers.len(), 2);
         assert_eq!(o.apps[1].status, AppStatus::Missing);
+        assert_eq!(
+            (
+                o.apps[1].app.name.as_str(),
+                o.apps[1].custom_name,
+                o.apps[0].custom_name
+            ),
+            ("Team wiki", true, false)
+        );
         let others: Vec<_> = o.other_containers.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(others, ["alpha", "stray", "zeta"]);
     }
 
     #[tokio::test]
     async fn docker_down_still_lists_apps() {
-        let list = ListApps::new(Arc::new(Repo(vec![app("blog")])), Arc::new(Engine::default()));
+        let list = ListApps::new(
+            Arc::new(Repo(vec![app("blog")])),
+            Arc::new(Engine::default()),
+            Arc::new(World::new(vec![])),
+        );
         let o = list.execute().await.unwrap();
         assert!(!o.docker_available);
         assert_eq!(o.apps[0].status, AppStatus::Unknown);

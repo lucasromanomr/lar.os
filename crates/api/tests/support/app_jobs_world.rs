@@ -28,6 +28,9 @@ pub struct World {
     pub previous: Mutex<Option<String>>,
     pub tasks: Mutex<Vec<BackgroundTask>>,
     pub settings: Mutex<lar_domain::apps::AppSettings>,
+    /// The original compose file (`docker-compose.base.yml`) and the store's copy kept aside.
+    pub base: Mutex<Option<String>>,
+    pub original: Mutex<Option<String>>,
     catalog: Arc<Catalog>,
     events: broadcast::Sender<AppEvent>,
 }
@@ -63,6 +66,8 @@ impl World {
             previous: Mutex::default(),
             tasks: Mutex::default(),
             settings: Mutex::default(),
+            base: Mutex::default(),
+            original: Mutex::default(),
             catalog: Arc::new(catalog),
             events: broadcast::channel(64).0,
         })
@@ -187,11 +192,19 @@ impl AppFiles for World {
     fn compose_path(&self, id: &AppId) -> PathBuf {
         PathBuf::from(format!("/apps/{id}/docker-compose.yml"))
     }
-    async fn write_base(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
+    async fn write_base(&self, _: &AppId, yaml: &str) -> Result<(), DomainError> {
+        *self.base.lock().unwrap() = Some(yaml.to_owned());
         Ok(())
     }
     async fn read_base(&self, _: &AppId) -> Result<Option<String>, DomainError> {
-        Ok(None)
+        Ok(self.base.lock().unwrap().clone())
+    }
+    async fn read_original(&self, _: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.original.lock().unwrap().clone())
+    }
+    async fn write_original(&self, _: &AppId, yaml: Option<&str>) -> Result<(), DomainError> {
+        *self.original.lock().unwrap() = yaml.map(str::to_owned);
+        Ok(())
     }
     async fn save_previous(&self, _: &AppId) -> Result<(), DomainError> {
         Ok(())

@@ -1,5 +1,5 @@
 import { ExternalLink, Play, RotateCw, Square } from "@/design/icons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { AppUpdateDto } from "@/api/appJobs";
 import { appsApi, type AppAction, type AppDto } from "@/api/apps";
 import { Badge, Button, Card, ListGroup, ListRow, Section } from "@/design";
@@ -11,16 +11,26 @@ import { formatBytes, formatPercent } from "@/lib/format";
 import { appUrl } from "@/lib/appUrl";
 import { useAsync } from "@/lib/useAsync";
 import { LogViewer } from "./LogViewer";
+import type { AppSettingsTarget } from "./openAppSettings";
+import { useScrollToSection } from "./useScrollToSection";
 import { Maintenance } from "./manage/Maintenance";
 import { AppSettings } from "./settings/AppSettings";
 import { RunningVersions } from "./versions/RunningVersions";
 import { portLabel, primaryAction, statusKey, statusTone } from "./status";
 import styles from "./Installed.module.css";
 
-type Props = { app: AppDto; update: AppUpdateDto | undefined; onChanged: () => void };
+type Props = {
+  app: AppDto;
+  update: AppUpdateDto | undefined;
+  onChanged: () => void;
+  /** A request to show one section of this app, from `openAppSettings`. */
+  target?: AppSettingsTarget;
+};
 
-/** One installed app: actions, maintenance jobs, usage, containers and logs. */
-export function AppPane({ app, update, onChanged }: Props) {
+/** One installed app: actions, maintenance jobs, usage, settings, containers and logs. */
+export function AppPane({ app, update, onChanged, target }: Props) {
+  const pane = useRef<HTMLDivElement>(null);
+  useScrollToSection(pane, target);
   const [busy, setBusy] = useState<AppAction | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState<MessageKey | null>(null);
@@ -28,6 +38,7 @@ export function AppPane({ app, update, onChanged }: Props) {
   const running = job && !isFinished(job.phase) ? job : undefined;
   const url = appUrl(app.webPort, app.webPath, location.hostname);
   const main = primaryAction(app.status);
+  const refresh = `${job?.id ?? ""}:${job?.phase ?? ""}`;
 
   const act = (action: AppAction) => {
     setBusy(action);
@@ -39,7 +50,7 @@ export function AppPane({ app, update, onChanged }: Props) {
   };
 
   return (
-    <div className={styles.pane}>
+    <div ref={pane} className={styles.pane}>
       <div className={styles.actions}>
         <Badge tone={statusTone(app.status)} dot>
           {t(statusKey(app.status))}
@@ -66,11 +77,11 @@ export function AppPane({ app, update, onChanged }: Props) {
       {failed && <p className={styles.error}>{t("installed.actionFailed")}</p>}
       {notice && <p className={styles.notice}>{t(notice)}</p>}
 
-      <RunningVersions appId={app.id} refresh={`${job?.id ?? ""}:${job?.phase ?? ""}`} />
+      <RunningVersions appId={app.id} refresh={refresh} />
 
       <Usage appId={app.id} />
 
-      <AppSettings appId={app.id} busy={running !== undefined} />
+      <AppSettings appId={app.id} busy={running !== undefined} refresh={refresh} />
 
       <Section inset={false} title={t("installed.containers")}>
         <ListGroup>
@@ -80,9 +91,11 @@ export function AppPane({ app, update, onChanged }: Props) {
         </ListGroup>
       </Section>
 
-      <Section inset={false} title={t("installed.logs")}>
-        <LogViewer appId={app.id} />
-      </Section>
+      <div data-section="logs">
+        <Section inset={false} title={t("installed.logs")}>
+          <LogViewer appId={app.id} />
+        </Section>
+      </div>
     </div>
   );
 }
