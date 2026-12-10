@@ -1,5 +1,4 @@
-import { useId } from "react";
-import { Segmented, TextField } from "@/design";
+import { Segmented, TextArea, TextField } from "@/design";
 import { t } from "@/i18n";
 import { FormFields } from "./FormFields";
 import { SOURCE_KINDS, type SourceDraft, type SourceKind } from "./customSource";
@@ -17,7 +16,6 @@ const RUN_EXAMPLE = "docker run -d --name web -p 8080:80 \\\n  -v /DATA/web:/usr
 
 /** First step of "Add custom app": what the user already has for the app. */
 export function SourceStep({ kind, onKind, draft, onDraft }: Props) {
-  const textId = useId();
   const options = SOURCE_KINDS.map((value) => ({ value, label: t(`installed.custom.kind.${value}`) }));
   const text = kind === "compose" ? draft.compose : draft.command;
   return (
@@ -36,21 +34,17 @@ export function SourceStep({ kind, onKind, draft, onDraft }: Props) {
         />
       )}
       {(kind === "compose" || kind === "dockerRun") && (
-        <>
-          <label htmlFor={textId} className={styles.label}>
-            {t(kind === "compose" ? "installed.custom.compose" : "installed.custom.command")}
-          </label>
-          <textarea
-            id={textId}
-            className={styles.compose}
-            value={text}
-            spellCheck={false}
-            placeholder={kind === "compose" ? COMPOSE_EXAMPLE : RUN_EXAMPLE}
-            onChange={(e) =>
-              onDraft(kind === "compose" ? { ...draft, compose: e.currentTarget.value } : { ...draft, command: e.currentTarget.value })
-            }
-          />
-        </>
+        <TextArea
+          label={t(kind === "compose" ? "installed.custom.compose" : "installed.custom.command")}
+          code
+          rows={8}
+          value={text}
+          spellCheck={false}
+          placeholder={kind === "compose" ? COMPOSE_EXAMPLE : RUN_EXAMPLE}
+          onChange={(e) =>
+            onDraft(kind === "compose" ? { ...draft, compose: e.currentTarget.value } : { ...draft, command: e.currentTarget.value })
+          }
+        />
       )}
       {kind === "form" && <FormFields form={draft.form} onChange={(form) => onDraft({ ...draft, form })} />}
       <p className={styles.hint}>{t(`installed.custom.kindHint.${kind}`)}</p>

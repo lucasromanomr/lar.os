@@ -8,8 +8,8 @@ use anyhow::Context;
 use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
     AppsRuntime, AutoUpdateApps, CheckUpdates, ControlApp, ConvertCustomApp, GetAppLogs, GetAppSettings,
-    GetAppStats, GetGpu, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall,
-    RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
+    GetAppStats, GetAppVersions, GetGpu, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs,
+    PlanInstall, RemoveApp, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
@@ -91,6 +91,7 @@ pub fn build(
             update_settings: UpdateAppSettings::new(rt.clone()),
             gpu: GetGpu::new(rt.gpu.clone()),
             jobs: ListJobs::new(rt.board.clone()),
+            versions: GetAppVersions::new(rt.clone(), updates.clone()),
             updates,
             events: watch,
         },

@@ -10,11 +10,16 @@ pub struct ImageRef {
     pub digest: Option<String>,
 }
 
-/// Tags whose image changes without the tag changing. Their updates are found
-/// by comparing digests with the registry instead of comparing versions.
-const MOVING_TAGS: [&str; 8] = [
-    "latest", "stable", "main", "master", "nightly", "edge", "release", "lts",
-];
+/// Hex digits kept by [`short_digest`].
+const SHORT_DIGEST_LEN: usize = 8;
+
+/// `sha256:0123456789ab…` → `sha256:01234567`, the form shown to people.
+pub fn short_digest(digest: &str) -> String {
+    match digest.split_once(':') {
+        Some((algo, hex)) => format!("{algo}:{}", hex.get(..SHORT_DIGEST_LEN).unwrap_or(hex)),
+        None => digest.get(..SHORT_DIGEST_LEN).unwrap_or(digest).to_owned(),
+    }
+}
 
 impl ImageRef {
     pub fn parse(image: &str) -> Self {
@@ -64,8 +69,12 @@ impl ImageRef {
     }
 
     /// Whether the same reference can point to a newer image tomorrow.
+    ///
+    /// A tag without a single digit names a channel (`latest`, `stable`,
+    /// `nightly`, `alpine`...), not a release, so its image moves; a tag with a
+    /// number (`1.27`, `v2-alpine`) is taken as fixed. A digest never moves.
     pub fn is_moving(&self) -> bool {
-        self.digest.is_none() && MOVING_TAGS.contains(&self.tag_or_latest())
+        self.digest.is_none() && !self.tag_or_latest().bytes().any(|b| b.is_ascii_digit())
     }
 }
 
@@ -117,5 +126,22 @@ mod tests {
         assert!(ImageRef::parse("nginx:stable").is_moving());
         assert!(!ImageRef::parse("nginx:1.27").is_moving());
         assert!(!ImageRef::parse("nginx:latest@sha256:aa").is_moving());
+        for tag in [
+            "latest", "stable", "main", "master", "nightly", "edge", "beta", "dev", "alpine",
+        ] {
+            assert!(
+                ImageRef::parse(&format!("ghcr.io/a/b:{tag}")).is_moving(),
+                "{tag}"
+            );
+        }
+        for tag in ["1", "v2.3.4", "1.27-alpine", "2024.10.1", "beta-1.2", "develop-1"] {
+            assert!(!ImageRef::parse(&format!("a/b:{tag}")).is_moving(), "{tag}");
+        }
+    }
+
+    #[test]
+    fn shortens_digests() {
+        assert_eq!(short_digest("sha256:0123456789abcdef"), "sha256:01234567");
+        assert_eq!(short_digest("sha256:ab"), "sha256:ab");
     }
 }

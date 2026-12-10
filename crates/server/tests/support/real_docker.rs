@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lar_application::apps::{AppsRuntime, JobBoard};
-use lar_domain::apps::{InstallDefaults, Job, JobId};
-use lar_domain::store::Catalog;
+use lar_domain::apps::{AppId, InstallDefaults, Job, JobId};
+use lar_domain::store::{Catalog, LocalizedText, StoreApp};
 use lar_infrastructure::apps::{
     BollardEngine, BroadcastAppEvents, DockerComposeCli, HostGpuProbe, LocalAppFiles, ProcHostPorts,
     SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch,
@@ -81,4 +81,38 @@ impl RealDocker {
         }
         panic!("job {id} did not finish");
     }
+}
+
+/// A store with one app, `id`, that runs `compose` and serves its web UI on `port`.
+pub fn one_app_catalog(id: &str, compose: String, port: u16, version: &str) -> Catalog {
+    let app = StoreApp {
+        id: AppId::parse(id).unwrap(),
+        store_id: "e2e".into(),
+        source_app_id: None,
+        name: id.into(),
+        tagline: LocalizedText::default(),
+        description: LocalizedText::default(),
+        release_notes: LocalizedText::default(),
+        category: "Tools".into(),
+        developer: String::new(),
+        author: String::new(),
+        icon: String::new(),
+        thumbnail: None,
+        screenshots: vec![],
+        architectures: vec![],
+        main_service: "web".into(),
+        web_port: Some(port),
+        web_path: "/".into(),
+        version: version.into(),
+        updated_at: None,
+        compose,
+    };
+    Catalog::new(
+        vec![app],
+        vec![],
+        vec![],
+        vec![],
+        std::time::SystemTime::now(),
+        None,
+    )
 }

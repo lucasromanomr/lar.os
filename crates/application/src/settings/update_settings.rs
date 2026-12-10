@@ -41,24 +41,28 @@ impl UpdateSettings {
         }
     }
 
-    /// Refuses any change of time zone with `DomainError::TrialMode`; every
-    /// other field still saves. Used in trial mode (`LAR_TRIAL`), where the
-    /// zone is machine-wide state Home io depends on.
+    /// Refuses any change of time zone with `DomainError::TrialMode`, except
+    /// to the zone the machine already runs on, which is saved without
+    /// touching the machine; every other field still saves. Used in trial mode
+    /// (`LAR_TRIAL`), where the zone is machine-wide state Home io depends on.
     pub fn lock_timezone(mut self) -> Self {
         self.timezone_locked = true;
         self
     }
 
-    pub async fn execute(&self, mut patch: SettingsPatch) -> Result<Settings, DomainError> {
+    pub async fn execute(&self, patch: SettingsPatch) -> Result<Settings, DomainError> {
+        // Trial mode: a zone is kept only when the machine already runs on it
+        // (or it is the one saved), so it is saved but never applied.
+        let mut apply_zone = true;
         if self.timezone_locked
-            && let Some(zone) = patch.timezone.take()
+            && let Some(zone) = &patch.timezone
         {
-            // Sending the zone already saved is not a change, so a client that
-            // always sends every field keeps working. It is dropped from the
-            // patch so the machine's zone is never touched.
-            if zone != self.store.load().await?.timezone {
+            let unchanged = *zone == self.store.load().await?.timezone
+                || self.timezone.current().await?.as_ref() == Some(zone);
+            if !unchanged {
                 return Err(DomainError::TrialMode);
             }
+            apply_zone = false;
         }
         if let Some(zone) = &patch.timezone
             && !self.timezone.exists(zone).await?
@@ -70,7 +74,7 @@ impl UpdateSettings {
                 "upload a wallpaper before choosing it".into(),
             ));
         }
-        if patch.timezone.is_none() {
+        if patch.timezone.is_none() || !apply_zone {
             return self.store.save(&patch).await;
         }
 
@@ -221,6 +225,24 @@ mod tests {
             .unwrap();
         assert_eq!(saved.accent, Accent::Green);
         assert_eq!(saved.timezone, current);
+        assert!(zone.applied().is_empty(), "the machine's zone is left alone");
+    }
+
+    #[tokio::test]
+    async fn a_locked_zone_accepts_the_machine_zone_without_applying_it() {
+        let (update, store, zone, _) = setup(FakeTimezone::default().running("America/Sao_Paulo"));
+        let update = update.lock_timezone();
+        let tz = Timezone::parse("America/Sao_Paulo").unwrap();
+        let saved = update
+            .execute(SettingsPatch {
+                name: Some(ServerName::parse("Casa").unwrap()),
+                timezone: Some(tz.clone()),
+                ..SettingsPatch::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(saved.timezone, tz);
+        assert_eq!(store.current().timezone, tz);
         assert!(zone.applied().is_empty(), "the machine's zone is left alone");
     }
 

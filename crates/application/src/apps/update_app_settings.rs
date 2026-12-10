@@ -2,8 +2,9 @@
 //! `reconfigure` job that goes back to the old settings when the app does not start.
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppSettings, JobKind, JobPhase};
+use lar_domain::apps::{AppId, AppSettings, ComposeFile, ImagePolicy, JobKind, JobPhase};
 
+use super::image_versions::pins_for;
 use super::update_app::current_file;
 use super::{AppsRuntime, JobTicket};
 
@@ -26,6 +27,12 @@ impl UpdateAppSettings {
         let base = current_file(&self.rt, id).await?;
         next.check(&base.bind_sources())?;
         let previous = self.rt.settings.get(id).await?;
+        let next = AppSettings {
+            image_policy: self
+                .pins(&base, &previous.image_policy, &next.image_policy)
+                .await?,
+            ..next
+        };
         if (AppSettings {
             auto_update: previous.auto_update,
             ..next.clone()
@@ -65,11 +72,34 @@ impl UpdateAppSettings {
         });
         Ok(Some(ticket))
     }
+
+    /// The policy to save. Asking to pin keeps the pins already made, or pins
+    /// the builds running now; following the tags drops them.
+    async fn pins(
+        &self,
+        base: &ComposeFile,
+        previous: &ImagePolicy,
+        asked: &ImagePolicy,
+    ) -> Result<ImagePolicy, DomainError> {
+        match (asked, previous) {
+            (ImagePolicy::Follow, _) => Ok(ImagePolicy::Follow),
+            (ImagePolicy::Pinned(_), ImagePolicy::Pinned(_)) => Ok(previous.clone()),
+            (ImagePolicy::Pinned(_), ImagePolicy::Follow) => {
+                let pins = pins_for(&self.rt, base).await?;
+                if pins.is_empty() {
+                    return Err(DomainError::Invalid(
+                        "no image of this app has a registry digest to pin".into(),
+                    ));
+                }
+                Ok(ImagePolicy::Pinned(pins))
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use lar_domain::apps::{AppNetwork, GpuMode, RestartPolicy};
+    use lar_domain::apps::{AppNetwork, GpuMode, ImageRef, RestartPolicy};
 
     use super::super::fakes::{World, installed_store_app};
     use super::*;
@@ -171,5 +201,46 @@ mod tests {
             update.execute(&ghost, AppSettings::default()).await,
             Err(DomainError::NotFound(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn pins_the_running_build_and_unpins_back_to_the_tag() {
+        let (world, id) = world();
+        world.digests("nginx:1", "nginx@sha256:aa", "sha256:aa");
+        let update = UpdateAppSettings::new(world.runtime());
+        let pin = AppSettings {
+            image_policy: ImagePolicy::Pinned(Default::default()),
+            ..AppSettings::default()
+        };
+        update.execute(&id, pin.clone()).await.unwrap();
+        world.settle().await;
+        assert!(
+            world
+                .compose_of("web")
+                .unwrap()
+                .contains("image: nginx@sha256:aa")
+        );
+        let saved = world.runtime().settings.get(&id).await.unwrap().image_policy;
+        assert_eq!(
+            saved,
+            ImagePolicy::Pinned([("web".to_owned(), ImageRef::parse("nginx:1@sha256:aa"))].into())
+        );
+        // Asking again keeps the pin made first, so nothing restarts.
+        world.digests("nginx:1", "nginx@sha256:bb", "sha256:bb");
+        assert_eq!(update.execute(&id, pin).await.unwrap(), None);
+        update.execute(&id, AppSettings::default()).await.unwrap();
+        world.settle().await;
+        assert!(world.compose_of("web").unwrap().contains("image: nginx:1"));
+    }
+
+    #[tokio::test]
+    async fn refuses_to_pin_images_built_here() {
+        let (world, id) = world();
+        let pin = AppSettings {
+            image_policy: ImagePolicy::Pinned(Default::default()),
+            ..AppSettings::default()
+        };
+        let refused = UpdateAppSettings::new(world.runtime()).execute(&id, pin).await;
+        assert!(matches!(refused, Err(DomainError::Invalid(_))));
     }
 }

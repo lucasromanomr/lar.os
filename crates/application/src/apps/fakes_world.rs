@@ -66,6 +66,7 @@ pub(super) struct Machine {
     data: HashSet<String>,
     images: HashSet<String>,
     digests: HashMap<String, (String, String)>,
+    labels: HashMap<String, String>,
     taken: BTreeSet<u16>,
     fail_up: bool,
     fail_pull: Option<String>,
@@ -155,6 +156,9 @@ impl World {
     pub fn digests(&self, image: &str, local: &str, remote: &str) {
         self.with(|m| m.digests.insert(image.into(), (local.into(), remote.into())));
     }
+    pub fn label(&self, image: &str, version: &str) {
+        self.with(|m| m.labels.insert(image.into(), version.into()));
+    }
     pub fn set_version(&self, id: &str, version: &str) {
         self.with(|m| m.records.get_mut(id).unwrap().version = Some(version.into()));
     }
@@ -214,6 +218,12 @@ impl ImageStore for World {
         }
         progress(PullProgress { done: 10, total: 10 });
         self.image(&name);
+        // The pull brings the build the registry serves now.
+        self.with(|m| {
+            if let Some(d) = m.digests.get_mut(&name) {
+                d.0 = format!("{}@{}", image.repository, d.1);
+            }
+        });
         Ok(())
     }
     async fn tag(&self, source: &ImageRef, target: &ImageRef) -> Result<(), DomainError> {
@@ -224,12 +234,20 @@ impl ImageStore for World {
     async fn exists(&self, image: &ImageRef) -> Result<bool, DomainError> {
         Ok(self.with(|m| m.images.contains(&image.to_string())))
     }
-    async fn local_digests(&self, image: &ImageRef) -> Result<Vec<String>, DomainError> {
+    async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError> {
+        let name = image.to_string();
         Ok(self.with(|m| {
-            m.digests
-                .get(&image.to_string())
-                .map(|d| vec![d.0.clone()])
-                .unwrap_or_default()
+            let digests = match (m.digests.get(&name), &image.digest) {
+                (Some(d), _) => vec![d.0.clone()],
+                (None, Some(digest)) => vec![format!("{}@{digest}", image.repository)],
+                (None, None) if m.images.contains(&name) => vec![],
+                (None, None) => return None,
+            };
+            Some(LocalImage {
+                repo_digests: digests,
+                version: m.labels.get(&name).cloned(),
+                created: None,
+            })
         }))
     }
     async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError> {
