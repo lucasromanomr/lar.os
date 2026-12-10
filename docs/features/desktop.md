@@ -13,8 +13,8 @@ On a computer, Lar should feel like a polished desktop: a wallpaper, a column of
 - **Icons**: app icons are squircles with a gradient per app (`AppIcon` tones); interface icons come from `lucide-react`.
 
 ## Layout
-- No menu bar. The top right has two small glass pills: system status (CPU and memory at a glance) and the clock. Clicking the clock opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
-- A **widgets column** on the left: storage, system, network and uptime. It hides when the window is narrower than 1180 px or shorter than 640 px, so windows get the room.
+- No menu bar. A small glass pill at the top left shows the server name and whether it is online. A clock pill at the bottom right opens the **Control Center** with theme, accent colour and quick actions (Settings, About, sign out).
+- A **widgets column** on the right: storage, system, network and uptime. It hides when the window is narrower than 1180 px or shorter than 640 px, so windows get the room.
 - The **Dock** sits at the bottom centre: a launcher button first (opens a searchable grid of every app), then pinned apps and any open app. Open apps show a dot. Clicking opens the app, brings it forward, or minimises it when it is already in front.
 
 ## Windows
