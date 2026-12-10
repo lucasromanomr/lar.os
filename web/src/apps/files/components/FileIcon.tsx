@@ -1,5 +1,5 @@
 import { Archive, Code, File, FileText, Film, Image, Music, Play, type IconComponent } from "@/design/icons";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type SyntheticEvent, useState } from "react";
 import { cx, type Tone } from "@/design";
 import { downloadUrl, thumbnailUrl, type FileEntry } from "@/api/files";
 import { fileType, hasMediaThumbnail, isPdf, isPreviewable, type FileType } from "../lib/fileType";
@@ -45,6 +45,11 @@ export type FileIconProps = {
   thumbnail?: boolean;
 };
 
+/** Fades a thumbnail in once it has arrived instead of popping in half drawn. */
+function showLoaded(event: SyntheticEvent<HTMLImageElement>) {
+  event.currentTarget.dataset.loaded = "";
+}
+
 /** Where the picture of `entry` comes from, or null when it only gets its kind glyph. */
 function thumbnailSource(entry: FileEntry): { src: string; page: boolean } | null {
   if (isPdf(entry)) return { src: thumbnailUrl(entry.path), page: true };
@@ -63,7 +68,7 @@ export function FileIcon({ entry, size, thumbnail }: FileIconProps) {
   if (source && source.src !== failed) {
     return (
       <span className={cx(styles.icon, styles.thumb, source.page && styles.page)} style={style} aria-hidden="true">
-        <img src={source.src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(source.src)} />
+        <img src={source.src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={showLoaded} onError={() => setFailed(source.src)} />
         {type === "video" && size >= SHEET_MIN_PX && <Play className={styles.play} aria-hidden="true" />}
       </span>
     );

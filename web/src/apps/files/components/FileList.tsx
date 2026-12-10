@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { ChevronDown, ChevronUp } from "@/design/icons";
 import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
@@ -32,8 +33,8 @@ export function FileList(props: FileListProps) {
         ))}
       </div>
       <ul className={styles.rows}>
-        {entries.map((entry) => (
-          <li key={entry.path}>
+        {entries.map((entry, index) => (
+          <li key={entry.path} className="enter-stagger" style={{ "--i": index } as CSSProperties}>
             <ContextMenuArea items={entryItems(entry, selected, handlers)}>
               <button type="button" className={styles.row} {...pressProps(entry, props)}>
                 <span className={styles.name} data-col="name">
