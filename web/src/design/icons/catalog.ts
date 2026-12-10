@@ -6,6 +6,7 @@ import * as H from "@hugeicons/core-free-icons";
 import { glyph } from "./glyph";
 
 export const Activity = glyph(H.Activity01Icon, "pulse");
+export const AppWindow = glyph(H.BrowserIcon);
 export const Archive = glyph(H.Archive02Icon);
 export const ArrowDown = glyph(H.ArrowDown01Icon, "down");
 export const ArrowRight = glyph(H.ArrowRight01Icon, "forward");
@@ -88,6 +89,7 @@ export const PencilLine = glyph(H.PencilEdit01Icon, "wiggle");
 export const Play = glyph(H.PlayIcon);
 export const Plus = glyph(H.PlusSignIcon, "pop");
 export const Power = glyph(H.PowerSocket01Icon);
+export const RadioTower = glyph(H.RadioTowerIcon);
 export const Receipt = glyph(H.Invoice01Icon);
 export const RefreshCw = glyph(H.RefreshIcon, "spin");
 export const RotateCcw = glyph(H.ArrowTurnBackwardIcon, "spin");
