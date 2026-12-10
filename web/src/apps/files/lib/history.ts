@@ -1,7 +1,7 @@
 // Back/forward history: a stack of locations with a cursor.
 
 /** A place the app can show: a folder (by path), the trash, the shared links or the cloud drives. */
-export type Location = { kind: "dir"; path: string } | { kind: "trash" } | { kind: "links" } | { kind: "cloud" };
+export type Location = { kind: "dir"; path: string } | { kind: "trash" } | { kind: "links" } | { kind: "cloud" } | { kind: "recents" };
 
 export type History = { stack: Location[]; index: number };
 

@@ -4,6 +4,7 @@ import { isShown } from "../lib/filesPrefs";
 import { DEFAULT_FILTERS, type SearchFilters } from "../lib/search";
 import { sortEntries, type Sort } from "../lib/sort";
 import { useDeepSearch } from "./useDeepSearch";
+import { loadRecents } from "./useRecents";
 import { useFilesPrefs } from "./useFilesPrefs";
 import { useListing } from "./useListing";
 import { useSelection } from "./useSelection";
@@ -11,9 +12,11 @@ import { useSelection } from "./useSelection";
 export type ViewMode = "icons" | "list";
 
 /** Everything one open folder needs: its items, the search, the sort and the selection. */
-export function useFolder(path: string, refreshKey: number) {
+export function useFolder(path: string, refreshKey: number, recents = false) {
   // The path is the listing's identity; `refreshKey` only reloads it, keeping the items on screen.
-  const listing = useListing<FileEntry>(path, () => filesApi.list(path).then((l) => l.entries), refreshKey);
+  // Recents is no folder: its files come from many, newest opened first.
+  const load = recents ? loadRecents : () => filesApi.list(path).then((l) => l.entries);
+  const listing = useListing<FileEntry>(recents ? "\0recents" : path, load, refreshKey);
   const prefs = useFilesPrefs();
   // A choice made in this window wins; until then the defaults from Settings > Files apply.
   const [chosenView, setView] = useState<ViewMode | null>(null);
@@ -24,7 +27,8 @@ export function useFolder(path: string, refreshKey: number) {
   const query = search.path === path ? search.query : "";
   // The filters outlive a folder change, like Finder's search bar; the text does not.
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
-  const deep = useDeepSearch(path, query, filters);
+  // Recents is filtered in place; a search through subfolders makes no sense there.
+  const deep = useDeepSearch(path, recents ? "" : query, filters);
   const selection = useSelection(path);
 
   const all = listing.items;
@@ -34,14 +38,16 @@ export function useFolder(path: string, refreshKey: number) {
     const source = deep.active && deep.entries ? deep.entries : all;
     const visible = (source ?? []).filter((e) => isShown(e.name, prefs));
     if (deep.active && deep.entries) return sortEntries(visible, sort, prefs.foldersFirst);
+    if (recents && !chosenSort && !needle) return visible;
     const shown = needle ? visible.filter((e) => e.name.toLocaleLowerCase().includes(needle)) : visible;
     return sortEntries(shown, sort, prefs.foldersFirst);
-  }, [all, query, sort, prefs, deep.active, deep.entries]);
+  }, [all, query, sort, prefs, deep.active, deep.entries, recents, chosenSort]);
 
   const selected = useMemo(() => entries.filter((e) => selection.paths.has(e.path)), [entries, selection.paths]);
 
   return {
     path,
+    recents,
     listing,
     entries,
     total: all?.filter((e) => isShown(e.name, prefs)).length ?? 0,

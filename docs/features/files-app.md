@@ -59,6 +59,12 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
 - Photos open in a full-window viewer (double-click or pinch to zoom). Videos open in a player with the folder's other videos beside it (below on phones); the next one starts when one ends. Videos the browser cannot play are converted by the server while they play, on the GPU when there is one; see [video-conversion.md](video-conversion.md).
 
+## Recents
+
+- **Recents**, first under Favorites, lists the files opened on this device, newest first (up to 40). Like Finder, each device keeps its own list (`localStorage` key `lar.files.recents`); folders are not recorded.
+- Opening Recents lists each file's folder once to get fresh details; files that were moved, renamed or deleted drop out.
+- It can be filtered with the search field and sorted like a folder; until a sort is picked it keeps the opening order. There is no New Folder or Upload there. The background menu has **Clear Recents**.
+
 ## Search
 
 - Typing in the search field filters the open folder at once. With **Subfolders Too** (the default) the server also searches every folder below it, a quarter of a second after typing stops; its results then replace the filtered folder.
