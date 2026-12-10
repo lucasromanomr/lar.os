@@ -75,6 +75,15 @@ Stored per device in `localStorage` (`lar.files`), like animations; anything unr
 - Ask before moving to Trash (default off: the Trash can restore), with "Move “name” to the Trash?".
 - Play the next video automatically (default on).
 
+## Motion
+Built on the design system's motion tokens, so Settings > Appearance > Animations and the system's reduce-motion setting calm all of it.
+- Folders settle in when opened; icons and list rows appear one after another (capped, so big folders don't wait).
+- Tiles and rows fade their hover and selection colours; a press sinks a tile slightly; a selected icon lifts a little.
+- Thumbnails fade in once they arrive instead of popping in half drawn.
+- Items moved to the Trash shrink away (icons) or slide out (list) while the server moves them; a failure brings them back.
+- The drop zone springs in and its arrow bobs while files hover; upload and import panels rise into the corner; upload rows settle in.
+- Shared badges pop in; the playlist rows press like buttons.
+
 ## Share links
 The backend is described in `share-links.md`; this is the screen side.
 
