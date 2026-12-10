@@ -11,24 +11,32 @@ use tokio::process::Command;
 const APPLY_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The machine's time zone: known zones are the TZif files under the zoneinfo
-/// folder; changes go through `timedatectl set-timezone`.
+/// folder; changes go through `timedatectl set-timezone`; the current zone is
+/// read from the `/etc/localtime` link, or `/etc/timezone` when that is a copy.
 #[derive(Debug, Clone)]
 pub struct HostTimezone {
     zoneinfo: PathBuf,
     timedatectl: PathBuf,
+    etc: PathBuf,
 }
 
 impl HostTimezone {
-    /// Points at another zoneinfo folder and `timedatectl` program, for tests.
-    pub fn new(zoneinfo: impl Into<PathBuf>, timedatectl: impl Into<PathBuf>) -> Self {
+    /// Points at another zoneinfo folder, `timedatectl` program and `/etc`, for tests.
+    pub fn new(
+        zoneinfo: impl Into<PathBuf>,
+        timedatectl: impl Into<PathBuf>,
+        etc: impl Into<PathBuf>,
+    ) -> Self {
         Self {
             zoneinfo: zoneinfo.into(),
             timedatectl: timedatectl.into(),
+            etc: etc.into(),
         }
     }
 
+    /// The real machine.
     pub fn system() -> Self {
-        Self::new("/usr/share/zoneinfo", "timedatectl")
+        Self::new("/usr/share/zoneinfo", "timedatectl", "/etc")
     }
 }
 
@@ -90,6 +98,32 @@ impl SystemTimezone for HostTimezone {
         }
         Ok(())
     }
+
+    async fn current(&self) -> Result<Option<Timezone>, DomainError> {
+        if let Ok(target) = tokio::fs::read_link(self.etc.join("localtime")).await
+            && let Some(zone) = zone_from_link(&target)
+        {
+            return Ok(Some(zone));
+        }
+        match tokio::fs::read_to_string(self.etc.join("timezone")).await {
+            Ok(text) => Ok(Timezone::parse(text.trim()).ok()),
+            // No link and no file: the machine runs on UTC or does not say.
+            Err(_) => Ok(None),
+        }
+    }
+}
+
+/// The zone name inside a `/etc/localtime` link target such as
+/// `../usr/share/zoneinfo/America/Sao_Paulo`.
+fn zone_from_link(target: &std::path::Path) -> Option<Timezone> {
+    let target = target.to_str()?;
+    let (_, name) = target.rsplit_once("zoneinfo/")?;
+    // Debian links some systems through `posix/` or `right/` copies of the database.
+    let name = name
+        .strip_prefix("posix/")
+        .or_else(|| name.strip_prefix("right/"))
+        .unwrap_or(name);
+    Timezone::parse(name).ok()
 }
 
 fn read_error(e: std::io::Error) -> DomainError {
@@ -119,7 +153,7 @@ mod tests {
     #[tokio::test]
     async fn knows_tzif_files_only() {
         let dir = zoneinfo();
-        let tz = HostTimezone::new(dir.path(), "timedatectl");
+        let tz = HostTimezone::new(dir.path(), "timedatectl", "/nonexistent");
         assert!(tz.exists(&zone("America/Sao_Paulo")).await.unwrap());
         assert!(tz.exists(&zone("UTC")).await.unwrap());
         for unknown in ["America/Nowhere", "America", "posixrules", "empty", "Mars/Base"] {
@@ -129,7 +163,7 @@ mod tests {
 
     #[tokio::test]
     async fn missing_database_is_unavailable_but_utc_still_works() {
-        let tz = HostTimezone::new("/nonexistent/zoneinfo", "timedatectl");
+        let tz = HostTimezone::new("/nonexistent/zoneinfo", "timedatectl", "/nonexistent");
         assert!(tz.exists(&zone("UTC")).await.unwrap());
         let err = tz.exists(&zone("Europe/Lisbon")).await.unwrap_err();
         assert!(matches!(err, DomainError::Unavailable(_)), "{err:?}");
@@ -138,15 +172,43 @@ mod tests {
     #[tokio::test]
     async fn apply_reports_how_the_program_went() {
         let dir = zoneinfo();
-        let ok = HostTimezone::new(dir.path(), "true");
+        let ok = HostTimezone::new(dir.path(), "true", "/nonexistent");
         ok.apply(&zone("America/Sao_Paulo")).await.unwrap();
 
-        let failing = HostTimezone::new(dir.path(), "false");
+        let failing = HostTimezone::new(dir.path(), "false", "/nonexistent");
         let err = failing.apply(&zone("America/Sao_Paulo")).await.unwrap_err();
         assert!(matches!(err, DomainError::External { .. }), "{err:?}");
 
-        let missing = HostTimezone::new(dir.path(), "/nonexistent/timedatectl");
+        let missing = HostTimezone::new(dir.path(), "/nonexistent/timedatectl", "/nonexistent");
         let err = missing.apply(&zone("America/Sao_Paulo")).await.unwrap_err();
         assert!(matches!(err, DomainError::Unavailable("timedatectl")), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn current_reads_the_localtime_link_then_the_timezone_file() {
+        let etc = tempfile::tempdir().unwrap();
+        let tz = HostTimezone::new("/nonexistent", "timedatectl", etc.path());
+        assert_eq!(tz.current().await.unwrap(), None);
+
+        std::fs::write(etc.path().join("timezone"), "Europe/Lisbon\n").unwrap();
+        assert_eq!(tz.current().await.unwrap(), Some(zone("Europe/Lisbon")));
+
+        std::os::unix::fs::symlink(
+            "../usr/share/zoneinfo/America/Sao_Paulo",
+            etc.path().join("localtime"),
+        )
+        .unwrap();
+        assert_eq!(tz.current().await.unwrap(), Some(zone("America/Sao_Paulo")));
+    }
+
+    #[test]
+    fn zone_from_link_skips_database_copies() {
+        let link = |p: &str| zone_from_link(std::path::Path::new(p));
+        assert_eq!(
+            link("/usr/share/zoneinfo/posix/Asia/Tokyo"),
+            Some(zone("Asia/Tokyo"))
+        );
+        assert_eq!(link("/usr/share/zoneinfo/UTC"), Some(zone("UTC")));
+        assert_eq!(link("/somewhere/else"), None);
     }
 }
