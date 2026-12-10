@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import en from "./en.json";
 import ptBR from "./pt-BR.json";
-import { pickLocale, translate } from "./index";
+import { parseLanguagePreference, pickLocale, translate } from "./index";
 
 describe("pickLocale", () => {
   it("maps every Portuguese variant to pt-BR", () => {
@@ -37,5 +37,14 @@ describe("translate", () => {
 describe("catalogs", () => {
   it("pt-BR has every English key", () => {
     expect(Object.keys(ptBR).sort()).toEqual(Object.keys(en).sort());
+  });
+});
+
+describe("parseLanguagePreference", () => {
+  it("accepts the two languages and falls back to auto", () => {
+    expect(parseLanguagePreference("en")).toBe("en");
+    expect(parseLanguagePreference("pt-BR")).toBe("pt-BR");
+    expect(parseLanguagePreference("fr")).toBe("auto");
+    expect(parseLanguagePreference(null)).toBe("auto");
   });
 });

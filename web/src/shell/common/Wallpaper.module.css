@@ -1,0 +1,16 @@
+.wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: url("/wallpapers/lar-day.svg") center / cover no-repeat, #e9b88f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .wallpaper {
+    background: url("/wallpapers/lar-night.svg") center / cover no-repeat, #141a2e;
+  }
+}
+
+:root[data-theme="dark"] .wallpaper {
+  background: url("/wallpapers/lar-night.svg") center / cover no-repeat, #141a2e;
+}

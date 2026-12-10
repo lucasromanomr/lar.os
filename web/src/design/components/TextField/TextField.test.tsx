@@ -1,0 +1,28 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { SearchField } from "./SearchField";
+import { TextField } from "./TextField";
+
+describe("TextField", () => {
+  it("links the label and the error to the input", () => {
+    render(<TextField label="Password" error="Too short" />);
+    const input = screen.getByLabelText("Password");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    const describedBy = input.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(describedBy)?.textContent).toBe("Too short");
+  });
+});
+
+describe("SearchField", () => {
+  it("clears with the button and with Escape", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<SearchField value="" onChange={onChange} placeholder="Search" clearLabel="Clear" />);
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    rerender(<SearchField value="abc" onChange={onChange} placeholder="Search" clearLabel="Clear" />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    expect(onChange).toHaveBeenNthCalledWith(1, "");
+    expect(onChange).toHaveBeenNthCalledWith(2, "");
+  });
+});

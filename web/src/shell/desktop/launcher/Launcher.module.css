@@ -1,0 +1,57 @@
+.launcher {
+  position: fixed;
+  inset: 0;
+  z-index: 6000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 48px 120px;
+  background: light-dark(rgb(255 255 255 / 0.25), rgb(0 0 0 / 0.35));
+  -webkit-backdrop-filter: blur(40px) saturate(160%);
+  backdrop-filter: blur(40px) saturate(160%);
+  animation: show var(--duration-base) var(--ease-out);
+}
+
+@keyframes show {
+  from { opacity: 0; scale: 1.04; }
+}
+
+.search {
+  width: min(320px, 100%);
+  background: var(--material-regular);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 120px);
+  justify-content: center;
+  gap: 28px 24px;
+  width: min(960px, 100%);
+  margin-top: 56px;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  font-weight: var(--weight-medium);
+  text-shadow: 0 1px 2px light-dark(rgb(255 255 255 / 0.6), rgb(0 0 0 / 0.5));
+  transition: transform var(--duration-base) var(--ease-spring);
+}
+
+.app:hover {
+  transform: scale(1.06);
+}
+
+.app:active {
+  transform: scale(0.95);
+}
+
+.empty {
+  margin-top: 56px;
+  color: var(--label-2);
+}

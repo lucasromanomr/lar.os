@@ -1,0 +1,37 @@
+import type { CSSProperties } from "react";
+import { ACCENTS, ListGroup, THEMES, cx, useAppearance } from "@/design";
+import { t } from "@/i18n";
+import styles from "./Settings.module.css";
+
+/** Light, dark or automatic theme, and the accent colour. Applies instantly. */
+export function AppearancePage() {
+  const [appearance, setAppearance] = useAppearance();
+  return (
+    <div className={styles.page}>
+      <ListGroup title={t("settings.appearance.theme")}>
+        <div className={styles.themes} role="radiogroup" aria-label={t("settings.appearance.theme")}>
+          {THEMES.map((theme) => (
+            <button key={theme} type="button" role="radio" aria-checked={appearance.theme === theme} className={styles.themeOption} onClick={() => setAppearance({ theme })}>
+              <span className={cx(styles.themePreview, "sq")} data-preview={theme} aria-hidden="true">
+                <i style={{ left: "8%", top: "12%", width: "30%", height: "46%" }} />
+                <i style={{ right: "8%", top: "12%", width: "16%", height: "24%" }} />
+                <i style={{ left: "34%", bottom: "8%", width: "32%", height: "12%" }} />
+              </span>
+              {t(`settings.theme.${theme}`)}
+            </button>
+          ))}
+        </div>
+      </ListGroup>
+      <ListGroup title={t("settings.appearance.accent")}>
+        <div className={styles.swatches} role="radiogroup" aria-label={t("settings.appearance.accent")}>
+          {ACCENTS.map((accent) => (
+            <button key={accent} type="button" role="radio" aria-checked={appearance.accent === accent}
+              aria-label={t(`settings.accent.${accent}`)} title={t(`settings.accent.${accent}`)}
+              className={styles.swatch} data-swatch={accent} style={{ "--swatch": `var(--swatch-${accent})` } as CSSProperties}
+              onClick={() => setAppearance({ accent })} />
+          ))}
+        </div>
+      </ListGroup>
+    </div>
+  );
+}

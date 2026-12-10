@@ -1,0 +1,41 @@
+import { Clock, Cpu, MemoryStick, Server, Tag } from "lucide-react";
+import { AppIcon, Badge, Card, ListGroup, ListRow } from "@/design";
+import { locale, t } from "@/i18n";
+import { formatBytes } from "@/lib/format";
+import { formatUptime } from "@/lib/uptime";
+import { useSummary } from "@/shell/common/useSummary";
+import { LanguageGroup } from "./LanguageGroup";
+import styles from "./Settings.module.css";
+
+/** Server name, version, uptime and hardware at a glance. */
+export function GeneralPage() {
+  const summary = useSummary();
+  return (
+    <div className={styles.page}>
+      <Card padding="lg" className={styles.hero}>
+        <AppIcon icon={Server} tone="dark" size={72} />
+        <div>
+          <p className={styles.heroName}>{summary?.hostname ?? "…"}</p>
+          <p className={styles.heroLine}>{summary ? `${summary.hostname}.local` : ""}</p>
+          <div className={styles.badges}>
+            <Badge tone="success" dot>{t("settings.version", { version: __APP_VERSION__ })}</Badge>
+            {summary && <Badge tone="accent" dot>{t("shell.upFor", { time: formatUptime(summary.uptimeSeconds) })}</Badge>}
+          </div>
+        </div>
+      </Card>
+      <ListGroup title={t("settings.thisServer")}>
+        <ListRow leading={<AppIcon icon={Server} tone="blue" size={30} />} title={t("settings.hostname")} trailing={summary?.hostname ?? "…"} />
+        <ListRow leading={<AppIcon icon={Tag} tone="green" size={30} />} title={t("about.version")} trailing={__APP_VERSION__} />
+        <ListRow leading={<AppIcon icon={Clock} tone="pink" size={30} />} title={t("about.uptime")} trailing={summary ? formatUptime(summary.uptimeSeconds) : "…"} />
+      </ListGroup>
+      <LanguageGroup />
+      <ListGroup title={t("settings.hardware")}>
+        <ListRow leading={<AppIcon icon={MemoryStick} tone="purple" size={30} />} title={t("monitor.memory")}
+          subtitle={summary ? t("settings.inUse", { size: formatBytes(summary.memoryUsedBytes, locale) }) : undefined}
+          trailing={summary ? formatBytes(summary.memoryTotalBytes, locale) : "…"} />
+        <ListRow leading={<AppIcon icon={Cpu} tone="indigo" size={30} />} title={t("settings.load")}
+          trailing={summary ? summary.load.map((l) => l.toFixed(2)).join(" · ") : "…"} />
+      </ListGroup>
+    </div>
+  );
+}
