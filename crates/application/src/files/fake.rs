@@ -146,3 +146,78 @@ impl Archiver for FakeArchiver {
         Ok(entry(to.as_str(), EntryKind::Dir))
     }
 }
+
+/// Upload sessions kept in memory, one at a time, for the resumable-upload use cases.
+#[derive(Default)]
+pub struct FakeSessions {
+    pub session: Mutex<Option<(lar_domain::files::UploadSession, Vec<u8>)>>,
+}
+
+pub const FAKE_UPLOAD_ID: &str = "0123456789abcdef0123456789abcdef";
+
+#[async_trait]
+impl lar_domain::files::UploadSessions for FakeSessions {
+    async fn create(
+        &self,
+        target: lar_domain::files::UploadTarget,
+    ) -> Result<lar_domain::files::UploadSession, DomainError> {
+        let session = lar_domain::files::UploadSession {
+            id: lar_domain::files::UploadId::parse(FAKE_UPLOAD_ID)?,
+            target,
+            received: 0,
+        };
+        *self.session.lock().unwrap() = Some((session.clone(), Vec::new()));
+        Ok(session)
+    }
+
+    async fn get(
+        &self,
+        _: &lar_domain::files::UploadId,
+    ) -> Result<lar_domain::files::UploadSession, DomainError> {
+        self.session
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|(s, _)| s.clone())
+            .ok_or_else(|| DomainError::NotFound("upload".into()))
+    }
+
+    async fn append(
+        &self,
+        _: &lar_domain::files::UploadId,
+        offset: u64,
+        body: ByteStream,
+    ) -> Result<lar_domain::files::UploadSession, DomainError> {
+        let chunks: Vec<_> = body.collect().await;
+        let mut guard = self.session.lock().unwrap();
+        let (session, bytes) = guard
+            .as_mut()
+            .ok_or_else(|| DomainError::NotFound("upload".into()))?;
+        if offset != session.received {
+            return Err(DomainError::conflict("upload_offset", "wrong offset"));
+        }
+        for chunk in chunks {
+            bytes.extend_from_slice(&chunk.map_err(|e| DomainError::external("test", e))?);
+        }
+        session.received = bytes.len() as u64;
+        Ok(session.clone())
+    }
+
+    async fn read(&self, _: &lar_domain::files::UploadId) -> Result<ByteStream, DomainError> {
+        let bytes = self
+            .session
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|(_, b)| b.clone())
+            .unwrap_or_default();
+        Ok(ByteStream::new(futures_util::stream::iter([Ok(
+            bytes::Bytes::from(bytes),
+        )])))
+    }
+
+    async fn remove(&self, _: &lar_domain::files::UploadId) -> Result<(), DomainError> {
+        *self.session.lock().unwrap() = None;
+        Ok(())
+    }
+}

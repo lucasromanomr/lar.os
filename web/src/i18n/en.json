@@ -591,6 +591,7 @@
   "files.uploads.failed": "Failed",
   "files.uploads.queued": "Waiting",
   "files.uploads.replace": "Replace",
+  "files.uploads.retrying": "Connection lost. Trying again…",
   "files.uploads.skip": "Skip",
   "files.uploads.summary": "{done} of {total} done",
   "files.uploads.title": "Uploads",

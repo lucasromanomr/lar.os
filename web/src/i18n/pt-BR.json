@@ -591,6 +591,7 @@
   "files.uploads.failed": "Falhou",
   "files.uploads.queued": "Aguardando",
   "files.uploads.replace": "Substituir",
+  "files.uploads.retrying": "Conexão perdida. Tentando de novo…",
   "files.uploads.skip": "Pular",
   "files.uploads.summary": "{done} de {total} concluídos",
   "files.uploads.title": "Envios",
