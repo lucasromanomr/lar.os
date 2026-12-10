@@ -95,6 +95,8 @@
   "duration.hours": "{n} h",
   "duration.minutes": "{n} min",
   "errors.trialMode": "Disabled in trial mode while Home io runs on this machine.",
+  "errors.wallpaperTooManyPixels": "Pick an image up to {max} pixels wide and tall.",
+  "errors.wallpaperUnreadable": "The image is damaged or incomplete. Pick another one.",
   "errors.appAlreadyInstalled": "{app} is already installed.",
   "errors.appArchUnsupported": "{app} does not run on this server's processor ({arch}).",
   "errors.appBusy": "{app} is busy with another operation. Try again when it finishes.",

@@ -95,6 +95,8 @@
   "duration.hours": "{n} h",
   "duration.minutes": "{n} min",
   "errors.trialMode": "Desativado no modo de teste enquanto o Home io roda nesta máquina.",
+  "errors.wallpaperTooManyPixels": "Escolha uma imagem com até {max} pixels de largura e de altura.",
+  "errors.wallpaperUnreadable": "A imagem está danificada ou incompleta. Escolha outra.",
   "errors.appAlreadyInstalled": "{app} já está instalado.",
   "errors.appArchUnsupported": "{app} não roda no processador deste servidor ({arch}).",
   "errors.appBusy": "{app} está ocupado com outra operação. Tente de novo quando ela terminar.",
