@@ -1,5 +1,5 @@
 import { ChevronRight, Download, FolderX } from "@/design/icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { publicDownloadUrl, publicShareApi } from "@/api/shareLinks";
 import { Button, EmptyState, IconButton, ListGroup, ListRow, Spinner } from "@/design";
 import { t } from "@/i18n";
@@ -8,14 +8,25 @@ import { useListing } from "../hooks/useListing";
 import { dateText, sizeText } from "../lib/messages";
 import { crumbs } from "../lib/path";
 import { startDownload } from "./download";
+import { needsReopen } from "./publicError";
 import styles from "./SharePage.module.css";
 
-export type SharedFolderProps = { token: string; name: string };
+export type SharedFolderProps = {
+  token: string;
+  name: string;
+  /** Called when the link itself stopped opening (grant expired, link revoked or used up). */
+  onGone: () => void;
+};
 
 /** A shared folder: breadcrumbs, then its items; folders open in place, files download. */
-export function SharedFolder({ token, name }: SharedFolderProps) {
+export function SharedFolder({ token, name, onGone }: SharedFolderProps) {
   const [path, setPath] = useState("");
   const listing = useListing(`share:${path}`, () => publicShareApi.list(token, path).then((answer) => answer.entries));
+  // The page reopens the link, so it shows the password form or the unavailable view.
+  const gone = listing.status === "error" && needsReopen(listing.code);
+  useEffect(() => {
+    if (gone) onGone();
+  }, [gone, onGone]);
 
   let body;
   if (listing.status === "error") {

@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { Logo } from "@/shell/common/Logo";
 import { Wallpaper } from "@/shell/common/Wallpaper";
 import { authErrorKey } from "./authError";
+import { type SetupProblem, setupProblem } from "./setupRules";
 import styles from "./AuthScreen.module.css";
 
 type Props = { mode: "setup" | "signin"; onDone: (user: AuthUser) => void };
@@ -16,20 +17,22 @@ export function AuthScreen({ mode, onDone }: Props) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | undefined>();
+  // The message and the field it is shown under.
+  const [error, setError] = useState<{ field: SetupProblem["field"]; text: string } | undefined>();
   const [busy, setBusy] = useState(false);
   const setup = mode === "setup";
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (setup && password !== confirm) return setError(t("auth.error.mismatch"));
+    const problem = setup ? setupProblem(username, password, confirm) : null;
+    if (problem) return setError({ field: problem.field, text: t(problem.key) });
     setBusy(true);
     setError(undefined);
     try {
       const credentials = { username: username.trim(), password };
       onDone(setup ? await api.setup(credentials) : await api.login(credentials));
     } catch (e) {
-      setError(t(authErrorKey(e)));
+      setError({ field: setup ? "confirm" : "password", text: t(authErrorKey(e)) });
       setBusy(false);
     }
   };
@@ -42,13 +45,15 @@ export function AuthScreen({ mode, onDone }: Props) {
         <h1 className={styles.title}>{t(setup ? "auth.setup.title" : "auth.signin.title")}</h1>
         <p className={styles.subtitle}>{t(setup ? "auth.setup.subtitle" : "auth.signin.subtitle")}</p>
         <TextField label={t("auth.username")} name="username" autoComplete="username" autoCapitalize="none" required
-          autoFocus value={username} onChange={(e) => setUsername(e.currentTarget.value)} />
+          autoFocus value={username} onChange={(e) => setUsername(e.currentTarget.value)}
+          error={error?.field === "username" ? error.text : undefined} />
         <TextField label={t("auth.password")} name="password" type="password" required
           autoComplete={setup ? "new-password" : "current-password"} value={password}
-          onChange={(e) => setPassword(e.currentTarget.value)} error={setup ? undefined : error} />
+          onChange={(e) => setPassword(e.currentTarget.value)} error={error?.field === "password" ? error.text : undefined} />
         {setup && (
           <TextField label={t("auth.confirmPassword")} name="confirm" type="password" autoComplete="new-password" required
-            value={confirm} onChange={(e) => setConfirm(e.currentTarget.value)} error={error} />
+            value={confirm} onChange={(e) => setConfirm(e.currentTarget.value)}
+            error={error?.field === "confirm" ? error.text : undefined} />
         )}
         <Button type="submit" variant="primary" size="lg" disabled={busy} icon={<ArrowRight aria-hidden="true" />} className={styles.submit}>
           {t(setup ? "auth.setup.submit" : "auth.signin.submit")}

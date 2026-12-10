@@ -1,6 +1,7 @@
 //! The gateway's HTTP side: route management under `/api/v1/gateway`, and the
 //! front layer that hands requests for app host names to the apps.
 
+mod body_sent;
 mod create;
 mod delete;
 mod dispatch;

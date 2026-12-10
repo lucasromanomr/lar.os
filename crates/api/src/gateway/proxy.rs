@@ -11,7 +11,7 @@ use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use lar_domain::gateway::Upstream;
 
-use super::gate;
+use super::{body_sent, gate};
 
 /// How long an app may take to send its response headers. Bodies are not limited.
 const HEADERS_TIMEOUT: Duration = Duration::from_secs(60);
@@ -79,9 +79,18 @@ pub async fn forward(
     parts.uri = uri;
     // Apps behind the gateway speak HTTP/1.1, whatever the browser used.
     parts.version = axum::http::Version::HTTP_11;
+    let (body, body_sent) = body_sent::watch(body);
     let outgoing = Request::from_parts(parts, body);
 
-    let mut response = match tokio::time::timeout(HEADERS_TIMEOUT, upstreams.client.request(outgoing)).await {
+    // The header timeout starts once the body is out: an app may answer only
+    // after reading a long upload, and bodies have no time limit.
+    let sending = upstreams.client.request(outgoing);
+    tokio::pin!(sending);
+    let answered = tokio::select! {
+        answer = &mut sending => Ok(answer),
+        _ = body_sent => tokio::time::timeout(HEADERS_TIMEOUT, &mut sending).await,
+    };
+    let mut response = match answered {
         Ok(Ok(response)) => response,
         Ok(Err(e)) => {
             tracing::warn!(target = %target, error = %e, "app did not answer");

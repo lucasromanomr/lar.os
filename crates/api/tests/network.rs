@@ -302,12 +302,21 @@ async fn connect_then_confirm() {
     )
     .await;
     assert_eq!(r.status, StatusCode::NO_CONTENT);
-    // A second confirmation finds nothing.
+    // A retry (its first answer lost on the way back) is told the change was kept.
     let r = send(
         app(&f),
         "POST",
         "/api/v1/network/confirm",
         Some(serde_json::json!({ "token": token })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    // Any other token finds nothing.
+    let r = send(
+        app(&f),
+        "POST",
+        "/api/v1/network/confirm",
+        Some(serde_json::json!({ "token": "ab".repeat(32) })),
     )
     .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);

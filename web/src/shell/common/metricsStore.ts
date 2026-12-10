@@ -8,26 +8,44 @@ import type { SystemMetrics } from "@/api/contracts";
 export const HISTORY_SIZE = 60;
 
 let samples: readonly SystemMetrics[] = [];
+/** True after a failed fetch and until the next sample: the samples are missing or out of date. */
+let failing = false;
 const listeners = new Set<() => void>();
 let stop: (() => void) | null = null;
 
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
 function push(sample: SystemMetrics): void {
   samples = [...samples.slice(-(HISTORY_SIZE - 1)), sample];
-  for (const listener of listeners) listener();
+  failing = false;
+  notify();
+}
+
+function fail(): void {
+  if (failing) return;
+  failing = true;
+  notify();
 }
 
 export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  stop ??= subscribeMetrics(push);
+  stop ??= subscribeMetrics(push, fail);
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
       stop?.();
       stop = null;
+      failing = false;
     }
   };
 }
 
 export function getSamples(): readonly SystemMetrics[] {
   return samples;
+}
+
+export function getFailing(): boolean {
+  return failing;
 }

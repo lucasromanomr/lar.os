@@ -41,7 +41,14 @@ impl AdoptApp {
         };
         // Checked first so a bad name or icon never stops the old app.
         custom.check()?;
-        self.legacy.park(&app.project).await?;
+        // Parking stops at the first container it cannot set aside; the ones
+        // already parked are put back so a failed takeover leaves the old app running.
+        if let Err(e) = self.legacy.park(&app.project).await {
+            if let Err(back) = self.legacy.restore(&app.project).await {
+                tracing::warn!(project = %app.project, error = %back, "old app not put back after parking failed");
+            }
+            return Err(e);
+        }
         let installed = self.installer.install(custom).await;
         if installed.is_err()
             && let Err(e) = self.legacy.restore(&app.project).await
@@ -113,12 +120,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn puts_the_old_app_back_when_parking_fails_half_way() {
+        let world = Arc::new(Recorder {
+            fail_park: true,
+            ..Recorder::default()
+        });
+        let result = adopt(&world).execute(SourceKind::Homeio, &jellyfin(None)).await;
+        assert!(matches!(result, Err(DomainError::Conflict(_))));
+        assert_eq!(
+            *world.calls.lock().unwrap(),
+            ["park jellyfin", "restore jellyfin"]
+        );
+    }
+
+    #[tokio::test]
     async fn invalid_details_never_stop_the_old_app() {
         let world = Arc::new(Recorder::default());
         let result = adopt(&world)
             .execute(SourceKind::Homeio, &jellyfin(Some("/relative/icon.png")))
             .await;
-        assert!(matches!(result, Err(DomainError::Invalid(_))));
+        assert_eq!(result.unwrap_err().code(), Some("app_icon_not_link"));
         assert!(world.calls.lock().unwrap().is_empty());
     }
 }

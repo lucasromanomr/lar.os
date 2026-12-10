@@ -30,6 +30,9 @@ struct Inner {
     clock: Arc<dyn Clock>,
     tokens: Arc<dyn TokenSource>,
     slot: Mutex<Slot>,
+    /// The last change kept, so a retried confirmation whose first answer was lost on the way
+    /// back is told "kept" again instead of "not found" (which the browser reads as undone).
+    kept: Mutex<Option<ChangeToken>>,
 }
 
 enum Slot {
@@ -68,6 +71,7 @@ impl ChangeCoordinator {
                 clock,
                 tokens,
                 slot: Mutex::new(Slot::Idle),
+                kept: Mutex::new(None),
             }),
         }
     }
@@ -108,12 +112,19 @@ impl ChangeCoordinator {
     }
 
     /// Keeps the pending change if `token` is its token and its window is open.
+    /// Confirming a change already kept succeeds again (the retry of a lost answer);
+    /// while another confirmation or change runs the answer is `Unavailable`, so the
+    /// browser retries instead of concluding the change was undone.
     pub async fn confirm(&self, token: &ChangeToken) -> Result<(), DomainError> {
         let held = {
             let now = self.inner.clock.now();
             let mut slot = self.inner.slot();
             match &*slot {
                 Slot::Pending(held) if held.token.matches(token) && now < held.expires_at => {}
+                _ if self.inner.kept().as_ref().is_some_and(|kept| kept.matches(token)) => {
+                    return Ok(());
+                }
+                Slot::Busy => return Err(DomainError::Unavailable("network change in progress")),
                 _ => return Err(DomainError::NotFound("pending network change".into())),
             }
             match std::mem::replace(&mut *slot, Slot::Busy) {
@@ -133,6 +144,9 @@ impl ChangeCoordinator {
             }
             other => other?,
         }
+        // Recorded before the save below: the change is kept from here on, even if this
+        // request is dropped while saving.
+        *self.inner.kept() = Some(held.token.clone());
         // Still holding the slot: the background re-apply cannot run between
         // keeping the change and saving it.
         if let Some(link) = &held.persist {
@@ -164,6 +178,11 @@ impl Inner {
     fn slot(&self) -> MutexGuard<'_, Slot> {
         // Every update is a single assignment, so the value is whole even after a panic.
         self.slot.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn kept(&self) -> MutexGuard<'_, Option<ChangeToken>> {
+        // Same as `slot`: only ever replaced whole, and never held across an `.await`.
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

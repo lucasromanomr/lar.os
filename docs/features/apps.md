@@ -11,7 +11,7 @@ We studied three systems before writing ours.
 - **What we learned**: Compose is the format everyone understands and the one the CasaOS catalog already uses; pinning image versions and keeping the previous one is what separates a safe update from a risky one; nobody shows the user, before installing, what the app will be allowed to do on the machine.
 
 ## LarOS's decisions
-1. **Docker through its API, straight from Rust.** Listing, starting, stopping, restarting, logs, CPU and memory use, pulling images and tagging go through the Engine API over the local socket (the `bollard` crate). No process spawned per click.
+1. **Docker through its API, straight from Rust.** Listing, starting, stopping, restarting, logs, CPU and memory use, pulling images and tagging go through the Engine API over the local socket (the `bollard` crate). No process spawned per click. If Docker is not reachable when LarOS starts, the client is created again on the next call instead of staying broken until a restart.
 2. **`docker compose` only to bring projects up and down.** Networks, volumes and `depends_on` are Compose's job; LarOS runs `docker compose -p lar-<id> -f <file> up -d --pull never --wait` and `down` as a process with separate arguments (never `sh -c`).
 3. **LarOS pulls the images itself.** Before `up`, each image is pulled through the API with real per-layer progress (bytes downloaded and extracted). At most **2 pulls at a time** for the whole server, so the Pi's SD card or SSD is not saturated.
 4. **One job per operation.** Install, update and remove run as background jobs. Each app has a lock: a second operation on the same app answers `Conflict` until the first one ends. Progress goes out on a broadcast channel and reaches the UI over SSE at `/api/v1/apps/events`.
@@ -133,7 +133,7 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 | `POST /api/v1/apps/custom` | `{ id, name, icon?, webPort?, webPath?, compose }` → 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/{id}/settings` | `{ autoUpdate, restart ("file" for the app's own), memoryMib (null for the app's own), readOnly, network ("default", "host", "shared"), gpu ("none", "auto"), imagePolicy ("follow", "pinned"), binds, displayName, iconUrl, ports, env, volumes, labels, services, filePorts }`; `ports` and `filePorts` are `{ service, containerPort, protocol ("tcp", "udp"), hostPort }`, `env` `{ service, name, value }`, `volumes` `{ service, hostPath, containerPath, readOnly }`, `labels` `{ service, key, value }` |
 | `GET /api/v1/apps/{id}/compose` | `{ yaml, edited }` |
-| `POST /api/v1/apps/{id}/compose/check` | `{ yaml }` → `{ errors: string[], permissions }`; changes nothing |
+| `POST /api/v1/apps/{id}/compose/check` | `{ yaml }` → `{ errors: { error, code, params }[], permissions }` (each problem shaped like an error body); changes nothing |
 | `PUT /api/v1/apps/{id}/compose` | `{ yaml }` → 202 `{ jobId, appId }` (`reconfigure` with rollback); 400 `invalid` or 409 `conflict` when the check fails |
 | `DELETE /api/v1/apps/{id}/compose` | Back to the file the app came with → 202 `{ jobId, appId }`; 400 `invalid` when it was never edited |
 | `GET /api/v1/apps/{id}/versions` | `{ pinned, services: ServiceImageDto[] }`: per service `image`, `tag`, `moving`, `pinned`, `currentVersion`, `currentDigest`, `builtAt`, and from the last check `kind` (`"version"`, `"newBuild"` or `null`), `availableVersion`, `availableDigest` |

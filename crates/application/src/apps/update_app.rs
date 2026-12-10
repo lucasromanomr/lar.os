@@ -68,9 +68,8 @@ impl UpdateApp {
                             what: "update and rollback",
                             reason: format!("{e}; rollback: {back}"),
                         })?;
-                    Err(DomainError::Conflict(format!(
-                        "the update failed and the previous version is back: {e}"
-                    )))
+                    let message = format!("the update failed and the previous version is back: {e}");
+                    Err(DomainError::conflict("app_update_rolled_back", message))
                 }
             }
         });
@@ -222,7 +221,7 @@ mod tests {
         let _busy = world.runtime().board.start(&id(), JobKind::Remove).unwrap();
         assert!(matches!(
             update.execute(&id()).await,
-            Err(DomainError::Conflict(_))
+            Err(DomainError::Rule { code: "app_busy", .. })
         ));
     }
 

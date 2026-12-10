@@ -9,4 +9,16 @@ export type JobDto = { id: number, appId: string, kind: JobKindDto, phase: JobPh
 /**
  * From 0 to 1.
  */
-progress: number, bytesDone: number, bytesTotal: number, message: string, error: string | null, };
+progress: number, bytesDone: number, bytesTotal: number, message: string, 
+/**
+ * Why the job failed, in English for logs and developers.
+ */
+error: string | null, 
+/**
+ * The failure's code, worded by the UI in the user's language.
+ */
+errorCode: string | null, 
+/**
+ * Values for the translated failure text.
+ */
+errorParams: Record<string, string>, };

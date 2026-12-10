@@ -27,10 +27,10 @@ impl InstallStoreApp {
         let app = self.rt.store_app(store_id)?;
         let defaults = &self.rt.defaults;
         if !app.supports(&defaults.arch) {
-            return Err(DomainError::Invalid(format!(
-                "{} does not run on {}",
-                app.name, defaults.arch
-            )));
+            let message = format!("{} does not run on {}", app.name, defaults.arch);
+            return Err(DomainError::invalid("app_arch_unsupported", message)
+                .with("app", &app.name)
+                .with("arch", &defaults.arch));
         }
         let fresh = ComposeFile::render(&app.compose, &defaults.store_render(&app.id, BTreeMap::new()))?;
         let plan =
@@ -104,7 +104,7 @@ mod tests {
         world.taken(&[8080]);
         let install = InstallStoreApp::new(world.runtime());
         let err = install.execute(&id(), &BTreeMap::new()).await.unwrap_err();
-        assert!(matches!(err, DomainError::Conflict(_)));
+        assert_eq!(err.code(), Some("app_port_in_use"));
 
         install
             .execute(&id(), &BTreeMap::from([(8080, 9090)]))
@@ -124,7 +124,7 @@ mod tests {
             .execute(&id(), &BTreeMap::from([(8080, 9091)]))
             .await
             .unwrap_err();
-        assert!(matches!(again, DomainError::Conflict(_)));
+        assert_eq!(again.code(), Some("app_already_installed"));
     }
 
     #[tokio::test]
@@ -155,6 +155,6 @@ mod tests {
             .execute(&id(), &BTreeMap::new())
             .await
             .unwrap_err();
-        assert!(matches!(err, DomainError::Invalid(_)));
+        assert_eq!(err.code(), Some("app_arch_unsupported"));
     }
 }

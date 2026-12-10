@@ -30,6 +30,12 @@ impl ImportProgressHub for WatchProgressHub {
         }
     }
 
+    fn track(&self, job: &ImportJob) {
+        self.lock()
+            .entry(job.id)
+            .or_insert_with(|| watch::Sender::new(job.clone()));
+    }
+
     fn latest(&self, id: ImportJobId) -> Option<ImportJob> {
         self.lock().get(&id).map(|tx| tx.borrow().clone())
     }
@@ -103,5 +109,20 @@ mod tests {
         assert_eq!(stream.next().await.unwrap().status, JobStatus::Done);
         assert!(stream.next().await.is_none());
         assert!(hub.latest(1).is_none() && hub.watch(1).is_none());
+    }
+
+    #[tokio::test]
+    async fn tracking_never_replaces_a_newer_snapshot() {
+        let hub = WatchProgressHub::default();
+        hub.track(&job(JobStatus::Queued, 0));
+        let mut stream = hub.watch(1).unwrap();
+        assert_eq!(stream.next().await.unwrap().status, JobStatus::Queued);
+        hub.publish(&job(JobStatus::Running, 1));
+        hub.track(&job(JobStatus::Queued, 0));
+        assert_eq!(hub.latest(1).unwrap().status, JobStatus::Running);
+        hub.publish(&job(JobStatus::Done, 2));
+        hub.finish(1);
+        assert_eq!(stream.next().await.unwrap().status, JobStatus::Done);
+        assert!(stream.next().await.is_none());
     }
 }

@@ -28,7 +28,7 @@
 
 .ghost:hover:not(:disabled), .ghost[aria-pressed="true"] { background: var(--fill); }
 
-.accent { background: var(--accent); color: var(--label-on-accent); }
-.accent:hover:not(:disabled) { background: var(--accent-hover); }
+.accent { background: var(--accent-fill); color: var(--label-on-accent); }
+.accent:hover:not(:disabled) { background: var(--accent-fill-hover); }
 
 .filled[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }

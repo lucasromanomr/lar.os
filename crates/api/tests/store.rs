@@ -209,6 +209,8 @@ async fn bad_input_is_rejected() {
         let (status, json) = send(loaded(), "GET", uri).await;
         let expected = if uri.ends_with("nope") {
             "not_found"
+        } else if uri.ends_with("Bad_Id") {
+            "app_id_invalid"
         } else {
             "invalid"
         };

@@ -25,6 +25,7 @@ export function Welcome({ onDone }: Props) {
   const [trialMode, setTrialMode] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [serverSaved, setServerSaved] = useState(false);
   const formId = useId();
 
   useEffect(() => storeStep(step), [step]);
@@ -38,6 +39,7 @@ export function Welcome({ onDone }: Props) {
   const go = (next: Step) => setStep(next);
   const saved = (next: Settings) => {
     setSettings(next);
+    setServerSaved(true);
     go("appearance");
   };
   const finish = () => {
@@ -68,10 +70,10 @@ export function Welcome({ onDone }: Props) {
             <AppearanceStep />
           ) : (
             <div className={styles.pad}>
-              {step === "language" && <LanguageStep onNext={() => go("server")} />}
+              {step === "language" && <LanguageStep onNext={() => go("server")} onBusy={setBusy} />}
               {step === "server" &&
                 (loaded ? (
-                  <ServerStep settings={settings} trialMode={trialMode} formId={formId} onSaved={saved} onBusy={setBusy} />
+                  <ServerStep settings={settings} trialMode={trialMode} saved={serverSaved} formId={formId} onSaved={saved} onBusy={setBusy} />
                 ) : (
                   <Spinner label={t("welcome.loading")} />
                 ))}

@@ -3,27 +3,36 @@ import type { PointerEvent } from "react";
 import type { AppManifest } from "@/apps/types";
 import { AppIcon, IconButton } from "@/design";
 import { t } from "@/i18n";
+import type { SnapZone } from "../../wm/snap";
+import { PositionMenu } from "./PositionMenu";
 import styles from "./Window.module.css";
 
 type Props = {
   app: AppManifest;
   titleId: string;
   maximized: boolean;
+  /** The zone the window is snapped to, `null` when it floats. */
+  zone: SnapZone | null;
   onDragStart: (event: PointerEvent<HTMLElement>) => void;
   onMinimize: () => void;
   onToggleMaximize: () => void;
   onClose: () => void;
+  onSnap: (zone: SnapZone) => void;
+  onRestore: () => void;
+  /** Set in Mission Control, where only the tile picks. */
+  inert?: boolean;
 };
 
 /** App icon and name on the left, round minimize / zoom / close buttons on the right. */
-export function TitleBar({ app, titleId, maximized, onDragStart, onMinimize, onToggleMaximize, onClose }: Props) {
+export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimize, onToggleMaximize, onClose, onSnap, onRestore, inert }: Props) {
   return (
-    <header className={styles.titleBar} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
+    <header className={styles.titleBar} inert={inert} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
       <AppIcon icon={app.icon} tone={app.tone} size={26} />
       <h2 id={titleId} className={styles.title}>
         {t(app.titleKey)}
       </h2>
       <div className={styles.controls}>
+        <PositionMenu zone={zone} onSnap={onSnap} onRestore={onRestore} />
         <IconButton label={t("window.minimize")} size="md" onClick={onMinimize}>
           <Minus aria-hidden="true" />
         </IconButton>

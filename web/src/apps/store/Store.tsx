@@ -70,7 +70,8 @@ export function Store() {
 
   return (
     <InstalledContext.Provider value={installedMap}>
-      <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}>
+      <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")}>
         <PageHeader
           leading={leading}
           title={detail ? "" : title}
@@ -85,7 +86,7 @@ export function Store() {
             ) : home.data ? (
               <DiscoverPage home={home.data} onOpenApp={setDetail} onOpenCategory={(name) => navigate({ kind: "category", name })} onRefreshed={home.reload} showCategories={stacked || !sidebarOpen} />
             ) : (
-              <Skeleton />
+              <Skeleton cards />
             )
           ) : (
             <AppListPage query={view.kind === "category" ? { category: view.name } : { q: view.text }} onOpenApp={setDetail} />

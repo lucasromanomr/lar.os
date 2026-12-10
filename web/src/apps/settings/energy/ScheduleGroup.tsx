@@ -1,5 +1,5 @@
 import { CalendarClock } from "@/design/icons";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { powerApi } from "@/api/power";
 import { AppIcon, ListGroup, ListRow, Segmented, Select, TextField } from "@/design";
 import { locale, t } from "@/i18n";
@@ -17,18 +17,32 @@ export function ScheduleGroup() {
   const [pending, setPending] = useState<ScheduleForm | null>(null);
   const form = pending ?? (schedule.data && scheduleForm(schedule.data));
 
+  // One request at a time; edits made meanwhile wait, and only the newest of them is sent next.
+  const saving = useRef(false);
+  const queued = useRef<{ draft: ScheduleForm; body: ScheduleForm } | null>(null);
+  const send = (draft: ScheduleForm, body: ScheduleForm) => {
+    if (saving.current) {
+      queued.current = { draft, body };
+      return;
+    }
+    saving.current = true;
+    void action.run("schedule", async () => schedule.set(await powerApi.saveSchedule(scheduleInput(body)))).then(() => {
+      saving.current = false;
+      const next = queued.current;
+      queued.current = null;
+      if (next) send(next.draft, next.body);
+      // Done (or refused): show the saved values, unless the user has edited since.
+      else setPending((current) => (current === draft ? null : current));
+    });
+  };
+
   const save = (change: Partial<ScheduleForm>) => {
     if (!form) return;
-    const next = { ...form, ...change };
-    setPending(next);
-    if (!isValidTime(next.time)) return;
-    void action.run("schedule", async () => {
-      try {
-        schedule.set(await powerApi.saveSchedule(scheduleInput(next)));
-      } finally {
-        setPending(null); // on failure, show the saved values again
-      }
-    });
+    const draft = { ...form, ...change };
+    setPending(draft);
+    // "Off" does not need a time: with the field cleared, the saved one goes along.
+    const time = draft.mode === "off" && !isValidTime(draft.time) ? (schedule.data?.time ?? "") : draft.time;
+    if (isValidTime(time)) send(draft, { ...draft, time });
   };
 
   const nextRun = schedule.data?.nextRun;

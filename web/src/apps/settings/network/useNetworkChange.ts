@@ -21,20 +21,30 @@ export type ChangeState =
 export function useNetworkChange(onSettled: () => void) {
   const [state, setState] = useState<ChangeState>({ phase: "idle" });
   const loop = useRef<ConfirmLoop | null>(null);
+  // Bumped on unmount and by each new run: an older run that finishes later must do nothing,
+  // above all not start confirming a change for a page that is gone.
+  const generation = useRef(0);
 
-  useEffect(() => () => loop.current?.cancel(), []);
+  useEffect(() => () => {
+    generation.current += 1;
+    loop.current?.cancel();
+  }, []);
 
   const run = useCallback(async (action: () => Promise<ChangeDto>) => {
     loop.current?.cancel();
+    const mine = ++generation.current;
     setState({ phase: "applying" });
     let change: ChangeDto;
     try {
       change = await action();
     } catch (error) {
+      if (mine !== generation.current) return;
       setState({ phase: "failed", errorKey: changeErrorKey(error) });
       onSettled();
       return;
     }
+    // Left unconfirmed, the server rolls the change back at its deadline.
+    if (mine !== generation.current) return;
     // Show the new state during the countdown; a failed read keeps the old one on screen.
     onSettled();
     const total = change.expiresInSeconds;

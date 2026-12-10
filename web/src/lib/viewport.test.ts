@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { settleViewport, watchViewport } from "./viewport";
+import { resetZoom, settleViewport, watchViewport } from "./viewport";
 
 function scrollBy(y: number) {
   Object.defineProperty(window, "scrollY", { configurable: true, value: y });
@@ -57,5 +57,44 @@ describe("watchViewport", () => {
     window.dispatchEvent(new Event("resize"));
     vi.runAllTimers();
     expect(window.scrollY).toBe(10);
+  });
+});
+
+describe("resetZoom", () => {
+  beforeEach(() => {
+    document.head.innerHTML = '<meta name="viewport" content="width=device-width, maximum-scale=1">';
+    document.body.innerHTML = "<input id=field>";
+  });
+  afterEach(() => {
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: undefined });
+  });
+
+  const zoom = (scale: number) => Object.defineProperty(window, "visualViewport", { configurable: true, value: { scale } });
+
+  it("rewrites the viewport tag when the page is zoomed, keeping its content", () => {
+    zoom(1.8);
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const writes: string[] = [];
+    if (meta) {
+      const proto = Object.getOwnPropertyDescriptor(HTMLMetaElement.prototype, "content");
+      Object.defineProperty(meta, "content", {
+        configurable: true,
+        get: () => proto?.get?.call(meta) as string,
+        set: (v: string) => {
+          writes.push(v);
+          proto?.set?.call(meta, v);
+        },
+      });
+    }
+    expect(resetZoom()).toBe(true);
+    expect(writes).toEqual(["width=device-width, maximum-scale=1, minimum-scale=1", "width=device-width, maximum-scale=1"]);
+  });
+
+  it("does nothing at scale 1 or while typing", () => {
+    zoom(1);
+    expect(resetZoom()).toBe(false);
+    zoom(2);
+    document.getElementById("field")?.focus();
+    expect(resetZoom()).toBe(false);
   });
 });

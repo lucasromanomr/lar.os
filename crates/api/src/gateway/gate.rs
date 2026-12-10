@@ -258,7 +258,9 @@ mod tests {
             "https://evil.com",
             "evil",
             "/a\r\nSet-Cookie: x",
-            "/\t/evil.com",
+            "/\t/evil.example",
+            "/\n/evil.example",
+            "/\u{7f}x",
             "/a/\\b",
         ] {
             assert_eq!(safe_next(Some(bad)), "/", "{bad}");

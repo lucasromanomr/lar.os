@@ -41,6 +41,10 @@ impl AutoMountRemotes {
                 continue;
             }
             let _guard = self.deps.acquire().await;
+            // Shutdown may have come while a user action held the lock.
+            if !keep_going() {
+                break;
+            }
             let mount = match self.deps.repo.get(candidate.id).await {
                 Ok(m) if m.spec.auto_mount => m,
                 Ok(_) | Err(DomainError::NotFound(_)) => continue,
@@ -108,10 +112,24 @@ mod tests {
         fx.repo.seed(smb_spec("B"), None);
         let checks = AtomicUsize::new(0);
         let out = AutoMountRemotes::new(fx.deps())
-            .execute(&|| checks.fetch_add(1, Ordering::SeqCst) == 0)
+            .execute(&|| checks.fetch_add(1, Ordering::SeqCst) < 2)
             .await
             .unwrap();
         assert_eq!(out.mounted, ["A"]);
+    }
+
+    #[tokio::test]
+    async fn a_stop_that_comes_while_waiting_for_the_lock_mounts_nothing() {
+        let fx = Fixture::new();
+        fx.repo.seed(smb_spec("A"), None);
+        let checks = AtomicUsize::new(0);
+        // Yes before taking the lock, no once it is held.
+        let out = AutoMountRemotes::new(fx.deps())
+            .execute(&|| checks.fetch_add(1, Ordering::SeqCst) == 0)
+            .await
+            .unwrap();
+        assert_eq!(out, AutoMountOutcome::default());
+        assert!(fx.mounter.calls().is_empty());
     }
 
     #[tokio::test]

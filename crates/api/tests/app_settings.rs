@@ -78,21 +78,30 @@ async fn rejects_bad_settings() {
     let world = World::new();
     world.install("web");
     let app = app(&world);
-    for bad in [
-        json!({"memoryMib": 4}),
-        json!({"readOnly": ["/etc"]}),
-        json!({"displayName": "   "}),
-        json!({"iconUrl": "javascript:x"}),
-        json!({"env": [{"service": "web", "name": "1X", "value": ""}]}),
-        json!({"volumes": [{"service": "web", "hostPath": "/etc", "containerPath": "/x", "readOnly": false}]}),
-        json!({"labels": [{"service": "web", "key": "lar.component", "value": "x"}]}),
-        json!({"ports": [{"service": "ghost", "containerPort": 80, "protocol": "tcp", "hostPort": 81}]}),
+    for (bad, code) in [
+        (json!({"memoryMib": 4}), "app_memory_limit_range"),
+        (json!({"readOnly": ["/etc"]}), "app_folder_not_mounted"),
+        (json!({"displayName": "   "}), "app_name_length"),
+        (json!({"iconUrl": "javascript:x"}), "app_icon_invalid"),
+        (
+            json!({"env": [{"service": "web", "name": "1X", "value": ""}]}),
+            "app_env_name_invalid",
+        ),
+        (
+            json!({"volumes": [{"service": "web", "hostPath": "/etc", "containerPath": "/x", "readOnly": false}]}),
+            "app_volume_outside_roots",
+        ),
+        (
+            json!({"labels": [{"service": "web", "key": "lar.component", "value": "x"}]}),
+            "app_label_reserved",
+        ),
+        (
+            json!({"ports": [{"service": "ghost", "containerPort": 80, "protocol": "tcp", "hostPort": 81}]}),
+            "app_service_unknown",
+        ),
     ] {
         let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(bad)).await;
-        assert_eq!(
-            (status, &body["code"]),
-            (StatusCode::BAD_REQUEST, &json!("invalid"))
-        );
+        assert_eq!((status, &body["code"]), (StatusCode::BAD_REQUEST, &json!(code)));
     }
     let (status, _) = send(
         &app,
@@ -186,6 +195,6 @@ async fn refuses_a_host_port_in_use() {
     let (status, body) = send(&app(&world), "PATCH", "/api/v1/apps/web/settings", Some(taken)).await;
     assert_eq!(
         (status, &body["code"]),
-        (StatusCode::CONFLICT, &json!("conflict"))
+        (StatusCode::CONFLICT, &json!("app_port_in_use"))
     );
 }

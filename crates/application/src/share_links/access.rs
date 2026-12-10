@@ -26,6 +26,15 @@ pub(super) fn not_found() -> DomainError {
     DomainError::NotFound("share link".into())
 }
 
+/// A shared item that was moved, deleted or points outside what may be shared
+/// becomes the uniform `not_found`, so its path never reaches a visitor.
+pub(super) fn hide_missing(e: DomainError) -> DomainError {
+    match e {
+        DomainError::NotFound(_) | DomainError::Forbidden => not_found(),
+        other => other,
+    }
+}
+
 impl ShareAccess {
     /// Builds the helper over the link store and the clock.
     pub fn new(repo: Arc<dyn ShareLinkRepository>, clock: Arc<dyn Clock>) -> Self {

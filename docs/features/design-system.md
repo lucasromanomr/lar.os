@@ -25,7 +25,7 @@ design/
 - **Names by role**, not by hue: `--label`, `--label-2`, `--fill`, `--surface`, `--panel`, `--accent`.
 - **Light and dark** through `light-dark()`: each token carries both values and the theme only switches `color-scheme` on `<html>` (`data-theme="light|dark"`; no attribute follows the system).
 - **Reduce transparency** (`data-transparency="reduced"`) turns materials solid, like the system preference; **Dock magnification** off (`data-dock-magnification="off"`) keeps Dock icons still under the pointer. Both, with theme and accent, are stored by the settings API and cached in localStorage for the first paint.
-- **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite.
+- **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite. Filled controls (primary buttons, highlighted rows and menu items) use `--accent-fill` and `--accent-fill-hover` with `--label-on-accent`: one value per accent for both themes, chosen so the text keeps at least 4.5:1 contrast (yellow takes dark text). `--accent` itself stays for indicators, links and rings.
 - **Squircle**: the `sq` class plus `--sq-r` set to the radius the element should look like. Chromium uses `corner-shape: squircle` with the radius ×1.6. In Safari, elements that also carry `sq-clip` (icons, thumbnails: things without an outer shadow) get a 9-slice SVG mask with the same curve (`public/images/squircle-mask.svg`, generated as an exponent-4 superellipse).
 - **Materials**: `.material` and `.material-thick` for glass (Dock, widgets, menus, dialogs). With "reduce transparency" on, they turn solid. The glass is painted by a `::before` layer behind the content (Safari loses the rounded clip of a `backdrop-filter` once a child gets its own layer), so a component using a material must not use `::before` itself.
 - **Scrollbars** (`base/scrollbars.css`): thin rounded thumb on a transparent track that stops short of the corners, so a scrolling rounded panel never shows a square tip at its bottom-right corner (Safari with "always show scrollbars").
@@ -42,6 +42,11 @@ design/
 - Glyphs are decorative (`aria-hidden`) unless given an `aria-label`; the control around them carries the name.
 - **Motion**: an icon can declare a hover motion (`spin`, `down`, `up`, `forward`, `back`, `wiggle`, `pop`, `pulse`). It plays when the control that holds it (button, link, menu item, option, tab, or any `data-icon-host` element) is hovered or focused, once and briefly, and never with reduced motion. Pick a motion only when it says something: settings turn, downloads drop, trash wiggles, add pops. CSS in `base/icon-motion.css`.
 - App icons stay `AppIcon`: a squircle with the app's gradient and a white glyph from the catalog.
+
+## Fonts
+- Three choices in Settings > Appearance: **Nunito** (default), **Inter** and the **system** font. The choice is device-local (`localStorage` key `lar.font`) and applied as `data-font` on `<html>`; Nunito sets nothing.
+- Nunito and Inter ship inside the build as variable fonts from `@fontsource-variable/*` (SIL OFL 1.1, see `CREDITS.md`). No font is ever loaded from a CDN.
+- Components use only `var(--font)` and `var(--font-display)`, never a family name. Code in `design/theme/fonts.ts`, tokens in `design/tokens/typography.css`.
 
 ## Component notes
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.

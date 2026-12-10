@@ -6,7 +6,10 @@ export type Resource<T> = {
   failed: boolean;
   /** Loads again; resolves once the answer is in. */
   reload: () => Promise<void>;
-  /** Replaces the data with what a change call answered, without another request. */
+  /**
+   * Replaces the data with what a change call answered, without another request. Reads already on
+   * their way are dropped, since the change is newer; an update of data not loaded yet reads again.
+   */
   set: Dispatch<SetStateAction<T | null>>;
 };
 
@@ -19,12 +22,14 @@ export function useResource<T>(load: () => Promise<T>, refreshMs?: number): Reso
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const ticket = useRef(0);
+  const loaded = useRef(false);
 
   const fetchInto = useCallback(() => {
     const mine = ++ticket.current;
     return load().then(
       (value) => {
         if (mine !== ticket.current) return;
+        loaded.current = true;
         setData(value);
         setFailed(false);
       },
@@ -43,5 +48,16 @@ export function useResource<T>(load: () => Promise<T>, refreshMs?: number): Reso
     };
   }, [fetchInto, refreshMs]);
 
-  return { data, failed, reload: fetchInto, set: setData };
+  const set = useCallback<Dispatch<SetStateAction<T | null>>>((next) => {
+    ticket.current += 1;
+    setData(next);
+    // An updater of data that never loaded has nothing to apply to: fetch the whole snapshot.
+    if (typeof next === "function") {
+      if (!loaded.current) void fetchInto();
+    } else if (next !== null) {
+      loaded.current = true;
+    }
+  }, [fetchInto]);
+
+  return { data, failed, reload: fetchInto, set };
 }

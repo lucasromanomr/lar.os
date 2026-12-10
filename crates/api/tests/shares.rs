@@ -150,6 +150,9 @@ impl SambaService for Samba {
         }
         Ok(())
     }
+    async fn close_share(&self, _: &str) -> Result<(), DomainError> {
+        Ok(())
+    }
 }
 
 #[async_trait]

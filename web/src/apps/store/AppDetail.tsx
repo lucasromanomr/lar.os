@@ -2,12 +2,13 @@ import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
 import { AppIcon, Button, Card, EmptyState, Section, Spinner } from "@/design";
 import { t } from "@/i18n";
+import { DetailFacts } from "./DetailFacts";
 import { GetButton } from "./GetButton";
 import { appGlyph, categoryName, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
 import styles from "./Detail.module.css";
 
-/** Product page of one app: header, screenshots, description, what's new and facts. */
+/** Product page of one app: header band, screenshots, description, what's new and facts. */
 export function AppDetail({ id }: { id: string }) {
   const app = useAsync(id, () => storeApi.app(id));
   if (app.failed) {
@@ -21,16 +22,25 @@ function DetailBody({ app }: { app: StoreAppDto }) {
   const glyph = appGlyph(app.category);
   return (
     <article className={styles.detail}>
-      <header className={styles.hero}>
-        <AppIcon icon={glyph.icon} tone={glyph.tone} size={112} src={app.icon || null} />
-        <div className={styles.heroText}>
-          <h2 className={styles.name}>{app.name}</h2>
-          <p className={styles.tagline}>{app.tagline}</p>
-          <p className={styles.developer}>{app.developer || app.author}</p>
-          <div className={styles.heroActions}>
-            <GetButton app={app} size="md" />
+      <header className={`${styles.band} sq`} data-tone={glyph.tone}>
+        <div className={styles.hero}>
+          <span className={styles.icon}>
+            <AppIcon icon={glyph.icon} tone={glyph.tone} size={112} src={app.icon || null} className={styles.iconTile} />
+          </span>
+          <div className={styles.heroText}>
+            <h2 className={styles.name}>{app.name}</h2>
+            <p className={styles.tagline}>{app.tagline}</p>
+            <p className={styles.developer}>{app.developer || app.author}</p>
+            <div className={styles.heroActions}>
+              <GetButton app={app} size="md" />
+            </div>
           </div>
         </div>
+        <dl className={styles.strip}>
+          <Meta label={t("apps.store.category")} value={categoryName(app.category)} />
+          <Meta label={t("apps.store.version")} value={app.version} />
+          <Meta label={t("apps.store.architectures")} value={app.architectures.join(", ") || t("apps.store.anyArch")} />
+        </dl>
       </header>
 
       {app.screenshots.length > 0 && (
@@ -62,24 +72,15 @@ function DetailBody({ app }: { app: StoreAppDto }) {
         </Section>
       )}
 
-      <Section inset={false} title={t("apps.store.information")}>
-        <dl className={styles.facts}>
-          <Fact label={t("apps.store.developer")} value={app.developer || app.author} />
-          <Fact label={t("apps.store.category")} value={categoryName(app.category)} />
-          <Fact label={t("apps.store.version")} value={app.version} />
-          <Fact label={t("apps.store.updated")} value={app.updatedAt ?? ""} />
-          <Fact label={t("apps.store.architectures")} value={app.architectures.join(", ") || t("apps.store.anyArch")} />
-          <Fact label={t("apps.store.webPort")} value={app.webPort === null ? t("apps.store.noWebPage") : String(app.webPort)} />
-        </dl>
-      </Section>
+      <DetailFacts app={app} />
     </article>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Meta({ label, value }: { label: string; value: string }) {
   if (!value) return null;
   return (
-    <div className={styles.fact}>
+    <div className={styles.meta}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>

@@ -146,6 +146,7 @@ fn state() -> RemoteMountsState {
         mount: MountRemote::new(deps.clone()),
         unmount: UnmountRemote::new(deps),
         discover: DiscoverShares::new(Arc::new(Browser)),
+        tasks: tokio_util::task::TaskTracker::new(),
     }
 }
 

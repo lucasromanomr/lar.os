@@ -40,14 +40,15 @@ impl CustomApp {
     pub fn check(&self) -> Result<(), DomainError> {
         let name = self.name.trim();
         if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
-            return Err(DomainError::Invalid(
-                "the name must have 1 to 64 characters".into(),
-            ));
+            return Err(super::app_settings::name_length());
         }
         if let Some(icon) = &self.icon {
             let web = icon.starts_with("https://") || icon.starts_with("http://");
             if !web || icon.len() > 2048 || icon.chars().any(|c| c.is_whitespace() || c.is_control()) {
-                return Err(DomainError::Invalid("the icon must be an http(s) link".into()));
+                return Err(DomainError::invalid(
+                    "app_icon_not_link",
+                    "the icon must be an http(s) link",
+                ));
             }
         }
         let path = &self.web_path;
@@ -55,10 +56,16 @@ impl CustomApp {
             || path.len() > 256
             || path.chars().any(|c| c.is_whitespace() || c.is_control())
         {
-            return Err(DomainError::Invalid("the web path must start with /".into()));
+            return Err(DomainError::invalid(
+                "app_web_path_relative",
+                "the web path must start with /",
+            ));
         }
         if self.web_port == Some(0) {
-            return Err(DomainError::Invalid("the web port cannot be 0".into()));
+            return Err(DomainError::invalid(
+                "app_web_port_zero",
+                "the web port cannot be 0",
+            ));
         }
         Ok(())
     }
@@ -126,7 +133,7 @@ mod tests {
                 ..app()
             },
         ] {
-            assert!(matches!(bad.check(), Err(DomainError::Invalid(_))), "{bad:?}");
+            assert!(matches!(bad.check(), Err(DomainError::Rule { .. })), "{bad:?}");
         }
     }
 }

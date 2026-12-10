@@ -6,7 +6,8 @@ use lar_domain::DomainError;
 use lar_domain::files::{Entry, EntryKind, RelativePath, Trash, TrashItem};
 use sqlx::SqlitePool;
 
-use super::jail::{Jail, ensure_free, entry_at, io_error, kind_of, move_path, remove_any, tree_size};
+use super::jail::{Jail, ensure_free, entry_at, io_error, kind_of, remove_any, tree_size};
+use super::moving::{MoveError, move_path};
 
 /// Trash on the local disk: items wait in `<trash dir>/<id>`, described by a
 /// row in `files_trash`.
@@ -15,6 +16,9 @@ pub struct LocalTrash {
     jail: Jail,
     dir: PathBuf,
     db: SqlitePool,
+    /// Marks the rows this process has claimed (`pending`). A row claimed by an
+    /// earlier run was cut short by a crash or restart and gets recovered.
+    run: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -50,10 +54,13 @@ impl LocalTrash {
     /// Creates both folders if missing. Blocking: call at start-up.
     pub fn open(files_root: &Path, trash_dir: PathBuf, db: SqlitePool) -> Result<Self, DomainError> {
         std::fs::create_dir_all(&trash_dir).map_err(|e| DomainError::external("trash folder", e))?;
+        let mut bytes = [0u8; 8];
+        getrandom::fill(&mut bytes).map_err(|e| DomainError::external("random source", e))?;
         Ok(Self {
             jail: Jail::open(files_root)?,
             dir: trash_dir,
             db,
+            run: i64::from_ne_bytes(bytes) | 1, // never 0, which means "not pending"
         })
     }
 
@@ -61,15 +68,29 @@ impl LocalTrash {
         self.dir.join(id.to_string())
     }
 
-    async fn row(&self, id: i64) -> Result<Row, DomainError> {
+    /// Claims a visible item for this operation; other requests see `NotFound`
+    /// until [`LocalTrash::release`] or [`LocalTrash::forget`].
+    async fn claim(&self, id: i64) -> Result<Row, DomainError> {
         sqlx::query_as::<_, Row>(
-            "SELECT id, original_path, name, kind, size_bytes, trashed_at FROM files_trash WHERE id = ?",
+            "UPDATE files_trash SET pending = ? WHERE id = ? AND pending = 0 \
+             RETURNING id, original_path, name, kind, size_bytes, trashed_at",
         )
+        .bind(self.run)
         .bind(id)
         .fetch_optional(&self.db)
         .await
         .map_err(db_error)?
         .ok_or_else(|| DomainError::NotFound(format!("trash item {id}")))
+    }
+
+    /// Makes a claimed item visible again.
+    async fn release(&self, id: i64) -> Result<(), DomainError> {
+        sqlx::query("UPDATE files_trash SET pending = 0 WHERE id = ?")
+            .bind(id)
+            .execute(&self.db)
+            .await
+            .map_err(db_error)?;
+        Ok(())
     }
 
     async fn forget(&self, id: i64) -> Result<(), DomainError> {
@@ -78,6 +99,36 @@ impl LocalTrash {
             .execute(&self.db)
             .await
             .map_err(db_error)?;
+        Ok(())
+    }
+
+    /// Rows a previous run left claimed: shown again when their slot holds the
+    /// item, dropped when it does not (the move never happened or had finished).
+    /// A slot that cannot be checked keeps its row and fails the listing.
+    async fn recover_interrupted(&self) -> Result<(), DomainError> {
+        let stale: Vec<i64> = sqlx::query_scalar("SELECT id FROM files_trash WHERE pending NOT IN (0, ?)")
+            .bind(self.run)
+            .fetch_all(&self.db)
+            .await
+            .map_err(db_error)?;
+        for id in stale {
+            let sql = match tokio::fs::symlink_metadata(self.slot(id)).await {
+                Ok(_) => "UPDATE files_trash SET pending = 0 WHERE id = ? AND pending NOT IN (0, ?)",
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    "DELETE FROM files_trash WHERE id = ? AND pending NOT IN (0, ?)"
+                }
+                Err(e) => return Err(DomainError::external("trash", e)),
+            };
+            // The predicate is checked again when the statement runs: another
+            // listing may have recovered the row meanwhile and a restore or
+            // purge claimed it for this run, and that claim must stay.
+            sqlx::query(sql)
+                .bind(id)
+                .bind(self.run)
+                .execute(&self.db)
+                .await
+                .map_err(db_error)?;
+        }
         Ok(())
     }
 
@@ -91,6 +142,19 @@ impl LocalTrash {
             }
         }
         Ok(())
+    }
+
+    async fn restore_claimed(&self, id: i64, path: &RelativePath) -> Result<PathBuf, DomainError> {
+        self.make_parents(path).await?;
+        let target = self.jail.location(path).await?;
+        ensure_free(&target, path).await?;
+        match move_path(&self.slot(id), &target).await {
+            Ok(()) => {}
+            // The item is back in place; only leftovers in the slot remain.
+            Err(MoveError::SourceLeft(e)) => tracing::warn!(id, error = %e, "trash slot not fully removed"),
+            Err(MoveError::NotMoved(e)) => return Err(io_error(e, path)),
+        }
+        Ok(target)
     }
 }
 
@@ -126,29 +190,42 @@ impl Trash for LocalTrash {
         };
 
         // The row first: its AUTOINCREMENT id names the slot and is never reused.
+        // It stays pending (hidden, unclaimable) until the item sits in its slot.
         let id: i64 = sqlx::query_scalar(
-            "INSERT INTO files_trash (original_path, name, kind, size_bytes, trashed_at) \
-             VALUES (?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO files_trash (original_path, name, kind, size_bytes, trashed_at, pending) \
+             VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(path.as_str())
         .bind(&item.name)
         .bind(kind.as_str())
         .bind(i64::try_from(size_bytes).unwrap_or(i64::MAX))
         .bind(i64::try_from(secs).unwrap_or(i64::MAX))
+        .bind(self.run)
         .fetch_one(&self.db)
         .await
         .map_err(db_error)?;
-        if let Err(e) = move_path(&from, &self.slot(id)).await {
-            self.forget(id).await?;
-            return Err(io_error(e, path));
+        match move_path(&from, &self.slot(id)).await {
+            Ok(()) => {}
+            Err(MoveError::NotMoved(e)) => {
+                self.forget(id).await?;
+                return Err(io_error(e, path));
+            }
+            // The whole item is in the trash but part of it is still at the
+            // source: keep the row so the copy stays listed and restorable.
+            Err(MoveError::SourceLeft(e)) => {
+                self.release(id).await?;
+                return Err(io_error(e, path));
+            }
         }
+        self.release(id).await?;
         Ok(TrashItem { id, ..item })
     }
 
     async fn list(&self) -> Result<Vec<TrashItem>, DomainError> {
+        self.recover_interrupted().await?;
         sqlx::query_as::<_, Row>(
             "SELECT id, original_path, name, kind, size_bytes, trashed_at FROM files_trash \
-             ORDER BY trashed_at DESC, id DESC",
+             WHERE pending = 0 ORDER BY trashed_at DESC, id DESC",
         )
         .fetch_all(&self.db)
         .await
@@ -159,29 +236,37 @@ impl Trash for LocalTrash {
     }
 
     async fn restore(&self, id: i64) -> Result<Entry, DomainError> {
-        let item = self.row(id).await?.into_item()?;
+        let item = self.claim(id).await?.into_item()?;
         let path = item.original_path;
-        self.make_parents(&path).await?;
-        let target = self.jail.location(&path).await?;
-        ensure_free(&target, &path).await?;
-        move_path(&self.slot(id), &target)
-            .await
-            .map_err(|e| io_error(e, &path))?;
-        self.forget(id).await?;
-        entry_at(&target, path).await
+        match self.restore_claimed(id, &path).await {
+            Ok(target) => {
+                self.forget(id).await?;
+                entry_at(&target, path).await
+            }
+            Err(e) => {
+                self.release(id).await?;
+                Err(e)
+            }
+        }
     }
 
     async fn purge(&self, id: i64) -> Result<(), DomainError> {
-        self.row(id).await?;
+        self.claim(id).await?;
         let slot = self.slot(id);
-        match tokio::task::spawn_blocking(move || remove_any(&slot))
+        let removed = tokio::task::spawn_blocking(move || remove_any(&slot))
             .await
-            .map_err(|e| DomainError::external("files", e))?
-        {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            .map_err(|e| DomainError::external("files", e));
+        match removed {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Ok(Err(e)) => {
+                self.release(id).await?;
                 return Err(DomainError::external("trash", e));
             }
-            _ => {}
+            Err(e) => {
+                self.release(id).await?;
+                return Err(e);
+            }
         }
         self.forget(id).await
     }
@@ -304,5 +389,73 @@ mod tests {
         assert_eq!(link.kind, EntryKind::Symlink);
         f.trash.purge(link.id).await.unwrap();
         assert!(f._tmp.path().join("outside/secret").exists());
+    }
+
+    #[tokio::test]
+    async fn claimed_items_are_hidden_and_interrupted_ones_recovered() {
+        let f = fixture().await;
+        let item = f.trash.put(&p("docs/a.txt")).await.unwrap();
+        // While one request holds the item, the others cannot see or touch it.
+        f.trash.claim(item.id).await.unwrap();
+        assert!(f.trash.list().await.unwrap().is_empty());
+        assert!(matches!(
+            f.trash.purge(item.id).await,
+            Err(DomainError::NotFound(_))
+        ));
+        assert!(matches!(
+            f.trash.restore(item.id).await,
+            Err(DomainError::NotFound(_))
+        ));
+
+        // A new run (after a crash) finds the claim stale: the slot holds the
+        // item, so it shows again; a claimed row without a slot is dropped.
+        let lost = f.trash.put(&p("docs/sub")).await.unwrap();
+        f.trash.claim(lost.id).await.unwrap();
+        fs::remove_dir_all(f.bin.join(lost.id.to_string())).unwrap();
+        let next_run = LocalTrash {
+            run: f.trash.run + 2,
+            ..f.trash.clone()
+        };
+        assert_eq!(next_run.list().await.unwrap(), std::slice::from_ref(&item));
+    }
+
+    #[tokio::test]
+    async fn recovery_leaves_fresh_claims_alone() {
+        let f = fixture().await;
+        let kept = f.trash.put(&p("docs/a.txt")).await.unwrap();
+        let gone = f.trash.put(&p("docs/sub")).await.unwrap();
+        // Another listing already recovered both rows, then this run claimed
+        // them again (a restore in progress); the slot of one is already empty.
+        f.trash.claim(kept.id).await.unwrap();
+        f.trash.claim(gone.id).await.unwrap();
+        fs::remove_dir_all(f.bin.join(gone.id.to_string())).unwrap();
+        f.trash.recover_interrupted().await.unwrap();
+        let pending: Vec<i64> = sqlx::query_scalar("SELECT pending FROM files_trash ORDER BY id")
+            .fetch_all(&f.trash.db)
+            .await
+            .unwrap();
+        assert_eq!(pending, [f.trash.run, f.trash.run]);
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_slot_keeps_its_row() {
+        let f = fixture().await;
+        let item = f.trash.put(&p("docs/a.txt")).await.unwrap();
+        f.trash.claim(item.id).await.unwrap();
+        // A trash folder that is a file makes every slot check fail with
+        // NotADirectory instead of NotFound.
+        let blocked = f._tmp.path().join("blocked");
+        fs::write(&blocked, "").unwrap();
+        let next_run = LocalTrash {
+            run: f.trash.run + 2,
+            dir: blocked,
+            ..f.trash.clone()
+        };
+        assert!(next_run.list().await.is_err());
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM files_trash")
+            .fetch_one(&f.trash.db)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1);
     }
 }

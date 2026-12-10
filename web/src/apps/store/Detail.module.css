@@ -10,10 +10,29 @@
   padding: 0 var(--space-6) var(--space-8);
 }
 
+/* Header band: a wash of the app's colour behind the icon, fading into the panel. */
+.band {
+  --sq-r: var(--radius-2xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--tone-a) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--tone-b) 12%, var(--surface)), var(--surface));
+  box-shadow: 0 0 0 0.5px var(--border), var(--shadow-xs);
+}
+
 .hero {
   display: flex;
   align-items: center;
   gap: var(--space-5);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  filter: drop-shadow(0 12px 22px color-mix(in srgb, var(--tone-b) 40%, transparent)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.12));
 }
 
 .heroText {
@@ -28,6 +47,7 @@
   font-size: var(--text-title1);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
 }
 
 .tagline {
@@ -37,32 +57,77 @@
 .developer {
   color: var(--accent);
   font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
 }
 
 .heroActions {
   margin-top: var(--space-3);
 }
 
-/* Screenshots: one row that scrolls sideways and snaps to each picture. */
+/* Three quick facts under the hero, split by hairlines, like a store's info strip. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: var(--space-4);
+  border-top: 0.5px solid var(--separator);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+
+.meta + .meta {
+  border-left: 0.5px solid var(--separator);
+}
+
+.meta dt {
+  color: var(--label-3);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.meta dd {
+  max-width: 100%;
+  color: var(--label-2);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Screenshots: one row that bleeds to the panel edges, scrolls sideways and snaps. */
 .shots {
   display: flex;
   gap: var(--space-3);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-6)) 0;
+  padding: var(--space-2) var(--space-6) var(--space-3);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  padding-bottom: var(--space-2);
+  scroll-padding-inline: var(--space-6);
+  scrollbar-width: none;
 }
 
 .shot {
   --sq-r: var(--radius-lg);
   flex: none;
-  width: min(520px, 80%);
+  width: min(480px, 78%);
   aspect-ratio: 16 / 10;
   overflow: hidden;
   background: var(--fill-2);
+  box-shadow: 0 0 0 0.5px var(--border), var(--shadow-sm);
   scroll-snap-align: start;
 }
 
 .shot img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -72,6 +137,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  max-width: 68ch;
   line-height: var(--leading);
   white-space: pre-line;
 }
@@ -87,10 +153,23 @@
   line-height: var(--leading);
 }
 
+/* Information: a card of cells; each cell draws its own hairline, so a short last row stays clean. */
 .facts {
+  --sq-r: var(--radius-lg);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 50%), 1fr));
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--border), var(--shadow-xs);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  box-shadow: 0.5px 0.5px 0 0 var(--separator);
 }
 
 .fact dt {
@@ -104,11 +183,31 @@
 }
 
 @container (max-width: 520px) {
+  .detail {
+    gap: var(--space-5);
+    padding-inline: var(--space-4);
+  }
+
+  .band {
+    padding: var(--space-4);
+  }
+
   .hero {
-    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .iconTile {
+    --size: 88px !important;
+    --sq-r: 20px !important;
   }
 
   .name {
     font-size: var(--text-title2);
+  }
+
+  .shots {
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+    scroll-padding-inline: var(--space-4);
   }
 }

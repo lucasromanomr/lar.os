@@ -21,7 +21,7 @@ impl InstallCustomApp {
 
     /// Fills in the LarOS's variables and moves `/DATA` paths like a store file;
     /// named volumes (including `external` ones a migration keeps) stay as written.
-    /// Ports are not moved: a clash is reported as `Conflict`.
+    /// Ports are not moved: a clash is reported as an `app_port_in_use` conflict.
     pub async fn execute(&self, app: CustomApp) -> Result<JobTicket, DomainError> {
         app.check()?;
         let defaults = &self.rt.defaults;
@@ -141,12 +141,21 @@ mod tests {
         let install = InstallCustomApp::new(world.runtime());
         assert!(matches!(
             install.execute(custom("services: [")).await,
-            Err(DomainError::Invalid(_))
+            Err(DomainError::Rule {
+                code: "compose_file_broken",
+                ..
+            })
         ));
         world.taken(&[8000]);
         let busy = install
             .execute(custom("services:\n  a:\n    image: x\n    ports: ['8000:80']\n"))
             .await;
-        assert!(matches!(busy, Err(DomainError::Conflict(_))));
+        assert!(matches!(
+            busy,
+            Err(DomainError::Rule {
+                code: "app_port_in_use",
+                ..
+            })
+        ));
     }
 }

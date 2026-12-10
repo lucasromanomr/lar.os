@@ -11,7 +11,7 @@ const job = (id: number, appId: string, phase: JobDto["phase"], progress = 0): J
   bytesDone: 0,
   bytesTotal: 0,
   message: "",
-  error: null,
+  error: null, errorCode: null, errorParams: {},
 });
 
 describe("app jobs", () => {

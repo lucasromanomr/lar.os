@@ -1,6 +1,7 @@
 mod bollard_engine;
 mod broadcast_app_events;
 mod compose_sources;
+mod convert_error;
 mod docker_cli;
 mod docker_compose_cli;
 mod docker_convert;
@@ -22,7 +23,7 @@ pub use bollard_engine::BollardEngine;
 pub use broadcast_app_events::BroadcastAppEvents;
 pub use compose_sources::LarComposeSources;
 pub use docker_compose_cli::DockerComposeCli;
-pub(crate) use docker_convert::{PROJECT_LABEL, map_err};
+pub(crate) use docker_convert::{COMPONENT_LABEL, PROJECT_LABEL, map_err};
 pub use host::{docker_arch, host_timezone};
 pub use host_gpu_probe::HostGpuProbe;
 pub use local_app_files::LocalAppFiles;

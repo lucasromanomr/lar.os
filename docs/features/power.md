@@ -116,8 +116,12 @@ Chosen once at start by a probe, in this order:
 ```json
 { "range": "week", "points": [{ "start": "2026-12-04T03:00:00Z", "kwh": 0.152 }],
   "totalKwh": 1.03, "cost": 0.82, "currency": "BRL", "tariffPerKwh": 0.8,
-  "source": "piPmic", "includesPeripherals": false }
+  "source": "piPmic", "includesPeripherals": false, "utcOffset": -10800 }
 ```
+
+`utcOffset` is the offset (seconds east of UTC) the days and months were cut at. The UI labels
+points in that calendar, not the browser's, so a bucket that starts at a server-local midnight is
+named after that server-local day or month.
 
 | Range | Points |
 |---|---|
