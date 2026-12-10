@@ -20,3 +20,4 @@ pub use local_app_files::LocalAppFiles;
 pub use proc_host_ports::ProcHostPorts;
 pub use sqlite_app_repository::SqliteAppRepository;
 pub use tokio_task_runner::TokioTaskRunner;
+pub(crate) use docker_convert::{PROJECT_LABEL, map_err};
