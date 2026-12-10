@@ -6,6 +6,7 @@
 pub mod auth;
 pub mod error;
 pub mod files;
+pub mod network;
 pub mod system;
 pub mod terminal;
 

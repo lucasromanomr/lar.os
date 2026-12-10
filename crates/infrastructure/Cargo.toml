@@ -20,9 +20,9 @@ bytes.workspace = true
 rustix.workspace = true
 tempfile.workspace = true
 tokio-util.workspace = true
-
-[dev-dependencies]
 futures-util.workspace = true
+zbus.workspace = true
+serde.workspace = true
 
 [lints]
 workspace = true

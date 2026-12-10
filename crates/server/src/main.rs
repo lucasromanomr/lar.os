@@ -2,6 +2,7 @@
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
 mod config;
+mod network_watch;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::files::FilesState;
+use lar_api::network::NetworkState;
 use lar_api::system::SystemState;
 use lar_api::terminal::TerminalState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
@@ -17,14 +19,22 @@ use lar_application::files::{
     CreateDirectory, DeleteFromTrash, DownloadFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
     RestoreFromTrash, TrashEntry, UploadFile,
 };
+use lar_application::network::{
+    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
+    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+};
 use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::terminal::OpenTerminal;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
+use lar_infrastructure::network::{
+    NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+};
 use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
 use lar_infrastructure::terminal::PtyShellSpawner;
+use tokio_util::sync::CancellationToken;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
 
@@ -57,6 +67,32 @@ async fn main() -> anyhow::Result<()> {
         restore: RestoreFromTrash::new(trash.clone()),
         delete_from_trash: DeleteFromTrash::new(trash),
     };
+    let nm = NmBus::default();
+    let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
+    let network_changes = ChangeCoordinator::new(
+        Arc::new(NetworkManagerCheckpoints::new(nm.clone())),
+        Arc::new(SqlitePrimaryLinkStore::new(db.clone())),
+        Arc::new(SystemClock),
+        Arc::new(OsTokenSource),
+    );
+    let network = NetworkState {
+        status: GetNetworkStatus::new(network_control.clone(), network_changes.clone()),
+        scan: ScanWifi::new(network_control.clone()),
+        list_networks: ListWifiNetworks::new(network_control.clone()),
+        connect: ConnectWifi::new(network_control.clone(), network_changes.clone()),
+        disconnect: DisconnectWifi::new(network_control.clone(), network_changes.clone()),
+        forget: ForgetWifi::new(network_control.clone(), network_changes.clone()),
+        set_wifi_enabled: SetWifiEnabled::new(network_control.clone(), network_changes.clone()),
+        set_primary: SetPrimaryLink::new(network_control.clone(), network_changes.clone()),
+        confirm: ConfirmChange::new(network_changes.clone()),
+    };
+    let shutdown = CancellationToken::new();
+    tokio::spawn(network_watch::keep_primary_link(
+        ReapplyPrimaryLink::new(network_control, network_changes),
+        nm,
+        shutdown.clone(),
+    ));
+
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db));
     let hasher = Arc::new(Argon2PasswordHasher);
@@ -87,6 +123,7 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        network,
     };
 
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
@@ -103,5 +140,7 @@ async fn main() -> anyhow::Result<()> {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
+    // Stops the network watcher; re-applying is idempotent, so stopping it midway is safe.
+    shutdown.cancel();
     Ok(())
 }
