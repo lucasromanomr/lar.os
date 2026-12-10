@@ -6,6 +6,7 @@
 pub mod apps;
 pub mod auth;
 pub mod certificates;
+pub mod cloudflare;
 pub mod disks;
 pub mod error;
 pub mod files;
@@ -50,6 +51,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/terminal", terminal::routes(state.terminal))
         .nest("/api/v1/gateway", gateway::routes(state.gateway))
         .nest("/api/v1/certificates", certificates::routes(state.certificates))
+        .nest("/api/v1/cloudflare", cloudflare::routes(state.cloudflare))
         .nest("/api/v1/tailscale", tailscale::routes(state.tailscale))
         .nest("/api/v1/migration", migration::routes(state.migration))
         .nest("/api/v1/disks", disks::routes(state.disks))

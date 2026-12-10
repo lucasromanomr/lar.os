@@ -12,7 +12,7 @@ mod update;
 use axum::Router;
 use axum::routing::{get, patch};
 use lar_application::auth::{Authenticate, Login, Logout};
-use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_domain::gateway::Route;
 use serde::Serialize;
 use ts_rs::TS;
@@ -34,6 +34,8 @@ pub struct GatewayState {
     pub logout: Logout,
     pub authenticate: Authenticate,
     pub upstreams: Upstreams,
+    /// Which local proxies may tell the real client address.
+    pub trust: ProxyTrust,
 }
 
 /// Routes under `/api/v1/gateway`.
