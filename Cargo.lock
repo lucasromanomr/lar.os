@@ -1013,6 +1013,8 @@ dependencies = [
  "lar-application",
  "lar-domain",
  "lar-infrastructure",
+ "sha2",
+ "tempfile",
  "tokio",
  "tower-http",
  "tracing",

@@ -1,6 +1,7 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod backup_check;
 mod config;
 mod migrate;
 

@@ -19,8 +19,29 @@ A migração acontece **na mesma máquina**: o Lar é instalado ao lado do siste
 5. **Idempotente.** Rodar de novo não duplica nada: conta só é criada se o Lar não tem conta; app já presente no Lar é pulado.
 6. **Formatos, não código.** O Lar lê os formatos de dados das origens. Nenhum código delas é copiado (Home io é AGPL, umbrelOS é PolyForm Noncommercial).
 
+## Passo 0: backup completo (obrigatório)
+Nada é aplicado sem um backup verificado do sistema antigo. Para o Home io:
+
+```sh
+sudo scripts/backup-homeio.sh /media/usb [--all-data] [--live]
+```
+
+O script lê o `.env` do Home io sem executá-lo e grava `homeio-backup-<data UTC>/` com:
+- `database.dump`: `pg_dump` do Postgres, conferido com `pg_restore --list`;
+- `config.tar.gz`: `.env`, pastas dos stacks (compose e `.env` de cada app), `/etc/homeio`, Samba, cloudflared, unidades systemd do Home io, `fstab`, `hostname`, `timezone`;
+- `appdata.tar`: pastas de dados dos apps (`STORE_APP_DATA_ROOT` e `<FILES_ROOT>/AppData`);
+- `volumes/<nome>.tar`: cada volume nomeado do Docker;
+- `files.tar`: o resto de `FILES_ROOT`, só com `--all-data` (pode ser enorme; exige destino fora de `/DATA`);
+- `system/`: `docker inspect`, listas de contêineres e volumes, `crontab`, dados do sistema;
+- `RESTORE.md`: como restaurar, passo a passo;
+- `MANIFEST`: escrito por último, com o `sha256` de cada arquivo. Sem `MANIFEST`, o backup não terminou.
+
+Regras do script: exige root; recusa destino dentro do que está sendo copiado; confere o espaço livre (com 10% de folga); avisa quando o destino está no mesmo disco dos dados (protege contra erro de migração, não contra disco com defeito). Por padrão para os contêineres em execução durante a cópia dos dados, para que bancos de apps fiquem consistentes, e os reinicia no fim, mesmo se algo falhar; `--live` copia sem parar.
+
+`lar migrate homeio --apply --backup <pasta>` só aplica se a pasta tem um `MANIFEST` desse script e se o banco e a configuração batem com os checksums.
+
 ## Onde roda
-- Pela linha de comando, como root no servidor: `lar migrate homeio` mostra a prévia; `lar migrate homeio --apply` aplica. É o caminho do instalador e o único que pode criar a conta, porque antes da migração o Lar ainda não tem ninguém logado.
+- Pela linha de comando, como root no servidor: `lar migrate homeio` mostra a prévia; `lar migrate homeio --apply --backup <pasta>` aplica. É o caminho do instalador e o único que pode criar a conta, porque antes da migração o Lar ainda não tem ninguém logado.
 - Pela API, com sessão: `GET /api/v1/migration/homeio` devolve a mesma prévia, para a tela de Ajustes.
 
 ## Home io 2.0
@@ -110,7 +131,16 @@ Detecção: pasta `runtipi` com `state/` e `.env` (caminho informado pelo usuár
 - `application/migration`: `PreviewMigration` (lê e monta a prévia) e `RunMigration` (aplica o que já é possível e devolve a lista com `done`).
 - `infrastructure/migration`: `HomeioSource` (lê `.env`, Postgres e compose; converte senha e compose). Uma origem nova é outro adaptador da mesma porta.
 - `api/migration`: `GET /api/v1/migration/homeio`.
-- `server`: subcomando `lar migrate homeio [--apply]` e `LAR_HOMEIO_ENV`.
+- `server`: subcomando `lar migrate homeio [--apply --backup <pasta>]`, a checagem do backup e `LAR_HOMEIO_ENV`.
+- `scripts/backup-homeio.sh`: o backup do passo 0, em shell porque roda antes de o Lar estar instalado.
+
+## Troca no Pi do Lucas (roteiro)
+1. Backup: `sudo scripts/backup-homeio.sh <disco externo>`; copiar a pasta também para o Mac.
+2. Instalar o binário do Lar (compilado fora do Pi) com `LAR_FILES_ROOT=/DATA`, numa porta livre, ainda sem desligar o Home io.
+3. `lar migrate homeio` e conferir a prévia.
+4. `lar migrate homeio --apply --backup <pasta>`: conta criada; apps adotados quando o módulo de apps existir.
+5. Entrar no Lar, conferir apps e arquivos; só então parar o `home-server`.
+6. Volta: `systemctl start home-server` (e, se preciso, o `RESTORE.md` do backup).
 
 ## Casos de borda
 - Home io parado: o banco ainda responde (Postgres é outro serviço). Postgres parado: erro "indisponível" com a dica de iniciá-lo.
