@@ -8,6 +8,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 ## Screen layout
 - **Sidebar** (`SplitView` + `Sidebar`):
   - Favorites: **Home** (the files root), **Documents** (`Documents`), **Downloads** (`Downloads`), **Media** (`Media`).
+  - **Locations**: USB drives and network shares from `GET /api/v1/volumes` (see `volumes.md`), refreshed every 15 seconds so a drive that was just plugged in shows up. USB drives get an orange icon and SMB/NFS shares a teal one; a share that is not mounted is greyed out with "Not mounted" and cannot be opened. The group is hidden when there are no volumes.
   - **Trash**.
   - At the bottom, disk usage: the biggest disk the system metrics report, with a bar and "x free of y". Known shortcut: the client does not know which disk holds the files root, so it shows the biggest one.
 - **Toolbar**: sidebar toggle, back and forward, the folder name (its menu jumps to any enclosing folder), search in the folder, view mode (icons or list), sort, new folder and upload.

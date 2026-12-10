@@ -105,6 +105,15 @@
   transition: transform var(--duration-base) var(--ease-spring);
 }
 
+.grid > li {
+  min-width: 0;
+}
+
+/* Link shortcuts are anchors; they look like the app buttons. */
+a.gridApp {
+  text-decoration: none;
+}
+
 .gridApp:active {
   transform: scale(0.92);
 }
