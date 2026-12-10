@@ -7,7 +7,9 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::apps::{AppRepository, CustomApp, InstalledApp};
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
-use lar_domain::migration::{AppInstaller, LegacyStacks, MigrationSource, Snapshot, SourceAccount, SourceKind};
+use lar_domain::migration::{
+    AppInstaller, LegacyStacks, MigrationSource, Snapshot, SourceAccount, SourceKind,
+};
 
 pub struct FixedSource(pub Snapshot);
 

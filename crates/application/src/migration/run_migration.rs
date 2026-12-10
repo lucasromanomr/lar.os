@@ -114,7 +114,10 @@ mod tests {
     #[tokio::test]
     async fn creates_the_account_with_the_old_password_hash() {
         let users = Arc::new(MemoryUsers::default());
-        let plan = run(users.clone(), Arc::default(), vec![]).execute().await.unwrap();
+        let plan = run(users.clone(), Arc::default(), vec![])
+            .execute()
+            .await
+            .unwrap();
         let item = plan.items.iter().find(|i| i.kind == ItemKind::Account).unwrap();
         assert_eq!(item.action, Action::Done);
         let stored = users
@@ -128,8 +131,14 @@ mod tests {
     #[tokio::test]
     async fn running_twice_does_not_duplicate() {
         let users = Arc::new(MemoryUsers::default());
-        run(users.clone(), Arc::default(), vec![]).execute().await.unwrap();
-        let plan = run(users.clone(), Arc::default(), vec![]).execute().await.unwrap();
+        run(users.clone(), Arc::default(), vec![])
+            .execute()
+            .await
+            .unwrap();
+        let plan = run(users.clone(), Arc::default(), vec![])
+            .execute()
+            .await
+            .unwrap();
         let item = plan.items.iter().find(|i| i.kind == ItemKind::Account).unwrap();
         assert_eq!(item.note, Some(Note::AccountExists));
         assert_eq!(users.0.lock().unwrap().len(), 1);
@@ -138,10 +147,14 @@ mod tests {
     #[tokio::test]
     async fn takes_every_app_over() {
         let world = Arc::new(Recorder::default());
-        let plan = run(Arc::default(), world.clone(), vec![app("jellyfin"), app("immich")])
-            .execute()
-            .await
-            .unwrap();
+        let plan = run(
+            Arc::default(),
+            world.clone(),
+            vec![app("jellyfin"), app("immich")],
+        )
+        .execute()
+        .await
+        .unwrap();
         let apps: Vec<_> = plan.items.iter().filter(|i| i.kind == ItemKind::App).collect();
         assert!(apps.iter().all(|i| i.action == Action::Done));
         assert_eq!(world.calls.lock().unwrap().len(), 4);
@@ -153,13 +166,29 @@ mod tests {
             fail_install: true,
             ..Recorder::default()
         });
-        let plan = run(Arc::default(), world.clone(), vec![app("jellyfin"), app("immich")])
-            .execute()
-            .await
-            .unwrap();
+        let plan = run(
+            Arc::default(),
+            world.clone(),
+            vec![app("jellyfin"), app("immich")],
+        )
+        .execute()
+        .await
+        .unwrap();
         let apps: Vec<_> = plan.items.iter().filter(|i| i.kind == ItemKind::App).collect();
-        assert!(apps.iter().all(|i| i.action == Action::Manual && i.note == Some(Note::AdoptionFailed)));
+        assert!(
+            apps.iter()
+                .all(|i| i.action == Action::Manual && i.note == Some(Note::AdoptionFailed))
+        );
         assert!(apps[0].reason.as_deref().unwrap().contains("8096"));
-        assert_eq!(world.calls.lock().unwrap().iter().filter(|c| c.starts_with("restore")).count(), 2);
+        assert_eq!(
+            world
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| c.starts_with("restore"))
+                .count(),
+            2
+        );
     }
 }

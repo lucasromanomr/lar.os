@@ -88,7 +88,10 @@ mod tests {
     #[tokio::test]
     async fn parks_the_old_app_then_installs_it_in_lar() {
         let world = Arc::new(Recorder::default());
-        adopt(&world).execute(SourceKind::Homeio, &jellyfin(None)).await.unwrap();
+        adopt(&world)
+            .execute(SourceKind::Homeio, &jellyfin(None))
+            .await
+            .unwrap();
         assert_eq!(
             *world.calls.lock().unwrap(),
             [

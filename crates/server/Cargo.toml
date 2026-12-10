@@ -17,6 +17,7 @@ lar-application.workspace = true
 lar-infrastructure.workspace = true
 lar-api.workspace = true
 anyhow.workspace = true
+async-trait.workspace = true
 axum.workspace = true
 hyper = { workspace = true, features = ["server"] }
 hyper-util = { workspace = true, features = ["server"] }

@@ -52,9 +52,9 @@ mod tests {
             users.clone(),
             Arc::new(Apps::default()),
         )
-            .execute()
-            .await
-            .unwrap();
+        .execute()
+        .await
+        .unwrap();
         let account = plan.items.iter().find(|i| i.kind == ItemKind::Account).unwrap();
         assert_eq!(account.action, Action::Import);
         assert!(!users.any_exists().await.unwrap());

@@ -285,7 +285,10 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         icon: row
             .icon_url
             .filter(|icon| icon.starts_with("https://") || icon.starts_with("http://")),
-        web_port: row.web_ui_port.and_then(|p| u16::try_from(p).ok()).filter(|p| *p != 0),
+        web_port: row
+            .web_ui_port
+            .and_then(|p| u16::try_from(p).ok())
+            .filter(|p| *p != 0),
         project: row.stack_name,
         compose,
     })

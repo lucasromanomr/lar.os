@@ -326,7 +326,10 @@ mod tests {
         let apps = find(&plan, ItemKind::App);
         assert_eq!((apps[0].action, apps[0].note), (Action::Import, None));
         assert_eq!(apps[1].note, Some(Note::ComposeMissing));
-        assert_eq!((apps[2].action, apps[2].note), (Action::Skip, Some(Note::AlreadyInLar)));
+        assert_eq!(
+            (apps[2].action, apps[2].note),
+            (Action::Skip, Some(Note::AlreadyInLar))
+        );
         assert_eq!(find(&plan, ItemKind::NetworkMount)[0].name, "//nas/media");
         let wake = find(&plan, ItemKind::Feature(FeatureKind::WakeDevices));
         assert_eq!((wake[0].action, wake[0].count), (Action::Later, Some(2)));

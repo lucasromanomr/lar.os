@@ -6,10 +6,12 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use bollard::Docker;
-use bollard::models::{ContainerSummary, ContainerSummaryStateEnum, ContainerUpdateBody, RestartPolicy, RestartPolicyNameEnum};
+use bollard::models::{
+    ContainerSummary, ContainerSummaryStateEnum, ContainerUpdateBody, RestartPolicy, RestartPolicyNameEnum,
+};
 use bollard::query_parameters::{
-    InspectContainerOptions, ListContainersOptionsBuilder, RenameContainerOptionsBuilder, StartContainerOptions,
-    StopContainerOptions,
+    InspectContainerOptions, ListContainersOptionsBuilder, RenameContainerOptionsBuilder,
+    StartContainerOptions, StopContainerOptions,
 };
 use lar_domain::DomainError;
 use lar_domain::migration::LegacyStacks;
@@ -66,7 +68,10 @@ impl DockerLegacyStacks {
 
     async fn rename(&self, id: &str, name: &str) -> Result<(), DomainError> {
         let options = RenameContainerOptionsBuilder::new().name(name).build();
-        self.docker()?.rename_container(id, options).await.map_err(map_err)
+        self.docker()?
+            .rename_container(id, options)
+            .await
+            .map_err(map_err)
     }
 }
 
@@ -77,7 +82,9 @@ impl LegacyStacks for DockerLegacyStacks {
         let mut parked = 0;
         // Stop in reverse creation order, so dependents stop before what they need.
         for c in self.containers(project).await?.iter().rev() {
-            let (Some(id), Some(name)) = (&c.id, first_name(c)) else { continue };
+            let (Some(id), Some(name)) = (&c.id, first_name(c)) else {
+                continue;
+            };
             if name.contains(PARKED) {
                 continue;
             }
@@ -107,8 +114,12 @@ impl LegacyStacks for DockerLegacyStacks {
     async fn restore(&self, project: &str) -> Result<(), DomainError> {
         let docker = self.docker()?;
         for c in self.containers(project).await? {
-            let (Some(id), Some(name)) = (&c.id, first_name(&c)) else { continue };
-            let Some((old, policy)) = unparked(name) else { continue };
+            let (Some(id), Some(name)) = (&c.id, first_name(&c)) else {
+                continue;
+            };
+            let Some((old, policy)) = unparked(name) else {
+                continue;
+            };
             self.rename(id, old).await?;
             self.set_restart(id, policy).await?;
             // shortcut: starts every parked container, also ones that were stopped before parking.
@@ -147,7 +158,10 @@ mod tests {
     fn a_parked_name_keeps_the_old_name_and_restart_policy() {
         let parked = parked_name("jellyfin", RestartPolicyNameEnum::UNLESS_STOPPED);
         assert_eq!(parked, "jellyfin.homeio-parked.unless-stopped");
-        assert_eq!(unparked(&parked), Some(("jellyfin", RestartPolicyNameEnum::UNLESS_STOPPED)));
+        assert_eq!(
+            unparked(&parked),
+            Some(("jellyfin", RestartPolicyNameEnum::UNLESS_STOPPED))
+        );
     }
 
     #[test]
