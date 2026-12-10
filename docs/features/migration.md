@@ -1,150 +1,150 @@
-# Migração de outros sistemas
+# Migrating from other systems
 
-## Objetivo
-Quem já usa outro servidor doméstico troca para o Lar sem reinstalar apps nem perder dados. Primeiro o Home io 2.0, que é o que roda hoje no Pi do Lucas; depois CasaOS, ZimaOS, umbrelOS e Runtipi.
+## Goal
+Someone who already runs another home server switches to Lar without reinstalling apps or losing data. Home io 2.0 comes first, since it is what runs on Lucas's Pi today; CasaOS, ZimaOS, umbrelOS and Runtipi follow.
 
-A migração acontece **na mesma máquina**: o Lar é instalado ao lado do sistema antigo, lê os dados dele, assume os apps e o sistema antigo é desligado. Nada é apagado do sistema antigo, então dá para voltar.
+Migration happens **on the same machine**: Lar is installed next to the old system, reads its data, takes over its apps, and the old system is then turned off. Nothing is deleted from the old system, so going back is always possible.
 
-## Princípios
-1. **Ler, nunca escrever na origem.** O Lar só lê o banco e os arquivos do sistema antigo. A única ação sobre a origem é parar os contêineres de um app na hora de assumi-lo (`docker compose -p <projeto> down`, sem `-v`).
-2. **Dados ficam onde estão.** Arquivos do usuário e dados de apps não são copiados. Com `LAR_FILES_ROOT=/DATA`, os caminhos `/DATA/...` continuam valendo.
-3. **Prévia antes de aplicar.** Toda migração mostra primeiro a lista do que vai acontecer com cada item, e só aplica quando o usuário confirma.
-4. **Cada item tem um destino claro**, com um código de motivo que a interface traduz:
-   - `import`: o Lar traz o item agora.
-   - `done`: já foi trazido (resultado da aplicação).
-   - `keep`: fica como está e continua funcionando (arquivos, contêineres soltos).
-   - `later`: o Lar ainda não tem o recurso; será trazido quando ele chegar.
-   - `manual`: precisa de uma ação do usuário (por exemplo, digitar de novo uma senha que não dá para ler).
-   - `skip`: não é trazido (com o motivo).
-5. **Idempotente.** Rodar de novo não duplica nada: conta só é criada se o Lar não tem conta; app já presente no Lar é pulado.
-6. **Formatos, não código.** O Lar lê os formatos de dados das origens. Nenhum código delas é copiado (Home io é AGPL, umbrelOS é PolyForm Noncommercial).
+## Principles
+1. **Read, never write, the source.** Lar only reads the old system's database and files. The one action on the source is stopping an app's containers when Lar takes it over (`docker compose -p <project> down`, without `-v`).
+2. **Data stays where it is.** User files and app data are not copied. With `LAR_FILES_ROOT=/DATA`, every `/DATA/...` path keeps working.
+3. **Backup first, preview before applying.** Nothing is applied without a verified backup, and every migration first shows what will happen to each item.
+4. **Every item has a clear outcome**, with a reason code the interface translates:
+   - `import`: Lar brings it over when the migration is applied.
+   - `done`: brought over by this run.
+   - `keep`: stays as it is and keeps working (files, loose containers).
+   - `later`: Lar does not have the feature yet; it comes over once it does.
+   - `manual`: the user has to act (for example, retype a password that cannot be read).
+   - `skip`: not brought over (with the reason).
+5. **Idempotent.** Running it again duplicates nothing: the account is only created when Lar has none, and apps already in Lar are skipped.
+6. **Formats, not code.** Lar reads the sources' data formats. None of their code is copied (Home io is AGPL, umbrelOS is PolyForm Noncommercial).
 
-## Passo 0: backup completo (obrigatório)
-Nada é aplicado sem um backup verificado do sistema antigo. Para o Home io:
+## Step 0: full backup (required)
+For Home io:
 
 ```sh
 sudo scripts/backup-homeio.sh /media/usb [--all-data] [--live]
 ```
 
-O script lê o `.env` do Home io sem executá-lo e grava `homeio-backup-<data UTC>/` com:
-- `database.dump`: `pg_dump` do Postgres, conferido com `pg_restore --list`;
-- `config.tar.gz`: `.env`, pastas dos stacks (compose e `.env` de cada app), `/etc/homeio`, Samba, cloudflared, unidades systemd do Home io, `fstab`, `hostname`, `timezone`;
-- `appdata.tar`: pastas de dados dos apps (`STORE_APP_DATA_ROOT` e `<FILES_ROOT>/AppData`);
-- `volumes/<nome>.tar`: cada volume nomeado do Docker;
-- `files.tar`: o resto de `FILES_ROOT`, só com `--all-data` (pode ser enorme; exige destino fora de `/DATA`);
-- `system/`: `docker inspect`, listas de contêineres e volumes, `crontab`, dados do sistema;
-- `RESTORE.md`: como restaurar, passo a passo;
-- `MANIFEST`: escrito por último, com o `sha256` de cada arquivo. Sem `MANIFEST`, o backup não terminou.
+The script reads Home io's `.env` without executing it and writes `homeio-backup-<UTC time>/` with:
+- `database.dump`: `pg_dump` of Postgres, checked with `pg_restore --list`;
+- `config.tar.gz`: `.env`, the stack folders (each app's compose and `.env`), `/etc/homeio`, Samba, cloudflared, Home io's systemd units, `fstab`, `hostname`, `timezone`;
+- `appdata.tar`: app data folders (`STORE_APP_DATA_ROOT` and `<FILES_ROOT>/AppData`);
+- `volumes/<name>.tar`: every Docker named volume;
+- `files.tar`: the rest of `FILES_ROOT`, only with `--all-data` (can be huge; needs a destination outside `/DATA`);
+- `system/`: `docker inspect`, container and volume lists, `crontab`, OS facts;
+- `RESTORE.md`: how to restore, step by step;
+- `MANIFEST`: written last, with the `sha256` of every file. No `MANIFEST` means the backup did not finish.
 
-Regras do script: exige root; recusa destino dentro do que está sendo copiado; confere o espaço livre (com 10% de folga); avisa quando o destino está no mesmo disco dos dados (protege contra erro de migração, não contra disco com defeito). Por padrão para os contêineres em execução durante a cópia dos dados, para que bancos de apps fiquem consistentes, e os reinicia no fim, mesmo se algo falhar; `--live` copia sem parar.
+Script rules: requires root; refuses a destination inside what it copies; checks free space (with 10% to spare); warns when the destination is on the data disk (that protects against migration mistakes, not a failing disk). By default it stops running containers while app data is copied, so app databases are consistent, and starts them again at the end, even on failure; `--live` copies without stopping them.
 
-`lar migrate homeio --apply --backup <pasta>` só aplica se a pasta tem um `MANIFEST` desse script e se o banco e a configuração batem com os checksums.
+`lar migrate homeio --apply --backup <dir>` only applies when the folder has a `MANIFEST` from this script and the database dump and config archive match their checksums.
 
-## Onde roda
-- Pela linha de comando, como root no servidor: `lar migrate homeio` mostra a prévia; `lar migrate homeio --apply --backup <pasta>` aplica. É o caminho do instalador e o único que pode criar a conta, porque antes da migração o Lar ainda não tem ninguém logado.
-- Pela API, com sessão: `GET /api/v1/migration/homeio` devolve a mesma prévia, para a tela de Ajustes.
+## Where it runs
+- From the command line, as root on the server: `lar migrate homeio` shows the preview; `lar migrate homeio --apply --backup <dir>` applies it. This is the installer's path and the only one that can create the account, because before the migration nobody can sign in to Lar yet.
+- From the API, with a session: `GET /api/v1/migration/homeio` returns the same preview, for the Settings screen.
 
 ## Home io 2.0
 
-### Como achar
-- Instalação nativa (a do Lucas): `/opt/home-server/.env` (variável `LAR_HOMEIO_ENV` muda o caminho). Dele saem `DATABASE_URL` (Postgres local), `STORE_STACKS_ROOT` (padrão `/var/lib/home-server/stacks`), `STORE_APP_DATA_ROOT` (padrão `/DATA/Apps`) e `FILES_ROOT` (padrão `/DATA`).
-- Instalação em Docker (contêineres `homeio` e `homeio-db`): o banco fica dentro do contêiner, sem porta publicada. Não é suportada na primeira versão; o caminho será publicar a porta do `homeio-db` ou rodar `pg_dump` dentro dele.
-- Arquivo ausente: a origem responde "indisponível" e nada acontece.
+### Finding it
+- Native install (Lucas's): `/opt/home-server/.env` (`LAR_HOMEIO_ENV` changes the path). It provides `DATABASE_URL` (local Postgres), `STORE_STACKS_ROOT` (default `/var/lib/home-server/stacks`), `STORE_APP_DATA_ROOT` (default `/DATA/Apps`) and `FILES_ROOT` (default `/DATA`).
+- Docker install (`homeio` and `homeio-db` containers): the database lives inside the container with no published port. Not supported in the first version; the way in is publishing `homeio-db`'s port or running `pg_dump` inside it.
+- Missing file: the source answers "unavailable" and nothing happens.
 
-O banco é aberto com uma conexão só, por poucos segundos, apenas para leitura.
+The database is opened with a single connection, for a few seconds, in a read-only session.
 
-### Mapeamento
-| Home io (tabela/arquivo) | Lar | Destino |
+### Mapping
+| Home io (table/file) | Lar | Outcome |
 |---|---|---|
-| `users` (`username`, `password_hash`) | `auth_users` | `import` se o Lar ainda não tem conta; a senha continua a mesma (ver abaixo). Contas extras: `skip` (o Lar tem um usuário só por enquanto). |
-| `users.totp_enabled` | — | `manual`: o Lar ainda não tem 2FA; ativar de novo quando chegar (etapa 5d). |
-| `app_stacks` (status diferente de `not_installed`) + compose em disco | app instalado (`apps_installed`, `<LAR_DATA_DIR>/apps/<id>/`) | `later` até o módulo de apps estar no `main`; depois `import`. |
-| `custom_store_apps.compose_content` | idem | Usado quando o compose em disco sumiu. |
-| `container_customizations` (contêineres que o Home io não criou) | contêineres soltos | `keep`: continuam rodando e aparecem como soltos no Lar. |
-| `desktop_links` | atalhos de link | `later` (o Lar ainda não tem atalhos). |
-| `files_local_shares` (pastas compartilhadas por SMB) | compartilhamentos | `later` (etapa 4b). |
-| `files_network_shares` (pastas de rede montadas) | montagens | `manual`: a senha é cifrada com o segredo do Home io e não é lida; o usuário digita de novo. |
-| `settings.timezone` | Ajustes › fuso | `later` (etapa 3c). |
-| `app_stacks.tunnel_subdomain`, `public_access` + `settings.cloudflare_tunnel_*` | acesso remoto | `later` (etapa 5b). Domínio e subdomínios são trazidos; o token do túnel é cifrado e precisa ser colado de novo (`manual`). |
-| `custom_store_apps` com `source_url` (apps importados de uma URL) e `STORE_TEMPLATE_URL` | lojas extras | `later` (fase B da etapa 3): as URLs viram lojas do Lar. |
-| `settings.smtp_json`, `webhooks_secret`, `quiet_hours_json`, `do_not_disturb` | notificações | `later` (etapa 3e). Servidor, porta e remetente vêm; a senha SMTP e os webhooks são cifrados e ficam `manual`. |
-| `settings.offsite_json` + agenda de backup | backup | `later` (etapa 5c). Destino e agenda vêm; a senha do destino é cifrada e fica `manual`. Backups antigos não são convertidos: continuam no destino para restaurar pelo Home io, se preciso. |
-| `settings.domains_json` | HTTPS com domínio próprio | `later` (etapa 5a). |
-| `settings.wake_devices_json` | Wake-on-LAN | `later` (etapa 4d). |
-| `file_share_links`, `photos`, `mcp_keys`, `scheduled_tasks` | — | `skip`, com a contagem, para o usuário saber o que fica para trás. |
+| `users` (`username`, `password_hash`) | `auth_users` | `import` when Lar has no account yet; the password stays the same (see below). Extra accounts: `skip` (Lar has a single user for now). |
+| `users.totp_enabled` | — | `manual`: Lar has no 2FA yet; turn it on again when it arrives (stage 5d). |
+| `app_stacks` (status other than `not_installed`) + compose on disk | installed app (`apps_installed`, `<LAR_DATA_DIR>/apps/<id>/`) | `later` until the apps feature is on `main`; `import` after that. |
+| `custom_store_apps.compose_content` | same | Used when the compose file on disk is gone. |
+| `container_customizations` (containers Home io did not create) | loose containers | `keep`: they keep running and show up as loose in Lar. |
+| `desktop_links` | link shortcuts | `later` (Lar has no shortcuts yet). |
+| `files_local_shares` (folders shared over SMB) | shares | `later` (stage 4b). |
+| `files_network_shares` (mounted network folders) | mounts | `manual`: the password is encrypted with Home io's secret and is not read; the user types it again. |
+| `settings.timezone` | Settings › time zone | `later` (stage 3c). |
+| `app_stacks.tunnel_subdomain`, `public_access` + `settings.cloudflare_tunnel_*` | remote access | `later` (stage 5b). Domain and subdomains come over; the tunnel token is encrypted and must be pasted again (`manual`). |
+| `custom_store_apps` with `source_url` (apps imported from a URL) and `STORE_TEMPLATE_URL` | extra stores | `later` (stage 3, phase B): the URLs become Lar stores. |
+| `settings.smtp_json`, `webhooks_secret`, `quiet_hours_json`, `do_not_disturb` | notifications | `later` (stage 3e). Server, port and sender come over; the SMTP password and webhooks are encrypted and stay `manual`. |
+| `settings.offsite_json` + backup schedule | backup | `later` (stage 5c). Destination and schedule come over; the destination password is encrypted and stays `manual`. Old backups are not converted: they stay at the destination, restorable through Home io if needed. |
+| `settings.domains_json` | HTTPS with own domain | `later` (stage 5a). |
+| `settings.wake_devices_json` | Wake-on-LAN | `later` (stage 4d). |
+| `file_share_links`, `photos`, `mcp_keys`, `scheduled_tasks` | — | `skip`, with the count, so the user knows what stays behind. |
+| Files in `FILES_ROOT` | `LAR_FILES_ROOT` | `keep`: same folder. |
 
-Os segredos que o Home io guarda cifrados (senha de pasta de rede, tokens do Cloudflare, SMTP, backup) usam uma chave derivada do `AUTH_SESSION_SECRET` dele. A primeira versão não os decifra: pede de novo. Decifrar com o segredo do `.env` é possível depois, se pedir tudo de novo for incômodo.
-| Arquivos em `FILES_ROOT` | `LAR_FILES_ROOT` | `keep`: mesma pasta. |
+The secrets Home io stores encrypted (network share passwords, Cloudflare tokens, SMTP, backup) use a key derived from its `AUTH_SESSION_SECRET`. The first version does not decrypt them and asks again. Decrypting with the secret from `.env` is possible later if retyping everything turns out to be a nuisance.
 
-### Senha
-O Home io guarda `salt:hash`, com scrypt (N=16384, r=8, p=1, 64 bytes) e o sal usado como texto. O importador reescreve no formato PHC (`$scrypt$ln=14,r=8,p=1$<sal>$<hash>`), e o verificador de senha do Lar aceita esse formato além do Argon2id. Assim o usuário entra com a mesma senha. Próximo passo: trocar por Argon2id no primeiro login bem-sucedido.
+### Password
+Home io stores `salt:hash`, using scrypt (N=16384, r=8, p=1, 64 bytes) with the salt used as text. The importer rewrites it as a PHC string (`$scrypt$ln=14,r=8,p=1$<salt>$<hash>`), and Lar's password check accepts that format next to Argon2id, so the user signs in with the same password. Next step: replace it with Argon2id on the first successful sign-in.
 
 ### Apps
-Para cada app:
-1. O compose vem de `compose_path`; se não existir, de `<STORE_STACKS_ROOT>/<app_id>/docker-compose.yml`; por fim de `custom_store_apps`. Sem nenhum: `manual` (o app continua rodando no projeto antigo).
-2. Variáveis `${NOME}` e `${NOME:-padrão}` são resolvidas com o `.env` da pasta do app e o `env_json` do banco, porque o compose vai para outra pasta e o `.env` não vai junto. Variáveis desconhecidas ficam como estão.
-3. **Volumes nomeados** viram `external: true` com o nome antigo (`<projeto>_<volume>`), senão o Docker criaria volumes novos e vazios no projeto `lar-<id>`. Volumes com `name:` próprio mantêm o nome.
-4. Caminhos `/DATA/...` ficam iguais.
-5. O id do Lar vem do `app_id`, normalizado para `[a-z0-9-]`, até 48 caracteres.
-6. Ao aplicar (segundo PR): `docker compose -p <stack_name> down` (sem apagar volumes) e `apps::InstallCustomApp` com `source = Imported { from: "homeio" }`. Se subir no Lar falhar, o app volta a subir no projeto antigo.
+For each app:
+1. The compose file comes from `compose_path`; if missing, from `<STORE_STACKS_ROOT>/<app_id>/docker-compose.yml`; finally from `custom_store_apps`. With none of them: `manual` (the app keeps running under its old project).
+2. `${NAME}` and `${NAME:-default}` variables are filled from the app folder's `.env` and the database's `env_json`, because the compose file moves to another folder and its `.env` does not follow. Unknown variables are left as they are.
+3. **Named volumes** become `external: true` with their old name (`<project>_<volume>`); otherwise Docker would create new, empty volumes in project `lar-<id>`. Volumes with their own `name:` keep it.
+4. `/DATA/...` paths stay the same.
+5. Lar's id comes from `app_id`, normalized to `[a-z0-9-]`, at most 48 characters.
+6. When applying (next PR): `docker compose -p <stack_name> down` (volumes kept) and `apps::InstallCustomApp` with `source = Imported { from: "homeio" }`. If starting under Lar fails, the app is started again under its old project.
 
-## CasaOS e ZimaOS (desenho)
-O ZimaOS é feito sobre o CasaOS e guarda as mesmas coisas nos mesmos lugares (a confirmar numa instalação real antes de implementar).
+## CasaOS and ZimaOS (design)
+ZimaOS is built on CasaOS and keeps the same things in the same places (to be confirmed on a real install before implementing).
 
-| Origem | Lar | Destino |
+| Source | Lar | Outcome |
 |---|---|---|
-| `/var/lib/casaos/apps/<app>/docker-compose.yml` (projeto = nome do app, metadados em `x-casaos`) | app instalado | `import`. O formato é o mesmo da Loja do Lar, então o app ganha também o vínculo com o catálogo (`store_id`). |
-| `/DATA/AppData/<app>` | mesma pasta | `keep`. |
-| `/var/lib/casaos/db/user.db` (SQLite, senha em MD5) | conta | `manual`: MD5 não é aceito no Lar; o usuário cria a senha de novo. Só o nome é trazido. |
-| `/etc/casaos/*.conf` (porta, caminhos) | — | Só para achar o resto. |
-| Compartilhamentos Samba (`/etc/samba/` do CasaOS) | compartilhamentos | `later` (etapa 4b). |
-| Montagens de rede e discos (serviço de armazenamento local) | montagens | `manual`. |
+| `/var/lib/casaos/apps/<app>/docker-compose.yml` (project = app name, metadata in `x-casaos`) | installed app | `import`. The format is the one Lar's store reads, so the app is also linked to the catalog (`store_id`). |
+| `/DATA/AppData/<app>` | same folder | `keep`. |
+| `/var/lib/casaos/db/user.db` (SQLite, MD5 password) | account | `manual`: Lar does not accept MD5; the user sets the password again. Only the name comes over. |
+| `/etc/casaos/*.conf` (port, paths) | — | Only used to find the rest. |
+| Samba shares (CasaOS's `/etc/samba/` files) | shares | `later` (stage 4b). |
+| Network mounts and disks (local storage service) | mounts | `manual`. |
 
-Detecção: existência de `/var/lib/casaos` e do serviço `casaos`.
+Detection: `/var/lib/casaos` exists and the `casaos` service is installed.
 
-## umbrelOS (desenho)
-| Origem | Lar | Destino |
+## umbrelOS (design)
+| Source | Lar | Outcome |
 |---|---|---|
-| `<raiz umbrel>/umbrel.yaml`: `user.name`, `user.hashedPassword` (bcrypt) | conta | `import`: bcrypt é aceito no verificador como formato antigo, igual ao scrypt. |
-| `user.totpUri` | — | `manual` (sem 2FA ainda). |
-| `umbrel.yaml` › `apps` + `app-data/<id>/docker-compose.yml` | app instalado | `import` com conversão: o compose do umbrel depende do `app_proxy` e de variáveis próprias (`APP_DATA_DIR`, `APP_<NOME>_IP`...). O conversor remove o serviço `app_proxy`, publica a porta do app (`APP_PORT`), troca `${APP_DATA_DIR}` pelo caminho real e descarta IPs fixos da rede interna. Apps que dependem de outros apps (Bitcoin, Lightning) ficam `manual`. |
-| `app-data/<id>/data` | mesma pasta, referenciada pelo novo compose | `keep` (não move dados). |
-| Lojas da comunidade (`appRepositories`) | lojas extras | `later`. |
+| `<umbrel root>/umbrel.yaml`: `user.name`, `user.hashedPassword` (bcrypt) | account | `import`: the password check accepts bcrypt as a legacy format, like scrypt. |
+| `user.totpUri` | — | `manual` (no 2FA yet). |
+| `umbrel.yaml` › `apps` + `app-data/<id>/docker-compose.yml` | installed app | `import` with conversion: umbrel's compose relies on its `app_proxy` and its own variables (`APP_DATA_DIR`, `APP_<NAME>_IP`...). The converter drops the `app_proxy` service, publishes the app's port (`APP_PORT`), replaces `${APP_DATA_DIR}` with the real path and drops fixed IPs on the internal network. Apps that depend on other apps (Bitcoin, Lightning) stay `manual`. |
+| `app-data/<id>/data` | same folder, referenced by the new compose | `keep` (data is not moved). |
+| Community stores (`appRepositories`) | extra stores | `later`. |
 
-Detecção: `umbrel.yaml` em `/home/umbrel/umbrel` ou na raiz de dados do umbrelOS 1.x.
+Detection: `umbrel.yaml` in `/home/umbrel/umbrel` or in umbrelOS 1.x's data root.
 
-## Runtipi (desenho)
-Formato a confirmar numa instalação real antes de implementar.
+## Runtipi (design)
+Format to be confirmed on a real install before implementing.
 
-| Origem | Lar | Destino |
+| Source | Lar | Outcome |
 |---|---|---|
-| `runtipi/apps/<loja>/<app>/docker-compose.yml` (ou `docker-compose.json` nas versões novas) + `app.env` | app instalado | `import`: o compose usa variáveis próprias (`APP_DATA_DIR`, `APP_PORT`, `ROOT_FOLDER_HOST`) que são resolvidas pelo `app.env`; a rede `tipi_main_network` e os rótulos do Traefik são removidos e a porta é publicada direto. |
-| `runtipi/app-data/<loja>/<app>/` | mesma pasta | `keep`. |
-| `runtipi/user-config/<loja>/<app>/` (sobreposições do usuário) | aplicadas ao compose | `import`. |
-| Conta no Postgres do contêiner `runtipi-db` | conta | `manual` na primeira versão (o banco fica dentro do contêiner). |
-| Lojas configuradas (`appstores`) | lojas extras | `later`. |
+| `runtipi/apps/<store>/<app>/docker-compose.yml` (or `docker-compose.json` in newer versions) + `app.env` | installed app | `import`: the compose uses its own variables (`APP_DATA_DIR`, `APP_PORT`, `ROOT_FOLDER_HOST`), filled from `app.env`; the `tipi_main_network` network and Traefik labels are dropped and the port is published directly. |
+| `runtipi/app-data/<store>/<app>/` | same folder | `keep`. |
+| `runtipi/user-config/<store>/<app>/` (user overrides) | applied to the compose | `import`. |
+| Account in the `runtipi-db` container's Postgres | account | `manual` in the first version (the database lives inside the container). |
+| Configured stores (`appstores`) | extra stores | `later`. |
 
-Detecção: pasta `runtipi` com `state/` e `.env` (caminho informado pelo usuário quando não estiver em `/opt/runtipi` ou na home).
+Detection: a `runtipi` folder with `state/` and `.env` (path given by the user when it is not in `/opt/runtipi` or the home folder).
 
-## Arquitetura
-- `domain/migration`: entidades da origem (`Snapshot` com contas, apps, atalhos, compartilhamentos, montagens, ajustes, sobras), a porta `MigrationSource` e as regras que montam o `MigrationPlan`.
-- `application/migration`: `PreviewMigration` (lê e monta a prévia) e `RunMigration` (aplica o que já é possível e devolve a lista com `done`).
-- `infrastructure/migration`: `HomeioSource` (lê `.env`, Postgres e compose; converte senha e compose). Uma origem nova é outro adaptador da mesma porta.
+## Architecture
+- `domain/migration`: the source's entities (`Snapshot` with accounts, apps, links, shares, mounts, time zone, leftovers), the `MigrationSource` port and the rules that build the `MigrationPlan`.
+- `application/migration`: `PreviewMigration` (reads and builds the preview) and `RunMigration` (applies what is already possible and returns the list with `done`).
+- `infrastructure/migration`: `HomeioSource` (reads `.env`, Postgres and compose files; converts the password and compose). A new source is another adapter of the same port.
 - `api/migration`: `GET /api/v1/migration/homeio`.
-- `server`: subcomando `lar migrate homeio [--apply --backup <pasta>]`, a checagem do backup e `LAR_HOMEIO_ENV`.
-- `scripts/backup-homeio.sh`: o backup do passo 0, em shell porque roda antes de o Lar estar instalado.
+- `server`: the `lar migrate homeio [--apply --backup <dir>]` subcommand, the backup check and `LAR_HOMEIO_ENV`.
+- `scripts/backup-homeio.sh`: step 0's backup, in shell because it runs before Lar is installed.
 
-## Troca no Pi do Lucas (roteiro)
-1. Backup: `sudo scripts/backup-homeio.sh <disco externo>`; copiar a pasta também para o Mac.
-2. Instalar o binário do Lar (compilado fora do Pi) com `LAR_FILES_ROOT=/DATA`, numa porta livre, ainda sem desligar o Home io.
-3. `lar migrate homeio` e conferir a prévia.
-4. `lar migrate homeio --apply --backup <pasta>`: conta criada; apps adotados quando o módulo de apps existir.
-5. Entrar no Lar, conferir apps e arquivos; só então parar o `home-server`.
-6. Volta: `systemctl start home-server` (e, se preciso, o `RESTORE.md` do backup).
+## Switching Lucas's Pi (runbook)
+1. Backup: `sudo scripts/backup-homeio.sh <external disk>`; copy the folder to the Mac as well.
+2. Install the Lar binary (built off the Pi) with `LAR_FILES_ROOT=/DATA`, on a free port, without turning Home io off yet.
+3. `lar migrate homeio` and check the preview.
+4. `lar migrate homeio --apply --backup <dir>`: account created; apps adopted once the apps feature exists.
+5. Sign in to Lar, check apps and files; only then stop `home-server`.
+6. Going back: `systemctl start home-server` (and, if needed, the backup's `RESTORE.md`).
 
-## Casos de borda
-- Home io parado: o banco ainda responde (Postgres é outro serviço). Postgres parado: erro "indisponível" com a dica de iniciá-lo.
-- Usuário do Home io com nome que o Lar não aceita (ex.: espaço): `manual`.
-- App com porta já usada por outro app do Lar: o módulo de apps recusa e o item fica `manual`.
-- Rodar a migração duas vezes: a conta já existe (`skip`), apps já presentes são pulados.
-- Volta para o sistema antigo: parar o app no Lar e `docker compose -p <projeto antigo> up -d` na pasta antiga; como os volumes e pastas são os mesmos, nada se perde.
+## Edge cases
+- Home io stopped: the database still answers (Postgres is a separate service). Postgres stopped: an "unavailable" error with a hint to start it.
+- A Home io username Lar does not accept (e.g. with a space): `manual`.
+- An app whose port another Lar app already uses: the apps feature refuses it and the item becomes `manual`.
+- Running the migration twice: the account already exists (`skip`) and apps already present are skipped.
+- Going back to the old system: stop the app in Lar and run `docker compose -p <old project> up -d` in the old folder; since volumes and folders are the same, nothing is lost.

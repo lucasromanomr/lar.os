@@ -74,7 +74,7 @@ Fase B, depois da fase A integrada:
 - Instalador e serviço systemd; atualização por binário pronto, com troca atômica e volta automática.
 - Verificação de licenças das dependências (`cargo deny`).
 - `rust-review` completo antes da primeira versão.
-- Importação dos dados do Home io 2.0 (usuários, apps, compartilhamentos, configurações) e troca no Pi do Lucas, com caminho de volta. Adiantada a pedido do Lucas (10/12/2026), em trilha paralela; desenho em `docs/features/migration.md`:
-  - 7a 🔄 `feature/migration-homeio`: backup completo do Home io (`scripts/backup-homeio.sh`), leitura, prévia (`GET /api/v1/migration/homeio`, `lar migrate homeio`), conta com a mesma senha, compose dos apps adaptado.
-  - 7b ⏳ Adotar os apps do Home io pelo `InstallCustomApp`, depois que a trilha 3b estiver no `main`; atalhos, compartilhamentos e fuso conforme os recursos chegarem.
-  - 7c ⏳ CasaOS e ZimaOS. 7d ⏳ umbrelOS.
+- Importação dos dados do Home io 2.0 (usuários, apps, compartilhamentos, configurações) e troca no Pi do Lucas, com caminho de volta. Moved up at Lucas's request (2026-12-10) as a parallel track; design in `docs/features/migration.md`:
+  - 7a 🔄 `feature/migration-homeio`: full Home io backup (`scripts/backup-homeio.sh`), reading Home io, preview (`GET /api/v1/migration/homeio`, `lar migrate homeio`), account with the same password, app compose files adapted.
+  - 7b ⏳ Adopt Home io's apps through `InstallCustomApp` once track 3b is on `main`; links, shares and time zone as those features arrive.
+  - 7c ⏳ CasaOS and ZimaOS. 7d ⏳ umbrelOS. 7e ⏳ Runtipi.

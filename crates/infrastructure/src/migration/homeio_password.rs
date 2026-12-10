@@ -46,12 +46,12 @@ mod tests {
 
     #[tokio::test]
     async fn imported_hash_keeps_the_old_password() {
-        let stored = homeio_hash("minha-senha", "9f86d081884c7d659a2feaa0c55ad015");
+        let stored = homeio_hash("my-password", "9f86d081884c7d659a2feaa0c55ad015");
         let phc = to_phc(&stored).unwrap();
         assert!(phc.starts_with("$scrypt$ln=14,r=8,p=1$"));
         let hasher = Argon2PasswordHasher;
-        assert!(hasher.verify("minha-senha", Some(&phc)).await.unwrap());
-        assert!(!hasher.verify("outra", Some(&phc)).await.unwrap());
+        assert!(hasher.verify("my-password", Some(&phc)).await.unwrap());
+        assert!(!hasher.verify("other", Some(&phc)).await.unwrap());
     }
 
     #[test]
