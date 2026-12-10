@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_PREFS, isShown, parsePrefs } from "./filesPrefs";
+
+describe("filesPrefs", () => {
+  it("falls back to the defaults for missing or broken data", () => {
+    expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
+    expect(parsePrefs("{not json")).toEqual(DEFAULT_PREFS);
+    expect(parsePrefs('"text"')).toEqual(DEFAULT_PREFS);
+  });
+
+  it("keeps valid fields and drops invalid ones", () => {
+    const prefs = parsePrefs(JSON.stringify({ view: "list", sort: { key: "size", ascending: false }, showHidden: true, thumbnails: "no" }));
+    expect(prefs.view).toBe("list");
+    expect(prefs.sort).toEqual({ key: "size", ascending: false });
+    expect(prefs.showHidden).toBe(true);
+    expect(prefs.thumbnails).toBe(true);
+    expect(parsePrefs(JSON.stringify({ sort: { key: "colour" } })).sort.key).toBe("name");
+  });
+
+  it("hides dot-files unless asked", () => {
+    expect(isShown(".git", DEFAULT_PREFS)).toBe(false);
+    expect(isShown(".git", { showHidden: true })).toBe(true);
+    expect(isShown("notes.txt", DEFAULT_PREFS)).toBe(true);
+  });
+});

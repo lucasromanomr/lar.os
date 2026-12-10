@@ -30,4 +30,11 @@ describe("AppIcon", () => {
     rerender(<AppIcon icon={Box} tone="green" src="/a.png" />);
     expect(container.querySelector("img")?.getAttribute("src")).toBe("/a.png");
   });
+
+  it("takes a CSS length and wraps the tile for a shadow", () => {
+    const { container } = render(<AppIcon icon={Box} tone="blue" size="clamp(48px, 8vw, 64px)" shadow />);
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.style.getPropertyValue("--size")).toBe("clamp(48px, 8vw, 64px)");
+    expect(wrapper.querySelector("[data-tone=blue]")).not.toBeNull();
+  });
 });

@@ -8,6 +8,7 @@ import { locale } from "./i18n";
 import { blockZoom } from "./pwa/noZoom";
 import { initPwaState } from "./pwa/pwaStore";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
+import { reloadOnStaleBuild } from "./lib/staleBuild";
 import { watchViewport } from "./lib/viewport";
 import { changeAppearance } from "./shell/common/serverSettings";
 import "./design/base/index.css";
@@ -22,6 +23,7 @@ initDensity();
 initPwaState();
 blockZoom();
 registerServiceWorker();
+reloadOnStaleBuild();
 watchViewport();
 
 const shareToken = shareTokenFrom(window.location.pathname);

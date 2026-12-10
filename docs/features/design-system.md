@@ -41,6 +41,11 @@ design/
 - Components get this for free by using the tokens; a new fixed size in px that should follow the density is written `calc(<px> * var(--density))`.
 - Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts and density).
 
+## Glass
+- Glass surfaces (`.material`, `.material-thick`, window frames, the Dock, menus, widgets) blur and tint what is behind them and carry a soft highlight across the top (`--material-sheen`), like light catching a pane.
+- Dialogs, sheets and the command palette sit over a dimmed and slightly blurred backdrop (`--scrim` + `--blur-scrim`), so the page behind reads as out of focus, not just darker.
+- Reduce transparency (system setting or Settings > Appearance) turns every blur and sheen off and uses solid panels instead.
+
 ## Icons
 - One catalog, `web/src/design/icons/catalog.ts`, imported as `@/design/icons`. Screens never import an icon package directly; a new icon is one line in the catalog.
 - The glyphs are Hugeicons' free stroke-rounded set (`@hugeicons/core-free-icons`, MIT). The paid styles (solid, duotone, bulk...) are not used. Stroke width 1.75 by default.
@@ -57,7 +62,11 @@ design/
 ## Component notes
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
 - `Sheet`: the large sibling of `Dialog`, for forms that need room. Fixed header with a close button, a body that scrolls (a size container, so forms inside lay out by the width they really get), an optional section list (`nav`: a column on the left, a sideways strip on phones) and a footer bar that `SheetFooter` fills from inside the body, so the actions stay in reach. `SheetPage` keeps a section mounted but hidden, and only the visible page's footer shows. Sizes: `md` (720 px) and `lg` (960 px wide, 85% of the height); nearly full width below 900 px, full screen inside the safe areas below 640 px, where it rises from the bottom.
-- `AppIcon`: with `src` it shows the logo on a white tile; if the image fails to load it falls back to the glyph and tone, and tries again when `src` changes.
+- `Sheet` section list: each section's glyph is drawn in the accent colour and turns white on the selected row; apps pass bare glyphs.
+- `AppIcon`: with `src` it shows the logo on a white tile; if the image fails to load it falls back to the glyph and tone, and tries again when `src` changes. `size` takes px or any CSS length (`clamp(...)` for a size that follows the screen); the corner radius follows it. `shadow` lifts the tile with a soft drop shadow, drawn on a wrapper because the Safari squircle mask would cut it.
+- `Tooltip`: a small dark bubble after 500 ms of hover or on keyboard focus, never on touch. `IconButton` always shows its label in one (no native `title`), except while disabled. Other controls wrap themselves in `<Tooltip content=...>` only when their visible label is shorter than what they do.
+- `Skeleton`: grey placeholder with a slow sheen (stopped when motion is off) shaped like what loads: `line` (default), `circle` or `block` (squircle, radius from `--sq-r`). The loading region carries `role="status"` and the label; skeletons themselves are hidden from screen readers. Prefer it to a spinner when the shape of the result is known.
+- `PageHeader`: with no eyebrow, title or subtitle it renders no heading and shrinks to a slim toolbar row (leading control and actions only), for detail pages that bring their own banner.
 - `TextArea`: the multi-line sibling of `TextField`, same label and error wiring, resizable vertically; `code` makes it monospaced.
 
 ## Macro components
