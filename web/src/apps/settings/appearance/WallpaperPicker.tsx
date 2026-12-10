@@ -5,18 +5,19 @@ import { apiErrorKey } from "@/api/errorKey";
 import { ListGroup, Spinner, cx } from "@/design";
 import { t } from "@/i18n";
 import { chooseWallpaper, currentWallpaperImage, uploadWallpaper } from "@/shell/common/wallpaperStore";
-import { WALLPAPERS, type WallpaperTone, sameWallpaper, thumbUrl } from "@/shell/common/wallpapers";
+import { CATEGORIES, WALLPAPERS, type WallpaperCategory, sameWallpaper, thumbUrl } from "@/shell/common/wallpapers";
 import styles from "./WallpaperPicker.module.css";
 
-const GROUPS: readonly { tone: WallpaperTone; title: "wallpaper.group.auto" | "wallpaper.group.light" | "wallpaper.group.dark" }[] = [
-  { tone: "auto", title: "wallpaper.group.auto" },
-  { tone: "light", title: "wallpaper.group.light" },
-  { tone: "dark", title: "wallpaper.group.dark" },
-];
+const TITLES: Record<WallpaperCategory, "wallpaper.group.laros" | "wallpaper.group.abstract" | "wallpaper.group.earth" | "wallpaper.group.space"> = {
+  laros: "wallpaper.group.laros",
+  abstract: "wallpaper.group.abstract",
+  earth: "wallpaper.group.earth",
+  space: "wallpaper.group.space",
+};
 const ACCEPT = "image/jpeg,image/png,image/webp";
 const MAX_BYTES = 20 * 1024 * 1024;
 
-/** Built-in wallpapers by tone, the uploaded one, and a tile to upload a new image. */
+/** Built-in wallpapers by category, the uploaded one, and a tile to upload a new image. */
 export function WallpaperPicker({ selected }: { selected: WallpaperDto }) {
   const input = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
@@ -43,15 +44,16 @@ export function WallpaperPicker({ selected }: { selected: WallpaperDto }) {
   return (
     <ListGroup title={t("wallpaper.title")} footer={error ? <span role="alert" className={styles.error}>{error}</span> : t("wallpaper.hint")}>
       <div className={styles.picker}>
-        {GROUPS.map(({ tone, title }) => (
-          <div key={tone} className={styles.group} role="radiogroup" aria-label={t(title)}>
-            <p className={styles.groupTitle}>{t(title)}</p>
+        {CATEGORIES.map((category) => (
+          <div key={category} className={styles.group} role="radiogroup" aria-label={t(TITLES[category])}>
+            <p className={styles.groupTitle}>{t(TITLES[category])}</p>
             <div className={styles.grid}>
-              {WALLPAPERS.filter((w) => w.tone === tone).map((w) => {
+              {WALLPAPERS.filter((w) => w.category === category).map((w) => {
                 const value: WallpaperDto = { kind: "builtin", id: w.id };
                 return (
                   <button key={w.id} type="button" role="radio" aria-checked={sameWallpaper(selected, value)} className={styles.option} onClick={() => pick(value)}>
                     <img className={cx(styles.thumb, "sq")} src={thumbUrl(w.id)} alt="" loading="lazy" decoding="async" draggable={false} />
+                    {w.tone === "auto" && <span className={styles.pairBadge}>{t("wallpaper.followsTheme")}</span>}
                     <span className={styles.name}>{t(w.name)}</span>
                   </button>
                 );
