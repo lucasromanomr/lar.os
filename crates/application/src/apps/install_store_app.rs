@@ -3,8 +3,7 @@ use std::time::SystemTime;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppId, AppLabel, AppSource, ComposeFile, InstalledApp, JobKind, Permissions, plan_ports,
-    require_consent,
+    AppId, AppLabel, AppSource, ComposeFile, InstalledApp, JobKind, Permissions, plan_ports, require_consent,
 };
 
 use super::consent::check_new;
