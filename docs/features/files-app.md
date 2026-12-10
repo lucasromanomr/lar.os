@@ -57,6 +57,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 
 ## Audio
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
+- Photos open in a full-window viewer (double-click or pinch to zoom). Videos open in a player with the folder's other videos beside it (below on phones); the next one starts when one ends. Videos the browser cannot play are converted by the server while they play, on the GPU when there is one; see [video-conversion.md](video-conversion.md).
 
 ## Share links
 The backend is described in `share-links.md`; this is the screen side.
@@ -108,5 +109,5 @@ The backend and the reasons behind the sign-in are in `cloud-drives.md`; this is
 - Copying a link's address again later (the server does not keep it); showing a QR code.
 - Picking any folder as an import destination (only the favourites for now) and a full import history view.
 - Drag items to move them between folders, drag to reorder the sidebar, column view.
-- Video, audio, PDF and text preview.
+- PDF and text preview.
 - Uploading whole folders.

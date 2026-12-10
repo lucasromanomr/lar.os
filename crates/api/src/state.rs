@@ -5,6 +5,7 @@ pub struct AppState {
     pub auth: crate::auth::AuthState,
     pub system: crate::system::SystemState,
     pub files: crate::files::FilesState,
+    pub media: crate::media::MediaState,
     pub terminal: crate::terminal::TerminalState,
     pub store: crate::store::StoreState,
     pub apps: crate::apps::AppsState,
