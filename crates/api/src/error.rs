@@ -8,9 +8,11 @@ use serde::Serialize;
 #[derive(Debug)]
 pub struct ApiError(pub DomainError);
 
+/// Error body of every failed request: `{ "error": "...", "code": "not_found" }`.
 #[derive(Serialize)]
 struct Body {
     error: String,
+    code: &'static str,
 }
 
 impl From<DomainError> for ApiError {
@@ -21,17 +23,23 @@ impl From<DomainError> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let status = match self.0 {
-            DomainError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
-            DomainError::Read { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+        let (status, code) = match &self.0 {
+            DomainError::Invalid(_) => (StatusCode::BAD_REQUEST, "invalid"),
+            DomainError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
+            DomainError::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
+            DomainError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
+            DomainError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            DomainError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
+            DomainError::Read { .. } | DomainError::External { .. } => {
+                (StatusCode::INTERNAL_SERVER_ERROR, "internal")
+            }
         };
-        tracing::warn!(error = %self.0, "request failed");
-        (
-            status,
-            Json(Body {
-                error: self.0.to_string(),
-            }),
-        )
-            .into_response()
+        let error = if status == StatusCode::INTERNAL_SERVER_ERROR {
+            tracing::error!(error = %self.0, "request failed");
+            "something went wrong on the server".to_owned()
+        } else {
+            self.0.to_string()
+        };
+        (status, Json(Body { error, code })).into_response()
     }
 }
