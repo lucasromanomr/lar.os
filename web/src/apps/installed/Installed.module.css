@@ -1,0 +1,103 @@
+.spinner {
+  display: block;
+  margin: var(--space-10) auto;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: 0 var(--space-6) var(--space-8);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.muted {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.error,
+.warning {
+  margin: 0 var(--space-6) var(--space-4);
+  color: var(--danger);
+  font-size: var(--text-footnote);
+}
+
+.error {
+  margin: 0;
+}
+
+.usage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.stat {
+  font-family: var(--font-display);
+  font-size: var(--text-title2);
+  font-weight: var(--weight-bold);
+}
+
+.logs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.logsBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logBox {
+  --sq-r: var(--radius-md);
+  height: 280px;
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  background: var(--fill-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.stderr {
+  color: var(--danger);
+}
+
+.service {
+  color: var(--label-3);
+}
+
+/* Sections already sit inside this padded column. */
+.pane > section {
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+
+/* Sidebar state dot: the full badge does not fit next to a name there. */
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--label-3);
+}
+
+.dot[data-status="success"] { background: var(--success); }
+.dot[data-status="warning"] { background: var(--warning); }
+.dot[data-status="danger"] { background: var(--danger); }
