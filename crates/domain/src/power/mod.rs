@@ -21,7 +21,7 @@ mod wol_device_store;
 
 pub use action::PowerAction;
 pub use energy_accumulator::{EnergyAccumulator, HourEnergy, MAX_SAMPLE_GAP_SECS, sample_energy_wh};
-pub use energy_range::{EnergyRange, Span, sum_into};
+pub use energy_range::{EnergyRange, HOUR_SECONDS, Span, sum_into};
 pub use energy_settings::{CurrencyCode, EnergySettings};
 pub use energy_settings_store::EnergySettingsStore;
 pub use energy_store::EnergyStore;

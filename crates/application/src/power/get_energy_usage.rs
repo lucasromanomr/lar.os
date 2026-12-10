@@ -3,8 +3,8 @@ use std::sync::Arc;
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
 use lar_domain::power::{
-    EnergyRange, EnergySettings, EnergySettingsStore, EnergyStore, LocalOffset, PowerMeter, PowerSource,
-    sum_into,
+    EnergyRange, EnergySettings, EnergySettingsStore, EnergyStore, HOUR_SECONDS, LocalOffset, PowerMeter,
+    PowerSource, sum_into,
 };
 use time::{OffsetDateTime, UtcOffset};
 
@@ -80,7 +80,8 @@ impl GetEnergyUsage {
             // Stored rows and the in-memory hours are read under the ledger lock,
             // so an hour being written right now is counted exactly once.
             let state = self.ledger.lock().await;
-            let mut hours = self.store.hours_between(from, to).await?;
+            // From one hour earlier: the hour that crosses into the first span counts in part.
+            let mut hours = self.store.hours_between(from - HOUR_SECONDS, to).await?;
             hours.extend(state.acc.unflushed());
             hours
         };

@@ -36,3 +36,11 @@ Every app is an `AppManifest` (`web/src/apps/types.ts`) listed in `web/src/apps/
 - Visuals come only from the design system (`web/src/design`, imported as `@/design`); see `design-system.md`.
 - API calls only through `web/src/api/`, with types generated from Rust in `web/src/api/generated/`.
 - `VITE_MOCK=1` swaps the network for sample data (`web/src/api/mock.ts`): any password signs in, `wrong` gives 401, `toomany` gives 429, and `?setup` in the URL shows the first-run screen.
+
+## Staying fitted to the screen
+Phones, tablets and foldables change size all the time: rotation, Split View, Stage Manager, the on-screen keyboard. The interface must always fill the screen exactly, with no empty band at the top or bottom.
+- The document never scrolls; only panels inside it do. `html` and `body` hide overflow and `body` is pinned (`position: fixed; inset: 0`). Every layer is `position: fixed; inset: 0` and sized by the browser, not by a height measured once.
+- `lib/viewport.ts` watches `resize`, `orientationchange`, `visualViewport` resize, `pageshow`, stray `scroll` and fields losing focus. It undoes any document scroll right away and again after 120, 350 and 700 ms, because iOS reports the final size late after a rotation.
+- While a text field has focus nothing is undone, so the browser can keep the field above the keyboard. When the field loses focus, the page settles back.
+- Double-tap zoom is off (`touch-action: manipulation`), so a leftover zoom cannot shift the page. Pinch zoom still works.
+- **Safe areas.** In windowed mode the workspace (where windows open, snap and maximise) sits inside `env(safe-area-inset-*)`, and so do the status pill, widgets, links, Dock and clock. Dialogs are centred in the safe area and never taller than it. Nothing opens under the status bar, notch or home indicator.

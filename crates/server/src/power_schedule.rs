@@ -20,6 +20,10 @@ const RECHECK: Duration = Duration::from_secs(60);
 /// restart again and again at the scheduled minute.
 pub const BOOT_GRACE: Duration = Duration::from_secs(10 * 60);
 
+/// A run noticed later than this (the machine was suspended, the clock
+/// jumped ahead) is skipped instead of fired at an unexpected time.
+const MISSED_AFTER: time::Duration = time::Duration::minutes(5);
+
 /// Starts the schedule loop; it ends when `cancel` fires.
 pub fn spawn(
     schedule: GetPowerSchedule,
@@ -31,58 +35,62 @@ pub fn spawn(
     tokio::spawn(async move {
         let started = tokio::time::Instant::now();
         let mut last_fired: Option<OffsetDateTime> = None;
+        // The run being waited for, kept across the minute-long sleeps so a
+        // slow look at the schedule cannot step over it.
+        let mut target: Option<(PowerAction, OffsetDateTime)> = None;
         loop {
             let now = OffsetDateTime::from(clock.now());
-            let due = match schedule.at(clock.now()).await {
-                Ok(view) => view.next_run.map(|at| (view.schedule.action, at)),
+            // Due now by the wall clock (a clock set back during the sleep keeps it waiting).
+            if let Some((action, at)) = target.filter(|(_, at)| now >= *at)
+                && now - at <= MISSED_AFTER
+                && last_fired != Some(at)
+                && still_due(&schedule, action, at).await
+            {
+                last_fired = Some(at);
+                if started.elapsed() < grace {
+                    tracing::warn!(
+                        action = action.as_str(),
+                        "scheduled power action skipped: LarOS started less than ten minutes ago"
+                    );
+                } else {
+                    fire(&request, action).await;
+                }
+            }
+            match schedule.for_run(clock.now()).await {
+                Ok(view) => target = view.next_run.map(|at| (view.schedule.action, at)),
                 Err(e) => {
-                    tracing::warn!(error = %e, "could not read the power schedule");
-                    None
+                    tracing::warn!(error = %e, "could not read the power schedule or the time zone");
+                    target = None;
                 }
-            };
+            }
             // Sleep to the run when it is within a minute; otherwise look again in a minute.
-            let (wait, due) = match due {
-                Some((action, at)) => {
-                    let until = Duration::try_from(at - now).unwrap_or(Duration::ZERO);
-                    if until <= RECHECK {
-                        (until, Some((action, at)))
-                    } else {
-                        (RECHECK, None)
-                    }
-                }
-                None => (RECHECK, None),
-            };
+            let now = OffsetDateTime::from(clock.now());
+            let wait = target.map_or(RECHECK, |(_, at)| {
+                Duration::try_from(at - now)
+                    .unwrap_or(Duration::ZERO)
+                    .min(RECHECK)
+            });
             tokio::select! {
                 () = cancel.cancelled() => break,
                 () = tokio::time::sleep(wait) => {}
             }
-            let Some((action, at)) = due else { continue };
-            if last_fired == Some(at) {
-                continue;
-            }
-            // The schedule may have changed during the sleep: fire only if it still points here.
-            let before = at - time::Duration::SECOND;
-            let still = schedule
-                .at(before.into())
-                .await
-                .ok()
-                .and_then(|v| (v.next_run == Some(at) && v.schedule.action == action).then_some(()));
-            if still.is_none() {
-                tracing::info!("power schedule changed right before its run; skipped");
-                continue;
-            }
-            last_fired = Some(at);
-            if started.elapsed() < grace {
-                tracing::warn!(
-                    action = action.as_str(),
-                    "scheduled power action skipped: LarOS started less than ten minutes ago"
-                );
-                continue;
-            }
-            fire(&request, action).await;
         }
         tracing::debug!("power schedule stopped");
     })
+}
+
+/// True when the schedule still points at this run: it may have changed
+/// while waiting. Read as of just before `at`, so `at` is the next run.
+async fn still_due(schedule: &GetPowerSchedule, action: PowerAction, at: OffsetDateTime) -> bool {
+    let before = at - time::Duration::SECOND;
+    let still = matches!(
+        schedule.for_run(before.into()).await,
+        Ok(v) if v.next_run == Some(at) && v.schedule.action == action
+    );
+    if !still {
+        tracing::info!("power schedule changed right before its run; skipped");
+    }
+    still
 }
 
 async fn fire(request: &RequestPowerAction, action: PowerAction) {
@@ -137,12 +145,15 @@ mod tests {
         }
     }
 
+    /// The schedule, read with an optional delay (a slow disk).
     #[derive(Default)]
-    struct Store(Mutex<PowerSchedule>);
+    struct Store(Mutex<PowerSchedule>, Mutex<Duration>);
 
     #[async_trait]
     impl PowerScheduleStore for Store {
         async fn load(&self) -> Result<PowerSchedule, DomainError> {
+            let delay = *self.1.lock().unwrap_or_else(|e| e.into_inner());
+            tokio::time::sleep(delay).await;
             Ok(*self.0.lock().unwrap_or_else(|e| e.into_inner()))
         }
         async fn save(&self, s: &PowerSchedule) -> Result<(), DomainError> {
@@ -160,26 +171,47 @@ mod tests {
         }
     }
 
-    /// Wall time that follows tokio's (paused) clock.
-    struct TokioClock(tokio::time::Instant);
+    /// Wall time that follows tokio's (paused) clock, shifted by a number of
+    /// seconds that a test can change (a clock being set).
+    struct TokioClock(tokio::time::Instant, Mutex<i64>);
+
+    impl TokioClock {
+        fn shift(&self, secs: i64) {
+            *self.1.lock().unwrap_or_else(|e| e.into_inner()) += secs;
+        }
+    }
 
     impl Clock for TokioClock {
         fn now(&self) -> SystemTime {
-            SystemTime::UNIX_EPOCH + Duration::from_secs(START) + self.0.elapsed()
+            let shift = *self.1.lock().unwrap_or_else(|e| e.into_inner());
+            let base = SystemTime::UNIX_EPOCH + Duration::from_secs(START) + self.0.elapsed();
+            if shift >= 0 {
+                base + Duration::from_secs(shift.unsigned_abs())
+            } else {
+                base - Duration::from_secs(shift.unsigned_abs())
+            }
         }
     }
 
     struct Setup {
         power: Arc<Power>,
         store: Arc<Store>,
+        clock: Arc<TokioClock>,
         cancel: CancellationToken,
         task: JoinHandle<()>,
     }
 
     /// A daily restart at 12:30 UTC, thirty minutes after the start.
     async fn setup(grace: Duration) -> Setup {
+        setup_with(grace, 0, Duration::ZERO).await
+    }
+
+    /// Like `setup`, with the clock `shift` seconds ahead and every schedule
+    /// read taking `read_delay`.
+    async fn setup_with(grace: Duration, shift: i64, read_delay: Duration) -> Setup {
         let power = Arc::new(Power::default());
         let store = Arc::new(Store::default());
+        *store.1.lock().unwrap_or_else(|e| e.into_inner()) = read_delay;
         store
             .save(&PowerSchedule {
                 enabled: true,
@@ -189,14 +221,15 @@ mod tests {
             })
             .await
             .unwrap_or_else(|e| panic!("{e}"));
-        let clock: Arc<dyn Clock> = Arc::new(TokioClock(tokio::time::Instant::now()));
+        let clock = Arc::new(TokioClock(tokio::time::Instant::now(), Mutex::new(shift)));
         let get = GetPowerSchedule::new(store.clone(), Arc::new(Utc), clock.clone());
         let request = RequestPowerAction::new(power.clone(), PowerActionGate::default());
         let cancel = CancellationToken::new();
-        let task = spawn(get, request, clock, grace, cancel.clone());
+        let task = spawn(get, request, clock.clone(), grace, cancel.clone());
         Setup {
             power,
             store,
+            clock,
             cancel,
             task,
         }
@@ -237,6 +270,29 @@ mod tests {
         let s = setup(BOOT_GRACE + Duration::from_secs(3600)).await;
         tokio::time::sleep(Duration::from_secs(31 * 60)).await;
         assert!(s.power.runs().is_empty());
+        stop(s).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_read_does_not_step_over_the_run() {
+        // Starts at 12:00:03 and every read takes 2 s: one look lands 61 s
+        // before 12:30, and its minute-long sleep ends after 12:30.
+        let s = setup_with(Duration::ZERO, 3, Duration::from_secs(2)).await;
+        tokio::time::sleep(Duration::from_secs(31 * 60)).await;
+        assert_eq!(s.power.runs(), [PowerAction::Restart]);
+        stop(s).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_clock_set_back_does_not_fire_early() {
+        let s = setup(Duration::ZERO).await;
+        tokio::time::sleep(Duration::from_secs(29 * 60 + 30)).await;
+        // 12:29:30 becomes 12:20:30 while waiting for 12:30.
+        s.clock.shift(-9 * 60);
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(s.power.runs().is_empty(), "12:21:30 is not 12:30");
+        tokio::time::sleep(Duration::from_secs(9 * 60)).await;
+        assert_eq!(s.power.runs(), [PowerAction::Restart]);
         stop(s).await;
     }
 

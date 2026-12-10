@@ -27,7 +27,7 @@ pub use enable_local_https::EnableLocalHttps;
 pub use get_acme_settings::{AcmeOverview, GetAcmeSettings};
 pub use get_local_ca::{GetLocalCa, LocalCaDownload};
 pub use http01_tokens::Http01Tokens;
-pub use issue_acme_certificate::IssueAcmeCertificate;
+pub use issue_acme_certificate::{IssueAcmeCertificate, IssueTicket};
 pub use list_certificates::ListCertificates;
 pub use local_issuer::LocalIssuer;
 pub use renew_acme_certificate::RenewAcmeCertificate;
