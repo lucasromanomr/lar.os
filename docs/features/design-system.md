@@ -43,6 +43,11 @@ design/
 - **Motion**: an icon can declare a hover motion (`spin`, `down`, `up`, `forward`, `back`, `wiggle`, `pop`, `pulse`). It plays when the control that holds it (button, link, menu item, option, tab, or any `data-icon-host` element) is hovered or focused, once and briefly, and never with reduced motion. Pick a motion only when it says something: settings turn, downloads drop, trash wiggles, add pops. CSS in `base/icon-motion.css`.
 - App icons stay `AppIcon`: a squircle with the app's gradient and a white glyph from the catalog.
 
+## Fonts
+- Three choices in Settings > Appearance: **Nunito** (default), **Inter** and the **system** font. The choice is device-local (`localStorage` key `lar.font`) and applied as `data-font` on `<html>`; Nunito sets nothing.
+- Nunito and Inter ship inside the build as variable fonts from `@fontsource-variable/*` (SIL OFL 1.1, see `CREDITS.md`). No font is ever loaded from a CDN.
+- Components use only `var(--font)` and `var(--font-display)`, never a family name. Code in `design/theme/fonts.ts`, tokens in `design/tokens/typography.css`.
+
 ## Component notes
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
 - `Sheet`: the large sibling of `Dialog`, for forms that need room. Fixed header with a close button, a body that scrolls (a size container, so forms inside lay out by the width they really get), an optional section list (`nav`: a column on the left, a sideways strip on phones) and a footer bar that `SheetFooter` fills from inside the body, so the actions stay in reach. `SheetPage` keeps a section mounted but hidden, and only the visible page's footer shows. Sizes: `md` (720 px) and `lg` (960 px wide, 85% of the height); nearly full width below 900 px, full screen inside the safe areas below 640 px, where it rises from the bottom.

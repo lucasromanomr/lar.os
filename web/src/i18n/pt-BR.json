@@ -1276,5 +1276,10 @@
   "wallpaper.error.upload": "Não foi possível enviar a imagem. Tente de novo.",
   "wallpaper.error.save": "Não foi possível salvar o papel de parede. Tente de novo.",
   "widgets.freeOf": "livres de {total}",
-  "widgets.temp": "Temp."
+  "widgets.temp": "Temp.",
+  "settings.appearance.font": "Fonte",
+  "settings.appearance.font.hint": "Só neste aparelho.",
+  "settings.font.nunito": "Nunito",
+  "settings.font.inter": "Inter",
+  "settings.font.system": "Do sistema"
 }

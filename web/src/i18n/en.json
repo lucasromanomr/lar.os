@@ -1276,5 +1276,10 @@
   "wallpaper.error.upload": "The image could not be uploaded. Try again.",
   "wallpaper.error.save": "The wallpaper could not be saved. Try again.",
   "widgets.freeOf": "free of {total}",
-  "widgets.temp": "Temp"
+  "widgets.temp": "Temp",
+  "settings.appearance.font": "Font",
+  "settings.appearance.font.hint": "Only on this device.",
+  "settings.font.nunito": "Nunito",
+  "settings.font.inter": "Inter",
+  "settings.font.system": "System"
 }
