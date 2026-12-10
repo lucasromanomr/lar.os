@@ -5,6 +5,7 @@
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
 import { appsMockRoute } from "./mockApps";
+import { settingsMockRoute } from "./mockSettings";
 import { jobsMockRoute } from "./mockJobs";
 
 const GiB = 1024 ** 3;
@@ -115,7 +116,7 @@ function route(method: string, url: URL, body: unknown): Response {
     const limit = Number(url.searchParams.get("limit") ?? 50);
     return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
   }
-  const answer = jobsMockRoute(method, url, body) ?? appsMockRoute(method, url);
+  const answer = jobsMockRoute(method, url, body) ?? settingsMockRoute(method, url, body) ?? appsMockRoute(method, url);
   if (answer === null) return new Response(null, { status: 204 });
   if (answer !== undefined) return json(200, answer);
   return json(404, { error: "not found", code: "not_found" });
