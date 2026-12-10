@@ -10,6 +10,7 @@ Trechos de terceiros incluídos neste repositório:
 | O quê | Origem | Licença |
 |---|---|---|
 | `.claude/skills/*` | ver `.claude/skills/README.md` | MIT, BSD-3-Clause, CC BY-SA 4.0 |
+| `crates/infrastructure/tests/fixtures/casaos/Apps/*/docker-compose.yml` (4 apps, só para testes) | [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore), © IceWhale Technology | Apache-2.0 (ver `LICENSE` na mesma pasta) |
 
 ## CasaOS AppStore
-O catálogo de apps da Loja é lido de [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore), licença Apache-2.0, © IceWhale Technology. O Lar baixa o catálogo em tempo de execução; nenhum arquivo dele é incluído no repositório.
+O catálogo de apps da Loja é lido de [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore), licença Apache-2.0, © IceWhale Technology. O Lar baixa o catálogo em tempo de execução; do repositório só há quatro arquivos de exemplo usados nos testes, listados na tabela acima.
