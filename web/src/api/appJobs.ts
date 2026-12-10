@@ -1,6 +1,9 @@
 // Calls that start or follow app jobs (`/api/v1/apps`): install, update, roll back, remove.
 import type { AppUpdateDto } from "./generated/AppUpdateDto";
+import type { AppFormDto } from "./generated/AppFormDto";
 import type { ContainerEventDto } from "./generated/ContainerEventDto";
+import type { ConvertRequest } from "./generated/ConvertRequest";
+import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { CustomAppRequest } from "./generated/CustomAppRequest";
 import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
 import type { InstallRequest } from "./generated/InstallRequest";
@@ -10,7 +13,7 @@ import type { PermissionsDto } from "./generated/PermissionsDto";
 import type { PlannedPortDto } from "./generated/PlannedPortDto";
 import { request } from "./client";
 
-export type { AppUpdateDto, ContainerEventDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
+export type { AppFormDto, AppUpdateDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
 
 const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
 
@@ -18,6 +21,7 @@ export const jobsApi = {
   plan: (storeId: string) => request<InstallPreviewDto>("GET", `/v1/apps/plan?storeId=${encodeURIComponent(storeId)}`),
   install: (body: InstallRequest) => request<JobTicketDto>("POST", "/v1/apps/install", body),
   custom: (body: CustomAppRequest) => request<JobTicketDto>("POST", "/v1/apps/custom", body),
+  convert: (body: ConvertRequest) => request<ConvertedAppDto>("POST", "/v1/apps/custom/convert", body),
   update: (id: string) => request<JobTicketDto>("POST", `${app(id)}/update`),
   rollback: (id: string) => request<JobTicketDto>("POST", `${app(id)}/rollback`),
   remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
