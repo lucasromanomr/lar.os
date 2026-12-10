@@ -42,11 +42,13 @@ export function setTransport(next: FetchLike): void {
   transport = next;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** One API call. `signal` aborts it; an aborted call rejects like a lost connection (status 0). */
+export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
     response = await transport(`/api${path}`, {
       method,
+      signal,
       credentials: "same-origin",
       headers: requestHeaders(body),
       // A Blob (an uploaded image) goes as raw bytes; anything else as JSON.

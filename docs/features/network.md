@@ -55,6 +55,9 @@ The primary connection choice only goes to the database **after** confirmation. 
 ### Token
 - 32 random bytes from the system, in hexadecimal (64 characters). Kept only in memory, compared in constant time. Wrong token, expired token or nothing pending: 404 `not_found`.
 - If NetworkManager has already rolled the change back when the confirmation arrives (right at the 60-second limit), the response is 409 `conflict`.
+- Confirming is idempotent: the token of the last change kept is remembered, so a retry whose first 204 was lost on the way back gets 204 again instead of 404 (which the browser would read as "undone").
+- While another confirmation or change is running, a confirmation that is not the pending one gets 503 `unavailable`, and the browser retries.
+- The browser gives each confirmation attempt 5 seconds, then aborts it and tries again, so a stalled request cannot use up the window.
 
 ### Passwords
 - Wi-Fi password: 8 to 63 printable ASCII characters (passphrase), or exactly 64 hexadecimal digits (raw key).
