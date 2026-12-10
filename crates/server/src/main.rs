@@ -127,7 +127,7 @@ use lar_infrastructure::imports::{
 };
 use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::media::FfmpegTranscoder;
-use lar_infrastructure::migration::HomeioSource;
+use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
 };
@@ -454,6 +454,7 @@ async fn main() -> anyhow::Result<()> {
                 shares: Arc::new(SqliteShareStore::new(db.clone())),
                 files_root: files_root.to_string_lossy().into_owned(),
             },
+            Arc::new(DockerLegacyStacks::connect()),
         ),
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));

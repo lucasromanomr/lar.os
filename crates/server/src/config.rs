@@ -33,8 +33,16 @@ pub struct Config {
 }
 
 impl Config {
+    /// Reads every setting from the process environment.
     pub fn from_env() -> anyhow::Result<Self> {
-        let var = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_owned());
+        Self::from_lookup(|k| std::env::var(k).ok())
+    }
+
+    /// Builds the settings from `lookup`, which answers a variable's value or
+    /// `None` when unset. Split from [`Config::from_env`] so tests need not
+    /// change the process environment.
+    fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> anyhow::Result<Self> {
+        let var = |k: &str, d: &str| lookup(k).unwrap_or_else(|| d.to_owned());
         Ok(Self {
             addr: var("LAR_ADDR", "0.0.0.0:3000")
                 .parse()
@@ -74,7 +82,68 @@ fn is_on(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_on;
+    #![allow(clippy::unwrap_used)]
+
+    use std::collections::HashMap;
+
+    use super::{Config, is_on};
+
+    fn config(vars: &[(&str, &str)]) -> anyhow::Result<Config> {
+        let vars: HashMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        Config::from_lookup(|k| vars.get(k).cloned())
+    }
+
+    #[test]
+    fn defaults_work_for_development() {
+        let c = config(&[]).unwrap();
+        assert_eq!(c.addr.to_string(), "0.0.0.0:3000");
+        assert_eq!(c.https_addr, None);
+        assert_eq!(c.data_dir.to_str(), Some("./data"));
+        assert_eq!(c.files_root.to_str(), Some("./data/files"));
+        assert_eq!(c.samba_conf.to_str(), Some("./data/samba/lar.conf"));
+        assert_eq!((c.apps_puid, c.apps_pgid), (1000, 1000));
+        assert!(c.store_url.ends_with(".zip"));
+        assert!(!c.trial);
+    }
+
+    #[test]
+    fn variables_override_the_defaults() {
+        let c = config(&[
+            ("LAR_ADDR", "127.0.0.1:8080"),
+            ("LAR_HTTPS_ADDR", " 0.0.0.0:443 "),
+            ("LAR_FILES_ROOT", "/DATA"),
+            ("LAR_APPS_PUID", "33"),
+            ("LAR_APPS_PGID", "44"),
+            ("LAR_TRIAL", "true"),
+        ])
+        .unwrap();
+        assert_eq!(c.addr.to_string(), "127.0.0.1:8080");
+        assert_eq!(c.https_addr.map(|a| a.port()), Some(443));
+        assert_eq!(c.files_root.to_str(), Some("/DATA"));
+        assert_eq!((c.apps_puid, c.apps_pgid), (33, 44));
+        assert!(c.trial);
+    }
+
+    #[test]
+    fn blank_https_address_means_no_https() {
+        assert_eq!(config(&[("LAR_HTTPS_ADDR", "  ")]).unwrap().https_addr, None);
+    }
+
+    #[test]
+    fn malformed_values_stop_the_start_with_the_variable_named() {
+        for (key, value) in [
+            ("LAR_ADDR", "localhost"),
+            ("LAR_HTTPS_ADDR", "443"),
+            ("LAR_APPS_PUID", "-1"),
+            ("LAR_APPS_PGID", "admin"),
+        ] {
+            let err = config(&[(key, value)]).unwrap_err();
+            assert!(err.to_string().contains(key), "{key}: {err}");
+        }
+    }
 
     #[test]
     fn switches_accept_one_and_true_only() {

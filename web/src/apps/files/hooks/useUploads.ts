@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { ApiError } from "@/api/client";
-import { uploadFile } from "@/api/files";
+import { filesApi, uploadFile } from "@/api/files";
+import type { FolderContents } from "../lib/dropped";
+import { planFolderUpload } from "../lib/folderUpload";
 import { nextUpload, uploadsReducer } from "../lib/uploads";
 
 const CLEAR_AFTER_MS = 5000;
 
-/** Upload queue: add files, and they go to the server one by one. `onUploaded` gets the folder. */
+/** Upload queue: add files or whole folders, and files go to the server one by one. `onUploaded` gets the folder. */
 export function useUploads(onUploaded: (dir: string) => void) {
   const [tasks, dispatch] = useReducer(uploadsReducer, []);
   const nextId = useRef(1);
@@ -64,6 +66,18 @@ export function useUploads(onUploaded: (dir: string) => void) {
     nextId.current += files.length;
   }, []);
 
+  /** Creates the folder tree inside `dir` (merging into folders that already exist), then queues its files. */
+  const addFolder = useCallback(async (contents: FolderContents, dir: string) => {
+    const plan = planFolderUpload(contents, dir);
+    for (const path of plan.dirs) {
+      await filesApi.mkdir(path).catch((error: unknown) => {
+        if (!(error instanceof ApiError && error.code === "conflict")) throw error;
+      });
+    }
+    uploaded.current(dir);
+    for (const group of plan.groups) add(group.files, group.dir);
+  }, [add]);
+
   const cancel = useCallback((id: number) => {
     controllers.current.get(id)?.abort();
     dispatch({ type: "cancel", id });
@@ -72,7 +86,7 @@ export function useUploads(onUploaded: (dir: string) => void) {
   const resolve = useCallback((id: number, overwrite: boolean) => dispatch({ type: "resolve", id, overwrite }), []);
   const clear = useCallback(() => dispatch({ type: "clear" }), []);
 
-  return useMemo(() => ({ tasks, add, cancel, resolve, clear }), [tasks, add, cancel, resolve, clear]);
+  return useMemo(() => ({ tasks, add, addFolder, cancel, resolve, clear }), [tasks, add, addFolder, cancel, resolve, clear]);
 }
 
 export type Uploads = ReturnType<typeof useUploads>;

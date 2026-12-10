@@ -8,7 +8,9 @@ import { LinkDialog } from "../common/links/LinkDialog";
 import { useNow } from "../common/useNow";
 import { AddWidget } from "./home/AddWidget";
 import { HomeDock } from "./home/HomeDock";
-import { HomePager, type PagerControl } from "./home/HomePager";
+import { HomePager } from "./home/HomePager";
+import { useHomeLayout } from "./home/homeStore";
+import type { GridControl } from "./home/useGridDrag";
 import { useHomeItems } from "./home/useHomeItems";
 import { WidgetSettings } from "./home/WidgetSettings";
 import { HomeMenu } from "./HomeMenu";
@@ -40,10 +42,11 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
   const [customizing, setCustomizing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const editHome = () => setEditing(true);
-  const pagerRef = useRef<PagerControl | null>(null);
+  const pagerRef = useRef<GridControl | null>(null);
   // A phone Dock holds four apps, like iOS; a tablet's has room for more.
   const dockMax = useMediaQuery("(min-width: 700px)") ? 8 : 4;
-  const { items, sorting, dock } = useHomeItems({ summary, editing, onOpen, onEditHome: editHome, onCustomize: setCustomizing, onEditLink: setEditingLink, pager: pagerRef, dockMax });
+  const { pins } = useHomeLayout();
+  const { items, target, dock } = useHomeItems({ summary, editing, onOpen, onEditHome: editHome, onCustomize: setCustomizing, onEditLink: setEditingLink, pager: pagerRef, dockMax });
 
   useEffect(() => {
     if (!editing) return;
@@ -73,7 +76,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
             <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditingLink("new")} onEditHome={editHome} />
           </header>
         )}
-        <HomePager items={items} editing={editing} sorting={sorting} onBackground={() => setEditing(false)} label={t("shell.apps")} controlRef={pagerRef} />
+        <HomePager items={items} editing={editing} pins={pins} target={target} onBackground={() => setEditing(false)} label={t("shell.apps")} controlRef={pagerRef} />
         <HomeDock apps={dock} onOpen={onOpen} editing={editing} onEditHome={editHome} />
         {editingLink && <LinkDialog link={editingLink === "new" ? undefined : editingLink} onClose={() => setEditingLink(null)} />}
         {customizing && <WidgetSettings id={customizing} onClose={() => setCustomizing(null)} />}

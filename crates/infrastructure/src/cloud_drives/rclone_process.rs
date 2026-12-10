@@ -1,10 +1,9 @@
 //! The real [`Launcher`]: `rclone mount` in the foreground, its output read
-//! line by line, scrubbed of tokens and logged; `fusermount3 -uz` to detach
-//! a mount that is left behind.
+//! line by line, scrubbed of tokens and logged; a lazy `umount2` to detach a
+//! mount that is left behind.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
-use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -16,12 +15,13 @@ use tokio::process::{Child, Command};
 use tokio::task::JoinHandle;
 
 use super::supervisor::{Launcher, Process};
-use crate::disks::command::run;
+use crate::disks::detach::detach;
+use crate::disks::pinned_dir::PinnedDir;
 
 /// Lines of output kept to explain an exit.
 const KEPT_LINES: usize = 20;
-/// `fusermount3` gets this long.
-pub(crate) const FUSERMOUNT_LIMIT: Duration = Duration::from_secs(15);
+/// A detach gets this long.
+pub(crate) const DETACH_LIMIT: Duration = Duration::from_secs(15);
 
 /// Starts `rclone` with prepared arguments for one drive.
 #[derive(Debug, Clone)]
@@ -29,8 +29,10 @@ pub(crate) struct RcloneLauncher {
     pub id: CloudDriveId,
     /// From [`lar_domain::cloud_drives::mount_args`].
     pub args: Vec<OsString>,
-    /// The mount folder, detached by [`Launcher::release`].
-    pub dir: PathBuf,
+    /// The mount folder, held open for as long as rclone may be (re)started:
+    /// `args` name it through this descriptor (see [`PinnedDir::proc_path`]).
+    /// Detached by [`Launcher::release`].
+    pub pin: Arc<PinnedDir>,
 }
 
 /// A running `rclone mount`.
@@ -74,8 +76,10 @@ impl Launcher for RcloneLauncher {
 
     async fn release(&self) {
         // Lazy: detached now even if busy; the kernel cleans up once unused.
-        let args = ["-u".as_ref(), "-z".as_ref(), self.dir.as_os_str()];
-        let _ = run("fusermount3", args, FUSERMOUNT_LIMIT).await;
+        let dir = self.pin.path();
+        if let Some(volumes) = dir.parent() {
+            let _ = detach(volumes, dir, true, DETACH_LIMIT).await;
+        }
     }
 }
 
@@ -114,10 +118,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_missing_or_failing_rclone_is_a_message() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pin = PinnedDir::claim(&tmp.path().join("Volumes"), "Drive")
+            .await
+            .unwrap();
         let launcher = RcloneLauncher {
             id: 1,
             args: vec!["--lar-no-such-flag".into()],
-            dir: "/nonexistent/lar-test".into(),
+            pin: Arc::new(pin),
         };
         match launcher.launch().await {
             // No rclone here: the message says so.

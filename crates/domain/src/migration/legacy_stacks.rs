@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 
+use super::RunningImage;
 use crate::DomainError;
 
 /// Put in a parked container's name, between its old name and its old restart
@@ -23,6 +24,9 @@ pub trait LegacyStacks: Send + Sync {
     /// Undoes `park`, also a partial one: original names and restart policies back,
     /// and the containers start again. Safe to retry after a failure.
     async fn restore(&self, project: &str) -> Result<(), DomainError>;
+    /// The exact image each of the project's containers runs, read without
+    /// changing anything (parked containers included).
+    async fn images(&self, project: &str) -> Result<Vec<RunningImage>, DomainError>;
 }
 
 #[cfg(test)]

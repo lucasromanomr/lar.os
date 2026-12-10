@@ -2,7 +2,8 @@
 // between the header and the Dock is `cols` x `rows` cells; an app icon takes one cell, a small
 // widget 2 x 2, a wide one the full row and 2 high. Items go in order to the first free spot,
 // page by page, so icons fill the space beside a small widget or under widgets that left a row
-// free; a page is added once nothing fits anywhere.
+// free; a page is added once nothing fits anywhere. An item dropped by hand keeps its cell.
+import type { Pin, Pins } from "./homeLayout";
 
 /** `newPage`: this item starts a page of its own (a break placed by hand); later items stay on or after it. */
 export type Sized = { id: string; w: number; h: number; newPage?: boolean };
@@ -35,28 +36,75 @@ function firstFree(used: boolean[][], w: number, h: number, cols: number, rows: 
   return null;
 }
 
-/** Where every item goes; items wider or taller than a page are clamped to it. */
-export function paginate(items: readonly Sized[], cols: number, rows: number): Spot[] {
+const blankPage = (cols: number, rows: number) => Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
+
+function occupy(used: boolean[][], col: number, row: number, w: number, h: number): void {
+  for (let r = row; r < row + h; r++) for (let c = col; c < col + w; c++) (used[r] ??= [])[c] = true;
+}
+
+/**
+ * Where every item goes. Items with a pin that fits this grid and is still free go exactly
+ * there, gaps around them included; the others take the first free spot in order. Pages left
+ * empty are dropped. Items wider or taller than a page are clamped to it.
+ */
+export function paginate(items: readonly Sized[], cols: number, rows: number, pins: Pins = {}): Spot[] {
   const pages: boolean[][][] = [];
-  const spots: Spot[] = [];
+  const placed = new Map<string, Spot>();
+  const size = (item: Sized) => [Math.min(item.w, cols), Math.min(item.h, rows)] as const;
+  for (const item of items) {
+    const pin = pins[item.id];
+    const [w, h] = size(item);
+    if (!pin || pin.col + w > cols) continue;
+    const used = (pages[pin.page] ??= blankPage(cols, rows));
+    if (!freeAt(used, pin.col, pin.row, w, h, rows)) continue;
+    occupy(used, pin.col, pin.row, w, h);
+    placed.set(item.id, { id: item.id, page: pin.page, col: pin.col, row: pin.row, w, h });
+  }
   let first = 0;
   for (const item of items) {
-    const w = Math.min(item.w, cols);
-    const h = Math.min(item.h, rows);
+    if (placed.has(item.id)) continue;
+    const [w, h] = size(item);
     if (item.newPage) first = pages.length;
     for (let page = first; ; page++) {
-      pages[page] ??= Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
-      const used = pages[page] ?? [];
+      const used = (pages[page] ??= blankPage(cols, rows));
       const at = firstFree(used, w, h, cols, rows);
-      if (at) {
-        const [col, row] = at;
-        for (let r = row; r < row + h; r++) for (let c = col; c < col + w; c++) (used[r] ??= [])[c] = true;
-        spots.push({ id: item.id, page, col, row, w, h });
-        break;
-      }
+      if (!at) continue;
+      occupy(used, at[0], at[1], w, h);
+      placed.set(item.id, { id: item.id, page, col: at[0], row: at[1], w, h });
+      break;
     }
   }
-  return spots;
+  // Pins may point past pages that are now empty: close the gaps.
+  const order = [...new Set([...placed.values()].map((spot) => spot.page))].sort((a, b) => a - b);
+  return items.flatMap((item) => {
+    const spot = placed.get(item.id);
+    return spot ? [{ ...spot, page: order.indexOf(spot.page) }] : [];
+  });
+}
+
+const overlaps = (a: Spot, b: Omit<Spot, "id">) => a.page === b.page && a.col < b.col + b.w && b.col < a.col + a.w && a.row < b.row + b.h && b.row < a.row + a.h;
+
+/**
+ * Pins for every item after `id` is dropped on `target`: everything else keeps the cell it shows
+ * in now. Items it lands on move to the cell it left when they fit there, or else to the first
+ * free spot.
+ */
+export function dropAt(spots: readonly Spot[], id: string, target: Pin): Pins {
+  const moved = spots.find((spot) => spot.id === id);
+  const pins: Pins = {};
+  for (const spot of spots) pins[spot.id] = { page: spot.page, col: spot.col, row: spot.row };
+  if (!moved) return pins;
+  pins[id] = target;
+  const landed = { ...moved, ...target };
+  const hit = spots.filter((spot) => spot.id !== id && overlaps(spot, landed));
+  let swapped = false;
+  for (const spot of hit) {
+    const fitsOld: boolean = !swapped && spot.w <= moved.w && spot.h <= moved.h;
+    if (fitsOld) pins[spot.id] = { page: moved.page, col: moved.col, row: moved.row };
+    else delete pins[spot.id];
+    swapped ||= fitsOld;
+  }
+  return pins;
 }
 
 /** Number of pages the spots use (at least one). */

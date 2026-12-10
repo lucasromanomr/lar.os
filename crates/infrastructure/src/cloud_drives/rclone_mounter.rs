@@ -14,10 +14,10 @@ use tokio_util::sync::CancellationToken;
 
 use super::helpers::{self, FUSERMOUNT, RCLONE};
 use super::rclone_config_dir::RcloneConfigDir;
-use super::rclone_process::{FUSERMOUNT_LIMIT, RcloneLauncher};
+use super::rclone_process::{DETACH_LIMIT, RcloneLauncher};
 use super::supervisor::Supervisor;
-use crate::disks::command::run;
-use crate::disks::system_mounter::claim_dir;
+use crate::disks::detach::{Detach, detach};
+use crate::disks::pinned_dir::{PinnedDir, remove_dir};
 use crate::remote_mounts::ProcMountTable;
 
 /// Filesystem type rclone mounts show in the mount table.
@@ -77,34 +77,23 @@ impl RcloneMounter {
     }
 
     async fn detach_lazily(&self, dir: &Path) {
-        let _ = run(
-            "fusermount3",
-            ["-u".as_ref(), "-z".as_ref(), dir.as_os_str()],
-            FUSERMOUNT_LIMIT,
-        )
-        .await;
+        let _ = detach(&self.volumes, dir, true, DETACH_LIMIT).await;
     }
 
     /// An earlier folder is used again when it is directly under the volumes
     /// folder and, once a dead mount on it is detached, an empty plain folder.
-    async fn reclaim(&self, dir: &Path) -> bool {
+    async fn reclaim(&self, dir: &Path) -> Option<PinnedDir> {
         if !helpers::directly_under(&self.volumes, dir) {
-            return false;
+            return None;
         }
         if self.is_mount_point(dir).await {
             self.detach_lazily(dir).await;
             if self.is_mount_point(dir).await {
-                return false;
+                return None;
             }
         }
-        let plain_dir = tokio::fs::symlink_metadata(dir).await.is_ok_and(|m| m.is_dir());
-        if !plain_dir {
-            return false;
-        }
-        match tokio::fs::read_dir(dir).await {
-            Ok(mut entries) => matches!(entries.next_entry().await, Ok(None)),
-            Err(_) => false,
-        }
+        let pinned = PinnedDir::reopen(&self.volumes, dir).await?;
+        pinned.is_empty().await.then_some(pinned)
     }
 
     async fn is_rclone_mount(&self, dir: &Path) -> bool {
@@ -179,27 +168,34 @@ impl CloudMounter for RcloneMounter {
         if let Some(old) = self.with_running(|m| m.remove(&drive.id)) {
             old.stop().await;
         }
-        let dir = match reuse {
-            Some(dir) if self.reclaim(dir).await => dir.to_path_buf(),
-            _ => claim_dir(&self.volumes, drive.spec.name.as_str()).await?,
+        let reclaimed = match reuse {
+            Some(dir) => self.reclaim(dir).await,
+            None => None,
         };
-        self.configs.ensure_dir().await?;
+        let pin = match reclaimed {
+            Some(pin) => pin,
+            None => PinnedDir::claim(&self.volumes, drive.spec.name.as_str()).await?,
+        };
+        let dir = pin.path().to_path_buf();
         let cache = self.configs.cache_path(drive.id);
-        let prepared = match tokio::fs::create_dir_all(&cache).await {
-            Ok(()) => mount_args(&config, &cache, &dir, drive.spec.read_only),
-            Err(e) => Err(DomainError::external("cloud drive cache", e)),
+        let prepared = match self.configs.ensure_dir().await {
+            Ok(()) => tokio::fs::create_dir_all(&cache)
+                .await
+                .map_err(|e| DomainError::external("cloud drive cache", e))
+                .and_then(|()| mount_args(&config, &cache, &pin.proc_path(), drive.spec.read_only)),
+            Err(e) => Err(e),
         };
         let args = match prepared {
             Ok(args) => args,
             Err(e) => {
-                let _ = tokio::fs::remove_dir(&dir).await;
+                pin.remove().await;
                 return Err(e);
             }
         };
         let launcher = RcloneLauncher {
             id: drive.id,
             args,
-            dir: dir.clone(),
+            pin: std::sync::Arc::new(pin),
         };
         let mut supervisor = Supervisor::spawn(launcher, self.shutdown.child_token());
         match self.wait_ready(&mut supervisor, &dir).await {
@@ -210,7 +206,7 @@ impl CloudMounter for RcloneMounter {
             Err(e) => {
                 // Not restarted: a process that never mounted would only fail again.
                 supervisor.stop().await;
-                let _ = tokio::fs::remove_dir(&dir).await;
+                remove_dir(&self.volumes, &dir).await;
                 Err(e)
             }
         }
@@ -225,15 +221,17 @@ impl CloudMounter for RcloneMounter {
             if self.is_mount_point(at).await {
                 self.detach_lazily(at).await;
             }
-            let _ = tokio::fs::remove_dir(at).await;
+            remove_dir(&self.volumes, at).await;
             return Ok(());
         };
         // rclone exits once its mount is gone; tell the supervisor first so it does not restart it.
         supervisor.stop_requested.store(true, Ordering::SeqCst);
-        let busy = match run("fusermount3", ["-u".as_ref(), at.as_os_str()], FUSERMOUNT_LIMIT).await {
-            Ok(out) => out.code != Some(0) && out.stderr.contains("busy"),
+        let busy = match detach(&self.volumes, at, false, DETACH_LIMIT).await {
+            Ok(Detach::Done) => false,
             // No answer in time: the same as busy.
-            Err(DomainError::External { .. }) => true,
+            Ok(Detach::Busy | Detach::NoAnswer) => true,
+            // Already gone (rclone exited): stop the process all the same.
+            Err(DomainError::External { .. }) => false,
             Err(e) => {
                 supervisor.stop_requested.store(false, Ordering::SeqCst);
                 self.with_running(|m| m.insert(id, supervisor));
@@ -250,7 +248,7 @@ impl CloudMounter for RcloneMounter {
         // Detaches lazily what is left, waits for rclone (killing it after a grace period).
         supervisor.stop().await;
         // Only an empty folder goes; anything left in it stays for a person to look at.
-        let _ = tokio::fs::remove_dir(at).await;
+        remove_dir(&self.volumes, at).await;
         Ok(())
     }
 }
@@ -357,14 +355,14 @@ mod tests {
         let m = mounter(tmp.path(), None);
         let volumes = tmp.path().join("Volumes");
         std::fs::create_dir_all(volumes.join("Drive")).unwrap();
-        assert!(m.reclaim(&volumes.join("Drive")).await);
+        assert!(m.reclaim(&volumes.join("Drive")).await.is_some());
         std::fs::write(volumes.join("Drive/file"), "x").unwrap();
-        assert!(!m.reclaim(&volumes.join("Drive")).await);
+        assert!(m.reclaim(&volumes.join("Drive")).await.is_none());
         std::os::unix::fs::symlink("/etc", volumes.join("Link")).unwrap();
-        assert!(!m.reclaim(&volumes.join("Link")).await);
-        assert!(!m.reclaim(Path::new("/")).await);
+        assert!(m.reclaim(&volumes.join("Link")).await.is_none());
+        assert!(m.reclaim(Path::new("/")).await.is_none());
         // A dead mount that cannot be detached here (fake table) is not reused.
-        assert!(!m.reclaim(&volumes.join("Old")).await);
+        assert!(m.reclaim(&volumes.join("Old")).await.is_none());
     }
 
     #[tokio::test]

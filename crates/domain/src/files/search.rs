@@ -210,4 +210,57 @@ mod tests {
                 && !recent.accepts(&entry("ab", EntryKind::File, 1, 8))
         );
     }
+
+    #[test]
+    fn parses_only_the_known_wire_kinds() {
+        for (raw, kind) in [
+            ("folder", SearchKind::Folder),
+            ("image", SearchKind::Image),
+            ("video", SearchKind::Video),
+            ("audio", SearchKind::Audio),
+            ("document", SearchKind::Document),
+            ("archive", SearchKind::Archive),
+        ] {
+            assert_eq!(SearchKind::parse(raw), Some(kind));
+        }
+        assert_eq!(SearchKind::parse("Image"), None);
+        assert_eq!(SearchKind::parse(""), None);
+    }
+
+    #[test]
+    fn kind_is_told_by_the_last_extension_only() {
+        let archives = query("ab", Some(SearchKind::Archive), None, None).unwrap();
+        assert!(archives.accepts(&entry("ab.tar.gz", EntryKind::File, 1, 0)));
+        assert!(!archives.accepts(&entry("ab.zip.txt", EntryKind::File, 1, 0)));
+        assert!(!archives.accepts(&entry("abzip", EntryKind::File, 1, 0)));
+        let docs = query("ab", Some(SearchKind::Document), None, None).unwrap();
+        assert!(docs.accepts(&entry("ab.PDF", EntryKind::File, 1, 0)));
+        let audio = query("ab", Some(SearchKind::Audio), None, None).unwrap();
+        assert!(audio.accepts(&entry("ab.flac", EntryKind::File, 1, 0)));
+        let video = query("ab", Some(SearchKind::Video), None, None).unwrap();
+        assert!(video.accepts(&entry("ab.mkv", EntryKind::File, 1, 0)));
+    }
+
+    #[test]
+    fn a_size_filter_never_keeps_folders() {
+        let big = query("ab", None, Some(0), None).unwrap();
+        assert!(!big.accepts(&entry("ab", EntryKind::Dir, 4096, 0)));
+    }
+
+    #[test]
+    fn text_length_is_counted_in_characters_after_trimming() {
+        assert!(query(" é ", None, None, None).is_err());
+        assert_eq!(query("ÇÃ", None, None, None).unwrap().text(), "ca");
+        assert!(query(&"á".repeat(200), None, None, None).is_ok());
+        assert!(query(&"a".repeat(201), None, None, None).is_err());
+    }
+
+    #[test]
+    fn folds_latin_accents_and_keeps_other_scripts() {
+        assert_eq!(
+            fold("ÁÀÂÃÄÅ éèêë íìîï óòôõö úùûü ç ñ"),
+            "aaaaaa eeee iiii ooooo uuuu c n"
+        );
+        assert_eq!(fold("Ж日本"), "ж日本");
+    }
 }

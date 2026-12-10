@@ -14,7 +14,7 @@ use bollard::query_parameters::{
     StartContainerOptions, StopContainerOptions,
 };
 use lar_domain::DomainError;
-use lar_domain::migration::LegacyStacks;
+use lar_domain::migration::{LegacyStacks, RunningImage};
 
 use crate::apps::{PROJECT_LABEL, map_err};
 
@@ -130,6 +130,11 @@ impl LegacyStacks for DockerLegacyStacks {
             self.rename(id, old).await?;
         }
         Ok(())
+    }
+
+    async fn images(&self, project: &str) -> Result<Vec<RunningImage>, DomainError> {
+        let containers = self.containers(project).await?;
+        super::legacy_images::running_images(self.docker()?, &containers).await
     }
 }
 
