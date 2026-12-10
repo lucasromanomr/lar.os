@@ -26,5 +26,8 @@ describe("AppIcon", () => {
     if (img) fireEvent.error(img);
     rerender(<AppIcon icon={Box} tone="green" src="/b.png" />);
     expect(container.querySelector("img")?.getAttribute("src")).toBe("/b.png");
+    rerender(<AppIcon icon={Box} tone="green" src={null} />);
+    rerender(<AppIcon icon={Box} tone="green" src="/a.png" />);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/a.png");
   });
 });
