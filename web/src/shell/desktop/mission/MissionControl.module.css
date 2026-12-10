@@ -1,7 +1,11 @@
-/* Sits under the windows (they keep their own z-index above 0). */
+/*
+ * Sits under the windows (they keep their own z-index above 0). It lives in the workspace, which
+ * is inset by the safe areas and the Dock, so it reaches back out to every screen edge: the blur
+ * is full-bleed, only the window tiles stay inside the safe area.
+ */
 .backdrop {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--safe-top)) calc(-1 * var(--safe-right)) calc(-1 * (84px + var(--safe-bottom))) calc(-1 * var(--safe-left));
   z-index: 0;
   background: var(--scrim);
   -webkit-backdrop-filter: var(--blur-regular);

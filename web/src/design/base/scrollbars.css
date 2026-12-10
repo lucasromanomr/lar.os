@@ -1,0 +1,41 @@
+/*
+ * Scrollbars that respect rounded corners. With "always show scrollbars" (a Mac with a mouse),
+ * Safari draws an opaque rectangular track down the right edge of a scrolling panel, which
+ * pokes out as a square tip at its rounded bottom-right corner. Here the track is transparent,
+ * the thumb is a thin rounded pill, and it stops short of the corners.
+ */
+
+/* Chromium and Firefox: the standard properties (Chromium then ignores the pseudo-elements). */
+@supports (scrollbar-color: auto) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--label-3) 70%, transparent) transparent;
+  }
+}
+
+/* WebKit (Safari, iPad). */
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-track {
+  /* Keeps the thumb off the rounded corners. */
+  margin-block: var(--radius-lg);
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--label-3) 70%, transparent) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--label-2);
+}
