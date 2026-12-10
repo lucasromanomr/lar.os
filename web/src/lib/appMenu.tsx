@@ -1,0 +1,72 @@
+// The context menu of an installed app, shared by its desktop icon and the Apps list.
+import type { ReactNode } from "react";
+import { jobsApi } from "@/api/appJobs";
+import { type AppDto, appsApi } from "@/api/apps";
+import { openAppSettings } from "@/apps/installed/openAppSettings";
+import type { MenuItem } from "@/design";
+import { Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
+import { t, type MessageKey } from "@/i18n";
+import { noteStarted } from "@/lib/appJobs/appEvents";
+import { queuedJob } from "@/lib/appJobs/queued";
+import { type AppMenuAction, type AppMenuState, appMenuEntries } from "./appMenuEntries";
+import { appUrl } from "./appUrl";
+
+export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
+  /** Asks before removing the app. */
+  onRemove: (app: AppDto) => void;
+  /** An action finished: reload what shows the app. */
+  onChanged?: () => void;
+  /** An action failed. */
+  onFailed?: () => void;
+};
+
+/** Address of the app's web page, or null when it has none. */
+export function appPage(app: AppDto): string | null {
+  return appUrl(app.webPort, app.webPath, location.hostname);
+}
+
+export function openAppPage(app: AppDto): void {
+  const url = appPage(app);
+  if (url) window.open(url, "_blank", "noopener,noreferrer");
+}
+
+const ICONS: Partial<Record<MessageKey, ReactNode>> = {
+  "installed.open": <ExternalLink aria-hidden="true" />,
+  "installed.start": <Play aria-hidden="true" />,
+  "installed.stop": <Square aria-hidden="true" />,
+  "installed.restart": <RotateCw aria-hidden="true" />,
+  "installed.menu.settings": <Settings aria-hidden="true" />,
+  "installed.menu.compose": <Code aria-hidden="true" />,
+  "appMenu.ports": <Network aria-hidden="true" />,
+  "appMenu.env": <KeyRound aria-hidden="true" />,
+  "installed.logs": <FileText aria-hidden="true" />,
+  "installed.updateBadge": <Download aria-hidden="true" />,
+  "installed.menu.uninstall": <Trash2 aria-hidden="true" />,
+};
+
+const ignore = () => undefined;
+
+export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[] {
+  const { onRemove, onChanged = ignore, onFailed = ignore } = handlers;
+  const url = appPage(app);
+  const run = (action: AppMenuAction) => {
+    switch (action.kind) {
+      case "open":
+        return openAppPage(app);
+      case "lifecycle":
+        return void appsApi.act(app.id, action.action).then(onChanged, onFailed);
+      case "settings":
+        return openAppSettings(app.id, action.section);
+      case "update":
+        return void jobsApi.update(app.id).then((ticket) => noteStarted(queuedJob(ticket, "update")), onFailed);
+      case "remove":
+        return onRemove(app);
+    }
+  };
+  const state = { url, updatable: handlers.updatable ?? false, locked: handlers.locked ?? false };
+  return appMenuEntries(app, state).map((entry) =>
+    entry === "separator"
+      ? { kind: "separator" }
+      : { label: t(entry.key), icon: ICONS[entry.key], disabled: entry.disabled, danger: entry.danger, onSelect: () => run(entry.action) },
+  );
+}

@@ -23,7 +23,7 @@ Each front is a separate conversation that opens its own PRs. The core front rev
 Five-crate workspace, dependency rule enforced, first slice (`GET /api/v1/system/summary`), skills and plugins, credits and ADRs.
 
 ## Stage 1: Shared base ✅
-`AGENTS.md`, `DomainError` with HTTP mapping, SQLite with timestamped migrations, `LAR_*` config, per-feature API state, `ts-rs` generated types, `scripts/ci.sh` (GitHub Actions manual only).
+`AGENTS.md`, `DomainError` with HTTP mapping, SQLite with timestamped migrations, `LAR_*` config, per-feature API state, `ts-rs` generated types, `scripts/ci.sh` (no GitHub Actions workflows).
 
 ## Stage 2: Core ✅
 Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, system monitor with SSE, files with ranges and trash, terminal over WebSocket, first web shell. Full server: 10 MB RSS, 28 MB peak, 6.7 MB binary.
@@ -86,7 +86,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L23 | Music that keeps playing, PDF thumbnails ✅ | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
-| — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info and sidebar API ⏳) | Files app |
+| — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info, sidebar, compress and extract API ⏳) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
 | — | Virtual machines (libvirt) | Apps and Store |
 | — | MCP with per-agent keys and action approval | Core |

@@ -41,7 +41,11 @@ export function snapshot({ job, at }: Started, now = Date.now()): JobDto {
 }
 
 function plan(storeId: string): InstallPreviewDto {
-  const elevated = ["home-brain", "dns-shield", "tunnel"].includes(storeId);
+  const hostNetwork = ["home-brain", "dns-shield", "tunnel"].includes(storeId);
+  const devices = storeId === "tunnel" ? ["/dev/net/tun"] : storeId === "movie-night" ? ["/dev/dri"] : [];
+  const capabilities = storeId === "dns-shield" || storeId === "tunnel" ? ["NET_ADMIN"] : [];
+  // Same rule as the server: host access of any kind, devices or capabilities.
+  const elevated = hostNetwork || devices.length > 0 || capabilities.length > 0;
   return {
     appId: storeId,
     name: storeId,
@@ -49,12 +53,12 @@ function plan(storeId: string): InstallPreviewDto {
     installed: mockInstalled.has(storeId),
     webPort: 8096,
     permissions: {
-      hostNetwork: elevated,
+      hostNetwork,
       privileged: storeId === "home-brain",
       hostProcesses: false,
       dockerSocket: false,
-      devices: storeId === "tunnel" ? ["/dev/net/tun"] : storeId === "movie-night" ? ["/dev/dri"] : [],
-      capabilities: storeId === "dns-shield" || storeId === "tunnel" ? ["NET_ADMIN"] : [],
+      devices,
+      capabilities,
       sharedFolders: ["/DATA/Media"],
       systemPaths: storeId === "home-brain" ? ["/run/dbus"] : [],
       elevated,

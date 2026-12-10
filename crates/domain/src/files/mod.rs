@@ -1,3 +1,4 @@
+mod archive;
 mod byte_range;
 mod byte_stream;
 mod copier;
@@ -10,6 +11,7 @@ mod thumbnailer;
 mod trash;
 mod tree_info;
 
+pub use archive::{ArchiveKind, Archiver, archive_name};
 pub use byte_range::ByteRange;
 pub use byte_stream::ByteStream;
 pub use copier::FileCopier;

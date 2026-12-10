@@ -1,8 +1,10 @@
+mod compress;
 mod copy;
 mod create_dir;
 mod delete_from_trash;
 pub(crate) mod download;
 mod entry;
+mod extract;
 mod get_sidebar;
 mod info;
 mod list;
@@ -19,14 +21,17 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
 use lar_application::files::{
-    CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, GetEntryInfo, GetSidebar, GetThumbnail,
-    ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
+    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
+    TrashEntry, UploadFile,
 };
 
+pub use compress::CompressRequest;
 pub use copy::CopyRequest;
 pub use create_dir::CreateDirRequest;
 pub(crate) use entry::rfc3339;
 pub use entry::{EntryDto, EntryKindDto};
+pub use extract::ExtractRequest;
 pub use get_sidebar::SidebarDto;
 pub use info::EntryInfoDto;
 pub use list::ListingDto;
@@ -47,6 +52,8 @@ pub struct FilesState {
     pub rename: RenameEntry,
     pub move_entry: MoveEntry,
     pub copy: CopyEntry,
+    pub compress: CompressEntries,
+    pub extract: ExtractArchive,
     pub info: GetEntryInfo,
     pub get_sidebar: GetSidebar,
     pub set_sidebar: SetSidebar,
@@ -68,6 +75,8 @@ pub fn routes(state: FilesState) -> Router {
         .route("/rename", post(rename::handle))
         .route("/move", post(move_entry::handle))
         .route("/copy", post(copy::handle))
+        .route("/compress", post(compress::handle))
+        .route("/extract", post(extract::handle))
         .route("/info", get(info::handle))
         .route("/sidebar", get(get_sidebar::handle).put(set_sidebar::handle))
         .route("/trash", post(trash::handle).get(list_trash::handle))

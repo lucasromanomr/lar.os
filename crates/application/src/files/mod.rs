@@ -1,7 +1,9 @@
+mod compress_entries;
 mod copy_entry;
 mod create_directory;
 mod delete_from_trash;
 mod download_file;
+mod extract_archive;
 mod get_entry_info;
 mod get_sidebar;
 mod get_thumbnail;
@@ -17,10 +19,12 @@ mod upload_file;
 #[cfg(test)]
 mod fake;
 
+pub use compress_entries::CompressEntries;
 pub use copy_entry::CopyEntry;
 pub use create_directory::CreateDirectory;
 pub use delete_from_trash::DeleteFromTrash;
 pub use download_file::DownloadFile;
+pub use extract_archive::ExtractArchive;
 pub use get_entry_info::GetEntryInfo;
 pub use get_sidebar::GetSidebar;
 pub use get_thumbnail::GetThumbnail;

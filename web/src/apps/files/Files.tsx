@@ -65,7 +65,7 @@ export function Files() {
   const leading = <NavButtons nav={nav} compact={compact} sidebarVisible={sidebarVisible} onToggleSidebar={toggleSidebar} />;
   return (
     <div ref={frame} className={styles.app}>
-      <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} />}>
+      <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} onError={setNotice} />}>
         <DropZone target={dir === null ? null : title || t("files.home")} onFiles={addFiles}>
           {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}

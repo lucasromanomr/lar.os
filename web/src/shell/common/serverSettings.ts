@@ -35,6 +35,15 @@ function show(): void {
   if (confirmed) publish(pending.reduce<SettingsDto>((shown, { change }) => ({ ...shown, ...change }), confirmed));
 }
 
+/**
+ * Takes settings the server answered from another route (such as a wallpaper upload). Changes
+ * still waiting for an answer stay on top of them.
+ */
+export function publishServerSettings(next: SettingsDto): void {
+  confirmed = next;
+  show();
+}
+
 /** The last known settings, `null` until the first load answers. */
 export function getServerSettings(): SettingsDto | null {
   return current;

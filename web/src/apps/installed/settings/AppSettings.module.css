@@ -35,10 +35,37 @@
   overflow-wrap: anywhere;
 }
 
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
+
+.linkIcon {
+  --sq-r: var(--radius-xs);
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--sq-r);
+  background: var(--fill);
+  color: var(--accent);
+}
+
+.linkIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.spinner {
+  display: block;
+  margin: var(--space-10) auto;
+}
+
+/* Restart, network and image choices: side by side when the sheet is wide enough. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+}
+
+/* Five restart choices need the whole width. */
+.choices > :first-child {
+  grid-column: 1 / -1;
 }

@@ -1,9 +1,10 @@
-import { Boxes, ChevronLeft, CircleAlert, PanelLeft, Plus } from "@/design/icons";
+import { ChevronLeft, CircleAlert, PanelLeft, Plus } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi } from "@/api/appJobs";
 import { appsApi, type AppDto, type AppsOverviewDto } from "@/api/apps";
 import { Button, EmptyState, IconButton, PageHeader, Spinner, SplitView, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
+import { useAppEvents } from "@/lib/appJobs/useAppEvents";
 import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
 import { useAppHost } from "../host";
 import { useAsync } from "@/lib/useAsync";
@@ -11,6 +12,7 @@ import { AppList } from "./AppList";
 import { AppPane } from "./AppPane";
 import { InstalledSidebar } from "./InstalledSidebar";
 import { CustomAppDialog } from "./manage/CustomAppDialog";
+import type { AppMenuContext } from "./menu/AppMenuArea";
 import { useAppSettingsTarget } from "./openAppSettings";
 import { OtherContainers } from "./OtherContainers";
 import styles from "./Installed.module.css";
@@ -30,14 +32,17 @@ export function Installed() {
   // The person's choice, and the `openAppSettings` request it was made after: a newer request wins.
   const [chosen, setChosen] = useState<{ selection: Selection; seq: number }>({ selection: null, seq: 0 });
   const [adding, setAdding] = useState(false);
+  const [failed, setFailed] = useState(false);
   const target = useAppSettingsTarget();
   const seq = target?.seq ?? 0;
-  const selection: Selection = target && chosen.seq < seq ? { kind: "app", id: target.appId } : chosen.selection;
+  const fresh = target && chosen.seq < seq ? target : undefined;
+  const selection: Selection = fresh ? { kind: "app", id: fresh.appId } : chosen.selection;
   const setSelection = (next: Selection) => setChosen({ selection: next, seq });
   const overview = useAsync("apps", appsApi.overview);
   const updatesLoad = useAsync("apps:updates", jobsApi.updates);
   useReloadOnAppChanges(overview.reload);
   useReloadOnAppChanges(updatesLoad.reload);
+  const { jobs } = useAppEvents();
   const data = overview.data;
   const updates = updatesLoad.data ?? [];
 
@@ -46,6 +51,7 @@ export function Installed() {
   }
   if (!data) return <Spinner label={t("common.loading")} className={styles.spinner} />;
 
+  const menu: AppMenuContext = { updates, jobs, dockerAvailable: data.dockerAvailable, onChanged: overview.reload, onFailed: () => setFailed(true) };
   const selected = pick(data, selection, stacked);
   const leading = stacked && selected ? (
     <IconButton label={t("common.back")} onClick={() => setSelection(null)}>
@@ -57,27 +63,34 @@ export function Installed() {
     </IconButton>
   );
   const add = (
-    <IconButton label={t("installed.custom.add")} onClick={() => setAdding(true)}>
+    <IconButton label={t("installed.custom.add")} disabled={!data.dockerAvailable} onClick={() => setAdding(true)}>
       <Plus aria-hidden="true" />
     </IconButton>
   );
   const title = selected?.kind === "app" ? selected.app.name : selected?.kind === "other" ? t("installed.other") : t("apps.installed");
   const sidebarSelection = selected?.kind === "app" ? { kind: "app" as const, id: selected.app.id } : selected;
+  const pickApp = (id: string) => (setFailed(false), setSelection({ kind: "app", id }));
 
   return (
-    <SplitView sidebar={<InstalledSidebar data={data} updates={updates} selected={sidebarSelection} onSelect={setSelection} />} sidebarVisible={!stacked && sidebarOpen}>
+    <SplitView sidebar={<InstalledSidebar data={data} menu={menu} selected={sidebarSelection} onSelect={(s) => (setFailed(false), setSelection(s))} />} sidebarVisible={!stacked && sidebarOpen}>
       <PageHeader leading={leading} title={title} actions={stacked && selected ? undefined : add} />
       {!data.dockerAvailable && <p className={styles.warning}>{t("installed.noDocker")}</p>}
+      {failed && <p className={styles.warning} role="alert">{t("installed.actionFailed")}</p>}
       {selected?.kind === "app" ? (
-        <AppPane key={selected.app.id} app={selected.app} update={updates.find((u) => u.appId === selected.app.id)} onChanged={overview.reload} target={target?.appId === selected.app.id ? target : undefined} />
+        <AppPane
+          key={selected.app.id}
+          app={selected.app}
+          update={updates.find((u) => u.appId === selected.app.id)}
+          dockerAvailable={data.dockerAvailable}
+          onChanged={overview.reload}
+          target={fresh?.appId === selected.app.id ? fresh : undefined}
+        />
       ) : selected?.kind === "other" ? (
         <OtherContainers containers={data.otherContainers} />
-      ) : data.apps.length === 0 ? (
-        <EmptyState icon={Boxes} title={t("installed.empty")} description={t("installed.emptyHint")} />
       ) : (
-        <AppList overview={data} updates={updates} onOpen={(id) => setSelection({ kind: "app", id })} onOther={() => setSelection({ kind: "other" })} />
+        <AppList overview={data} menu={menu} onOpen={pickApp} onOther={() => setSelection({ kind: "other" })} />
       )}
-      <CustomAppDialog open={adding} onOpenChange={setAdding} onStarted={(id) => setSelection({ kind: "app", id })} />
+      <CustomAppDialog open={adding} onOpenChange={setAdding} onStarted={pickApp} />
     </SplitView>
   );
 }

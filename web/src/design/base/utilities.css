@@ -32,3 +32,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The server's own technical text (always English) under a translated sentence, set apart as code. */
+.tech-detail {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: 0.85;
+  user-select: text;
+}

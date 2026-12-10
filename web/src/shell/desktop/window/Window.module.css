@@ -5,10 +5,8 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  background: var(--material-thick);
-  -webkit-backdrop-filter: var(--blur-thick);
-  backdrop-filter: var(--blur-thick);
-  box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-window-inactive);
+  isolation: isolate;
+  box-shadow: var(--shadow-window-inactive);
   outline: none;
   animation: open var(--duration-slow) var(--ease-spring);
   transition: box-shadow var(--duration-base);
@@ -19,8 +17,27 @@
   outline: none;
 }
 
+/*
+ * The glass lives on a layer of its own. WebKit drops the rounded clip of a backdrop filter
+ * when a child sticks out of the box (the resize areas do), which showed square, sharp
+ * corners of blurred wallpaper; on a pseudo-element the corners stay round.
+ */
+.window::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: var(--blur-thick);
+  backdrop-filter: var(--blur-thick);
+  box-shadow: inset 0 0 0 0.5px var(--material-edge);
+  pointer-events: none;
+}
+
 .focused {
-  box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-window);
+  box-shadow: var(--shadow-window);
 }
 
 /* Snapping animates into place; free dragging must follow the pointer with no lag. */
@@ -148,15 +165,4 @@
   .handle[data-edge="se"] { bottom: -14px; right: -14px; }
   .handle[data-edge="sw"] { bottom: -14px; left: -14px; }
 
-  .handle[data-edge="se"]::after {
-    content: "";
-    position: absolute;
-    right: 18px;
-    bottom: 18px;
-    width: 14px;
-    height: 14px;
-    border-right: 3px solid var(--label-3);
-    border-bottom: 3px solid var(--label-3);
-    border-bottom-right-radius: 8px;
-  }
 }

@@ -210,7 +210,7 @@ Non-trivial new logic (loop, parser, security rule, money, file path) always shi
 ## 9. Workflow
 
 ### Checks
-GitHub Actions is **manual only** for now. All validation is local:
+**No GitHub Actions.** The repository has no workflows, and none may be added (not even manual ones) until Lucas says otherwise: Actions minutes are billed to him. Do not request Copilot or any other Actions-based review either. All validation is local:
 
 ```sh
 scripts/ci.sh      # fmt, clippy -D warnings, tests, architecture, generated types, web

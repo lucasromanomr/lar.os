@@ -7,7 +7,8 @@ use async_trait::async_trait;
 use futures_util::StreamExt;
 use lar_domain::DomainError;
 use lar_domain::files::{
-    ByteRange, ByteStream, Download, Entry, EntryKind, FileName, FileStore, RelativePath, Trash, TrashItem,
+    ArchiveKind, Archiver, ByteRange, ByteStream, Download, Entry, EntryKind, FileName, FileStore,
+    RelativePath, Trash, TrashItem,
 };
 
 #[derive(Default)]
@@ -108,5 +109,40 @@ impl Trash for Fake {
     async fn purge(&self, id: i64) -> Result<(), DomainError> {
         self.record(format!("purge {id}"));
         Ok(())
+    }
+}
+
+/// An archiver that only records what it was asked.
+#[derive(Default)]
+pub struct FakeArchiver(Mutex<Vec<String>>);
+
+impl FakeArchiver {
+    pub fn calls(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl Archiver for FakeArchiver {
+    async fn compress(&self, items: &[RelativePath], to: &RelativePath) -> Result<Entry, DomainError> {
+        let items: Vec<&str> = items.iter().map(RelativePath::as_str).collect();
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("compress {} -> {to}", items.join(",")));
+        Ok(entry(to.as_str(), EntryKind::File))
+    }
+
+    async fn extract(
+        &self,
+        archive: &RelativePath,
+        kind: ArchiveKind,
+        to: &RelativePath,
+    ) -> Result<Entry, DomainError> {
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("extract {archive} {kind:?} -> {to}"));
+        Ok(entry(to.as_str(), EntryKind::Dir))
     }
 }

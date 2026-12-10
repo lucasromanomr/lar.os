@@ -59,8 +59,9 @@ use lar_application::disks::{
     UnmountPartition,
 };
 use lar_application::files::{
-    CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, GetEntryInfo, GetSidebar, GetThumbnail,
-    ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
+    GetSidebar, GetThumbnail, ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar,
+    TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -114,7 +115,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore,
+    LocalArchiver, LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer,
+    SqliteSidebarStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -171,6 +173,7 @@ async fn main() -> anyhow::Result<()> {
         db.clone(),
     )?);
     let sidebar = Arc::new(SqliteSidebarStore::new(db.clone()));
+    let archiver = Arc::new(LocalArchiver::open(&config.files_root)?);
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -182,14 +185,16 @@ async fn main() -> anyhow::Result<()> {
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
         move_entry: MoveEntry::new(store.clone()),
-        copy: CopyEntry::new(store, Arc::new(LocalCopier::open(&config.files_root)?)),
+        copy: CopyEntry::new(store.clone(), Arc::new(LocalCopier::open(&config.files_root)?)),
+        compress: CompressEntries::new(store.clone(), archiver.clone()),
+        extract: ExtractArchive::new(store, archiver),
         info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
         get_sidebar: GetSidebar::new(sidebar.clone()),
         set_sidebar: SetSidebar::new(sidebar),
         trash: TrashEntry::new(trash.clone()),
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
-        delete_from_trash: DeleteFromTrash::new(trash),
+        delete_from_trash: DeleteFromTrash::new(trash.clone()),
     };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
@@ -212,7 +217,7 @@ async fn main() -> anyhow::Result<()> {
     };
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
-    let apps = apps_wiring::build(&config, db.clone(), catalog, &shutdown)?;
+    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, &shutdown)?;
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,

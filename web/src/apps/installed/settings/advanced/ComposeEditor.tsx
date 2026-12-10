@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { jobsApi, type AppComposeDto, type ComposeCheckDto } from "@/api/appJobs";
 import { PermissionList } from "@/apps/store/install/PermissionList";
-import { Badge, Button, Section, TextArea } from "@/design";
+import { Badge, Button, Section, SheetFooter, TextArea } from "@/design";
 import { t } from "@/i18n";
 import { useAsync } from "@/lib/useAsync";
 import { failureText, noteJob } from "./useSaveSettings";
@@ -35,7 +35,19 @@ function ComposeForm({ appId, initial, busy }: FormProps) {
   return (
     <Section inset={false} title={t("installed.advanced.compose")} action={initial.edited ? <Badge tone="warning">{t("installed.advanced.edited")}</Badge> : undefined}>
       <span className={styles.hint}>{t("installed.advanced.composeHint")}</span>
-      <TextArea label={t("installed.advanced.compose")} hideLabel code rows={14} value={yaml} spellCheck={false} onChange={(e) => edit(e.currentTarget.value)} />
+      <TextArea
+        className={styles.compose}
+        label={t("installed.advanced.compose")}
+        hideLabel
+        code
+        rows={20}
+        wrap="off"
+        value={yaml}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        onChange={(e) => edit(e.currentTarget.value)}
+      />
       {check && check.errors.length > 0 && (
         <ul className={styles.errors} role="alert">
           {check.errors.map((e) => <li key={e}>{e}</li>)}
@@ -47,21 +59,26 @@ function ComposeForm({ appId, initial, busy }: FormProps) {
           <PermissionList permissions={check.permissions} />
         </>
       )}
-      <div className={styles.footer}>
-        {initial.edited && (
-          <Button size="sm" disabled={sending || busy} onClick={() => run(() => jobsApi.resetCompose(appId), noteJob)}>
-            {t("installed.advanced.reset")}
-          </Button>
-        )}
-        <span className={styles.spacer} />
-        {error && <span className={styles.error} role="alert">{error}</span>}
-        <Button size="sm" disabled={sending} onClick={() => run(() => jobsApi.checkCompose(appId, yaml), setCheck)}>
+      <SheetFooter
+        cancel={t("common.close")}
+        start={
+          <>
+            {initial.edited && (
+              <Button size="sm" disabled={sending || busy} onClick={() => run(() => jobsApi.resetCompose(appId), noteJob)}>
+                {t("installed.advanced.reset")}
+              </Button>
+            )}
+            {error && <span className={styles.error} role="alert">{error}</span>}
+          </>
+        }
+      >
+        <Button disabled={sending} onClick={() => run(() => jobsApi.checkCompose(appId, yaml), setCheck)}>
           {t("installed.advanced.check")}
         </Button>
-        <Button variant="primary" size="sm" disabled={yaml === initial.yaml || sending || busy} onClick={() => run(() => jobsApi.saveCompose(appId, yaml), noteJob)}>
+        <Button variant="primary" disabled={yaml === initial.yaml || sending || busy} onClick={() => run(() => jobsApi.saveCompose(appId, yaml), noteJob)}>
           {t("installed.settings.save")}
         </Button>
-      </div>
+      </SheetFooter>
     </Section>
   );
 }

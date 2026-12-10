@@ -43,8 +43,9 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     response = await transport(`/api${path}`, {
       method,
       credentials: "same-origin",
-      headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: requestHeaders(body),
+      // A Blob (an uploaded image) goes as raw bytes; anything else as JSON.
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch (cause) {
     throw new ApiError(0, "network", cause instanceof Error ? cause.message : String(cause));
@@ -58,6 +59,12 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   // 204, and 202 from the power actions, carry no body.
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function requestHeaders(body: unknown): Record<string, string> {
+  if (body === undefined) return { Accept: "application/json" };
+  const type = body instanceof Blob ? "application/octet-stream" : "application/json";
+  return { Accept: "application/json", "Content-Type": type };
 }
 
 async function readError(response: Response): Promise<ApiError> {

@@ -1,0 +1,23 @@
+/* The trigger takes no box: the item inside keeps its own layout. */
+.press {
+  display: contents;
+}
+
+.press > * {
+  animation: arrive var(--duration-base) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 24ms);
+  transition: scale var(--duration-base) var(--ease-out);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Radix marks the trigger open while its menu shows; the item springs back. */
+.press[data-state="open"] > * {
+  scale: 0.98;
+  transition-timing-function: var(--ease-spring);
+}
+
+@keyframes arrive {
+  from { opacity: 0; translate: 0 6px; }
+}
