@@ -1,21 +1,25 @@
 import { useState } from "react";
 import type { FileEntry } from "@/api/files";
+import { t } from "@/i18n";
 import { playAudio } from "@/shell/common/player";
 import type { EntryHandlers } from "../components/entryMenu";
 import { useClip } from "../lib/clipboard";
+import { addPlace } from "../lib/sidebarPlaces";
 import { isAudio, isPreviewable } from "../lib/fileType";
 import type { EntryOps } from "./useEntryOps";
 import type { FileActions } from "./useFileActions";
 import type { HistoryNav } from "./useHistoryNav";
+import { savePlaces, useSidebarPlaces } from "./useSidebarPlaces";
 
 /** A sheet about one item: public link, network share or Get Info. */
 export type EntrySheet = { kind: "share" | "network" | "info"; entry: FileEntry } | null;
 
 /** What every item menu, double click and shortcut does in one folder, and the sheet it opened. */
-export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav, actions: FileActions, ops: EntryOps) {
+export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav, actions: FileActions, ops: EntryOps, onError: (text: string) => void) {
   const [sheet, setSheet] = useState<EntrySheet>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const clip = useClip();
+  const places = useSidebarPlaces();
   const handlers: EntryHandlers = {
     onOpen: (entry) => {
       if (entry.kind === "dir") nav.go({ kind: "dir", path: entry.path });
@@ -34,6 +38,8 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     onExtract: (entry) => void ops.extract(entry),
     onCopy: ops.copy,
     onCut: ops.cut,
+    onAddToSidebar: (dir) => savePlaces(addPlace(places, dir.path), () => onError(t("files.sidebar.saveFailed"))),
+    isPinned: (path) => places.includes(path),
     onPasteInto: clip ? (dir) => void ops.paste(dir.path) : undefined,
   };
   return { handlers, sheet, setSheet, preview, setPreview, canPaste: clip !== null };

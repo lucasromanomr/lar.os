@@ -1,8 +1,10 @@
-import { Cloud, HardDrive, Server, Usb, type IconComponent } from "@/design/icons";
+import { Cloud, HardDrive, Network, Server, Usb, type IconComponent } from "@/design/icons";
+import { useState } from "react";
 import { AppIcon, SidebarItem, SidebarSection, type Tone } from "@/design";
 import type { VolumeKind } from "@/api/volumes";
 import { t } from "@/i18n";
 import { useVolumes } from "../hooks/useVolumes";
+import { ConnectServerDialog } from "./connect/ConnectServerDialog";
 import { sameLocation, type Location } from "../lib/history";
 
 const LOOKS: Record<VolumeKind, { icon: IconComponent; tone: Tone }> = {
@@ -18,10 +20,10 @@ export type VolumeItemsProps = {
   iconSize: number;
 };
 
-/** "Locations": USB drives and network shares. Hidden when there are none. */
+/** "Locations": USB drives, network shares and "Connect to Server…". */
 export function VolumeItems({ location, onSelect, iconSize }: VolumeItemsProps) {
-  const volumes = useVolumes();
-  if (volumes.length === 0) return null;
+  const { volumes, reload } = useVolumes();
+  const [connecting, setConnecting] = useState(false);
   return (
     <SidebarSection title={t("files.locations")}>
       {volumes.map((volume) => {
@@ -39,6 +41,12 @@ export function VolumeItems({ location, onSelect, iconSize }: VolumeItemsProps) 
           />
         );
       })}
+      <SidebarItem
+        label={t("files.connect.menu")}
+        icon={<AppIcon icon={Network} tone="graphite" size={iconSize} />}
+        onSelect={() => setConnecting(true)}
+      />
+      {connecting && <ConnectServerDialog onClose={() => setConnecting(false)} onConnected={reload} />}
     </SidebarSection>
   );
 }

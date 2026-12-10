@@ -200,7 +200,7 @@ async fn main() -> anyhow::Result<()> {
         trash: TrashEntry::new(trash.clone()),
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
-        delete_from_trash: DeleteFromTrash::new(trash),
+        delete_from_trash: DeleteFromTrash::new(trash.clone()),
     };
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
@@ -223,7 +223,7 @@ async fn main() -> anyhow::Result<()> {
     };
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
-    let apps = apps_wiring::build(&config, db.clone(), catalog, &shutdown)?;
+    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, &shutdown)?;
     tokio::spawn(network_watch::keep_primary_link(
         ReapplyPrimaryLink::new(network_control, network_changes),
         nm,
