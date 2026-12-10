@@ -3,6 +3,7 @@
 
 mod apps_wiring;
 mod backup_check;
+mod cloud_drives_wiring;
 mod config;
 mod disks_monitor;
 mod energy_sampler;
@@ -242,6 +243,9 @@ async fn main() -> anyhow::Result<()> {
         discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
     };
     let auto_mount = AutoMountRemotes::new(remote_deps);
+    // Cloud drives (rclone) mount under the same volumes folder; tokens live under the data directory.
+    let cloud = cloud_drives_wiring::build(db.clone(), &config.data_dir, &volumes, &shutdown)?;
+    let cloud_mounter = cloud.mounter.clone();
     let volumes_state = VolumesState {
         list: ListVolumes::new(
             Arc::new(LsblkProbe),
@@ -250,7 +254,8 @@ async fn main() -> anyhow::Result<()> {
             Arc::new(StatvfsSpaceProbe::default()),
             files_root.clone(),
             volumes.clone(),
-        ),
+        )
+        .with_cloud_drives(cloud.repo.clone(), cloud.mounter.clone()),
     };
 
     // Imports: one worker, jobs queued in a bounded channel. Jobs left open by
@@ -498,6 +503,7 @@ async fn main() -> anyhow::Result<()> {
         power,
         disks,
         remote_mounts,
+        cloud_drives: cloud.state,
         settings,
         shares,
         share_links,
@@ -592,6 +598,11 @@ async fn main() -> anyhow::Result<()> {
         remote_mounts_boot::RETRY_AFTER,
         shutdown.child_token(),
     );
+    let cloud_boot = cloud_drives_wiring::spawn_auto_mount(
+        cloud.auto_mount,
+        cloud_drives_wiring::RETRY_AFTER,
+        shutdown.child_token(),
+    );
 
     let listener = tokio::net::TcpListener::bind(config.addr)
         .await
@@ -617,6 +628,12 @@ async fn main() -> anyhow::Result<()> {
     .await;
     // A mount in progress may take up to its own timeout; past this it is dropped (and killed).
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), remote_boot).await;
+    // rclone processes: each mount is detached lazily, then the process gets a grace period.
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let _ = cloud_boot.await;
+        cloud_mounter.stop_all().await;
+    })
+    .await;
     if let Some(https) = https {
         https.await??;
     }

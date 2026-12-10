@@ -6,6 +6,7 @@
 pub mod apps;
 pub mod auth;
 pub mod certificates;
+pub mod cloud_drives;
 pub mod disks;
 pub mod error;
 pub mod files;
@@ -59,6 +60,7 @@ pub fn router(state: AppState) -> Router {
                 "/api/v1/remote-mounts",
                 remote_mounts::routes(state.remote_mounts),
             )
+            .nest("/api/v1/cloud-drives", cloud_drives::routes(state.cloud_drives))
             .nest("/api/v1/power", power::routes(state.power))
             .nest("/api/v1/volumes", volumes::routes(state.volumes))
             .nest("/api/v1/imports", imports::routes(state.imports))

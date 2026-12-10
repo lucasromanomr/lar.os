@@ -14,6 +14,7 @@ pub struct AppState {
     pub power: crate::power::PowerState,
     pub disks: crate::disks::DisksState,
     pub remote_mounts: crate::remote_mounts::RemoteMountsState,
+    pub cloud_drives: crate::cloud_drives::CloudDrivesState,
     pub settings: crate::settings::SettingsState,
     pub shares: crate::shares::SharesState,
     pub share_links: crate::share_links::ShareLinksState,
