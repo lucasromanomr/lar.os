@@ -22,8 +22,14 @@ export type AppIconProps = {
  * entry uses. Decorative: the label next to it names the thing.
  */
 export function AppIcon({ icon: Icon, tone, size = 48, src, className }: AppIconProps) {
-  const [broken, setBroken] = useState<string | null>(null);
-  const image = src && broken !== src ? src : null;
+  // Which source failed; any change of `src` clears it, so every new source gets one try.
+  const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(src);
+  if (shown !== src) {
+    setShown(src);
+    setFailed(false);
+  }
+  const image = src && !failed ? src : null;
   return (
     <span
       className={cx(styles.icon, image && styles.image, "sq", "sq-clip", className)}
@@ -32,7 +38,7 @@ export function AppIcon({ icon: Icon, tone, size = 48, src, className }: AppIcon
       aria-hidden="true"
     >
       {image ? (
-        <img src={image} alt="" draggable={false} onError={() => setBroken(image)} />
+        <img src={image} alt="" draggable={false} onError={() => setFailed(true)} />
       ) : (
         <Icon strokeWidth={2.1} />
       )}
