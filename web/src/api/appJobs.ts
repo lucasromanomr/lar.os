@@ -1,0 +1,52 @@
+// Calls that start or follow app jobs (`/api/v1/apps`): install, update, roll back, remove.
+import type { AppUpdateDto } from "./generated/AppUpdateDto";
+import type { ContainerEventDto } from "./generated/ContainerEventDto";
+import type { CustomAppRequest } from "./generated/CustomAppRequest";
+import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
+import type { InstallRequest } from "./generated/InstallRequest";
+import type { JobDto } from "./generated/JobDto";
+import type { JobTicketDto } from "./generated/JobTicketDto";
+import type { PermissionsDto } from "./generated/PermissionsDto";
+import type { PlannedPortDto } from "./generated/PlannedPortDto";
+import { request } from "./client";
+
+export type { AppUpdateDto, ContainerEventDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
+
+const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
+
+export const jobsApi = {
+  plan: (storeId: string) => request<InstallPreviewDto>("GET", `/v1/apps/plan?storeId=${encodeURIComponent(storeId)}`),
+  install: (body: InstallRequest) => request<JobTicketDto>("POST", "/v1/apps/install", body),
+  custom: (body: CustomAppRequest) => request<JobTicketDto>("POST", "/v1/apps/custom", body),
+  update: (id: string) => request<JobTicketDto>("POST", `${app(id)}/update`),
+  rollback: (id: string) => request<JobTicketDto>("POST", `${app(id)}/rollback`),
+  remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
+  jobs: () => request<JobDto[]>("GET", "/v1/apps/jobs"),
+  updates: () => request<AppUpdateDto[]>("GET", "/v1/apps/updates"),
+};
+
+/** Live job and container events can stream here (not in mock mode, which has no server). */
+export const canStreamEvents = import.meta.env.VITE_MOCK !== "1" && typeof EventSource !== "undefined";
+
+export type EventHandlers = {
+  onJob: (job: JobDto) => void;
+  onApp: (event: ContainerEventDto) => void;
+  /** The stream opened (again): anything missed meanwhile should be reloaded. */
+  onOpen: () => void;
+  /** The stream broke; it is already closed. */
+  onError: () => void;
+};
+
+/** Opens `GET /api/v1/apps/events`. Returns a function that closes it. */
+export function streamAppEvents(handlers: EventHandlers): () => void {
+  const source = new EventSource("/api/v1/apps/events");
+  const read = <T,>(event: Event) => JSON.parse((event as MessageEvent<string>).data) as T;
+  source.addEventListener("open", handlers.onOpen);
+  source.addEventListener("job", (event) => handlers.onJob(read<JobDto>(event)));
+  source.addEventListener("app", (event) => handlers.onApp(read<ContainerEventDto>(event)));
+  source.addEventListener("error", () => {
+    source.close();
+    handlers.onError();
+  });
+  return () => source.close();
+}

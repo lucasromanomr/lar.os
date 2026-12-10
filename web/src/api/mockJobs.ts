@@ -1,0 +1,85 @@
+// Fake job backend for `VITE_MOCK=1`: installs and updates advance with the clock, so the
+// progress UI can be seen without a server.
+import type { AppUpdateDto } from "./generated/AppUpdateDto";
+import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
+import type { JobDto } from "./generated/JobDto";
+import type { JobKindDto } from "./generated/JobKindDto";
+
+const MiB = 1024 ** 2;
+const RUN_MS = 9_000;
+
+type Started = { job: Omit<JobDto, "phase" | "progress" | "bytesDone" | "message" | "error">; at: number };
+const started: Started[] = [];
+let nextId = 1;
+
+/** Ids of apps the mock "installed" during this page's life. */
+export const mockInstalled = new Set<string>();
+/** Ids of apps the mock removed or updated, so lists and update badges follow. */
+export const mockRemoved = new Set<string>();
+const mockUpdated = new Set<string>();
+
+function start(appId: string, kind: JobKindDto): { jobId: number; appId: string } {
+  const id = nextId++;
+  started.push({ job: { id, appId, kind, bytesTotal: kind === "remove" ? 0 : 180 * MiB }, at: Date.now() });
+  return { jobId: id, appId };
+}
+
+/** Where a fake job is now: pulling for 70% of its time, then starting, then done. */
+export function snapshot({ job, at }: Started, now = Date.now()): JobDto {
+  const progress = Math.min(1, (now - at) / RUN_MS);
+  const phase = progress >= 1 ? "done" : job.kind === "remove" ? "removing" : progress < 0.7 ? "pulling" : "starting";
+  if (phase === "done" && job.kind === "install") mockInstalled.add(job.appId);
+  if (phase === "done" && job.kind === "remove") {
+    mockInstalled.delete(job.appId);
+    mockRemoved.add(job.appId);
+  }
+  if (phase === "done" && job.kind === "update") mockUpdated.add(job.appId);
+  const bytesDone = Math.round(job.bytesTotal * Math.min(1, progress / 0.7));
+  return { ...job, phase, progress, bytesDone, message: phase === "pulling" ? "example/app:1.4.2" : "", error: null };
+}
+
+function plan(storeId: string): InstallPreviewDto {
+  const elevated = ["home-brain", "dns-shield", "tunnel"].includes(storeId);
+  return {
+    appId: storeId,
+    name: storeId,
+    supported: storeId !== "pennies",
+    installed: mockInstalled.has(storeId),
+    webPort: 8096,
+    permissions: {
+      hostNetwork: elevated,
+      privileged: storeId === "home-brain",
+      hostProcesses: false,
+      dockerSocket: false,
+      devices: storeId === "tunnel" ? ["/dev/net/tun"] : storeId === "movie-night" ? ["/dev/dri"] : [],
+      capabilities: storeId === "dns-shield" || storeId === "tunnel" ? ["NET_ADMIN"] : [],
+      sharedFolders: ["/DATA/Media"],
+      systemPaths: storeId === "home-brain" ? ["/run/dbus"] : [],
+      elevated,
+    },
+    ports: [
+      { service: "web", port: 8096, target: 8096, protocol: "tcp", hostPort: 8096, inUse: true, suggestion: 8097 },
+      { service: "web", port: 1900, target: 1900, protocol: "udp", hostPort: 1900, inUse: false, suggestion: null },
+    ],
+  };
+}
+
+const updates = (): AppUpdateDto[] =>
+  mockUpdated.has("movie-night") ? [] : [{ appId: "movie-night", currentVersion: "1.4.2", storeVersion: "1.5.0", newerImages: [] }];
+
+/** Answers job paths, or `undefined` for anything else. */
+export function jobsMockRoute(method: string, url: URL, body: unknown): unknown {
+  const path = url.pathname;
+  if (path === "/api/v1/apps/plan") return plan(url.searchParams.get("storeId") ?? "");
+  if (path === "/api/v1/apps/jobs") return started.map((s) => snapshot(s));
+  if (path === "/api/v1/apps/updates") return updates();
+  if (method === "POST" && path === "/api/v1/apps/install") return start((body as { storeId: string }).storeId, "install");
+  if (method === "POST" && path === "/api/v1/apps/custom") return start((body as { id: string }).id, "install");
+  const action = path.match(/^\/api\/v1\/apps\/([^/]+)\/(update|rollback)$/);
+  // Imported apps have no earlier version to go back to: fall through to a 404.
+  if (action?.[1] === "home-brain" && action[2] === "rollback") return undefined;
+  if (method === "POST" && action) return start(action[1] ?? "", action[2] === "update" ? "update" : "rollback");
+  const removed = path.match(/^\/api\/v1\/apps\/([^/]+)$/);
+  if (method === "DELETE" && removed) return start(removed[1] ?? "", "remove");
+  return undefined;
+}
