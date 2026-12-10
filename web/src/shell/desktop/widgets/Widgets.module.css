@@ -1,7 +1,7 @@
 .column {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: calc(20px + var(--safe-top));
+  right: calc(20px + var(--safe-right));
   display: grid;
   grid-template-columns: repeat(2, 168px);
   grid-auto-rows: 168px;

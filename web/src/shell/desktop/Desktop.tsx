@@ -11,7 +11,9 @@ import type { DragPreview } from "../wm/snapBar";
 import { ClockPill } from "./ClockPill";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
+import { DesktopIcons } from "./icons/DesktopIcons";
 import { DesktopLinks } from "./links/DesktopLinks";
+import { useLinks } from "../common/links/linksStore";
 import { CommandPalette } from "./palette/CommandPalette";
 import { usePaletteCommands } from "./palette/usePaletteCommands";
 import { usePaletteShortcut } from "./palette/usePaletteShortcut";
@@ -38,6 +40,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const [launcher, setLauncher] = useState(false);
   const [palette, setPalette] = useState(false);
   const mission = useMissionControl();
+  const { links } = useLinks();
   useDesktopShortcuts(wm);
   usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
 
@@ -61,6 +64,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       <Wallpaper />
       <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
       <DesktopLinks />
+      <DesktopIcons bounds={bounds} linkCount={links.length} />
       <Widgets summary={summary} />
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
         {bounds && <SnapPreview zone={preview?.zone ?? null} bounds={bounds} />}
