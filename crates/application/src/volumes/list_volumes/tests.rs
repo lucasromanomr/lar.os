@@ -164,3 +164,99 @@ async fn joins_usb_and_network_volumes() {
         ]
     );
 }
+
+mod cloud {
+    use lar_domain::cloud_drives::{
+        CloudDrive, CloudDriveId, CloudDriveSpec, CloudMounter, CloudProvider, OAuthClient, ProcessState,
+    };
+
+    use super::*;
+
+    struct Drives;
+    #[async_trait]
+    impl CloudDriveRepository for Drives {
+        async fn list(&self) -> Result<Vec<CloudDrive>, DomainError> {
+            let drive = |id, name: &str, at: &str| CloudDrive {
+                id,
+                spec: CloudDriveSpec::parse(
+                    name,
+                    CloudProvider::GoogleDrive,
+                    Some(OAuthClient::parse("id", "secret").unwrap()),
+                    false,
+                    true,
+                )
+                .unwrap(),
+                mount_point: Some(at.into()),
+            };
+            Ok(vec![
+                drive(1, "Drive", "/DATA/Volumes/Drive"),
+                // In the table, but its process died: not mounted.
+                drive(2, "Dead", "/DATA/Volumes/Dead"),
+            ])
+        }
+        async fn get(&self, _: CloudDriveId) -> Result<CloudDrive, DomainError> {
+            unreachable!()
+        }
+        async fn insert(&self, _: &CloudDriveSpec) -> Result<CloudDrive, DomainError> {
+            unreachable!()
+        }
+        async fn update(&self, _: CloudDriveId, _: &CloudDriveSpec) -> Result<CloudDrive, DomainError> {
+            unreachable!()
+        }
+        async fn set_mount_point(&self, _: CloudDriveId, _: Option<&Path>) -> Result<(), DomainError> {
+            unreachable!()
+        }
+        async fn delete(&self, _: CloudDriveId) -> Result<(), DomainError> {
+            unreachable!()
+        }
+    }
+
+    struct Rclone;
+    #[async_trait]
+    impl CloudMounter for Rclone {
+        async fn missing_helpers(&self) -> Vec<&'static str> {
+            vec![]
+        }
+        async fn live_mounts(&self) -> Result<Vec<PathBuf>, DomainError> {
+            Ok(vec!["/DATA/Volumes/Drive".into(), "/DATA/Volumes/Dead".into()])
+        }
+        fn process_state(&self, id: CloudDriveId) -> ProcessState {
+            if id == 1 {
+                ProcessState::Running
+            } else {
+                ProcessState::Stopped
+            }
+        }
+        async fn mount(&self, _: &CloudDrive, _: Option<&Path>) -> Result<PathBuf, DomainError> {
+            unreachable!()
+        }
+        async fn unmount(&self, _: CloudDriveId, _: &Path, _: bool) -> Result<(), DomainError> {
+            unreachable!()
+        }
+    }
+
+    #[tokio::test]
+    async fn adds_cloud_drives_when_wired() {
+        let list = ListVolumes::new(
+            Arc::new(Disks),
+            Arc::new(Remotes),
+            Arc::new(Table),
+            Arc::new(Space),
+            "/DATA".into(),
+            "/DATA/Volumes".into(),
+        )
+        .with_cloud_drives(Arc::new(Drives), Arc::new(Rclone));
+        let cloud: Vec<_> = list
+            .execute()
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|v| v.kind == VolumeKind::Cloud)
+            .map(|v| (v.name, v.mounted, v.total_bytes))
+            .collect();
+        assert_eq!(
+            cloud,
+            [("Dead".into(), false, None), ("Drive".into(), true, Some(1000))]
+        );
+    }
+}
