@@ -25,16 +25,16 @@ Instalações contadas no skills.sh em 10/12/2026.
 | idiomatic-rust | Rust que não parece tradução | rewrite-rs/skills (3401e96) | BSD-3-Clause | 179 |
 | port-to-rust | Migração com contrato de paridade | rewrite-rs/skills (3401e96) | BSD-3-Clause | 156 |
 
-### Interface (React + TypeScript)
+### UI (React + TypeScript)
 
-| Skill | Para quê | Origem (commit) | Licença | Instalações |
+| Skill | Purpose | Source (commit) | License | Installs |
 |---|---|---|---|---:|
-| vercel-react-best-practices | Desempenho e padrões de React (ignorar as partes de Next.js) | vercel-labs/agent-skills (5a37a63) | MIT | 976.819 |
-| web-design-guidelines | Revisão de interface: acessibilidade, foco, formulários, toque | vercel-labs/agent-skills (5a37a63) | MIT | 964.393 |
-| vercel-composition-patterns | Componentes compostos, sem excesso de props booleanas, APIs do React 19 | vercel-labs/agent-skills (5a37a63) | MIT | 499.680 |
-| vercel-react-view-transitions | Animações com View Transitions sem biblioteca | vercel-labs/agent-skills (5a37a63) | MIT | 220.772 |
-| typescript-advanced-types | Genéricos, tipos condicionais e mapeados, uniões discriminadas | wshobson/agents (31c8c6b) | MIT | 106.491 |
-| accessibility | WCAG 2.2: contraste, teclado, leitores de tela | addyosmani/web-quality-skills (afa8da9) | MIT | 79.815 |
+| vercel-react-best-practices | React performance and patterns (skip the Next.js parts) | vercel-labs/agent-skills (5a37a63) | MIT | 976.819 |
+| web-design-guidelines | UI review: accessibility, focus, forms, touch | vercel-labs/agent-skills (5a37a63) | MIT | 964.393 |
+| vercel-composition-patterns | Compound components, no boolean prop sprawl, React 19 APIs | vercel-labs/agent-skills (5a37a63) | MIT | 499.680 |
+| vercel-react-view-transitions | View Transition animations without a library | vercel-labs/agent-skills (5a37a63) | MIT | 220.772 |
+| typescript-advanced-types | Generics, conditional and mapped types, discriminated unions | wshobson/agents (31c8c6b) | MIT | 106.491 |
+| accessibility | WCAG 2.2: contrast, keyboard, screen readers | addyosmani/web-quality-skills (afa8da9) | MIT | 79.815 |
 
 Não existe skill popular de migração TypeScript → Rust; `port-to-rust` e `rust-refactor` cobrem o método. Quando as regras de uma skill conflitarem com o `CLAUDE.md`, vale o `CLAUDE.md`.
 
