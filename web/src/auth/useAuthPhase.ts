@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, setUnauthorizedHandler } from "@/api/client";
+import { ApiError, api, setUnauthorizedHandler } from "@/api/client";
 import type { AuthUser } from "@/api/contracts";
 import { resetLinks } from "@/shell/common/links/linksStore";
 import { stopPlayer } from "@/shell/common/player";
@@ -58,11 +58,17 @@ export function useAuthPhase() {
       setPhase({ kind: "welcome", user });
     },
     welcomed: (user: AuthUser) => setPhase({ kind: "ready", user }),
-    signOut: () =>
-      void api.logout().finally(() => {
+    // Only a confirmed sign-out (or a session that was already gone) shows the sign-in screen;
+    // otherwise the session may still be valid, so say the server could not be reached.
+    signOut: () => {
+      const signedOut = () => {
         resetLinks();
         stopPlayer();
         setPhase({ kind: "signin" });
-      }),
+      };
+      api.logout().then(signedOut, (error: unknown) =>
+        error instanceof ApiError && error.status === 401 ? signedOut() : setPhase({ kind: "error" }),
+      );
+    },
   };
 }

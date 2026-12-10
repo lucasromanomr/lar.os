@@ -70,7 +70,8 @@ export function Store() {
 
   return (
     <InstalledContext.Provider value={installedMap}>
-      <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}>
+      <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")}>
         <PageHeader
           leading={leading}
           title={detail ? "" : title}

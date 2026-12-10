@@ -8,7 +8,8 @@ export type ViewMode = "icons" | "list";
 
 /** Everything one open folder needs: its items, the search, the sort and the selection. */
 export function useFolder(path: string, refreshKey: number) {
-  const listing = useListing<FileEntry>(`${path}\n${refreshKey}`, () => filesApi.list(path).then((l) => l.entries));
+  // The path is the listing's identity; `refreshKey` only reloads it, keeping the items on screen.
+  const listing = useListing<FileEntry>(path, () => filesApi.list(path).then((l) => l.entries), refreshKey);
   const [view, setView] = useState<ViewMode>("icons");
   const [sort, setSort] = useState<Sort>({ key: "name", ascending: true });
   const [search, setSearch] = useState({ path, query: "" });

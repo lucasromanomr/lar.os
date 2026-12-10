@@ -61,6 +61,11 @@ export function useTerminalSession(host: RefObject<HTMLDivElement | null>): Sess
       observer.disconnect();
       input.dispose();
       resize.dispose();
+      // Detach the handlers first: the close event arrives later and would otherwise change the
+      // state of the session that replaced this one (StrictMode runs setup, cleanup, setup).
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
       socket.close();
       xterm.dispose();
       term.current = null;
