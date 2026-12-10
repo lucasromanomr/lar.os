@@ -27,18 +27,34 @@ export function driveFormProblem(form: DriveForm): DriveFormProblem | null {
   return null;
 }
 
+/** Where rclone waits for Google's answer; the server accepts only this address. */
+const RETURN_PORT = "53682";
+
 /**
  * A rough look at the pasted address before sending it: the address bar of the tab that did
- * not load. The server does the real check (state, host, port).
+ * not load (`http://127.0.0.1:53682/?…`), or just its query, which the server also takes.
+ * The server does the real check (state, code).
  */
 export function looksLikeReturnAddress(text: string): boolean {
+  const trimmed = text.trim();
+  const answered = (params: URLSearchParams) => params.has("code") || params.has("error");
+  if (!trimmed.includes("://")) return answered(new URLSearchParams(trimmed.replace(/^\?/, "")));
   try {
-    const url = new URL(text.trim());
+    const url = new URL(trimmed);
     const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
-    return local && (url.searchParams.has("code") || url.searchParams.has("error"));
+    return url.protocol === "http:" && local && url.port === RETURN_PORT && answered(url.searchParams);
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether "Connect" can send what was pasted: a token only needs text; an address needs a
+ * sign-in that was started and something that looks like Google's answer.
+ */
+export function canFinishSignIn(mode: "address" | "token", pasted: string, signInStarted: boolean): boolean {
+  if (mode === "token") return pasted.trim() !== "";
+  return signInStarted && looksLikeReturnAddress(pasted);
 }
 
 /** Badge colour for a drive's state. */

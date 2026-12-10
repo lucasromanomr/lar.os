@@ -1,7 +1,7 @@
 import { Button, Dialog } from "@/design";
 import { t } from "@/i18n";
 import { useConnectDrive, type Reconnect } from "../../hooks/useConnectDrive";
-import { driveFormProblem } from "../../lib/cloudDrive";
+import { canFinishSignIn, driveFormProblem } from "../../lib/cloudDrive";
 import { ClientStep } from "./ClientStep";
 import { SignInStep } from "./SignInStep";
 import styles from "./Cloud.module.css";
@@ -29,7 +29,7 @@ export function ConnectDriveDialog({ reconnect, onChanged, onClose }: ConnectDri
     actions = <Button variant="primary" disabled={busy || driveFormProblem(flow.form) !== null} onClick={() => void flow.create()}>{t("files.cloud.continue")}</Button>;
   } else if (step === "signin") {
     actions = (
-      <Button variant="primary" disabled={busy || flow.pasted.trim() === ""} onClick={() => void flow.finish()}>{t("files.cloud.connect")}</Button>
+      <Button variant="primary" disabled={busy || !canFinishSignIn(flow.mode, flow.pasted, flow.signIn !== null)} onClick={() => void flow.finish()}>{t("files.cloud.connect")}</Button>
     );
   } else {
     actions = <Button variant="primary" onClick={onClose}>{t("files.share.done")}</Button>;
