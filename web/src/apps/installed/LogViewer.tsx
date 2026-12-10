@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { appsApi, canFollowLogs, followLogs, type LogLineDto } from "@/api/apps";
 import { IconButton } from "@/design";
 import { t } from "@/i18n";
-import styles from "./Installed.module.css";
+import { logLevel } from "./logLevel";
+import styles from "./LogViewer.module.css";
 
 const TAIL = 200;
 /** Lines kept on screen while following; older ones drop off the top. */
@@ -45,22 +46,26 @@ export function LogViewer({ appId }: { appId: string }) {
     }
     setPaused(!paused);
   };
+  const state = failed ? "failed" : paused ? "paused" : "live";
 
   return (
-    <div className={styles.logs}>
-      <div className={styles.logsBar}>
-        <span className={styles.muted}>{t(failed ? "installed.logsFailed" : paused ? "installed.logsPaused" : "installed.logsLive")}</span>
-        <IconButton label={t(paused ? "installed.resume" : "installed.pause")} size="sm" onClick={toggle}>
+    <div className={`${styles.logs} sq`}>
+      <div className={styles.bar}>
+        <span className={styles.state} data-state={state}>
+          <span className={styles.light} aria-hidden="true" />
+          {t(failed ? "installed.logsFailed" : paused ? "installed.logsPaused" : "installed.logsLive")}
+        </span>
+        <IconButton label={t(paused ? "installed.resume" : "installed.pause")} size="sm" variant="ghost" onClick={toggle}>
           {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
         </IconButton>
       </div>
-      <pre ref={box} className={`${styles.logBox} sq`} aria-label={t("installed.logs")}>
+      <pre ref={box} className={styles.box} aria-label={t("installed.logs")}>
         {lines.map((l, i) => (
           // Lines have no id; their position in this append-only list is stable.
           // oxlint-disable-next-line react/no-array-index-key
-          <span key={i} className={l.source === "stderr" ? styles.stderr : undefined}>
-            {l.service && <span className={styles.service}>{l.service} </span>}
-            {l.text}
+          <span key={i} className={styles.line} data-level={logLevel(l) ?? undefined}>
+            {l.service && <span className={styles.service}>{l.service}</span>}
+            <span className={styles.text}>{l.text}</span>
             {"\n"}
           </span>
         ))}

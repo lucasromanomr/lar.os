@@ -1,0 +1,27 @@
+/* Get and Open keep one width, so a row does not shift when one turns into the other. */
+.action {
+  min-width: 72px;
+  justify-content: center;
+}
+
+/* A running job: the pill gives way to a ring (rows) or a bar (app page) with a springy entrance. */
+.ring,
+.bar {
+  animation: morph var(--duration-base) var(--ease-spring);
+}
+
+.ring {
+  display: inline-grid;
+  place-items: center;
+  width: 72px;
+  height: var(--control-sm);
+}
+
+.bar {
+  display: block;
+  width: min(220px, 100%);
+}
+
+@keyframes morph {
+  from { opacity: 0; scale: 0.85; }
+}

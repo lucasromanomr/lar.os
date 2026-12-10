@@ -43,6 +43,20 @@ function summary([id, name, category, tagline, webPort]: Seed): StoreAppSummaryD
 
 const APPS = SEEDS.map(summary);
 
+/** Made-up screenshots: soft gradient cards drawn as inline SVG, so the gallery has something to show. */
+const SHOTS = [
+  ["#5b8def", "#a78bfa"],
+  ["#f472b6", "#fb923c"],
+  ["#34d399", "#22d3ee"],
+].map(([a, b]) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#g)"/><rect x="80" y="80" width="1440" height="840" rx="36" fill="#fff" fill-opacity=".85"/><rect x="140" y="150" width="520" height="40" rx="20" fill="${a}"/><rect x="140" y="240" width="1320" height="300" rx="24" fill="${b}" fill-opacity=".35"/><rect x="140" y="590" width="400" height="260" rx="24" fill="${a}" fill-opacity=".3"/><rect x="600" y="590" width="400" height="260" rx="24" fill="${b}" fill-opacity=".3"/><rect x="1060" y="590" width="400" height="260" rx="24" fill="${a}" fill-opacity=".3"/></svg>`,
+  )}`,
+);
+
+/** One app per category on the shelf, so the featured cards do not all share one colour. */
+const FEATURED = ["photo-vault", "home-brain", "chat-local", "notes-hub"];
+
 function categories(): StoreCategoryDto[] {
   return Object.entries(CATEGORY_ICONS).map(([name, icon]) => ({ name, icon, count: APPS.filter((a) => a.category === name).length }));
 }
@@ -54,7 +68,7 @@ function detail(app: StoreAppSummaryDto): StoreAppDto {
     description: `${app.name} is a sample app used while developing the store screens.\n\nIt shows how a long description wraps, how paragraphs are kept, and how the page scrolls on a phone.`,
     releaseNotes: "- Faster start\n- Fixes for the web page on small screens",
     author: "Sample Store",
-    screenshots: [],
+    screenshots: app.category === "Media" || app.category === "Home" ? SHOTS : [],
     mainService: app.id,
     webPath: "/",
     updatedAt: "2026-11-30",
@@ -89,13 +103,17 @@ function container(name: string, state: "running" | "exited", port: number | nul
 const usage = (): AppUsageDto => ({ cpuPercent: 3.4, memoryBytes: 412 * 1024 ** 2, containers: [{ name: "main", service: "main", cpuPercent: 3.4, memoryBytes: 412 * 1024 ** 2, memoryLimitBytes: 8 * 1024 ** 3 }] });
 
 const logs = (): LogLineDto[] =>
-  Array.from({ length: 40 }, (_, i) => ({ service: "main", source: i % 9 === 8 ? "stderr" : "stdout", text: `[2026-12-10 10:${String(i).padStart(2, "0")}:00] request ${i} served in ${(i * 7) % 90} ms` }));
+  Array.from({ length: 40 }, (_, i) => {
+    const level = i % 9 === 8 ? "ERROR" : i % 7 === 3 ? "WARN" : i % 11 === 5 ? "DEBUG" : "INFO";
+    const text = level === "ERROR" ? "upstream timed out after 30 s" : level === "WARN" ? "slow request, retrying" : `request ${i} served in ${(i * 7) % 90} ms`;
+    return { service: "main", source: level === "ERROR" ? "stderr" : "stdout", text: `2026-12-10 10:${String(i).padStart(2, "0")}:00 ${level} ${text}` };
+  });
 
 /** Answers Store and Apps paths, or `null` for anything else. */
 export function appsMockRoute(method: string, url: URL): unknown {
   const path = url.pathname;
   if (path === "/api/v1/store") {
-    const home: StoreHomeDto = { featured: APPS.slice(0, 3), recommended: APPS.slice(3, 9), categories: categories(), appCount: APPS.length, fetchedAt: "2026-12-10T08:00:00Z" };
+    const home: StoreHomeDto = { featured: APPS.filter((a) => FEATURED.includes(a.id)), recommended: APPS.slice(3, 9), categories: categories(), appCount: APPS.length, fetchedAt: "2026-12-10T08:00:00Z" };
     return home;
   }
   if (path === "/api/v1/store/categories") return categories();

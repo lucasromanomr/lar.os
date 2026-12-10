@@ -1,7 +1,7 @@
 import type { ContainerDto } from "@/api/apps";
 import { Badge, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
-import { containerStatusText } from "./containerStatus";
+import { containerStatusDetails, containerTone } from "./containerStatus";
 import { portLabel } from "./status";
 import styles from "./Installed.module.css";
 
@@ -15,8 +15,8 @@ export function OtherContainers({ containers }: { containers: readonly Container
           <ListRow
             key={c.id}
             title={c.name}
-            subtitle={[c.image, portLabel(c)].filter(Boolean).join(" · ")}
-            trailing={<Badge tone={c.state === "running" ? "success" : "neutral"} dot>{containerStatusText(c)}</Badge>}
+            subtitle={[c.image, portLabel(c), ...containerStatusDetails(c)].filter(Boolean).join(" · ")}
+            trailing={<Badge tone={containerTone(c.state)} dot>{t(`installed.container.${c.state}`)}</Badge>}
           />
         ))}
       </ListGroup>

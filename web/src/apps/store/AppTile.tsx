@@ -3,18 +3,20 @@ import type { StoreAppSummaryDto } from "@/api/apps";
 import { AppIcon } from "@/design";
 import { GetButton } from "./GetButton";
 import { appGlyph } from "./logic";
-import styles from "./Store.module.css";
+import styles from "./Tile.module.css";
 
 /** One app in a list or grid: logo, name, tagline and the Get/Open button. */
 export function AppTile({ app, index, onOpen }: { app: StoreAppSummaryDto; index: number; onOpen: (id: string) => void }) {
   const glyph = appGlyph(app.category);
   return (
-    <li className={`${styles.tile} enter-stagger`} style={{ "--i": index } as CSSProperties}>
-      <button type="button" className={styles.tileMain} onClick={() => onOpen(app.id)}>
-        <AppIcon icon={glyph.icon} tone={glyph.tone} size={56} src={app.icon || null} />
-        <span className={styles.tileText}>
-          <span className={styles.tileName}>{app.name}</span>
-          <span className={styles.tileTagline}>{app.tagline || app.developer}</span>
+    <li className={`${styles.tile} sq enter-stagger`} style={{ "--i": index } as CSSProperties}>
+      <button type="button" className={styles.main} onClick={() => onOpen(app.id)}>
+        <span className={styles.icon}>
+          <AppIcon icon={glyph.icon} tone={glyph.tone} size={56} src={app.icon || null} />
+        </span>
+        <span className={styles.text}>
+          <span className={styles.name}>{app.name}</span>
+          <span className={styles.tagline}>{app.tagline || app.developer}</span>
         </span>
       </button>
       <GetButton app={app} />
