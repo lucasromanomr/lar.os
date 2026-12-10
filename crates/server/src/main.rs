@@ -1,9 +1,11 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod backup_check;
 mod config;
 mod disks_monitor;
 mod https;
+mod migrate;
 mod network_watch;
 
 use std::net::SocketAddr;
@@ -16,6 +18,7 @@ use lar_api::certificates::CertificatesState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::settings::SettingsState;
 use lar_api::system::SystemState;
@@ -34,6 +37,7 @@ use lar_application::files::{
     RestoreFromTrash, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ResolveRoute, UpdateRoute};
+use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
     ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
@@ -52,6 +56,7 @@ use lar_infrastructure::disks::{
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash};
 use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
 };
@@ -72,6 +77,12 @@ async fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
+
+    // `lar migrate <source> [--apply]` runs a migration instead of the server.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "migrate") {
+        return migrate::run(&args[1..], &config, SqliteUserRepository::new(db)).await;
+    }
 
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
     let trash = Arc::new(LocalTrash::open(
@@ -157,6 +168,9 @@ async fn main() -> anyhow::Result<()> {
         get_wallpaper: GetWallpaper::new(settings_store, wallpapers),
     };
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
+    let migration = MigrationState {
+        preview_homeio: PreviewMigration::new(Arc::new(HomeioSource::new(&config.homeio_env)), users.clone()),
+    };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let cert_store = Arc::new(SqliteCertificateStore::open(
         db.clone(),
@@ -213,6 +227,7 @@ async fn main() -> anyhow::Result<()> {
         terminal: TerminalState {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
+        migration,
         network,
         disks,
         settings,

@@ -9,6 +9,7 @@ pub mod disks;
 pub mod error;
 pub mod files;
 pub mod gateway;
+pub mod migration;
 pub mod network;
 pub mod settings;
 mod state;
@@ -33,6 +34,7 @@ pub fn router(state: AppState) -> Router {
             .nest("/api/v1/terminal", terminal::routes(state.terminal))
             .nest("/api/v1/gateway", gateway::routes(state.gateway))
             .nest("/api/v1/certificates", certificates::routes(state.certificates))
+            .nest("/api/v1/migration", migration::routes(state.migration))
             .nest("/api/v1/disks", disks::routes(state.disks))
             .nest("/api/v1/network", network::routes(state.network)),
         state.auth.clone(),

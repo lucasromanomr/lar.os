@@ -16,6 +16,8 @@ pub struct Config {
     pub https_addr: Option<SocketAddr>,
     /// `LAR_FILES_ROOT`, default `./data/files`. Everything the files feature can reach; production uses `/DATA`.
     pub files_root: PathBuf,
+    /// `LAR_HOMEIO_ENV`, default `/opt/home-server/.env`. Where a Home io install to migrate from keeps its settings.
+    pub homeio_env: PathBuf,
 }
 
 impl Config {
@@ -35,6 +37,7 @@ impl Config {
             },
             web_dir: var("LAR_WEB_DIR", "web/dist").into(),
             files_root: var("LAR_FILES_ROOT", "./data/files").into(),
+            homeio_env: var("LAR_HOMEIO_ENV", "/opt/home-server/.env").into(),
         })
     }
 }
