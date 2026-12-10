@@ -122,3 +122,20 @@
   opacity: 1;
   translate: -50% 0;
 }
+
+/*
+ * Narrow desktops: centre the Dock in the space left of the clock pill (about 140 px wide; px
+ * here are scaled by the zoom like the pill is), and shrink it a little on the narrowest.
+ */
+@media (max-width: 1199px) {
+  .dock {
+    left: calc((100% - 152px) / 2);
+  }
+}
+
+@media (max-width: 759px) {
+  .dock {
+    left: calc((100% - 177px) / 2);
+    zoom: calc(var(--density) * 0.86);
+  }
+}
