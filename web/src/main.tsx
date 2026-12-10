@@ -3,12 +3,13 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { SharePage } from "./apps/files/public/SharePage";
 import { shareTokenFrom } from "./apps/files/public/shareToken";
-import { initAppearance } from "./design";
+import { initAppearance, initMotion } from "./design";
 import { locale } from "./i18n";
 import "./design/base/index.css";
 
 document.documentElement.lang = locale;
 initAppearance();
+initMotion();
 
 const shareToken = shareTokenFrom(window.location.pathname);
 const root = document.getElementById("root");

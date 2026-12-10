@@ -52,6 +52,8 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       tabIndex={-1}
       hidden={win.minimized}
       data-window={win.id}
+      data-leaving={wm.leaving.get(win.id)}
+      onAnimationEnd={(event) => event.target === event.currentTarget && wm.settle(win.id)}
       onPointerDownCapture={() => wm.focus(win.id)}
     >
       {tile && (
