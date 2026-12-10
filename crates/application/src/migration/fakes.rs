@@ -123,3 +123,13 @@ impl AppRepository for Apps {
         Ok(false)
     }
 }
+
+/// LarOS with `users`, no apps and no shares, files under `/DATA`.
+pub fn lar_side(users: std::sync::Arc<MemoryUsers>) -> crate::migration::LarSide {
+    crate::migration::LarSide {
+        users,
+        apps: std::sync::Arc::new(Apps::default()),
+        shares: std::sync::Arc::new(crate::shares::fakes::MemoryShares::default()),
+        files_root: "/DATA".into(),
+    }
+}
