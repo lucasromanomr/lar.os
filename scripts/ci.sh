@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every check a PR must pass, run locally (GitHub Actions is manual-only for now).
+# Every check a PR must pass, run locally (the repository has no GitHub Actions workflows on purpose).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
