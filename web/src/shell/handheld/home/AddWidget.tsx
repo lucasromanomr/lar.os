@@ -1,11 +1,12 @@
-import { Plus } from "@/design/icons";
+import { Boxes, Plus } from "@/design/icons";
 import { APPS } from "@/apps/registry";
 import { AppIcon, Button, Dialog, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
-import { showApp } from "./homeApps";
+import { installedId, showApp } from "./homeApps";
 import { MAX_WIDGETS, WIDGET_KINDS, addWidget } from "./homeLayout";
 import { updateHome, useHomeLayout } from "./homeStore";
 import { WIDGET_LOOK, widgetName } from "./WidgetView";
+import { iconFacts, useAppIcons } from "../../common/presence/useAppIcons";
 import styles from "./HomeEdit.module.css";
 
 /**
@@ -16,6 +17,7 @@ export function AddWidget({ onClose }: { onClose: () => void }) {
   const layout = useHomeLayout();
   const full = layout.widgets.length >= MAX_WIDGETS;
   const removed = APPS.filter((app) => layout.hidden.includes(app.id));
+  const removedInstalled = (useAppIcons() ?? []).filter((entry) => layout.hidden.includes(installedId(entry.appId)));
   const pick = (change: Parameters<typeof updateHome>[0]) => () => {
     updateHome(change);
     onClose();
@@ -34,7 +36,7 @@ export function AddWidget({ onClose }: { onClose: () => void }) {
             />
           ))}
         </ListGroup>
-        {removed.length > 0 && (
+        {removed.length + removedInstalled.length > 0 && (
           <ListGroup title={t("home.add.apps")}>
             {removed.map((app) => (
               <ListRow
@@ -45,6 +47,18 @@ export function AddWidget({ onClose }: { onClose: () => void }) {
                 onClick={pick((l) => showApp(l, app.id))}
               />
             ))}
+            {removedInstalled.map((entry) => {
+              const facts = iconFacts(entry);
+              return (
+                <ListRow
+                  key={entry.appId}
+                  leading={<AppIcon icon={Boxes} tone="indigo" size={32} src={facts.src} />}
+                  title={facts.name}
+                  trailing={<Plus aria-hidden="true" />}
+                  onClick={pick((l) => showApp(l, installedId(entry.appId)))}
+                />
+              );
+            })}
           </ListGroup>
         )}
       </div>
