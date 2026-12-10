@@ -58,3 +58,4 @@ design/
 - TypeScript 7 (native `tsc`) for type checking.
 - oxlint (Rust) instead of ESLint: typescript-eslint still requires TypeScript below 6.1, and oxlint does not depend on the `typescript` package. Rules in `web/.oxlintrc.json` (React, hooks, TypeScript, accessibility, no import cycles, no `export default`).
 - `npm run check` = types + lint + tests.
+- **Charts**: `Sparkline` draws smooth (non-overshooting) curves over a soft gradient fill, faint dashed guides and a pulsing dot on the newest reading; lines glide to new values where the browser animates `d` (Chromium). `Ring` has a gradient arc with a soft glow and sweeps in from empty; `ProgressBar` fills with a gradient and grows in. The pulse stops with reduced motion or Animations off.
