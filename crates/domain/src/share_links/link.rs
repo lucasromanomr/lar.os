@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::SystemTime;
 
-use crate::files::{ByteRange, RelativePath};
+use crate::files::{Download, RelativePath};
 
 /// Database id of a share link.
 pub type ShareLinkId = i64;
@@ -59,13 +59,14 @@ impl ShareLink {
     }
 }
 
-/// A download counts against the limit when it starts at the first byte; a
-/// request that resumes or seeks (a range starting later) does not.
-pub fn counts_as_download(range: Option<ByteRange>) -> bool {
-    match range {
-        None => true,
-        Some(ByteRange::From { start, .. }) => start == 0,
-        Some(ByteRange::Last(_)) => false,
+/// A download counts against the limit when it sends the file's first byte;
+/// a request that resumes or seeks (a range starting later) does not. Decided
+/// on the resolved range, so `bytes=-<huge>` covering the whole file counts.
+pub fn counts_as_download(download: &Download) -> bool {
+    match download {
+        Download::Full { .. } => true,
+        Download::Partial { first, .. } => *first == 0,
+        Download::RangeNotSatisfiable { .. } => false,
     }
 }
 
@@ -106,15 +107,39 @@ mod tests {
         assert!(link(None, Some(2), 1).is_active(l.created_at));
     }
 
+    /// A body that never yields: only the shape of the download matters here.
+    struct NoBytes;
+
+    impl futures_core::Stream for NoBytes {
+        type Item = std::io::Result<bytes::Bytes>;
+        fn poll_next(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Option<Self::Item>> {
+            std::task::Poll::Ready(None)
+        }
+    }
+
+    fn partial(first: u64) -> Download {
+        Download::Partial {
+            entry: crate::files::Entry {
+                name: "a".into(),
+                path: RelativePath::parse("a").unwrap(),
+                kind: crate::files::EntryKind::File,
+                size_bytes: 10,
+                modified: SystemTime::UNIX_EPOCH,
+            },
+            first,
+            last: 9,
+            body: crate::files::ByteStream::new(NoBytes),
+        }
+    }
+
     #[test]
-    fn only_downloads_from_the_first_byte_count() {
-        assert!(counts_as_download(None));
-        assert!(counts_as_download(Some(ByteRange::From {
-            start: 0,
-            end: Some(10)
-        })));
-        assert!(!counts_as_download(Some(ByteRange::From { start: 1, end: None })));
-        assert!(!counts_as_download(Some(ByteRange::Last(5))));
+    fn only_downloads_that_send_the_first_byte_count() {
+        assert!(counts_as_download(&partial(0)));
+        assert!(!counts_as_download(&partial(1)));
+        assert!(!counts_as_download(&Download::RangeNotSatisfiable { size: 10 }));
     }
 
     #[test]
