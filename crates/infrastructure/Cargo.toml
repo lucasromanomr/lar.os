@@ -16,6 +16,7 @@ base64.workspace = true
 getrandom.workspace = true
 if-addrs.workspace = true
 instant-acme.workspace = true
+kamadak-exif.workspace = true
 portable-pty.workspace = true
 rcgen.workspace = true
 reqwest.workspace = true

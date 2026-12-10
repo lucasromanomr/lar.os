@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 
-use super::{TailscaleStatus, UpOptions};
+use super::{ServedPort, TailscaleStatus, UpOptions};
 use crate::DomainError;
 use crate::certificates::Issued;
 
@@ -24,4 +24,10 @@ pub trait TailscaleClient: Send + Sync {
     async fn logout(&self) -> Result<(), DomainError>;
     /// Gets the certificate for the machine's `ts.net` name from Tailscale.
     async fn certificate(&self, dns_name: &str) -> Result<Issued, DomainError>;
+    /// What Tailscale serves now (HTTPS ports to loopback targets).
+    async fn served(&self) -> Result<Vec<ServedPort>, DomainError>;
+    /// Serves `entry` in the background (persisted by Tailscale), Funnel included when set.
+    async fn serve(&self, entry: &ServedPort) -> Result<(), DomainError>;
+    /// Stops serving `port` (and its Funnel).
+    async fn unserve(&self, port: u16) -> Result<(), DomainError>;
 }
