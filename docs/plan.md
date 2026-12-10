@@ -36,6 +36,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3b.1 Apps on the Docker Engine API | `feature/apps-docker` | Apps and Store | ✅ #19 |
 | 3b.2 Store catalog from the CasaOS AppStore | `feature/store-catalog` | Apps and Store | ⏳ |
 | 3b.3 Install, update, uninstall with progress and rollback | `feature/apps-install` | Apps and Store | ⏳ |
+| 3b.4 Docker space: usage, reviewed cleanup, weekly image cleanup | `feature/docker-cleanup` | Apps and Store | 🔄 |
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
 | 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | ⏳ |
 | 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ⏳ |
