@@ -4,7 +4,7 @@ import { fileType } from "./fileType";
 import { extension } from "./path";
 
 /** Ways Files can show a file inside the app. */
-export type Viewer = "image" | "video" | "audio" | "text";
+export type Viewer = "image" | "video" | "audio" | "text" | "pdf";
 
 /** Images the browser draws by itself (the server may add HEIC and others as thumbnails only). */
 const BROWSER_IMAGES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/svg+xml"]);
@@ -20,6 +20,8 @@ export function viewersFor(identity: Pick<FileIdentity, "kind" | "mime">): Viewe
       return ["audio"];
     case "text":
       return ["text"];
+    case "document":
+      return identity.mime === "application/pdf" ? ["pdf"] : [];
     default:
       return [];
   }

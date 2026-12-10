@@ -5,6 +5,7 @@ import type { Viewer } from "../../lib/openWith";
 import { ImagePreview } from "../media/ImagePreview";
 import { VideoPlayer } from "../media/VideoPlayer";
 import { OpenWithSheet, type OpenWithActions } from "./OpenWithSheet";
+import { PdfViewer } from "../pdf/PdfViewer";
 import { TextPreview } from "./TextPreview";
 
 export type OpenWithProps = Omit<OpenWithActions, "onView"> & {
@@ -24,6 +25,8 @@ export function OpenWith({ entry, initial, onClose, onDownload, onShare, onInfo 
       return <ImagePreview images={only} index={0} onIndex={noop} onClose={onClose} onDownload={onDownload} />;
     case "video":
       return <VideoPlayer videos={only} index={0} onIndex={noop} onClose={onClose} onDownload={onDownload} />;
+    case "pdf":
+      return <PdfViewer entry={entry} onClose={onClose} onDownload={onDownload} />;
     case "text":
       return <TextPreview entry={entry} onClose={onClose} onDownload={onDownload} />;
     default:
