@@ -1,70 +1,70 @@
-# Certificados (autoridade local e Let's Encrypt)
+# Certificates (local authority and Let's Encrypt)
 
-## Objetivo
-Ter HTTPS de verdade em todo caminho de acesso: em casa sem domínio (autoridade local), com domínio próprio (Let's Encrypt) e no tailnet (certificado do Tailscale, ver [`tailscale.md`](tailscale.md)). O Lar cria, guarda, escolhe e renova os certificados sozinho.
+## Goal
+Real HTTPS on every access path: at home without a domain (local authority), with the owner's domain (Let's Encrypt) and on the tailnet (Tailscale's certificate, see [`tailscale.md`](tailscale.md)). Lar creates, stores, picks and renews certificates on its own.
 
-## Autoridade local (HTTPS em casa sem domínio)
-- Ligada por um botão. Na primeira vez o Lar cria uma autoridade própria: chave ECDSA P-256, validade de 10 anos, nome "Lar <nome do servidor> (local)".
-- A autoridade tem restrição de nomes: só pode assinar `<nome>.local`, `*.home.arpa`, `localhost` e IPs das faixas privadas (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Mesmo que a chave vaze, ela não serve para se passar por outros sites.
-- Com ela o Lar emite o certificado do servidor: validade de 90 dias, nomes `<nome>`, `<nome>.local`, `localhost` e todos os IPs privados atuais das placas de rede. Renovado com 30 dias restantes ou quando a lista de IPs muda (conferida a cada hora).
-- Downloads (com sessão):
-  - `GET /api/v1/certificates/local-ca.crt`: certificado da autoridade em DER, para Android, Windows e macOS;
-  - `GET /api/v1/certificates/local-ca.mobileconfig`: perfil para iPhone e iPad com o mesmo certificado. A interface explica o passo extra do iOS: depois de instalar, ligar a confiança em Ajustes › Geral › Sobre › Ajustes de Confiança de Certificados.
-- Recriar a autoridade invalida o que foi instalado nos aparelhos; a interface avisa antes.
-- A chave privada da autoridade nunca sai do servidor.
+## Local authority (HTTPS at home without a domain)
+- Turned on with one button. The first time, Lar creates its own authority: ECDSA P-256 key, valid for 10 years, named "Lar <server name> (local)".
+- The authority carries name constraints: it may only sign `<name>`, `*.local`, `*.home.arpa`, `localhost` and private IP ranges (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Even if its key leaks, it cannot impersonate other sites.
+- With it Lar issues the server certificate: valid for 90 days, names `<name>`, `<name>.local`, `localhost` and every current private IP of the network interfaces. Renewed with 30 days left or when the IP list changes (checked hourly).
+- Downloads (with a session):
+  - `GET /api/v1/certificates/local-ca.crt`: the authority certificate as DER, for Android, Windows and macOS;
+  - `GET /api/v1/certificates/local-ca.mobileconfig`: a profile for iPhone and iPad with the same certificate. The UI explains the extra iOS step: after installing, turn on full trust in Settings › General › About › Certificate Trust Settings.
+- Re-creating the authority invalidates what was installed on devices; the UI warns first.
+- The authority's private key never leaves the server.
 
-## Domínio próprio (Let's Encrypt)
-O dono informa um domínio principal (por exemplo `casa.exemplo.com`). O Lar fica em `casa.exemplo.com` e cada app pode ganhar `<app>.casa.exemplo.com`.
+## Own domain (Let's Encrypt)
+The owner enters a main domain (for example `home.example.com`). Lar answers at `home.example.com` and each app can get `<app>.home.example.com`.
 
-### Conta ACME
-- Criada na primeira emissão, com o e-mail opcional do dono. A chave da conta fica em `LAR_DATA_DIR/certificates/acme-account.json` (`0600`).
-- Ambiente: produção do Let's Encrypt. Um ajuste "Testar com o ambiente de testes" usa o staging, para não gastar o limite de emissões enquanto o dono acerta a configuração.
+### ACME account
+- Created on the first issuance, with the owner's optional email. The account key lives in `LAR_DATA_DIR/certificates/acme-account.json` (`0600`).
+- Environment: Let's Encrypt production. A "Test with the staging environment" setting uses staging, so the issuance limit is not spent while the owner gets the setup right.
 
-### Desafio HTTP-01
-- Para quem abriu as portas 80 e 443 no roteador. Um certificado por nome (sem curinga).
-- O Lar guarda o token pendente em memória e responde em `/.well-known/acme-challenge/` (ver [`gateway.md`](gateway.md)).
-- Antes de pedir, o Lar confere se o nome resolve para algum IP; se não resolver, avisa sem gastar tentativa.
+### HTTP-01 challenge
+- For owners who forwarded ports 80 and 443 on the router. One certificate per name (no wildcard).
+- Lar keeps the pending token in memory and answers at `/.well-known/acme-challenge/` (see [`gateway.md`](gateway.md)).
+- Before ordering, Lar checks that the name resolves to some IP; if not, it warns without spending an attempt.
 
-### Desafio DNS-01
-- Não precisa abrir porta e permite curinga: um certificado para `casa.exemplo.com` e `*.casa.exemplo.com`.
-- Primeiro provedor: Cloudflare, com um token de API com permissão de editar DNS da zona (o mesmo token pode servir ao túnel). Outros provedores entram depois pela mesma porta.
-- O Lar cria o registro TXT `_acme-challenge`, espera ele aparecer nos servidores de nome autoritativos da zona (consulta direta, até 2 minutos), pede a validação e apaga o TXT no fim, com sucesso ou erro.
-- Opcional: "Usar este domínio em casa" cria também um registro A para o IP local do servidor. Alguns roteadores bloqueiam respostas DNS com IP privado (proteção contra rebinding); a interface avisa se o nome não resolver depois de criado.
+### DNS-01 challenge
+- Needs no open port and allows a wildcard: one certificate for `home.example.com` and `*.home.example.com`.
+- First provider: Cloudflare, with an API token allowed to edit the zone's DNS (the same token can serve the tunnel). Other providers come later behind the same port.
+- Lar creates the `_acme-challenge` TXT record, waits for it to show up on the zone's authoritative name servers (direct query, up to 2 minutes), asks for validation and deletes the TXT at the end, on success or failure.
+- Optional: "Use this domain at home" also creates an A record pointing at the server's LAN IP. Some routers block DNS answers with private IPs (rebinding protection); the UI warns if the name does not resolve after creation.
 
-### Renovação
-- Uma tarefa diária renova o que tem menos de 30 dias, ou antes se o Let's Encrypt pedir pela janela de renovação (ARI).
-- Falha: nova tentativa em 1 h, 6 h e depois a cada 24 h, com notificação quando a central existir. O certificado antigo continua em uso até vencer.
-- O novo certificado entra no ar na hora, sem derrubar conexões.
+### Renewal
+- A daily task renews anything with less than 30 days left, or earlier if Let's Encrypt asks through its renewal window (ARI).
+- Failure: retry after 1 h, 6 h and then every 24 h, with a notification once the notification center exists. The old certificate stays in use until it expires.
+- The new certificate goes live at once, without dropping connections.
 
-## Escolha do certificado
-Para cada conexão HTTPS, pelo nome pedido:
-1. certificado com o nome exato;
-2. curinga que cobre o nome (um nível só);
-3. certificado do Tailscale, se o nome é o do tailnet;
-4. certificado local, se existir;
-5. sem nenhum, a conexão é recusada.
+## Choosing a certificate
+For each HTTPS connection, by requested name:
+1. a certificate with that exact name;
+2. a wildcard covering the name (one level only);
+3. the Tailscale certificate, if the name is the tailnet one;
+4. the local certificate, if it exists;
+5. with none, the handshake is refused.
 
-Sem nome (acesso por IP) usa o local.
+No name (access by IP) uses the local certificate.
 
-## Guarda
-- Cada certificado fica em `LAR_DATA_DIR/certificates/<id>/` com `cert.pem` (cadeia) e `key.pem` (`0600`). O banco (`certificates_*`) guarda nomes, origem, validade, estado e último erro.
-- Chaves privadas nunca passam pela API.
+## Storage
+- Each certificate lives in `LAR_DATA_DIR/certificates/<id>/` as `cert.pem` (chain) and `key.pem` (`0600`). The database (`certificates_*`) keeps names, source, validity, state and last error.
+- Private keys never go through the API.
 
 ## API
-`/api/v1/certificates`, com sessão.
+`/api/v1/certificates`, with a session.
 
-| Rota | O que faz |
+| Route | What it does |
 |---|---|
-| `GET /` | Lista: nomes, origem (`local`, `acme`, `tailscale`), validade, estado (`active`, `pending`, `failed`) e último erro |
-| `POST /local` | Liga a autoridade local e emite o certificado do servidor |
-| `DELETE /local` | Desliga (apaga autoridade e certificado) |
-| `GET /local-ca.crt`, `GET /local-ca.mobileconfig` | Downloads acima |
+| `GET /` | List: names, source (`local`, `acme`, `tailscale`), validity, state (`active`, `pending`, `failed`) and last error |
+| `POST /local` | Turn on the local authority and issue the server certificate |
+| `DELETE /local` | Turn it off (deletes authority and certificate) |
+| `GET /local-ca.crt`, `GET /local-ca.mobileconfig` | The downloads above |
 | `PUT /acme` | `{ email?, staging, domain, challenge: "http01" \| "dns01", dnsProvider?: "cloudflare", lanRecord }` |
-| `POST /acme/issue` | Emite agora (resposta 202; o andamento aparece em `GET /`) |
-| `DELETE /{id}` | Remove um certificado ACME |
-| `PUT /dns/cloudflare` | `{ apiToken }`; o Lar confere o token na API antes de salvar e só devolve `{ configured: true }` |
+| `POST /acme/issue` | Issue now (202; progress shows in `GET /`) |
+| `DELETE /{id}` | Remove an ACME certificate |
+| `PUT /dns/cloudflare` | `{ apiToken }`; Lar checks the token against the API before saving and only returns `{ configured: true }` |
 
-## Casos de borda
-- Domínio com letras maiúsculas ou ponto final: normalizado. IP no lugar de domínio: recusado.
-- Duas emissões ao mesmo tempo para o mesmo domínio: a segunda espera a primeira.
-- Relógio do Pi atrasado (sem RTC antes do NTP): se a data do sistema é anterior à de compilação do Lar, emissão e renovação ficam suspensas com aviso.
+## Edge cases
+- A domain with capitals or a trailing dot: normalised. An IP instead of a domain: refused.
+- Two issuances for the same domain at once: the second waits for the first.
+- The Pi clock lagging (no RTC before NTP): if the system date is earlier than Lar's build date, issuance and renewal pause with a warning.
