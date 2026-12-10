@@ -2,7 +2,7 @@ import { Sparkles } from "@/design/icons";
 import type { StoreCategoryDto } from "@/api/apps";
 import { AppIcon, SearchField, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
-import { categoryGlyph } from "./logic";
+import { categoryGlyph, categoryName } from "./logic";
 import type { StoreView } from "./view";
 import styles from "./Store.module.css";
 
@@ -35,7 +35,7 @@ export function StoreSidebar({ view, categories, search, onSearch, onNavigate }:
           return (
             <SidebarItem
               key={c.name}
-              label={c.name}
+              label={categoryName(c.name)}
               icon={<AppIcon icon={glyph.icon} tone={glyph.tone} size={28} />}
               trailing={c.count}
               selected={view.kind === "category" && view.name === c.name}

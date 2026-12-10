@@ -8,7 +8,7 @@ import { AppDetail } from "./AppDetail";
 import { AppListPage } from "./AppListPage";
 import { DiscoverPage } from "./DiscoverPage";
 import { InstalledContext } from "./installed";
-import { installedByStoreId, searchTerm } from "./logic";
+import { categoryName, installedByStoreId, searchTerm } from "./logic";
 import { Skeleton } from "./Skeleton";
 import { StoreSidebar } from "./StoreSidebar";
 import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
@@ -62,7 +62,7 @@ export function Store() {
     </IconButton>
   );
   const title =
-    view.kind === "category" ? view.name : view.kind === "search" ? t("apps.store.resultsFor", { q: view.text }) : t("apps.store.discover");
+    view.kind === "category" ? categoryName(view.name) : view.kind === "search" ? t("apps.store.resultsFor", { q: view.text }) : t("apps.store.discover");
 
   const sidebar = (
     <StoreSidebar view={view} categories={home.data?.categories ?? []} search={search} onSearch={onSearch} onNavigate={navigate} />
