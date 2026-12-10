@@ -1,4 +1,4 @@
-import { ApiError } from "@/api/client";
+import { apiErrorKey } from "@/api/errorKey";
 import type { MessageKey } from "@/i18n";
 
 const BY_CODE: Partial<Record<string, MessageKey>> = {
@@ -12,5 +12,5 @@ const BY_CODE: Partial<Record<string, MessageKey>> = {
 
 /** Translation key for a failed call: by the server's stable `code`, never its English text. */
 export function errorMessageKey(error: unknown): MessageKey {
-  return (error instanceof ApiError && BY_CODE[error.code]) || "settings.error.generic";
+  return apiErrorKey(error, BY_CODE, "settings.error.generic");
 }

@@ -19,3 +19,7 @@ Right after the owner account is created, walk the person through the few choice
 
 ## Later
 Disk, remote access, two-factor and first-app steps join when those features have screens (plan item L8).
+
+## Trial mode
+
+When `GET /api/v1/system/summary` reports `trial: true` (`LAR_TRIAL=1`, LarOS installed next to Home io), the machine's clock belongs to Home io. The server step then shows the server's current time zone read-only, with a line saying why, and saves only the name. Settings > General shows the zone the same way. If the server still answers `403 trial_mode`, the message says it is disabled in trial mode instead of blaming the connection.
