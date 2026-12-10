@@ -15,7 +15,7 @@ mod restore_exposures;
 mod start_service;
 
 #[cfg(test)]
-mod fake;
+pub(crate) mod fake;
 
 pub use connect::ConnectTailscale;
 pub use create_exposure::{CreateExposure, ExposureRequest};

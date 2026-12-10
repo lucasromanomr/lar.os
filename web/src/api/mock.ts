@@ -4,6 +4,7 @@
 // to act like `LAR_TRIAL=1`: the summary says so and time zone changes answer 403 trial_mode.
 
 import { desktopMock } from "./mocks/desktop";
+import type { ServerAddressesDto } from "./generated/ServerAddressesDto";
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
 import { mockLinks } from "./mockLinks";
@@ -129,6 +130,10 @@ function route(method: string, url: URL, body: unknown): Response {
       trial: trialMode(),
     };
     return json(200, summary);
+  }
+  if (path === "/api/v1/system/addresses") {
+    const addresses: ServerAddressesDto = { hostname: "lar", names: ["lar", "lar.local", "laros.tail1234.ts.net"], ips: ["100.101.102.103", "192.168.8.181", "fd7a:115c:a1e0::1"] };
+    return json(200, addresses);
   }
   if (path === "/api/v1/system/metrics") return json(200, metrics());
   if (path === "/api/v1/system/processes") {

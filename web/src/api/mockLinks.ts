@@ -4,7 +4,7 @@ import type { LinkInputDto } from "./generated/LinkInputDto";
 
 let links: LinkDto[] = [
   { id: 1, title: "Router", url: "http://192.168.1.1", createdAt: "2026-12-01T12:00:00Z" },
-  { id: 2, title: "Home Assistant", url: "http://homeassistant.local:8123", createdAt: "2026-12-02T12:00:00Z" },
+  { id: 2, title: "Home Assistant", url: "http://192.168.8.181:8123", createdAt: "2026-12-02T12:00:00Z" },
 ];
 let nextId = 3;
 
