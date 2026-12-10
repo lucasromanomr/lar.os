@@ -43,6 +43,7 @@ export const Cpu = glyph(H.CpuIcon);
 export const Download = glyph(H.Download04Icon, "down");
 export const Eject = glyph(H.ArrowUpDoubleIcon, "up");
 export const Ellipsis = glyph(H.MoreHorizontalIcon);
+export const Eraser = glyph(H.EraserIcon, "wiggle");
 export const EthernetPort = glyph(H.EthernetPortIcon);
 export const ExternalLink = glyph(H.LinkSquare02Icon, "forward");
 export const Eye = glyph(H.ViewIcon);

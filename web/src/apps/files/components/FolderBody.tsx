@@ -1,4 +1,4 @@
-import { FolderOpen, FolderX, SearchX, TriangleAlert } from "@/design/icons";
+import { Clock, FolderOpen, FolderX, SearchX, TriangleAlert } from "@/design/icons";
 import { Button, EmptyState, Spinner } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";
@@ -26,6 +26,9 @@ export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps
   const searching = folder.deep.active && folder.deep.loading && entries.length === 0;
   if (!listing.items || searching) return <div className={styles.center}><Spinner label={t("common.loading")} /></div>;
   if (entries.length === 0) {
+    if (folder.recents && !folder.query) {
+      return <EmptyState icon={Clock} title={t("files.recents.empty")} description={t("files.recents.hint")} />;
+    }
     return folder.query ? (
       <EmptyState icon={SearchX} title={t("files.noResults", { query: folder.query })} />
     ) : (
