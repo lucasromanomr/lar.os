@@ -1,4 +1,4 @@
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, PanelsTopLeft } from "lucide-react";
 import { APPS, findApp } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
 import { t } from "@/i18n";
@@ -13,10 +13,16 @@ export function dockApps(openIds: readonly string[]): AppManifest[] {
   return [...pinned, ...extra.filter((app): app is AppManifest => app !== undefined)];
 }
 
-type Props = { wm: WindowManager; onLauncher: () => void; launcherOpen: boolean };
+type Props = {
+  wm: WindowManager;
+  onLauncher: () => void;
+  launcherOpen: boolean;
+  onMission: () => void;
+  missionOpen: boolean;
+};
 
-/** Glass bar at the bottom centre: the launcher button, then the apps. */
-export function Dock({ wm, onLauncher, launcherOpen }: Props) {
+/** Glass bar at the bottom centre: the launcher and Mission Control buttons, then the apps. */
+export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: Props) {
   const open = wm.state.windows;
   return (
     <nav className={`${styles.dock} material sq`} aria-label={t("shell.dock")}>
@@ -29,6 +35,16 @@ export function Dock({ wm, onLauncher, launcherOpen }: Props) {
         onClick={onLauncher}
       >
         <LayoutGrid aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={styles.launcher}
+        aria-label={t("mission.title")}
+        aria-pressed={missionOpen}
+        title={t("mission.hint")}
+        onClick={onMission}
+      >
+        <PanelsTopLeft aria-hidden="true" />
       </button>
       <span className={styles.divider} aria-hidden="true" />
       <ul className={styles.items}>
