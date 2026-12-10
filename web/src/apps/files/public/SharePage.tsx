@@ -18,6 +18,8 @@ export function SharePage({ token }: SharePageProps) {
   const { state, reload } = useSharedItem(token);
   return (
     <main className={styles.screen}>
+      {/* The SPA fallback serves this page without X-Robots-Tag; React hoists this into <head>. */}
+      <meta name="robots" content="noindex, nofollow" />
       <Wallpaper />
       <section className={`${styles.card} material-thick sq`} aria-busy={state.kind === "loading"}>
         <header className={styles.header}>
@@ -49,7 +51,7 @@ function Content({ token, state, reload }: { token: string; state: SharedState; 
       return (
         <>
           <Title text={state.item.name} expiresAt={state.expiresAt} />
-          {state.item.isFolder ? <SharedFolder token={token} name={state.item.name} /> : <SharedFile token={token} item={state.item} />}
+          {state.item.isFolder ? <SharedFolder token={token} name={state.item.name} onGone={reload} /> : <SharedFile token={token} item={state.item} />}
         </>
       );
   }

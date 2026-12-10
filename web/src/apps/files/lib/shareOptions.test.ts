@@ -15,6 +15,9 @@ describe("share options", () => {
   it("checks password and limit like the server", () => {
     expect(optionProblem(DEFAULT_OPTIONS)).toBeNull();
     expect(optionProblem({ ...DEFAULT_OPTIONS, password: "short" })).toBe("password");
+    // Four emoji are eight UTF-16 units but four characters to the server.
+    expect(optionProblem({ ...DEFAULT_OPTIONS, password: "😀😀😀😀" })).toBe("password");
+    expect(optionProblem({ ...DEFAULT_OPTIONS, password: "😀😀😀😀😀😀😀😀" })).toBeNull();
     expect(optionProblem({ ...DEFAULT_OPTIONS, maxDownloads: "0" })).toBe("downloads");
     expect(optionProblem({ ...DEFAULT_OPTIONS, maxDownloads: "1.5" })).toBe("downloads");
     expect(optionProblem({ ...DEFAULT_OPTIONS, maxDownloads: "1000001" })).toBe("downloads");
