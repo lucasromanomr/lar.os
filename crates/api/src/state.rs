@@ -12,4 +12,5 @@ pub struct AppState {
     pub disks: crate::disks::DisksState,
     pub settings: crate::settings::SettingsState,
     pub gateway: crate::gateway::GatewayState,
+    pub certificates: crate::certificates::CertificatesState,
 }
