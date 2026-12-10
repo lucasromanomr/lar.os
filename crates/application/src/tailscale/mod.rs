@@ -2,22 +2,30 @@
 //! `ts.net` certificate.
 
 mod connect;
+mod create_exposure;
+mod delete_exposure;
 mod disconnect;
 mod get_status;
 mod install;
+mod list_exposures;
 mod logout;
 mod refresh_certificate;
+mod restore_exposures;
 mod start_service;
 
 #[cfg(test)]
 mod fake;
 
 pub use connect::ConnectTailscale;
+pub use create_exposure::{CreateExposure, ExposureRequest};
+pub use delete_exposure::DeleteExposure;
 pub use disconnect::DisconnectTailscale;
 pub use get_status::GetTailscaleStatus;
 pub use install::InstallTailscale;
+pub use list_exposures::{ExposureView, ListExposures};
 pub use logout::LogoutTailscale;
 pub use refresh_certificate::{RefreshTailscaleCertificate, TAILSCALE_CERTIFICATE_ID};
+pub use restore_exposures::RestoreExposures;
 pub use start_service::StartTailscaleService;
 
 use lar_domain::DomainError;

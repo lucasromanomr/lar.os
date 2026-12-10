@@ -95,6 +95,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn imported_apps_keep_the_images_already_on_the_machine() {
+        let world = World::new(vec![]);
+        world.image("busybox:1.36");
+        world.fail_pull("busybox:1.36");
+        let file = "services:\n  app:\n    image: busybox:1.36\n  db:\n    image: redis:7\n";
+        InstallCustomApp::new(world.runtime())
+            .execute(custom(file))
+            .await
+            .unwrap();
+        world.settle().await;
+        assert_eq!(world.last_job().phase, JobPhase::Done);
+        let pulls: Vec<_> = world
+            .calls()
+            .into_iter()
+            .filter(|c| c.starts_with("pull"))
+            .collect();
+        assert_eq!(pulls, ["pull redis:7"]);
+    }
+
+    #[tokio::test]
     async fn rejects_broken_files_and_taken_ports() {
         let world = World::new(vec![]);
         let install = InstallCustomApp::new(world.runtime());
