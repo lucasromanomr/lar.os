@@ -44,14 +44,18 @@ Each exposure links a gateway route (see [`gateway.md`](gateway.md)) to an HTTPS
 
 | Mode | Who can reach it | Ports |
 |---|---|---|
-| `tailnet` | Only tailnet devices | any free port (suggested from 8443) |
-| `funnel` | The internet | only 443, 8443 and 10000 (Funnel limit) |
+| `tailnet` | Only tailnet devices | any free port from 1024 up (suggested from 8443) |
+| `funnel` | The internet | only 8443 and 10000 (Funnel allows 443 too, but 443 stays Lar's own address) |
 
-- For each exposure the gateway opens a listener on `127.0.0.1` bound to that route (sign-in gate included). Lar runs `tailscale serve --bg --https=<port> http://127.0.0.1:<internal port>`, or `tailscale funnel --bg …` in Funnel mode. So traffic always goes through Lar's gate.
-- Funnel asks for a red confirmation naming the public address and the app. Funnel is never inherited from another exposure.
-- Exposures are stored (`tailscale_exposures`). At startup Lar checks `serve status` and redoes only what is missing, without duplicates.
-- Removing the app removes the exposure.
-- With Tailscale down, exposures are marked inactive and are not deleted.
+Port 443 is never used for an exposure: on the tailnet it keeps reaching Lar itself.
+
+- Creating one needs Tailscale `running`, an existing route and a free port. For each exposure the gateway opens a listener on `127.0.0.1` (a port the system picks) bound to that route, whatever `Host` arrives, sign-in gate included. Lar runs `tailscale serve --bg --https=<port> http://127.0.0.1:<internal port>`, or `tailscale funnel --bg …` in Funnel mode. So traffic always goes through Lar's gate. If a step fails, the earlier ones are undone.
+- Tailscale ends TLS, so the listener treats the traffic as HTTPS (`Secure` gate cookie, `X-Forwarded-Proto: https`). Every client shows as `127.0.0.1` to Lar: apps see that address and the gate's sign-in limit is shared by everyone coming through Tailscale. Headers such as `CF-Connecting-IP` arriving here are never trusted.
+- Funnel needs `confirmFunnel: true` in the request; the UI asks with a red confirmation naming the public address and the app. Funnel is never inherited from another exposure.
+- Exposures are stored (`tailscale_exposures`). At startup Lar reopens each listener (on its old port when free, otherwise a new one that it records), reads `serve status --json` and serves again only what is missing, so nothing is duplicated.
+- Removing an exposure runs `tailscale funnel --https=<port> off` and `tailscale serve --https=<port> off`, then checks the config; with Tailscale missing or its service down, only Lar's side is removed.
+- A deleted route: its listener answers 404 right away, and the next start removes the exposure and its Tailscale entry.
+- With Tailscale down, exposures show `active: false` and are not deleted.
 
 ## API
 `/api/v1/tailscale`, with a session.
@@ -63,7 +67,9 @@ Each exposure links a gateway route (see [`gateway.md`](gateway.md)) to an HTTPS
 | `POST /service` | Enable and start `tailscaled` (204) |
 | `POST /up` | `{ authKey?, hostname?, ssh, exitNode, advertiseLan }` (204; the key is used once, never stored) |
 | `POST /down`, `POST /logout` | Turn off / sign out (204; 503 when the service is down) |
-| `GET /exposures`, `POST /exposures`, `DELETE /exposures/{id}` | Planned (next slice): `{ routeId, mode, port }` |
+| `GET /exposures` | `[{ id, routeId, mode, port, active }]`; the app is at `https://<dnsName>:<port>` |
+| `POST /exposures` | `{ routeId, mode: "tailnet" \| "funnel", port, confirmFunnel? }` (201; 409 when the port is taken) |
+| `DELETE /exposures/{id}` | Stop publishing (204) |
 
 ## Later
 - "SSH only over the tailnet": bind `sshd` to the `100.x` IP, with automatic rollback if the connection drops. Belongs to the network stage (4c), which already has the rollback mechanism.
