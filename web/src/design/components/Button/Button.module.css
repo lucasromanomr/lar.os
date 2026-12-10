@@ -1,0 +1,41 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  transition: background-color var(--duration-fast), transform var(--duration-fast) var(--ease-out), opacity var(--duration-fast);
+}
+
+.button svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  opacity: 0.45;
+}
+
+.sm { height: var(--control-sm); padding: 0 var(--space-3); font-size: var(--text-footnote); }
+.md { font-size: var(--text-body); }
+.lg { height: var(--control-lg); padding: 0 var(--space-5); font-size: var(--text-callout); }
+
+.primary { background: var(--accent); color: var(--label-on-accent); }
+.primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+.secondary { background: var(--fill); color: var(--label); }
+.secondary:hover:not(:disabled) { background: var(--fill-strong); }
+
+.plain { color: var(--accent); padding-inline: var(--space-2); }
+.plain:hover:not(:disabled) { background: var(--fill-2); }
+
+.danger { background: var(--fill); color: var(--danger); }
+.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 14%, transparent); }

@@ -1,0 +1,49 @@
+.bar {
+  --c: var(--accent);
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+.normal { --c: var(--accent); }
+.warning { --c: var(--warning); }
+.critical { --c: var(--danger); }
+
+.ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.ringTrack {
+  fill: none;
+  stroke: var(--fill);
+}
+
+.ringFill {
+  fill: none;
+  stroke: var(--c);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--duration-slow) var(--ease-out);
+}
+
+.ringLabel {
+  position: relative;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}

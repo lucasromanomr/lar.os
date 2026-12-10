@@ -1,0 +1,33 @@
+// Public surface of the Lar design system. Apps import from "@/design" only, never from a
+// component's own file, so components can move or split without touching their users.
+// Styles: import "@/design/base/index.css" once in main.tsx.
+
+export { AppIcon, type AppIconProps, type Tone } from "./components/AppIcon/AppIcon";
+export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge/Badge";
+export { Button, type ButtonProps } from "./components/Button/Button";
+export { Card, type CardProps } from "./components/Card/Card";
+export { Dialog, type DialogProps } from "./components/Dialog/Dialog";
+export { EmptyState, type EmptyStateProps } from "./components/EmptyState/EmptyState";
+export { IconButton, type IconButtonProps } from "./components/IconButton/IconButton";
+export { ListGroup, type ListGroupProps } from "./components/ListGroup/ListGroup";
+export { ListRow, type ListRowProps } from "./components/ListGroup/ListRow";
+export { ContextMenuArea, Menu, type MenuItem, type MenuProps } from "./components/Menu/Menu";
+export { clampPercent, usageLevel, type UsageLevel } from "./components/Progress/level";
+export { ProgressBar, type ProgressBarProps } from "./components/Progress/ProgressBar";
+export { Ring, type RingProps } from "./components/Progress/Ring";
+export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented/Segmented";
+export { Sidebar, SidebarSection, type SidebarProps } from "./components/Sidebar/Sidebar";
+export { SidebarItem, type SidebarItemProps } from "./components/Sidebar/SidebarItem";
+export { Spinner } from "./components/Spinner/Spinner";
+export { SearchField, type SearchFieldProps } from "./components/TextField/SearchField";
+export { TextField, type TextFieldProps } from "./components/TextField/TextField";
+export { Toggle, type ToggleProps } from "./components/Toggle/Toggle";
+
+export { PageHeader, type PageHeaderProps } from "./layouts/PageHeader/PageHeader";
+export { Section, type SectionProps } from "./layouts/Section/Section";
+export { SplitView, type SplitViewProps } from "./layouts/SplitView/SplitView";
+
+export { useMediaQuery } from "./hooks/useMediaQuery";
+export { cx } from "./lib/cx";
+export * from "./theme/appearance";
+export { useAppearance } from "./theme/useAppearance";
