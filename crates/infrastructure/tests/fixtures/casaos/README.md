@@ -1,16 +1,16 @@
-# Amostras do catálogo do CasaOS
+# CasaOS catalog samples
 
-Os arquivos em `Apps/*/docker-compose.yml` são cópias sem alteração de quatro apps do
+The files in `Apps/*/docker-compose.yml` are unmodified copies of four apps from
 [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore)
-(commit `07178f6d2c2797bd93e4260ba72f3ee972b1041e`, de 2026-11-11),
-© IceWhale Technology, distribuídos sob a licença Apache-2.0 (texto em `LICENSE`).
+(commit `07178f6d2c2797bd93e4260ba72f3ee972b1041e`, 2026-11-11),
+© IceWhale Technology, distributed under the Apache-2.0 license (text in `LICENSE`).
 
-Servem só de fixture para os testes do adaptador da Loja (`crates/infrastructure/src/store/`)
-e foram escolhidos por cobrirem casos diferentes:
+They are only test fixtures for the store adapter (`crates/infrastructure/src/store/`)
+and were picked because each covers a different case:
 
-| App | O que cobre |
+| App | What it covers |
 |---|---|
-| `RDTClient` | sem `main`, `release_notes` como texto simples, sem descrição nem tagline |
-| `dispatcharr` | portas no formato curto (`"9191:9191"`) |
-| `Qui` | dois serviços (app + PostgreSQL), redes e `healthcheck` |
-| `DuckDNS` | `network_mode: host`, sem `port_map`, campos vazios, tagline em `pt_BR` |
+| `RDTClient` | no `main`, `release_notes` as plain text, no description or tagline |
+| `dispatcharr` | short port syntax (`"9191:9191"`) |
+| `Qui` | two services (app + PostgreSQL), networks and `healthcheck` |
+| `DuckDNS` | `network_mode: host`, no `port_map`, empty fields, `pt_BR` tagline |

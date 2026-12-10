@@ -128,7 +128,7 @@ Tudo por variáveis `LAR_*`, lidas uma vez em `crates/server/src/config.rs`:
 | `LAR_DATA_DIR` | `./data` (produção: `/var/lib/lar`) | Banco e estado |
 | `LAR_WEB_DIR` | `web/dist` | Interface compilada |
 | `LAR_FILES_ROOT` | `./data/files` (produção: `/DATA`) | Raiz do recurso de arquivos; nada fora dela é acessível |
-| `LAR_STORE_URL` | zip de release da loja do CasaOS (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Catálogo da Loja, `.zip` ou `.tar.gz` no formato do CasaOS |
+| `LAR_STORE_URL` | CasaOS store release zip (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Store catalog, a `.zip` or `.tar.gz` in the CasaOS layout |
 | `RUST_LOG` | `info` | Nível de log (`tracing`) |
 
 Variável nova: adicione o campo em `Config`, uma linha nesta tabela e um padrão que funcione em desenvolvimento.
