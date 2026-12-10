@@ -120,12 +120,39 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 - The interface keeps one shared feed: a `/jobs` reload never undoes a newer update that arrived over the stream while it was on its way, a freshly started job's placeholder never hides what the server already reported, installed apps reload when the stream reconnects, and the mock poller stops when nothing listens.
 - `GET /events` streams `job` events (a full job snapshot) and `app` events (`{ appId, action }` from Docker's container events of `lar-*` projects). A reader that falls behind skips events and should reload the lists. Docker's event feed reconnects with a pause growing from 5 s to 5 min.
 
+### Presence
+One word per app says what its icon shows, so the desktop, the Dock, the home screen and the Apps window agree. It is folded on the server (`AppPresence`) from the containers and the job working on the app:
+
+| Presence | When |
+|---|---|
+| `installing`, `updating`, `reconfiguring`, `removing` | A job of that kind runs (a rollback reads `updating`); a running job always wins |
+| `running` | Every container runs (also after a failed update that rolled back) |
+| `stopped`, `restarting`, `partial` | The containers' state, when the last job did not fail |
+| `error` | The record has no containers (`missing`), or the last job failed and the app is not fully running |
+| `unknown` | Docker could not be asked |
+
+- An app being installed has no record yet; it still gets a **ghost** entry (`ghost: true`) built from its install job, so the icon appears the moment the install starts. Ghosts come after the installed apps, oldest job first, and disappear when the job ends (a successful install then shows up as a real app).
+- Each job carries the app's name and icon (`appName`, `appIcon`, the user's own when set), so a ghost can be drawn without the store.
+- `GET /events` sends a `presence` event `{ appId, entry }` after each `job` or `app` event that changes an icon: `entry` is the new `AppPresenceDto`, or `null` when the icon goes away (a removed app, a failed install). A running job's event is folded from the job alone; a finished job or a container action (`start`, `stop`, `die`, `kill`, `restart`, `pause`, `unpause`, `destroy`, `oom`) reloads the list once. Other Docker actions send nothing.
+- On the web, `usePresence()` (`web/src/lib/appJobs/usePresence.ts`) gives the overview and keeps it in sync; `presenceBadge(presence)` (`web/src/lib/appJobs/presence.ts`) gives the badge tone, icon and translation key (`presence.<value>`), and `presencePercent(entry)` the progress. The desktop draws a ghost at `GHOST_OPACITY` (45%) with a progress bar and the badge, and gives installed apps the badge while a job runs or when they are not `running`. The context menu's "Install log"/"Progress log" entry opens the Apps window with `openAppSettings(id, "joblog")`.
+
+### Job log
+- Each job keeps its own log in memory, next to the job: a start line, every phase change, image downloads (`downloading <image> (n of m)`, a note at each quarter, `Pulled <image> (<size>)`), every line `docker compose up` prints, rollback and clean-up steps, and `Done` or `Failed: <reason>`. A job interrupted by a shutdown ends with a line saying so.
+- Lines have a sequence number, a time and a level (`info`, `warn`, `error`); compose lines that mention an error are `warn`, failures are `error`. Colour codes and control characters are removed.
+- Bounds: at most 2,000 lines and 256 KiB per job, each line cut at 2 KiB with `…`; the oldest lines go first. The log is dropped with its job (the last 50 finished jobs are kept). Nothing is written to disk.
+- Lines never contain environment values or secrets: they come from Docker's pull progress and compose's own status lines.
+- Live lines go through their own broadcast feed, so a chatty compose never pushes job events out of the event stream. A follower that falls behind catches up from the kept log by sequence number; the stream ends with a `done` event once the job is final. Known limit: a follower that lagged past the job's end notices it at the next line or keep-alive.
+
+### Container logs
+The Apps window shows each app's container logs live, with search (matches highlighted, next and previous), a service filter when the app has several services, pause and resume, and a download of the last 10,000 lines (at most 100,000) as a text file.
+
 ## API
 | Route | What it does |
 |---|---|
-| `GET /api/v1/apps` | Installed apps with state and containers (`name` and `icon` are the user's when set, with `customName` and `customIcon`; `webScheme` is `http` or `https`), plus `otherContainers` and `dockerAvailable` |
+| `GET /api/v1/apps` | Installed apps with state, `presence`, `progress` (of the running job, else `null`) and containers (`name` and `icon` are the user's when set, with `customName` and `customIcon`; `webScheme` is `http` or `https`), plus `otherContainers` and `dockerAvailable` |
 | `POST /api/v1/apps/{id}/start` · `stop` · `restart` | Acts on all the app's containers; 204 |
 | `GET /api/v1/apps/{id}/logs?tail=200` | Last lines as JSON; with `follow=true`, SSE with one `log` event per line |
+| `GET /api/v1/apps/{id}/logs/download?service=&tail=10000` | Plain-text attachment `<id>-logs-<YYYYMMDDTHHMMSSZ>.txt`, one `service \| line` per line, streamed; `tail` is capped at 100,000 |
 | `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
 | `GET /api/v1/apps/plan?storeId=` | `InstallPreviewDto`: `supported`, `installed`, `permissions` (with `elevated`), `ports` (`port`, `target`, `protocol`, `hostPort`, `inUse`, `suggestion`), `webPort` |
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 } }` → 202 `{ jobId, appId }` |
@@ -141,9 +168,12 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 | `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit, `displayName: null` and `iconUrl: null` go back to the app's own, each list replaces the whole list) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate`, the name or the icon changed |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
-| `GET /api/v1/apps/jobs` | Running and recent jobs, newest first |
+| `GET /api/v1/apps/jobs` | Running and recent jobs, newest first; each with `appName` and `appIcon` |
+| `GET /api/v1/apps/jobs/{id}/log` | `{ job, lines: { seq, at, level, text }[] }`; 404 for an unknown job, 400 for a bad id |
+| `GET /api/v1/apps/jobs/{id}/log/stream` | SSE: the kept lines, then live ones, as `line` events; a final `done` event carries the job (or `null` when it is gone) |
+| `GET /api/v1/apps/presence` | `{ dockerAvailable, apps: { appId, appName, appIcon, presence, ghost, progress, jobId, jobKind, jobPhase }[] }`: installed apps, then ghosts |
 | `GET /api/v1/apps/updates` | Apps with an update, from the last daily check: `appId`, `currentVersion`, `storeVersion`, `newerImages` and `services` (as in `/versions`) |
-| `GET /api/v1/apps/events` | SSE: `job` and `app` events, with keep-alive |
+| `GET /api/v1/apps/events` | SSE: `job`, `app` and `presence` events, with keep-alive |
 
 ## Edge cases
 - Docker missing or stopped: the server still starts; the list shows apps as `unknown` with `dockerAvailable: false`; actions answer 503 `unavailable`.
@@ -161,3 +191,4 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 - **Slice 5b**: per-app settings (automatic updates, restart, memory, read-only folders, network) with a `reconfigure` job.
 - **Slice 5c**: GPU for apps (render nodes, Raspberry Pi V4L2 codecs, NVIDIA).
 - **Slice 5d**: advanced settings (name, icon, ports, environment, folders, labels) and the compose editor.
+- **Slice 5e**: app presence (desktop badges and ghost icons), job logs watched live, container log search and download.

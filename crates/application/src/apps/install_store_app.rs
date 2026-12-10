@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::time::SystemTime;
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppSource, ComposeFile, InstalledApp, JobKind, plan_ports};
+use lar_domain::apps::{AppId, AppLabel, AppSource, ComposeFile, InstalledApp, JobKind, plan_ports};
 
 use super::{AppsRuntime, JobTicket};
 
@@ -61,7 +61,11 @@ pub(super) fn install(
     record: InstalledApp,
     file: ComposeFile,
 ) -> Result<JobTicket, DomainError> {
-    let job = rt.board.start(&record.id, JobKind::Install)?;
+    let label = AppLabel {
+        name: record.name.clone(),
+        icon: record.icon.clone(),
+    };
+    let job = rt.board.start(&record.id, JobKind::Install, label)?;
     let ticket = JobTicket {
         job_id: job.id(),
         app_id: record.id.clone(),
@@ -79,7 +83,7 @@ pub(super) fn install(
         }
         .await;
         if outcome.is_err() {
-            rt.clean_failed_install(&record.id, !existed).await;
+            rt.clean_failed_install(&job, !existed).await;
         }
         outcome
     });
@@ -121,6 +125,22 @@ mod tests {
             "{yaml}"
         );
         assert_eq!(world.calls(), ["pull nginx:1", "up lar-web"]);
+        let job = world.last_job();
+        assert_eq!(
+            (job.label.name.as_str(), job.label.icon.as_deref()),
+            ("WEB", Some("https://example.com/i.png"))
+        );
+        assert_eq!(
+            world.last_log(),
+            [
+                "Install of WEB started",
+                "downloading nginx:1 (1 of 1)",
+                "Pulled nginx:1 (10 B)",
+                "starting containers",
+                "Container lar-web-web-1  Started",
+                "Done"
+            ]
+        );
         let again = install
             .execute(&id(), &BTreeMap::from([(8080, 9091)]))
             .await
@@ -144,6 +164,12 @@ mod tests {
         assert_eq!(
             world.calls(),
             ["pull nginx:1", "up lar-web", "down lar-web", "remove-app web"]
+        );
+        let log = world.last_log();
+        assert!(log.iter().any(|l| l.starts_with("The install failed")), "{log:?}");
+        assert_eq!(
+            log.last().map(String::as_str),
+            Some("Failed: docker compose failed: container is unhealthy")
         );
     }
 

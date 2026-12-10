@@ -1,19 +1,13 @@
 //! Search by name below a folder of the files root, walking the disk breadth first.
 
-use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::path::Path;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::files::{FileName, FileSearcher, MAX_SEARCH_RESULTS, SearchQuery, SearchResult};
+use lar_domain::files::{FileSearcher, SearchQuery, SearchResult};
 
-use super::jail::{Jail, entry_from, io_error};
-
-// shortcut: no index; a walk visits at most 300k items or runs 8 s, then answers with what it
-// found and `truncated`. Enough for a home server; build an index if searches get slow.
-const MAX_VISITED: usize = 300_000;
-const MAX_TIME: Duration = Duration::from_secs(8);
+use super::jail::{Jail, entry_from};
+use super::tree_walk::walk_tree;
 
 /// Walks folders without following links and skips hidden items (names starting with `.`).
 #[derive(Debug, Clone)]
@@ -35,57 +29,14 @@ impl FileSearcher for LocalFileSearcher {
     async fn search(&self, query: &SearchQuery) -> Result<SearchResult, DomainError> {
         let start = self.jail.real_dir(&query.dir).await?;
         let owned = query.clone();
-        tokio::task::spawn_blocking(move || walk(start, &owned))
-            .await
-            .map_err(|e| DomainError::external("files search", e))?
-            .map_err(|e| io_error(e, &query.dir))
+        tokio::task::spawn_blocking(move || {
+            walk_tree(start, owned.dir.clone(), |_, name, meta, path| {
+                owned.matches_name(name) && owned.accepts(&entry_from(path.clone(), meta))
+            })
+        })
+        .await
+        .map_err(|e| DomainError::external("files search", e))
     }
-}
-
-/// Breadth first, so items near the starting folder come first.
-fn walk(start: PathBuf, query: &SearchQuery) -> std::io::Result<SearchResult> {
-    let deadline = Instant::now() + MAX_TIME;
-    let mut result = SearchResult::default();
-    let mut visited = 0usize;
-    let mut queue = VecDeque::from([(start, query.dir.clone())]);
-    while let Some((dir, logical)) = queue.pop_front() {
-        let Ok(children) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for child in children.flatten() {
-            visited += 1;
-            if visited > MAX_VISITED
-                || result.entries.len() >= MAX_SEARCH_RESULTS
-                || Instant::now() > deadline
-            {
-                result.truncated = true;
-                return Ok(result);
-            }
-            let Some(name) = child.file_name().to_str().map(str::to_owned) else {
-                continue;
-            };
-            let Ok(file_name) = FileName::parse(&name) else {
-                continue;
-            };
-            if name.starts_with('.') {
-                continue;
-            }
-            let Ok(meta) = std::fs::symlink_metadata(child.path()) else {
-                continue;
-            };
-            let path = logical.child(&file_name);
-            if meta.is_dir() {
-                queue.push_back((child.path(), path.clone()));
-            }
-            if query.matches_name(&name) {
-                let entry = entry_from(path, &meta);
-                if query.accepts(&entry) {
-                    result.entries.push(entry);
-                }
-            }
-        }
-    }
-    Ok(result)
 }
 
 #[cfg(test)]

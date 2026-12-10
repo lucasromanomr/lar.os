@@ -3,9 +3,11 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppContainer, AppRepository, AppSettingsRepository, AppStatus, ComposeProject, ContainerEngine,
-    InstalledApp,
+    AppContainer, AppPresence, AppRepository, AppSettingsRepository, AppStatus, ComposeProject,
+    ContainerEngine, InstalledApp, Job, JobPhase,
 };
+
+use super::JobBoard;
 
 /// An installed app with what Docker says about it.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,6 +19,10 @@ pub struct AppView {
     /// Whether the icon is the user's.
     pub custom_icon: bool,
     pub status: AppStatus,
+    /// What the app's icon shows: its job while one runs, else its state.
+    pub presence: AppPresence,
+    /// The job working on the app now, if any.
+    pub job: Option<Job>,
     pub containers: Vec<AppContainer>,
 }
 
@@ -37,6 +43,7 @@ pub struct ListApps {
     repo: Arc<dyn AppRepository>,
     engine: Arc<dyn ContainerEngine>,
     settings: Arc<dyn AppSettingsRepository>,
+    board: Arc<JobBoard>,
 }
 
 impl std::fmt::Debug for ListApps {
@@ -50,11 +57,13 @@ impl ListApps {
         repo: Arc<dyn AppRepository>,
         engine: Arc<dyn ContainerEngine>,
         settings: Arc<dyn AppSettingsRepository>,
+        board: Arc<JobBoard>,
     ) -> Self {
         Self {
             repo,
             engine,
             settings,
+            board,
         }
     }
 
@@ -66,6 +75,10 @@ impl ListApps {
             view.custom_icon = s.icon_url.is_some();
             view.app.name = s.display_name.unwrap_or(std::mem::take(&mut view.app.name));
             view.app.icon = s.icon_url.or(view.app.icon.take());
+            let latest = self.board.latest(&view.app.id);
+            view.job = latest.clone().filter(|j| !j.phase.is_final());
+            let failed = latest.is_some_and(|j| j.phase == JobPhase::Failed);
+            view.presence = AppPresence::of(view.status, view.job.as_ref(), failed);
         }
         Ok(overview)
     }
@@ -82,6 +95,8 @@ impl ListApps {
                         custom_name: false,
                         custom_icon: false,
                         status: AppStatus::Unknown,
+                        presence: AppPresence::Unknown,
+                        job: None,
                         containers: vec![],
                     })
                     .collect();
@@ -117,6 +132,8 @@ impl ListApps {
                     custom_name: false,
                     custom_icon: false,
                     status: AppStatus::of(&containers),
+                    presence: AppPresence::Unknown,
+                    job: None,
                     app,
                     containers,
                 }
@@ -136,7 +153,9 @@ mod tests {
     use lar_domain::apps::AppSettings;
     use lar_domain::apps::ContainerState::*;
 
-    use super::super::fakes::{Engine, Repo, World, app, container};
+    use lar_domain::apps::JobKind;
+
+    use super::super::fakes::{Engine, Repo, World, app, board, container, label};
     use super::*;
 
     #[tokio::test]
@@ -160,7 +179,11 @@ mod tests {
             },
         );
         let repo = Arc::new(Repo(vec![app("blog"), app("wiki")]));
-        let list = ListApps::new(repo, Arc::new(engine), Arc::new(settings));
+        let jobs = board();
+        let updating = jobs
+            .start(&app("wiki").id, JobKind::Update, label("wiki"))
+            .unwrap();
+        let list = ListApps::new(repo, Arc::new(engine), Arc::new(settings), jobs.clone());
         let o = list.execute().await.unwrap();
         assert!(o.docker_available);
         assert_eq!(o.apps.len(), 2);
@@ -177,6 +200,13 @@ mod tests {
         );
         let others: Vec<_> = o.other_containers.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(others, ["alpha", "stray", "zeta"]);
+        assert_eq!(o.apps[0].presence, AppPresence::Partial);
+        assert_eq!(o.apps[1].presence, AppPresence::Updating);
+        assert_eq!(o.apps[1].job.as_ref().map(|j| j.id), Some(updating.id()));
+        updating.finish(Err(DomainError::external("docker", "down")));
+        let o = list.execute().await.unwrap();
+        assert_eq!(o.apps[1].presence, AppPresence::Error);
+        assert!(o.apps[1].job.is_none());
     }
 
     #[tokio::test]
@@ -185,9 +215,11 @@ mod tests {
             Arc::new(Repo(vec![app("blog")])),
             Arc::new(Engine::default()),
             Arc::new(World::new(vec![])),
+            board(),
         );
         let o = list.execute().await.unwrap();
         assert!(!o.docker_available);
         assert_eq!(o.apps[0].status, AppStatus::Unknown);
+        assert_eq!(o.apps[0].presence, AppPresence::Unknown);
     }
 }

@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppId, AppSettings, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobPhase, Permissions,
-    carry_ports,
+    AppId, AppSettings, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobLogLevel, JobPhase,
+    Permissions, carry_ports,
 };
 
 use super::get_app_compose::is_edited;
@@ -32,7 +32,8 @@ impl UpdateApp {
         let current = current_file(&self.rt, id).await?;
         let edited = is_edited(&self.rt, id, &current).await?;
         let next = self.next_file(&mut record, &current, edited)?;
-        let job = self.rt.board.start(id, JobKind::Update)?;
+        let label = self.rt.label_of(&record).await?;
+        let job = self.rt.board.start(id, JobKind::Update, label)?;
         let ticket = JobTicket {
             job_id: job.id(),
             app_id: id.clone(),
@@ -147,6 +148,7 @@ pub(super) async fn restore(
     for (service, image) in previous.images() {
         let kept = ImageRef::rollback(id, &service);
         if rt.images.exists(&kept).await? {
+            job.log(JobLogLevel::Info, &format!("Bringing back {image}"));
             rt.images.tag(&kept, &image).await?;
         }
     }
@@ -219,7 +221,12 @@ mod tests {
         let update = UpdateApp::new(world.runtime());
         let missing = update.execute(&AppId::parse("nope").unwrap()).await;
         assert!(matches!(missing, Err(DomainError::NotFound(_))));
-        let _busy = world.runtime().board.start(&id(), JobKind::Remove).unwrap();
+        let label = lar_domain::apps::AppLabel::default();
+        let _busy = world
+            .runtime()
+            .board
+            .start(&id(), JobKind::Remove, label)
+            .unwrap();
         assert!(matches!(
             update.execute(&id()).await,
             Err(DomainError::Rule { code: "app_busy", .. })

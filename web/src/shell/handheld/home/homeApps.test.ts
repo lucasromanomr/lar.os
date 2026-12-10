@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { type AppEntry, addToDock, dockIds, hideApp, homeEntries, moveApp, moveToNewPage, removeFromDock, showApp } from "./homeApps";
+import { DEFAULT_LAYOUT, PAGE_BREAK, parseLayout } from "./homeLayout";
+
+const known = ["a", "b", "c", "d", "e"];
+const layout = (apps: string[], extra = {}) => ({ ...DEFAULT_LAYOUT, apps, ...extra });
+const ids = (entries: AppEntry[]) => entries.map((e) => (e.kind === "app" ? e.id : PAGE_BREAK)).join("");
+
+describe("homeEntries", () => {
+  it("leaves out hidden and Dock apps and appends new ones", () => {
+    expect(ids(homeEntries(layout(["c", "a"], { hidden: ["b"] }), known, ["d"]))).toBe("cae");
+  });
+  it("keeps breaks between apps only", () => {
+    expect(ids(homeEntries(layout(["|", "a", "|", "|", "b", "|"]), ["a", "b"], []))).toBe("a|b");
+    expect(ids(homeEntries(layout(["a", "|", "x"]), ["a"], []))).toBe("a");
+  });
+});
+
+describe("moving apps", () => {
+  const entries = homeEntries(layout(["a", "b", "|", "c", "d"]), ["a", "b", "c", "d"], []);
+  it("moves forward past a break and back", () => {
+    expect(moveApp(entries, 0, 2).join("")).toBe("b|cad");
+    expect(moveApp(entries, 3, 0).join("")).toBe("dab|c");
+  });
+  it("starts a new page for an app", () => {
+    expect(moveToNewPage(entries, 1).join("")).toBe("a|cd|b");
+  });
+});
+
+describe("hiding and the Dock", () => {
+  it("hides and brings back at the end", () => {
+    const hidden = hideApp(layout(["a", "b"]), "a");
+    expect(hidden.hidden).toEqual(["a"]);
+    expect(showApp(hidden, "a")).toMatchObject({ hidden: [], apps: ["b", "a"] });
+  });
+  it("adds to the Dock up to the limit and takes out again", () => {
+    const base = layout(["a"]);
+    const current = dockIds(base, known, ["b", "c"]);
+    expect(current).toEqual(["b", "c"]);
+    const added = addToDock(base, current, "a", 3);
+    expect(added.dock).toEqual(["b", "c", "a"]);
+    expect(addToDock(added, ["b", "c", "a"], "d", 3)).toBe(added);
+    expect(removeFromDock(added, ["b", "c", "a"], "b")).toMatchObject({ dock: ["c", "a"], apps: ["a", "b"] });
+  });
+  it("parses the new fields and drops repeats", () => {
+    expect(parseLayout({ widgets: [], apps: ["a", "|", "a", "|"], hidden: ["x", "x"], dock: ["d", "|"] })).toMatchObject({ apps: ["a", "|", "|"], hidden: ["x"], dock: ["d"] });
+    expect(parseLayout({ widgets: [], apps: [] }).dock).toBeNull();
+  });
+});

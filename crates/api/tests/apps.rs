@@ -13,7 +13,7 @@ use axum::http::{Request, StatusCode};
 use futures_util::stream;
 use http_body_util::BodyExt;
 use lar_api::apps::{self, AppsState};
-use lar_application::apps::{ControlApp, GetAppLogs, GetAppStats, ListApps};
+use lar_application::apps::{ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, JobBoard, ListApps};
 use lar_domain::DomainError;
 use lar_domain::apps::{
     AppContainer, AppId, AppRepository, AppSource, ComposeProject, ContainerAction, ContainerEngine,
@@ -65,6 +65,23 @@ impl AppRepository for Repo {
     }
     async fn delete(&self, _: &AppId) -> Result<bool, DomainError> {
         Ok(false)
+    }
+}
+
+/// Feeds nobody listens to: these routes start no job.
+struct NoEvents;
+
+impl lar_domain::apps::AppEvents for NoEvents {
+    fn publish(&self, _: lar_domain::apps::AppEvent) {}
+    fn subscribe(&self) -> lar_domain::apps::EventStream<lar_domain::apps::AppEvent> {
+        lar_domain::apps::EventStream::new(stream::empty())
+    }
+}
+
+impl lar_domain::apps::JobLogFeed for NoEvents {
+    fn publish(&self, _: lar_domain::apps::JobLogEvent) {}
+    fn subscribe(&self) -> lar_domain::apps::EventStream<lar_domain::apps::JobLogEvent> {
+        lar_domain::apps::EventStream::new(stream::empty())
     }
 }
 
@@ -141,10 +158,12 @@ fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
         up,
         calls: Mutex::default(),
     });
+    let board = JobBoard::new(Arc::new(NoEvents), Arc::new(NoEvents));
     let state = AppsState {
-        list: ListApps::new(repo.clone(), engine.clone(), Arc::new(Settings)),
+        list: ListApps::new(repo.clone(), engine.clone(), Arc::new(Settings), board),
         control: ControlApp::new(repo.clone(), engine.clone()),
         logs: GetAppLogs::new(repo.clone(), engine.clone()),
+        download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
         stats: GetAppStats::new(repo, engine.clone()),
     };
     (
@@ -187,6 +206,8 @@ async fn lists_apps_and_loose_containers() {
     let a = &json["apps"][0];
     assert_eq!(a["id"], "jellyfin");
     assert_eq!(a["status"], "running");
+    assert_eq!(a["presence"], "running");
+    assert_eq!(a["progress"], serde_json::Value::Null);
     assert_eq!(a["webPort"], 8097);
     assert_eq!(a["webScheme"], "https");
     assert_eq!(a["source"]["kind"], "store");
@@ -203,6 +224,58 @@ async fn list_survives_docker_being_down() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(json["dockerAvailable"], false);
     assert_eq!(json["apps"][0]["status"], "unknown");
+    assert_eq!(json["apps"][0]["presence"], "unknown");
+}
+
+#[tokio::test]
+async fn downloads_logs_as_a_text_file() {
+    let (app, _) = app_with(true);
+    let res = app
+        .clone()
+        .oneshot(
+            Request::get("/api/v1/apps/jellyfin/logs/download?tail=20000")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()["content-type"], "text/plain; charset=utf-8");
+    let disposition = res.headers()["content-disposition"].to_str().unwrap().to_owned();
+    assert!(
+        disposition.starts_with("attachment; filename=\"jellyfin-logs-") && disposition.ends_with("Z.txt\""),
+        "{disposition}"
+    );
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body, "jellyfin | started\njellyfin | warn: slow disk\n");
+
+    let (_, _, json) = send(&app, "GET", "/api/v1/apps/jellyfin/logs/download?service=db").await;
+    assert_eq!(json, serde_json::Value::String(String::new()));
+    for (uri, code) in [
+        (
+            "/api/v1/apps/jellyfin/logs/download?tail=0",
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "/api/v1/apps/jellyfin/logs/download?tail=100001",
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "/api/v1/apps/jellyfin/logs/download?tail=x",
+            StatusCode::BAD_REQUEST,
+        ),
+        ("/api/v1/apps/nope/logs/download", StatusCode::NOT_FOUND),
+    ] {
+        let (status, _, json) = send(&app, "GET", uri).await;
+        assert_eq!(status, code, "{uri}");
+        assert!(json["code"].is_string(), "{uri}");
+    }
+    let (down, _) = app_with(false);
+    let (status, _, json) = send(&down, "GET", "/api/v1/apps/jellyfin/logs/download").await;
+    assert_eq!(
+        (status, json["code"].as_str()),
+        (StatusCode::SERVICE_UNAVAILABLE, Some("unavailable"))
+    );
 }
 
 #[tokio::test]
@@ -284,6 +357,7 @@ async fn every_route_needs_a_session() {
         ("GET", "/api/v1/apps/jellyfin/logs?tail=50"),
         ("GET", "/api/v1/apps/jellyfin/logs?follow=true"),
         ("GET", "/api/v1/apps/jellyfin/stats"),
+        ("GET", "/api/v1/apps/jellyfin/logs/download"),
     ] {
         let (status, _, json) = send(&app, method, uri).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri}");

@@ -9,8 +9,8 @@ use lar_application::apps::{AppsRuntime, JobBoard};
 use lar_domain::apps::{AppId, InstallDefaults, Job, JobId};
 use lar_domain::store::{Catalog, LocalizedText, StoreApp};
 use lar_infrastructure::apps::{
-    BollardEngine, BroadcastAppEvents, DockerComposeCli, HostGpuProbe, LocalAppFiles, ProcHostPorts,
-    SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch,
+    BollardEngine, BroadcastAppEvents, BroadcastJobLogs, DockerComposeCli, HostGpuProbe, LocalAppFiles,
+    ProcHostPorts, SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch,
 };
 use lar_infrastructure::store::FileCatalogCache;
 use tokio_util::sync::CancellationToken;
@@ -51,7 +51,10 @@ impl RealDocker {
             host_ports: Arc::new(ProcHostPorts::default()),
             tasks: Arc::new(TokioTaskRunner::new(shutdown.clone())),
             catalog: cache.clone(),
-            board: JobBoard::new(Arc::new(BroadcastAppEvents::default())),
+            board: JobBoard::new(
+                Arc::new(BroadcastAppEvents::default()),
+                Arc::new(BroadcastJobLogs::default()),
+            ),
             defaults: Arc::new(InstallDefaults {
                 arch: docker_arch().into(),
                 puid: 1000,

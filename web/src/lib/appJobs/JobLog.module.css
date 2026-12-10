@@ -1,0 +1,118 @@
+/* The job log console: a quiet bar over a monospaced, level-coloured list of lines. */
+.log {
+  --sq-r: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--border), var(--shadow-xs);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.light {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--label-3);
+}
+
+.state[data-state="live"] .light {
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 22%, transparent);
+}
+
+.state[data-state="done"] .light { background: var(--success); }
+.state[data-state="failed"] { color: var(--danger); }
+.state[data-state="failed"] .light { background: var(--danger); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .state[data-state="live"] .light {
+    animation: breathe 2.4s var(--ease-in-out) infinite;
+  }
+}
+
+@keyframes breathe {
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--success) 8%, transparent); }
+}
+
+.box {
+  height: min(560px, 58vh);
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-2) 0;
+  background: var(--fill-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.empty {
+  display: block;
+  padding: 0 var(--space-4);
+  color: var(--label-3);
+}
+
+.line {
+  display: block;
+  /* Wrapped lines hang under the text, past the time. */
+  padding: 0 var(--space-4) 0 calc(var(--space-4) + 10ch);
+  text-indent: -10ch;
+  border-left: 2px solid transparent;
+}
+
+.line:hover { background: var(--fill-2); }
+
+.time {
+  display: inline-block;
+  width: 10ch;
+  text-indent: 0;
+  color: var(--label-3);
+  user-select: none;
+}
+
+.line[data-level="warn"] { border-left-color: var(--warning); }
+.line[data-level="warn"] .text { color: color-mix(in srgb, var(--warning) 80%, var(--label)); }
+.line[data-level="error"] {
+  border-left-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+}
+.line[data-level="error"] .text { color: var(--danger); }
+
+.sheetBody {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Phones: the time column would leave too little room for the text. */
+@media (max-width: 480px) {
+  .time { display: none; }
+  .line { padding-left: calc(var(--space-3) + 2ch); text-indent: -2ch; }
+}

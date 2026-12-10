@@ -9,6 +9,8 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use ts_rs::TS;
 
+use super::PresenceDto;
+
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -153,6 +155,10 @@ pub struct AppDto {
     /// RFC 3339, UTC.
     pub installed_at: String,
     pub status: AppStatusDto,
+    /// What the app's icon shows: its running job, else its state.
+    pub presence: PresenceDto,
+    /// The running job's progress, from 0 to 1; `null` without a job.
+    pub progress: Option<f32>,
     pub containers: Vec<ContainerDto>,
 }
 
@@ -172,13 +178,15 @@ impl From<AppView> for AppDto {
             version: a.version,
             installed_at: rfc3339(a.installed_at),
             status: v.status.into(),
+            presence: v.presence.into(),
+            progress: v.job.map(|j| j.progress),
             containers: v.containers.into_iter().map(Into::into).collect(),
         }
     }
 }
 
 /// Whole seconds in UTC; times outside 1970..9999 clamp to the epoch.
-fn rfc3339(t: SystemTime) -> String {
+pub(crate) fn rfc3339(t: SystemTime) -> String {
     let secs = t
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));

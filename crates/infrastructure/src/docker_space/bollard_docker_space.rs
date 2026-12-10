@@ -9,8 +9,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use bollard::query_parameters::{
-    DataUsageOptionsBuilder, ListContainersOptionsBuilder, ListImagesOptionsBuilder, ListVolumesOptions,
-    PruneBuildOptionsBuilder, RemoveContainerOptionsBuilder, RemoveImageOptionsBuilder,
+    DataUsageOptions, DataUsageOptionsBuilder, ListContainersOptionsBuilder, ListImagesOptionsBuilder,
+    ListVolumesOptions, PruneBuildOptionsBuilder, RemoveContainerOptionsBuilder, RemoveImageOptionsBuilder,
     RemoveVolumeOptionsBuilder,
 };
 use lar_domain::DomainError;
@@ -37,14 +37,7 @@ impl DockerSpace for BollardEngine {
             .list_volumes(None::<ListVolumesOptions>)
             .await
             .map_err(map_err)?;
-        let df = docker
-            .df(Some(
-                DataUsageOptionsBuilder::new()
-                    ._type(vec!["volume".into(), "build-cache".into()])
-                    .verbose(true)
-                    .build(),
-            ))
-            .await;
+        let df = docker.df(Some(df_options())).await;
         // Sizes are a bonus: the rules judge volumes without them.
         let df = df
             .inspect_err(|e| tracing::warn!(error = %e, "docker disk usage report not read"))
@@ -108,5 +101,22 @@ impl DockerSpace for BollardEngine {
             .space_reclaimed
             .and_then(|n| u64::try_from(n).ok())
             .unwrap_or(0))
+    }
+}
+
+/// Options of the disk-usage report. No `type` filter: bollard turns a list
+/// into a query string with serde_urlencoded, which cannot encode sequences
+/// ("Unable to URLEncode: unsupported value"), so the report asks for every type.
+fn df_options() -> DataUsageOptions {
+    DataUsageOptionsBuilder::new().verbose(true).build()
+}
+
+#[cfg(test)]
+mod df_tests {
+    #[test]
+    fn disk_usage_options_have_no_type_list() {
+        let options = super::df_options();
+        assert!(options._type.is_none(), "a list can't go in the query string");
+        assert!(options.verbose);
     }
 }

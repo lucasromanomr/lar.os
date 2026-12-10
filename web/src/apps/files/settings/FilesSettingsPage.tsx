@@ -19,7 +19,7 @@ export function FilesSettingsPage() {
       <ListGroup title={t("files.prefs.folders")} footer={t("files.prefs.deviceOnly")}>
         <ListRow leading={<AppIcon icon={LayoutGrid} tone="blue" size={30} />} title={t("files.prefs.view")}
           trailing={<Segmented label={t("files.prefs.view")} value={prefs.view} onChange={(view) => setFilesPrefs({ view })}
-            options={[{ value: "icons", label: t("files.view.icons") }, { value: "list", label: t("files.view.list") }]} />} />
+            options={[{ value: "icons", label: t("files.view.icons") }, { value: "list", label: t("files.view.list") }, { value: "columns", label: t("files.view.columns") }]} />} />
         <ListRow leading={<AppIcon icon={ArrowUpDown} tone="indigo" size={30} />} title={t("files.prefs.sort")}
           trailing={<Select label={t("files.prefs.sort")} hideLabel value={prefs.sort.key} onChange={(key) => setFilesPrefs({ sort: { ...prefs.sort, key } })}
             options={SORT_KEYS.map((key) => ({ value: key, label: t(`files.sort.${key}`) }))} />} />

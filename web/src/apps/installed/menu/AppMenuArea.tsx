@@ -35,6 +35,7 @@ export function AppMenuArea({ app, menu, index, children }: Props) {
     onFailed: menu.onFailed,
     updatable: menu.updates.some((u) => u.appId === app.id),
     locked: !menu.dockerAvailable || activeJob(menu.jobs, app.id) !== undefined,
+    job: activeJob(menu.jobs, app.id)?.kind ?? null,
   });
   return (
     <>
