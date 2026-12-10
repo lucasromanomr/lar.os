@@ -112,7 +112,7 @@ Changing the policy is a settings change: it runs the `reconfigure` job, which g
 Known limit: pins are taken from the image the tag names on the machine. LarOS only pulls inside update jobs, which recreate the containers right away, so that is the running build unless someone pulled the tag by hand outside LarOS.
 
 ### Removing
-`docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`.
+`docker compose down` (with `--volumes` when deleting data), then the compose folder and the record; `AppData/<id>` only with `deleteData=true`, and then it is moved to the Files trash (restorable from there), never deleted directly. Named Docker volumes are deleted by `--volumes`. A failed install that created the data folder still deletes it outright.
 
 ### Jobs and events
 - Phases: `queued` → `pulling` → `starting` → `done`, or `rollingBack` and `removing` on those paths; `failed` with an `error`. Progress goes from 0 to 1 and moves in steps of at least 1% so the event stream stays small.

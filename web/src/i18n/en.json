@@ -485,7 +485,7 @@
   "installed.pause": "Pause",
   "installed.remove": "Remove",
   "installed.removeDialog.deleteData": "Also delete data",
-  "installed.removeDialog.deleteDataHint": "Settings and files the app saved are erased for good.",
+  "installed.removeDialog.deleteDataHint": "The app's data folder goes to the Files trash, where you can still restore it. Docker volumes are erased for good.",
   "installed.removeDialog.description": "Its containers stop and go away. You can install it again later.",
   "installed.removeDialog.title": "Remove {name}?",
   "installed.restart": "Restart",

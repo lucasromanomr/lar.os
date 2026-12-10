@@ -485,7 +485,7 @@
   "installed.pause": "Pausar",
   "installed.remove": "Remover",
   "installed.removeDialog.deleteData": "Apagar os dados também",
-  "installed.removeDialog.deleteDataHint": "Configurações e arquivos salvos pelo app são apagados de vez.",
+  "installed.removeDialog.deleteDataHint": "A pasta de dados do app vai para o Lixo do Arquivos, de onde ainda dá para restaurar. Volumes do Docker são apagados de vez.",
   "installed.removeDialog.description": "Os contêineres param e são removidos. Você pode instalar de novo depois.",
   "installed.removeDialog.title": "Remover {name}?",
   "installed.restart": "Reiniciar",
