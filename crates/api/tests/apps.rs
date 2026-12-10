@@ -18,7 +18,7 @@ use lar_domain::DomainError;
 use lar_domain::apps::{
     AppContainer, AppId, AppRepository, AppSource, ComposeProject, ContainerAction, ContainerEngine,
     ContainerState, ContainerStats, ContainerUsage, InstalledApp, LogLine, LogLines, LogQuery, LogSource,
-    PublishedPort,
+    PublishedPort, WebScheme,
 };
 use tower::ServiceExt;
 
@@ -49,6 +49,7 @@ impl AppRepository for Repo {
             icon: Some("https://example.com/j.svg".into()),
             web_port: Some(8097),
             web_path: "/".into(),
+            web_scheme: WebScheme::Https,
             source: AppSource::Store {
                 store_id: "jellyfin".into(),
             },
@@ -187,6 +188,7 @@ async fn lists_apps_and_loose_containers() {
     assert_eq!(a["id"], "jellyfin");
     assert_eq!(a["status"], "running");
     assert_eq!(a["webPort"], 8097);
+    assert_eq!(a["webScheme"], "https");
     assert_eq!(a["source"]["kind"], "store");
     assert_eq!(a["source"]["storeId"], "jellyfin");
     assert_eq!(a["installedAt"], "2025-12-06T05:46:40Z");

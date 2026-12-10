@@ -22,7 +22,7 @@ export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
 
 /** Address of the app's web page, or null when it has none. */
 export function appPage(app: AppDto): string | null {
-  return appUrl(app.webPort, app.webPath, location.hostname);
+  return appUrl(app.webScheme, app.webPort, app.webPath, location.hostname);
 }
 
 export function openAppPage(app: AppDto): void {

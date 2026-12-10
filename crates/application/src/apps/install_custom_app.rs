@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::time::SystemTime;
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppSource, ComposeFile, CustomApp, InstalledApp, RenderSettings, plan_ports};
+use lar_domain::apps::{
+    AppSource, ComposeFile, CustomApp, InstalledApp, RenderSettings, WebScheme, plan_ports,
+};
 
 use super::install_store_app::install;
 use super::{AppsRuntime, JobTicket};
@@ -48,6 +50,7 @@ impl InstallCustomApp {
             icon: app.icon,
             web_port: app.web_port,
             web_path: app.web_path,
+            web_scheme: WebScheme::Http,
             source: app.source,
             installed_at: SystemTime::now(),
         };

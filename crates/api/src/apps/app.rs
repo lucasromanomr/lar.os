@@ -145,6 +145,9 @@ pub struct AppDto {
     pub custom_icon: bool,
     pub web_port: Option<u16>,
     pub web_path: String,
+    /// How the web page is opened: `http` (most apps) or `https`.
+    #[ts(type = "\"http\" | \"https\"")]
+    pub web_scheme: &'static str,
     pub source: AppSourceDto,
     pub version: Option<String>,
     /// RFC 3339, UTC.
@@ -164,6 +167,7 @@ impl From<AppView> for AppDto {
             custom_icon: v.custom_icon,
             web_port: a.web_port,
             web_path: a.web_path,
+            web_scheme: a.web_scheme.as_str(),
             source: a.source.into(),
             version: a.version,
             installed_at: rfc3339(a.installed_at),

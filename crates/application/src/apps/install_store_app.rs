@@ -43,6 +43,7 @@ impl InstallStoreApp {
             icon: Some(app.icon.clone()).filter(|i| !i.is_empty()),
             web_port,
             web_path: app.web_path.clone(),
+            web_scheme: app.web_scheme,
             source: AppSource::Store {
                 store_id: app.id.to_string(),
             },
@@ -156,5 +157,21 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.code(), Some("app_arch_unsupported"));
+    }
+
+    #[tokio::test]
+    async fn keeps_the_catalogs_web_scheme() {
+        let mut app = store_app("web", FILE);
+        app.web_scheme = lar_domain::apps::WebScheme::Https;
+        let world = World::new(vec![app]);
+        InstallStoreApp::new(world.runtime())
+            .execute(&id(), &BTreeMap::new())
+            .await
+            .unwrap();
+        world.settle().await;
+        assert_eq!(
+            world.saved("web").unwrap().web_scheme,
+            lar_domain::apps::WebScheme::Https
+        );
     }
 }

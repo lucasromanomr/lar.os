@@ -106,6 +106,7 @@ impl UpdateApp {
         let fresh = ComposeFile::render(&app.compose, &defaults.store_render(&record.id, BTreeMap::new()))?;
         let moves = carry_ports(&current.published_ports(), &fresh.published_ports());
         record.version = Some(app.version.clone());
+        record.web_scheme = app.web_scheme;
         ComposeFile::render(&app.compose, &defaults.store_render(&record.id, moves))
     }
 }
