@@ -4,6 +4,7 @@
 
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./contracts";
+import { mockLinks } from "./mockLinks";
 import { disksMock } from "./mocks/disks";
 import { powerMock } from "./mocks/power";
 import { remoteMountsMock } from "./mocks/remoteMounts";
@@ -126,6 +127,7 @@ function route(method: string, url: URL, body: unknown): Response {
     const limit = Number(url.searchParams.get("limit") ?? 50);
     return json(200, processes(url.searchParams.get("sort") ?? "cpu", limit));
   }
+  if (path.startsWith("/api/v1/links")) return mockLinks(method, path, body);
   for (const mock of FEATURE_MOCKS) {
     const response = mock(method, url, body);
     if (response) return response;

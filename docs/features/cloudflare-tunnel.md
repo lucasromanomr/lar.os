@@ -6,8 +6,9 @@ Give Lar and the apps public HTTPS addresses, without opening a router port and 
 ## Connector
 - The owner pastes the tunnel token. Lar accepts the bare token or the whole command Cloudflare shows (`cloudflared service install <token>`, `cloudflared tunnel run --token <token>`, `docker run … --token <token>`) and extracts the token.
 - Token check: base64 of a JSON object with `a` (account), `t` (tunnel id, a UUID) and `s` (secret). Anything else is refused with 400, without echoing what was pasted.
-- The connector runs as a `cloudflare/cloudflared` container (version pinned by Lar), with `--network host`, restart `unless-stopped`, label `lar.component=cloudflare-tunnel` and the token in an environment variable (`TUNNEL_TOKEN`), never on the command line. The container belongs to Lar: it does not show up as an app.
-- Turning it on, off, or changing the token recreates the container. State comes from Docker (running, restarting, stopped) and from the connections the Cloudflare API reports.
+- The connector runs as a `cloudflare/cloudflared` container named `lar-cloudflared` (version pinned by Lar, `2026.12.0` now; command `tunnel --no-autoupdate run`), with `--network host`, restart `unless-stopped`, label `lar.component=cloudflare-tunnel` and the token in an environment variable (`TUNNEL_TOKEN`), never on the command line. The container belongs to Lar: it does not show up as an app.
+- Turning it on, off, or changing the token recreates the container (the token is saved only once the connector started). State comes from Docker (`absent`, `running`, `restarting`, `stopped`, `dockerUnavailable`); the connections the Cloudflare API reports come with publishing (next slice).
+- At startup, with a token saved, the gateway trusts the connector again and a missing container is recreated in the background.
 - Turning the tunnel off keeps the saved publications.
 
 ## Publishing through the API
@@ -25,18 +26,18 @@ Publishing `<public name>` for a gateway route:
 - Removing the app unpublishes it.
 
 ## Client IP
-Through the tunnel every connection arrives from `localhost`. The gateway uses `CF-Connecting-IP` only in that case (see [`gateway.md`](gateway.md)), so the attempt limit applies per visitor and not to everyone at once.
+Through the tunnel every connection arrives from `localhost`. The gateway uses `CF-Connecting-IP` only in that case and only while a tunnel token is saved (see [`gateway.md`](gateway.md)), so the attempt limit applies per visitor and not to everyone at once. Turning the tunnel off stops trusting the header at once.
 
 ## API
 `/api/v1/cloudflare`, with a session.
 
 | Route | What it does |
 |---|---|
-| `GET /tunnel` | `{ configured, running, tunnelId, connections, apiTokenConfigured }` |
-| `PUT /tunnel` | `{ token }` (or the whole command); starts the connector |
-| `DELETE /tunnel` | Stops and removes the connector |
-| `PUT /api-token` | `{ apiToken }`; checked before saving |
-| `GET /publications`, `POST /publications`, `DELETE /publications/{id}` | `{ hostname, routeId }` |
+| `GET /tunnel` | `{ configured, tunnelId, connector }` (`connections` and `apiTokenConfigured` come with publishing) |
+| `PUT /tunnel` | `{ token }` (or the whole command); starts the connector, waiting for the image download, and answers like `GET` |
+| `DELETE /tunnel` | Stops and removes the connector and the token (204) |
+| `PUT /api-token` | Next slice: `{ apiToken }`; checked before saving |
+| `GET /publications`, `POST /publications`, `DELETE /publications/{id}` | Next slice: `{ hostname, routeId }` |
 
 ## Edge cases
 - A public name outside the zones the token can see: 400 listing the available zones.
