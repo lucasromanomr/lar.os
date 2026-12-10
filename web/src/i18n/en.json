@@ -649,5 +649,7 @@
   "window.close": "Close",
   "window.maximize": "Maximise",
   "window.minimize": "Minimise",
-  "window.restore": "Restore"
+  "window.restore": "Restore",
+  "files.locations": "Locations",
+  "files.volume.notMounted": "Not mounted"
 }
