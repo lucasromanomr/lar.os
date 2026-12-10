@@ -35,6 +35,11 @@ design/
 - **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
+## Glass
+- Glass surfaces (`.material`, `.material-thick`, window frames, the Dock, menus, widgets) blur and tint what is behind them and carry a soft highlight across the top (`--material-sheen`), like light catching a pane.
+- Dialogs, sheets and the command palette sit over a dimmed and slightly blurred backdrop (`--scrim` + `--blur-scrim`), so the page behind reads as out of focus, not just darker.
+- Reduce transparency (system setting or Settings > Appearance) turns every blur and sheen off and uses solid panels instead.
+
 ## Icons
 - One catalog, `web/src/design/icons/catalog.ts`, imported as `@/design/icons`. Screens never import an icon package directly; a new icon is one line in the catalog.
 - The glyphs are Hugeicons' free stroke-rounded set (`@hugeicons/core-free-icons`, MIT). The paid styles (solid, duotone, bulk...) are not used. Stroke width 1.75 by default.
