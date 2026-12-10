@@ -4,6 +4,7 @@
 pub mod auth;
 pub mod db;
 pub mod files;
+pub mod migration;
 pub mod system;
 pub mod terminal;
 
