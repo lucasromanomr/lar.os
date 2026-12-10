@@ -1,7 +1,6 @@
-import { useId } from "react";
 import type { ConvertedAppDto } from "@/api/appJobs";
 import { PermissionList } from "@/apps/store/install/PermissionList";
-import { Badge, TextField } from "@/design";
+import { Badge, TextArea, TextField } from "@/design";
 import { t } from "@/i18n";
 import type { CustomForm, CustomFormErrors } from "./customForm";
 import styles from "./Manage.module.css";
@@ -15,7 +14,6 @@ type Props = {
 
 /** Second step of "Add custom app": what will be installed, with the file still editable. */
 export function ReviewStep({ converted, form, errors, onChange }: Props) {
-  const composeId = useId();
   const { preview, warnings } = converted;
   const shown = (key: keyof CustomForm) => (errors[key] ? t(errors[key]) : undefined);
   return (
@@ -47,18 +45,15 @@ export function ReviewStep({ converted, form, errors, onChange }: Props) {
           </ul>
         </>
       )}
-      <label htmlFor={composeId} className={styles.label}>
-        {t("installed.custom.compose")}
-      </label>
-      <textarea
-        id={composeId}
-        className={styles.compose}
+      <TextArea
+        label={t("installed.custom.compose")}
+        code
+        rows={8}
         value={form.compose}
+        error={shown("compose")}
         spellCheck={false}
-        aria-invalid={errors.compose ? true : undefined}
         onChange={(e) => onChange("compose", e.currentTarget.value)}
       />
-      {errors.compose && <p className={styles.error}>{t(errors.compose)}</p>}
     </div>
   );
 }

@@ -176,9 +176,3 @@
 @keyframes pulse {
   50% { opacity: 0.5; }
 }
-
-/* Sections already sit inside this padded column. */
-.page > section {
-  padding-inline: 0;
-  padding-bottom: 0;
-}
