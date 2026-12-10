@@ -22,8 +22,14 @@ function Rate({ icon: Icon, color, label, value }: { icon: typeof ArrowDown; col
   );
 }
 
+type Props = {
+  metrics: SystemMetrics | null;
+  /** Parts to draw; all by default (the home screen lets people pick). */
+  show?: ReadonlyArray<"download" | "upload" | "chart">;
+};
+
 /** Download and upload speed across all interfaces, next to a short live chart of both. */
-export function NetworkWidget({ metrics }: { metrics: SystemMetrics | null }) {
+export function NetworkWidget({ metrics, show = ["download", "upload", "chart"] }: Props) {
   const history = useMetricsHistory();
   const rx = metrics ? rxOf(metrics) : null;
   const tx = metrics ? txOf(metrics) : null;
@@ -33,15 +39,20 @@ export function NetworkWidget({ metrics }: { metrics: SystemMetrics | null }) {
     <Widget icon={Wifi} tone="blue" title={t("monitor.network")}>
       <div className={styles.network}>
         <div className={styles.rates}>
-          <Rate icon={ArrowDown} color={DOWN} label={t("monitor.download")} value={down} />
-          <Rate icon={ArrowUp} color={UP} label={t("monitor.upload")} value={up} />
+          {show.includes("download") && <Rate icon={ArrowDown} color={DOWN} label={t("monitor.download")} value={down} />}
+          {show.includes("upload") && <Rate icon={ArrowUp} color={UP} label={t("monitor.upload")} value={up} />}
         </div>
+        {show.includes("chart") && (
         <Sparkline
           className={styles.netChart}
-          series={[{ values: history.map(rxOf), color: DOWN }, { values: history.map(txOf), color: UP }]}
+          series={[
+            ...(show.includes("download") ? [{ values: history.map(rxOf), color: DOWN }] : []),
+            ...(show.includes("upload") ? [{ values: history.map(txOf), color: UP }] : []),
+          ]}
           label={`${t("monitor.download")} ${down}, ${t("monitor.upload")} ${up}`}
           height={92}
         />
+        )}
       </div>
     </Widget>
   );

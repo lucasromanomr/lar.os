@@ -1,0 +1,112 @@
+/* Home screen editing: wiggling items, the remove badge, drag to reorder, the edit bar. */
+
+.cell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+/* While editing, a finger on an item drags it instead of scrolling the page. */
+.wiggle {
+  touch-action: none;
+  animation: wiggle 300ms ease-in-out infinite alternate;
+}
+
+/* Neighbours wiggle out of step, like a springboard. */
+.wiggle:nth-child(2n) {
+  animation-delay: -150ms;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes wiggle {
+  from { rotate: -0.9deg; }
+  to { rotate: 0.9deg; }
+}
+
+/* Smaller targets (app icons) need a wider swing to read as wiggling. */
+.wiggle.icon {
+  animation-name: wiggle-icon;
+}
+
+@keyframes wiggle-icon {
+  from { rotate: -2deg; }
+  to { rotate: 2deg; }
+}
+
+/* Items step aside smoothly while another one is held over them. */
+[data-sorting] > *,
+[data-sorting] [data-sort-group] {
+  transition: translate var(--duration-base) var(--ease-spring);
+}
+
+[data-sorting] .lifted {
+  z-index: 2;
+  transition: none;
+  animation: none;
+  scale: 1.06;
+  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.3));
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-2xl);
+}
+
+.remove {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--label) 70%, transparent);
+  color: var(--canvas);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
+  animation: pop var(--duration-base) var(--ease-spring);
+
+  & svg { width: 16px; height: 16px; }
+}
+
+@keyframes pop {
+  from { scale: 0.4; opacity: 0; }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* An endless wiggle cut to a few milliseconds would flicker: with motion off it simply stops. */
+:root[data-motion="off"] .wiggle {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiggle { animation: none; }
+}
+
+/* An app icon while editing: the badge sits on the icon's corner, not the cell's. */
+.tile {
+  position: relative;
+  justify-self: center;
+  align-self: start;
+
+  & > .remove {
+    top: -6px;
+    left: calc(50% - 31px - 10px);
+  }
+}

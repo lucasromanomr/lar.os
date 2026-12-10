@@ -72,8 +72,11 @@ export function Files() {
           {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "cloud" && <CloudView leading={leading} notice={notice} onNotice={setNotice} onOpen={(path) => select({ kind: "dir", path })} />}
+          {(location.kind === "recents" || location.kind === "tag") && (
+            <FolderView key={title} collection={location.kind === "tag" ? { kind: "tag", color: location.color } : { kind: "recents" }} path="" title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => undefined} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
+          )}
           {dir !== null && (
-            <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
+            <FolderView path={dir} roomForColumns={!narrow} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
           )}
         </DropZone>
       </SplitView>

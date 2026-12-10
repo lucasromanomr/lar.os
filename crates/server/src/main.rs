@@ -5,6 +5,7 @@ mod apps_wiring;
 mod backup_check;
 mod cloud_drives_wiring;
 mod config;
+mod connection_ends;
 mod disks_monitor;
 mod docker_space_wiring;
 mod energy_sampler;
@@ -19,7 +20,6 @@ mod remote_mounts_boot;
 mod shares_wiring;
 mod store_wiring;
 
-use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -61,9 +61,9 @@ use lar_application::disks::{
     UnmountPartition,
 };
 use lar_application::files::{
-    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, GetEntryInfo,
-    GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListTrash, MoveEntry, RenameEntry,
-    RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
+    CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, ExtractArchive, FindTagged,
+    GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory, ListFolderTags, ListTrash,
+    MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -118,8 +118,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash,
-    LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore,
+    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileSearcher, LocalFileStore,
+    LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore, XattrTagStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -183,6 +183,7 @@ async fn main() -> anyhow::Result<()> {
         video_info: GetVideoInfo::new(transcoder.clone()),
         stream_video: StreamVideo::new(transcoder),
     };
+    let tags = Arc::new(XattrTagStore::open(&config.files_root)?);
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -204,6 +205,10 @@ async fn main() -> anyhow::Result<()> {
         compress: CompressEntries::new(store.clone(), archiver.clone()),
         extract: ExtractArchive::new(store, archiver),
         identify: IdentifyFile::new(Arc::new(ContentIdentifier::open(&config.files_root)?)),
+        search: SearchFiles::new(Arc::new(LocalFileSearcher::open(&config.files_root)?)),
+        folder_tags: ListFolderTags::new(tags.clone()),
+        set_tags: SetTags::new(tags.clone()),
+        find_tagged: FindTagged::new(tags),
         info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
         get_sidebar: GetSidebar::new(sidebar.clone()),
         set_sidebar: SetSidebar::new(sidebar),
@@ -774,8 +779,8 @@ async fn main() -> anyhow::Result<()> {
         }
         stop.cancel();
     });
-    // Peer addresses feed the sign-in rate limit.
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+    // Peer addresses feed the sign-in rate limit; server addresses the Wi-Fi switch.
+    axum::serve(listener, connection_ends::make_service(app))
         .with_graceful_shutdown(shutdown.clone().cancelled_owned())
         .await?;
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.

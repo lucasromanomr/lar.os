@@ -6,6 +6,7 @@ import type { DropInto } from "../hooks/useDropInto";
 import { DiskUsage } from "./DiskUsage";
 import { PlacesSection } from "./PlacesSection";
 import { SharedSection } from "./SharedSection";
+import { TagsSection } from "./TagsSection";
 import { VolumeItems } from "./VolumeItems";
 
 export type FilesSidebarProps = {
@@ -19,7 +20,7 @@ export type FilesSidebarProps = {
   drop: DropInto;
 };
 
-/** Pinned folders, shared folders and links, volumes and network servers, the Trash and the disk usage card. */
+/** Pinned folders, shared folders and links, volumes and network servers, tag colours, the Trash and the disk usage card. */
 export function FilesSidebar({ location, onSelect, iconSize, onError, drop }: FilesSidebarProps) {
   const trash: Location = { kind: "trash" };
   return (
@@ -27,6 +28,7 @@ export function FilesSidebar({ location, onSelect, iconSize, onError, drop }: Fi
       <PlacesSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} drop={drop} />
       <SharedSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} drop={drop} />
       <VolumeItems location={location} onSelect={onSelect} iconSize={iconSize} />
+      <TagsSection location={location} onSelect={onSelect} />
       <SidebarSection>
         <SidebarItem
           label={t("files.cloud.title")}

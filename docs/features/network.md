@@ -33,17 +33,22 @@ It only applies where the current metric differs from the desired one, so reappl
 
 ## Safety: never cut off your own access
 ### Confirmation with automatic rollback
-Every change (connect, disconnect, forget, Wi-Fi on/off, primary connection) follows the same sequence:
+Every change (connect, disconnect, forgetting the network in use, Wi-Fi on/off, primary connection) follows the same sequence:
 1. LarOS asks NetworkManager for a **restore point** (checkpoint) of the affected interfaces, with automatic rollback after 105 seconds (45 for the change, 60 for the confirmation).
 2. It applies the change. The change gives up after 45 seconds and sends nothing more to NetworkManager after that, so nothing lands after the rollback. If it fails or runs out of time, LarOS rolls back right away and returns the error.
 3. It responds `{ "token", "expiresInSeconds": 60 }`: the 60 seconds start when the change ends, and still close before NetworkManager's timer.
 4. The browser calls `POST /api/v1/network/confirm` with the token, already over the new connection if the address changed. This proves the owner can still reach the server; the restore point is discarded and the change stays.
 5. If nobody confirms in time, **NetworkManager itself rolls everything back** to how it was. This works even if LarOS hangs or restarts midway, because the timer lives in NetworkManager, not in LarOS.
 
+What a restore point covers: NetworkManager saves the active connection of each affected device, not every saved profile and not the global radio switch (`WirelessEnabled`). Two changes are therefore handled differently:
+- **Forgetting a network that is not in use** is not protected by a restore point: one could not bring its profiles (and saved password) back. It is deleted at once and the reply is `{ "pending": null }`. The interface warns before (`Forget "X"? The network and its saved password are deleted right away. This cannot be undone`). Forgetting the network **in use** still goes through the restore point and answers `{ "pending": { "token", "expiresInSeconds" } }`; other inactive profiles with the same name are deleted with it and are not restored on rollback.
+- **Turning the radio off** would not be undone by a rollback, so it is refused whenever it could cut off the browser asking for it (see below).
+
 The primary connection choice only goes to the database **after** confirmation. If it were stored before, the automatic reapply would undo NetworkManager's rollback.
 
 ### Outright refusals
-- Disconnecting the Wi-Fi, forgetting the network in use or turning the radio off are refused (409 `conflict`) when Wi-Fi is the **only** connected interface with a default route. The owner has to bring up another connection first.
+- Disconnecting the Wi-Fi, forgetting the network in use or turning the radio off are refused (409 `network_wifi_only_uplink`) when Wi-Fi is the **only** connected interface with a default route. The owner has to bring up another connection first.
+- Turning the radio off is also refused (409 `network_wifi_carries_request`) when Wi-Fi carries the request itself: the browser connected to an address of the Wi-Fi interface (the address goes away with the radio, even with a cable plugged in), or the browser sits on a Wi-Fi subnet that no other connected interface reaches. The listeners record the server address of each connection for this (plain HTTP and HTTPS alike). Requests through a tunnel or proxy on the server itself (loopback) are judged by the only-uplink rule alone. The interface shows the reason in the user's language.
 - The primary connection can only be a connected interface with a gateway (400 `invalid`).
 - If the network state cannot be read (a NetworkManager call fails or times out), the change is refused with that error instead of assuming there is no gateway.
 

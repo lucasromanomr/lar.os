@@ -1,4 +1,4 @@
-import { ClipboardPaste, FolderPlus, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
+import { ClipboardPaste, Columns, Eraser, FolderPlus, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
@@ -22,34 +22,39 @@ export function sortItems(folder: Folder): MenuItem[] {
   ];
 }
 
-export function viewItems(folder: Folder): MenuItem[] {
+/** View choices; `columnsFit` is false where columns would show as a list (phones, Recents, tags). */
+export function viewItems(folder: Folder, columnsFit: boolean): MenuItem[] {
   const option = (mode: ViewMode, label: string, icon: ReactNode): MenuItem => ({
     label,
     icon,
-    checked: folder.view === mode,
+    checked: folder.view === mode || (!columnsFit && mode === "list" && folder.view === "columns"),
     onSelect: () => folder.setView(mode),
   });
-  return [option("icons", t("files.view.icons"), <LayoutGrid aria-hidden="true" />), option("list", t("files.view.list"), <List aria-hidden="true" />)];
+  const modes = [option("icons", t("files.view.icons"), <LayoutGrid aria-hidden="true" />), option("list", t("files.view.list"), <List aria-hidden="true" />)];
+  return columnsFit ? [...modes, option("columns", t("files.view.columns"), <Columns aria-hidden="true" />)] : modes;
 }
 
 export type BackgroundHandlers = {
-  onNewFolder: () => void;
-  onUpload: () => void;
+  /** Absent where nothing can be created (Recents). */
+  onNewFolder?: () => void;
+  onUpload?: () => void;
   onRefresh: () => void;
   /** Present only in folders an import can start from (a volume or a folder in one). */
   onImport?: () => void;
   /** Present when the clipboard holds something. */
   onPaste?: () => void;
+  /** Present in Recents. */
+  onClearRecents?: () => void;
 };
 
 /** Menu for the empty space of a folder (and the "more" button on narrow windows). */
-export function backgroundItems({ onNewFolder, onUpload, onRefresh, onImport, onPaste }: BackgroundHandlers): MenuItem[] {
+export function backgroundItems({ onNewFolder, onUpload, onRefresh, onImport, onPaste, onClearRecents }: BackgroundHandlers): MenuItem[] {
   return [
     ...(onPaste ? [{ label: t("files.paste"), icon: <ClipboardPaste aria-hidden="true" />, shortcut: modKey("V"), onSelect: onPaste }, { kind: "separator" as const }] : []),
     ...(onImport ? [{ label: t("files.import.menu"), icon: <HardDriveDownload aria-hidden="true" />, onSelect: onImport }] : []),
-    { label: t("files.newFolder"), icon: <FolderPlus aria-hidden="true" />, onSelect: onNewFolder },
-    { label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload },
-    { kind: "separator" },
+    ...(onNewFolder ? [{ label: t("files.newFolder"), icon: <FolderPlus aria-hidden="true" />, onSelect: onNewFolder }] : []),
+    ...(onUpload ? [{ label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload }, { kind: "separator" as const }] : []),
     { label: t("files.refresh"), icon: <RefreshCw aria-hidden="true" />, onSelect: onRefresh },
+    ...(onClearRecents ? [{ label: t("files.recents.clear"), icon: <Eraser aria-hidden="true" />, onSelect: onClearRecents }] : []),
   ];
 }

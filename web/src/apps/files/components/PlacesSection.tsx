@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Download, FileText, Film, Folder, House, RotateCcw, Trash2, type IconComponent } from "@/design/icons";
+import { ArrowDown, ArrowUp, Clock, Download, FileText, Film, Folder, House, RotateCcw, Trash2, type IconComponent } from "@/design/icons";
 import { AppIcon, SidebarItem, SidebarSection, type MenuItem, type Tone } from "@/design";
 import { t } from "@/i18n";
 import type { DropInto } from "../hooks/useDropInto";
@@ -37,6 +37,12 @@ export function PlacesSection({ location, onSelect, iconSize, onError, drop }: P
   ];
   return (
     <SidebarSection title={t("files.favorites")}>
+      <SidebarItem
+        label={t("files.recents.title")}
+        icon={<AppIcon icon={Clock} tone="red" size={iconSize} />}
+        selected={location.kind === "recents"}
+        onSelect={() => onSelect({ kind: "recents" })}
+      />
       {places.map((path, index) => {
         const look = LOOKS[path] ?? FALLBACK;
         const target: Location = { kind: "dir", path };

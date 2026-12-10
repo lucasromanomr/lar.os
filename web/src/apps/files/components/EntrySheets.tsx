@@ -15,9 +15,9 @@ export function EntrySheets({ sheet, handlers, onClose }: { sheet: EntrySheet; h
     onClose();
   };
   const { entry } = sheet;
-  if (sheet.kind === "openWith" || sheet.kind === "text") {
+  if (sheet.kind === "openWith" || sheet.kind === "text" || sheet.kind === "pdf") {
     return (
-      <OpenWith key={entry.path} entry={entry} initial={sheet.kind === "text" ? "text" : undefined} onClose={onClose}
+      <OpenWith key={entry.path} entry={entry} initial={sheet.kind === "openWith" ? undefined : sheet.kind} onClose={onClose}
         onDownload={() => handlers.onDownload([entry])} onShare={() => handlers.onShare(entry)} onInfo={() => handlers.onInfo(entry)} />
     );
   }

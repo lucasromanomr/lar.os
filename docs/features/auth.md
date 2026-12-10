@@ -10,7 +10,11 @@ Only someone with the server's password can use LarOS. On first access the owner
 
 ## Session
 - On sign-in, the server draws a random 32-byte token and hands it to the browser in the `lar_session` cookie, encoded as unpadded base64url.
-- The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`, lasts 30 days (`Max-Age`) and gets `Secure` when the request came over HTTPS (`X-Forwarded-Proto: https` header from a proxy).
+- The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/api`, lasts 30 days (`Max-Age`) and gets `Secure` when the request came over HTTPS (`X-Forwarded-Proto: https` header from a proxy).
+- Why `Path=/api`: browsers do not isolate cookies by port, so with `Path=/` an app opened on the same host name at another port (`http://lar.local:8080/`) received the session on every request. Only the API reads the session (REST calls, the terminal WebSocket, SSE streams, downloads, uploads), and all of it lives under `/api`; the UI's pages and files need no cookie, and public share pages use their own `lar_share_unlock` cookie under `/api/public/share/<token>`.
+- Limit: an app on another port of the same host still gets the cookie on requests to its own `/api/...` paths. Opening apps on their own host name through the gateway (`docs/features/gateway.md`), which strips LarOS's cookies, is what isolates them fully.
+- Versions before this one set the cookie on `Path=/`, which is a separate cookie. Sign-in, setup and sign-out also send `lar_session=; Path=/; Max-Age=0` to remove it, and `GET /api/v1/auth/status` sets the session cookie again under `/api` (with the removal) whenever the browser holds a valid session, so a browser that is already signed in moves over the next time the UI loads.
+- Sign-out clears the cookie with the same path it was set with (`Path=/api`), otherwise the browser would keep it.
 - The database holds only the token's SHA-256, with the user, creation time and expiry. Someone who reads the database cannot impersonate anyone.
 - An expired session is not valid. Every new session that is created deletes the expired ones.
 

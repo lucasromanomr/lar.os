@@ -42,7 +42,7 @@ kamadak-exif = "0.6"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
-rustix = { version = "1", features = ["fs"] }
+rustix = { version = "1", features = ["fs", "process"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "migrate", "macros"] }
 ts-rs = "12"
 portable-pty = "0.9"
@@ -61,6 +61,7 @@ time = { version = "0.3", features = ["formatting"] }
 tokio-util = { version = "0.7", features = ["io"] }
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
+xattr = "1.7"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 zbus = { version = "6", default-features = false, features = ["tokio"] }
 zune-jpeg = "0.5"

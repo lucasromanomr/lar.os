@@ -1,0 +1,129 @@
+.strip {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+}
+
+.column {
+  flex: none;
+  width: 220px;
+  height: 100%;
+  padding: var(--space-1) var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+  border-inline-end: 0.5px solid var(--separator);
+  scroll-snap-align: end;
+  animation: slide-in var(--duration-base) var(--ease-out);
+}
+
+.center {
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--label);
+  font-size: var(--text-body);
+  text-align: left;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.row:hover {
+  background: var(--fill-2);
+}
+
+.row[data-on-path] {
+  background: var(--accent-soft, var(--fill-2));
+  font-weight: var(--weight-medium);
+}
+
+.row[aria-pressed="true"] {
+  background: var(--accent-fill);
+  color: var(--label-on-accent);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+.arrow {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--label-3);
+}
+
+.row[aria-pressed="true"] .arrow {
+  color: inherit;
+}
+
+.row[data-leaving] {
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.preview {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 250px;
+  padding: var(--space-6) var(--space-4);
+  overflow-y: auto;
+  scroll-snap-align: end;
+}
+
+.previewName {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  font-size: var(--text-footnote);
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.facts dt {
+  color: var(--label-2);
+}
+
+.facts dd {
+  color: var(--label);
+  text-align: end;
+}
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(12px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .column { animation: none; }
+}

@@ -7,6 +7,8 @@ describe("openWith", () => {
   it("offers viewers that match the content", () => {
     expect(viewersFor({ kind: "image", mime: "image/png" })).toEqual(["image"]);
     expect(viewersFor({ kind: "image", mime: "image/heif" })).toEqual([]);
+    expect(viewersFor({ kind: "document", mime: "application/pdf" })).toEqual(["pdf"]);
+    expect(viewersFor({ kind: "document", mime: "application/epub+zip" })).toEqual([]);
     expect(viewersFor({ kind: "text", mime: "text/plain" })).toEqual(["text"]);
     expect(viewersFor({ kind: "application", mime: "application/x-executable" })).toEqual([]);
   });
