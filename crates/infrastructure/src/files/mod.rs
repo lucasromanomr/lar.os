@@ -1,3 +1,4 @@
+mod archive;
 pub(crate) mod jail;
 mod local_copier;
 mod local_file_store;
@@ -6,6 +7,7 @@ mod local_tree_measurer;
 mod pdf_thumbnailer;
 mod sqlite_sidebar_store;
 
+pub use archive::LocalArchiver;
 pub use local_copier::LocalCopier;
 pub use local_file_store::LocalFileStore;
 pub use local_trash::LocalTrash;
