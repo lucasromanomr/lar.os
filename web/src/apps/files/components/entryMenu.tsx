@@ -1,5 +1,5 @@
 import {
-  ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, Info, Link2, Pencil, Scissors, Trash2,
+  ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, Info, Link2, Link2Off, Pencil, Scissors, Trash2,
 } from "@/design/icons";
 import type { MenuItem } from "@/design";
 import type { FileEntry } from "@/api/files";
@@ -24,6 +24,8 @@ export type EntryHandlers = {
   onAddToSidebar: (dir: FileEntry) => void;
   /** Whether a folder is already pinned in the sidebar. */
   isPinned: (path: string) => boolean;
+  /** Present for a folder shared on the network: stops sharing it. */
+  stopNetworkFor: (path: string) => (() => void) | undefined;
 };
 
 const icon = (Glyph: typeof Copy) => <Glyph aria-hidden="true" />;
@@ -69,6 +71,8 @@ function shareItems(entry: FileEntry, single: boolean, h: EntryHandlers): MenuIt
   const items: MenuItem[] = [{ kind: "separator" }, { label: t("files.share.menu"), icon: icon(Link2), onSelect: () => h.onShare(entry) }];
   if (entry.kind !== "dir") return items;
   items.push({ label: t("files.network.menu"), icon: icon(FolderShared), onSelect: () => h.onShareNetwork(entry) });
+  const stop = h.stopNetworkFor(entry.path);
+  if (stop) items.push({ label: t("files.shared.stopNetwork"), icon: icon(Link2Off), onSelect: stop });
   if (!h.isPinned(entry.path)) items.push({ label: t("files.sidebar.add"), icon: icon(FolderPin), onSelect: () => h.onAddToSidebar(entry) });
   return items;
 }

@@ -54,3 +54,9 @@
     padding: var(--space-3);
   }
 }
+
+/* Holds the icon and its sharing badge. */
+.iconBox {
+  position: relative;
+  display: inline-flex;
+}

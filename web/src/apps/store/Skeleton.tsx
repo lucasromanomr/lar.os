@@ -1,3 +1,4 @@
+import { Skeleton as Ghost } from "@/design";
 import { t } from "@/i18n";
 import storeStyles from "./Store.module.css";
 import featured from "./Featured.module.css";
@@ -11,19 +12,19 @@ export function Skeleton({ count = 6, cards = false }: { count?: number; cards?:
       {cards && (
         <div className={`${storeStyles.shelf} ${featured.row}`} aria-hidden="true">
           {[0, 1, 2].map((i) => (
-            <span key={i} className={`${styles.ghost} ${styles.card} sq`} />
+            <Ghost key={i} shape="block" className={styles.card} />
           ))}
         </div>
       )}
       <ul className={tile.grid} aria-hidden="true">
         {Array.from({ length: count }, (_, i) => (
           <li key={`s${i}`} className={tile.tile}>
-            <span className={`${styles.ghost} ${styles.icon} sq`} />
+            <Ghost shape="block" className={styles.icon} />
             <span className={styles.lines}>
-              <span className={`${styles.ghost} ${styles.line}`} />
-              <span className={`${styles.ghost} ${styles.lineShort}`} />
+              <Ghost width="70%" />
+              <Ghost width="45%" />
             </span>
-            <span className={`${styles.ghost} ${styles.pill}`} />
+            <Ghost width={64} height="var(--control-sm)" className={styles.pill} />
           </li>
         ))}
       </ul>
