@@ -72,6 +72,10 @@ pub enum Note {
     AlreadyInLar,
     /// Taking the app over failed; it was put back and runs under the old system.
     AdoptionFailed,
+    /// Some of the app's images have no registry digest (built on this machine)
+    /// or no running container, so LarOS keeps their tag instead of pinning the
+    /// exact build; `reason` lists them.
+    ImageNotPinned,
     KeepsRunning,
     WaitingForLinks,
     /// The shared folder is outside LarOS's Files root; point `LAR_FILES_ROOT` at it first.
@@ -94,7 +98,8 @@ pub struct PlanItem {
     pub count: Option<usize>,
     pub action: Action,
     pub note: Option<Note>,
-    /// What went wrong, in words, when applying an item failed.
+    /// What went wrong, in words, when applying an item failed; with
+    /// [`Note::ImageNotPinned`], the images left on their tag.
     pub reason: Option<String>,
 }
 
