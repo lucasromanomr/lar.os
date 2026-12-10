@@ -56,18 +56,18 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 | Feature | H | U | Z | C | Co | R | Y | N | Lar |
 |---|---|---|---|---|---|---|---|---|---|
-| Tailscale: install, join the tailnet and see status from the UI | ● | ◐ (app) | ◐ (app) | — | — | ◐ (app) | — | ◐ (plugin/app) | ⏳5 |
+| Tailscale: install, join the tailnet and see status from the UI | ● | ◐ (app) | ◐ (app) | — | — | ◐ (app) | — | ◐ (plugin/app) | ⏳5b.1 |
 | SSH accepted only over the tailnet | ● | — | — | — | — | — | — | — | ➕ |
-| HTTPS inside the tailnet (`*.ts.net` certificate, `tailscale serve`) | — | — | — | — | — | — | — | — | ➕ |
-| Cloudflare Tunnel with the token pasted in the UI | ● | ◐ (app) | ◐ (app) | — | — | ◐ | — | ◐ | ⏳5 |
-| Publish an app on a public Tunnel hostname (DNS + rule created through the API) | ● | — | — | — | — | — | — | — | ➕ |
-| Own domain with Let's Encrypt (HTTP-01) | ● | — | ◐ (SSL 1.5) | — | ● | ● | ● | ● | ⏳5 |
-| Wildcard certificate via DNS-01 (Cloudflare and others) | ? | — | — | — | ● | ● | — | ◐ | ➕ |
-| Built-in reverse proxy, one subdomain per app | ● (nginx) | ● | — | — | ● | ● (Traefik) | ● | ◐ | ➕ |
-| HTTPS on the local network with its own CA (no browser warning once the CA is installed) | — | ● (automatic HTTPS) | — | — | ◐ | ● | — | — | ➕ |
+| HTTPS inside the tailnet (`*.ts.net` certificate, `tailscale serve`) | — | — | — | — | — | — | — | — | ⏳5b.1 |
+| Cloudflare Tunnel with the token pasted in the UI | ● | ◐ (app) | ◐ (app) | — | — | ◐ | — | ◐ | ⏳5b.2 |
+| Publish an app on a public Tunnel hostname (DNS + rule created through the API) | ● | — | — | — | — | — | — | — | ⏳5b.2 |
+| Own domain with Let's Encrypt (HTTP-01) | ● | — | ◐ (SSL 1.5) | — | ● | ● | ● | ● | ⏳5a.2 |
+| Wildcard certificate via DNS-01 (Cloudflare and others) | ? | — | — | — | ● | ● | — | ◐ | ⏳5a.2 |
+| Built-in reverse proxy, one subdomain per app | ● (nginx) | ● | — | — | ● | ● (Traefik) | ● | ◐ | ✅ (5a.1) |
+| HTTPS on the local network with its own CA (no browser warning once the CA is installed) | — | ● (automatic HTTPS) | — | — | ◐ | ● | — | — | ⏳5a.2 |
 | Dynamic DNS (DDNS) | — | — | — | — | ● | — | ● | ◐ | ➕ |
 | Own WireGuard server with a QR code for the phone | — | — | — | — | — (Constellation is Nebula) | — | — | ◐ | ➕ |
-| Public app behind the server sign-in, with a per-address limit | ● | — | — | — | ● (SmartShield) | — | ● (SSO) | — | ➕ |
+| Public app behind the server sign-in, with a per-address limit | ● | — | — | — | ● (SmartShield) | — | ● (SSO) | — | ✅ (5a.1, sign-in gate) |
 | Single sign-on (SSO/OpenID) for installed apps | — | — | — | — | ● | — | ● | ◐ (Unraid) | ➕ |
 | Fixed IP that undoes itself if the server becomes unreachable | ● | — | — | — | — | — | — | — | ⏳4 |
 | Wake-on-LAN for other machines | ● | — | — | — | — | — | — | ◐ | ⏳4 |
@@ -181,7 +181,9 @@ Columns: **H** Home io 2.0 · **U** umbrelOS 2.0/2.1 · **Z** ZimaOS 1.8 · **C*
 
 ## 4. What the plan is missing to cover Home io 2.0 and the essentials
 
-Items Home io 2.0 has (or that Lucas asked for as essential) that are **in no stage** of `docs/plan.md`. Effort: **S** days, **M** 1 to 3 weeks, **L** more than a month.
+Items Home io 2.0 has (or that Lucas asked for as essential) that were **in no stage** of `docs/plan.md` on the survey date. Effort: **S** days, **M** 1 to 3 weeks, **L** more than a month.
+
+Update: right after this survey, stage 5 was split and started (5a.1 gateway merged, 5a.2 certificates, 5b.1 Tailscale, 5b.2 Cloudflare Tunnel, 5e.1 screens with the exposure panel). That covers L1 to L6 and part of D4 and D5. Still missing in remote access: L5's SSH-only-over-the-tailnet, L7 DDNS and L25 WireGuard.
 
 | # | Item | Track | Effort | Technical note |
 |---|---|---|---|---|
