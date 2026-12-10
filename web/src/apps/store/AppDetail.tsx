@@ -1,10 +1,9 @@
 import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
-import { Button, Card, EmptyState, Section, Spinner } from "@/design";
+import { AppIcon, Button, Card, EmptyState, Section, Spinner } from "@/design";
 import { t } from "@/i18n";
 import { GetButton } from "./GetButton";
-import { paragraphs } from "./logic";
-import { StoreAppIcon } from "./StoreAppIcon";
+import { appGlyph, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
 import styles from "./Detail.module.css";
 
@@ -19,10 +18,11 @@ export function AppDetail({ id }: { id: string }) {
 }
 
 function DetailBody({ app }: { app: StoreAppDto }) {
+  const glyph = appGlyph(app.category);
   return (
     <article className={styles.detail}>
       <header className={styles.hero}>
-        <StoreAppIcon src={app.icon || null} category={app.category} size={112} />
+        <AppIcon icon={glyph.icon} tone={glyph.tone} size={112} src={app.icon || null} />
         <div className={styles.heroText}>
           <h2 className={styles.name}>{app.name}</h2>
           <p className={styles.tagline}>{app.tagline}</p>
