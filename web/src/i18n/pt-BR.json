@@ -1366,5 +1366,10 @@
   "settings.appearance.font.hint": "Só neste aparelho.",
   "settings.font.nunito": "Nunito",
   "settings.font.inter": "Inter",
-  "settings.font.system": "Do sistema"
+  "settings.font.system": "Do sistema",
+  "settings.appearance.density": "Densidade",
+  "settings.appearance.density.hint": "Espaçamento, botões, barras de título e Dock. Só neste aparelho.",
+  "settings.density.compact": "Compacta",
+  "settings.density.default": "Padrão",
+  "settings.density.large": "Grande"
 }

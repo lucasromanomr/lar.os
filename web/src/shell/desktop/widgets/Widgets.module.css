@@ -1,7 +1,7 @@
 /* Same box as the workspace (Desktop.module.css): inside the safe area and above the Dock. */
 .layer {
   position: absolute;
-  inset: var(--safe-top) var(--safe-right) calc(84px + var(--safe-bottom)) var(--safe-left);
+  inset: var(--safe-top) var(--safe-right) calc(84px * var(--density) + var(--safe-bottom)) var(--safe-left);
   z-index: 4;
   pointer-events: none;
 }

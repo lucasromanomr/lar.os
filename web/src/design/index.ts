@@ -42,4 +42,5 @@ export { radioGroupItems, type RadioItemProps } from "./lib/radioGroup";
 export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
 export { animationsEnabled, initMotion, setAnimationsEnabled, useAnimations } from "./theme/motion";
+export { DENSITIES, type Density, initDensity, useDensity } from "./theme/density";
 export { FONTS, type FontChoice, currentFont, initFont, setFont, useFont } from "./theme/fonts";
