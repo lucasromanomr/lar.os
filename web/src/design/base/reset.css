@@ -8,8 +8,10 @@
 html {
   /* No double-tap zoom: a stray zoom left after rotating looks like the app slid into a corner. */
   touch-action: manipulation;
-  /* If the page ever shows past its edge, it is the wallpaper's colour, never a white band. */
-  background-color: light-dark(#e9b88f, #141a2e);
+  /* If the page ever shows past its edge, it is the wallpaper's colour, never a white band.
+     Safari also paints the strip behind the status bar with it: a chosen photo sets
+     --wallpaper-tint to the colour along its top (shell/common/wallpaperTint.ts). */
+  background-color: var(--wallpaper-tint, light-dark(#e9b88f, #141a2e));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
