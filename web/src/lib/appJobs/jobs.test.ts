@@ -5,6 +5,8 @@ import { activeJob, anyActive, applyJob, fromList, percent } from "./jobs";
 const job = (id: number, appId: string, phase: JobDto["phase"], progress = 0): JobDto => ({
   id,
   appId,
+  appName: appId,
+  appIcon: null,
   kind: "install",
   phase,
   progress,

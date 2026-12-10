@@ -4,7 +4,7 @@ import type { Sort, SortKey } from "./sort";
 
 export type FilesPrefs = {
   /** How folders open. */
-  view: "icons" | "list";
+  view: "icons" | "list" | "columns";
   /** Order folders open with (clicking a column still changes it for that window). */
   sort: Sort;
   /** Folders before files, as Finder does by default. */
@@ -45,7 +45,7 @@ export function parsePrefs(text: string | null): FilesPrefs {
   const sort = (raw.sort ?? {}) as Record<string, unknown>;
   const d = DEFAULT_PREFS;
   return {
-    view: raw.view === "list" ? "list" : "icons",
+    view: raw.view === "list" || raw.view === "columns" ? raw.view : "icons",
     sort: {
       key: SORT_KEYS.includes(sort.key as SortKey) ? (sort.key as SortKey) : d.sort.key,
       ascending: bool(sort.ascending, d.sort.ascending),

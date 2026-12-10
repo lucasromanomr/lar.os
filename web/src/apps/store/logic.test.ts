@@ -4,7 +4,7 @@ import { appUrl } from "@/lib/appUrl";
 import { categoryGlyph, categoryName, installedByStoreId, paragraphs, searchTerm } from "./logic";
 
 function app(id: string, source: AppDto["source"]): AppDto {
-  return { id, name: id, icon: null, customName: false, customIcon: false, webPort: null, webPath: "/", source, version: null, installedAt: "", status: "running", containers: [] };
+  return { id, name: id, icon: null, customName: false, customIcon: false, webPort: null, webPath: "/", source, version: null, installedAt: "", status: "running", presence: "running", progress: null, containers: [] };
 }
 
 describe("appUrl", () => {

@@ -46,6 +46,18 @@ pub enum JobKindDto {
     Reconfigure,
 }
 
+impl From<JobKind> for JobKindDto {
+    fn from(kind: JobKind) -> Self {
+        match kind {
+            JobKind::Install => Self::Install,
+            JobKind::Update => Self::Update,
+            JobKind::Rollback => Self::Rollback,
+            JobKind::Remove => Self::Remove,
+            JobKind::Reconfigure => Self::Reconfigure,
+        }
+    }
+}
+
 /// Where a job is; `done` and `failed` are final.
 #[derive(Debug, Clone, Copy, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -60,6 +72,20 @@ pub enum JobPhaseDto {
     Failed,
 }
 
+impl From<JobPhase> for JobPhaseDto {
+    fn from(phase: JobPhase) -> Self {
+        match phase {
+            JobPhase::Queued => Self::Queued,
+            JobPhase::Pulling => Self::Pulling,
+            JobPhase::Starting => Self::Starting,
+            JobPhase::RollingBack => Self::RollingBack,
+            JobPhase::Removing => Self::Removing,
+            JobPhase::Done => Self::Done,
+            JobPhase::Failed => Self::Failed,
+        }
+    }
+}
+
 /// A snapshot of one job.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -68,6 +94,10 @@ pub struct JobDto {
     #[ts(type = "number")]
     pub id: u64,
     pub app_id: String,
+    /// The app's name as the job started: the store's for an install.
+    pub app_name: String,
+    /// The app's icon URL as the job started, when it has one.
+    pub app_icon: Option<String>,
     pub kind: JobKindDto,
     pub phase: JobPhaseDto,
     /// From 0 to 1.
@@ -91,22 +121,10 @@ impl From<Job> for JobDto {
         Self {
             id: j.id.0,
             app_id: j.app_id.to_string(),
-            kind: match j.kind {
-                JobKind::Install => JobKindDto::Install,
-                JobKind::Update => JobKindDto::Update,
-                JobKind::Rollback => JobKindDto::Rollback,
-                JobKind::Remove => JobKindDto::Remove,
-                JobKind::Reconfigure => JobKindDto::Reconfigure,
-            },
-            phase: match j.phase {
-                JobPhase::Queued => JobPhaseDto::Queued,
-                JobPhase::Pulling => JobPhaseDto::Pulling,
-                JobPhase::Starting => JobPhaseDto::Starting,
-                JobPhase::RollingBack => JobPhaseDto::RollingBack,
-                JobPhase::Removing => JobPhaseDto::Removing,
-                JobPhase::Done => JobPhaseDto::Done,
-                JobPhase::Failed => JobPhaseDto::Failed,
-            },
+            app_name: j.label.name,
+            app_icon: j.label.icon,
+            kind: j.kind.into(),
+            phase: j.phase.into(),
             progress: j.progress,
             bytes_done: j.bytes_done,
             bytes_total: j.bytes_total,

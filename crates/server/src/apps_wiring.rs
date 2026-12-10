@@ -8,17 +8,19 @@ use std::time::Duration;
 use anyhow::Context;
 use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
-    AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckUpdates, ControlApp, ConvertCustomApp, EditAppCompose,
-    GetAppCompose, GetAppLogs, GetAppSettings, GetAppStats, GetAppVersions, GetGpu, InstallCustomApp,
-    InstallStoreApp, JobBoard, ListApps, ListJobs, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp,
-    UpdateApp, UpdateAppSettings, WatchAppEvents,
+    AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckUpdates, ControlApp, ConvertCustomApp,
+    DownloadAppLogs, EditAppCompose, FollowJobLog, GetAppCompose, GetAppLogs, GetAppSettings, GetAppStats,
+    GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs,
+    ListPresence, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings,
+    WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::{
-    BollardEngine, BroadcastAppEvents, DockerComposeCli, HostGpuProbe, LarComposeSources, LocalAppFiles,
-    ProcHostPorts, SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch, host_timezone,
+    BollardEngine, BroadcastAppEvents, BroadcastJobLogs, DockerComposeCli, HostGpuProbe, LarComposeSources,
+    LocalAppFiles, ProcHostPorts, SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch,
+    host_timezone,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -59,7 +61,7 @@ pub fn build(
         host_ports: Arc::new(ProcHostPorts::default()),
         tasks: Arc::new(TokioTaskRunner::new(shutdown.child_token())),
         catalog,
-        board: JobBoard::new(events.clone()),
+        board: JobBoard::new(events.clone(), Arc::new(BroadcastJobLogs::default())),
         defaults: Arc::new(InstallDefaults {
             arch: docker_arch().to_owned(),
             puid: config.apps_puid,
@@ -70,6 +72,12 @@ pub fn build(
     };
     let updates = Arc::new(CheckUpdates::new(rt.clone()));
     let watch = WatchAppEvents::new(events, engine.clone());
+    let list = ListApps::new(
+        repo.clone(),
+        engine.clone(),
+        rt.settings.clone(),
+        rt.board.clone(),
+    );
     let background = vec![
         tokio::spawn(check_updates_daily(
             AutoUpdateApps::new(rt.clone(), updates.clone(), UpdateApp::new(rt.clone())),
@@ -79,9 +87,10 @@ pub fn build(
     ];
     Ok(Apps {
         state: AppsState {
-            list: ListApps::new(repo.clone(), engine.clone(), rt.settings.clone()),
+            list: list.clone(),
             control: ControlApp::new(repo.clone(), engine.clone()),
             logs: GetAppLogs::new(repo.clone(), engine.clone()),
+            download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
             stats: GetAppStats::new(repo, engine),
         },
         jobs: AppJobsState {
@@ -100,6 +109,9 @@ pub fn build(
             reset_compose: ResetAppCompose::new(rt.clone()),
             gpu: GetGpu::new(rt.gpu.clone()),
             jobs: ListJobs::new(rt.board.clone()),
+            job_log: GetJobLog::new(rt.board.clone()),
+            follow_log: FollowJobLog::new(rt.board.clone()),
+            presence: ListPresence::new(list, rt.board.clone()),
             versions: GetAppVersions::new(rt.clone(), updates.clone()),
             updates,
             events: watch,

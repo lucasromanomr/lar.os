@@ -59,6 +59,12 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
 - Photos open in a full-window viewer (double-click or pinch to zoom). Videos open in a player with the folder's other videos beside it (below on phones); the next one starts when one ends. Videos the browser cannot play are converted by the server while they play, on the GPU when there is one; see [video-conversion.md](video-conversion.md).
 
+## Recents
+
+- **Recents**, first under Favorites, lists the files opened on this device, newest first (up to 40). Like Finder, each device keeps its own list (`localStorage` key `lar.files.recents`); folders are not recorded.
+- Opening Recents lists each file's folder once to get fresh details; files that were moved, renamed or deleted drop out.
+- It can be filtered with the search field and sorted like a folder; until a sort is picked it keeps the opening order. There is no New Folder or Upload there. The background menu has **Clear Recents**.
+
 ## Search
 
 - Typing in the search field filters the open folder at once. With **Subfolders Too** (the default) the server also searches every folder below it, a quarter of a second after typing stops; its results then replace the filtered folder.
@@ -107,6 +113,17 @@ Built on the design system's motion tokens, so Settings > Appearance > Animation
 - Items moved to the Trash shrink away (icons) or slide out (list) while the server moves them; a failure brings them back.
 - The drop zone springs in and its arrow bobs while files hover; upload and import panels rise into the corner; upload rows settle in.
 - Shared badges pop in; the playlist rows press like buttons.
+
+## Column view
+- A third view, **Columns**, next to Icons and List (toolbar, the "more" menu and Settings > Files). It shows the folders above the open one (up to six), each with the way down highlighted, then the open folder, then a preview of the selected file (large icon or thumbnail, kind, size, date).
+- One click on a folder opens it in the next column; Cmd/Ctrl/Shift-click selects it instead. Clicking an item in a parent column opens that folder (or the folder itself for a file). The strip scrolls to the newest column.
+- Phone-sized windows (under 640 px), Recents and tag views show the list instead; the choice is kept for wider windows.
+- Parent columns keep their last answer per folder so they draw at once while the fresh list loads.
+
+## Tags
+- **Tags…** in the item menu opens a row of seven colours; clicking one switches it on or off for every selected item at once (a dash shows a colour only some of them have). Changes save immediately and roll back with a notice if the server refuses.
+- Tagged items show small overlapping colour dots after their name, in the grid and in the list.
+- The sidebar **Tags** section lists the colours; picking one shows every item with that colour below the root, with the folder each one is in.
 
 ## Drag and drop inside Files
 - Any item can be dragged; dragging a selected item drags the whole selection.

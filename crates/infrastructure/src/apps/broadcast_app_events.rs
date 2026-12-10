@@ -27,18 +27,21 @@ impl AppEvents for BroadcastAppEvents {
     }
 
     fn subscribe(&self) -> EventStream<AppEvent> {
-        EventStream::new(stream::unfold(self.tx.subscribe(), |mut rx| async move {
-            loop {
-                match rx.recv().await {
-                    Ok(event) => return Some((event, rx)),
-                    Err(RecvError::Lagged(missed)) => {
-                        tracing::debug!(missed, "app event listener fell behind")
-                    }
-                    Err(RecvError::Closed) => return None,
-                }
-            }
-        }))
+        listen(self.tx.subscribe())
     }
+}
+
+/// A receiver as an event stream that skips what it missed when it falls behind.
+pub(super) fn listen<T: Clone + Send + 'static>(rx: broadcast::Receiver<T>) -> EventStream<T> {
+    EventStream::new(stream::unfold(rx, |mut rx| async move {
+        loop {
+            match rx.recv().await {
+                Ok(event) => return Some((event, rx)),
+                Err(RecvError::Lagged(missed)) => tracing::debug!(missed, "event listener fell behind"),
+                Err(RecvError::Closed) => return None,
+            }
+        }
+    }))
 }
 
 #[cfg(test)]

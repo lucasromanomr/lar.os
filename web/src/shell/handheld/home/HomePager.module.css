@@ -1,0 +1,70 @@
+/* Pages slide sideways under the finger and snap; the scroller runs edge to edge and each page
+   insets its grid by the home screen padding, so the next page slides in from the screen edge. */
+.scroller {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  margin-inline: calc(-1 * var(--home-pad-left)) calc(-1 * var(--home-pad-right));
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.page {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: var(--gap);
+  padding-inline: var(--home-pad-left) var(--home-pad-right);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.cell {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Icons sit at the top of their cell, like a springboard. */
+.cell > :global(button),
+.cell > :global(a) {
+  align-self: start;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin-block: calc(-1 * var(--space-2)) 0;
+}
+
+/* A large hit area around a small dot. */
+.dot {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+
+  &::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: color-mix(in srgb, #fff 45%, transparent);
+    box-shadow: 0 0 3px rgb(0 0 0 / 0.25);
+    transition: background-color var(--duration-base) var(--ease-out), scale var(--duration-base) var(--ease-spring);
+  }
+
+  &[aria-selected="true"]::after {
+    background: #fff;
+    scale: 1.15;
+  }
+}

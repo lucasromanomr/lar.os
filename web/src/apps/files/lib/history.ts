@@ -1,7 +1,8 @@
 // Back/forward history: a stack of locations with a cursor.
+import type { TagColor } from "./tags";
 
-/** A place the app can show: a folder (by path), the trash, the shared links or the cloud drives. */
-export type Location = { kind: "dir"; path: string } | { kind: "trash" } | { kind: "links" } | { kind: "cloud" };
+/** A place the app can show: a folder (by path), the trash, the shared links, the cloud drives, Recents or a tag colour. */
+export type Location = { kind: "dir"; path: string } | { kind: "trash" } | { kind: "links" } | { kind: "cloud" } | { kind: "recents" } | { kind: "tag"; color: TagColor };
 
 export type History = { stack: Location[]; index: number };
 
@@ -9,6 +10,7 @@ export const ROOT: Location = { kind: "dir", path: "" };
 
 export function sameLocation(a: Location, b: Location): boolean {
   if (a.kind === "dir") return b.kind === "dir" && a.path === b.path;
+  if (a.kind === "tag") return b.kind === "tag" && a.color === b.color;
   return a.kind === b.kind;
 }
 
