@@ -11,6 +11,8 @@ pub enum VolumeKind {
     Smb,
     /// An NFS export mounted by the remote-mounts feature.
     Nfs,
+    /// Online storage (Google Drive) mounted by the cloud-drives feature.
+    Cloud,
 }
 
 /// One entry of the volumes list.

@@ -1,4 +1,4 @@
-import { HardDrive, Server, Usb, type IconComponent } from "@/design/icons";
+import { Cloud, HardDrive, Server, Usb, type IconComponent } from "@/design/icons";
 import { AppIcon, SidebarItem, SidebarSection, type Tone } from "@/design";
 import type { VolumeKind } from "@/api/volumes";
 import { t } from "@/i18n";
@@ -9,6 +9,7 @@ const LOOKS: Record<VolumeKind, { icon: IconComponent; tone: Tone }> = {
   usb: { icon: Usb, tone: "orange" },
   smb: { icon: Server, tone: "teal" },
   nfs: { icon: HardDrive, tone: "teal" },
+  cloud: { icon: Cloud, tone: "blue" },
 };
 
 export type VolumeItemsProps = {

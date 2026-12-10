@@ -29,6 +29,7 @@ export const CircleCheck = glyph(H.CheckmarkCircle02Icon, "pop");
 export const CircleDollarSign = glyph(H.DollarCircleIcon);
 export const Clock = glyph(H.Clock01Icon, "spin");
 export const Clock4 = glyph(H.Clock04Icon, "spin");
+export const Cloud = glyph(H.CloudIcon);
 export const CloudOff = glyph(H.CloudOffIcon);
 export const CloudUpload = glyph(H.CloudUploadIcon, "up");
 export const Code = glyph(H.SourceCodeSquareIcon);
