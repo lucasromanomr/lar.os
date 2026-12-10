@@ -1,0 +1,22 @@
+import { t, type MessageKey } from "@/i18n";
+import type { Location } from "./history";
+import { baseName } from "./path";
+
+/** Sidebar favourites: folders under the files root, created on first use. */
+export const FAVORITES: ReadonlyArray<{ path: string; label: MessageKey }> = [
+  { path: "", label: "files.home" },
+  { path: "Documents", label: "files.documents" },
+  { path: "Downloads", label: "files.downloads" },
+  { path: "Media", label: "files.media" },
+];
+
+export function isFavorite(path: string): boolean {
+  return FAVORITES.some((f) => f.path === path);
+}
+
+/** Display name of a location: the favourite's translated name, else the folder's own. */
+export function locationTitle(location: Location): string {
+  if (location.kind === "trash") return t("files.trash");
+  const favorite = FAVORITES.find((f) => f.path === location.path);
+  return favorite ? t(favorite.label) : baseName(location.path);
+}
