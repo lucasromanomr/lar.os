@@ -26,6 +26,7 @@ import { StatusPill } from "./StatusPill";
 import { useDesktopShortcuts } from "./useDesktopShortcuts";
 import { useWindowManager } from "./useWindowManager";
 import { useWorkspaceBounds } from "./useWorkspaceBounds";
+import { DesktopBackdrop } from "./widgets/DesktopBackdrop";
 import { Widgets } from "./widgets/Widgets";
 import { Window } from "./window/Window";
 import styles from "./Desktop.module.css";
@@ -74,6 +75,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   return (
     <div className={styles.desktop}>
       <Wallpaper />
+      <DesktopBackdrop />
       <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
       <Isolate name="links">
         <DesktopLinks />

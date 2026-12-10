@@ -20,6 +20,8 @@ export const WIDGET_INFO = {
 export type WidgetInfo = (typeof WIDGET_INFO)[WidgetKind][number];
 
 export type HomeWidget = { id: string; kind: WidgetKind; size: WidgetSize; info: WidgetInfo[] };
+/** Anything that holds a list of widgets: the home screen layout, the desktop's widgets. */
+export type WidgetList = { widgets: HomeWidget[] };
 /**
  * `apps` is the saved order of home screen apps, with `PAGE_BREAK` where a page was started by
  * hand; `hidden` are apps removed from the home screen (still in Add); `dock` the Dock's apps in
@@ -39,7 +41,7 @@ export const MAX_WIDGETS = 12;
 
 const defaultSize = (kind: WidgetKind): WidgetSize => (kind === "network" ? "wide" : "small");
 
-function newWidget(kind: WidgetKind, id: string): HomeWidget {
+export function newWidget(kind: WidgetKind, id: string): HomeWidget {
   return { id, kind, size: defaultSize(kind), info: [...WIDGET_INFO[kind]] };
 }
 
@@ -64,21 +66,26 @@ function parseWidget(raw: unknown): HomeWidget | null {
   return { id, kind, size: isSize(size) ? size : defaultSize(kind), info: allowed.length > 0 && shown.length === 0 ? [...WIDGET_INFO[kind]] : shown };
 }
 
+/** Stored widgets, cleaned: unknown entries and repeated ids are dropped, at most MAX_WIDGETS kept. */
+export function parseWidgets(raw: readonly unknown[]): HomeWidget[] {
+  const kept: HomeWidget[] = [];
+  for (const widget of raw.map(parseWidget)) {
+    if (widget && !kept.some((w) => w.id === widget.id)) kept.push(widget);
+  }
+  return kept.slice(0, MAX_WIDGETS);
+}
+
 /** A stored layout, cleaned: unknown entries and repeated ids are dropped; anything unreadable gives the default. */
 export function parseLayout(raw: unknown): HomeLayout {
   if (typeof raw !== "object" || raw === null) return DEFAULT_LAYOUT;
   const { widgets, apps, hidden, dock, pins } = raw as Record<string, unknown>;
   if (!Array.isArray(widgets) || !Array.isArray(apps)) return DEFAULT_LAYOUT;
-  const kept: HomeWidget[] = [];
-  for (const widget of widgets.map(parseWidget)) {
-    if (widget && !kept.some((w) => w.id === widget.id)) kept.push(widget);
-  }
   const strings = (list: unknown[]) => list.filter((id): id is string => typeof id === "string" && id.length <= 96);
   // Page breaks may repeat; app ids may not.
   const seen = new Set<string>();
   const order = strings(apps).filter((id) => id === PAGE_BREAK || (!seen.has(id) && Boolean(seen.add(id))));
   return {
-    widgets: kept.slice(0, MAX_WIDGETS),
+    widgets: parseWidgets(widgets),
     apps: order,
     hidden: Array.isArray(hidden) ? [...new Set(strings(hidden))] : [],
     dock: Array.isArray(dock) ? [...new Set(strings(dock).filter((id) => id !== PAGE_BREAK))] : null,
@@ -117,7 +124,7 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
 }
 
 /** Adds a widget of `kind` at the end, under an id no other widget uses. Full screens stay as they are. */
-export function addWidget(layout: HomeLayout, kind: WidgetKind): HomeLayout {
+export function addWidget<L extends WidgetList>(layout: L, kind: WidgetKind): L {
   if (layout.widgets.length >= MAX_WIDGETS) return layout;
   const ids = new Set(layout.widgets.map((w) => w.id));
   let n = 1;
@@ -126,16 +133,16 @@ export function addWidget(layout: HomeLayout, kind: WidgetKind): HomeLayout {
   return { ...layout, widgets: [...layout.widgets, newWidget(kind, id)] };
 }
 
-export function removeWidget(layout: HomeLayout, id: string): HomeLayout {
+export function removeWidget<L extends WidgetList>(layout: L, id: string): L {
   return { ...layout, widgets: layout.widgets.filter((w) => w.id !== id) };
 }
 
-export function resizeWidget(layout: HomeLayout, id: string, size: WidgetSize): HomeLayout {
+export function resizeWidget<L extends WidgetList>(layout: L, id: string, size: WidgetSize): L {
   return { ...layout, widgets: layout.widgets.map((w) => (w.id === id ? { ...w, size } : w)) };
 }
 
 /** Shows or hides one detail; the last detail of a widget cannot be hidden, or it would be empty. */
-export function toggleInfo(layout: HomeLayout, id: string, key: WidgetInfo): HomeLayout {
+export function toggleInfo<L extends WidgetList>(layout: L, id: string, key: WidgetInfo): L {
   return {
     ...layout,
     widgets: layout.widgets.map((w) => {

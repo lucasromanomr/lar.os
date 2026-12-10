@@ -216,3 +216,10 @@
 .netChart {
   align-self: stretch;
 }
+
+/* Catches right-clicks and long presses on the bare desktop, above the wallpaper. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}

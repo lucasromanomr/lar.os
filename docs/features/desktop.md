@@ -80,3 +80,11 @@ The handheld home screen is arranged per device, like a phone's own home screen,
 ## App icons and their state (desktop and home screen)
 
 Every installed app shows as an icon on the desktop and on the phone and tablet home screen, and an app being installed shows up at once as a faint ghost in the cell it will keep (`shell/common/presence/useAppIcons.ts`, fed by `GET /api/v1/apps/presence` and its live `presence` events). While a job runs (install, update, settings, removal) a thin bar under the glyph shows its progress. A small badge in the corner says what is happening for every state except running: installing, updating, applying settings, removing, restarting, stopped (the icon also turns grey), partly running or error (`PresenceIcon`). A tap opens the app; a ghost opens the live install log. The long-press or right-click menu is the app's own menu (open, start/stop, restart, settings, logs, install log while a job runs, uninstall). On the home screen it adds Remove from Home Screen; removed apps come back from Add.
+
+## Editing desktop widgets
+
+Desktop widgets use the same model and editors as the home screen's: kind, size (small square or wide card) and the details each shows. Which widgets the desktop has is kept per device in `localStorage` (`lar.desktop.widgets`, `shell/desktop/widgets/widgetStore.ts`); where they sit stays in the shared desktop layout. Right-click or a long press on a widget offers Customize (size and details, or remove), Add widget and Remove widget; on the bare desktop it offers Add widget. A new widget starts next to the top of the widget column and takes the nearest free cell; a widget that grows pushes the ones it would cover to their nearest free cells.
+
+## Editing the desktop Dock
+
+The Dock keeps the catalogue's pinned apps until it is edited; from then on its list is kept per device (`lar.desktop.dock`, `shell/desktop/dock/dockStore.ts`), up to 16 apps. Right-click or a long press on a Dock icon offers Open or Show, Keep in Dock or Remove from Dock, and Quit for a running app; an app that is only running shows after the kept ones and can be kept from there. The launcher's icons offer Keep in Dock or Remove from Dock too, so a built-in app taken out of the Dock comes back from there. Kept apps drag to a new place among themselves; the launcher and Mission Control buttons stay first.

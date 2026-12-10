@@ -12,6 +12,7 @@ All live under `/api/v1/system` and, like the rest of `/api/v1`, require a sessi
 | `GET /metrics` | One sample of the metrics (format below). |
 | `GET /processes?sort=cpu\|memory&limit=N` | Sorted list of processes. |
 | `GET /stream` | Server-Sent Events with one metrics sample every 2 s. |
+| `GET /addresses` | `{ hostname, names, ips }`: the host name; lower-case names (`<hostname>`, `<hostname>.local`, the Tailscale MagicDNS name while connected); every interface IP (IPv4 and IPv6, `tailscale0` included) except loopback. Cached for 60 s. The UI uses it to open saved addresses of this server through the current one (see [`links.md`](links.md#opening-from-any-address)). Interfaces are read with the `if-addrs` crate (already used for certificates; no process, no text format to parse), the host name from `/proc/sys/kernel/hostname`. A Tailscale failure only drops the MagicDNS name. |
 
 ### Metrics
 ```json
