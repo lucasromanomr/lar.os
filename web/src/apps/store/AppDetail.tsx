@@ -3,7 +3,7 @@ import { storeApi, type StoreAppDto } from "@/api/apps";
 import { AppIcon, Button, Card, EmptyState, Section, Spinner } from "@/design";
 import { t } from "@/i18n";
 import { GetButton } from "./GetButton";
-import { appGlyph, paragraphs } from "./logic";
+import { appGlyph, categoryName, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
 import styles from "./Detail.module.css";
 
@@ -65,7 +65,7 @@ function DetailBody({ app }: { app: StoreAppDto }) {
       <Section inset={false} title={t("apps.store.information")}>
         <dl className={styles.facts}>
           <Fact label={t("apps.store.developer")} value={app.developer || app.author} />
-          <Fact label={t("apps.store.category")} value={app.category} />
+          <Fact label={t("apps.store.category")} value={categoryName(app.category)} />
           <Fact label={t("apps.store.version")} value={app.version} />
           <Fact label={t("apps.store.updated")} value={app.updatedAt ?? ""} />
           <Fact label={t("apps.store.architectures")} value={app.architectures.join(", ") || t("apps.store.anyArch")} />

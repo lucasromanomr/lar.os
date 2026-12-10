@@ -9,15 +9,13 @@ type Props = {
   title: string;
   /** Text at the right of the heading. */
   aside?: ReactNode;
-  /** small = one column square, wide = two columns. */
-  size?: "small" | "wide";
   children: ReactNode;
 };
 
 /** Glass card with a coloured icon and a title; the frame shared by every desktop widget. */
-export function Widget({ icon, tone, title, aside, size = "small", children }: Props) {
+export function Widget({ icon, tone, title, aside, children }: Props) {
   return (
-    <section className={cx(styles.widget, styles[size], "material", "sq")} aria-label={title}>
+    <section className={cx(styles.widget, "material", "sq")} aria-label={title}>
       <header className={styles.head}>
         <AppIcon icon={icon} tone={tone} size={22} />
         <h3 className={styles.title}>{title}</h3>

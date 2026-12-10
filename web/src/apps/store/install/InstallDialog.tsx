@@ -48,7 +48,7 @@ function PlanDialog({ plan, name, onOpenChange }: { plan: InstallPreviewDto; nam
     setError(null);
     jobsApi.install({ storeId: plan.appId, ports: changedChoices(plan.ports, choices) }).then(
       (ticket) => (noteStarted(queuedJob(ticket, "install")), onOpenChange(false)),
-      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.status === 409 ? e.message : t("apps.store.install.failed"))),
+      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.status === 409 ? t("apps.store.install.conflict") : t("apps.store.install.failed"))),
     );
   };
 

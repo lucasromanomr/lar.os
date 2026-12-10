@@ -23,7 +23,7 @@ Each front is a separate conversation that opens its own PRs. The core front rev
 Five-crate workspace, dependency rule enforced, first slice (`GET /api/v1/system/summary`), skills and plugins, credits and ADRs.
 
 ## Stage 1: Shared base ✅
-`AGENTS.md`, `DomainError` with HTTP mapping, SQLite with timestamped migrations, `LAR_*` config, per-feature API state, `ts-rs` generated types, `scripts/ci.sh` (GitHub Actions manual only).
+`AGENTS.md`, `DomainError` with HTTP mapping, SQLite with timestamped migrations, `LAR_*` config, per-feature API state, `ts-rs` generated types, `scripts/ci.sh` (no GitHub Actions workflows).
 
 ## Stage 2: Core ✅
 Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, system monitor with SSE, files with ranges and trash, terminal over WebSocket, first web shell. Full server: 10 MB RSS, 28 MB peak, 6.7 MB binary.
