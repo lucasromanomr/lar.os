@@ -5,6 +5,7 @@ import { SharePage } from "./apps/files/public/SharePage";
 import { shareTokenFrom } from "./apps/files/public/shareToken";
 import { initAppearance, initMotion, setAppearanceChooser } from "./design";
 import { locale } from "./i18n";
+import { watchViewport } from "./lib/viewport";
 import { changeAppearance } from "./shell/common/serverSettings";
 import "./design/base/index.css";
 
@@ -13,6 +14,7 @@ initAppearance();
 // Theme and accent picked anywhere (Control Center, menus, palette) are stored on the server too.
 setAppearanceChooser(changeAppearance);
 initMotion();
+watchViewport();
 
 const shareToken = shareTokenFrom(window.location.pathname);
 const root = document.getElementById("root");

@@ -27,6 +27,7 @@ use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
+use lar_api::desktop::DesktopState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
@@ -52,13 +53,14 @@ use lar_application::certificates::{
 use lar_application::cloudflare::{
     GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
 };
+use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
 };
 use lar_application::files::{
-    CreateDirectory, DeleteFromTrash, DownloadFile, GetThumbnail, ListDirectory, ListTrash, MoveEntry,
-    RenameEntry, RestoreFromTrash, TrashEntry, UploadFile,
+    CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile, GetEntryInfo, GetSidebar, GetThumbnail,
+    ListDirectory, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SetSidebar, TrashEntry, UploadFile,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -107,10 +109,13 @@ use lar_infrastructure::certificates::{
 use lar_infrastructure::cloudflare::{
     CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
 };
+use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
-use lar_infrastructure::files::{LocalFileStore, LocalTrash, PdftoppmThumbnailer};
+use lar_infrastructure::files::{
+    LocalCopier, LocalFileStore, LocalTrash, LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore,
+};
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
@@ -165,6 +170,7 @@ async fn main() -> anyhow::Result<()> {
         config.data_dir.join("trash"),
         db.clone(),
     )?);
+    let sidebar = Arc::new(SqliteSidebarStore::new(db.clone()));
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -175,7 +181,11 @@ async fn main() -> anyhow::Result<()> {
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
-        move_entry: MoveEntry::new(store),
+        move_entry: MoveEntry::new(store.clone()),
+        copy: CopyEntry::new(store, Arc::new(LocalCopier::open(&config.files_root)?)),
+        info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
+        get_sidebar: GetSidebar::new(sidebar.clone()),
+        set_sidebar: SetSidebar::new(sidebar),
         trash: TrashEntry::new(trash.clone()),
         list_trash: ListTrash::new(trash.clone()),
         restore: RestoreFromTrash::new(trash.clone()),
@@ -444,6 +454,7 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(SystemClock),
     );
     let links = Arc::new(SqliteLinkStore::new(db.clone()));
+    let desktop_layout = Arc::new(SqliteDesktopLayoutStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
@@ -596,6 +607,10 @@ async fn main() -> anyhow::Result<()> {
             add: AddLink::new(links.clone()),
             update: UpdateLink::new(links.clone()),
             remove: RemoveLink::new(links),
+        },
+        desktop: DesktopState {
+            get: GetDesktopLayout::new(desktop_layout.clone()),
+            save: SaveDesktopLayout::new(desktop_layout),
         },
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),

@@ -8,6 +8,7 @@ pub mod auth;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
+pub mod desktop;
 pub mod disks;
 pub mod error;
 pub mod files;
@@ -66,6 +67,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/cloud-drives", cloud_drives::routes(state.cloud_drives))
         .nest("/api/v1/power", power::routes(state.power))
         .nest("/api/v1/links", links::routes(state.links))
+        .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest(
