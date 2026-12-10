@@ -52,5 +52,8 @@ On a computer, Lar should feel like a polished desktop: a wallpaper, a column of
 - Matching ignores case and accents. A title that starts with the query ranks first, then a word of the title, then the title containing it, then hidden keywords (for example "theme" or "tema"). A query of several words matches when each word starts a word of the title or keywords. At most 8 results show.
 - Arrow keys move the highlight (wrapping around), Enter runs it, a click runs a row. The box is a combobox with a listbox, so screen readers follow the highlight.
 
+## Link shortcuts
+A column of link tiles under the server pill opens web pages in a new tab; see `links.md`.
+
 ## Later
-Link shortcuts on the desktop and a first-run wizard are planned in `docs/plan.md`.
+A first-run wizard is planned in `docs/plan.md`.

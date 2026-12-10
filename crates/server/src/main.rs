@@ -29,6 +29,7 @@ use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::imports::ImportsState;
+use lar_api::links::LinksState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
@@ -59,6 +60,7 @@ use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust,
 use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
+use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
 use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
@@ -107,6 +109,7 @@ use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
+use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
@@ -421,6 +424,7 @@ async fn main() -> anyhow::Result<()> {
         cert_store.clone(),
         Arc::new(SystemClock),
     );
+    let links = Arc::new(SqliteLinkStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
@@ -540,6 +544,12 @@ async fn main() -> anyhow::Result<()> {
             issue_acme,
             set_cloudflare_token: SetCloudflareToken::new(cloudflare, acme_settings),
             answer_challenge: AnswerHttpChallenge::new(http01),
+        },
+        links: LinksState {
+            list: ListLinks::new(links.clone()),
+            add: AddLink::new(links.clone()),
+            update: UpdateLink::new(links.clone()),
+            remove: RemoveLink::new(links),
         },
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),

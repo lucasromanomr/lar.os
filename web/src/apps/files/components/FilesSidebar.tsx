@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { sameLocation, type Location } from "../lib/history";
 import { FAVORITES } from "../lib/places";
 import { DiskUsage } from "./DiskUsage";
+import { VolumeItems } from "./VolumeItems";
 
 const LOOKS: Record<string, { icon: IconComponent; tone: Tone }> = {
   "": { icon: House, tone: "blue" },
@@ -21,7 +22,7 @@ export type FilesSidebarProps = {
   iconSize: number;
 };
 
-/** Favourites, the Trash and the disk usage card. */
+/** Favourites, mounted volumes, the Trash and the disk usage card. */
 export function FilesSidebar({ location, onSelect, iconSize }: FilesSidebarProps) {
   const trash: Location = { kind: "trash" };
   return (
@@ -41,6 +42,7 @@ export function FilesSidebar({ location, onSelect, iconSize }: FilesSidebarProps
           );
         })}
       </SidebarSection>
+      <VolumeItems location={location} onSelect={onSelect} iconSize={iconSize} />
       <SidebarSection>
         <SidebarItem
           label={t("files.trash")}

@@ -61,6 +61,7 @@ export const Info = glyph(H.InformationCircleIcon);
 export const KeyRound = glyph(H.Key01Icon, "wiggle");
 export const Layers = glyph(H.Layers01Icon);
 export const LayoutGrid = glyph(H.DashboardSquare01Icon);
+export const Link2 = glyph(H.Link01Icon, "pop");
 export const List = glyph(H.LeftToRightListBulletIcon);
 export const Lock = glyph(H.SquareLock02Icon, "wiggle");
 export const LogOut = glyph(H.Logout03Icon, "forward");
