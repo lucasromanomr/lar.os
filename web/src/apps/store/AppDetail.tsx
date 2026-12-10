@@ -44,7 +44,7 @@ function DetailBody({ app }: { app: StoreAppDto }) {
       )}
 
       {app.description && (
-        <Section title={t("apps.store.about")}>
+        <Section inset={false} title={t("apps.store.about")}>
           <div className={styles.prose}>
             {paragraphs(app.description).map((p) => (
               <p key={p}>{p}</p>
@@ -54,7 +54,7 @@ function DetailBody({ app }: { app: StoreAppDto }) {
       )}
 
       {app.releaseNotes && (
-        <Section title={t("apps.store.whatsNew")}>
+        <Section inset={false} title={t("apps.store.whatsNew")}>
           <Card>
             <p className={styles.version}>{t("apps.store.versionN", { version: app.version })}</p>
             <p className={styles.notes}>{app.releaseNotes}</p>
@@ -62,7 +62,7 @@ function DetailBody({ app }: { app: StoreAppDto }) {
         </Section>
       )}
 
-      <Section title={t("apps.store.information")}>
+      <Section inset={false} title={t("apps.store.information")}>
         <dl className={styles.facts}>
           <Fact label={t("apps.store.developer")} value={app.developer || app.author} />
           <Fact label={t("apps.store.category")} value={app.category} />
