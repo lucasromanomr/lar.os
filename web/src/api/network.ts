@@ -17,5 +17,5 @@ export const networkApi = {
   setWifiEnabled: (enabled: boolean) => request<ChangeDto>("PUT", "/v1/network/wifi/enabled", { enabled }),
   /** `null` goes back to automatic (the profiles' own metrics). */
   setPrimary: (iface: string | null) => request<ChangeDto>("PUT", "/v1/network/primary", { interface: iface }),
-  confirm: (token: string) => request<void>("POST", "/v1/network/confirm", { token }),
+  confirm: (token: string, signal?: AbortSignal) => request<void>("POST", "/v1/network/confirm", { token }, signal),
 };
