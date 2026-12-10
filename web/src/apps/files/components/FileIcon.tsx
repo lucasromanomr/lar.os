@@ -1,8 +1,8 @@
-import { Archive, Code, File, FileText, Film, Image, Music, type IconComponent } from "@/design/icons";
+import { Archive, Code, File, FileText, Film, Image, Music, Play, type IconComponent } from "@/design/icons";
 import { type CSSProperties, useState } from "react";
 import { cx, type Tone } from "@/design";
 import { downloadUrl, thumbnailUrl, type FileEntry } from "@/api/files";
-import { fileType, isPdf, isPreviewable, type FileType } from "../lib/fileType";
+import { fileType, hasMediaThumbnail, isPdf, isPreviewable, type FileType } from "../lib/fileType";
 import { DocumentGlyph, FolderGlyph } from "./glyphs";
 import styles from "./FileIcon.module.css";
 
@@ -27,8 +27,8 @@ const GLYPHS: Record<Exclude<FileType, "folder">, IconComponent> = {
   other: File,
 };
 
-// shortcut: thumbnails load the original image; skip big ones until the server makes thumbnails.
-const THUMBNAIL_MAX_BYTES = 8 * 1024 * 1024;
+/** SVGs are drawn by the browser itself, so small ones load as they are. */
+const SVG_MAX_BYTES = 1024 * 1024;
 
 /** Below this size the paper sheet is too small to read, so only the kind glyph is drawn. */
 const SHEET_MIN_PX = 32;
@@ -41,18 +41,19 @@ export type FileIconProps = {
   entry: FileEntry;
   /** Edge in px: 64 in the icon grid, 20 in the list. */
   size: number;
-  /** Show a picture of the image itself, or of a PDF's first page, when cheap enough. */
+  /** Show a server-drawn picture of a photo, video frame or PDF's first page. */
   thumbnail?: boolean;
 };
 
 /** Where the picture of `entry` comes from, or null when it only gets its kind glyph. */
 function thumbnailSource(entry: FileEntry): { src: string; page: boolean } | null {
   if (isPdf(entry)) return { src: thumbnailUrl(entry.path), page: true };
-  if (isPreviewable(entry) && entry.sizeBytes <= THUMBNAIL_MAX_BYTES) return { src: downloadUrl(entry.path, true), page: false };
+  if (hasMediaThumbnail(entry)) return { src: thumbnailUrl(entry.path), page: false };
+  if (isPreviewable(entry) && entry.sizeBytes <= SVG_MAX_BYTES) return { src: downloadUrl(entry.path, true), page: false };
   return null;
 }
 
-/** The glyph of a file or folder, tinted by kind; images and PDFs can show a thumbnail. */
+/** The glyph of a file or folder, tinted by kind; photos, videos and PDFs can show a thumbnail. */
 export function FileIcon({ entry, size, thumbnail }: FileIconProps) {
   const type = fileType(entry);
   const style = { "--size": `${size}px` } as CSSProperties;
@@ -63,6 +64,7 @@ export function FileIcon({ entry, size, thumbnail }: FileIconProps) {
     return (
       <span className={cx(styles.icon, styles.thumb, source.page && styles.page)} style={style} aria-hidden="true">
         <img src={source.src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(source.src)} />
+        {type === "video" && size >= SHEET_MIN_PX && <Play className={styles.play} aria-hidden="true" />}
       </span>
     );
   }

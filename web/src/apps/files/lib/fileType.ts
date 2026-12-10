@@ -37,3 +37,13 @@ export function isAudio(entry: Pick<FileEntry, "kind" | "name">): boolean {
 export function isPdf(entry: Pick<FileEntry, "kind" | "name">): boolean {
   return entry.kind !== "dir" && extension(entry.name) === "pdf";
 }
+
+/** Pictures and videos the server draws a JPEG thumbnail of (ffmpeg); mirrors `ThumbnailSource`. */
+const SERVER_THUMBNAILS = new Set([
+  "avif", "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "tif", "tiff", "webp",
+  "3gp", "avi", "flv", "m2ts", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "mts", "ts", "webm", "wmv",
+]);
+
+export function hasMediaThumbnail(entry: Pick<FileEntry, "kind" | "name">): boolean {
+  return entry.kind !== "dir" && SERVER_THUMBNAILS.has(extension(entry.name));
+}

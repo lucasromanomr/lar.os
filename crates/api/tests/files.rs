@@ -18,8 +18,8 @@ use lar_application::files::{
 use lar_domain::DomainError;
 use lar_domain::files::{
     ArchiveKind, Archiver, ByteRange, ByteStream, Download, Entry, EntryKind, FileCopier, FileName,
-    FileStore, RelativePath, SidebarPlaces, SidebarStore, Thumbnailer, Trash, TrashItem, TreeInfo,
-    TreeMeasurer,
+    FileStore, MediaThumbnailer, RelativePath, SidebarPlaces, SidebarStore, ThumbnailSource, Thumbnailer,
+    Trash, TrashItem, TreeInfo, TreeMeasurer,
 };
 use tower::ServiceExt;
 
@@ -181,6 +181,14 @@ impl Thumbnailer for Fake {
 }
 
 #[async_trait]
+impl MediaThumbnailer for Fake {
+    async fn frame(&self, path: &RelativePath, _: ThumbnailSource) -> Result<Vec<u8>, DomainError> {
+        check(path)?;
+        Ok(b"\xff\xd8\xff".to_vec())
+    }
+}
+
+#[async_trait]
 impl FileCopier for Fake {
     async fn copy(&self, from: &RelativePath, to: &RelativePath) -> Result<Entry, DomainError> {
         check(from)?;
@@ -235,7 +243,7 @@ fn app() -> axum::Router {
     let state = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
-        thumbnail: GetThumbnail::new(store.clone()),
+        thumbnail: GetThumbnail::new(store.clone(), store.clone()),
         upload: UploadFile::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
         rename: RenameEntry::new(store.clone()),
@@ -712,12 +720,19 @@ async fn trash_round_trip() {
 }
 
 #[tokio::test]
-async fn thumbnail_is_a_cached_png_of_pdfs_only() {
+async fn thumbnails_are_png_for_pdfs_and_jpeg_for_media() {
     let r = get("/api/v1/files/thumbnail?path=docs/Invoice.pdf").await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.header(header::CONTENT_TYPE), "image/png");
     assert_eq!(r.header(header::CACHE_CONTROL), "private, max-age=86400");
     assert_eq!(&r.body[..], b"\x89PNG");
+
+    let r = get("/api/v1/files/thumbnail?path=docs/trip.MOV").await;
+    assert_eq!(r.header(header::CONTENT_TYPE), "image/jpeg");
+    assert_eq!(
+        get("/api/v1/files/thumbnail?path=escape/a.jpg").await.status,
+        StatusCode::FORBIDDEN
+    );
 
     let r = get("/api/v1/files/thumbnail?path=docs/a.txt").await;
     assert_eq!(
