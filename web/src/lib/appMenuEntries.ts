@@ -1,8 +1,8 @@
-// Which entries an app's context menu offers, and which are available right now.
+// Which entries an installed app's context menu offers, and which are available right now.
 import type { AppDto } from "@/api/apps";
+import type { AppSettingsSection } from "@/apps/installed/openAppSettings";
+import { primaryAction } from "@/apps/installed/status";
 import type { MessageKey } from "@/i18n";
-import type { AppSettingsSection } from "../openAppSettings";
-import { primaryAction } from "../status";
 
 export type AppMenuAction =
   | { kind: "open" }
@@ -22,7 +22,13 @@ export type AppMenuState = {
   locked: boolean;
 };
 
-/** Open, Start/Stop, Restart, Settings, Edit Compose, Logs, Update (when there is one) and Uninstall. */
+const settings = (key: MessageKey, section: AppSettingsSection): AppMenuEntry => ({
+  key,
+  action: { kind: "settings", section },
+  disabled: false,
+});
+
+/** Open, Start/Stop, Restart, the settings pages, Logs, Update (when there is one) and Uninstall. */
 export function appMenuEntries(app: AppDto, { url, updatable, locked }: AppMenuState): AppMenuEntry[] {
   const main = primaryAction(app.status);
   const entries: AppMenuEntry[] = [{ key: "installed.open", action: { kind: "open" }, disabled: url === null }, "separator"];
@@ -30,9 +36,11 @@ export function appMenuEntries(app: AppDto, { url, updatable, locked }: AppMenuS
   entries.push(
     { key: "installed.restart", action: { kind: "lifecycle", action: "restart" }, disabled: locked || app.status === "missing" },
     "separator",
-    { key: "installed.menu.settings", action: { kind: "settings", section: "general" }, disabled: false },
-    { key: "installed.menu.compose", action: { kind: "settings", section: "compose" }, disabled: false },
-    { key: "installed.logs", action: { kind: "settings", section: "logs" }, disabled: false },
+    settings("installed.menu.settings", "general"),
+    settings("installed.menu.compose", "compose"),
+    settings("appMenu.ports", "ports"),
+    settings("appMenu.env", "env"),
+    settings("installed.logs", "logs"),
   );
   if (updatable) entries.push("separator", { key: "installed.updateBadge", action: { kind: "update" }, disabled: locked });
   entries.push("separator", { key: "installed.menu.uninstall", action: { kind: "remove" }, disabled: locked, danger: true });
