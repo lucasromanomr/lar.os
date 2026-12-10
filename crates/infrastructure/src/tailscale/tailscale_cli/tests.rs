@@ -28,6 +28,10 @@ D="{d}"
 echo "$@" >> "$D/args"
 case "$1" in
   status) cat "$D/status.json"; exit {code} ;;
+  serve|funnel)
+    if [ "$2" = "status" ]; then cat "$D/serve.json" 2>/dev/null || echo '{{}}'; exit 0; fi
+    if [ "$3" = "off" ]; then rm -f "$D/serve.json"; exit 0; fi
+    printf '{{"Web":{{"lar.tail1.ts.net:%s":{{"Handlers":{{"/":{{"Proxy":"%s"}}}}}}}}}}' "${{3#--https=}}" "$4" > "$D/serve.json" ;;
   cert) cp "$D/cert.pem" "$3"; echo "KEY" > "$5" ;;
   up) for a in "$@"; do case "$a" in --auth-key=file:*) cat "${{a#--auth-key=file:}}" > "$D/key-seen";; esac; done ;;
 esac
@@ -164,5 +168,39 @@ fn up_arguments() {
         !up_args(&options, &[])
             .iter()
             .any(|a| a.starts_with("--advertise-routes"))
+    );
+}
+
+#[tokio::test]
+async fn serves_and_unserves_a_port() {
+    let fake = Fake::new(RUNNING, 0);
+    assert!(fake.cli.served().await.unwrap().is_empty());
+    let entry = ServedPort {
+        port: 8443,
+        target_port: 41_001,
+        funnel: false,
+    };
+    fake.cli.serve(&entry).await.unwrap();
+    assert_eq!(fake.cli.served().await.unwrap(), [entry]);
+    fake.cli.unserve(8443).await.unwrap();
+    assert!(fake.cli.served().await.unwrap().is_empty());
+    let args = fake.args();
+    assert!(
+        args.contains("serve --bg --https=8443 http://127.0.0.1:41001"),
+        "{args}"
+    );
+    assert!(
+        args.contains("funnel --https=8443 off") && args.contains("serve --https=8443 off"),
+        "{args}"
+    );
+
+    let funnel = ServedPort {
+        funnel: true,
+        ..entry
+    };
+    fake.cli.serve(&funnel).await.unwrap();
+    assert!(
+        fake.args()
+            .contains("funnel --bg --https=8443 http://127.0.0.1:41001")
     );
 }

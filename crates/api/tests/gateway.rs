@@ -633,3 +633,51 @@ async fn websocket_passes_through() {
         .unwrap();
     assert_eq!(reply.into_text().unwrap().as_str(), "echo hi");
 }
+
+// ---- single-route listeners (Tailscale exposures) ---------------------------
+
+#[tokio::test]
+async fn single_route_serves_its_app_for_any_host_behind_the_gate() {
+    let h = harness();
+    h.route("tv.example.com", spawn_app().await, false).await;
+    h.route("files.example.com", spawn_app().await, true).await;
+    let ids: Vec<i64> = h.routes.list().await.unwrap().iter().map(|r| r.id).collect();
+    let listener = |id| {
+        gateway::single_route(h.gateway.clone(), id)
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50000))))
+    };
+
+    // The Host is the ts.net name, which matches no route: the listener ignores it.
+    let res = listener(ids[0])
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/web")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let echo = text(res).await;
+    assert!(echo.starts_with("GET /web "), "{echo}");
+    assert!(echo.contains("proto=https "), "Tailscale ends TLS: {echo}");
+
+    let gated = listener(ids[1])
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/api/x")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(gated.status(), StatusCode::UNAUTHORIZED);
+
+    let gone = listener(999)
+        .oneshot(
+            req("GET", "lar.tail1.ts.net:8443", "/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+}
