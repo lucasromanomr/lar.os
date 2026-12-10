@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 
-use super::AppId;
+use super::{AppId, GpuMode};
 use crate::DomainError;
 
 /// Name of the network apps join to reach each other by name.
@@ -22,6 +22,8 @@ pub struct AppSettings {
     pub read_only: Vec<String>,
     /// Which network the app's services use.
     pub network: AppNetwork,
+    /// Whether the app gets the server's GPU.
+    pub gpu: GpuMode,
 }
 
 /// When Docker restarts a container.

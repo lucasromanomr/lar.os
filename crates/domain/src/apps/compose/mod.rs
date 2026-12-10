@@ -3,6 +3,7 @@
 //! The file is kept as a JSON value (YAML is parsed with `serde-saphyr`), so
 //! keys the Lar does not know survive untouched when it is written back.
 
+mod gpu;
 mod ports;
 mod render;
 mod settings;

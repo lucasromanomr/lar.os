@@ -8,6 +8,7 @@ mod container;
 mod container_engine;
 mod custom_source;
 mod event_stream;
+mod gpu;
 mod image_ref;
 mod install_defaults;
 mod installed_app;
@@ -28,6 +29,7 @@ pub use container::{AppContainer, ContainerState, ContainerStats, PublishedPort}
 pub use container_engine::{ContainerAction, ContainerEngine, ContainerUsage};
 pub use custom_source::{AppForm, ComposeSources, ConvertedCompose, CustomSource, FormPort, FormVolume};
 pub use event_stream::EventStream;
+pub use gpu::{GpuDevices, GpuMode, GpuProbe};
 pub use image_ref::ImageRef;
 pub use install_defaults::InstallDefaults;
 pub use installed_app::{CustomApp, InstalledApp};
