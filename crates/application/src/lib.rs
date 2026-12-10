@@ -11,5 +11,6 @@ pub mod gateway;
 pub mod migration;
 pub mod network;
 pub mod settings;
+pub mod shares;
 pub mod system;
 pub mod terminal;
