@@ -69,6 +69,23 @@
   box-shadow: 0 0 0 0.5px var(--border), var(--shadow-sm);
 }
 
+.thumb {
+  position: relative;
+}
+
+/* A video frame gets a small play badge so it does not read as a photo. */
+.play {
+  position: absolute;
+  inset-block-end: var(--space-1);
+  inset-inline-start: var(--space-1);
+  width: 30%;
+  height: 30%;
+  padding: 4%;
+  border-radius: 50%;
+  color: white;
+  background: rgb(0 0 0 / 45%);
+}
+
 .thumb img {
   width: 100%;
   height: 100%;

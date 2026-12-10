@@ -8,19 +8,42 @@
   white-space: nowrap;
 }
 
-/* Translucent material that blurs what is behind it. */
-.material {
-  background: var(--material-regular);
-  -webkit-backdrop-filter: var(--blur-regular);
-  backdrop-filter: var(--blur-regular);
+/*
+ * Translucent material that blurs what is behind it. The glass is painted by a pseudo-element
+ * behind the content, not by the element itself: Safari drops the rounded clip of a
+ * backdrop-filter as soon as a child gets its own layer (an animation, a transform, an SVG
+ * filter) or reaches the edge, which leaves square corners, most visibly at the bottom right.
+ * A layer with no children of its own keeps its corners. `position: relative` has no weight
+ * (:where), so a component's own absolute or fixed position still wins.
+ */
+:where(.material, .material-thick) {
+  position: relative;
+}
+
+.material,
+.material-thick {
+  isolation: isolate;
   box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-md);
 }
 
-.material-thick {
+.material::before,
+.material-thick::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(--material-regular);
+  -webkit-backdrop-filter: var(--blur-regular);
+  backdrop-filter: var(--blur-regular);
+  pointer-events: none;
+}
+
+.material-thick::before {
   background: var(--material-thick);
   -webkit-backdrop-filter: var(--blur-thick);
   backdrop-filter: var(--blur-thick);
-  box-shadow: inset 0 0 0 0.5px var(--material-edge), var(--shadow-md);
 }
 
 .tabular {
@@ -31,4 +54,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The server's own technical text (always English) under a translated sentence, set apart as code. */
+.tech-detail {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: 0.85;
+  user-select: text;
 }

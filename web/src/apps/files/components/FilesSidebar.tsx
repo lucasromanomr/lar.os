@@ -1,47 +1,26 @@
-import { Cloud, Download, FileText, Film, Folder, House, Link2, Trash2, type IconComponent } from "@/design/icons";
-import { AppIcon, Sidebar, SidebarItem, SidebarSection, type Tone } from "@/design";
+import { Cloud, Link2, Trash2 } from "@/design/icons";
+import { AppIcon, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
-import { sameLocation, type Location } from "../lib/history";
-import { FAVORITES } from "../lib/places";
+import type { Location } from "../lib/history";
 import { DiskUsage } from "./DiskUsage";
+import { PlacesSection } from "./PlacesSection";
 import { VolumeItems } from "./VolumeItems";
-
-const LOOKS: Record<string, { icon: IconComponent; tone: Tone }> = {
-  "": { icon: House, tone: "blue" },
-  Documents: { icon: FileText, tone: "indigo" },
-  Downloads: { icon: Download, tone: "green" },
-  Media: { icon: Film, tone: "pink" },
-};
-
-const FALLBACK = { icon: Folder, tone: "blue" as Tone };
 
 export type FilesSidebarProps = {
   location: Location;
   onSelect: (location: Location) => void;
   /** Larger icons for touch screens. */
   iconSize: number;
+  /** Shows why a sidebar change was not saved. */
+  onError: (text: string) => void;
 };
 
-/** Favourites, mounted volumes, the Trash and the disk usage card. */
-export function FilesSidebar({ location, onSelect, iconSize }: FilesSidebarProps) {
+/** Pinned folders, volumes and network servers, the Trash and the disk usage card. */
+export function FilesSidebar({ location, onSelect, iconSize, onError }: FilesSidebarProps) {
   const trash: Location = { kind: "trash" };
   return (
     <Sidebar label={t("files.sidebar.label")} footer={<DiskUsage />}>
-      <SidebarSection title={t("files.favorites")}>
-        {FAVORITES.map((favorite) => {
-          const look = LOOKS[favorite.path] ?? FALLBACK;
-          const target: Location = { kind: "dir", path: favorite.path };
-          return (
-            <SidebarItem
-              key={favorite.path}
-              label={t(favorite.label)}
-              icon={<AppIcon icon={look.icon} tone={look.tone} size={iconSize} />}
-              selected={sameLocation(location, target)}
-              onSelect={() => onSelect(target)}
-            />
-          );
-        })}
-      </SidebarSection>
+      <PlacesSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} />
       <VolumeItems location={location} onSelect={onSelect} iconSize={iconSize} />
       <SidebarSection>
         <SidebarItem

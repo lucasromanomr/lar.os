@@ -11,32 +11,38 @@ import styles from "./Widgets.module.css";
 const DOWN = "var(--accent)";
 const UP = "var(--green)";
 
-/** Current download/upload speed across all interfaces, with a short history chart. */
+function Rate({ icon: Icon, color, label, value }: { icon: typeof ArrowDown; color: string; label: string; value: string }) {
+  return (
+    <div className={styles.rate}>
+      <span className={styles.rateLabel}>
+        <Icon aria-hidden="true" style={{ color }} /> {label}
+      </span>
+      <span className={styles.value}>{value}</span>
+    </div>
+  );
+}
+
+/** Download and upload speed across all interfaces, next to a short live chart of both. */
 export function NetworkWidget({ metrics }: { metrics: SystemMetrics | null }) {
   const history = useMetricsHistory();
   const rx = metrics ? rxOf(metrics) : null;
   const tx = metrics ? txOf(metrics) : null;
-  const rxHistory = history.map(rxOf);
-  const txHistory = history.map(txOf);
   const down = rx === null ? "—" : formatRate(rx, locale);
   const up = tx === null ? "—" : formatRate(tx, locale);
   return (
-    <Widget
-      icon={Wifi}
-      tone="blue"
-      title={t("monitor.network")}
-      aside={
-        <span className={styles.rates}>
-          <span><ArrowDown aria-hidden="true" style={{ color: DOWN }} /> {down}</span>
-          <span><ArrowUp aria-hidden="true" style={{ color: UP }} /> {up}</span>
-        </span>
-      }
-    >
-      <Sparkline
-        series={[{ values: rxHistory, color: DOWN }, { values: txHistory, color: UP }]}
-        label={`${t("monitor.download")} ${down}, ${t("monitor.upload")} ${up}`}
-        height={56}
-      />
+    <Widget icon={Wifi} tone="blue" title={t("monitor.network")}>
+      <div className={styles.network}>
+        <div className={styles.rates}>
+          <Rate icon={ArrowDown} color={DOWN} label={t("monitor.download")} value={down} />
+          <Rate icon={ArrowUp} color={UP} label={t("monitor.upload")} value={up} />
+        </div>
+        <Sparkline
+          className={styles.netChart}
+          series={[{ values: history.map(rxOf), color: DOWN }, { values: history.map(txOf), color: UP }]}
+          label={`${t("monitor.download")} ${down}, ${t("monitor.upload")} ${up}`}
+          height={92}
+        />
+      </div>
     </Widget>
   );
 }

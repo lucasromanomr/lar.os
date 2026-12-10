@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppDto } from "@/api/apps";
-import { appMenuEntries, type AppMenuEntry } from "./appMenu";
+import { appMenuEntries, type AppMenuEntry } from "./appMenuEntries";
 
 const app = (status: AppDto["status"]) => ({ id: "web", name: "Web", status }) as AppDto;
 const keys = (entries: AppMenuEntry[]) => entries.filter((e) => e !== "separator").map((e) => e.key);
@@ -9,7 +9,7 @@ const find = (entries: AppMenuEntry[], key: string) => entries.find((e) => e !==
 describe("app context menu", () => {
   it("offers stop for a running app and start for a stopped one", () => {
     expect(keys(appMenuEntries(app("running"), { url: "http://x", updatable: false, locked: false }))).toEqual([
-      "installed.open", "installed.stop", "installed.restart", "installed.menu.settings", "installed.menu.compose", "installed.logs", "installed.menu.uninstall",
+      "installed.open", "installed.stop", "installed.restart", "installed.menu.settings", "installed.menu.compose", "appMenu.ports", "appMenu.env", "installed.logs", "installed.menu.uninstall",
     ]);
     expect(keys(appMenuEntries(app("stopped"), { url: null, updatable: false, locked: false }))).toContain("installed.start");
   });

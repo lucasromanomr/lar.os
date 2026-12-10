@@ -3,10 +3,12 @@ import { useState } from "react";
 import type { ShareDto } from "@/api/generated/ShareDto";
 import { AppIcon, Button, EmptyState, ListGroup, ListRow, Spinner } from "@/design";
 import { t } from "@/i18n";
+import { useSummary } from "@/shell/common/useSummary";
 import pageStyles from "../Settings.module.css";
 import { DeleteShareDialog } from "./DeleteShareDialog";
 import { PasswordDialog } from "./PasswordDialog";
 import { SambaGroup } from "./SambaGroup";
+import type { SetupAttempt } from "./sambaCard";
 import { ShareDialog } from "./ShareDialog";
 import { SharesGroup } from "./SharesGroup";
 import { TimeMachineGroup } from "./TimeMachineGroup";
@@ -20,9 +22,16 @@ type Open =
 
 /** File sharing over SMB: Samba's state, the shares, the share password and Time Machine. */
 export function SharingPage() {
-  const { data, refresh, saveShare, removeShare, setPassword, saveTimeMachine } = useShares();
+  const { data, refresh, saveShare, removeShare, setPassword, saveTimeMachine, setUpSamba } = useShares();
+  const summary = useSummary();
   const [open, setOpen] = useState<Open>({ kind: "none" });
+  const [attempt, setAttempt] = useState<SetupAttempt>({ kind: "idle" });
   const close = () => setOpen({ kind: "none" });
+  const setUp = async () => {
+    setAttempt({ kind: "running" });
+    const reason = await setUpSamba();
+    setAttempt(reason ? { kind: "failed", reason } : { kind: "idle" });
+  };
 
   if (data.kind === "loading") return <Spinner label={t("common.loading")} />;
   if (data.kind === "error") {
@@ -38,7 +47,7 @@ export function SharingPage() {
 
   return (
     <div className={pageStyles.page}>
-      <SambaGroup status={overview.status} />
+      <SambaGroup status={overview.status} trial={summary?.trial ?? null} attempt={attempt} onSetUp={() => void setUp()} />
       <SharesGroup shares={overview.shares} onAdd={() => setOpen({ kind: "edit", share: null })}
         onEdit={(share) => setOpen({ kind: "edit", share })} onDelete={(share) => setOpen({ kind: "delete", share })} />
       {user && (

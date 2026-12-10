@@ -20,6 +20,6 @@ pub use entry::{Download, Entry, EntryKind};
 pub use file_store::FileStore;
 pub use path::{FileName, RelativePath};
 pub use sidebar::{SidebarPlaces, SidebarStore};
-pub use thumbnailer::{THUMBNAIL_SIZE, Thumbnailer, has_thumbnail};
+pub use thumbnailer::{MediaThumbnailer, THUMBNAIL_SIZE, ThumbnailSource, Thumbnailer};
 pub use trash::{Trash, TrashItem};
 pub use tree_info::{TreeInfo, TreeMeasurer};

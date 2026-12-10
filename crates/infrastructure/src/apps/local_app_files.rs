@@ -1,8 +1,10 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::apps::{AppFiles, AppId};
+use lar_domain::files::{RelativePath, Trash};
 
 const COMPOSE: &str = "docker-compose.yml";
 const PREVIOUS: &str = "docker-compose.prev.yml";
@@ -13,10 +15,24 @@ const APP_DATA: &str = "AppData";
 /// App files on the local disk: `<apps_dir>/<id>/docker-compose.yml` (plus the
 /// previous version) and data in `<files_root>/AppData/<id>`. Ids are checked
 /// `[a-z0-9-]`, so every path stays inside those folders.
-#[derive(Debug, Clone)]
+///
+/// With [`LocalAppFiles::with_trash`], "delete data" moves the folder to the
+/// Files trash, so a mistaken uninstall can be undone from there.
+#[derive(Clone)]
 pub struct LocalAppFiles {
     apps_dir: PathBuf,
     files_root: PathBuf,
+    trash: Option<Arc<dyn Trash>>,
+}
+
+impl std::fmt::Debug for LocalAppFiles {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LocalAppFiles")
+            .field("apps_dir", &self.apps_dir)
+            .field("files_root", &self.files_root)
+            .field("trash", &self.trash.is_some())
+            .finish()
+    }
 }
 
 impl LocalAppFiles {
@@ -25,7 +41,16 @@ impl LocalAppFiles {
         Ok(Self {
             apps_dir: absolute(apps_dir)?,
             files_root: absolute(files_root)?,
+            trash: None,
         })
+    }
+
+    /// Moves deleted data folders to `trash` instead of deleting them.
+    pub fn with_trash(self, trash: Arc<dyn Trash>) -> Self {
+        Self {
+            trash: Some(trash),
+            ..self
+        }
     }
 
     fn dir(&self, id: &AppId) -> PathBuf {
@@ -143,7 +168,17 @@ impl AppFiles for LocalAppFiles {
             Err(e) => return Err(io(e)),
             Ok(_) => {}
         }
-        remove_dir(&self.data(id)).await
+        let data = self.data(id);
+        let Some(trash) = &self.trash else {
+            tracing::info!(app = %id, path = %data.display(), "deleting the app's data folder");
+            return remove_dir(&data).await;
+        };
+        if tokio::fs::symlink_metadata(&data).await.is_err() {
+            return Ok(());
+        }
+        let relative = RelativePath::parse(&format!("{APP_DATA}/{id}"))?;
+        tracing::info!(app = %id, path = %data.display(), "moving the app's data folder to the trash");
+        trash.put(&relative).await.map(drop)
     }
 }
 
@@ -195,6 +230,27 @@ mod tests {
         );
         files.remove_data(&id).await.unwrap();
         assert!(!dir.path().join("files/AppData/web").exists());
+    }
+
+    #[tokio::test]
+    async fn data_goes_to_the_trash_when_there_is_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("files");
+        std::fs::create_dir_all(root.join("AppData/web")).unwrap();
+        std::fs::write(root.join("AppData/web/db.sqlite"), "keep me").unwrap();
+        let db = crate::db::memory().await.unwrap();
+        let trash = Arc::new(crate::files::LocalTrash::open(&root, dir.path().join("trash"), db).unwrap());
+        let files = LocalAppFiles::new(&dir.path().join("apps"), &root)
+            .unwrap()
+            .with_trash(trash.clone());
+        let id = AppId::parse("web").unwrap();
+        files.remove_data(&id).await.unwrap();
+        assert!(!root.join("AppData/web").exists());
+        let items = trash.list().await.unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].original_path.as_str(), "AppData/web");
+        files.remove_data(&id).await.unwrap();
+        assert_eq!(trash.list().await.unwrap().len(), 1, "nothing left to move");
     }
 
     #[tokio::test]

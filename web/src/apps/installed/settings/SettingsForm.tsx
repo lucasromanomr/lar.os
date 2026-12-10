@@ -45,7 +45,7 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
         setDraft(draftOf(answer.settings));
         onSaved?.(answer.settings);
       },
-      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.code === "invalid" ? e.message : t("installed.actionFailed"))),
+      (e: unknown) => (setSending(false), setError(e instanceof ApiError && e.code === "invalid" ? t("installed.settings.invalid") : t("installed.actionFailed"))),
     );
   };
 
