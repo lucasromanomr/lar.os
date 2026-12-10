@@ -5,9 +5,13 @@ import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
 import type { JobDto } from "./generated/JobDto";
 import type { JobKindDto } from "./generated/JobKindDto";
+import type { JobLogDto } from "./generated/JobLogDto";
+import { mockJobLog } from "./mocks/jobLog";
+import { seedName } from "./mocks/storeSeeds";
 
 const MiB = 1024 ** 2;
-const RUN_MS = 9_000;
+/** How long a fake job runs: long enough to watch its log fill in. */
+const RUN_MS = 15_000;
 
 type Started = { job: Omit<JobDto, "phase" | "progress" | "bytesDone" | "message" | "error" | "errorCode" | "errorParams">; at: number };
 const started: Started[] = [];
@@ -22,7 +26,8 @@ export const mockUpdated = new Set<string>();
 /** Starts a fake job that runs with the clock. */
 export function startMockJob(appId: string, kind: JobKindDto): { jobId: number; appId: string } {
   const id = nextId++;
-  started.push({ job: { id, appId, kind, bytesTotal: kind === "remove" || kind === "reconfigure" ? 0 : 180 * MiB }, at: Date.now() });
+  const bytesTotal = kind === "remove" || kind === "reconfigure" ? 0 : 180 * MiB;
+  started.push({ job: { id, appId, appName: seedName(appId), appIcon: null, kind, bytesTotal }, at: Date.now() });
   return { jobId: id, appId };
 }
 
@@ -84,11 +89,26 @@ function convert(body: ConvertRequest): ConvertedAppDto {
   };
 }
 
+/** Every fake job as it is now, oldest first. */
+export function mockJobsNow(): JobDto[] {
+  return started.map((s) => snapshot(s));
+}
+
+/** The log of fake job `id`, or `undefined` for one that never ran. */
+function jobLog(id: number): JobLogDto | undefined {
+  const run = started.find((s) => s.job.id === id);
+  if (!run) return undefined;
+  const job = snapshot(run);
+  return { job, lines: mockJobLog(job, run.at, job.progress) };
+}
+
 /** Answers job paths, or `undefined` for anything else. */
 export function jobsMockRoute(method: string, url: URL, body: unknown): unknown {
   const path = url.pathname;
   if (path === "/api/v1/apps/plan") return plan(url.searchParams.get("storeId") ?? "");
   if (path === "/api/v1/apps/jobs") return started.map((s) => snapshot(s));
+  const log = path.match(/^\/api\/v1\/apps\/jobs\/(\d+)\/log$/);
+  if (log) return jobLog(Number(log[1]));
   if (method === "POST" && path === "/api/v1/apps/install") return startMockJob((body as { storeId: string }).storeId, "install");
   if (method === "POST" && path === "/api/v1/apps/custom/convert") return convert(body as ConvertRequest);
   if (method === "POST" && path === "/api/v1/apps/custom") return startMockJob((body as { id: string }).id, "install");

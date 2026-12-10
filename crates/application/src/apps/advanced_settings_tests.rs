@@ -50,6 +50,7 @@ async fn name_and_icon_need_no_job_and_show_in_the_list() {
         rt.repo.clone(),
         std::sync::Arc::new(super::fakes::Engine::default()),
         rt.settings,
+        rt.board,
     );
     let app = &list.execute().await.unwrap().apps[0];
     assert_eq!((app.app.name.as_str(), app.custom_icon), ("Site", true));
