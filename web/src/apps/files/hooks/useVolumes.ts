@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { volumesApi, type Volume } from "@/api/volumes";
 
 /** How often the sidebar looks for drives that were plugged in or shares that came back. */
 const REFRESH_MS = 15_000;
 
-/** Mounted USB drives and network shares, refreshed while the app is open. */
-export function useVolumes(): Volume[] {
+/** Mounted USB drives and network shares, refreshed while the app is open; `reload` looks now. */
+export function useVolumes(): { volumes: Volume[]; reload: () => void } {
   const [volumes, setVolumes] = useState<Volume[]>([]);
   useEffect(() => {
     let live = true;
@@ -17,5 +17,6 @@ export function useVolumes(): Volume[] {
       clearInterval(timer);
     };
   }, []);
-  return volumes;
+  const reload = useCallback(() => void volumesApi.list().then(setVolumes, () => {}), []);
+  return { volumes, reload };
 }

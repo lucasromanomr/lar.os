@@ -7,8 +7,8 @@ Browse, upload, download and organise the server's files from the browser, on de
 
 ## Screen layout
 - **Sidebar** (`SplitView` + `Sidebar`):
-  - Favorites: **Home** (the files root), **Documents** (`Documents`), **Downloads** (`Downloads`), **Media** (`Media`).
-  - **Locations**: USB drives and network shares from `GET /api/v1/volumes` (see `volumes.md`), refreshed every 15 seconds so a drive that was just plugged in shows up. USB drives get an orange icon and SMB/NFS shares a teal one; a share that is not mounted is greyed out with "Not mounted" and cannot be opened. The group is hidden when there are no volumes.
+  - Favorites: pinned folders kept on the server (`GET/PUT /api/v1/files/sidebar`, shared by every device). Until the person changes them they are **Home** (the files root), **Documents**, **Downloads** and **Media**. "Add to Sidebar" on a folder pins it; each pinned folder's menu has Move Up, Move Down, Remove from Sidebar and Restore Default Sidebar. A change shows at once and goes back with a notice if the server refuses it.
+  - **Locations**: USB drives and network shares from `GET /api/v1/volumes` (see `volumes.md`), refreshed every 15 seconds so a drive that was just plugged in shows up. USB drives get an orange icon and SMB/NFS shares a teal one; a share that is not mounted is greyed out with "Not mounted" and cannot be opened. The group always ends with **Connect to Server…**.
   - **Trash**.
   - At the bottom, disk usage: the biggest disk the system metrics report, with a bar and "x free of y". Known shortcut: the client does not know which disk holds the files root, so it shows the biggest one.
 - **Toolbar**: sidebar toggle, back and forward, the folder name (its menu jumps to any enclosing folder), search in the folder, view mode (icons or list), sort, new folder and upload.
@@ -25,8 +25,16 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Enter on the focused item or Cmd/Ctrl + Down opens, Delete or Cmd/Ctrl + Backspace moves to the Trash, Cmd/Ctrl + Up goes to the enclosing folder, Cmd/Ctrl + [ and ] go back and forward.
 
 ## Context menus
-- On an item: Open, Download (files only), Rename, Move to Trash. When the item is part of a larger selection, Download and Move to Trash apply to the whole selection and Open/Rename are left out.
-- On empty space: New Folder, Upload Files, Refresh.
+- On an item: Open, Download (files only), Get Info, Rename / Duplicate, Compress, Extract Here (zip, tar, tar.gz) / Copy, Cut, Paste into Folder (folders, when something was copied) / Share Link, Share on Network and Add to Sidebar (folders) / Move to Trash. With a larger selection the group actions (Download, Duplicate, Compress, Copy, Cut, Move to Trash) apply to all of it and single-item ones are left out.
+- On empty space: Paste (when something was copied), New Folder, Upload Files, Refresh.
+- The clipboard is shared by every Files window of the tab. Pasting cut items moves them (items already in the folder stay), copied items are copied with a free "copy" name; a folder is never pasted into itself. Steps run one at a time and the toolbar subtitle names the running one ("Compressing…").
+- Shortcuts: Cmd/Ctrl + C, X, V, D (duplicate) and I (Get Info); menus show them as ⌘ on Apple devices and Ctrl elsewhere.
+- **Get Info**: kind, size (a folder's size and item count come from `GET /files/info`), where and modified date.
+- **Share on Network…**: creates an SMB share of the folder (name, read only, anyone on the network or only the signed-in user), or, when it is shared, shows its `smb://` and Windows addresses and Stop Sharing. Explains when Samba is not available.
+
+## Connect to Server
+- Protocol (SMB or NFS), server address (a pasted `smb://host/share` or `nfs://host/path` is split into its parts), **Find Shares** (lists the host's shares as suggestions), shared folder, user and password (SMB; empty user = guest) and the name under Volumes (defaults to the share's name).
+- Connecting saves and mounts through `POST /api/v1/remote-mounts`. If the mount fails, the saved entry is removed again so a corrected try can reuse the name, and the dialog says why (wrong details, or `cifs-utils` / `nfs-common` missing).
 - In the Trash: Put Back and Delete Immediately (with confirmation); Empty Trash in the toolbar.
 
 ## New folder and rename
@@ -99,6 +107,6 @@ The backend and the reasons behind the sign-in are in `cloud-drives.md`; this is
 - Renaming a cloud drive or switching it to read-only from the screen (the API has `PATCH`); forced unmount.
 - Copying a link's address again later (the server does not keep it); showing a QR code.
 - Picking any folder as an import destination (only the favourites for now) and a full import history view.
-- Drag items to move them between folders, copy and paste, column view.
+- Drag items to move them between folders, drag to reorder the sidebar, column view.
 - Video, audio, PDF and text preview.
 - Uploading whole folders.
