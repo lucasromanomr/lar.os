@@ -143,7 +143,9 @@ impl AppFiles for LocalAppFiles {
             Err(e) => return Err(io(e)),
             Ok(_) => {}
         }
-        remove_dir(&self.data(id)).await
+        let data = self.data(id);
+        tracing::info!(app = %id, path = %data.display(), "deleting the app's data folder");
+        remove_dir(&data).await
     }
 }
 
