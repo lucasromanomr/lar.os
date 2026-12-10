@@ -23,7 +23,8 @@ export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps
     }
     return <EmptyState icon={TriangleAlert} title={t("files.loadFailed")} actions={<Button onClick={listing.reload}>{t("common.retry")}</Button>} />;
   }
-  if (!listing.items) return <div className={styles.center}><Spinner label={t("common.loading")} /></div>;
+  const searching = folder.deep.active && folder.deep.loading && entries.length === 0;
+  if (!listing.items || searching) return <div className={styles.center}><Spinner label={t("common.loading")} /></div>;
   if (entries.length === 0) {
     return folder.query ? (
       <EmptyState icon={SearchX} title={t("files.noResults", { query: folder.query })} />
@@ -32,6 +33,10 @@ export function FolderBody({ folder, onCreateMissing, ...view }: FolderBodyProps
     );
   }
   const props = { ...view, entries, selection: folder.selection, selected: folder.selected };
+  // Results from many folders read best as a list that names each folder, as in Finder.
+  if (folder.deep.active && folder.deep.entries) {
+    return <FileList {...props} sort={folder.sort} onSort={(key) => folder.setSort(nextSort(folder.sort, key))} searchBase={folder.path} />;
+  }
   return folder.view === "icons" ? (
     <IconGrid {...props} />
   ) : (

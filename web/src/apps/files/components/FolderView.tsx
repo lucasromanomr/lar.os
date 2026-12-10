@@ -23,6 +23,7 @@ import { NameDialog } from "./NameDialog";
 import { TrashConfirm } from "./TrashConfirm";
 import { Notice } from "./Notice";
 import { PathTitle } from "./PathTitle";
+import { SearchBar } from "./search/SearchBar";
 import { Toolbar } from "./Toolbar";
 import styles from "./FolderView.module.css";
 
@@ -46,8 +47,13 @@ export type FolderViewProps = {
 /** One open folder: toolbar, items, menus, dialogs and the photo and video viewers. */
 export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onStartImport, notice, onNotice, drop }: FolderViewProps) {
   const folder = useFolder(path, refreshKey);
-  const actions = useFileActions(path, folder.listing.reload, onNotice);
-  const ops = useEntryOps(path, folder.listing.reload, onNotice);
+  // Search results come from the server too: changes made to them reload both.
+  const reload = () => {
+    folder.listing.reload();
+    if (folder.deep.active) folder.deep.reload();
+  };
+  const actions = useFileActions(path, reload, onNotice);
+  const ops = useEntryOps(path, reload, onNotice);
   const tapOpens = useMediaQuery("(pointer: coarse)");
   const { handlers, sheet, setSheet, preview, setPreview, canPaste } = useEntryHandlers(folder.entries, nav, actions, ops, onNotice);
   const [importing, setImporting] = useState(false);
@@ -55,7 +61,8 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const background = { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onRefresh: folder.listing.reload,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
-  const counted = selected.length > 0 ? t("files.count.selected", { n: selected.length, total }) : countText(total);
+  const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
+  const counted = selected.length > 0 ? t("files.count.selected", { n: selected.length, total: shown }) : countText(shown);
   const subtitle = ops.busy ?? counted;
   const createMissing = isFavorite(path) && path ? () => void filesApi.mkdir(path).then(folder.listing.reload, () => onNotice(t("files.error.generic"))) : undefined;
 
@@ -66,7 +73,12 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         title={<PathTitle path={path} title={title} nav={nav} />}
         subtitle={folder.listing.items ? subtitle : undefined}
         actions={<FolderActions folder={folder} narrow={compact} {...background} />}
-        below={compact ? <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} /> : undefined}
+        below={compact || folder.query ? (
+          <>
+            {compact && <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} />}
+            {folder.query && <SearchBar folder={folder} />}
+          </>
+        ) : undefined}
       />
       <ContextMenuArea items={backgroundItems(background)}>
         {/* The region only catches clicks on empty space and shortcuts bubbling up from its item buttons. */}
