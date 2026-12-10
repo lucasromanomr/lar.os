@@ -49,7 +49,7 @@ tokio-util = { version = "0.7", features = ["io"] }
 flate2 = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3", default-features = false, features = ["deserialize", "serialize"] }
 tar = { version = "0.4", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 zbus = { version = "6", default-features = false, features = ["tokio"] }
