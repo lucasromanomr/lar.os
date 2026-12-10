@@ -738,5 +738,14 @@
   "window.minimize": "Minimizar",
   "window.restore": "Restaurar",
   "files.locations": "Locais",
-  "files.volume.notMounted": "Não montado"
+  "files.volume.notMounted": "Não montado",
+  "player.close": "Parar e fechar o player",
+  "player.failed": "Não foi possível tocar este arquivo.",
+  "player.next": "Próxima faixa",
+  "player.nowPlaying": "Tocando agora",
+  "player.pause": "Pausar",
+  "player.play": "Tocar",
+  "player.position": "Posição na faixa",
+  "player.previous": "Faixa anterior",
+  "player.queue": "Faixa {index} de {count}"
 }

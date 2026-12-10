@@ -738,5 +738,14 @@
   "window.minimize": "Minimise",
   "window.restore": "Restore",
   "files.locations": "Locations",
-  "files.volume.notMounted": "Not mounted"
+  "files.volume.notMounted": "Not mounted",
+  "player.close": "Stop and close the player",
+  "player.failed": "This file can't be played.",
+  "player.next": "Next track",
+  "player.nowPlaying": "Now playing",
+  "player.pause": "Pause",
+  "player.play": "Play",
+  "player.position": "Position in the track",
+  "player.previous": "Previous track",
+  "player.queue": "Track {index} of {count}"
 }

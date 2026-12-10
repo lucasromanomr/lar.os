@@ -46,6 +46,9 @@ Browse, upload, download and organise the server's files from the browser, on de
 - The image comes from `download?inline=1`, which the server already sends with `Content-Security-Policy: sandbox`.
 - Grid thumbnails load the original file, so images over 8 MB show the kind icon instead (shortcut until the server makes thumbnails).
 
+## Audio
+- Audio files (mp3, flac, wav, ogg, m4a, aac, opus) open in the shell's audio player, with the folder's other audio files queued after them. Music keeps playing when the Files window closes; see [audio-player.md](audio-player.md).
+
 ## Share links
 The backend is described in `share-links.md`; this is the screen side.
 

@@ -83,7 +83,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L17 | File share links with expiry and password | Files app |
 | L19 | Cloud drive as a location in Files (via rclone) | Files app |
 | L21 | Scheduled tasks | Core |
-| L23 | Music that keeps playing, PDF thumbnails | Files app |
+| L23 | Music that keeps playing ✅, PDF thumbnails | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
