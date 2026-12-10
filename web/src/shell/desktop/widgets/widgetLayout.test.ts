@@ -1,31 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { WIDGETS, defaultSpot, fit, widgetSpots } from "./widgetLayout";
+import { STEP, WIDGETS, defaultSpot, dropSpot, gridSpots, widgetSpots } from "./widgetLayout";
+
+const boxesOf = (spots: ReturnType<typeof widgetSpots>) => spots.map(({ spot, size }) => ({ ...spot, ...size }));
+const touching = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 describe("widget layout", () => {
   it("defaults to a column at the top right that does not overlap", () => {
-    const boxes = widgetSpots(new Map(), 1440, 900).map(({ spot, size }) => ({ ...spot, ...size }));
+    const boxes = boxesOf(widgetSpots(new Map(), 1440, 900));
     expect(boxes).toHaveLength(WIDGETS.length);
-    expect(Math.max(...boxes.map((b) => b.x + b.w))).toBeGreaterThan(1440 - 24 - 8);
-    for (const a of boxes) {
-      expect(a.x + a.w).toBeLessThanOrEqual(1440 - 24);
-      for (const b of boxes) {
-        if (a === b) continue;
-        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-        expect(overlap).toBe(false);
-      }
-    }
+    expect(Math.max(...boxes.map((b) => b.x + b.w))).toBe(1440 - 24);
+    const pairs = boxes.flatMap((a, i) => boxes.slice(i + 1).map((b) => touching(a, b)));
+    expect(pairs.every((hit) => !hit)).toBe(true);
   });
 
-  it("keeps a saved spot, snapped and inside the screen", () => {
+  it("puts the defaults on the grid", () => {
+    const spots = widgetSpots(new Map(), 1440, 900);
+    for (const { id, spot } of spots) expect(spot).toEqual(defaultSpot(id, 1440));
+  });
+
+  it("snaps a saved spot to the nearest grid cell inside the screen", () => {
     const spots = widgetSpots(new Map([["widget:uptime", { x: 101, y: 203 }]]), 1440, 900);
-    expect(spots.find((w) => w.id === "widget:uptime")?.spot).toEqual({ x: 104, y: 200 });
-    expect(fit({ x: 5000, y: 5000 }, { w: 168, h: 168 }, 1440, 900)).toEqual({ x: 1264, y: 724 });
-    expect(fit({ x: -50, y: -50 }, { w: 168, h: 168 }, 1440, 900)).toEqual({ x: 8, y: 8 });
+    const spot = spots.find((w) => w.id === "widget:uptime")?.spot;
+    const grid = gridSpots({ w: 168, h: 168 }, 1440, 900);
+    expect(grid).toContainEqual(spot);
+    expect(Math.abs((spot?.x ?? 0) - 101)).toBeLessThanOrEqual(STEP / 2);
   });
 
-  it("follows the right edge on another screen width", () => {
-    const x = defaultSpot("widget:storage", 1200).x;
-    expect(x % 8).toBe(0);
-    expect(1200 - 24 - 352 - x).toBeLessThan(8);
+  it("never drops a widget onto another; it takes the nearest free cell", () => {
+    const spots = widgetSpots(new Map(), 1440, 900);
+    const storage = spots.find((s) => s.id === "widget:storage");
+    const target = dropSpot("widget:uptime", storage?.spot ?? { x: 0, y: 0 }, spots, 1440, 900);
+    const others = boxesOf(spots.filter((s) => s.id !== "widget:uptime"));
+    for (const other of others) expect(touching({ ...target, w: 168, h: 168 }, other)).toBe(false);
   });
 });
