@@ -1,5 +1,5 @@
 //! Gateway: the server's front door. Routes requests by host name to installed
-//! apps, optionally behind the Lar sign-in. See `docs/features/gateway.md`.
+//! apps, optionally behind the LarOS sign-in. See `docs/features/gateway.md`.
 
 mod hostname;
 mod route;

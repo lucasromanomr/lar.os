@@ -58,7 +58,7 @@ One schedule at most. Shape of `GET` / `PUT`:
 - The background task wakes at the next run or after at most one minute, whichever is first, and
   re-reads the schedule each time. Right before firing it checks that the stored schedule still
   points at that same moment, so a schedule disabled at the last second does not fire.
-- Boot loop guard: a scheduled action never fires during the first ten minutes after Lar starts.
+- Boot loop guard: a scheduled action never fires during the first ten minutes after LarOS starts.
   A Raspberry Pi without a real-time clock battery can boot with a clock a few minutes behind and
   would otherwise restart again and again at the scheduled minute.
 - If a manual action is already pending, the scheduled one is skipped and logged.

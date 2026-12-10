@@ -23,7 +23,7 @@ impl std::fmt::Debug for SetSmbPasswordRequest {
 }
 
 /// `PUT /api/v1/shares/users/{username}/password`: 204. The password goes to
-/// Samba only; it is never stored by Lar, logged or sent back.
+/// Samba only; it is never stored by LarOS, logged or sent back.
 pub async fn handle(
     State(state): State<SharesState>,
     Path(username): Path<String>,

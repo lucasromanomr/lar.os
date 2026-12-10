@@ -12,6 +12,7 @@ pub mod error;
 pub mod files;
 pub mod gateway;
 pub mod imports;
+pub mod links;
 pub mod migration;
 pub mod network;
 pub mod power;
@@ -62,6 +63,7 @@ pub fn router(state: AppState) -> Router {
             remote_mounts::routes(state.remote_mounts),
         )
         .nest("/api/v1/power", power::routes(state.power))
+        .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest(

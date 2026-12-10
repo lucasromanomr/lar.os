@@ -26,7 +26,7 @@ impl MigrationSource for Source {
     }
 }
 
-/// Lar already has its account, as it does whenever someone is signed in.
+/// LarOS already has its account, as it does whenever someone is signed in.
 struct OneUser;
 
 #[async_trait]
@@ -42,7 +42,7 @@ impl UserRepository for OneUser {
     }
 }
 
-/// Lar runs no apps yet.
+/// LarOS runs no apps yet.
 struct NoApps;
 
 #[async_trait]

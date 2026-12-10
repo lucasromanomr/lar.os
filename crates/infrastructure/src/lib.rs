@@ -10,6 +10,7 @@ pub mod disks;
 pub mod files;
 pub mod gateway;
 pub mod imports;
+pub mod links;
 pub mod migration;
 pub mod network;
 pub mod power;

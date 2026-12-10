@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { FilesSidebar } from "./components/FilesSidebar";
 import { FolderView } from "./components/FolderView";
 import { NavButtons } from "./components/NavButtons";
+import { LinksView } from "./components/share/LinksView";
 import { TrashView } from "./components/TrashView";
 import { ImportPanel } from "./components/imports/ImportPanel";
 import { UploadPanel } from "./components/UploadPanel";
@@ -65,9 +66,9 @@ export function Files() {
     <div ref={frame} className={styles.app}>
       <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} />}>
         <DropZone target={dir === null ? null : title || t("files.home")} onFiles={addFiles}>
-          {dir === null ? (
-            <TrashView leading={leading} notice={notice} onNotice={setNotice} />
-          ) : (
+          {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
+          {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}
+          {dir !== null && (
             <FolderView path={dir} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} />
           )}
         </DropZone>

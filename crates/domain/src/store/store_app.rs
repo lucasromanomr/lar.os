@@ -1,6 +1,6 @@
 use super::{AppId, LocalizedText, SearchText};
 
-/// One app the store offers, in the Lar's own format, whatever catalog it came from.
+/// One app the store offers, in the LarOS's own format, whatever catalog it came from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoreApp {
     pub id: AppId,

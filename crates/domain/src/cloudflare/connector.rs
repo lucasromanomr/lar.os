@@ -1,4 +1,4 @@
-//! Port to the `cloudflared` connector Lar runs for the tunnel.
+//! Port to the `cloudflared` connector LarOS runs for the tunnel.
 
 use async_trait::async_trait;
 
@@ -18,7 +18,7 @@ pub enum ConnectorState {
     DockerUnavailable,
 }
 
-/// Port: runs the connector as a container owned by Lar.
+/// Port: runs the connector as a container owned by LarOS.
 #[async_trait]
 pub trait TunnelConnector: Send + Sync {
     async fn state(&self) -> Result<ConnectorState, DomainError>;

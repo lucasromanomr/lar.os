@@ -1,5 +1,5 @@
-//! Tailscale: reach Lar from the owner's tailnet without opening a router port,
-//! with HTTPS on the machine's `*.ts.net` name. Lar drives the official client.
+//! Tailscale: reach LarOS from the owner's tailnet without opening a router port,
+//! with HTTPS on the machine's `*.ts.net` name. LarOS drives the official client.
 
 mod auth_key;
 mod device_name;

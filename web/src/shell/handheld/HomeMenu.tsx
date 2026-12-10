@@ -1,12 +1,12 @@
-import { Info, LogOut, Moon, Settings, Sun, SunMoon } from "lucide-react";
+import { Info, Link2, LogOut, Moon, Settings, Sun, SunMoon } from "lucide-react";
 import { Menu, useAppearance } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Handheld.module.css";
 
-type Props = { username: string; onOpen: (id: string) => void; onSignOut: () => void };
+type Props = { username: string; onOpen: (id: string) => void; onSignOut: () => void; onAddLink: () => void };
 
 /** Round avatar with the account initial; opens settings, theme and sign-out. */
-export function HomeMenu({ username, onOpen, onSignOut }: Props) {
+export function HomeMenu({ username, onOpen, onSignOut, onAddLink }: Props) {
   const [appearance, setAppearance] = useAppearance();
   return (
     <Menu
@@ -19,6 +19,7 @@ export function HomeMenu({ username, onOpen, onSignOut }: Props) {
       items={[
         { label: t("apps.settings"), icon: <Settings />, onSelect: () => onOpen("settings") },
         { label: t("apps.about"), icon: <Info />, onSelect: () => onOpen("about") },
+        { label: t("links.add"), icon: <Link2 />, onSelect: onAddLink },
         { kind: "separator" },
         { label: t("settings.theme.auto"), icon: <SunMoon />, checked: appearance.theme === "auto", onSelect: () => setAppearance({ theme: "auto" }) },
         { label: t("settings.theme.light"), icon: <Sun />, checked: appearance.theme === "light", onSelect: () => setAppearance({ theme: "light" }) },

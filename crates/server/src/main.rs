@@ -29,6 +29,7 @@ use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::imports::ImportsState;
+use lar_api::links::LinksState;
 use lar_api::migration::MigrationState;
 use lar_api::network::NetworkState;
 use lar_api::power::PowerState;
@@ -46,7 +47,9 @@ use lar_application::certificates::{
     GetAcmeSettings, GetLocalCa, Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer,
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
-use lar_application::cloudflare::{GetTunnel, RemoveTunnel, RestoreTunnel, SetTunnel};
+use lar_application::cloudflare::{
+    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
+};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
@@ -59,6 +62,7 @@ use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust,
 use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
+use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
 use lar_application::migration::PreviewMigration;
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
@@ -98,7 +102,9 @@ use lar_infrastructure::certificates::{
     CloudflareDns, InstantAcmeClient, RcgenAuthority, RustlsCertificates, SqliteAcmeSettings,
     SqliteCertificateStore, SystemNetworkIdentity,
 };
-use lar_infrastructure::cloudflare::{DockerConnector, SqliteTunnelStore};
+use lar_infrastructure::cloudflare::{
+    CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
+};
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
@@ -107,6 +113,7 @@ use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
+use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::migration::HomeioSource;
 use lar_infrastructure::network::{
     NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
@@ -421,6 +428,7 @@ async fn main() -> anyhow::Result<()> {
         cert_store.clone(),
         Arc::new(SystemClock),
     );
+    let links = Arc::new(SqliteLinkStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
@@ -441,7 +449,11 @@ async fn main() -> anyhow::Result<()> {
 
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
+    let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
+    let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
+    // cloudflared runs on the host network and hands every published name to the gateway.
+    let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
     let restore_tunnel = RestoreTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone());
     let gateway_state = GatewayState {
@@ -526,9 +538,30 @@ async fn main() -> anyhow::Result<()> {
         imports,
         gateway: gateway_state,
         cloudflare: CloudflareState {
-            get_tunnel: GetTunnel::new(tunnel_store.clone(), connector.clone()),
+            get_tunnel: GetTunnel::new(
+                tunnel_store.clone(),
+                connector.clone(),
+                acme_settings.clone(),
+                tunnel_api.clone(),
+            ),
             set_tunnel: SetTunnel::new(tunnel_store.clone(), connector.clone(), proxy_trust.clone()),
-            remove_tunnel: RemoveTunnel::new(tunnel_store, connector, proxy_trust),
+            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust),
+            list_publications: ListPublications::new(publication_store.clone()),
+            publish: Publish::new(
+                tunnel_api.clone(),
+                acme_settings.clone(),
+                tunnel_store.clone(),
+                publication_store.clone(),
+                routes.clone(),
+                tunnel_origin,
+            ),
+            unpublish: Unpublish::new(
+                tunnel_api,
+                acme_settings.clone(),
+                tunnel_store,
+                publication_store,
+                routes.clone(),
+            ),
         },
         certificates: CertificatesState {
             list: ListCertificates::new(cert_store.clone()),
@@ -540,6 +573,12 @@ async fn main() -> anyhow::Result<()> {
             issue_acme,
             set_cloudflare_token: SetCloudflareToken::new(cloudflare, acme_settings),
             answer_challenge: AnswerHttpChallenge::new(http01),
+        },
+        links: LinksState {
+            list: ListLinks::new(links.clone()),
+            add: AddLink::new(links.clone()),
+            update: UpdateLink::new(links.clone()),
+            remove: RemoveLink::new(links),
         },
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),
@@ -593,7 +632,7 @@ async fn main() -> anyhow::Result<()> {
     // Any path the API does not claim is the web UI; unknown paths get index.html (client routing).
     let web = ServeDir::new(&config.web_dir).fallback(ServeFile::new(config.web_dir.join("index.html")));
     let app = lar_api::router(state).fallback_service(web);
-    // Outermost: requests for app host names never reach Lar's own routes.
+    // Outermost: requests for app host names never reach LarOS's own routes.
     let app = lar_api::gateway::front(app, gateway);
 
     let https = match config.https_addr {
