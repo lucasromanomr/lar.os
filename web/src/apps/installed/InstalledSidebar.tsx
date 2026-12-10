@@ -3,30 +3,32 @@ import type { AppUpdateDto } from "@/api/appJobs";
 import type { AppDto, AppsOverviewDto } from "@/api/apps";
 import { AppIcon, Badge, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
+import { AppMenuArea, type AppMenuContext } from "./menu/AppMenuArea";
 import { statusKey, statusTone } from "./status";
 import styles from "./Installed.module.css";
 
 type Props = {
   data: AppsOverviewDto;
-  updates: readonly AppUpdateDto[];
+  menu: AppMenuContext;
   selected: { kind: "app"; id: string } | { kind: "other" } | null;
   onSelect: (selection: { kind: "app"; id: string } | { kind: "other" }) => void;
 };
 
-/** Every app with its state (or an "Update" badge), then the loose containers. */
-export function InstalledSidebar({ data, updates, selected, onSelect }: Props) {
+/** Every app with its state (or an "Update" badge) and its context menu, then the loose containers. */
+export function InstalledSidebar({ data, menu, selected, onSelect }: Props) {
   return (
     <Sidebar label={t("apps.installed")}>
       <SidebarSection title={t("installed.apps")}>
-        {data.apps.map((app) => (
-          <SidebarItem
-            key={app.id}
-            label={app.name}
-            icon={<AppIcon icon={Boxes} tone="indigo" size={28} src={app.icon ?? undefined} />}
-            trailing={<AppTrailing app={app} updates={updates} />}
-            selected={selected?.kind === "app" && selected.id === app.id}
-            onSelect={() => onSelect({ kind: "app", id: app.id })}
-          />
+        {data.apps.map((app, i) => (
+          <AppMenuArea key={app.id} app={app} menu={menu} index={i}>
+            <SidebarItem
+              label={app.name}
+              icon={<AppIcon icon={Boxes} tone="indigo" size={28} src={app.icon ?? undefined} />}
+              trailing={<AppTrailing app={app} updates={menu.updates} />}
+              selected={selected?.kind === "app" && selected.id === app.id}
+              onSelect={() => onSelect({ kind: "app", id: app.id })}
+            />
+          </AppMenuArea>
         ))}
       </SidebarSection>
       {data.otherContainers.length > 0 && (

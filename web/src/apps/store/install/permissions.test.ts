@@ -26,6 +26,11 @@ describe("permissionLines", () => {
     expect(lines[1]?.detail).toBe("/dev/dri, /dev/video0");
   });
 
+  it("counts devices and capabilities as elevated, like the server", () => {
+    const lines = permissionLines({ ...none, devices: ["/dev/dri"], capabilities: ["NET_ADMIN"], sharedFolders: ["/DATA/Media"] });
+    expect(lines.map((l) => l.elevated)).toEqual([true, true, false]);
+  });
+
   it("marks system paths as elevated", () => {
     const [line] = permissionLines({ ...none, systemPaths: ["/etc"] });
     expect(line).toEqual({ key: "apps.store.perm.systemPaths", elevated: true, detail: "/etc" });

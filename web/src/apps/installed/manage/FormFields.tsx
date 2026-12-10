@@ -22,18 +22,21 @@ export function FormFields({ form, onChange }: Props) {
         <TextField label={t("installed.custom.image")} value={form.image} spellCheck={false} placeholder="nginx:alpine" onChange={(e) => set("image", e.currentTarget.value)} />
         <TextField label={t("installed.custom.memory")} inputMode="numeric" value={form.memoryMib} placeholder="512" onChange={(e) => set("memoryMib", e.currentTarget.value)} />
       </div>
-      {LISTS.map(({ key, placeholder }) => (
-        <TextArea
-          key={key}
-          label={t(`installed.custom.list.${key}`)}
-          code
-          rows={3}
-          value={form[key]}
-          spellCheck={false}
-          placeholder={placeholder}
-          onChange={(e) => set(key, e.currentTarget.value)}
-        />
-      ))}
+      <div className={styles.lists}>
+        {LISTS.map(({ key, placeholder }) => (
+          <TextArea
+            key={key}
+            label={t(`installed.custom.list.${key}`)}
+            code
+            rows={5}
+            wrap="off"
+            value={form[key]}
+            spellCheck={false}
+            placeholder={placeholder}
+            onChange={(e) => set(key, e.currentTarget.value)}
+          />
+        ))}
+      </div>
       <span className={styles.label}>{t("installed.custom.restart")}</span>
       <div className={styles.scroll}>
         <Segmented

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { jobsApi, type ConvertedAppDto } from "@/api/appJobs";
 import { ApiError } from "@/api/client";
-import { Button, Dialog } from "@/design";
+import { Button, Sheet, SheetFooter } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
@@ -66,27 +66,30 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
     );
   };
 
-  const actions = converted ? (
-    <>
+  const problem = error && (
+    <p className={styles.error} role="alert">
+      {error.text}
+      {error.detail && <code className={styles.detail}>{error.detail}</code>}
+    </p>
+  );
+  const footer = converted ? (
+    <SheetFooter start={problem}>
       <Button variant="plain" onClick={() => (setConverted(null), setError(null))}>
         {t("installed.custom.back")}
       </Button>
       <Button variant="primary" disabled={sending} onClick={install}>
         {t("installed.custom.install")}
       </Button>
-    </>
+    </SheetFooter>
   ) : (
-    <>
-      <Button variant="plain" onClick={() => close(false)}>
-        {t("common.cancel")}
-      </Button>
+    <SheetFooter start={problem} cancel={t("common.cancel")}>
       <Button variant="primary" disabled={sending} onClick={preview}>
         {t("installed.custom.review")}
       </Button>
-    </>
+    </SheetFooter>
   );
   return (
-    <Dialog open={open} onOpenChange={close} title={t("installed.custom.title")} description={t("installed.custom.description")} actions={actions}>
+    <Sheet open={open} onOpenChange={close} title={t("installed.custom.title")} description={t("installed.custom.description")} closeLabel={t("common.close")} size="lg">
       {converted ? (
         <ReviewStep
           converted={converted}
@@ -97,12 +100,7 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
       ) : (
         <SourceStep kind={kind} onKind={(next) => (setKind(next), setError(null))} draft={draft} onDraft={setDraft} />
       )}
-      {error && (
-        <p className={styles.error} role="alert">
-          {error.text}
-          {error.detail && <code className={styles.detail}>{error.detail}</code>}
-        </p>
-      )}
-    </Dialog>
+      {footer}
+    </Sheet>
   );
 }

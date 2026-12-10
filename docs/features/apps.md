@@ -82,6 +82,10 @@ Each list holds at most 128 entries and must name services the file has. Values 
 
 **Updates of an edited app.** A store app whose file the user edited keeps that file on update: the update only pulls its images again, like a custom app, and the store's new file is not applied. Resetting the compose file brings the app back on the store's track, and the next update moves it to the store's current file. This never overwrites the user's work and keeps the rollback simple; the store's version keeps showing as available until then.
 
+**In the interface.** An app's page lists its settings as rows (name and icon, runtime, ports, variables, folders, labels, compose file); each opens one large settings sheet at that part. The sheet has its sections in a column on the left (a strip that scrolls sideways on a phone), a body that scrolls and a footer that stays at the bottom with Close and Save. Each part saves on its own; parts stay mounted while the sheet is open, so a draft on one survives a look at another, and the sheet loads fresh settings every time it opens. Ports, variables, folders and labels are one line per entry on shared columns when there is room, with the labels shown once above the first line, and cards with stacked fields on a phone. The compose editor is tall, monospaced and does not wrap lines. On a wide screen the sheet is up to 960 px wide and 85% of the height; on a tablet it takes nearly the whole width; on a phone it is full screen inside the safe areas. "Add custom app" and the install dialog use the same sheet.
+
+**Context menu.** Every app of the Apps list (sidebar and phone list) has a context menu: right-click, a 500 ms touch hold (the item shrinks a little while held) or Shift+F10 and the Menu key. It offers Open, Start or Stop, Restart, Settings, Edit Compose, Logs, Update (only when there is one) and Uninstall. Settings, Edit Compose and Logs go through `openAppSettings`, the same entry the desktop uses. Start, Stop, Restart, Update and Uninstall are off while a job runs for the app or Docker is unreachable; the same rule holds for the buttons on the app's page and for "Add custom app".
+
 Known limits: folder paths are checked as text, so a link inside the files root that points elsewhere is followed by Docker; the compose editor accepts any file a custom app accepts, so the permissions shown by the check are the safety net, as at install.
 
 ### Moving tags and image versions
@@ -113,6 +117,7 @@ Known limit: pins are taken from the image the tag names on the machine. LarOS o
 ### Jobs and events
 - Phases: `queued` → `pulling` → `starting` → `done`, or `rollingBack` and `removing` on those paths; `failed` with an `error`. Progress goes from 0 to 1 and moves in steps of at least 1% so the event stream stays small.
 - One job per app at a time (`409` otherwise). The last 50 finished jobs are kept in memory; a job interrupted by a shutdown ends `failed`.
+- The interface keeps one shared feed: a `/jobs` reload never undoes a newer update that arrived over the stream while it was on its way, a freshly started job's placeholder never hides what the server already reported, installed apps reload when the stream reconnects, and the mock poller stops when nothing listens.
 - `GET /events` streams `job` events (a full job snapshot) and `app` events (`{ appId, action }` from Docker's container events of `lar-*` projects). A reader that falls behind skips events and should reload the lists. Docker's event feed reconnects with a pause growing from 5 s to 5 min.
 
 ## API

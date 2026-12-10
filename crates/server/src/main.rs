@@ -27,6 +27,7 @@ use lar_api::AppState;
 use lar_api::auth::AuthState;
 use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
+use lar_api::desktop::DesktopState;
 use lar_api::disks::DisksState;
 use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
@@ -52,6 +53,7 @@ use lar_application::certificates::{
 use lar_application::cloudflare::{
     GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, Unpublish,
 };
+use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
@@ -108,6 +110,7 @@ use lar_infrastructure::certificates::{
 use lar_infrastructure::cloudflare::{
     CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
 };
+use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
@@ -456,6 +459,7 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(SystemClock),
     );
     let links = Arc::new(SqliteLinkStore::new(db.clone()));
+    let desktop_layout = Arc::new(SqliteDesktopLayoutStore::new(db.clone()));
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
@@ -608,6 +612,10 @@ async fn main() -> anyhow::Result<()> {
             add: AddLink::new(links.clone()),
             update: UpdateLink::new(links.clone()),
             remove: RemoveLink::new(links),
+        },
+        desktop: DesktopState {
+            get: GetDesktopLayout::new(desktop_layout.clone()),
+            save: SaveDesktopLayout::new(desktop_layout),
         },
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),

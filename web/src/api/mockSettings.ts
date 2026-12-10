@@ -18,6 +18,14 @@ const GPU: GpuDto = {
   available: true,
 };
 
+/** Variables of the demo media server, enough to fill the editor. */
+const MOVIE_ENV: readonly [string, string][] = [
+  ["TZ", "America/Sao_Paulo"],
+  ["PUID", "1000"],
+  ["PGID", "1000"],
+  ["PUBLISHED_SERVER_URL", "https://movies.home.lan"],
+];
+
 const initial = (id: string): AppSettingsDto => ({
   autoUpdate: false,
   restart: "file",
@@ -29,10 +37,10 @@ const initial = (id: string): AppSettingsDto => ({
   binds: id === "movie-night" ? ["/DATA/Media/Movies", "/DATA/AppData/movie-night/config"] : [`/DATA/AppData/${id}`],
   displayName: null,
   iconUrl: null,
-  ports: [],
-  env: id === "movie-night" ? [{ service: id, name: "TZ", value: "America/Sao_Paulo" }] : [],
-  volumes: [],
-  labels: [],
+  ports: id === "movie-night" ? [{ service: id, containerPort: 8920, protocol: "tcp", hostPort: 18920 }, { service: id, containerPort: 1900, protocol: "udp", hostPort: 11900 }] : [],
+  env: id === "movie-night" ? MOVIE_ENV.map(([name, value]) => ({ service: id, name, value })) : [],
+  volumes: id === "movie-night" ? [{ service: id, hostPath: "/DATA/Media/Shows", containerPath: "/media/shows", readOnly: true }] : [],
+  labels: id === "movie-night" ? [{ service: id, key: "traefik.http.routers.movies.rule", value: "Host(`movies.home.lan`)" }] : [],
   services: id === "home-brain" ? [id, `${id}-db`] : [id],
   filePorts: [{ service: id, containerPort: 8096, protocol: "tcp", hostPort: 8096 }],
 });

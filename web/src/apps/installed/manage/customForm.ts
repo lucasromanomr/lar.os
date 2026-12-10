@@ -14,12 +14,15 @@ export type CustomFormError =
   | "installed.custom.error.compose";
 
 const ID = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+/** The server's limit on an app's name, in characters (not UTF-16 units). */
+export const MAX_NAME = 64;
 
 /** Field problems as translation keys; empty when the form can be sent. */
 export function validateCustom(form: CustomForm): CustomFormErrors {
   const errors: CustomFormErrors = {};
   if (!ID.test(form.id)) errors.id = "installed.custom.error.id";
-  if (form.name.trim() === "" || form.name.length > 100) errors.name = "installed.custom.error.name";
+  const name = form.name.trim();
+  if (name === "" || [...name].length > MAX_NAME) errors.name = "installed.custom.error.name";
   if (form.webPort.trim() !== "" && parsePort(form.webPort) === null) errors.webPort = "installed.custom.error.port";
   if (!/^\s*services\s*:/m.test(form.compose)) errors.compose = "installed.custom.error.compose";
   return errors;
