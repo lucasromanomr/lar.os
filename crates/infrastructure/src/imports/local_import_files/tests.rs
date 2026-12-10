@@ -90,6 +90,25 @@ async fn move_deletes_the_source_after_the_copy() {
 }
 
 #[tokio::test]
+async fn move_keeps_a_source_replaced_during_the_copy() {
+    let f = fx();
+    let source = f.root.join("Volumes/Card/DCIM/a.jpg");
+    let upload = f.root.join("Volumes/Card/DCIM/upload.part");
+    fs::write(&upload, "new").unwrap();
+    let o = op("Volumes/Card/DCIM/a.jpg", "Photos/a.jpg", 600 * 1024);
+    // An upload atomically takes the source's name after the first chunk.
+    let result = f
+        .files
+        .transfer(&o, ImportMode::Move, &CancelSignal::default(), &|_| {
+            let _ = fs::rename(&upload, &source);
+        })
+        .await;
+    assert!(matches!(result, Err(DomainError::Conflict(_))));
+    assert_eq!(fs::read(&source).unwrap(), b"new");
+    assert_eq!(fs::read(f.root.join("Photos/a.jpg")).unwrap(), vec![7u8; 600 * 1024]);
+}
+
+#[tokio::test]
 async fn cancel_midway_leaves_no_temp_file() {
     let f = fx();
     let cancel = CancelSignal::default();
