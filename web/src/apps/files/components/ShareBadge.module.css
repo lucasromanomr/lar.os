@@ -1,0 +1,42 @@
+.overlay,
+.inline {
+  display: inline-flex;
+  gap: 2px;
+  pointer-events: none;
+  animation: pop var(--duration-base) var(--ease-spring);
+}
+
+/* Bottom-right corner of the 64 px icon, like Finder's shared-folder badge. */
+.overlay {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+}
+
+.inline {
+  flex: none;
+  margin-inline-start: var(--space-1);
+}
+
+.mark {
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  color: white;
+  box-shadow: 0 0 0 1.5px var(--surface), var(--shadow-sm);
+}
+
+.inline .mark {
+  width: 14px;
+  height: 14px;
+  padding: 2px;
+  box-shadow: none;
+}
+
+/* Tones from design/tokens/tones.css (data-tone on the element). */
+.mark { background: linear-gradient(180deg, var(--tone-a), var(--tone-b)); }
+
+@keyframes pop {
+  from { scale: 0.6; opacity: 0; }
+}

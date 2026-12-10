@@ -121,3 +121,9 @@
   .row > [data-col="type"] { display: none; }
   .details { display: block; }
 }
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
