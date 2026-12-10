@@ -1,0 +1,67 @@
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-md);
+}
+
+.label {
+  font-size: var(--text-callout);
+  font-weight: var(--weight-medium);
+}
+
+.copyRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.url {
+  flex: 1;
+  min-width: 0;
+}
+
+.note {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.error {
+  color: var(--danger);
+  font-size: var(--text-footnote);
+}
+
+.links {
+  margin: var(--space-4);
+}
+
+.linkTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lock {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--label-2);
+}
+
+.linkActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

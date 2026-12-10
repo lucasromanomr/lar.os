@@ -46,6 +46,20 @@ Browse, upload, download and organise the server's files from the browser, on de
 - The image comes from `download?inline=1`, which the server already sends with `Content-Security-Policy: sandbox`.
 - Grid thumbnails load the original file, so images over 8 MB show the kind icon instead (shortcut until the server makes thumbnails).
 
+## Share links
+The backend is described in `share-links.md`; this is the screen side.
+
+- **Share Link…** in the menu of a single file or folder opens a dialog: expiry (1 day, 7 days, 30 days or never; 7 days by default), an optional password (at least 8 characters) and an optional download limit (1 to 1,000,000). The Create button stays disabled while an option is invalid, and the problem shows under its field.
+- After creating, the dialog shows the full address with **Copy**. It says the address appears only now, because the server keeps only a hash of the token. When the clipboard is not available (plain HTTP on some browsers) it asks to copy from the field by hand.
+- **Shared Links** in the sidebar lists every link: name, path, expiry, downloads used ("3 of 10"), a lock when it has a password, an Active/Inactive badge (expired or used up) and **Revoke**, which asks first.
+
+### Public page `/s/<token>`
+- The page opens without signing in and without the desktop: a single card over the wallpaper. `main.tsx` picks it when the path is `/s/` plus a base64url token; anything else loads the normal app.
+- A link with a password shows a password field first. A wrong password says so; after five wrong tries the server refuses for 15 minutes and the page says to wait. The right password gives the browser a cookie for that link only, and the page reloads the item.
+- A file shows its icon, kind, size and date and one **Download** button. A folder shows breadcrumbs and its items; folders open in place and each file has its own download button.
+- An unknown, revoked, expired or used-up link shows the same "not available" message, so a visitor cannot tell which.
+- The expiry date ("Available until ...") is shown when the link has one.
+
 ## iPhone and iPad
 - Below 640 px of app width the sidebar floats over the content; it opens from the toolbar button and closes when a place is picked or when tapping outside.
 - Below 720 px of content width the toolbar folds New Folder, view and sort into a "more" menu, hides Forward and moves search to its own row.
@@ -57,6 +71,7 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Failed action: a short notice over the top of the content that goes away by itself. Server error text is never shown; known codes become sentences.
 
 ## Out of scope (next steps)
+- Copying a link's address again later (the server does not keep it); showing a QR code.
 - Drag items to move them between folders, copy and paste, column view.
 - Video, audio, PDF and text preview.
 - Uploading whole folders.
