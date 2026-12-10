@@ -6,6 +6,7 @@ use lar_domain::apps::{AppFiles, AppId};
 
 const COMPOSE: &str = "docker-compose.yml";
 const PREVIOUS: &str = "docker-compose.prev.yml";
+const BASE: &str = "docker-compose.base.yml";
 const APP_DATA: &str = "AppData";
 
 /// App files on the local disk: `<apps_dir>/<id>/docker-compose.yml` (plus the
@@ -47,6 +48,15 @@ async fn read_optional(path: &Path) -> Result<Option<String>, DomainError> {
     }
 }
 
+/// Writes `name` in `dir` through a temporary file, so a crash never leaves half a file.
+async fn write_atomic(dir: &Path, name: &str, text: &str) -> Result<PathBuf, DomainError> {
+    tokio::fs::create_dir_all(dir).await.map_err(io)?;
+    let (file, temp) = (dir.join(name), dir.join(format!("{name}.tmp")));
+    tokio::fs::write(&temp, text).await.map_err(io)?;
+    tokio::fs::rename(&temp, &file).await.map_err(io)?;
+    Ok(file)
+}
+
 async fn remove_dir(path: &Path) -> Result<(), DomainError> {
     match tokio::fs::remove_dir_all(path).await {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(e)),
@@ -57,12 +67,15 @@ async fn remove_dir(path: &Path) -> Result<(), DomainError> {
 #[async_trait]
 impl AppFiles for LocalAppFiles {
     async fn write_compose(&self, id: &AppId, yaml: &str) -> Result<PathBuf, DomainError> {
-        let dir = self.dir(id);
-        tokio::fs::create_dir_all(&dir).await.map_err(io)?;
-        let (file, temp) = (dir.join(COMPOSE), dir.join(format!("{COMPOSE}.tmp")));
-        tokio::fs::write(&temp, yaml).await.map_err(io)?;
-        tokio::fs::rename(&temp, &file).await.map_err(io)?;
-        Ok(file)
+        write_atomic(&self.dir(id), COMPOSE, yaml).await
+    }
+
+    async fn write_base(&self, id: &AppId, yaml: &str) -> Result<(), DomainError> {
+        write_atomic(&self.dir(id), BASE, yaml).await.map(drop)
+    }
+
+    async fn read_base(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        read_optional(&self.dir(id).join(BASE)).await
     }
 
     async fn read_compose(&self, id: &AppId) -> Result<Option<String>, DomainError> {
@@ -75,7 +88,13 @@ impl AppFiles for LocalAppFiles {
 
     async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
         let dir = self.dir(id);
-        tokio::fs::copy(dir.join(COMPOSE), dir.join(PREVIOUS))
+        let base = dir.join(BASE);
+        let source = if tokio::fs::try_exists(&base).await.map_err(io)? {
+            base
+        } else {
+            dir.join(COMPOSE)
+        };
+        tokio::fs::copy(source, dir.join(PREVIOUS))
             .await
             .map(drop)
             .map_err(io)
@@ -134,6 +153,11 @@ mod tests {
         files.write_compose(&id, "v2").await.unwrap();
         assert_eq!(files.read_compose(&id).await.unwrap().as_deref(), Some("v2"));
         assert_eq!(files.read_previous(&id).await.unwrap().as_deref(), Some("v1"));
+        assert_eq!(files.read_base(&id).await.unwrap(), None);
+        files.write_base(&id, "base").await.unwrap();
+        files.save_previous(&id).await.unwrap();
+        assert_eq!(files.read_previous(&id).await.unwrap().as_deref(), Some("base"));
+        assert_eq!(files.read_base(&id).await.unwrap().as_deref(), Some("base"));
         files.remove_app(&id).await.unwrap();
         files.remove_app(&id).await.unwrap();
         assert!(!dir.path().join("apps/web").exists());
