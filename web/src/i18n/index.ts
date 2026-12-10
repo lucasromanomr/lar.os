@@ -62,6 +62,11 @@ export function setLanguagePreference(preference: LanguagePreference): void {
   if (rememberLanguage(preference)) location.reload();
 }
 
+/** Whether the catalog has `key`, for keys built at run time (such as error codes). */
+export function isMessageKey(key: string): key is MessageKey {
+  return key in en;
+}
+
 export function t(key: MessageKey, vars?: Vars): string {
   return translate(catalogs[locale], catalogs.en, key, vars);
 }

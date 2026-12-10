@@ -32,18 +32,24 @@ pub struct ComposeFile(Value);
 impl ComposeFile {
     pub fn parse(yaml: &str) -> Result<Self, DomainError> {
         if yaml.len() > MAX_LEN {
-            return Err(DomainError::Invalid(
-                "the compose file is larger than 1 MiB".into(),
+            return Err(DomainError::invalid(
+                "compose_file_too_large",
+                "the compose file is larger than 1 MiB",
             ));
         }
-        let value: Value = serde_saphyr::from_str(yaml)
-            .map_err(|e| DomainError::Invalid(format!("the compose file is broken: {e}")))?;
+        let value: Value = serde_saphyr::from_str(yaml).map_err(|e| {
+            DomainError::invalid("compose_file_broken", format!("the compose file is broken: {e}"))
+                .with("detail", e)
+        })?;
         let has_services = value
             .get("services")
             .and_then(Value::as_object)
             .is_some_and(|s| !s.is_empty() && s.values().all(Value::is_object));
         if !has_services {
-            return Err(DomainError::Invalid("the compose file has no services".into()));
+            return Err(DomainError::invalid(
+                "compose_no_services",
+                "the compose file has no services",
+            ));
         }
         Ok(Self(value))
     }

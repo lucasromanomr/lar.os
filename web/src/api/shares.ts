@@ -2,6 +2,7 @@
 
 import { request } from "./client";
 import type { CreateShareRequest } from "./generated/CreateShareRequest";
+import type { SambaSetupDto } from "./generated/SambaSetupDto";
 import type { SetTimeMachineRequest } from "./generated/SetTimeMachineRequest";
 import type { ShareDto } from "./generated/ShareDto";
 import type { SharesOverviewDto } from "./generated/SharesOverviewDto";
@@ -17,4 +18,6 @@ export const sharesApi = {
     request<void>("PUT", `/v1/shares/users/${encodeURIComponent(username)}/password`, { password }),
   timeMachine: () => request<TimeMachineDto>("GET", "/v1/shares/time-machine"),
   setTimeMachine: (body: SetTimeMachineRequest) => request<TimeMachineDto>("PUT", "/v1/shares/time-machine", body),
+  /** Adds LarOS's include line to smb.conf and reloads Samba. */
+  setUpSamba: () => request<SambaSetupDto>("POST", "/v1/shares/setup"),
 };

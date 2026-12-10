@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { DEFAULT_APPEARANCE, applyAppearance, parseAppearance } from "./appearance";
+import { DEFAULT_APPEARANCE, applyAppearance, chooseAppearance, parseAppearance, setAppearanceChooser } from "./appearance";
 
 describe("parseAppearance", () => {
   it("keeps known values", () => {
@@ -26,5 +26,15 @@ describe("applyAppearance", () => {
     expect({ ...root.dataset }).toEqual({ theme: "dark", accent: "pink", transparency: "reduced", dockMagnification: "off" });
     applyAppearance(root, DEFAULT_APPEARANCE);
     expect({ ...root.dataset }).toEqual({});
+  });
+});
+
+describe("chooseAppearance", () => {
+  it("goes through the chooser the app installed", () => {
+    const seen: unknown[] = [];
+    setAppearanceChooser((change) => seen.push(change));
+    chooseAppearance({ accent: "pink" });
+    expect(seen).toEqual([{ accent: "pink" }]);
+    setAppearanceChooser(() => {});
   });
 });

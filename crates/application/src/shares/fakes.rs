@@ -10,8 +10,8 @@ use lar_domain::DomainError;
 use lar_domain::auth::{Credentials, User, UserRepository, Username};
 use lar_domain::files::RelativePath;
 use lar_domain::shares::{
-    SambaConfig, SambaService, SambaUsers, Share, ShareFolders, ShareId, ShareName, ShareSpec, ShareStore,
-    SmbPassword, TimeMachine,
+    IncludeChange, SambaConfig, SambaService, SambaUsers, Share, ShareFolders, ShareId, ShareName, ShareSpec,
+    ShareStore, SmbPassword, TimeMachine,
 };
 
 use super::SharesCoordinator;
@@ -165,6 +165,8 @@ impl ShareFolders for FakeFolders {
     async fn resolve(&self, path: &RelativePath) -> Result<String, DomainError> {
         match path.as_str() {
             "Media" | "Docs" | "TimeMachine" => Ok(format!("/root/{path}")),
+            // The root itself, and a link that leads back to it.
+            "" | "RootLink" => Ok("/root".into()),
             "Escape" => Err(DomainError::Forbidden),
             _ => Err(DomainError::NotFound(path.to_string())),
         }
@@ -177,7 +179,10 @@ pub struct FakeConfig {
     installed: Mutex<Vec<String>>,
     validations: AtomicUsize,
     reject: AtomicBool,
+    fail_install: AtomicBool,
     included: AtomicBool,
+    include_writes: AtomicUsize,
+    fail_include: AtomicBool,
     slow: AtomicBool,
     in_flight: AtomicUsize,
     max_parallel: AtomicUsize,
@@ -186,6 +191,21 @@ pub struct FakeConfig {
 impl FakeConfig {
     pub fn set_included(&self, yes: bool) {
         self.included.store(yes, Ordering::SeqCst);
+    }
+
+    /// Makes `install` fail until called again with `false`.
+    pub fn fail_install(&self, fail: bool) {
+        self.fail_install.store(fail, Ordering::SeqCst);
+    }
+
+    /// `smb.conf` cannot be found, so adding the include fails.
+    pub fn fail_include(&self, yes: bool) {
+        self.fail_include.store(yes, Ordering::SeqCst);
+    }
+
+    /// How many times `smb.conf` was rewritten.
+    pub fn include_writes(&self) -> usize {
+        self.include_writes.load(Ordering::SeqCst)
     }
 
     pub fn reject_next(&self) {
@@ -227,6 +247,9 @@ impl SambaConfig for FakeConfig {
     }
     async fn install(&self, text: &str) -> Result<(), DomainError> {
         self.busy().await;
+        if self.fail_install.load(Ordering::SeqCst) {
+            return Err(DomainError::external("include file", "disk full"));
+        }
         self.installed.lock().unwrap().push(text.to_owned());
         Ok(())
     }
@@ -236,6 +259,18 @@ impl SambaConfig for FakeConfig {
     async fn is_included(&self) -> Result<bool, DomainError> {
         Ok(self.included.load(Ordering::SeqCst))
     }
+    async fn add_include(&self) -> Result<IncludeChange, DomainError> {
+        if self.fail_include.load(Ordering::SeqCst) {
+            return Err(DomainError::NotFound("/etc/samba/smb.conf".into()));
+        }
+        if self.included.load(Ordering::SeqCst) {
+            return Ok(IncludeChange::AlreadyPresent);
+        }
+        self.busy().await;
+        self.include_writes.fetch_add(1, Ordering::SeqCst);
+        self.included.store(true, Ordering::SeqCst);
+        Ok(IncludeChange::Added)
+    }
 }
 
 /// Samba's server: installed or not, counts reloads.
@@ -243,16 +278,32 @@ impl SambaConfig for FakeConfig {
 pub struct FakeService {
     installed: bool,
     reloads: AtomicUsize,
+    restarts: AtomicUsize,
     fail_reload: AtomicBool,
+    closed: Mutex<Vec<String>>,
+    fail_restart: AtomicBool,
 }
 
 impl FakeService {
+    /// Shares whose connections were closed, in order.
+    pub fn closed(&self) -> Vec<String> {
+        self.closed.lock().unwrap().clone()
+    }
+
     pub fn reloads(&self) -> usize {
         self.reloads.load(Ordering::SeqCst)
     }
 
     pub fn fail_reload(&self) {
         self.fail_reload.store(true, Ordering::SeqCst);
+    }
+
+    pub fn restarts(&self) -> usize {
+        self.restarts.load(Ordering::SeqCst)
+    }
+
+    pub fn fail_restart(&self) {
+        self.fail_restart.store(true, Ordering::SeqCst);
     }
 }
 
@@ -268,6 +319,17 @@ impl SambaService for FakeService {
         self.reloads.fetch_add(1, Ordering::SeqCst);
         if self.fail_reload.load(Ordering::SeqCst) {
             return Err(DomainError::external("smbcontrol", "smbd not running"));
+        }
+        Ok(())
+    }
+    async fn close_share(&self, name: &str) -> Result<(), DomainError> {
+        self.closed.lock().unwrap().push(name.to_owned());
+        Ok(())
+    }
+    async fn restart(&self) -> Result<(), DomainError> {
+        self.restarts.fetch_add(1, Ordering::SeqCst);
+        if self.fail_restart.load(Ordering::SeqCst) {
+            return Err(DomainError::external("systemctl", "smbd failed to start"));
         }
         Ok(())
     }

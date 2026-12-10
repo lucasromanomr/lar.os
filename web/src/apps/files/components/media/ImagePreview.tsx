@@ -1,10 +1,10 @@
 import { ChevronLeft, ChevronRight, Download, X } from "@/design/icons";
 import { Dialog } from "radix-ui";
-import type { KeyboardEvent } from "react";
-import { IconButton } from "@/design";
+import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { IconButton, cx } from "@/design";
 import { downloadUrl, type FileEntry } from "@/api/files";
 import { t } from "@/i18n";
-import styles from "./ImagePreview.module.css";
+import styles from "./Viewer.module.css";
 
 export type ImagePreviewProps = {
   /** The images of the folder, in the order shown, and the one on screen. */
@@ -15,10 +15,19 @@ export type ImagePreviewProps = {
   onDownload: (entry: FileEntry) => void;
 };
 
-/** Full-window dark layer showing one image, with previous/next and download. */
+/** Full-window dark layer showing one image, with previous/next, double-click zoom and download. */
 export function ImagePreview({ images, index, onIndex, onClose, onDownload }: ImagePreviewProps) {
   const image = images[index];
+  // Double click (or double tap) zooms in 2× around the point and back; a new image starts unzoomed.
+  const [zoom, setZoom] = useState<{ path: string; origin: string } | null>(null);
   if (!image) return null;
+  const zoomed = zoom?.path === image.path;
+  const toggleZoom = (event: MouseEvent<HTMLImageElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * 100;
+    const y = ((event.clientY - box.top) / box.height) * 100;
+    setZoom(zoomed ? null : { path: image.path, origin: `${x}% ${y}%` });
+  };
   const hasPrev = index > 0;
   const hasNext = index < images.length - 1;
   const onKeyDown = (event: KeyboardEvent) => {
@@ -43,8 +52,10 @@ export function ImagePreview({ images, index, onIndex, onClose, onDownload }: Im
               <Download aria-hidden="true" />
             </IconButton>
           </header>
-          <div className={styles.stage}>
-            <img key={image.path} className={styles.image} src={downloadUrl(image.path, true)} alt={image.name} />
+          <div className={styles.stage} data-allow-zoom>
+            {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- zoom is a pointer extra; the image stays fully visible without it */}
+            <img key={image.path} className={cx(styles.image, zoomed && styles.zoomed)} style={zoomed ? { transformOrigin: zoom.origin } : undefined}
+              src={downloadUrl(image.path, true)} alt={image.name} onDoubleClick={toggleZoom} />
             {hasPrev && (
               <IconButton className={styles.prev} label={t("files.preview.previous")} size="lg" onClick={() => onIndex(index - 1)}>
                 <ChevronLeft aria-hidden="true" />

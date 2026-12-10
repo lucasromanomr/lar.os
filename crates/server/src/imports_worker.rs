@@ -12,7 +12,8 @@ pub const QUEUE_CAPACITY: usize = 32;
 
 /// Runs queued jobs until `stop` fires. At shutdown the running job is asked to
 /// stop and awaited, so it removes its temporary file and saves its state
-/// (cancelled); jobs still queued are marked failed at the next start.
+/// (cancelled); jobs still queued stop being tracked, which ends their progress
+/// streams, and are marked failed at the next start.
 pub fn spawn(
     mut jobs: mpsc::Receiver<ImportJobId>,
     run: RunImport,
@@ -39,6 +40,11 @@ pub fn spawn(
                     break;
                 }
             }
+        }
+        // No more ids are taken; the ones waiting would keep SSE streams open.
+        jobs.close();
+        while let Ok(id) = jobs.try_recv() {
+            run.abandon(id);
         }
         tracing::debug!("import worker stopped");
     })

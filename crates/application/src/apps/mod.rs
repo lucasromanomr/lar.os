@@ -38,7 +38,7 @@ mod fakes_settings;
 mod fakes_world;
 
 pub use auto_update_apps::{AutoUpdateApps, AutoUpdateRound};
-pub use check_app_compose::{CheckAppCompose, ComposeCheck};
+pub use check_app_compose::{CheckAppCompose, ComposeCheck, ComposeProblem};
 pub use check_updates::{AppUpdate, CheckUpdates};
 pub use control_app::ControlApp;
 pub use convert_custom_app::{ConvertCustomApp, CustomDraft};

@@ -140,7 +140,10 @@ mod tests {
         }
         fn convert_docker_run(&self, command: &str) -> Result<ConvertedCompose, DomainError> {
             if command.contains("--bogus") {
-                return Err(DomainError::Invalid("unsupported options: --bogus".into()));
+                return Err(
+                    DomainError::invalid("custom_flags_unsupported", "unsupported options: --bogus")
+                        .with("flags", "--bogus"),
+                );
             }
             Ok(ConvertedCompose {
                 compose: "services:\n  web:\n    image: nginx\n    privileged: true\n    ports: ['8080:80', '53:53/udp']\n    volumes: ['/files/media:/media']\n".into(),
@@ -201,7 +204,9 @@ mod tests {
         let bad = c
             .execute(CustomSource::DockerRun("docker run --bogus x".into()))
             .await;
-        assert!(matches!(bad, Err(DomainError::Invalid(m)) if m.contains("--bogus")));
+        assert!(
+            matches!(bad, Err(DomainError::Rule { params, .. }) if params == [("flags", "--bogus".to_owned())])
+        );
         let url = ComposeUrl::parse("https://example.com/missing.yml").unwrap();
         assert!(matches!(
             c.execute(CustomSource::Url(url)).await,
@@ -209,7 +214,7 @@ mod tests {
         ));
         assert!(matches!(
             c.execute(CustomSource::Form(AppForm::default())).await,
-            Err(DomainError::Invalid(_))
+            Err(DomainError::Rule { .. })
         ));
     }
 }

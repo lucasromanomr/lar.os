@@ -76,12 +76,6 @@
   justify-content: space-between;
 }
 
-.detail {
-  display: block;
-  margin-top: var(--space-1);
-  font-family: var(--font-mono);
-  white-space: pre-wrap;
-}
 
 /* Code gets the sheet's room: tall, monospaced, one line per line with sideways scrolling. */
 .code textarea {

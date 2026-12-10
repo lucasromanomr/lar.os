@@ -27,14 +27,15 @@ export function JoinDialog({ network, onCancel, onJoin }: Props) {
   const [password, setPassword] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const askPassword = hidden || needsPassword(network);
-  const ssidError = hidden && !ssidValid(ssid.trim()) ? t("settings.network.join.ssidInvalid") : undefined;
+  // The SSID is sent byte for byte: spaces around it are part of a network's name.
+  const ssidError = hidden && !ssidValid(ssid) ? t("settings.network.join.ssidInvalid") : undefined;
   const pwdError = askPassword ? passwordError(password, !hidden) : undefined;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
     if (ssidError || pwdError) return;
-    onJoin({ ssid: hidden ? ssid.trim() : ssid, password: askPassword && password !== "" ? password : undefined, hidden });
+    onJoin({ ssid, password: askPassword && password !== "" ? password : undefined, hidden });
   };
 
   return (

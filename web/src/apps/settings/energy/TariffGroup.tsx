@@ -19,7 +19,8 @@ export function TariffGroup({ onSaved }: { onSaved: () => void }) {
   const tariff = tariffDraft ?? (settings.data ? new Intl.NumberFormat(locale, { maximumFractionDigits: 4, useGrouping: false }).format(settings.data.tariffPerKwh) : "");
   const currency = currencyDraft ?? settings.data?.currency ?? "";
 
-  const price = parseTariff(tariff);
+  // Untouched, the saved value counts as is: the field shows it rounded to four decimals.
+  const price = tariffDraft === null ? (settings.data?.tariffPerKwh ?? null) : parseTariff(tariffDraft);
   const code = parseCurrency(currency);
   const dirty = settings.data !== null && (price !== settings.data.tariffPerKwh || code !== settings.data.currency);
 

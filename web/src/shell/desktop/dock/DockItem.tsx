@@ -8,14 +8,16 @@ type Props = {
   running: boolean;
   active: boolean;
   onActivate: () => void;
+  /** The menu's Show: brings the window up, never minimises it (unlike a click on the active app). */
+  onShow: () => void;
   onClose: () => void;
 };
 
 /** One Dock icon: tooltip on hover, a bar under it while the app is open, menu on right-click. */
-export function DockItem({ app, running, active, onActivate, onClose }: Props) {
+export function DockItem({ app, running, active, onActivate, onShow, onClose }: Props) {
   const title = t(app.titleKey);
   const items = running
-    ? [{ label: t("dock.show"), onSelect: onActivate }, { kind: "separator" as const }, { label: t("dock.quit"), onSelect: onClose }]
+    ? [{ label: t("dock.show"), onSelect: onShow }, { kind: "separator" as const }, { label: t("dock.quit"), onSelect: onClose }]
     : [{ label: t("dock.open"), onSelect: onActivate }];
   return (
     <li className={styles.item}>

@@ -65,9 +65,9 @@ impl UpdateAppSettings {
                     what: "settings and rollback",
                     reason: format!("{e}; rollback: {back}"),
                 })?;
-            Err(DomainError::Conflict(format!(
-                "the app did not start with the new settings, so the previous ones are back: {e}"
-            )))
+            let message =
+                format!("the app did not start with the new settings, so the previous ones are back: {e}");
+            Err(DomainError::conflict("app_settings_rolled_back", message))
         });
         Ok(Some(ticket))
     }
@@ -86,8 +86,9 @@ impl UpdateAppSettings {
             (ImagePolicy::Pinned(_), ImagePolicy::Follow) => {
                 let pins = pins_for(&self.rt, base).await?;
                 if pins.is_empty() {
-                    return Err(DomainError::Invalid(
-                        "no image of this app has a registry digest to pin".into(),
+                    return Err(DomainError::invalid(
+                        "app_nothing_to_pin",
+                        "no image of this app has a registry digest to pin",
                     ));
                 }
                 Ok(ImagePolicy::Pinned(pins))
@@ -193,7 +194,10 @@ mod tests {
         };
         assert!(matches!(
             update.execute(&id, bad).await,
-            Err(DomainError::Invalid(_))
+            Err(DomainError::Rule {
+                code: "app_folder_not_mounted",
+                ..
+            })
         ));
         let ghost = AppId::parse("ghost").unwrap();
         assert!(matches!(
@@ -240,6 +244,12 @@ mod tests {
             ..AppSettings::default()
         };
         let refused = UpdateAppSettings::new(world.runtime()).execute(&id, pin).await;
-        assert!(matches!(refused, Err(DomainError::Invalid(_))));
+        assert!(matches!(
+            refused,
+            Err(DomainError::Rule {
+                code: "app_nothing_to_pin",
+                ..
+            })
+        ));
     }
 }

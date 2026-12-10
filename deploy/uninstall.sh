@@ -25,18 +25,31 @@ run() {
 
 [[ $EUID -eq 0 || $DRY_RUN -eq 1 ]] || { echo "error: run as root (sudo)" >&2; exit 1; }
 
+# Stopped first: a mount LarOS starts on its own (a remote share at boot) can
+# still finish while it runs. A purge never goes on with LarOS still running.
+if [[ -f /etc/systemd/system/lar.service ]]; then
+  if [[ $PURGE -eq 1 ]]; then
+    run systemctl stop lar || { echo "error: LarOS did not stop; nothing was removed" >&2; exit 1; }
+  else
+    run systemctl stop lar || true
+  fi
+fi
+
 if [[ $PURGE -eq 1 ]]; then
   # Disks and network shares LarOS mounted live under the data folder (Files >
-  # Volumes); deleting it with them mounted would delete their contents.
-  if awk '{print $2}' /proc/mounts | grep -q '^/var/lib/lar/'; then
-    echo "error: something is still mounted under /var/lib/lar; unmount it first:" >&2
-    awk '{print $2}' /proc/mounts | grep '^/var/lib/lar/' >&2
+  # Volumes); deleting it with them mounted would delete their contents. awk
+  # reads the whole table (no early exit, so no SIGPIPE under pipefail) and
+  # matches the folder itself as well as everything below it.
+  mounted=$(awk '$2 == "/var/lib/lar" || index($2, "/var/lib/lar/") == 1 { print $2 }' /proc/mounts)
+  if [[ -n $mounted ]]; then
+    echo "error: something is still mounted under /var/lib/lar; unmount it, then run this again:" >&2
+    printf '%s\n' "$mounted" >&2
     exit 1
   fi
 fi
 
 if [[ -f /etc/systemd/system/lar.service ]]; then
-  run systemctl disable --now lar || true
+  run systemctl disable lar || true
   run rm -f /etc/systemd/system/lar.service
   run systemctl daemon-reload
   run systemctl reset-failed lar 2>/dev/null || true

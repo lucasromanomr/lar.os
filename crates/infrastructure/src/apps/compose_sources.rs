@@ -4,10 +4,11 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use lar_compose::{Conversion, ConvertError};
+use lar_compose::Conversion;
 use lar_domain::DomainError;
 use lar_domain::apps::{AppForm, ComposeSources, ComposeUrl, ConvertedCompose};
 
+use super::convert_error::convert_error;
 use super::public_https::{Limits, fetch_text};
 
 /// Converts `docker run` commands and forms, and downloads Compose files from
@@ -32,7 +33,7 @@ impl ComposeSources for LarComposeSources {
     fn convert_docker_run(&self, command: &str) -> Result<ConvertedCompose, DomainError> {
         lar_compose::from_docker_run(command)
             .map(converted)
-            .map_err(invalid)
+            .map_err(convert_error)
     }
 
     fn convert_form(&self, form: &AppForm) -> Result<ConvertedCompose, DomainError> {
@@ -61,7 +62,9 @@ impl ComposeSources for LarComposeSources {
             restart: form.restart.clone(),
             memory_mib: form.memory_mib,
         };
-        lar_compose::from_form(&form).map(converted).map_err(invalid)
+        lar_compose::from_form(&form)
+            .map(converted)
+            .map_err(convert_error)
     }
 }
 
@@ -71,10 +74,6 @@ fn converted(c: Conversion) -> ConvertedCompose {
         name: c.name,
         warnings: c.warnings,
     }
-}
-
-fn invalid(e: ConvertError) -> DomainError {
-    DomainError::Invalid(e.to_string())
 }
 
 #[cfg(test)]
@@ -92,7 +91,8 @@ mod tests {
         assert_eq!(c.name.as_deref(), Some("web"));
         assert!(c.compose.contains("80:80"));
         let err = s.convert_docker_run("docker run --bogus nginx").unwrap_err();
-        assert!(matches!(err, DomainError::Invalid(m) if m == "unsupported options: --bogus"));
+        assert_eq!(err.code(), Some("custom_flags_unsupported"));
+        assert_eq!(err.to_string(), "unsupported options: --bogus");
         let form = AppForm {
             image: "nginx".into(),
             ports: vec![FormPort {

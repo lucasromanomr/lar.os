@@ -58,7 +58,11 @@ impl AppsRuntime {
     /// Fails with `Conflict` when an app with this id is already installed.
     pub(super) async fn require_new(&self, id: &AppId) -> Result<(), DomainError> {
         match self.repo.get(id).await? {
-            Some(_) => Err(DomainError::Conflict(format!("{id} is already installed"))),
+            Some(_) => Err(DomainError::conflict(
+                "app_already_installed",
+                format!("{id} is already installed"),
+            )
+            .with("app", id)),
             None => Ok(()),
         }
     }

@@ -67,10 +67,6 @@ const RESERVED_LABELS: [&str; 3] = ["com.docker.", "lar.", "io.lar."];
 const MAX_VALUE: usize = 4096;
 const MAX_PATH: usize = 4096;
 
-fn invalid(text: impl Into<String>) -> DomainError {
-    DomainError::Invalid(text.into())
-}
-
 impl AppOverrides {
     /// Most entries of each kind.
     pub const MAX_ENTRIES: usize = 128;
@@ -90,10 +86,9 @@ impl AppOverrides {
             self.labels.len(),
         ];
         if lens.iter().any(|&n| n > Self::MAX_ENTRIES) {
-            return Err(invalid(format!(
-                "at most {} entries of each kind",
-                Self::MAX_ENTRIES
-            )));
+            let max = Self::MAX_ENTRIES;
+            let text = format!("at most {max} entries of each kind");
+            return Err(DomainError::invalid("app_overrides_too_many", text).with("max", max));
         }
         let services: BTreeSet<&str> = file.services().map(|(name, _)| name).collect();
         let all = self
@@ -106,7 +101,8 @@ impl AppOverrides {
             .chain(self.labels.iter().map(|l| &l.service));
         for service in all {
             if !services.contains(service.as_str()) {
-                return Err(invalid(format!("the app has no service named {service}")));
+                let text = format!("the app has no service named {service}");
+                return Err(DomainError::invalid("app_service_unknown", text).with("service", service));
             }
         }
         self.check_ports()?;
@@ -120,16 +116,20 @@ impl AppOverrides {
         let mut targets = BTreeSet::new();
         for p in &self.ports {
             if p.host_port == 0 || p.container_port == 0 {
-                return Err(invalid("ports must be between 1 and 65535"));
+                return Err(DomainError::invalid(
+                    "app_port_range",
+                    "ports must be between 1 and 65535",
+                ));
             }
             if !hosts.insert((p.host_port, p.protocol)) {
-                return Err(invalid(format!("host port {} is used twice", p.host_port)));
+                let text = format!("host port {} is used twice", p.host_port);
+                return Err(DomainError::invalid("app_host_port_twice", text).with("port", p.host_port));
             }
             if !targets.insert((&p.service, p.container_port, p.protocol)) {
-                return Err(invalid(format!(
-                    "container port {} is listed twice",
-                    p.container_port
-                )));
+                let text = format!("container port {} is listed twice", p.container_port);
+                return Err(
+                    DomainError::invalid("app_container_port_twice", text).with("port", p.container_port)
+                );
             }
         }
         Ok(())
@@ -139,11 +139,13 @@ impl AppOverrides {
         let mut seen = BTreeSet::new();
         for e in &self.env {
             if !is_env_name(&e.name) {
-                return Err(invalid(format!("{} is not a valid variable name", e.name)));
+                let text = format!("{} is not a valid variable name", e.name);
+                return Err(DomainError::invalid("app_env_name_invalid", text).with("name", &e.name));
             }
             check_value(&e.value)?;
             if !seen.insert((&e.service, &e.name)) {
-                return Err(invalid(format!("the variable {} is listed twice", e.name)));
+                let text = format!("the variable {} is listed twice", e.name);
+                return Err(DomainError::invalid("app_env_twice", text).with("name", &e.name));
             }
         }
         Ok(())
@@ -153,19 +155,21 @@ impl AppOverrides {
         let mut seen = BTreeSet::new();
         for v in &self.volumes {
             if !is_clean_absolute(&v.host_path) || !roots.iter().any(|r| is_inside(&v.host_path, r)) {
-                return Err(invalid(format!(
+                let text = format!(
                     "{} must be a folder inside the files or the app's data folder",
                     v.host_path
-                )));
+                );
+                return Err(DomainError::invalid("app_volume_outside_roots", text).with("path", &v.host_path));
             }
             if !is_clean_absolute(&v.container_path) || v.container_path == "/" {
-                return Err(invalid(format!(
-                    "{} is not an absolute container path",
-                    v.container_path
-                )));
+                let text = format!("{} is not an absolute container path", v.container_path);
+                return Err(
+                    DomainError::invalid("app_container_path_invalid", text).with("path", &v.container_path)
+                );
             }
             if !seen.insert((&v.service, &v.container_path)) {
-                return Err(invalid(format!("{} is mounted twice", v.container_path)));
+                let text = format!("{} is mounted twice", v.container_path);
+                return Err(DomainError::invalid("app_volume_twice", text).with("path", &v.container_path));
             }
         }
         Ok(())
@@ -176,15 +180,18 @@ impl AppOverrides {
         for l in &self.labels {
             let fine = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '/');
             if l.key.is_empty() || l.key.len() > 256 || !l.key.chars().all(fine) {
-                return Err(invalid(format!("{} is not a valid label", l.key)));
+                let text = format!("{} is not a valid label", l.key);
+                return Err(DomainError::invalid("app_label_invalid", text).with("key", &l.key));
             }
             let lower = l.key.to_ascii_lowercase();
             if RESERVED_LABELS.iter().any(|p| lower.starts_with(p)) {
-                return Err(invalid(format!("labels starting with {} are reserved", l.key)));
+                let text = format!("labels starting with {} are reserved", l.key);
+                return Err(DomainError::invalid("app_label_reserved", text).with("key", &l.key));
             }
             check_value(&l.value)?;
             if !seen.insert((&l.service, &l.key)) {
-                return Err(invalid(format!("the label {} is listed twice", l.key)));
+                let text = format!("the label {} is listed twice", l.key);
+                return Err(DomainError::invalid("app_label_twice", text).with("key", &l.key));
             }
         }
         Ok(())
@@ -201,7 +208,8 @@ fn is_env_name(name: &str) -> bool {
 
 fn check_value(value: &str) -> Result<(), DomainError> {
     if value.len() > MAX_VALUE || value.contains('\0') {
-        return Err(invalid(format!("values are limited to {MAX_VALUE} bytes")));
+        let text = format!("values are limited to {MAX_VALUE} bytes");
+        return Err(DomainError::invalid("app_value_too_long", text).with("max", MAX_VALUE));
     }
     Ok(())
 }

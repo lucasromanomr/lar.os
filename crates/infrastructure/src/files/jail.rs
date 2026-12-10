@@ -53,10 +53,14 @@ impl Jail {
 
     /// A jail rooted at the folder `dir` inside this one: paths resolved by it
     /// can never leave `dir`, even through symlinks that stay inside this root.
+    /// A `dir` that is this root itself (say, a symlink to it) is `Forbidden`:
+    /// the scope would be no scope at all.
     pub(super) async fn scoped(&self, dir: &RelativePath) -> Result<Self, DomainError> {
-        Ok(Self {
-            root: self.real_dir(dir).await?,
-        })
+        let root = self.real_dir(dir).await?;
+        if root == self.root {
+            return Err(DomainError::Forbidden);
+        }
+        Ok(Self { root })
     }
 
     /// Like [`Jail::real`], and it must be a folder.
@@ -134,45 +138,6 @@ pub(crate) fn io_error(e: io::Error, path: &RelativePath) -> DomainError {
     }
 }
 
-/// Renames, or copies then deletes when `from` and `to` are on different
-/// filesystems (the files root and the trash may live on different disks).
-pub(super) async fn move_path(from: &Path, to: &Path) -> io::Result<()> {
-    match tokio::fs::rename(from, to).await {
-        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
-            let (from, to) = (from.to_owned(), to.to_owned());
-            tokio::task::spawn_blocking(move || copy_then_remove(&from, &to))
-                .await
-                .map_err(io::Error::other)?
-        }
-        other => other,
-    }
-}
-
-fn copy_then_remove(from: &Path, to: &Path) -> io::Result<()> {
-    if let Err(e) = copy_tree(from, to) {
-        let _ = remove_any(to); // leave no half copy behind
-        return Err(e);
-    }
-    remove_any(from)
-}
-
-/// Copies files, folders and symlinks (as links, never followed).
-pub(super) fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
-    let file_type = std::fs::symlink_metadata(from)?.file_type();
-    if file_type.is_symlink() {
-        std::os::unix::fs::symlink(std::fs::read_link(from)?, to)
-    } else if file_type.is_dir() {
-        std::fs::create_dir(to)?;
-        for child in std::fs::read_dir(from)? {
-            let child = child?;
-            copy_tree(&child.path(), &to.join(child.file_name()))?;
-        }
-        Ok(())
-    } else {
-        std::fs::copy(from, to).map(|_| ())
-    }
-}
-
 /// Deletes a file, link or whole folder; links are removed, not followed.
 pub(super) fn remove_any(path: &Path) -> io::Result<()> {
     if std::fs::symlink_metadata(path)?.is_dir() {
@@ -189,41 +154,4 @@ pub(super) fn tree_size(path: &Path) -> io::Result<u64> {
         return Ok(meta.len());
     }
     std::fs::read_dir(path)?.try_fold(0, |sum, child| Ok(sum + tree_size(&child?.path())?))
-}
-
-#[cfg(test)]
-mod tests {
-    use std::fs;
-
-    use super::*;
-
-    #[test]
-    fn copy_then_remove_keeps_links_as_links() {
-        let tmp = tempfile::tempdir().unwrap();
-        let src = tmp.path().join("src");
-        fs::create_dir_all(src.join("sub")).unwrap();
-        fs::write(src.join("sub/a.txt"), "abc").unwrap();
-        std::os::unix::fs::symlink("/etc/passwd", src.join("link")).unwrap();
-
-        copy_then_remove(&src, &tmp.path().join("dst")).unwrap();
-
-        let dst = tmp.path().join("dst");
-        assert!(!src.exists());
-        assert_eq!(fs::read_to_string(dst.join("sub/a.txt")).unwrap(), "abc");
-        assert_eq!(fs::read_link(dst.join("link")).unwrap(), Path::new("/etc/passwd"));
-        assert_eq!(tree_size(&dst).unwrap(), 3 + "/etc/passwd".len() as u64);
-    }
-
-    #[test]
-    fn failed_copy_leaves_source_and_no_half_copy() {
-        let tmp = tempfile::tempdir().unwrap();
-        let src = tmp.path().join("src");
-        fs::create_dir(&src).unwrap();
-        fs::write(src.join("a"), "x").unwrap();
-        let dst = tmp.path().join("missing-parent/dst");
-
-        assert!(copy_then_remove(&src, &dst).is_err());
-        assert!(src.join("a").exists());
-        assert!(!dst.exists());
-    }
 }

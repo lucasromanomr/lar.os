@@ -106,3 +106,42 @@ async fn parallel_submissions_queue_and_all_finish() {
         .unwrap()
         .unwrap();
 }
+
+#[tokio::test]
+async fn shutdown_ends_the_streams_of_queued_jobs() {
+    use futures_util::StreamExt;
+    use lar_domain::imports::ImportProgressHub;
+
+    let tmp = tempfile::tempdir().unwrap();
+    for i in 0..2 {
+        fs::create_dir_all(tmp.path().join(format!("Volumes/Card{i}"))).unwrap();
+        fs::create_dir_all(tmp.path().join(format!("Photos{i}"))).unwrap();
+    }
+    let hub = Arc::new(WatchProgressHub::default());
+    let (queue, rx) = ChannelImportQueue::new(QUEUE_CAPACITY);
+    let deps = ImportDeps {
+        store: Arc::new(SqliteImportJobStore::new(
+            lar_infrastructure::db::memory().await.unwrap(),
+        )),
+        files: Arc::new(LocalImportFiles::open(tmp.path()).unwrap()),
+        hub: hub.clone(),
+        queue: Arc::new(queue),
+        cancels: ImportCancels::default(),
+        clock: Arc::new(SystemClock),
+    };
+    let mut streams = Vec::new();
+    for i in 0..2 {
+        let job = SubmitImport::new(deps.clone()).execute(request(i)).await.unwrap();
+        streams.push(hub.watch(job.id).unwrap());
+    }
+    // The server is already shutting down when the worker looks at its queue.
+    let stop = CancellationToken::new();
+    stop.cancel();
+    spawn(rx, RunImport::new(deps.clone()), deps.cancels.clone(), stop)
+        .await
+        .unwrap();
+    for stream in streams {
+        let ended = tokio::time::timeout(Duration::from_secs(5), stream.collect::<Vec<_>>()).await;
+        assert!(ended.is_ok(), "a queued job's stream stayed open after shutdown");
+    }
+}

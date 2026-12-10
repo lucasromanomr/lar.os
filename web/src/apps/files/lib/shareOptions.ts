@@ -20,7 +20,8 @@ export type OptionProblem = "password" | "downloads";
 
 /** The first option the server would refuse, or null when the form can be sent. */
 export function optionProblem(options: ShareOptions): OptionProblem | null {
-  if (options.password !== "" && options.password.length < MIN_PASSWORD) return "password";
+  // Counted in code points, as the server does: an emoji is one character, not two.
+  if (options.password !== "" && [...options.password].length < MIN_PASSWORD) return "password";
   if (options.maxDownloads !== "") {
     const n = Number(options.maxDownloads);
     if (!Number.isInteger(n) || n < 1 || n > MAX_DOWNLOADS) return "downloads";

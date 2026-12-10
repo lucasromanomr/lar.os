@@ -4,7 +4,7 @@ import { type SnapZone, unsnapRect, zoneAt } from "../../wm/snap";
 import { type DragPreview, TOUCH_SCALE, barCellAt, barGeometry, barVisible } from "../../wm/snapBar";
 import type { Win } from "../../wm/windows";
 import type { WindowManager } from "../useWindowManager";
-import { startPointerDrag } from "./pointerDrag";
+import { type DragMove, startPointerDrag } from "./pointerDrag";
 
 /** Pixels the pointer must travel before a press on the title bar becomes a drag. */
 const DRAG_THRESHOLD = 4;
@@ -31,33 +31,40 @@ export function useWindowDrag({ win, wm, bounds, workspace, onPreview }: Options
       const origin = workspace.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
       let start: Rect = win.rect;
       let started = false;
-      let zone: SnapZone | null = null;
       let bar = false;
       const touch = event.pointerType === "touch" || matchMedia("(pointer: coarse)").matches;
       const geometry = barGeometry(bounds, touch ? TOUCH_SCALE : 1);
+      // The snap bar stays up while the pointer is still near it, so this tracks `bar` between moves.
+      const previewOf = ({ clientX, clientY, altKey }: DragMove): DragPreview => {
+        const x = clientX - origin.left;
+        const y = clientY - origin.top;
+        bar = !altKey && barVisible(y, bar, geometry);
+        const cell = bar ? barCellAt(x, y, geometry) : null;
+        const zone: SnapZone | null = altKey ? null : (cell?.zone ?? zoneAt(x, y, bounds));
+        return { zone, bar, cell };
+      };
 
       startPointerDrag(
         event,
-        ({ dx, dy, clientX, clientY, altKey }) => {
+        (move) => {
+          const { dx, dy, clientX } = move;
           if (!started) {
             if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
             started = true;
             if (win.zone && win.restore) {
-              start = unsnapRect(win.rect, win.restore, clientX - origin.left);
+              // Where the pointer pressed, not where it is now: the move below adds dx itself.
+              start = unsnapRect(win.rect, win.restore, clientX - dx - origin.left);
               wm.unsnap(win.id, start);
             }
           }
           wm.move(win.id, { ...start, x: start.x + dx, y: start.y + dy });
-          const x = clientX - origin.left;
-          const y = clientY - origin.top;
-          bar = !altKey && barVisible(y, bar, geometry);
-          const cell = bar ? barCellAt(x, y, geometry) : null;
-          zone = altKey ? null : (cell?.zone ?? zoneAt(x, y, bounds));
-          onPreview({ zone, bar, cell });
+          onPreview(previewOf(move));
         },
-        () => {
+        (end) => {
           onPreview(null);
-          if (started && zone) wm.snap(win.id, zone);
+          // The release decides: Alt pressed (or let go of the edge) since the last move counts.
+          const zone = started && !end.cancelled ? previewOf(end).zone : null;
+          if (zone) wm.snap(win.id, zone);
         },
       );
     },

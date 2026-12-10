@@ -9,7 +9,7 @@ import type { JobKindDto } from "./generated/JobKindDto";
 const MiB = 1024 ** 2;
 const RUN_MS = 9_000;
 
-type Started = { job: Omit<JobDto, "phase" | "progress" | "bytesDone" | "message" | "error">; at: number };
+type Started = { job: Omit<JobDto, "phase" | "progress" | "bytesDone" | "message" | "error" | "errorCode" | "errorParams">; at: number };
 const started: Started[] = [];
 let nextId = 1;
 
@@ -37,7 +37,7 @@ export function snapshot({ job, at }: Started, now = Date.now()): JobDto {
   }
   if (phase === "done" && job.kind === "update") mockUpdated.add(job.appId);
   const bytesDone = Math.round(job.bytesTotal * Math.min(1, progress / 0.7));
-  return { ...job, phase, progress, bytesDone, message: phase === "pulling" ? "example/app:1.4.2" : "", error: null };
+  return { ...job, phase, progress, bytesDone, message: phase === "pulling" ? "example/app:1.4.2" : "", error: null, errorCode: null, errorParams: {} };
 }
 
 function plan(storeId: string): InstallPreviewDto {

@@ -1,7 +1,10 @@
 import { Globe } from "@/design/icons";
+import { useState } from "react";
 import { AppIcon, ListGroup, ListRow, Segmented } from "@/design";
 import { type LanguagePreference, languagePreference, setLanguagePreference, t } from "@/i18n";
 import { patchServerSettings } from "@/shell/common/serverSettings";
+import { errorMessageKey } from "./errorMessage";
+import styles from "./general/General.module.css";
 
 /** Language names are written in their own language, so anyone can find theirs. */
 const OPTIONS: ReadonlyArray<{ value: LanguagePreference; label: string }> = [
@@ -11,18 +14,24 @@ const OPTIONS: ReadonlyArray<{ value: LanguagePreference; label: string }> = [
 ];
 
 /**
- * A fixed language is also stored on the server (the default for new devices and for anything the
- * server writes); "auto" only lives in this browser. The page reloads once the server answered.
+ * Language of the interface: follow the browser, or pick English or Portuguese. A fixed language
+ * is also stored on the server (the default for new devices and for anything the server writes);
+ * "auto" only lives in this browser. The page reloads once the server accepted it; a refused
+ * change keeps the current language and says why.
  */
-async function choose(preference: LanguagePreference): Promise<void> {
-  if (preference !== "auto") await patchServerSettings({ language: preference }).catch(() => {});
-  setLanguagePreference(preference);
-}
-
-/** Language of the interface: follow the browser, or pick English or Portuguese. */
 export function LanguageGroup() {
+  const [error, setError] = useState<string | null>(null);
+  const choose = async (preference: LanguagePreference) => {
+    setError(null);
+    try {
+      if (preference !== "auto") await patchServerSettings({ language: preference });
+      setLanguagePreference(preference);
+    } catch (cause) {
+      setError(t(errorMessageKey(cause)));
+    }
+  };
   return (
-    <ListGroup footer={t("settings.language.hint")}>
+    <ListGroup footer={error ? <span className={styles.error}>{error}</span> : t("settings.language.hint")}>
       <ListRow
         leading={<AppIcon icon={Globe} tone="cyan" size={30} />}
         title={t("settings.language")}

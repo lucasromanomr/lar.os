@@ -487,6 +487,7 @@ async fn energy_series_and_cost() {
     assert_eq!(json["tariffPerKwh"], 0.8);
     assert_eq!(json["source"], "piPmic");
     assert_eq!(json["includesPeripherals"], false);
+    assert_eq!(json["utcOffset"], -3 * 3600);
 
     let (status, json) = send(&app, "GET", "/api/v1/power/energy?range=week", None).await;
     assert_eq!(status, StatusCode::OK);

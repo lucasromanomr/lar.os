@@ -26,7 +26,8 @@ export function MountFields({ form, errors, editing, onChange }: MountFieldsProp
       {!editing && <Segmented label={t("settings.storage.form.kind")} options={KINDS} value={form.kind} onChange={(kind) => onChange({ kind })} />}
       <TextField label={t("settings.storage.form.host")} placeholder="nas.local" value={form.host} error={err("host")}
         autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => onChange({ host: e.target.value })} />
-      <ShareBrowser host={form.host} kind={form.kind} onPick={(share) => onChange({ share })} />
+      {/* A new host or protocol starts a new browser: another server's shares must never be offered. */}
+      <ShareBrowser key={`${form.kind}:${form.host.trim()}`} host={form.host} kind={form.kind} onPick={(share) => onChange({ share })} />
       <TextField label={t(form.kind === "smb" ? "settings.storage.form.share" : "settings.storage.form.export")}
         placeholder={form.kind === "smb" ? "Photos" : "/srv/photos"} value={form.share} error={err("share")}
         autoCapitalize="off" spellCheck={false} onChange={(e) => onChange({ share: e.target.value })} />

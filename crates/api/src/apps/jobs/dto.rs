@@ -1,5 +1,7 @@
 //! DTOs shared by the job handlers.
 
+use std::collections::BTreeMap;
+
 use axum::Json;
 use axum::http::StatusCode;
 use lar_application::apps::JobTicket;
@@ -75,7 +77,13 @@ pub struct JobDto {
     #[ts(type = "number")]
     pub bytes_total: u64,
     pub message: String,
+    /// Why the job failed, in English for logs and developers.
     pub error: Option<String>,
+    /// The failure's code, worded by the UI in the user's language.
+    pub error_code: Option<String>,
+    /// Values for the translated failure text.
+    #[ts(type = "Record<string, string>")]
+    pub error_params: BTreeMap<String, String>,
 }
 
 impl From<Job> for JobDto {
@@ -104,6 +112,12 @@ impl From<Job> for JobDto {
             bytes_total: j.bytes_total,
             message: j.message,
             error: j.error,
+            error_code: j.error_code.map(str::to_owned),
+            error_params: j
+                .error_params
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), v))
+                .collect(),
         }
     }
 }
