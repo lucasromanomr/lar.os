@@ -12,24 +12,27 @@ export type MenuItem =
 type Parts = typeof DropdownMenu | typeof ContextMenu;
 
 function Items({ parts, items }: { parts: Parts; items: MenuItem[] }) {
-  return items.map((item, index) =>
-    item.kind === "separator" ? (
+  return items.map((item, index) => {
+    if (item.kind === "separator") {
       // oxlint-disable-next-line react/no-array-index-key -- separators have no identity
-      <parts.Separator key={`sep-${index}`} className={styles.separator} />
-    ) : (
-      <parts.Item
-        key={item.label}
-        className={cx(styles.item, item.danger && styles.danger)}
-        disabled={item.disabled}
-        onSelect={item.onSelect}
-      >
+      return <parts.Separator key={`sep-${index}`} className={styles.separator} />;
+    }
+    const body = (
+      <>
         <span className={styles.check}>{item.checked && <Check aria-hidden="true" />}</span>
         {item.icon && <span className={styles.icon}>{item.icon}</span>}
         <span className={styles.label}>{item.label}</span>
         {item.shortcut && <kbd className={styles.shortcut}>{item.shortcut}</kbd>}
-      </parts.Item>
-    ),
-  );
+      </>
+    );
+    const common = { className: cx(styles.item, item.danger && styles.danger), disabled: item.disabled, onSelect: item.onSelect };
+    // An item with `checked` set is a checkbox item, so screen readers announce its state.
+    return item.checked === undefined ? (
+      <parts.Item key={item.label} {...common}>{body}</parts.Item>
+    ) : (
+      <parts.CheckboxItem key={item.label} {...common} checked={item.checked}>{body}</parts.CheckboxItem>
+    );
+  });
 }
 
 export type MenuProps = {

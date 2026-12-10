@@ -16,5 +16,9 @@ export function loadGeometry(): Record<string, SavedGeometry> {
 export function saveGeometry(state: WmState): void {
   const all = loadGeometry();
   for (const win of state.windows) all[win.id] = geometryOf(win);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Storage full or blocked: windows simply open at their default place next time.
+  }
 }

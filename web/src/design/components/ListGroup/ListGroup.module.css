@@ -25,6 +25,7 @@
 }
 
 .inner {
+  position: relative;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -35,7 +36,32 @@
   text-align: start;
 }
 
-button.inner:hover .rowTitle {
+.main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1 1 7rem;
+  min-width: 0;
+  text-align: start;
+}
+
+/* Stretches the row button over the whole row; the trailing slot is lifted above it. */
+.main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.main:focus-visible {
+  outline: none;
+}
+
+.inner:has(.main:focus-visible) {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+.inner:has(.main:hover) .rowTitle {
   color: var(--accent);
 }
 
@@ -71,6 +97,8 @@ button.inner:hover .rowTitle {
 }
 
 .trailing {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   margin-inline-start: auto;
   max-width: 100%;
