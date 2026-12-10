@@ -1,18 +1,15 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::apps::AppRepository;
-use lar_domain::auth::UserRepository;
 use lar_domain::migration::{MigrationPlan, MigrationSource};
 
-use super::current_target;
+use super::LarSide;
 
 /// Use case: show what a migration would do, without changing anything.
 #[derive(Clone)]
 pub struct PreviewMigration {
     source: Arc<dyn MigrationSource>,
-    users: Arc<dyn UserRepository>,
-    apps: Arc<dyn AppRepository>,
+    lar: LarSide,
 }
 
 impl std::fmt::Debug for PreviewMigration {
@@ -22,35 +19,31 @@ impl std::fmt::Debug for PreviewMigration {
 }
 
 impl PreviewMigration {
-    pub fn new(
-        source: Arc<dyn MigrationSource>,
-        users: Arc<dyn UserRepository>,
-        apps: Arc<dyn AppRepository>,
-    ) -> Self {
-        Self { source, users, apps }
+    pub fn new(source: Arc<dyn MigrationSource>, lar: LarSide) -> Self {
+        Self { source, lar }
     }
 
     pub async fn execute(&self) -> Result<MigrationPlan, DomainError> {
         let snapshot = self.source.read().await?;
-        let target = current_target(&*self.users, &*self.apps).await?;
+        let target = self.lar.target().await?;
         Ok(MigrationPlan::build(self.source.kind(), &snapshot, target))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lar_domain::auth::UserRepository as _;
     use lar_domain::migration::{Action, ItemKind};
 
     use super::*;
-    use crate::migration::fakes::{Apps, FixedSource, MemoryUsers, snapshot_with};
+    use crate::migration::fakes::{FixedSource, MemoryUsers, lar_side, snapshot_with};
 
     #[tokio::test]
     async fn plans_without_writing() {
         let users = Arc::new(MemoryUsers::default());
         let plan = PreviewMigration::new(
             Arc::new(FixedSource(snapshot_with("lucas"))),
-            users.clone(),
-            Arc::new(Apps::default()),
+            lar_side(users.clone()),
         )
         .execute()
         .await
