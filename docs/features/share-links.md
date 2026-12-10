@@ -1,7 +1,7 @@
 # Share links
 
 Public links to one file or one folder of the files root, so someone without a
-Lar account can download it from a browser.
+LarOS account can download it from a browser.
 
 ## Goal
 
@@ -39,7 +39,7 @@ has a limit, has fewer downloads than the limit.
 - API (this feature): everything under **`/api/public/share/{token}`**. The
   prefix sits outside `/api/v1`, so `/api/v1` stays fully protected by the
   session guard; the public routes are registered next to `/api/v1/auth`. The
-  app gateway passes requests for Lar's own host name through, so these paths
+  app gateway passes requests for LarOS's own host name through, so these paths
   are reachable on the main host (and only there).
 
 Every public answer carries `Cache-Control: no-store`, `Referrer-Policy:

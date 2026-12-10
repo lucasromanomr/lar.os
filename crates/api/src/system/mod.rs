@@ -13,7 +13,7 @@ pub struct SystemState {
     pub get_summary: GetSystemSummary,
     pub get_metrics: GetSystemMetrics,
     pub list_processes: ListProcesses,
-    /// Whether Lar runs in trial mode (`LAR_TRIAL`), reported in the summary
+    /// Whether LarOS runs in trial mode (`LAR_TRIAL`), reported in the summary
     /// so the UI can explain why machine-wide actions are refused.
     pub trial: bool,
 }

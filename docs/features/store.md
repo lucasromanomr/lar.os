@@ -4,12 +4,12 @@
 Install and manage Docker apps with one click, from a large and maintained catalog, without depending on another system.
 
 ## Catalog source
-- The official CasaOS/ZimaOS store (`IceWhaleTech/CasaOS-AppStore`, Apache-2.0, ~180 apps) is the default source. Lar downloads the store's **release zip** (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`, ~1.5 MB, only the `docker-compose.yml` files and the lists), configurable with `LAR_STORE_URL`.
+- The official CasaOS/ZimaOS store (`IceWhaleTech/CasaOS-AppStore`, Apache-2.0, ~180 apps) is the default source. LarOS downloads the store's **release zip** (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`, ~1.5 MB, only the `docker-compose.yml` files and the lists), configurable with `LAR_STORE_URL`.
 - Why not the `.tar.gz` of the `main` branch: it carries every image in the repository and is over 250 MB. It is still accepted: any `.zip` or `.tar.gz` in the CasaOS layout works (the format is detected from the first bytes), including a branch zip of another store with the same layout.
-- From the archive Lar reads only `.../Apps/<Folder>/docker-compose.yml` (or `.yaml`) and, outside `Apps/`, `category-list.json`, `featured-apps.json` and `recommend-list.json` (the one closest to the root if there are several). Everything else is ignored.
+- From the archive LarOS reads only `.../Apps/<Folder>/docker-compose.yml` (or `.yaml`) and, outside `Apps/`, `category-list.json`, `featured-apps.json` and `recommend-list.json` (the one closest to the root if there are several). Everything else is ignored.
 - Credits in `CREDITS.md`; icons and screenshots come from the catalog's own links and are not bundled.
 
-## Lar's own app format (`StoreApp`)
+## LarOS's own app format (`StoreApp`)
 | Field | Where it comes from |
 |---|---|
 | `id` | Folder name under `Apps/`, normalized to `[a-z0-9-]` (up to 63 characters; `Node-RED` becomes `node-red`, `llama.cpp` becomes `llama-cpp`). It is the same name the featured lists use, and it serves as Compose project name and URL segment. |

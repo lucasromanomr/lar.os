@@ -1,7 +1,7 @@
 import type { IconComponent } from "@/design/icons";
 import styles from "./FileIcon.module.css";
 
-/** A folder drawn for Lar: back sheet with a tab, lighter front sheet. Colours come from the tone. */
+/** A folder drawn for LarOS: back sheet with a tab, lighter front sheet. Colours come from the tone. */
 export function FolderGlyph() {
   return (
     <svg viewBox="0 0 64 52" className={styles.folder} aria-hidden="true">

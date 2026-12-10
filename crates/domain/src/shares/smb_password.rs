@@ -4,7 +4,7 @@ use crate::DomainError;
 
 /// A password for signing in to the shares: 8 to 127 characters, no control
 /// characters (it is fed to `smbpasswd` line by line). Kept only by Samba;
-/// never stored by Lar and never printed.
+/// never stored by LarOS and never printed.
 #[derive(Clone)]
 pub struct SmbPassword(String);
 

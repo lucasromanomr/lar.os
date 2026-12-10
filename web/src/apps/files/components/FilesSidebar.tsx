@@ -1,4 +1,4 @@
-import { Download, FileText, Film, Folder, House, Trash2, type IconComponent } from "@/design/icons";
+import { Download, FileText, Film, Folder, House, Link2, Trash2, type IconComponent } from "@/design/icons";
 import { AppIcon, Sidebar, SidebarItem, SidebarSection, type Tone } from "@/design";
 import { t } from "@/i18n";
 import { sameLocation, type Location } from "../lib/history";
@@ -44,6 +44,12 @@ export function FilesSidebar({ location, onSelect, iconSize }: FilesSidebarProps
       </SidebarSection>
       <VolumeItems location={location} onSelect={onSelect} iconSize={iconSize} />
       <SidebarSection>
+        <SidebarItem
+          label={t("files.links.title")}
+          icon={<AppIcon icon={Link2} tone="indigo" size={iconSize} />}
+          selected={location.kind === "links"}
+          onSelect={() => onSelect({ kind: "links" })}
+        />
         <SidebarItem
           label={t("files.trash")}
           icon={<AppIcon icon={Trash2} tone="graphite" size={iconSize} />}
