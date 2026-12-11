@@ -1,4 +1,4 @@
-import { Boxes, Clock, Container, Cpu, Download, Globe, HardDrive, type IconComponent, LayoutGrid, Link2, Music, NotebookPen, Power, Wifi, Zap } from "@/design/icons";
+import { Boxes, Clock, CloudSun, Container, Cpu, Download, Globe, HardDrive, type IconComponent, LayoutGrid, Link2, Music, NotebookPen, Power, Wifi, Zap } from "@/design/icons";
 import type { SystemMetrics } from "@/api/contracts";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import type { Tone } from "@/design";
@@ -11,6 +11,7 @@ import { SystemWidget } from "../../desktop/widgets/SystemWidget";
 import { UptimeWidget } from "../../desktop/widgets/UptimeWidget";
 import { LinksWidget } from "../../desktop/widgets/LinksWidget";
 import { PlayerWidget } from "../../desktop/widgets/PlayerWidget";
+import { WeatherWidget } from "../../desktop/widgets/WeatherWidget";
 import { WidgetLookContext } from "../../desktop/widgets/widgetLook";
 import { DockerWidget } from "../../desktop/widgets/server/DockerWidget";
 import { AppWidget } from "../../desktop/widgets/server/AppWidget";
@@ -38,6 +39,7 @@ export const WIDGET_LOOK: Record<WidgetKind, { icon: IconComponent; tone: Tone }
   links: { icon: Link2, tone: "pink" },
   player: { icon: Music, tone: "red" },
   docker: { icon: Container, tone: "blue" },
+  weather: { icon: CloudSun, tone: "blue" },
 };
 
 const NAMES = {
@@ -56,6 +58,7 @@ const NAMES = {
   links: "widgets.links",
   player: "player.nowPlaying",
   docker: "widgets.docker",
+  weather: "widgets.weather",
 } as const satisfies Record<WidgetKind, string>;
 
 const INFO_NAMES = {
@@ -69,6 +72,9 @@ const INFO_NAMES = {
   seconds: "home.info.seconds",
   cities: "home.info.cities",
   network: "home.info.network",
+  hourly: "home.info.hourly",
+  daily: "home.info.daily",
+  details: "home.info.details",
 } as const satisfies Record<WidgetInfo, string>;
 
 /** The widget's name in the interface language. */
@@ -116,6 +122,8 @@ function Content({ widget, metrics, summary }: Props) {
       return <PlayerWidget size={widget.size} />;
     case "docker":
       return <DockerWidget size={widget.size} />;
+    case "weather":
+      return <WeatherWidget widget={widget} />;
   }
 }
 

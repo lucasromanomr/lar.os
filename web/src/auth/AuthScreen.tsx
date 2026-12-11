@@ -8,6 +8,7 @@ import { Logo } from "@/shell/common/Logo";
 import { Wallpaper } from "@/shell/common/Wallpaper";
 import { authErrorKey } from "./authError";
 import { CodeStep } from "./CodeStep";
+import { PasskeyButton } from "./PasskeyButton";
 import { type SetupProblem, setupProblem } from "./setupRules";
 import styles from "./AuthScreen.module.css";
 
@@ -80,6 +81,7 @@ export function AuthScreen({ mode, onDone }: Props) {
         <Button type="submit" variant="primary" size="lg" disabled={busy} icon={<ArrowRight aria-hidden="true" />} className={styles.submit}>
           {t(setup ? "auth.setup.submit" : "auth.signin.submit")}
         </Button>
+        {!setup && <PasskeyButton onDone={onDone} onError={(text) => setError({ field: "password", text })} />}
       </form>
     </main>
   );

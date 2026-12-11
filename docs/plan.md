@@ -65,7 +65,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
 | 5c Encrypted, scheduled backup with restore | Core | ⏳ |
-| 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); next passkeys, members' Files home |
+| 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); passkeys (`docs/features/passkeys.md`); next members' Files home, per-app/folder/share permissions |
 | 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
 
 ## Stage 6: Parity with Home io 2.0 (local features) ⏳
@@ -76,7 +76,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
 | L9 | Export and import settings with a password | Core |
 | L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
-| L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
+| L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 — 🟡 search on desktop and handheld done (`docs/features/global-search.md`); FTS5 file index to do | Core + Interface |
 | L12 | Monitor history (1 hour and 1 day) | Core |
 | L13 | Link shortcuts on the desktop ✅ | Interface |
 | L14 | Custom app from Compose, URL, `docker run` or a form ✅ | Apps and Store |

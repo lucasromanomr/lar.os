@@ -19,6 +19,7 @@ pub mod links;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
@@ -34,5 +35,6 @@ pub mod updates;
 pub mod users;
 pub mod vms;
 pub mod volumes;
+pub mod weather;
 
 pub use sqlx::SqlitePool;
