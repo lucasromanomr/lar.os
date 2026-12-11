@@ -76,6 +76,16 @@ async fn failed_install_cleans_up_but_keeps_existing_data() {
     );
     let log = world.last_log();
     assert!(log.iter().any(|l| l.starts_with("The install failed")), "{log:?}");
+    // The containers' own output is kept before the cleanup removes them.
+    let said = log
+        .iter()
+        .position(|l| l == "[web] hello")
+        .expect("container output");
+    let cleaned = log
+        .iter()
+        .position(|l| l.starts_with("The install failed"))
+        .unwrap();
+    assert!(said < cleaned, "{log:?}");
     assert_eq!(
         log.last().map(String::as_str),
         Some("Failed: docker compose failed: container is unhealthy")
