@@ -3,6 +3,7 @@ import { request } from "./client";
 import type { EntryDto } from "./generated/EntryDto";
 import type { EntryInfoDto } from "./generated/EntryInfoDto";
 import type { FileIdentityDto } from "./generated/FileIdentityDto";
+import type { FileIndexDto } from "./generated/FileIndexDto";
 import type { FolderTagsDto } from "./generated/FolderTagsDto";
 import type { ListingDto } from "./generated/ListingDto";
 import type { SearchResultDto } from "./generated/SearchResultDto";
@@ -16,6 +17,7 @@ export type { EntryKindDto as FileKind } from "./generated/EntryKindDto";
 export type { TrashItemDto as TrashItem } from "./generated/TrashItemDto";
 export type { EntryInfoDto as EntryInfo } from "./generated/EntryInfoDto";
 export type { FileIdentityDto as FileIdentity } from "./generated/FileIdentityDto";
+export type { FileIndexDto as FileIndex } from "./generated/FileIndexDto";
 
 const q = encodeURIComponent;
 
@@ -38,6 +40,12 @@ export const filesApi = {
   identify: (path: string) => request<FileIdentityDto>("GET", `/v1/files/identify?path=${q(path)}`),
   /** Items below a folder whose names match; `params` from `searchParams` in the Files app. */
   search: (params: string) => request<SearchResultDto>("GET", `/v1/files/search?${params}`),
+  /** The file index behind the search (Settings › Files). */
+  index: () => request<FileIndexDto>("GET", "/v1/files/index"),
+  /** Off forgets every item; on starts a pass. */
+  setIndex: (enabled: boolean) => request<FileIndexDto>("PUT", "/v1/files/index", { enabled }),
+  /** Asks for a pass now ("Update now"). */
+  refreshIndex: () => request<void>("POST", "/v1/files/index/refresh"),
   /** The tagged items directly inside `dir`. */
   folderTags: (dir: string) => request<FolderTagsDto>("GET", `/v1/files/tags?path=${q(dir)}`),
   /** Replaces an item's tags; `[]` removes them. */
