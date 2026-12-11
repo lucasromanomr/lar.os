@@ -36,14 +36,6 @@ pub(super) fn device(encoder: VideoEncoder) -> Option<&'static Path> {
         .map(|(_, _, device)| Path::new(*device))
 }
 
-/// Arguments that go before the input.
-pub(super) fn input_args(encoder: VideoEncoder) -> Vec<&'static str> {
-    match encoder {
-        VideoEncoder::Vaapi => vec!["-vaapi_device", "/dev/dri/renderD128"],
-        _ => Vec::new(),
-    }
-}
-
 /// Tallest output: the CPU of a Pi keeps up with 720p, a GPU with 1080p.
 pub(super) fn max_height(encoder: VideoEncoder) -> u32 {
     if encoder.is_hardware() { 1080 } else { 720 }
@@ -118,8 +110,6 @@ mod tests {
         assert!(cpu.contains(&"libx264".to_owned()));
         let gpu = video_args(VideoEncoder::Vaapi);
         assert!(gpu[1].ends_with("hwupload") && gpu[1].contains("1080"));
-        assert_eq!(input_args(VideoEncoder::Vaapi).len(), 2);
-        assert!(input_args(VideoEncoder::Nvenc).is_empty());
     }
 
     #[test]

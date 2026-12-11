@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::MediaState;
+use super::acceleration::AccelerationDto;
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -20,23 +21,20 @@ pub struct VideoQuery {
 pub struct VideoInfoDto {
     /// Seconds; `null` when the file does not say.
     pub duration_seconds: Option<f64>,
-    /// `software`, `vaapi`, `nvenc` or `v4l2m2m`.
-    pub encoder: String,
-    /// The conversion runs on a GPU or video engine instead of the CPU.
-    pub hardware: bool,
+    /// What the conversion decodes and encodes on.
+    pub acceleration: AccelerationDto,
 }
 
 impl From<VideoInfo> for VideoInfoDto {
     fn from(info: VideoInfo) -> Self {
         Self {
             duration_seconds: info.duration_seconds,
-            encoder: info.encoder.as_str().to_owned(),
-            hardware: info.encoder.is_hardware(),
+            acceleration: info.acceleration.into(),
         }
     }
 }
 
-/// `GET /api/v1/media/video?path=<file>`: length and encoder, asked before a converted stream.
+/// `GET /api/v1/media/video?path=<file>`: length and acceleration, asked before a converted stream.
 pub async fn handle(
     State(state): State<MediaState>,
     Query(q): Query<VideoQuery>,

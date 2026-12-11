@@ -1,15 +1,18 @@
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::files::{ByteStream, RelativePath};
-use lar_domain::media::{VideoEncoder, VideoTranscoder};
+use lar_domain::media::{Acceleration, VideoDecoder, VideoEncoder, VideoTranscoder};
 
 /// A transcoder that streams its arguments back, so tests can see what reached it.
 pub struct FakeTranscoder;
 
 #[async_trait]
 impl VideoTranscoder for FakeTranscoder {
-    async fn encoder(&self) -> VideoEncoder {
-        VideoEncoder::Vaapi
+    async fn acceleration(&self) -> Acceleration {
+        Acceleration {
+            decoder: VideoDecoder::Drm,
+            encoder: VideoEncoder::Vaapi,
+        }
     }
 
     async fn duration(&self, path: &RelativePath) -> Result<Option<f64>, DomainError> {

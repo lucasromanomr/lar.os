@@ -20,12 +20,13 @@ describe("MediaViewer", () => {
   });
 
   it("switches to the server's conversion, then offers a download if that fails too", async () => {
-    const info = { durationSeconds: 120, encoder: "vaapi", hardware: true };
+    const acceleration = { decoder: "vaapi", hardwareDecode: true, encoder: "software", hardwareEncode: false };
+    const info = { durationSeconds: 120, acceleration };
     vi.spyOn(mediaApi, "videoInfo").mockResolvedValue(info);
     render(<MediaViewer entries={entries} path="M/b.mkv" onPath={vi.fn()} onDownload={vi.fn()} />);
     fireEvent.error(document.querySelector("video")!);
     expect(document.querySelector("video")?.getAttribute("src")).toBe("/api/v1/media/video/stream?path=M%2Fb.mkv&start=0");
-    expect(await screen.findByText(/GPU \(VAAPI\)/)).toBeTruthy();
+    expect((await screen.findByText(/GPU \(VA-API\)/)).textContent).toContain("encodes on processor");
     fireEvent.change(screen.getByRole("slider"), { target: { value: "60" } });
     expect(document.querySelector("video")?.getAttribute("src")).toContain("start=60");
     fireEvent.error(document.querySelector("video")!);
