@@ -15,9 +15,7 @@ import { Launcher } from "./launcher/Launcher";
 import { DesktopIcons } from "./icons/DesktopIcons";
 import { DesktopLinks } from "./links/DesktopLinks";
 import { useLinks } from "../common/links/linksStore";
-import { CommandPalette } from "./palette/CommandPalette";
-import { usePaletteCommands } from "./palette/usePaletteCommands";
-import { usePaletteShortcut } from "./palette/usePaletteShortcut";
+import { GlobalSearch } from "../common/search/GlobalSearch";
 import { MissionControl } from "./mission/MissionControl";
 import { useMissionControl } from "./mission/useMissionControl";
 import { SnapBar } from "./SnapBar";
@@ -42,7 +40,6 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const settings = useServerSettings();
   const [preview, setPreview] = useState<DragPreview | null>(null);
   const [launcher, setLauncher] = useState(false);
-  const [palette, setPalette] = useState(false);
   const mission = useMissionControl();
   // Mission Control closes the launcher (adjusting state during render, no effect needed).
   if (mission.active && launcher) setLauncher(false);
@@ -50,7 +47,6 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const { snap } = wm;
   const immersive = useImmersive(wm.top, mission.active, useCallback((id: string) => snap(id, "maximize"), [snap]));
   useDesktopShortcuts(wm);
-  usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
 
   // Tiles only for windows on screen, in opening order so they keep their places.
   const windows = wm.state.windows;
@@ -69,7 +65,6 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   }, [missionActive, hideMission, openWindow, closeDock]);
 
   useOpenAppRequests(open);
-  const commands = usePaletteCommands({ openApp: open, showMissionControl: mission.show, signOut: onSignOut });
 
   return (
     <div className={styles.desktop} data-immersive={immersive.active ? "" : undefined} data-dock-shown={immersive.dockShown ? "" : undefined}>
@@ -126,8 +121,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       </Isolate>
       {immersive.active && !immersive.dockShown && !launcher && <Grabber onShow={immersive.showDock} />}
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
-      {/* Mounted only while open, so every session starts with an empty search. */}
-      {palette && <CommandPalette open onOpenChange={setPalette} commands={commands} />}
+      <GlobalSearch openApp={open} showMissionControl={mission.show} signOut={onSignOut} />
     </div>
   );
 }

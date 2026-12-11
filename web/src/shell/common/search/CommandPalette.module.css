@@ -37,12 +37,17 @@
 
 .input {
   flex: 1;
+  appearance: none;
   min-width: 0;
   font-size: var(--text-title3);
   background: none;
   border: none;
   outline: none;
   color: var(--label);
+}
+
+.input::-webkit-search-cancel-button {
+  display: none;
 }
 
 .input:focus-visible {
@@ -74,13 +79,36 @@
   color: var(--label-on-accent);
 }
 
-.title {
+.text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
-  font-weight: var(--weight-medium);
+}
+
+.title,
+.subtitle {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.title {
+  font-weight: var(--weight-medium);
+}
+
+.subtitle {
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+}
+
+.heading {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--label-2);
 }
 
 .kind {
@@ -88,7 +116,8 @@
   color: var(--label-2);
 }
 
-.row[aria-selected="true"] .kind {
+.row[aria-selected="true"] .kind,
+.row[aria-selected="true"] .subtitle {
   color: inherit;
   opacity: 0.8;
 }
@@ -97,6 +126,21 @@
   padding: var(--space-5);
   text-align: center;
   color: var(--label-2);
+}
+
+/* A phone: the box sits near the top, above the on-screen keyboard. */
+@media (max-width: 640px) {
+  .palette {
+    top: calc(env(safe-area-inset-top) + var(--space-3));
+  }
+
+  .list {
+    max-height: 55dvh;
+  }
+
+  .row {
+    min-height: 48px;
+  }
 }
 
 @keyframes fade {
