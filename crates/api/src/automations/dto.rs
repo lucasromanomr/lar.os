@@ -1,0 +1,208 @@
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use lar_domain::DomainError;
+use lar_domain::apps::{AppId, ContainerAction};
+use lar_domain::automations::{
+    Action, Automation, AutomationName, Metric, NewAutomation, Outcome, Trigger, Weekdays,
+};
+use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
+use ts_rs::TS;
+
+/// When an automation runs. `kind` picks which other fields count:
+/// `daily` (minute, days), `every` (hours), `above` (metric, limit, minutes), `appDown` (app).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TriggerDto {
+    pub kind: String,
+    /// Local minutes since midnight.
+    #[ts(optional)]
+    pub minute: Option<u16>,
+    /// Bit 0 = Monday ... bit 6 = Sunday.
+    #[ts(optional)]
+    pub days: Option<u8>,
+    #[ts(optional)]
+    pub hours: Option<u8>,
+    /// `cpu`, `memory`, `temperature` or `disk`.
+    #[ts(optional)]
+    pub metric: Option<String>,
+    #[ts(optional)]
+    pub limit: Option<f32>,
+    #[ts(optional)]
+    pub minutes: Option<u8>,
+    #[ts(optional)]
+    pub app: Option<String>,
+}
+
+/// What an automation does: `notify`, or `start`/`stop`/`restart` with `app`.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ActionDto {
+    pub kind: String,
+    #[ts(optional)]
+    pub app: Option<String>,
+}
+
+/// How the last run went.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OutcomeDto {
+    pub at: String,
+    /// English reason when it failed.
+    pub error: Option<String>,
+}
+
+/// One automation.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AutomationDto {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: String,
+    pub trigger: TriggerDto,
+    pub action: ActionDto,
+    pub enabled: bool,
+    pub last: Option<OutcomeDto>,
+}
+
+/// Body of `POST /api/v1/automations`.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NewAutomationDto {
+    pub name: String,
+    pub trigger: TriggerDto,
+    pub action: ActionDto,
+}
+
+fn missing(field: &str) -> DomainError {
+    DomainError::Invalid(format!("{field} is required for this kind"))
+}
+
+impl TriggerDto {
+    fn into_domain(self) -> Result<Trigger, DomainError> {
+        match self.kind.as_str() {
+            "daily" => Trigger::daily(
+                self.minute.ok_or_else(|| missing("minute"))?,
+                self.days.map_or(Ok(Weekdays::ALL), Weekdays::new)?,
+            ),
+            "every" => Trigger::every(self.hours.ok_or_else(|| missing("hours"))?),
+            "above" => Trigger::above(
+                Metric::parse(self.metric.as_deref().unwrap_or_default())?,
+                self.limit.ok_or_else(|| missing("limit"))?,
+                self.minutes.ok_or_else(|| missing("minutes"))?,
+            ),
+            "appDown" => Ok(Trigger::AppDown {
+                app: AppId::parse(self.app.as_deref().unwrap_or_default())?,
+            }),
+            _ => Err(DomainError::Invalid("unknown trigger kind".into())),
+        }
+    }
+}
+
+impl From<Trigger> for TriggerDto {
+    fn from(t: Trigger) -> Self {
+        match t {
+            Trigger::Daily { minute, days } => Self {
+                kind: "daily".into(),
+                minute: Some(minute),
+                days: Some(days.bits()),
+                ..Self::default()
+            },
+            Trigger::Every { hours } => Self {
+                kind: "every".into(),
+                hours: Some(hours),
+                ..Self::default()
+            },
+            Trigger::Above {
+                metric,
+                limit,
+                minutes,
+            } => Self {
+                kind: "above".into(),
+                metric: Some(metric.as_str().into()),
+                limit: Some(limit),
+                minutes: Some(minutes),
+                ..Self::default()
+            },
+            Trigger::AppDown { app } => Self {
+                kind: "appDown".into(),
+                app: Some(app.as_str().into()),
+                ..Self::default()
+            },
+        }
+    }
+}
+
+impl ActionDto {
+    fn into_domain(self) -> Result<Action, DomainError> {
+        if self.kind == "notify" {
+            return Ok(Action::Notify);
+        }
+        let action: ContainerAction = self.kind.parse()?;
+        Ok(Action::App {
+            app: AppId::parse(self.app.as_deref().unwrap_or_default())?,
+            action,
+        })
+    }
+}
+
+impl From<Action> for ActionDto {
+    fn from(a: Action) -> Self {
+        match a {
+            Action::Notify => Self {
+                kind: "notify".into(),
+                app: None,
+            },
+            Action::App { app, action } => {
+                let kind = match action {
+                    ContainerAction::Start => "start",
+                    ContainerAction::Stop => "stop",
+                    ContainerAction::Restart => "restart",
+                };
+                Self {
+                    kind: kind.into(),
+                    app: Some(app.as_str().into()),
+                }
+            }
+        }
+    }
+}
+
+impl NewAutomationDto {
+    pub(super) fn into_domain(self) -> Result<NewAutomation, DomainError> {
+        Ok(NewAutomation {
+            name: AutomationName::new(&self.name)?,
+            trigger: self.trigger.into_domain()?,
+            action: self.action.into_domain()?,
+        })
+    }
+}
+
+impl From<Outcome> for OutcomeDto {
+    fn from(o: Outcome) -> Self {
+        let t: SystemTime = UNIX_EPOCH + Duration::from_secs(u64::try_from(o.at).unwrap_or(0));
+        Self {
+            at: OffsetDateTime::from(t).format(&Rfc3339).unwrap_or_default(),
+            error: o.error,
+        }
+    }
+}
+
+impl From<Automation> for AutomationDto {
+    fn from(a: Automation) -> Self {
+        Self {
+            id: a.id,
+            name: a.name.as_str().into(),
+            trigger: a.trigger.into(),
+            action: a.action.into(),
+            enabled: a.enabled,
+            last: a.last.map(Into::into),
+        }
+    }
+}

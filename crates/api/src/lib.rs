@@ -6,6 +6,7 @@
 pub mod account;
 pub mod apps;
 pub mod auth;
+pub mod automations;
 pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
@@ -100,6 +101,7 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/notifications",
             notifications::routes(state.notifications),
         )
+        .nest("/api/v1/automations", automations::routes(state.automations))
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))

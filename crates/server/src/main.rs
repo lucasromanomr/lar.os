@@ -3,6 +3,7 @@
 
 mod account_wiring;
 mod apps_wiring;
+mod automations_wiring;
 mod backup_check;
 mod backups_wiring;
 mod cloud_drives_wiring;
@@ -365,6 +366,8 @@ async fn main() -> anyhow::Result<()> {
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
+    let (automations, check_automations) =
+        automations_wiring::build(db.clone(), &apps.state, notifier.clone());
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
@@ -656,6 +659,7 @@ async fn main() -> anyhow::Result<()> {
         dns,
         power,
         notifications,
+        automations,
         disks,
         remote_mounts,
         cloud_drives: cloud.state,
@@ -800,6 +804,7 @@ async fn main() -> anyhow::Result<()> {
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
+    let automations_loop = automations_wiring::spawn(check_automations, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(
         refresh_disks,
         notifier,
@@ -867,6 +872,7 @@ async fn main() -> anyhow::Result<()> {
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
         let _ = tokio::join!(
             disk_monitor,
+            automations_loop,
             sampler,
             indexer,
             schedule,

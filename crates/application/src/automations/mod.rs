@@ -2,6 +2,7 @@
 //! the ones that are due.
 
 mod add_automation;
+mod apps_bridge;
 mod check_automations;
 #[cfg(test)]
 mod fakes;
@@ -12,6 +13,7 @@ mod runner;
 mod update_automation;
 
 pub use add_automation::{AddAutomation, MAX_AUTOMATIONS};
+pub use apps_bridge::AppsBridge;
 pub use check_automations::CheckAutomations;
 pub use list_automations::ListAutomations;
 pub use remove_automation::RemoveAutomation;
