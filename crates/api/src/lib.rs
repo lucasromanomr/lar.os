@@ -37,6 +37,7 @@ pub mod two_factor;
 pub mod updates;
 pub mod users;
 pub mod volumes;
+pub mod wireguard;
 
 use axum::routing::{any, get};
 use axum::{Router, middleware};
@@ -83,6 +84,7 @@ pub fn router(state: AppState) -> Router {
         )
         .nest("/api/v1/shares", shares::routes(state.shares))
         .nest("/api/v1/ssh", ssh::routes(state.ssh))
+        .nest("/api/v1/wireguard", wireguard::routes(state.wireguard))
         .nest(
             "/api/v1/remote-mounts",
             remote_mounts::routes(state.remote_mounts),

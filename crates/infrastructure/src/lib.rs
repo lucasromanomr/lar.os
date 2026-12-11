@@ -33,5 +33,6 @@ pub mod two_factor;
 pub mod updates;
 pub mod users;
 pub mod volumes;
+pub mod wireguard;
 
 pub use sqlx::SqlitePool;

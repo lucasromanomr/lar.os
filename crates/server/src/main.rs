@@ -24,6 +24,7 @@ mod shares_wiring;
 mod store_wiring;
 mod two_factor_wiring;
 mod updates_wiring;
+mod wireguard_wiring;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -555,6 +556,7 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+    let wireguard = wireguard_wiring::build(db.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -688,6 +690,7 @@ async fn main() -> anyhow::Result<()> {
         },
         share_links,
         volumes: volumes_state,
+        wireguard,
         docker_space,
         imports,
         gateway: gateway_state,
