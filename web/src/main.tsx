@@ -11,6 +11,7 @@ import { registerServiceWorker } from "./pwa/registerServiceWorker";
 import { reloadOnStaleBuild } from "./lib/staleBuild";
 import { watchDisplayCorners } from "./lib/displayCorners";
 import { watchViewport } from "./lib/viewport";
+import { showViewportProbe, viewportProbeEnabled } from "./lib/viewportProbe";
 import { changeAppearance } from "./shell/common/serverSettings";
 import "./design/base/index.css";
 
@@ -27,6 +28,7 @@ blockZoom();
 registerServiceWorker();
 reloadOnStaleBuild();
 watchViewport();
+if (viewportProbeEnabled(window.location.search, window.localStorage)) showViewportProbe();
 watchDisplayCorners();
 
 const shareToken = shareTokenFrom(window.location.pathname);
