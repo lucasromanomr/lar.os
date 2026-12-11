@@ -63,7 +63,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
 | 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; "SSH only over the tailnet" in Settings > Advanced (`docs/features/ssh.md`) |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
-| 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
+| 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | 🔄 WireGuard server API (`docs/features/wireguard.md`); screen next; DDNS ⏳ |
 | 5c Encrypted, scheduled backup with restore: plans, runs, restore (API) 🔄; Settings page, schedule, restore test (D6) | Core | 🔄 |
 | 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); passkeys (`docs/features/passkeys.md`); next members' Files home, per-app/folder/share permissions |
 | 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |

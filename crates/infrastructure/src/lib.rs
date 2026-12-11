@@ -37,5 +37,6 @@ pub mod users;
 pub mod vms;
 pub mod volumes;
 pub mod weather;
+pub mod wireguard;
 
 pub use sqlx::SqlitePool;
