@@ -77,7 +77,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L9 | Export and import settings with a password | Core |
 | L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
-| L12 | Monitor history (1 hour and 1 day) | Core |
+| L12 | Monitor history (1 hour, 1 day and 1 week) ✅ (`docs/features/system-monitor.md#history`) | Core |
 | L13 | Link shortcuts on the desktop ✅ | Interface |
 | L14 | Custom app from Compose, URL, `docker run` or a form ✅ | Apps and Store |
 | L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network ✅ | Apps and Store |
@@ -115,7 +115,7 @@ After parity. Order follows value and effort in the benchmark.
 
 | Item | What | Front |
 |---|---|---|
-| D1 | Monitor card with LarOS's own resource usage | Core |
+| D1 | Monitor card with LarOS's own resource usage ✅ | Core |
 | D2 | Timeline of every change with Undo | Core |
 | D3 | App update with automatic rollback | Apps and Store |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |
