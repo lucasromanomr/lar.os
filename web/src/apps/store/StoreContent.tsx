@@ -33,7 +33,7 @@ type Props = {
 
 /** The Store's content panel: an app's page, Discover, Sources or a list. */
 export function StoreContent(p: Props) {
-  if (p.detail) return <AppDetail id={p.detail} />;
+  if (p.detail) return <AppDetail id={p.detail} onOpenApp={p.onOpenApp} />;
   if (p.view.kind === "sources") return <SourcesPage sources={p.sources} onChanged={p.onSourcesChanged} />;
   if (p.view.kind !== "discover") {
     return <ListPage view={p.view} options={p.options} onOptions={p.onOptions} installed={p.installed} updates={p.updates} onOpenApp={p.onOpenApp} />;

@@ -5,22 +5,23 @@ import { t } from "@/i18n";
 import { useContext } from "react";
 import { DetailFacts } from "./DetailFacts";
 import { SourcesContext } from "./installed";
+import { SimilarApps } from "./SimilarApps";
 import { GetButton } from "./GetButton";
 import { appGlyph, categoryName, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
 import styles from "./Detail.module.css";
 
-/** Product page of one app: header band, screenshots, description, what's new and facts. */
-export function AppDetail({ id }: { id: string }) {
+/** Product page of one app: header band, screenshots, description, what's new, facts and similar apps. */
+export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: string) => void }) {
   const app = useAsync(id, () => storeApi.app(id));
   if (app.failed) {
     return <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={app.reload}>{t("common.retry")}</Button>} />;
   }
   if (!app.data) return <Spinner label={t("common.loading")} className={styles.spinner} />;
-  return <DetailBody app={app.data} />;
+  return <DetailBody app={app.data} onOpenApp={onOpenApp} />;
 }
 
-function DetailBody({ app }: { app: StoreAppDto }) {
+function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: string) => void }) {
   const glyph = appGlyph(app.category);
   const thirdParty = useContext(SourcesContext).get(app.storeId)?.builtin === false;
   return (
@@ -79,6 +80,7 @@ function DetailBody({ app }: { app: StoreAppDto }) {
       )}
 
       <DetailFacts app={app} />
+      <SimilarApps app={app} onOpenApp={onOpenApp} />
     </article>
   );
 }

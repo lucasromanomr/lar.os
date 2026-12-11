@@ -20,6 +20,8 @@ pub struct StoreAppFilter {
     /// Category name, ignoring case.
     pub category: Option<String>,
     pub query: Option<SearchText>,
+    /// Only apps of this source (`casaos`, or an added store's id).
+    pub source: Option<String>,
     /// Also list apps made for other architectures (marked as not running here).
     pub all_architectures: bool,
     pub sort: StoreSort,
@@ -74,6 +76,7 @@ impl ListStoreApps {
                     .is_none_or(|c| l.app.category.eq_ignore_ascii_case(c.trim()))
             })
             .filter(|l| filter.query.as_ref().is_none_or(|q| l.app.matches(q)))
+            .filter(|l| filter.source.as_deref().is_none_or(|s| l.app.store_id == s))
             .collect();
         if filter.sort == StoreSort::Updated {
             // Stable sort: apps with the same date keep the catalog's name order.
@@ -113,6 +116,16 @@ mod tests {
             ids(None, None, None).await,
             ["acao", "jellyfin", "pihole", "plex"]
         );
+    }
+
+    #[tokio::test]
+    async fn filters_by_source() {
+        let only = |source: &str| StoreAppFilter {
+            source: Some(source.into()),
+            ..StoreAppFilter::default()
+        };
+        assert_eq!(listed(None, only("test")).await.len(), 4);
+        assert!(listed(None, only("bigbear")).await.is_empty());
     }
 
     #[tokio::test]

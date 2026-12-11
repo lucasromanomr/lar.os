@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -9,12 +10,17 @@ use lar_domain::store::{AppId, CatalogCache, StoreApp, StoreCategory};
 pub struct StoreHome {
     pub featured: Vec<Arc<StoreApp>>,
     pub recommended: Vec<Arc<StoreApp>>,
+    /// The apps the catalogs changed last, newest first (only apps with a date).
+    pub recently_updated: Vec<Arc<StoreApp>>,
     pub categories: Vec<StoreCategory>,
     /// Apps this server can install.
     pub app_count: usize,
     /// When the catalog was downloaded; `None` means there is no catalog yet.
     pub fetched_at: Option<SystemTime>,
 }
+
+/// How many apps the "recently updated" shelf shows.
+const RECENT: usize = 12;
 
 /// Use case: the store's front page, with only apps that run on this server.
 #[derive(Clone)]
@@ -48,9 +54,19 @@ impl GetStoreHome {
                 .cloned()
                 .collect()
         };
+        let mut recently_updated: Vec<Arc<StoreApp>> = catalog
+            .apps()
+            .iter()
+            .filter(|a| a.updated_at.is_some() && runs_here(a))
+            .cloned()
+            .collect();
+        // Stable: same-day apps keep the catalog's name order. `YYYY-MM-DD` compares as text.
+        recently_updated.sort_by_key(|a| Reverse(a.updated_at.clone()));
+        recently_updated.truncate(RECENT);
         Ok(StoreHome {
             featured: pick(catalog.featured()),
             recommended: pick(catalog.recommended()),
+            recently_updated,
             categories: catalog.categories_for(self.arch.as_deref()),
             app_count: catalog.apps().iter().filter(|a| runs_here(a)).count(),
             fetched_at: Some(catalog.fetched_at()),
@@ -75,6 +91,7 @@ mod tests {
             .unwrap();
         assert_eq!(names(&home.featured), ["Jellyfin"]);
         assert_eq!(names(&home.recommended), ["Ação"]);
+        assert_eq!(names(&home.recently_updated), ["Plex", "Jellyfin"]);
         assert_eq!(home.categories.len(), 2);
         assert_eq!(home.app_count, 3);
         assert!(home.fetched_at.is_some());

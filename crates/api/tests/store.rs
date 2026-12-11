@@ -15,6 +15,7 @@ async fn home_lists_picks_for_this_server() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(ids(&json["featured"]), ["jellyfin"]);
     assert_eq!(ids(&json["recommended"]), ["pihole"]);
+    assert_eq!(ids(&json["recentlyUpdated"]), ["jellyfin", "pihole"]);
     assert_eq!(json["featured"][0]["tagline"], "Jellyfin em português");
     assert_eq!(json["featured"][0]["webPort"], 8096);
     assert_eq!(json["categories"][0]["name"], "Media");
@@ -61,6 +62,10 @@ async fn list_can_show_every_architecture_and_sort_by_update() {
     assert_eq!(json[2]["updatedAt"], "2026-10-09");
     let (_, json) = send(loaded(), "GET", "/api/v1/store/apps?arch=here&sort=name").await;
     assert_eq!(ids(&json), ["jellyfin", "pihole"]);
+    let (_, json) = send(loaded(), "GET", "/api/v1/store/apps?source=casaos").await;
+    assert_eq!(ids(&json), ["jellyfin", "pihole"]);
+    let (_, json) = send(loaded(), "GET", "/api/v1/store/apps?source=bigbear").await;
+    assert!(ids(&json).is_empty());
 }
 
 #[tokio::test]
