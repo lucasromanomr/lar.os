@@ -33,7 +33,7 @@ body {
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html {
     height: 100vh;
-    height: 100lvh;
+    height: max(100lvh, calc(100% + var(--screen-gap, 0px)));
   }
 }
 

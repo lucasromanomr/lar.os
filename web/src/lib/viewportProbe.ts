@@ -6,7 +6,7 @@
 const KEY = "lar.debug.viewport";
 
 /** CSS lengths measured with a hidden probe, by the name shown in the readout. */
-const LENGTHS = ["100%", "100vh", "100lvh", "100dvh", "100svh", "env(safe-area-inset-top)", "env(safe-area-inset-bottom)", "var(--screen-bottom)"];
+const LENGTHS = ["100%", "100vh", "100lvh", "100dvh", "100svh", "env(safe-area-inset-top)", "env(safe-area-inset-bottom)", "var(--screen-gap, 0px)", "var(--screen-bottom)"];
 
 /** Turns the readout on or off from the address (`?debug=viewport` / `?debug=off`) and says whether it is on. */
 export function viewportProbeEnabled(search: string, storage: Pick<Storage, "getItem" | "setItem" | "removeItem">): boolean {
@@ -36,7 +36,8 @@ export function viewportReport(win: Window): string[] {
     `screen ${win.screen.width}×${win.screen.height} · dpr ${win.devicePixelRatio}`,
     `inner ${win.innerWidth}×${win.innerHeight}`,
     `visual ${Math.round(vv?.width ?? 0)}×${Math.round(vv?.height ?? 0)} @${Math.round(vv?.offsetTop ?? 0)} ×${(vv?.scale ?? 1).toFixed(2)}`,
-    `client ${win.document.documentElement.clientHeight} · scroll ${win.scrollY}`,
+    `client ${win.document.documentElement.clientHeight} · scroll ${win.scrollY} · standalone ${String((win.navigator as { standalone?: boolean }).standalone)}`,
+    `orientation ${win.screen.orientation?.type ?? "?"}`,
     ...LENGTHS.map((length) => `${length} ${measure(win.document, length)}`),
   ];
 }
