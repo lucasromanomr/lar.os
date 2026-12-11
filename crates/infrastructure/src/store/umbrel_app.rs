@@ -34,8 +34,14 @@ struct Manifest {
     tor_only: bool,
 }
 
-/// Converts one app. The error says why the app was skipped.
-pub(crate) fn convert(manifest: &str, compose: &str, store_id: &str) -> Result<StoreApp, String> {
+/// Converts one app. `gallery` is where the store keeps images it names by file
+/// name alone (umbrelOS's official store); the error says why the app was skipped.
+pub(crate) fn convert(
+    manifest: &str,
+    compose: &str,
+    store_id: &str,
+    gallery: Option<&str>,
+) -> Result<StoreApp, String> {
     let m: Manifest = serde_json::from_value(umbrel_compose::first_document(manifest)?)
         .map_err(|e| format!("invalid umbrel-app.yml: {e}"))?;
     let id = AppId::normalize(&m.id).map_err(|e| e.to_string())?;
@@ -50,6 +56,23 @@ pub(crate) fn convert(manifest: &str, compose: &str, store_id: &str) -> Result<S
     }
     let adapted = umbrel_compose::adapt(compose, &m.id, m.port)?;
     let name = m.name.trim();
+    let image = |file: &str| -> Option<String> {
+        web_link(file).or_else(|| {
+            let file = file.trim();
+            let plain = !file.is_empty()
+                && file
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
+            gallery
+                .filter(|_| plain && !file.starts_with('.'))
+                .map(|host| format!("{host}{}/{file}", m.id))
+        })
+    };
+    let icon = if m.icon.trim().is_empty() {
+        "icon.svg"
+    } else {
+        m.icon.as_str()
+    };
     Ok(StoreApp {
         store_id: store_id.to_owned(),
         source_app_id: Some(m.id.clone()),
@@ -65,9 +88,9 @@ pub(crate) fn convert(manifest: &str, compose: &str, store_id: &str) -> Result<S
         category: title_case(&m.category),
         developer: m.developer.trim().to_owned(),
         author: m.submitter.trim().to_owned(),
-        icon: web_link(&m.icon).unwrap_or_default(),
+        icon: image(icon).unwrap_or_default(),
         thumbnail: None,
-        screenshots: m.gallery.iter().filter_map(|g| web_link(g)).collect(),
+        screenshots: m.gallery.iter().filter_map(|g| image(g)).collect(),
         architectures: Vec::new(),
         web_port: adapted.web_port,
         web_path: web_path(Some(m.path)),
@@ -144,7 +167,7 @@ defaultPassword: \"\"
 
     #[test]
     fn converts_the_manifest_and_compose() {
-        let app = convert(MANIFEST, COMPOSE, "sparkles").unwrap();
+        let app = convert(MANIFEST, COMPOSE, "sparkles", None).unwrap();
         assert_eq!(app.id.as_str(), "sparkles-hello-world");
         assert_eq!(app.source_app_id.as_deref(), Some("sparkles-hello-world"));
         assert_eq!(app.name, "Hello World");
@@ -163,6 +186,24 @@ defaultPassword: \"\"
     }
 
     #[test]
+    fn links_images_of_the_official_store() {
+        let manifest =
+            "id: jellyfin\nname: Jellyfin\ngallery: [1.webp, ../x.png, https://cdn.example/2.png]\n";
+        let app = convert(manifest, COMPOSE, "umbrel", Some("https://gallery.example/")).unwrap();
+        assert_eq!(app.icon, "https://gallery.example/jellyfin/icon.svg");
+        assert_eq!(
+            app.screenshots,
+            [
+                "https://gallery.example/jellyfin/1.webp",
+                "https://cdn.example/2.png"
+            ]
+        );
+        let elsewhere = convert(manifest, COMPOSE, "s", None).unwrap();
+        assert_eq!(elsewhere.icon, "");
+        assert_eq!(elsewhere.screenshots, ["https://cdn.example/2.png"]);
+    }
+
+    #[test]
     fn skips_apps_that_need_umbrel_itself() {
         for (key, value) in [
             ("dependencies", "[bitcoin]"),
@@ -170,9 +211,9 @@ defaultPassword: \"\"
             ("deterministicPassword", "true"),
         ] {
             let manifest = format!("id: x\nname: X\n{key}: {value}\n");
-            assert!(convert(&manifest, COMPOSE, "s").is_err(), "{key}");
+            assert!(convert(&manifest, COMPOSE, "s", None).is_err(), "{key}");
         }
-        assert!(convert("id: ''\nname: X\n", COMPOSE, "s").is_err());
-        assert!(convert("id: [", COMPOSE, "s").is_err());
+        assert!(convert("id: ''\nname: X\n", COMPOSE, "s", None).is_err());
+        assert!(convert("id: [", COMPOSE, "s", None).is_err());
     }
 }
