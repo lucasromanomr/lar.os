@@ -11,6 +11,7 @@ mod docker_events;
 mod docker_images;
 mod docker_networks;
 mod docker_pull;
+mod docker_traffic;
 mod host;
 mod host_gpu_probe;
 mod local_app_files;

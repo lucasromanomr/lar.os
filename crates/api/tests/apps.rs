@@ -13,12 +13,14 @@ use axum::http::{Request, StatusCode};
 use futures_util::stream;
 use http_body_util::BodyExt;
 use lar_api::apps::{self, AppsState};
-use lar_application::apps::{ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, JobBoard, ListApps};
+use lar_application::apps::{
+    ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, JobBoard, ListApps, ListAppsUsage,
+};
 use lar_domain::DomainError;
 use lar_domain::apps::{
     AppContainer, AppId, AppRepository, AppSource, ComposeProject, ContainerAction, ContainerEngine,
     ContainerState, ContainerStats, ContainerUsage, InstalledApp, LogLine, LogLines, LogQuery, LogSource,
-    PublishedPort, WebScheme,
+    NetworkTotals, PublishedPort, WebScheme,
 };
 use tower::ServiceExt;
 
@@ -147,6 +149,10 @@ impl ContainerEngine for Engine {
                 cpu_percent: 12.5,
                 memory_bytes: 300,
                 memory_limit_bytes: 8000,
+                network: Some(NetworkTotals {
+                    rx_bytes: 5_000,
+                    tx_bytes: 700,
+                }),
             },
         }])
     }
@@ -164,7 +170,8 @@ fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
         control: ControlApp::new(repo.clone(), engine.clone()),
         logs: GetAppLogs::new(repo.clone(), engine.clone()),
         download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
-        stats: GetAppStats::new(repo, engine.clone()),
+        stats: GetAppStats::new(repo.clone(), engine.clone()),
+        usage: ListAppsUsage::new(repo, engine.clone()),
     };
     (
         axum::Router::new().nest("/api/v1/apps", apps::routes(state)),
@@ -343,6 +350,25 @@ async fn stats_sum_containers() {
     assert_eq!(json["cpuPercent"], 12.5);
     assert_eq!(json["memoryBytes"], 300);
     assert_eq!(json["containers"][0]["memoryLimitBytes"], 8000);
+    assert_eq!(json["network"]["rxBytes"], 5_000);
+    assert_eq!(json["containers"][0]["network"]["txBytes"], 700);
+}
+
+#[tokio::test]
+async fn usage_lists_every_app() {
+    let (app, _) = app_with(true);
+    let (status, _, json) = send(&app, "GET", "/api/v1/apps/usage").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json[0]["id"], "jellyfin");
+    assert_eq!(json[0]["usage"]["network"]["rxBytes"], 5_000);
+}
+
+#[tokio::test]
+async fn usage_without_docker_is_unavailable() {
+    let (app, _) = app_with(false);
+    let (status, _, json) = send(&app, "GET", "/api/v1/apps/usage").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(json["code"], "unavailable");
 }
 
 #[tokio::test]
@@ -357,6 +383,7 @@ async fn every_route_needs_a_session() {
         ("GET", "/api/v1/apps/jellyfin/logs?tail=50"),
         ("GET", "/api/v1/apps/jellyfin/logs?follow=true"),
         ("GET", "/api/v1/apps/jellyfin/stats"),
+        ("GET", "/api/v1/apps/usage"),
         ("GET", "/api/v1/apps/jellyfin/logs/download"),
     ] {
         let (status, _, json) = send(&app, method, uri).await;

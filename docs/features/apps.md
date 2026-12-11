@@ -33,6 +33,7 @@ We studied three systems before writing ours.
 - Start follows container creation order (Compose creates dependencies first); stop follows the reverse order.
 - Logs merge the output of all the app's containers, each line tagged with its service and whether it came from stdout or stderr; `tail` from 1 to 5000 lines (default 200).
 - CPU use is "% of one core" (4 busy cores = 400%), computed like `docker stats`; memory excludes the file cache the kernel can reclaim.
+- Network use is the bytes each container received and sent since it started, summed over its interfaces and then over the app's containers. A container on the host network (`network_mode: host`) has no counters of its own, so its traffic is unknown (`null`), never 0; an app whose containers are all like that has `network: null`. The counters restart at zero with the container. Speeds are not computed here: the Monitor divides the change between two readings by the time between them (see [`system-monitor.md`](system-monitor.md#apps)).
 
 ### Installing
 - **Rendering.** Store and custom files get the same substitutions, and only for names the LarOS knows (`$AppID`, `$PUID`, `$PGID`, `$TZ`; any other `$VAR` is left for Compose): `PUID`/`PGID` come from `LAR_APPS_PUID`/`LAR_APPS_PGID` (default 1000) and `TZ` from the host. Bind sources under `/DATA` move under `LAR_FILES_ROOT`. Named volumes, including `external: true` ones a migration keeps, are written as given.
@@ -178,7 +179,8 @@ The Apps window shows each app's container logs live, with search (matches highl
 | `POST /api/v1/apps/{id}/start` · `stop` · `restart` | Acts on all the app's containers; 204 |
 | `GET /api/v1/apps/{id}/logs?tail=200` | Last lines as JSON; with `follow=true`, SSE with one `log` event per line |
 | `GET /api/v1/apps/{id}/logs/download?service=&tail=10000` | Plain-text attachment `<id>-logs-<YYYYMMDDTHHMMSSZ>.txt`, one `service \| line` per line, streamed; `tail` is capped at 100,000 |
-| `GET /api/v1/apps/{id}/stats` | CPU and memory, summed and per container (takes about 1 s) |
+| `GET /api/v1/apps/{id}/stats` | CPU, memory and `network` (`{ rxBytes, txBytes }` or `null`), summed and per container (takes about 1 s) |
+| `GET /api/v1/apps/usage` | `[{ id, usage }]`: the same as `stats` for every installed app at once, read in parallel (about 1 s in all); a stopped app has no containers and reads 0; 503 `unavailable` when Docker is down and an app is installed |
 | `GET /api/v1/apps/plan?storeId=` | `InstallPreviewDto`: `supported`, `installed`, `permissions` (with `elevated`), `ports` (`port`, `target`, `protocol`, `hostPort`, `inUse`, `suggestion`), `webPort` |
 | `POST /api/v1/apps/install` | `{ storeId, ports?: { "8080": 8090 }, approved?: PermissionsDto }` → 202 `{ jobId, appId }`; 409 `app_permissions_unapproved` when the app is elevated and `approved` does not cover it |
 | `POST /api/v1/apps/custom/convert` | `{ kind: "compose", compose }` · `{ kind: "url", url }` · `{ kind: "dockerRun", command }` · `{ kind: "form", form }` → `{ compose, warnings, preview: InstallPreviewDto }`; 400 `invalid` with the reason, 503 `unavailable` when a link cannot be downloaded |

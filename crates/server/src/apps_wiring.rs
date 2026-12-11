@@ -10,9 +10,9 @@ use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
     AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckUpdates, ControlApp, ConvertCustomApp,
     DownloadAppLogs, EditAppCompose, FollowJobLog, GetAppCompose, GetAppLogs, GetAppSettings, GetAppStats,
-    GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs,
-    ListPresence, PlanInstall, RemoveApp, RepairAppPermissions, ResetAppCompose, RollbackApp, UpdateApp,
-    UpdateAppSettings, WatchAppEvents,
+    GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListAppsUsage,
+    ListJobs, ListPresence, PlanInstall, RemoveApp, RepairAppPermissions, ResetAppCompose, RollbackApp,
+    UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
@@ -91,7 +91,8 @@ pub fn build(
             control: ControlApp::new(repo.clone(), engine.clone()),
             logs: GetAppLogs::new(repo.clone(), engine.clone()),
             download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
-            stats: GetAppStats::new(repo, engine),
+            stats: GetAppStats::new(repo.clone(), engine.clone()),
+            usage: ListAppsUsage::new(repo, engine),
         },
         jobs: AppJobsState {
             plan: PlanInstall::new(rt.clone()),

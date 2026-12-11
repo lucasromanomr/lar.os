@@ -1,6 +1,7 @@
 // Calls of the Store (`/api/v1/store`) and Apps (`/api/v1/apps`) features.
 import type { AppsOverviewDto } from "./generated/AppsOverviewDto";
 import type { AppUsageDto } from "./generated/AppUsageDto";
+import type { AppUsageEntryDto } from "./generated/AppUsageEntryDto";
 import type { LogLineDto } from "./generated/LogLineDto";
 import type { RefreshDto } from "./generated/RefreshDto";
 import type { StoreAppDto } from "./generated/StoreAppDto";
@@ -14,7 +15,7 @@ export type { AppDto } from "./generated/AppDto";
 export type { AppStatusDto as AppStatus } from "./generated/AppStatusDto";
 export type { PresenceDto } from "./generated/PresenceDto";
 export type { ContainerDto } from "./generated/ContainerDto";
-export type { AppsOverviewDto, AppUsageDto, LogLineDto, StoreAppDto, StoreAppSummaryDto, StoreCategoryDto, StoreHomeDto };
+export type { AppsOverviewDto, AppUsageDto, AppUsageEntryDto, LogLineDto, StoreAppDto, StoreAppSummaryDto, StoreCategoryDto, StoreHomeDto };
 
 export type AppAction = "start" | "stop" | "restart";
 
@@ -43,6 +44,8 @@ export const appsApi = {
   overview: () => request<AppsOverviewDto>("GET", "/v1/apps"),
   act: (id: string, action: AppAction) => request<void>("POST", `/v1/apps/${encodeURIComponent(id)}/${action}`),
   stats: (id: string) => request<AppUsageDto>("GET", `/v1/apps/${encodeURIComponent(id)}/stats`),
+  /** CPU, memory and network byte counters of every installed app (about a second). */
+  usage: () => request<AppUsageEntryDto[]>("GET", "/v1/apps/usage"),
   logs: (id: string, tail: number) => request<LogLineDto[]>("GET", `/v1/apps/${encodeURIComponent(id)}/logs?tail=${tail}`),
 };
 

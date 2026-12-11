@@ -34,7 +34,7 @@ pub use app_source::AppSource;
 pub use approval::{Accepted, ComposeDigest, needs_consent, require_consent};
 pub use compose::{ComposeFile, DataMount, PortProtocol, RenderSettings, ServicePort};
 pub use compose_url::{ComposeUrl, is_public_ip};
-pub use container::{AppContainer, ContainerState, ContainerStats, PublishedPort};
+pub use container::{AppContainer, ContainerState, ContainerStats, NetworkTotals, PublishedPort};
 pub use container_engine::{ContainerAction, ContainerEngine, ContainerUsage};
 pub use custom_source::{AppForm, ComposeSources, ConvertedCompose, CustomSource, FormPort, FormVolume};
 pub use data_owner::{ContainerUser, DataFolder, FolderOwner, OwnershipReport, folder_owner};
