@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 import { downloadUrl, filesApi, type FileEntry } from "@/api/files";
+import { saveText } from "@/api/fileText";
 import { errorText } from "../lib/messages";
 import { filesPrefs } from "./useFilesPrefs";
 import { joinPath } from "../lib/path";
 
 const NONE: ReadonlySet<string> = new Set();
 
-export type NameDialogState = { mode: "newFolder" } | { mode: "rename"; entry: FileEntry } | null;
+export type NameDialogState = { mode: "newFolder" } | { mode: "newText" } | { mode: "rename"; entry: FileEntry } | null;
 
 /** Starts a browser download without leaving the app. */
 export function startDownload(entry: FileEntry): void {
@@ -22,6 +23,8 @@ export function startDownload(entry: FileEntry): void {
 /** Folder actions and the name dialog; failures go to `setNotice`. */
 export function useFileActions(dir: string, reload: () => void, setNotice: (text: string) => void) {
   const [dialog, setDialog] = useState<NameDialogState>(null);
+  // A text file just made with "New Text File"; the folder opens it in the editor.
+  const [created, setCreated] = useState<FileEntry | null>(null);
 
   /** Runs the dialog's action; resolves to an error sentence to show in the dialog, or null. */
   const submitName = useCallback(
@@ -29,6 +32,7 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
       if (!dialog) return null;
       try {
         if (dialog.mode === "newFolder") await filesApi.mkdir(joinPath(dir, name));
+        else if (dialog.mode === "newText") setCreated(await saveText(joinPath(dir, name), "", "create"));
         else await filesApi.rename(dialog.entry.path, name);
       } catch (error) {
         return errorText(error);
@@ -70,8 +74,8 @@ export function useFileActions(dir: string, reload: () => void, setNotice: (text
   }, []);
 
   return useMemo(
-    () => ({ dialog, setDialog, submitName, trash, confirmTrash, leaving, download }),
-    [dialog, submitName, trash, confirmTrash, leaving, download],
+    () => ({ dialog, setDialog, submitName, trash, confirmTrash, leaving, download, created, clearCreated: () => setCreated(null) }),
+    [dialog, submitName, trash, confirmTrash, leaving, download, created],
   );
 }
 

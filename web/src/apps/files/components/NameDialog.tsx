@@ -12,9 +12,10 @@ export type NameDialogProps = {
   onSubmit: (name: string) => Promise<string | null>;
 };
 
-/** Asks for a name: "New Folder" or "Rename". Validates like the server before sending. */
+/** Asks for a name: "New Folder", "New Text File" or "Rename". Validates like the server before sending. */
 export function NameDialog({ state, onClose, onSubmit }: NameDialogProps) {
-  const initial = state.mode === "rename" ? state.entry.name : t("files.dialog.untitledFolder");
+  const initial = state.mode === "rename" ? state.entry.name : state.mode === "newText" ? t("files.dialog.untitledText") : t("files.dialog.untitledFolder");
+  const title = state.mode === "rename" ? t("files.dialog.renameTitle", { name: initial }) : state.mode === "newText" ? t("files.dialog.newTextTitle") : t("files.dialog.newFolderTitle");
   const [name, setName] = useState(initial);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,7 @@ export function NameDialog({ state, onClose, onSubmit }: NameDialogProps) {
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={state.mode === "rename" ? t("files.dialog.renameTitle", { name: initial }) : t("files.dialog.newFolderTitle")}
+      title={title}
       actions={
         <>
           <Button onClick={onClose}>{t("files.dialog.cancel")}</Button>
