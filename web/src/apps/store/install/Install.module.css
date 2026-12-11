@@ -126,3 +126,9 @@
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
+
+/* The app's variables, under the permissions and ports. */
+.envSection {
+  display: grid;
+  gap: var(--space-2);
+}

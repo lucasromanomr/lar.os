@@ -9,7 +9,7 @@ vi.mock("@/api/appJobs", () => ({ jobsApi: api }));
 
 const settings: AppSettingsDto = {
   autoUpdate: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", binds: [],
-  displayName: null, iconUrl: null, ports: [], env: [{ service: "web", name: "TOKEN", value: "s3cret" }], volumes: [], labels: [], services: ["web"], filePorts: [],
+  displayName: null, iconUrl: null, ports: [], env: [{ service: "web", name: "TOKEN", value: "s3cret" }], volumes: [], labels: [], services: ["web"], filePorts: [], notes: null,
 };
 
 const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;

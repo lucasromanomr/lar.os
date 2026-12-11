@@ -73,6 +73,12 @@ function plan(storeId: string): InstallPreviewDto {
       { service: "web", port: 8096, target: 8096, protocol: "tcp", hostPort: 8096, inUse: true, suggestion: 8097 },
       { service: "web", port: 1900, target: 1900, protocol: "udp", hostPort: 1900, inUse: false, suggestion: null },
     ],
+    notes: { en: "Default username: `admin`\nDefault password: `changeme`", ptBr: "Usuário padrão: `admin`\nSenha padrão: `changeme`" },
+    env: [
+      { services: ["web"], name: "TZ", value: "America/Sao_Paulo", need: "set", description: null },
+      { services: ["web"], name: "ACCESS_TOKEN", value: "", need: "missing", description: { en: "Token from your account page", ptBr: "Token da página da sua conta" } },
+      { services: ["web"], name: "JWT_SECRET", value: "", need: "generated", description: null },
+    ],
   };
 }
 
@@ -86,7 +92,7 @@ function convert(body: ConvertRequest): ConvertedAppDto {
   return {
     compose: body.kind === "compose" ? body.compose : CONVERTED,
     warnings: body.kind === "dockerRun" ? ["--rm is ignored: apps are kept until removed"] : [],
-    preview: { ...base, name: "Web", webPort: 8080, ports, permissions: { ...base.permissions, sharedFolders: ["/DATA/web"] } },
+    preview: { ...base, name: "Web", webPort: 8080, ports, notes: null, env: [], permissions: { ...base.permissions, sharedFolders: ["/DATA/web"] } },
   };
 }
 
