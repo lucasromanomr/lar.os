@@ -20,7 +20,7 @@ hyper-util.workspace = true
 mime_guess.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-time.workspace = true
+time = { workspace = true, features = ["parsing"] }
 tokio.workspace = true
 tokio-util = { workspace = true, features = ["rt"] }
 tower-http.workspace = true

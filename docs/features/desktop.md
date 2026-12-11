@@ -54,10 +54,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - The layout is a pure function (`web/src/shell/wm/overview.ts`) with unit tests.
 
 ## Search (⌘K)
-- ⌘K on a Mac, Ctrl+K elsewhere, opens a search box in the upper middle of the screen; the same keys or Escape close it.
-- It finds apps, Settings pages (opening Settings right at that page) and quick actions: light, dark or automatic appearance, and sign out. New apps and Settings pages appear on their own, since the list is built from the app registry and `apps/settings/pages.ts`.
-- Matching ignores case and accents. A title that starts with the query ranks first, then a word of the title, then the title containing it, then hidden keywords (for example "theme" or "tema"). A query of several words matches when each word starts a word of the title or keywords. At most 8 results show.
-- Arrow keys move the highlight (wrapping around), Enter runs it, a click runs a row. The box is a combobox with a listbox, so screen readers follow the highlight.
+⌘K (Ctrl+K), or the search button in the server pill, opens the global search: apps, installed apps and their actions, Settings options, files, Store apps and links. See `global-search.md`.
 
 ## Link shortcuts
 Link tiles open web pages in a new tab; see `links.md`. They are desktop icons like the apps: they sit on the same invisible grid, drag to any free cell (positions saved in the shared desktop layout as `link:<id>`) and right-click or long-press to open, edit or remove. The first cell under the server pill keeps the tile that adds a link. Links can't go into the Dock.

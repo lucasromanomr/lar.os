@@ -10,8 +10,8 @@ use lar_api::files::{FilesState, HomeFolders};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
-    StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::User;
@@ -51,6 +51,7 @@ pub fn files_state(
             Arc::new(FfmpegThumbnailer::open(root, shared.thumbnails.clone())?),
         ),
         upload: UploadFile::new(store.clone()),
+        save_text: SaveText::new(store.clone()),
         start_upload: StartUpload::new(store.clone(), uploads.clone()),
         upload_status: UploadStatus::new(uploads.clone()),
         append_upload: AppendUpload::new(store.clone(), uploads.clone()),
