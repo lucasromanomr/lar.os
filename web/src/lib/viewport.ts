@@ -54,9 +54,12 @@ export function resetZoom(win: Window = window): boolean {
 }
 
 /**
- * Makes the browser lay the page out again from scratch: the root grows by a pixel for one
- * frame. iOS then recomputes the fixed layers and safe areas it kept from before the app went
- * to the background.
+ * Makes the browser lay the page out and paint it again from scratch: for two frames the root
+ * grows by a pixel and carries `data-relayout`, which puts the interface on a fresh compositing
+ * layer (design/base/reset.css). iOS then recomputes the fixed layers and safe areas it kept from
+ * before the app went to the background, and redraws the glass panes, whose blurred backdrop
+ * and background it can leave blank after a resume. Two frames, not one: a change undone in the
+ * next frame's callback would never reach the screen.
  */
 export function relayout(win: Window = window): void {
   const root = win.document.documentElement;
@@ -64,8 +67,10 @@ export function relayout(win: Window = window): void {
   root.dataset.relayout = "";
   root.style.minHeight = "calc(100% + 1px)";
   win.requestAnimationFrame(() => {
-    root.style.minHeight = "";
-    delete root.dataset.relayout;
+    win.requestAnimationFrame(() => {
+      root.style.minHeight = "";
+      delete root.dataset.relayout;
+    });
   });
 }
 

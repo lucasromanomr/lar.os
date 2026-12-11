@@ -84,18 +84,25 @@ describe("returning to the app", () => {
     window.dispatchEvent(new Event("resize"));
     expect(document.documentElement.style.minHeight).toBe("calc(100% + 1px)");
     frames[0]?.(0);
+    frames[1]?.(0);
     stop();
   });
 
-  it("grows the root for one frame only", () => {
+  it("grows the root and marks it for two frames only", () => {
     const frames: FrameRequestCallback[] = [];
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
     relayout();
     relayout();
     expect(document.documentElement.style.minHeight).toBe("calc(100% + 1px)");
+    expect(document.documentElement.dataset.relayout).toBe("");
     expect(frames).toHaveLength(1);
     frames[0]?.(0);
+    // Still on for the frame that paints it.
+    expect(document.documentElement.style.minHeight).toBe("calc(100% + 1px)");
+    expect(frames).toHaveLength(2);
+    frames[1]?.(0);
     expect(document.documentElement.style.minHeight).toBe("");
+    expect(document.documentElement.dataset.relayout).toBeUndefined();
   });
 });
 
