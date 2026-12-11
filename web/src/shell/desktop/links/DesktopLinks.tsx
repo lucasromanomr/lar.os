@@ -7,6 +7,7 @@ import { LinkDialog } from "../../common/links/LinkDialog";
 import { linkMenuItems } from "../../common/links/LinkMenu";
 import { hostOf, toneFor } from "../../common/links/linkVisual";
 import { loadLinks, useLinks } from "../../common/links/linksStore";
+import { serverUrl, useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import styles from "./DesktopLinks.module.css";
 
 /** Editing state: closed, adding, or the link being edited. */
@@ -18,6 +19,7 @@ type Editing = null | "new" | Link;
  */
 export function DesktopLinks() {
   const { links } = useLinks();
+  useServerAddresses();
   const [editing, setEditing] = useState<Editing>(null);
   useEffect(() => {
     // A failed load leaves the column with only the add tile; the next sign-in tries again.
@@ -30,7 +32,7 @@ export function DesktopLinks() {
         {links.map((link) => (
           <li key={link.id}>
             <ContextMenuArea items={linkMenuItems(link, setEditing)}>
-              <a className={styles.tile} href={link.url} target="_blank" rel="noopener noreferrer" title={hostOf(link.url)}>
+              <a className={styles.tile} href={serverUrl(link.url)} target="_blank" rel="noopener noreferrer" title={hostOf(link.url)}>
                 <AppIcon icon={Globe} tone={toneFor(link.url)} size={52} />
                 <span className={styles.label}>{link.title}</span>
               </a>

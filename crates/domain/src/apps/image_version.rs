@@ -54,6 +54,8 @@ pub struct LocalImage {
     pub version: Option<String>,
     /// When the image was built.
     pub created: Option<OffsetDateTime>,
+    /// The user it runs as (`Config.User`); `None` or empty means root.
+    pub user: Option<String>,
 }
 
 impl LocalImage {

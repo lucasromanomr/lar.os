@@ -168,6 +168,7 @@ impl ImageStore for World {
             repo_digests: vec![format!("{}@sha256:1", image.repository)],
             version: None,
             created: None,
+            user: None,
         }))
     }
     async fn remote_digest(&self, _: &ImageRef) -> Result<String, DomainError> {
@@ -242,6 +243,17 @@ impl AppFiles for World {
     }
     async fn remove_data(&self, _: &AppId) -> Result<(), DomainError> {
         Ok(())
+    }
+    async fn own_data_folders(
+        &self,
+        _: &AppId,
+        folders: &[lar_domain::apps::DataFolder],
+        _: bool,
+    ) -> Result<lar_domain::apps::OwnershipReport, DomainError> {
+        Ok(lar_domain::apps::OwnershipReport {
+            created: 0,
+            fixed: folders.len() as u32,
+        })
     }
 }
 

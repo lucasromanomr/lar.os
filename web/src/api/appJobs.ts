@@ -33,13 +33,14 @@ import type { PresenceOverviewDto } from "./generated/PresenceOverviewDto";
 import type { JobTicketDto } from "./generated/JobTicketDto";
 import type { PermissionsDto } from "./generated/PermissionsDto";
 import type { PlannedPortDto } from "./generated/PlannedPortDto";
+import type { RepairPermissionsDto } from "./generated/RepairPermissionsDto";
 import type { RestartPolicyDto } from "./generated/RestartPolicyDto";
 import type { ServiceImageDto } from "./generated/ServiceImageDto";
 import { request } from "./client";
 
 export type { AppComposeDto, ComposeCheckDto, EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto };
 export type { AppPresenceDto, JobLogDto, JobLogLineDto, PresenceDto, PresenceEventDto, PresenceOverviewDto };
-export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, AppVersionsDto, ImagePolicyDto, RestartPolicyDto, ServiceImageDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto };
+export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, AppVersionsDto, ImagePolicyDto, RestartPolicyDto, ServiceImageDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto, RepairPermissionsDto };
 
 const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
 
@@ -58,6 +59,7 @@ export const jobsApi = {
   saveCompose: (id: string, yaml: string) => request<JobTicketDto>("PUT", `${app(id)}/compose`, { yaml }),
   resetCompose: (id: string) => request<JobTicketDto>("DELETE", `${app(id)}/compose`),
   rollback: (id: string) => request<JobTicketDto>("POST", `${app(id)}/rollback`),
+  repairPermissions: (id: string) => request<RepairPermissionsDto>("POST", `${app(id)}/repair-permissions`),
   remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
   jobs: () => request<JobDto[]>("GET", "/v1/apps/jobs"),
   jobLog: (jobId: number) => request<JobLogDto>("GET", `/v1/apps/jobs/${jobId}/log`),

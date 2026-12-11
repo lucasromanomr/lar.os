@@ -104,11 +104,13 @@ impl AppsRuntime {
 
     /// Keeps `base` as the app's original file (and as the file the user
     /// accepted), then brings the app up with its saved settings applied.
+    /// Installs, updates and rollbacks come this way, so they also repair
+    /// the owners of the app's data folders.
     pub(super) async fn start(&self, job: &JobHandle, base: &ComposeFile) -> Result<(), DomainError> {
         let id = job.app();
         let settings = self.settings.get(id).await?;
         super::consent::keep_base(self, id, base).await?;
-        self.launch(job, base, &settings).await
+        self.bring_up(job, base, &settings, true).await
     }
 
     /// Writes `base` with `settings` applied as the file the app runs from and
@@ -119,6 +121,18 @@ impl AppsRuntime {
         base: &ComposeFile,
         settings: &AppSettings,
     ) -> Result<(), DomainError> {
+        self.bring_up(job, base, settings, false).await
+    }
+
+    /// [`Self::launch`], creating the app's missing data folders first and,
+    /// with `repair`, handing root-owned ones to the app's user.
+    async fn bring_up(
+        &self,
+        job: &JobHandle,
+        base: &ComposeFile,
+        settings: &AppSettings,
+        repair: bool,
+    ) -> Result<(), DomainError> {
         let id = job.app();
         if settings.network == AppNetwork::Shared {
             self.networks.ensure_network(SHARED_NETWORK).await?;
@@ -127,10 +141,9 @@ impl AppsRuntime {
             GpuMode::Auto => self.gpu.detect().await?,
             GpuMode::None => GpuDevices::default(),
         };
-        let path = self
-            .files
-            .write_compose(id, &base.with_settings(settings, &gpu).to_yaml()?)
-            .await?;
+        let file = base.with_settings(settings, &gpu);
+        let path = self.files.write_compose(id, &file.to_yaml()?).await?;
+        self.prepare_data(job, &file, repair).await;
         job.phase(JobPhase::Starting, "starting containers");
         let output = |line: ComposeLine| job.log(compose_level(&line.text), line.text.trim());
         self.compose.up(&id.project(), &path, &output).await

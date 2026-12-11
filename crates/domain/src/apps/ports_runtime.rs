@@ -7,7 +7,9 @@ use std::pin::Pin;
 
 use async_trait::async_trait;
 
-use super::{AppEvent, AppId, ComposeProject, EventStream, ImageRef, LocalImage};
+use super::{
+    AppEvent, AppId, ComposeProject, DataFolder, EventStream, ImageRef, LocalImage, OwnershipReport,
+};
 use crate::DomainError;
 
 /// One line Compose printed while it worked.
@@ -79,6 +81,17 @@ pub trait AppFiles: Send + Sync {
     async fn remove_app(&self, id: &AppId) -> Result<(), DomainError>;
     /// Deletes the app's data folder.
     async fn remove_data(&self, id: &AppId) -> Result<(), DomainError>;
+    /// Creates each missing `folders` entry inside the app's data folder,
+    /// owned by its owner. With `repair`, existing entries below each folder
+    /// that belong to root are handed to its owner too. Links are never
+    /// followed and files are never created; nothing outside the app's data
+    /// folder is touched.
+    async fn own_data_folders(
+        &self,
+        id: &AppId,
+        folders: &[DataFolder],
+        repair: bool,
+    ) -> Result<OwnershipReport, DomainError>;
 }
 
 /// Port: Docker networks shared between apps.

@@ -1,0 +1,54 @@
+# Releases and betas
+
+## Channels and versions
+
+| Channel | Versions | Who gets them |
+|---|---|---|
+| **Stable** | `1.2.3` | everyone by default |
+| **Beta** | `1.3.0-beta.1`, `1.3.0-beta.2`, … | servers set to Beta in Settings › General; they also get stable versions, whichever is newer |
+
+Versions follow [semver](https://semver.org): a beta is lower than the stable version it leads to (`1.3.0-beta.2` < `1.3.0`). The version lives in one place, `[workspace.package] version` in `Cargo.toml` (also copied to `web/package.json`); the running server reports it, and the updater compares it with the releases.
+
+## What a release is
+
+A GitHub Release with tag `v<version>`, marked **pre-release** for betas, whose notes come from `docs/releases/<version>.md`, with four files:
+
+```
+lar-<version>-aarch64.tar.gz         Raspberry Pi 4/5 and other arm64 machines
+lar-<version>-aarch64.tar.gz.sha256
+lar-<version>-x86_64.tar.gz          PCs
+lar-<version>-x86_64.tar.gz.sha256
+```
+
+Each archive holds one folder `lar-<version>-<arch>/` with `bin/lar`, `web/`, `install.sh`, `uninstall.sh`, `lar.service`, `lar.env.example`, `backup-homeio.sh`, `INSTALL.md`, `LICENSE.md`, `LICENSING.md` and `VERSION`. `scripts/build-release.sh` builds them (cross-compiled with cargo-zigbuild against glibc 2.31; never on the Pi).
+
+These names are a contract: the in-app updater (`docs/features/updates.md`) and the installer (`deploy/get.sh`) look for exactly them.
+
+## Cutting a release
+
+Only the owner publishes releases, from his machine with the GitHub CLI signed in:
+
+```sh
+scripts/release.sh prepare 0.2.0-beta.1    # branch chore/release-0.2.0-beta.1: version bump + notes file
+# open the PR, wait for the checks, squash-merge it
+git switch main && git pull
+scripts/release.sh publish                 # tag v0.2.0-beta.1 + GitHub Release (pre-release)
+```
+
+- **Repository public**: `publish` only creates the release; `.github/workflows/release.yml` then builds both archives on GitHub and attaches them (a few minutes; `gh run watch`).
+- **Repository private** (Actions are skipped to save paid minutes): `publish` builds both archives on the machine and uploads them with the release.
+
+A release can also be created by hand on github.com (Releases › Draft a new release, tag `v<version>` on `main`, tick *Set as a pre-release* for a beta); once the repository is public the workflow attaches the archives the same way.
+
+## Beta to stable
+
+1. Betas `1.3.0-beta.N` go to the Beta channel while they are tested (the owner's own server runs Beta).
+2. When a beta is good, `scripts/release.sh prepare 1.3.0` and `publish`: the same code as the last beta, now on Stable.
+3. Fixes for a stable version are `1.3.1`, released the same way.
+
+## Checks before publishing
+
+- [ ] `scripts/ci.sh` green on `main`
+- [ ] Notes in `docs/releases/<version>.md` say what changed in plain words, with anything the user must do
+- [ ] For a stable release: the last beta ran on a real Raspberry Pi for at least a day
+- [ ] After publishing: the four files are attached, and a server on the channel shows the update

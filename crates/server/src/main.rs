@@ -97,7 +97,7 @@ use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
     SyncShares, UpdateShare,
 };
-use lar_application::system::{GetSystemMetrics, GetSystemSummary, ListProcesses};
+use lar_application::system::{GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses};
 use lar_application::tailscale::{
     ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
     InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
@@ -145,7 +145,9 @@ use lar_infrastructure::remote_mounts::{
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
 use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
-use lar_infrastructure::system::{ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe};
+use lar_infrastructure::system::{
+    InterfaceAddressProbe, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
+};
 use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use lar_infrastructure::volumes::StatvfsSpaceProbe;
@@ -607,6 +609,11 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            get_addresses: GetServerAddresses::new(
+                Arc::new(InterfaceAddressProbe::default()),
+                tailscale.clone(),
+                Arc::new(SystemClock),
+            ),
             shutdown: shutdown.child_token(),
             trial: config.trial,
         },

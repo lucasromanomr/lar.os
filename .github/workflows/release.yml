@@ -1,0 +1,51 @@
+# Builds the release archives when Lucas publishes a GitHub Release (directly,
+# or with scripts/release.sh publish) and attaches them to it:
+#   lar-<version>-aarch64.tar.gz(.sha256), lar-<version>-x86_64.tar.gz(.sha256)
+# Those names are what the in-app updater and deploy/get.sh download.
+#
+# Skipped while the repository is PRIVATE (no paid Actions minutes); there,
+# scripts/release.sh builds the archives locally and uploads them itself.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build again, e.g. v0.2.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Tag matches the version in Cargo.toml
+        run: |
+          version=$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version = "(.*)"/\1/p' Cargo.toml)
+          [[ "v$version" == "$TAG" ]] || { echo "::error::tag $TAG but Cargo.toml says $version"; exit 1; }
+      - name: Tools (zig, cargo-zigbuild)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          python3 -m pip install --user ziglang
+          cargo install cargo-zigbuild --locked
+      - name: Build both CPUs
+        run: scripts/build-release.sh all
+      - name: Attach to the release
+        run: gh release upload "$TAG" dist/lar-*.tar.gz dist/lar-*.tar.gz.sha256 --clobber

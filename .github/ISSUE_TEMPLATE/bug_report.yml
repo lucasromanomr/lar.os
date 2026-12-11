@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in LarOS does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Security problems go through SECURITY.md, never here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Files
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LarOS version
+      description: Settings › General › Software update, or `cat /opt/lar/VERSION`.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Update channel
+      options: [Stable, Beta, Built from source]
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine and system
+      placeholder: Raspberry Pi 5 8 GB, Raspberry Pi OS Bookworm 64-bit
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Browser and device
+      placeholder: Safari on iPad (iPadOS 26), Chrome on macOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output of `journalctl -u lar -n 100 --no-pager`. Remove anything private first.
+      render: text
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the open and closed issues and this is not a duplicate.
+          required: true
