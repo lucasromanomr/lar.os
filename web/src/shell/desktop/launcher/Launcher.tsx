@@ -1,10 +1,11 @@
-import { CircleMinus, ExternalLink, PanelBottom } from "@/design/icons";
+import { CircleMinus, ExternalLink, EyeOff, LayoutGrid, PanelBottom } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import { type CSSProperties, useState } from "react";
 import { APPS } from "@/apps/registry";
 import { AppIcon, ContextMenuArea, SearchField } from "@/design";
 import { t } from "@/i18n";
 import { useKept } from "../dock/dockStore";
+import { onDesk, setOnDesk, useDesk } from "../icons/deskStore";
 import { filterApps } from "./filterApps";
 import styles from "./Launcher.module.css";
 import { useCarryToDock } from "./useCarryToDock";
@@ -22,6 +23,7 @@ export function Launcher({ onOpen, onClose }: Props) {
   // Radix returns focus only to a Dialog.Trigger, and the launcher opens from several places.
   const [opener] = useState(() => document.activeElement);
   const dock = useKept();
+  const desk = useDesk();
   const carry = useCarryToDock(onClose);
   const carried = carry.carry ? APPS.find((app) => app.id === carry.carry?.id) : undefined;
   const apps = filterApps(APPS, query, (app) => t(app.titleKey));
@@ -68,6 +70,9 @@ export function Launcher({ onOpen, onClose }: Props) {
                     dock.kept.includes(app.id)
                       ? { label: t("home.removeFromDock"), icon: <CircleMinus />, onSelect: () => dock.toggle(app.id) }
                       : { label: t("dock.keep"), icon: <PanelBottom />, onSelect: () => dock.toggle(app.id) },
+                    onDesk(desk, app.id)
+                      ? { label: t("desktop.removeIcon"), icon: <EyeOff />, onSelect: () => setOnDesk(app.id, false) }
+                      : { label: t("desktop.showOnDesk"), icon: <LayoutGrid />, onSelect: () => setOnDesk(app.id, true) },
                   ]}
                 >
                   <button
