@@ -33,6 +33,7 @@ pub struct RestoreStatus {
 pub struct Activity {
     busy: AtomicBool,
     restore: Mutex<Option<RestoreStatus>>,
+    testing: Mutex<Option<PlanId>>,
 }
 
 /// Holds the feature busy until dropped; owned, so a background task can keep it.
@@ -64,6 +65,17 @@ impl Activity {
 
     pub fn restore(&self) -> Option<RestoreStatus> {
         self.restore.lock().map(|r| r.clone()).unwrap_or_default()
+    }
+
+    /// The plan whose restore test is running, if any.
+    pub fn testing(&self) -> Option<PlanId> {
+        self.testing.lock().map(|t| *t).unwrap_or_default()
+    }
+
+    pub(super) fn set_testing(&self, plan: Option<PlanId>) {
+        if let Ok(mut slot) = self.testing.lock() {
+            *slot = plan;
+        }
     }
 
     pub(super) fn set_restore(&self, status: RestoreStatus) {
