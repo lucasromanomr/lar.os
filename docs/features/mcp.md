@@ -52,6 +52,13 @@ and without opening anything the token was not meant to reach.
 - The endpoint itself is reachable by every signed-in account and every token scope; the rules
   apply to the forwarded calls, not to the endpoint.
 
+## Approvals
+
+Sensitive changes wait for the owner (see `approvals.md`). The tool answers an error with
+`approval_pending` and the id; every acting tool takes an optional `approval_id`, sent as the
+`X-Lar-Approval` header when the agent repeats the call after the person allowed it. The server
+instructions tell the model to do exactly that.
+
 ## Where it lives
 
 - `libs/mcp` (`lar-mcp`): protocol only (JSON-RPC, `initialize`, `ping`, `tools/list`,
@@ -61,6 +68,4 @@ and without opening anything the token was not meant to reach.
 
 ## Next
 
-- Approval on the desktop for sensitive actions made by tokens, and a simulation mode that shows
-  what an agent would do without doing it.
 - Tokens limited to some apps or folders.

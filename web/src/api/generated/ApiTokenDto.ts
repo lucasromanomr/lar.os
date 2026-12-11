@@ -6,6 +6,14 @@ import type { ApiTokenScopeDto } from "./ApiTokenScopeDto";
  */
 export type ApiTokenDto = { id: number, name: string, scope: ApiTokenScopeDto, 
 /**
+ * Changes are only described, never made (dry run).
+ */
+simulate: boolean, 
+/**
+ * Every change waits for approval, not only the sensitive ones.
+ */
+confirmAll: boolean, 
+/**
  * Last four characters of the secret.
  */
 hint: string, createdAt: string, 

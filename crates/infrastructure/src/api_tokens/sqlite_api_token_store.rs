@@ -3,7 +3,8 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::api_tokens::{
-    ApiToken, ApiTokenGrant, ApiTokenName, ApiTokenScope, ApiTokenSecret, ApiTokenStore, NewApiToken,
+    ApiToken, ApiTokenGrant, ApiTokenName, ApiTokenOptions, ApiTokenScope, ApiTokenSecret, ApiTokenStore,
+    NewApiToken,
 };
 use lar_domain::auth::{Role, User, Username};
 use sqlx::SqlitePool;
@@ -31,6 +32,8 @@ struct Row {
     id: i64,
     name: String,
     scope: String,
+    simulate: bool,
+    confirm_all: bool,
     hint: String,
     created_at: i64,
     expires_at: Option<i64>,
@@ -47,6 +50,10 @@ impl TryFrom<Row> for ApiToken {
                 .map_err(|e| DomainError::external("stored token name", e))?,
             scope: ApiTokenScope::parse(&row.scope)
                 .map_err(|e| DomainError::external("stored token scope", e))?,
+            options: ApiTokenOptions {
+                simulate: row.simulate,
+                confirm_all: row.confirm_all,
+            },
             hint: row.hint,
             created_at: time(row.created_at),
             expires_at: row.expires_at.map(time),
@@ -66,7 +73,7 @@ fn db(e: sqlx::Error) -> DomainError {
 /// The columns of [`Row`], as a literal so queries stay `&'static str`.
 macro_rules! columns {
     () => {
-        "id, name, scope, hint, created_at, expires_at, last_used_at"
+        "id, name, scope, simulate, confirm_all, hint, created_at, expires_at, last_used_at"
     };
 }
 
@@ -76,8 +83,9 @@ impl ApiTokenStore for SqliteApiTokenStore {
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         // The count and the insert are one statement, so two requests cannot both pass the limit.
         let row: Option<Row> = sqlx::query_as(concat!(
-            "INSERT INTO api_tokens (user_id, name, scope, secret_hash, hint, created_at, expires_at)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+            "INSERT INTO api_tokens
+                 (user_id, name, scope, secret_hash, hint, created_at, expires_at, simulate, confirm_all)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10
              WHERE (SELECT count(*) FROM api_tokens WHERE user_id = ?1) < ?8
              RETURNING ",
             columns!()
@@ -90,6 +98,8 @@ impl ApiTokenStore for SqliteApiTokenStore {
         .bind(unix(new.created_at))
         .bind(new.expires_at.map(unix))
         .bind(limit)
+        .bind(new.options.simulate)
+        .bind(new.options.confirm_all)
         .fetch_optional(&self.pool)
         .await
         .map_err(db)?;
@@ -116,6 +126,27 @@ impl ApiTokenStore for SqliteApiTokenStore {
         rows.into_iter().map(ApiToken::try_from).collect()
     }
 
+    async fn set_options(
+        &self,
+        user_id: i64,
+        id: i64,
+        options: ApiTokenOptions,
+    ) -> Result<ApiToken, DomainError> {
+        let row: Option<Row> = sqlx::query_as(concat!(
+            "UPDATE api_tokens SET simulate = ?, confirm_all = ? WHERE id = ? AND user_id = ? RETURNING ",
+            columns!()
+        ))
+        .bind(options.simulate)
+        .bind(options.confirm_all)
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(db)?;
+        row.ok_or_else(|| DomainError::NotFound("API token".into()))?
+            .try_into()
+    }
+
     async fn revoke(&self, user_id: i64, id: i64) -> Result<(), DomainError> {
         let done = sqlx::query("DELETE FROM api_tokens WHERE id = ? AND user_id = ?")
             .bind(id)
@@ -135,8 +166,8 @@ impl ApiTokenStore for SqliteApiTokenStore {
         now: SystemTime,
     ) -> Result<Option<(User, ApiTokenGrant)>, DomainError> {
         let now = unix(now);
-        let row: Option<(i64, String, String, i64, String)> = sqlx::query_as(
-            "SELECT u.id, u.username, u.role, t.id, t.scope FROM api_tokens t
+        let row: Option<(i64, String, String, i64, String, bool, bool)> = sqlx::query_as(
+            "SELECT u.id, u.username, u.role, t.id, t.scope, t.simulate, t.confirm_all FROM api_tokens t
              JOIN auth_users u ON u.id = t.user_id
              WHERE t.secret_hash = ? AND (t.expires_at IS NULL OR t.expires_at > ?)",
         )
@@ -145,7 +176,7 @@ impl ApiTokenStore for SqliteApiTokenStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(db)?;
-        let Some((user_id, username, role, token_id, scope)) = row else {
+        let Some((user_id, username, role, token_id, scope, simulate, confirm_all)) = row else {
             return Ok(None);
         };
         sqlx::query(
@@ -165,6 +196,10 @@ impl ApiTokenStore for SqliteApiTokenStore {
         };
         let grant = ApiTokenGrant {
             token_id,
+            options: ApiTokenOptions {
+                simulate,
+                confirm_all,
+            },
             scope: ApiTokenScope::parse(&scope)
                 .map_err(|e| DomainError::external("stored token scope", e))?,
         };
@@ -197,6 +232,7 @@ mod tests {
             user_id,
             name: ApiTokenName::parse("Claude").unwrap(),
             scope: ApiTokenScope::Act,
+            options: ApiTokenOptions::default(),
             secret: ApiTokenSecret::from_bytes([byte; 32]),
             created_at: now(),
             expires_at,
@@ -235,6 +271,24 @@ mod tests {
         store.revoke(user, second.id).await.unwrap();
         let ids: Vec<i64> = store.list(user).await.unwrap().iter().map(|t| t.id).collect();
         assert_eq!(ids.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn options_reach_the_grant() {
+        let (store, user, _) = store().await;
+        let made = store.create(new(user, 1, None), 5).await.unwrap();
+        let options = ApiTokenOptions {
+            simulate: true,
+            confirm_all: true,
+        };
+        assert_eq!(
+            store.set_options(user, made.id, options).await.unwrap().options,
+            options
+        );
+        assert!(store.set_options(user + 1, made.id, options).await.is_err());
+        let secret = ApiTokenSecret::from_bytes([1; 32]);
+        let (_, grant) = store.authenticate(&secret, now()).await.unwrap().unwrap();
+        assert_eq!(grant.options, options);
     }
 
     #[tokio::test]

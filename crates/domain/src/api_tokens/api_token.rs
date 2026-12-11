@@ -2,12 +2,22 @@ use std::time::SystemTime;
 
 use super::{ApiTokenName, ApiTokenScope, ApiTokenSecret};
 
+/// How a token's changes are handled, on top of its scope.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ApiTokenOptions {
+    /// Changes are never made: LarOS answers what it would have done (dry run).
+    pub simulate: bool,
+    /// Every change waits for the owner's approval, not only the sensitive ones.
+    pub confirm_all: bool,
+}
+
 /// A token as its owner sees it in the list. The secret is never part of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApiToken {
     pub id: i64,
     pub name: ApiTokenName,
     pub scope: ApiTokenScope,
+    pub options: ApiTokenOptions,
     /// Last four characters of the secret, to tell tokens apart.
     pub hint: String,
     pub created_at: SystemTime,
@@ -29,6 +39,7 @@ pub struct NewApiToken {
     pub user_id: i64,
     pub name: ApiTokenName,
     pub scope: ApiTokenScope,
+    pub options: ApiTokenOptions,
     pub secret: ApiTokenSecret,
     pub created_at: SystemTime,
     pub expires_at: Option<SystemTime>,
@@ -39,4 +50,5 @@ pub struct NewApiToken {
 pub struct ApiTokenGrant {
     pub token_id: i64,
     pub scope: ApiTokenScope,
+    pub options: ApiTokenOptions,
 }
