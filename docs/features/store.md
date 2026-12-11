@@ -14,7 +14,7 @@ Install and manage Docker apps with one click, from a large and maintained catal
 |---|---|
 | `id` | Folder name under `Apps/`, normalized to `[a-z0-9-]` (up to 63 characters; `Node-RED` becomes `node-red`, `llama.cpp` becomes `llama-cpp`). It is the same name the featured lists use, and it serves as Compose project name and URL segment. |
 | `sourceAppId` | The original `x-casaos.id` (`org.icewhale.jellyfin`), kept to recognize apps installed by CasaOS during a migration. |
-| `storeId` | The app's source (`casaos`). |
+| `storeId` | The app's source (`casaos`, or the id of an added store; see "Sources"). |
 | `name` | English `title`; without a title, the folder name. |
 | `tagline`, `description`, `releaseNotes` | Text per language. English: `en_US`, then `en_GB`, then any language present. Portuguese: `pt_BR`, then `pt_PT`. Plain text (no languages) counts as English. The API picks by `lang` and falls back to English. |
 | `notes` | `tips.before_install`: default sign-in details and first steps (OpenList: user `admin`, password `casaos`), per language as above. A few files put the per-language text straight under `tips`; that counts too. Plain text where `` `x` `` marks a value to copy; never rendered as HTML. Empty when missing. |
@@ -36,8 +36,18 @@ Rules for the catalog as a whole:
 - Categories follow the order of `category-list.json` (the `font` field becomes the icon); categories used by apps but missing from the list go last, without an icon; categories with no app are not shown.
 - YAML is read with `serde-saphyr` (anchors and `<<` accepted; duplicate keys rejected, as Docker Compose itself does).
 
+## Sources
+The store reads apps from one or more **sources**, kept in the `store_sources` table:
+- The **built-in** source (`casaos`) is the CasaOS store at `LAR_STORE_URL`. It can be turned off but not removed; its apps keep their plain ids (`jellyfin`) and only it fills Featured and Recommended.
+- **Outside** sources are stores the user adds by address: any `https://` link to a `.zip` or `.tar.gz` in the CasaOS layout (third-party CasaOS/ZimaOS stores such as Big Bear or the LinuxServer store). Plain `http://` is accepted only for this machine (a local mirror). Adding one downloads and reads it at once; an address that gives no valid app is refused (`store_source_unreachable`) and nothing is kept.
+- Each source gets a short id from its name (`Big Bear` → `bigbear`, `bigbear2` when taken; `[a-z0-9]`, at most 16). Its apps are listed as `<source>-<app>` (`bigbear-jellyfin`), so two stores never fight over a name and an installed app always points back to the copy it came from. Apps whose prefixed id would pass 63 characters are left out.
+- Every app says its source in `storeId`. Outside apps go through the same install checks as any other, including the approval of host-level power.
+- A source can be turned off (its apps leave the store, its saved catalog stays) or, when it is an outside one, removed (its saved catalog is deleted too). Apps already installed from it keep running; they no longer find newer versions in the store.
+- Each source's last catalog is saved in `<LAR_DATA_DIR>/store/sources/<id>/catalog.json`; the joined catalog the store shows stays in `<LAR_DATA_DIR>/store/catalog.json`.
+
 ## Catalog refresh
-- At start, a background task loads the disk cache (`<LAR_DATA_DIR>/store/catalog.json`) and then asks the source for the catalog; after that it repeats every 24 h. It stops when the server shuts down.
+- At start, a background task loads the disk cache (`<LAR_DATA_DIR>/store/catalog.json`) and then asks every enabled source for its catalog, one after the other; after that it repeats every 24 h. It stops when the server shuts down.
+- A source that fails keeps the catalog it had and is reported in `failed`; the refresh is an error only when every enabled source fails. When any source changed, the store's catalog is joined again; turning a source on or off, adding or removing one joins it again without downloading.
 - The request carries `If-None-Match` with the stored catalog's ETag; a `304` answer means "nothing changed" and nothing is downloaded or converted.
 - The download streams into an unnamed temporary file in `<LAR_DATA_DIR>/store/` (it disappears on its own), never fully in memory, with a 512 MB limit; conversion runs on a blocking thread.
 - Limits against hostile archives: at most 1 MiB per `docker-compose.yml` or list (bigger ones are skipped with a log warning), 2 GiB uncompressed for `.tar.gz`, at most 5,000 kept files and 64 MiB of kept text for the whole archive (past either, the whole read fails and the last good catalog stays), 20 s to connect, 60 s without data and 15 min in total.
@@ -56,7 +66,11 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 | `GET /api/v1/store/apps?category=&q=&arch=&sort=&lang=` | Light list (no description or compose), by name. `category` ignores case; `q` searches name, tagline (English and Portuguese) and developer, ignoring case and accents. `arch=all` also lists apps made for other processors (`arch=here`, the default, only this server's); `sort=updated` puts the most recently changed apps first (by `updatedAt`, apps without a date last, ties by name; `sort=name` is the default). Each entry says `runsHere`. Other values give `400`. |
 | `GET /api/v1/store/apps/{id}?lang=` | Everything about one app, with description, release notes, screenshots, the original compose and `runsHere`. `404` if it does not exist; `400` if the `id` is invalid. |
 | `GET /api/v1/store/categories` | Categories with the number of apps for this server. |
-| `POST /api/v1/store/refresh` | Refreshes now. Answers `changed`, `appCount` and `fetchedAt`. |
+| `POST /api/v1/store/refresh` | Refreshes now. Answers `changed`, `appCount`, `fetchedAt` and `failed` (ids of sources that could not be read). |
+| `GET /api/v1/store/sources` | The sources, built-in first: `id`, `name`, `url`, `kind`, `enabled`, `builtin`, `appCount`. |
+| `POST /api/v1/store/sources` | `{ name, url }`: reads the store and adds it (`201`). Errors: `store_source_name_invalid`, `store_source_url_invalid` (400), `store_source_exists` (409), `store_source_unreachable` (400). |
+| `PATCH /api/v1/store/sources/{id}` | `{ enabled }`: turns a source on or off (`204`). |
+| `DELETE /api/v1/store/sources/{id}` | Removes an outside source (`204`); `store_source_builtin` (409) for the built-in one. |
 
 ## Browsing
 - The sidebar (on a phone, the chip row on Discover) has Discover, **All apps**, **Installed** and **Updates**, then the categories. Installed and Updates show how many apps they hold.

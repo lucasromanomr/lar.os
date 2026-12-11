@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::store::{Catalog, CatalogSource};
+use lar_domain::store::{Catalog, CatalogSource, StoreSource};
 use reqwest::StatusCode;
 use reqwest::header::{ETAG, IF_NONE_MATCH};
 use tokio::io::AsyncWriteExt;
@@ -13,30 +13,23 @@ use super::casaos_archive;
 
 const WHAT: &str = "app catalog download";
 
-/// Adapter: downloads a CasaOS-format app store (`.zip` or `.tar.gz`) over
-/// HTTP(S), asking with the last ETag so an unchanged store costs one request.
+/// Adapter: downloads a CasaOS-format app store (`.zip` or `.tar.gz`) from a
+/// source's address, asking with the last ETag so an unchanged store costs one request.
 /// The download goes to an unnamed temporary file under `work_dir`, never
 /// whole into memory, and is converted on a blocking thread.
 #[derive(Debug)]
 pub struct CasaosCatalogSource {
     client: reqwest::Client,
-    url: String,
     work_dir: PathBuf,
     max_bytes: u64,
 }
 
 impl CasaosCatalogSource {
-    /// Store id given to every app this source reads.
-    pub const STORE_ID: &str = "casaos";
     /// Default download limit. The release zip is under 2 MB; a whole branch
     /// download, images included, is about 250 MB.
     pub const MAX_BYTES: u64 = 512 * 1024 * 1024;
 
-    pub fn new(
-        url: impl Into<String>,
-        work_dir: impl Into<PathBuf>,
-        max_bytes: u64,
-    ) -> Result<Self, DomainError> {
+    pub fn new(work_dir: impl Into<PathBuf>, max_bytes: u64) -> Result<Self, DomainError> {
         // reqwest is built without a default TLS provider. ring cross-compiles
         // to the Pi with no extra tooling (aws-lc needs cmake); rustls marks it
         // deprecated only for lacking post-quantum key exchange, which a public
@@ -52,7 +45,6 @@ impl CasaosCatalogSource {
             .map_err(|e| DomainError::external(WHAT, e))?;
         Ok(Self {
             client,
-            url: url.into(),
             work_dir: work_dir.into(),
             max_bytes,
         })
@@ -89,8 +81,8 @@ impl CasaosCatalogSource {
 
 #[async_trait]
 impl CatalogSource for CasaosCatalogSource {
-    async fn fetch(&self, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
-        let mut req = self.client.get(&self.url);
+    async fn fetch(&self, source: &StoreSource, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
+        let mut req = self.client.get(source.url.as_str());
         if let Some(etag) = etag {
             req = req.header(IF_NONE_MATCH, etag);
         }
@@ -111,12 +103,13 @@ impl CatalogSource for CasaosCatalogSource {
             .map(str::to_owned);
         let file = self.download(res).await?;
         let fetched_at = SystemTime::now();
+        let store_id = source.id.to_string();
         let catalog = tokio::task::spawn_blocking(move || {
-            casaos_archive::read_catalog(BufReader::new(file), Self::STORE_ID, new_etag, fetched_at)
+            casaos_archive::read_catalog(BufReader::new(file), &store_id, new_etag, fetched_at)
         })
         .await
         .map_err(|e| DomainError::external(WHAT, e))??;
-        tracing::info!(apps = catalog.apps().len(), "app catalog downloaded");
+        tracing::info!(source = %source.id, apps = catalog.apps().len(), "app catalog downloaded");
         Ok(Some(catalog))
     }
 }
@@ -162,8 +155,31 @@ mod tests {
         (format!("http://{addr}"), hits)
     }
 
-    fn source(url: String, dir: &tempfile::TempDir, max: u64) -> CasaosCatalogSource {
-        CasaosCatalogSource::new(url, dir.path().join("store"), max).unwrap()
+    /// The adapter with one source to ask.
+    struct Under {
+        adapter: CasaosCatalogSource,
+        store: StoreSource,
+    }
+
+    impl Under {
+        async fn fetch(&self, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
+            self.adapter.fetch(&self.store, etag).await
+        }
+    }
+
+    fn source(url: String, dir: &tempfile::TempDir, max: u64) -> Under {
+        use lar_domain::store::{SourceId, SourceKind, SourceUrl};
+        Under {
+            adapter: CasaosCatalogSource::new(dir.path().join("store"), max).unwrap(),
+            store: StoreSource {
+                id: SourceId::parse("casaos").unwrap(),
+                name: "CasaOS".into(),
+                url: SourceUrl::parse(&url).unwrap(),
+                kind: SourceKind::Casaos,
+                enabled: true,
+                builtin: true,
+            },
+        }
     }
 
     #[tokio::test]

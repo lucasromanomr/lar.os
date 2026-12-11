@@ -251,7 +251,7 @@ async fn main() -> anyhow::Result<()> {
         confirm: ConfirmChange::new(network_changes.clone()),
     };
     let shutdown = CancellationToken::new();
-    let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
+    let (store, catalog) = store_wiring::build(&config.data_dir, db.clone(), &config.store_url)?;
     let apps = apps_wiring::build(&config, db.clone(), catalog, trash, &shutdown)?;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());

@@ -15,6 +15,8 @@ pub struct RefreshDto {
     pub changed: bool,
     pub app_count: u32,
     pub fetched_at: Option<String>,
+    /// Sources that could not be read this time (they keep their last apps).
+    pub failed: Vec<String>,
 }
 
 pub async fn handle(State(state): State<StoreState>) -> Result<Json<RefreshDto>, ApiError> {
@@ -23,5 +25,6 @@ pub async fn handle(State(state): State<StoreState>) -> Result<Json<RefreshDto>,
         changed: out.changed,
         app_count: u32::try_from(out.app_count).unwrap_or(u32::MAX),
         fetched_at: out.fetched_at.map(rfc3339),
+        failed: out.failed.iter().map(ToString::to_string).collect(),
     }))
 }

@@ -1,15 +1,23 @@
 mod catalog;
 mod catalog_cache;
+mod catalog_merge;
 mod catalog_source;
 mod localized_text;
 mod search_text;
+mod source_catalogs;
 mod store_app;
+mod store_source;
+mod store_sources;
 
 /// Store apps share the installed apps' id rules, so a store id can name a Compose project as is.
 pub use crate::apps::AppId;
 pub use catalog::{Catalog, StoreCategory};
 pub use catalog_cache::CatalogCache;
+pub use catalog_merge::merge_catalogs;
 pub use catalog_source::CatalogSource;
 pub use localized_text::{Language, LocalizedText};
 pub use search_text::SearchText;
+pub use source_catalogs::SourceCatalogs;
 pub use store_app::StoreApp;
+pub use store_source::{SourceId, SourceKind, SourceUrl, StoreSource};
+pub use store_sources::StoreSources;
