@@ -11,7 +11,11 @@ import type { MessageKey } from "@/i18n";
 export type AppManifest = {
   id: string;
   titleKey: MessageKey;
+  /** A name that is not translated (an installed app's own name); wins over `titleKey`. */
+  title?: string;
   icon: IconComponent;
+  /** A picture (an installed app's logo) shown instead of `icon` where the app is pictured. */
+  iconSrc?: string | null;
   tone: Tone;
   /** Kept in the Dock even when closed. */
   pinned?: boolean;

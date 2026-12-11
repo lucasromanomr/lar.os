@@ -1,4 +1,5 @@
 import { type CSSProperties, type RefObject, Suspense, useEffect, useId, useMemo, useRef } from "react";
+import { appTitle } from "@/apps/registry";
 import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";
 import { Spinner, cx } from "@/design";
@@ -66,7 +67,7 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       onFocusCapture={tile ? undefined : () => wm.focus(win.id)}
     >
       {tile && (
-        <button type="button" className={styles.pick} aria-label={t(app.titleKey)} onClick={() => onPick?.(ref.current)} />
+        <button type="button" className={styles.pick} aria-label={appTitle(app)} onClick={() => onPick?.(ref.current)} />
       )}
       <TitleBar
         inert={Boolean(tile)}

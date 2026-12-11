@@ -1,4 +1,5 @@
 import { Maximize2, Minimize2, Minus, X } from "@/design/icons";
+import { appTitle } from "@/apps/registry";
 import type { PointerEvent } from "react";
 import type { AppManifest } from "@/apps/types";
 import { AppIcon, IconButton } from "@/design";
@@ -27,9 +28,9 @@ type Props = {
 export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimize, onToggleMaximize, onClose, onSnap, onRestore, inert }: Props) {
   return (
     <header className={styles.titleBar} inert={inert} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
-      <AppIcon icon={app.icon} tone={app.tone} size={26} />
+      <AppIcon icon={app.icon} tone={app.tone} size={26} src={app.iconSrc} />
       <h2 id={titleId} className={styles.title}>
-        {t(app.titleKey)}
+        {appTitle(app)}
       </h2>
       <div className={styles.controls}>
         <PositionMenu zone={zone} onSnap={onSnap} onRestore={onRestore} />

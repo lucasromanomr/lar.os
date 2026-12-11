@@ -7,6 +7,7 @@ import type { MessageKey } from "@/i18n";
 
 export type AppMenuAction =
   | { kind: "open" }
+  | { kind: "window" }
   | { kind: "lifecycle"; action: "start" | "stop" | "restart" }
   | { kind: "settings"; section: AppSettingsSection }
   | { kind: "update" }
@@ -32,12 +33,16 @@ const settings = (key: MessageKey, section: AppSettingsSection): AppMenuEntry =>
 });
 
 /**
- * Open, Start/Stop, Restart, the settings pages, Logs, the running job's log (while one runs),
+ * Open, Open in Window, Start/Stop, Restart, the settings pages, Logs, the running job's log (while one runs),
  * Update (when there is one) and Uninstall.
  */
 export function appMenuEntries(app: AppDto, { url, updatable, locked, job }: AppMenuState): AppMenuEntry[] {
   const main = primaryAction(app.status);
-  const entries: AppMenuEntry[] = [{ key: "installed.open", action: { kind: "open" }, disabled: url === null }, "separator"];
+  const entries: AppMenuEntry[] = [
+    { key: "installed.open", action: { kind: "open" }, disabled: url === null },
+    { key: "appMenu.openInWindow", action: { kind: "window" }, disabled: url === null },
+    "separator",
+  ];
   if (main) entries.push({ key: main === "start" ? "installed.start" : "installed.stop", action: { kind: "lifecycle", action: main }, disabled: locked });
   entries.push(
     { key: "installed.restart", action: { kind: "lifecycle", action: "restart" }, disabled: locked || app.status === "missing" },
