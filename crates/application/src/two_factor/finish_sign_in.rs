@@ -46,7 +46,9 @@ impl FinishSignIn {
     }
 
     /// Six digits are checked as an authenticator code, anything else as a recovery code.
-    /// After five wrong codes, or five minutes, the password has to be typed again.
+    /// After five wrong codes, or five minutes, the password has to be typed again; after
+    /// ten wrong codes for the same user within 15 minutes, every code is refused until
+    /// the 15 minutes have passed.
     pub async fn execute(&self, challenge: &str, code: &str) -> Result<SignedIn, DomainError> {
         let now = self.clock.now();
         let Some(user) = self.pending.attempt(challenge, now) else {
@@ -55,10 +57,14 @@ impl FinishSignIn {
                 "the sign-in expired; type the password again",
             ));
         };
+        if self.pending.locked(user.id, now) {
+            return Err(DomainError::RateLimited);
+        }
         if !self.accepts(user.id, code, now).await? {
+            self.pending.record_failure(user.id, now);
             return Err(DomainError::invalid("two_factor_wrong_code", "the code is wrong"));
         }
-        self.pending.finish(challenge);
+        self.pending.finish(challenge, user.id);
         start_session(&*self.sessions, &*self.clock, &*self.tokens, user).await
     }
 
@@ -130,5 +136,19 @@ mod tests {
         }
         let err = f.finish().execute(&challenge, GOOD_CODE).await.unwrap_err();
         assert_eq!(err.code(), Some("two_factor_challenge_expired"));
+    }
+
+    #[tokio::test]
+    async fn fresh_challenges_do_not_reset_the_wrong_codes() {
+        let f = TwoFactorFakes::enabled().await;
+        for _ in 0..2 {
+            let challenge = f.challenge().await;
+            for _ in 0..5 {
+                f.finish().execute(&challenge, "000000").await.unwrap_err();
+            }
+        }
+        let challenge = f.challenge().await;
+        let err = f.finish().execute(&challenge, GOOD_CODE).await.unwrap_err();
+        assert!(matches!(err, DomainError::RateLimited));
     }
 }
