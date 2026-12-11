@@ -107,3 +107,144 @@ fn sensitive_folders_count_as_system_paths() {
     assert_eq!(p.shared_folders, ["/srv/Photos"]);
     assert!(p.docker_socket);
 }
+
+fn of(yaml: &str) -> Permissions {
+    Permissions::of(&ComposeFile::parse(yaml).unwrap(), "/srv/AppData/a", "/srv")
+}
+
+#[test]
+fn paths_compose_fills_in_later_are_system_paths() {
+    let p = of("services:
+  a:
+    image: x
+    volumes:
+      - ${HOME}:/host
+      - ${UNSET:-/}:/root-fs
+      - $HOME/x:/y
+      - ~/.ssh:/ssh
+      - /srv/AppData/a/${SUB}:/sub
+      - {type: bind, source: $PWD, target: /pwd}
+      - /srv/AppData/a/$$literal:/fine
+");
+    assert_eq!(
+        p.system_paths,
+        [
+            "$HOME/x",
+            "$PWD",
+            "${HOME}",
+            "${UNSET:-/}",
+            "/srv/AppData/a/${SUB}",
+            "~/.ssh"
+        ]
+    );
+    assert!(p.is_elevated());
+}
+
+#[test]
+fn volumes_backed_by_a_driver_are_system_paths() {
+    let p = of("services:
+  a:
+    image: x
+    volumes: ['root:/host', 'remote:/r', 'theirs:/t', 'plain:/p', 'local:/l']
+volumes:
+  root: {driver_opts: {type: none, o: bind, device: /}}
+  remote: {driver: some/nfs-plugin}
+  theirs: {external: true}
+  plain: {}
+  local: {driver: local}
+");
+    assert_eq!(p.system_paths, ["/", "volume:remote", "volume:theirs"]);
+}
+
+#[test]
+fn other_containers_are_system_paths() {
+    let p = of("services:
+  a:
+    image: x
+    volumes_from: [db]
+    network_mode: container:vpn
+    pid: container:other
+  b:
+    image: x
+    network_mode: service:a
+");
+    assert_eq!(
+        p.system_paths,
+        [
+            "network_mode:container:vpn",
+            "pid:container:other",
+            "volumes_from:db"
+        ]
+    );
+    assert!(!p.host_processes && !p.host_network);
+}
+
+#[test]
+fn files_read_from_outside_the_app_folder_are_system_paths() {
+    let p = of("services:
+  a:
+    image: x
+    env_file: [/etc/lar/lar.env, {path: ../other/.env}, ./app.env, '$HOME/.env']
+  b:
+    image: x
+    env_file: ~/.env
+configs:
+  c: {file: /etc/shadow}
+  ok: {file: ./c.conf}
+secrets:
+  s: {file: '${SECRET_FILE}'}
+  fine: {file: s.txt}
+");
+    assert_eq!(
+        p.system_paths,
+        [
+            "$HOME/.env",
+            "${SECRET_FILE}",
+            "../other/.env",
+            "/etc/lar/lar.env",
+            "/etc/shadow",
+            "~/.env"
+        ]
+    );
+}
+
+#[test]
+fn builds_runtimes_and_kernel_settings_are_elevated() {
+    let p = of("services:
+  a:
+    build: /
+    runtime: nvidia
+    sysctls: {net.ipv4.ip_forward: 1}
+    cgroup_parent: /system.slice
+  b:
+    build: {dockerfile: Dockerfile}
+");
+    assert_eq!(p.system_paths, ["build:.", "build:/", "runtime:nvidia"]);
+    assert_eq!(p.security_options, ["cgroup_parent:/system.slice", "sysctls"]);
+    assert!(p.is_elevated());
+}
+
+#[test]
+fn ordinary_volumes_and_files_ask_for_nothing_new() {
+    let p = of("services:
+  a:
+    image: x
+    env_file: ./app.env
+    volumes:
+      - data:/data
+      - {type: volume, source: cache, target: /cache}
+      - /srv/AppData/a/config:/config
+    network_mode: service:b
+  b:
+    image: x
+    env_file: [app.env, {path: ./more.env, required: false}]
+volumes:
+  data:
+  cache: {driver: local}
+configs:
+  c: {file: ./c.conf}
+secrets:
+  s: {file: ./s.txt}
+");
+    assert_eq!(p, Permissions::default());
+}

@@ -79,6 +79,12 @@ impl ComposeFile {
             .filter_map(|(name, s)| Some((name.as_str(), s.as_object()?)))
     }
 
+    /// A top-level section that maps names to settings (`volumes`, `configs`,
+    /// `secrets`...), when the file has one.
+    pub fn section(&self, key: &str) -> Option<&Map<String, Value>> {
+        self.0.get(key).and_then(Value::as_object)
+    }
+
     fn services_mut(&mut self) -> impl Iterator<Item = (&String, &mut Map<String, Value>)> {
         self.0
             .get_mut("services")

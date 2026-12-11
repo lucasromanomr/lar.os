@@ -5,6 +5,8 @@ use serde_json::{Map, Value};
 
 use super::ComposeFile;
 
+mod reach;
+
 /// Powers an app asks for beyond an ordinary isolated container.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Permissions {
@@ -26,10 +28,13 @@ pub struct Permissions {
     /// Folders of the user's files it mounts, outside its own data folder.
     pub shared_folders: Vec<String>,
     /// Server folders outside the files root (`/etc`, `/`...), other apps'
-    /// data and paths that climb out with `..`.
+    /// data, paths that climb out with `..` or that Compose fills in later
+    /// (`$HOME`, `~`), volumes backed by a driver, other containers, files
+    /// read from outside the app folder, image builds and runtimes.
     pub system_paths: Vec<String>,
     /// Security options that turn the kernel's confinement off
-    /// (`seccomp:unconfined`, `apparmor:unconfined`, `label:disable`...).
+    /// (`seccomp:unconfined`, `apparmor:unconfined`, `label:disable`...),
+    /// kernel settings (`sysctls`) and a chosen `cgroup_parent`.
     pub security_options: Vec<String>,
 }
 
@@ -54,10 +59,14 @@ impl Permissions {
                     .filter(|o| unconfines(o))
                     .map(str::to_owned),
             );
-            for host in bind_sources(s) {
+            let reach = reach::of_service(file, s);
+            for host in reach.paths {
                 p.add_path(host, own_data, files_root);
             }
+            p.system_paths.extend(reach.system);
+            p.security_options.extend(reach.security);
         }
+        p.system_paths.extend(reach::outside_files(file));
         for list in [
             &mut p.devices,
             &mut p.capabilities,
@@ -149,20 +158,6 @@ fn devices(s: &Map<String, Value>) -> impl Iterator<Item = String> {
 fn unconfines(option: &str) -> bool {
     let option = option.to_ascii_lowercase().replace('=', ":");
     option.ends_with(":unconfined") || option == "label:disable" || option == "systempaths:unconfined"
-}
-
-/// Host paths of bind mounts; named volumes (no leading `/` or `.`) are skipped.
-fn bind_sources(s: &Map<String, Value>) -> impl Iterator<Item = &str> {
-    s.get("volumes")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|v| match v {
-            Value::String(short) => short.split(':').next(),
-            Value::Object(long) => long.get("source").and_then(Value::as_str),
-            _ => None,
-        })
-        .filter(|host| host.starts_with('/') || host.starts_with('.'))
 }
 
 /// `path` is `root` or below it (by whole path segments).
