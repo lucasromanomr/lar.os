@@ -380,6 +380,7 @@ async fn main() -> anyhow::Result<()> {
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
+    let activity_store = Arc::new(lar_infrastructure::activity::SqliteActivityStore::new(db.clone()));
     let (automations, check_automations) =
         automations_wiring::build(db.clone(), &apps.state, notifier.clone());
     let backups = backups_wiring::build(
@@ -692,6 +693,10 @@ async fn main() -> anyhow::Result<()> {
         dns,
         power,
         notifications,
+        activity: lar_api::activity::ActivityState {
+            list: lar_application::activity::ListActivity::new(activity_store.clone()),
+            record: lar_application::activity::RecordChange::new(activity_store, Arc::new(SystemClock)),
+        },
         automations,
         disks,
         remote_mounts,

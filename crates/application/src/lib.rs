@@ -3,6 +3,7 @@
 //! Depends only on `lar-domain`. Never on axum, sqlx or any adapter.
 
 pub mod account;
+pub mod activity;
 pub mod api_tokens;
 pub mod app_access;
 pub mod apps;
