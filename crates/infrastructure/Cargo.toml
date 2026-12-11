@@ -13,6 +13,7 @@ lar-totp.workspace = true
 lar-webauthn.workspace = true
 lar-domain.workspace = true
 argon2.workspace = true
+chacha20poly1305.workspace = true
 async-trait.workspace = true
 bollard.workspace = true
 command-fds.workspace = true
