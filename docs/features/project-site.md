@@ -8,6 +8,17 @@ The site uses LarOS web design tokens for its light and dark themes and serves
 Nunito and the original product screenshots locally. The home page shows the
 Beta install command while the project is in public beta.
 
+The requirements section has a copyable English and Brazilian Portuguese
+prompt for an AI assistant. It asks the assistant to confirm the target server,
+check the minimum requirements using read-only commands, and explain what is
+missing. It asks for approval before running the official installer and tells
+the assistant to verify the service and address afterward. The prompt is also
+available to read or copy manually.
+
+After installing the web dependencies, run
+`node --test scripts/check-site-install-prompt.mjs` to verify prompt copying in
+both languages and the manual fallback.
+
 The blog's alternatives comparison cites first-party documentation, app
 catalogs and release records. Its source access date identifies the snapshot.
 

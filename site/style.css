@@ -121,7 +121,7 @@ pre { padding: 16px; border-radius: var(--radius-md); background: var(--canvas);
   background: var(--surface);
 }
 .command code { min-width: 0; flex: 1; font-size: 0.8rem; overflow-wrap: anywhere; }
-.command button {
+.copy-button {
   flex: 0 0 auto;
   min-width: 86px;
   min-height: 44px;
@@ -133,7 +133,7 @@ pre { padding: 16px; border-radius: var(--radius-md); background: var(--canvas);
   font-size: 0.95rem;
   font-weight: 800;
 }
-.command button:hover { background: var(--fill-hover); }
+.copy-button:hover { background: var(--fill-hover); }
 .hero-links { margin-top: 8px; }
 .shot img { display: block; width: 100%; height: auto; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
 .shot figcaption { margin-top: 12px; color: var(--subtle); font-size: 0.9rem; font-weight: 750; }
@@ -168,6 +168,17 @@ pre { padding: 16px; border-radius: var(--radius-md); background: var(--canvas);
 .cols li + li { margin-top: 8px; }
 .cols p + h3 { margin-top: 20px; }
 .requirements, #contribute { border-top: 1px solid var(--line); padding-top: 28px; }
+.install-assistant {
+  margin-top: 24px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+.assistant-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.assistant-header p { max-width: 64ch; margin-top: 8px; color: var(--subtle); }
+.install-assistant summary { width: fit-content; min-height: 44px; align-content: center; color: var(--link); font-weight: 750; cursor: pointer; }
+.install-assistant pre { max-width: 80ch; margin: 0; font: inherit; }
 #contribute p { max-width: 72ch; margin-top: 12px; }
 
 .reading { max-width: 860px; min-height: 68vh; padding-block: clamp(36px, 6vw, 82px) var(--section-gap); }

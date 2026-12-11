@@ -110,6 +110,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 - Public release ✅ in the repository, settings pending: PolyForm Strict license + CLA, CONTRIBUTING, SECURITY, issue forms, CI and release workflows (skipped while private), `scripts/release.sh`, `docs/releasing.md`; last steps in `docs/going-public.md`.
 - Persistent self-update progress and rollback outcome in Settings and the dashboard ✅.
 - Bilingual public project site with requirements, a blog and live GitHub release notes ✅; see `docs/features/project-site.md`.
+- Copyable bilingual prompt for checking a machine and installing LarOS with an AI assistant ✅.
 - Public site redesign using LarOS design tokens and product screenshots ✅.
 - Bilingual blog comparison with five home server alternatives and dated sources ✅.
 - Publish releases with packages for both processors and offer updates only when the running processor's archive and checksum are available ✅.
