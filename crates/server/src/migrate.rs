@@ -6,7 +6,7 @@ use lar_infrastructure::files::LocalTrash;
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::{Context as _, bail};
+use anyhow::Context as _;
 use lar_application::migration::{AdoptApp, LarSide, PreviewMigration, RunMigration};
 use lar_application::shares::CreateShare;
 use lar_domain::migration::{Action, MigrationPlan};
@@ -21,17 +21,11 @@ use crate::config::Config;
 use crate::migration_installer::JobInstaller;
 use crate::{apps_wiring, backup_check, shares_wiring, store_wiring};
 
-pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Result<()> {
-    let (source, apply) = match args {
-        [source] => (source.as_str(), false),
-        [source, apply, flag, dir] if apply == "--apply" && flag == "--backup" => {
-            backup_check::verify(Path::new(dir))?;
-            (source.as_str(), true)
-        }
-        _ => bail!("usage: lar migrate homeio [--apply --backup <dir made by scripts/backup-homeio.sh>]"),
-    };
-    if source != "homeio" {
-        bail!("unknown source {source:?}; supported: homeio");
+/// Runs the Home io migration, applying it only with a verified backup.
+pub async fn run(backup: Option<&Path>, config: &Config, db: SqlitePool) -> anyhow::Result<()> {
+    let apply = backup.is_some();
+    if let Some(dir) = backup {
+        backup_check::verify(dir)?;
     }
     let source = Arc::new(HomeioSource::new(&config.homeio_env));
     let files_root = std::fs::canonicalize(&config.files_root)
