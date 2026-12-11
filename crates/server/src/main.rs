@@ -32,6 +32,7 @@ mod network_watch;
 mod notifications_wiring;
 mod passkeys_wiring;
 mod power_schedule;
+mod recover_settings;
 mod remote_mounts_boot;
 mod settings_transfer_wiring;
 mod shares_wiring;
@@ -203,6 +204,9 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
+    if let cli::Command::RecoverSettings { prepared } = command {
+        return recover_settings::apply(prepared).await;
+    }
     let config = config::Config::from_env()?;
     if config.trial {
         tracing::info!("trial mode: network, power, Samba and time-zone changes are refused");
@@ -210,6 +214,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
 
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
+    let _instance = recover_settings::lock_data_dir(&config.data_dir)?;
     factory_reset_wiring::apply_at_boot(&config)?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
 

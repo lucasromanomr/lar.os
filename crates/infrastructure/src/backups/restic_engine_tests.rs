@@ -1,5 +1,6 @@
 //! The restic engine against the real program; skipped where restic is missing.
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use lar_domain::apps::AppId;
@@ -50,6 +51,51 @@ async fn creates_opens_and_refuses_folders() {
         engine.open_or_init(&busy).await.unwrap_err().code(),
         Some("backup_folder_not_empty")
     );
+}
+
+#[tokio::test]
+async fn prepares_a_verified_settings_copy_outside_the_files_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = dir.path().join("files");
+    let data = dir.path().join("old server");
+    let cache = dir.path().join("new-server/cache");
+    std::fs::create_dir(&files).unwrap();
+    std::fs::create_dir_all(data.join("backup-staging")).unwrap();
+    std::fs::write(data.join("backup-staging/lar.db"), "consistent backup").unwrap();
+    std::fs::write(data.join("other-secret"), "not needed").unwrap();
+    let engine = ResticEngine::new(
+        "restic".into(),
+        files.clone(),
+        cache.join("restic"),
+        cache.join("restore-test"),
+    );
+    if !engine.available().await {
+        return;
+    }
+    let r = repo("Backups", "a long secret phrase");
+    engine.open_or_init(&r).await.unwrap();
+    engine.copy(&r, &Subject::System, &[data], &[]).await.unwrap();
+    let snapshot = engine.snapshots(&r).await.unwrap().pop().unwrap();
+    let prepared = engine.prepare_settings_recovery(&r, &snapshot).await.unwrap();
+    assert!(prepared.starts_with(cache.join("recovery")));
+    assert!(!prepared.starts_with(&files));
+    assert_eq!(std::fs::read_to_string(&prepared).unwrap(), "consistent backup");
+    assert_eq!(
+        std::fs::metadata(&prepared).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(std::fs::read_dir(prepared.parent().unwrap()).unwrap().count(), 1);
+    let exposed = ResticEngine::new(
+        "restic".into(),
+        files.clone(),
+        cache.join("restic"),
+        files.join("restore-test"),
+    );
+    let failure = exposed
+        .prepare_settings_recovery(&r, &snapshot)
+        .await
+        .unwrap_err();
+    assert_eq!(failure.code(), Some("backup_recovery_private_folder"));
 }
 
 #[tokio::test]

@@ -61,7 +61,33 @@ Keep the last `n` copies, plus one copy per day for `d` days, per week for `w` w
 ## Restore
 
 - **App in place**: stops the app, restores each of its paths from the chosen snapshot next to the current one, moves the current folder aside as `<name>.before-restore-<UTC>` and the restored one into its place, then starts the app. The old data stays until the user deletes it, so a restore can itself be undone. Only `lar-app` snapshots restore in place, and only while the app is installed (`backup_app_not_installed`).
-- **To a folder**: any snapshot (settings, app or folder) is restored under `Restored/<subject> <date>` in Files, keeping the original full paths below it (`Restored/LarOS 2026-12-11 04.45/var/lib/lar/...`), changing nothing else. This is how single files are recovered, and how settings are recovered by hand until the in-place settings restore of the first-run assistant exists.
+- **To a folder**: a plan snapshot is restored under `Restored/<subject> <date>` in Files, keeping the original full paths below it (`Restored/LarOS 2026-12-11 04.45/var/lib/lar/...`). Open an existing repository with the recovery flow below to prepare settings for a fresh installation.
+
+### Recover on another machine
+
+1. Mount the disk or share that holds the repository. Open **Settings › Backups › Open backup**, enter the repository folder as seen in Files and supply the backup password. LarOS lists its copies without creating a plan, initializing the folder or saving the password.
+2. For a folder snapshot, restore it and use **Open in Files** to find the original paths under `Restored/`. Move the individual files or folders that you want to keep.
+3. For an app snapshot, restore it first, then locate its `docker-compose.yml` and data in the restored folder. Review that Compose file in **Apps › Add custom app**. Update its bind-mount paths for the new server and copy the staged files into those locations before installing the app. For named Docker volumes, copy the recovered data into the application’s corresponding volumes while its containers are stopped, preserving the ownership and permissions the app expects. The old backup may also list omitted paths in its run report. Restore those paths from their own folder snapshots if available.
+
+For settings, LarOS prepares the consistent database copy in a private cache
+directory on the new machine. Before installing apps, select the settings
+copy and click **Prepare settings**. Run the commands shown in the result
+from a terminal on the host. For a standard install they look like this,
+with the actual prepared file path filled in by Backups.
+
+```sh
+sudo systemctl stop lar
+sudo /opt/lar/bin/lar recover settings '/var/lib/lar/cache/recovery/.example/settings.db'
+sudo systemctl start lar
+```
+
+The offline command transfers the same settings tables as the settings-file
+importer in one transaction. It requires exclusive access to the data
+directory and refuses to apply settings if apps are installed. Sign in with
+the account in the recovered settings after restarting. Recover apps and set
+up certificates and host networking for the new machine separately. Review the
+recovered backup plans' destinations before enabling their schedules. Remove the
+prepared private file after verifying the recovered settings.
 
 ## Schedule
 
@@ -78,10 +104,7 @@ Proof that copies can come back, not only that runs end without errors. A plan w
 2. One copy is restored in full into `<data>/cache/restore-test` (outside Files, left out of the settings' copies) with `restic restore --verify`, then the folder is removed. The copy is the newest settings copy; for a plan without the settings, the smallest newest copy of an item that restic reports as at most 1 GiB (restic before 0.17 reports no sizes, so such plans skip this step and rely on the check). A failure is `backup_test_restore_failed`.
 3. Every item the plan copies today must have a copy, and, with a schedule on, one no older than the gap between runs plus a day (2 days daily, 8 days weekly). Items that fail this are listed; the code is `backup_test_stale_items`.
 
-The newest result is kept on the plan (when, passed or the first failure code, the restored item, the stale items) and shown in the plan's sheet. A failed test sends the `backup_test_failed` notification.
-
-## Later slices
-- Restoring the settings in place from the first-run assistant (L8).
+The newest result is kept on the plan (when, passed or the first failure code, the restored item, the stale items) and shown in the plan's sheet. A successful repository check without a restored copy says so. A failed test sends the `backup_test_failed` notification.
 
 ## API
 
@@ -98,3 +121,5 @@ Under `/api/v1/backups` (admins only; members never reach it):
 | `GET /plans/{id}/runs` | the plan's last runs |
 | `GET /plans/{id}/snapshots` | the copies in the repository |
 | `POST /plans/{id}/snapshots/{snapshot}/restore` | `{ "to": "app" }` or `{ "to": "folder" }` |
+| `POST /recovery/snapshots` | list copies in an existing repository using its `folder` and `password` |
+| `POST /recovery/snapshots/{snapshot}/restore` | accepts the same credentials and stages the selected copy in Files or prepares settings in a private directory |

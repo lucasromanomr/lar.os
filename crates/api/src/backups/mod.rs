@@ -7,6 +7,9 @@ mod dto;
 mod get;
 mod list_runs;
 mod list_snapshots;
+mod recovery_repository;
+mod recovery_restore;
+mod recovery_snapshots;
 mod restore;
 mod run;
 mod schedule_dto;
@@ -26,6 +29,7 @@ pub use dto::{
     BackupsDto, ItemDto, PlanDto, PlanSettingsDto, RestoreDto, RestoreStateDto, RetentionDto, RunDto,
     RunStateDto, SnapshotDto, SubjectDto, SubjectKindDto,
 };
+pub use recovery_repository::RecoveryRepositoryDto;
 pub use restore::{RestoreInputDto, RestoreToDto};
 pub use schedule_dto::{BackupScheduleDto, RestoreTestDto};
 
@@ -48,6 +52,11 @@ pub fn routes(state: BackupsState) -> Router {
     Router::new()
         .route("/", get(get::handle))
         .route("/plans", post(create_plan::handle))
+        .route("/recovery/snapshots", post(recovery_snapshots::handle))
+        .route(
+            "/recovery/snapshots/{snapshot}/restore",
+            post(recovery_restore::handle),
+        )
         .route(
             "/plans/{id}",
             put(update_plan::handle).delete(delete_plan::handle),

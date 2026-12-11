@@ -14,7 +14,9 @@ describe("backupText", () => {
   it("words a restore test", () => {
     const failed = testText({ at: "2026-12-01T03:00:00Z", passed: false, code: "backup_test_stale_items", restored: null, stale: [] }, "en");
     expect(failed).toContain("no recent copy");
-    expect(testText({ at: "2026-12-01T03:00:00Z", passed: true, code: null, restored: null, stale: [] }, "en")).toMatch(/^Passed/);
+    const checked = { at: "2026-12-01T03:00:00Z", passed: true, code: null, restored: null, stale: [] };
+    expect(testText(checked, "en")).toMatch(/^Repository checked/);
+    expect(testText({ ...checked, restored: { kind: "system", name: "" } }, "en")).toMatch(/^Restore verified/);
   });
 
   it("words failures by code", () => {

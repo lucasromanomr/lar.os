@@ -1,5 +1,5 @@
 use lar_domain::DomainError;
-use lar_domain::backups::{PlanId, Snapshot};
+use lar_domain::backups::{BackupRepo, PlanId, Snapshot};
 
 use super::BackupDeps;
 use super::deps::repo_of;
@@ -17,6 +17,11 @@ impl ListSnapshots {
 
     pub async fn execute(&self, id: PlanId) -> Result<Vec<Snapshot>, DomainError> {
         let plan = self.deps.plan(id).await?;
-        self.deps.engine.snapshots(&repo_of(&plan)).await
+        self.recover(&repo_of(&plan)).await
+    }
+
+    /// Reads an existing repository without creating a plan or initializing the folder.
+    pub async fn recover(&self, repo: &BackupRepo) -> Result<Vec<Snapshot>, DomainError> {
+        self.deps.engine.snapshots(repo).await
     }
 }

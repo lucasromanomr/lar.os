@@ -56,6 +56,18 @@ function create(body: NewPlanDto): Response {
 export const backupsMock: MockRoute = (method, url, body) => {
   if (url.pathname === "/api/v1/backups" && method === "GET") return json(200, state);
   if (url.pathname === "/api/v1/backups/plans" && method === "POST") return create(body as NewPlanDto);
+  if (method === "POST" && url.pathname === "/api/v1/backups/recovery/snapshots") return json(200, snapshots);
+  const recovery = /^\/api\/v1\/backups\/recovery\/snapshots\/([0-9a-f]+)\/restore$/.exec(url.pathname);
+  const copy = recovery && snapshots.find((snapshot) => snapshot.id === recovery[1]);
+  if (method === "POST" && copy) {
+    const settings = copy.subject.kind === "system";
+    state.restore = {
+      planId: null, snapshot: copy.id, subject: copy.subject, startedAt: new Date().toISOString(), state: "done", code: null,
+      folder: settings ? null : "Restored/jellyfin 2026-12-11 03.00",
+      settingsFile: settings ? "/var/lib/lar/cache/recovery/.example/settings.db" : null,
+    };
+    return json(202, state.restore);
+  }
   const match = PLAN.exec(url.pathname);
   const plan = match && state.plans.find((p) => p.id === Number(match[1]));
   if (!match || !plan) return undefined;
@@ -75,6 +87,7 @@ export const backupsMock: MockRoute = (method, url, body) => {
   state.restore = {
     planId: plan.id, snapshot: found.id, subject: found.subject, startedAt: new Date().toISOString(), state: "done", code: null,
     folder: to === "folder" ? "Restored/LarOS 2026-12-11 03.00" : null,
+    settingsFile: null,
   };
   return json(202, state.restore);
 };

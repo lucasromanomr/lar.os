@@ -6,6 +6,7 @@ use std::path::Path;
 pub(super) const USAGE: &str = "\
 Usage: lar [--version | --help]
        lar migrate homeio [--apply --backup <dir>]
+       lar recover settings <prepared-file>
 
 Run without arguments to start the server.
   -V, --version  Print the version
@@ -17,6 +18,7 @@ pub(super) enum Command<'a> {
     Version,
     Help,
     Migrate { backup: Option<&'a Path> },
+    RecoverSettings { prepared: &'a Path },
 }
 
 pub(super) fn parse(args: &[OsString]) -> Result<Command<'_>, &'static str> {
@@ -24,6 +26,12 @@ pub(super) fn parse(args: &[OsString]) -> Result<Command<'_>, &'static str> {
         [] => Ok(Command::Serve),
         [flag] if flag == "--version" || flag == "-V" => Ok(Command::Version),
         [flag] if flag == "--help" || flag == "-h" => Ok(Command::Help),
+        [command, subject, path] if command == "recover" && subject == "settings" => {
+            Ok(Command::RecoverSettings {
+                prepared: Path::new(path),
+            })
+        }
+        [command, ..] if command == "recover" => Err("expected 'lar recover settings <prepared-file>'"),
         [command, source] if command == "migrate" && source == "homeio" => {
             Ok(Command::Migrate { backup: None })
         }

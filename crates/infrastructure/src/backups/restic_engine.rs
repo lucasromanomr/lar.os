@@ -11,7 +11,7 @@ use lar_domain::backups::{
 use lar_domain::files::RelativePath;
 
 use super::restic_command::{Restic, wrong_password};
-use super::{restic_json, restic_verify, swap};
+use super::{restic_json, restic_recovery, restic_verify, swap};
 
 /// Short commands (version, key check, listing); copies, restores and
 /// pruning have no limit.
@@ -244,6 +244,19 @@ impl BackupEngine for ResticEngine {
                 .map_err(|e| DomainError::external("restore", format!("{}: {e}", path.display())))?;
         }
         Ok(())
+    }
+
+    async fn prepare_settings_recovery(
+        &self,
+        repo: &BackupRepo,
+        snapshot: &Snapshot,
+    ) -> Result<PathBuf, DomainError> {
+        let dir = self.repo_dir(repo).await?;
+        let cache = self.scratch.parent().ok_or(DomainError::Forbidden)?;
+        let files = tokio::fs::canonicalize(&self.files_root)
+            .await
+            .map_err(|e| DomainError::external("files root", e))?;
+        restic_recovery::prepare(&self.restic(repo, dir), snapshot, &cache.join("recovery"), &files).await
     }
 
     async fn check(&self, repo: &BackupRepo, read_percent: u8) -> Result<(), DomainError> {

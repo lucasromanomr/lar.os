@@ -43,7 +43,7 @@ describe("BackupsPage", () => {
     fireEvent.click(screen.getByText("Diário"));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText(t("settings.backups.test.title"))).toBeTruthy();
-    expect(within(sheet).getByText(/^Passed on/)).toBeTruthy();
+    expect(within(sheet).getByText(/^Restore verified on/)).toBeTruthy();
   });
 
   it("shows the last run and restores a copy into a folder after asking", async () => {
@@ -98,5 +98,26 @@ describe("BackupsPage", () => {
     setTransport(() => Promise.resolve(json(200, { available: false, busy: false, plans: [], restore: null, testingPlanId: null })));
     render(<BackupsPage />);
     expect(await screen.findByText(t("settings.backups.engineTitle"))).toBeTruthy();
+  });
+
+  it("opens an existing repository and prepares settings on the server", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: t("settings.backups.recovery.open") }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(t("settings.backups.form.folder")), { target: { value: "Volumes/Backup/LarOS" } });
+    fireEvent.change(within(dialog).getByLabelText(t("settings.backups.form.password")), { target: { value: "a long secret phrase" } });
+    fireEvent.submit(within(dialog).getByLabelText(t("settings.backups.form.password")).closest("form")!);
+    const copies = await within(dialog).findAllByRole("button", { name: /^LarOS settings/ });
+    fireEvent.click(copies[0]!);
+    expect(calls).toEqual(["POST /api/v1/backups/recovery/snapshots"]);
+    fireEvent.submit(within(dialog).getByText(t("settings.backups.recovery.prepareHint")).closest("form")!);
+    expect(await screen.findByText(t("settings.backups.recovery.ready"))).toBeTruthy();
+    expect(await screen.findByText(/sudo \/opt\/lar\/bin\/lar recover settings/)).toBeTruthy();
+    expect(calls).toEqual([
+      "POST /api/v1/backups/recovery/snapshots",
+      "POST /api/v1/backups/recovery/snapshots/aa11bb20/restore",
+    ]);
   });
 });

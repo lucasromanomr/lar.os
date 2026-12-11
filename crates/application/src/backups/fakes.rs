@@ -223,6 +223,14 @@ impl BackupEngine for FakeEngine {
         self.log(format!("test restore {s}"));
         Ok(())
     }
+    async fn prepare_settings_recovery(
+        &self,
+        _: &BackupRepo,
+        snapshot: &Snapshot,
+    ) -> Result<PathBuf, DomainError> {
+        self.log(format!("prepare settings {}", snapshot.id));
+        Ok("/var/lib/lar/cache/recovery/.test/settings.db".into())
+    }
 }
 
 /// Keeps every notification.

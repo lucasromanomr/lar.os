@@ -19,11 +19,14 @@ pub enum RestoreState {
 /// The last restore started since LarOS started.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestoreStatus {
-    pub plan: PlanId,
+    /// The plan, when restoring through a saved plan.
+    pub plan: Option<PlanId>,
     pub snapshot: SnapshotId,
     pub subject: Subject,
-    /// The folder of Files it goes to; `None` for an app restored in place.
+    /// The folder of Files it goes to, when restoring to Files.
     pub folder: Option<String>,
+    /// The private file ready to apply offline, when recovering settings.
+    pub settings_file: Option<String>,
     pub started_at: SystemTime,
     pub state: RestoreState,
 }
@@ -84,11 +87,12 @@ impl Activity {
         }
     }
 
-    pub(super) fn end_restore(&self, state: RestoreState) {
+    pub(super) fn end_restore(&self, state: RestoreState, settings_file: Option<String>) {
         if let Ok(mut slot) = self.restore.lock()
             && let Some(status) = slot.as_mut()
         {
             status.state = state;
+            status.settings_file = settings_file;
         }
     }
 }

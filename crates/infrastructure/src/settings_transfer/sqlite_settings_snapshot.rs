@@ -105,6 +105,25 @@ impl SqliteSettingsSnapshot {
         );
         Ok(Scratch(self.scratch.join(name)))
     }
+
+    /// Takes transferable settings from a database prepared by backup recovery.
+    pub async fn recover(&self, path: &Path) -> Result<ImportReport, DomainError> {
+        let mut url = reqwest::Url::from_file_path(path).map_err(|()| not_a_file())?;
+        url.set_query(Some("mode=ro&immutable=1"));
+        self.attach_and_replace(url.as_str(), true).await
+    }
+
+    async fn attach_and_replace(&self, source: &str, recovery: bool) -> Result<ImportReport, DomainError> {
+        let mut conn = self.pool.acquire().await.map_err(db)?;
+        sqlx::query("ATTACH DATABASE ? AS imported")
+            .bind(source)
+            .execute(&mut *conn)
+            .await
+            .map_err(|_| not_a_file())?;
+        let result = replace(&mut conn, recovery).await;
+        let _ = sqlx::query("DETACH DATABASE imported").execute(&mut *conn).await;
+        result
+    }
 }
 
 async fn open_copy(path: &Path) -> Result<SqliteConnection, DomainError> {
@@ -188,20 +207,12 @@ impl SettingsSnapshot for SqliteSettingsSnapshot {
             .0
             .to_str()
             .ok_or_else(|| io(std::io::Error::other("path is not UTF-8")))?;
-        let mut conn = self.pool.acquire().await.map_err(db)?;
-        sqlx::query("ATTACH DATABASE ? AS imported")
-            .bind(path)
-            .execute(&mut *conn)
-            .await
-            .map_err(|_| not_a_file())?;
-        let result = replace(&mut conn).await;
-        let _ = sqlx::query("DETACH DATABASE imported").execute(&mut *conn).await;
-        result
+        self.attach_and_replace(path, false).await
     }
 }
 
 /// Copies every transferable table from `imported` into `main` in one transaction.
-async fn replace(conn: &mut SqliteConnection) -> Result<ImportReport, DomainError> {
+async fn replace(conn: &mut SqliteConnection, recovery: bool) -> Result<ImportReport, DomainError> {
     let theirs = tables(conn, "imported").await.map_err(|_| not_a_file())?;
     let ours = tables(conn, "main").await?;
     // A file without accounts would lock everyone out.
@@ -227,6 +238,18 @@ async fn replace(conn: &mut SqliteConnection) -> Result<ImportReport, DomainErro
         ));
     }
     let mut tx = conn.begin().await.map_err(db)?;
+    if recovery {
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM apps_installed")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db)?;
+        if count != 0 {
+            return Err(DomainError::conflict(
+                "backup_recovery_server_in_use",
+                "recover settings on a fresh server before installing apps",
+            ));
+        }
+    }
     sqlx::query("PRAGMA defer_foreign_keys = ON")
         .execute(&mut *tx)
         .await
@@ -263,6 +286,14 @@ async fn replace(conn: &mut SqliteConnection) -> Result<ImportReport, DomainErro
             .await
             .map_err(incompatible)?;
         count += 1;
+    }
+    if recovery {
+        // Paths may resolve to a different disk on the new server. Let the
+        // operator verify each destination before resuming writes and pruning.
+        sqlx::query("UPDATE backups_plans SET schedule_enabled = 0")
+            .execute(&mut *tx)
+            .await
+            .map_err(incompatible)?;
     }
     tx.commit().await.map_err(incompatible)?;
     Ok(ImportReport { tables: count })

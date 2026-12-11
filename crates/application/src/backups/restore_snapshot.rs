@@ -1,6 +1,6 @@
 use lar_domain::DomainError;
 use lar_domain::backups::{
-    BackupPlan, PlanId, Snapshot, SnapshotId, Subject, restorable_paths, restore_folder_name,
+    BackupRepo, PlanId, Snapshot, SnapshotId, Subject, restorable_paths, restore_folder_name,
 };
 use lar_domain::files::RelativePath;
 use time::OffsetDateTime;
@@ -41,27 +41,49 @@ impl RestoreSnapshot {
         to: RestoreTarget,
     ) -> Result<RestoreStatus, DomainError> {
         let plan = self.deps.plan(plan).await?;
+        self.start(repo_of(&plan), Some(plan.id), snapshot, Some(to))
+            .await
+    }
+
+    /// Restores from an existing repository without a plan. Settings are only staged for offline recovery.
+    pub async fn recover(
+        &self,
+        repo: BackupRepo,
+        snapshot: SnapshotId,
+    ) -> Result<RestoreStatus, DomainError> {
+        self.start(repo, None, snapshot, None).await
+    }
+
+    async fn start(
+        &self,
+        repo: BackupRepo,
+        plan: Option<PlanId>,
+        snapshot: SnapshotId,
+        to: Option<RestoreTarget>,
+    ) -> Result<RestoreStatus, DomainError> {
         let busy = Activity::claim(&self.deps.activity)?;
         let found = self
             .deps
             .engine
-            .snapshots(&repo_of(&plan))
+            .snapshots(&repo)
             .await?
             .into_iter()
             .find(|s| s.id == snapshot || s.id.as_str().starts_with(snapshot.as_str()))
             .ok_or_else(|| DomainError::NotFound(format!("snapshot {snapshot}")))?;
-        let job = match to {
-            RestoreTarget::Folder => Job::Folder(folder_for(&found)?),
-            RestoreTarget::App => Job::App(self.app_paths(&found).await?),
+        let job = match (to, &found.subject) {
+            (None, Subject::System) => Job::Settings,
+            (Some(RestoreTarget::App), _) => Job::App(self.app_paths(&found).await?),
+            _ => Job::Folder(folder_for(&found)?),
         };
         let status = RestoreStatus {
-            plan: plan.id,
+            plan,
             snapshot: found.id.clone(),
             subject: found.subject.clone(),
             folder: match &job {
                 Job::Folder(folder) => Some(folder.to_string()),
-                Job::App(_) => None,
+                Job::App(_) | Job::Settings => None,
             },
+            settings_file: None,
             started_at: self.deps.clock.now(),
             state: RestoreState::Running,
         };
@@ -69,16 +91,19 @@ impl RestoreSnapshot {
         let deps = self.deps.clone();
         self.deps.tasks.spawn(Box::pin(async move {
             let _busy = busy;
-            let state = match run(&deps, &plan, &found, job).await {
-                Ok(()) => RestoreState::Done,
+            let (state, settings_file) = match run(&deps, &repo, &found, job).await {
+                Ok(settings_file) => (RestoreState::Done, settings_file),
                 Err(e) => {
                     tracing::warn!(error = %e, snapshot = %found.id, "backup: restore failed");
-                    RestoreState::Failed {
-                        code: failure_code(&e),
-                    }
+                    (
+                        RestoreState::Failed {
+                            code: failure_code(&e),
+                        },
+                        None,
+                    )
                 }
             };
-            deps.activity.end_restore(state);
+            deps.activity.end_restore(state, settings_file);
         }));
         Ok(status)
     }
@@ -112,30 +137,44 @@ impl RestoreSnapshot {
 enum Job {
     Folder(RelativePath),
     App(Vec<std::path::PathBuf>),
+    Settings,
 }
 
 fn folder_for(snapshot: &Snapshot) -> Result<RelativePath, DomainError> {
     RelativePath::parse(&format!("{RESTORED}/{}", restore_folder_name(snapshot)))
 }
 
-async fn run(deps: &BackupDeps, plan: &BackupPlan, snapshot: &Snapshot, job: Job) -> Result<(), DomainError> {
-    let repo = repo_of(plan);
+async fn run(
+    deps: &BackupDeps,
+    repo: &BackupRepo,
+    snapshot: &Snapshot,
+    job: Job,
+) -> Result<Option<String>, DomainError> {
     match job {
-        Job::Folder(folder) => deps.engine.restore_to(&repo, &snapshot.id, &folder).await,
+        Job::Folder(folder) => deps
+            .engine
+            .restore_to(repo, &snapshot.id, &folder)
+            .await
+            .map(|()| None),
+        Job::Settings => deps
+            .engine
+            .prepare_settings_recovery(repo, snapshot)
+            .await
+            .map(|path| Some(path.to_string_lossy().into_owned())),
         Job::App(paths) => {
             let Subject::App(id) = &snapshot.subject else {
-                return Ok(());
+                return Ok(None);
             };
             let stopped = stop_if_running(deps, id).await?;
             let stamp = stamp(deps.clock.now());
             let restored = deps
                 .engine
-                .restore_in_place(&repo, &snapshot.id, &paths, &stamp)
+                .restore_in_place(repo, &snapshot.id, &paths, &stamp)
                 .await;
             if let Some(id) = stopped {
                 start_again(deps, &id).await;
             }
-            restored
+            restored.map(|()| None)
         }
     }
 }
