@@ -35,6 +35,7 @@ pub mod power;
 pub mod remote_mounts;
 pub mod settings;
 pub mod share_links;
+pub mod shared_folders;
 pub mod shares;
 pub mod ssh;
 mod state;
@@ -69,6 +70,14 @@ pub fn router(state: AppState) -> Router {
         .nest(approvals::PREFIX, approvals::routes(state.approvals.clone()))
         .nest("/api/v1/users", users::routes(state.users))
         .nest("/api/v1/app-access", app_access::routes(state.app_access))
+        .nest(
+            shared_folders::ACCOUNT_PREFIX,
+            shared_folders::routes(state.shared_folders.clone()),
+        )
+        .nest(
+            shared_folders::ADMIN_PREFIX,
+            shared_folders::admin_routes(state.shared_folders),
+        )
         .nest(
             two_factor::ACCOUNT_PREFIX,
             two_factor::routes(state.two_factor.clone()),

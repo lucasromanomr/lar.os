@@ -1,6 +1,7 @@
 // Reading and saving whole text files, for the Files text editor.
 import { ApiError, request } from "./client";
 import { downloadUrl, type FileEntry } from "./files";
+import { spaceQuery, splitSpace, withSpace } from "./spaces";
 
 /** Largest file the editor opens (the server refuses to save more). */
 export const MAX_EDIT_BYTES = 5 * 1024 * 1024;
@@ -25,8 +26,10 @@ export type SaveTextMode = { expected: string } | "overwrite" | "create";
 
 /** Saves the editor's text; a file changed elsewhere fails with `changed_elsewhere`. */
 export function saveText(path: string, text: string, mode: SaveTextMode): Promise<FileEntry> {
-  const q = new URLSearchParams({ path });
+  const { space, path: rest } = splitSpace(path);
+  const q = new URLSearchParams({ path: rest });
   if (mode === "overwrite") q.set("overwrite", "1");
   else if (mode !== "create") q.set("expected", mode.expected);
-  return request<FileEntry>("PUT", `/v1/files/text?${q}`, new Blob([text], { type: "text/plain" }));
+  return request<FileEntry>("PUT", `/v1/files/text?${q}${spaceQuery(space)}`, new Blob([text], { type: "text/plain" })).then((entry) =>
+    withSpace(space, entry));
 }

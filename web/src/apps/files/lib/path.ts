@@ -1,4 +1,5 @@
 // Pure helpers for the `/`-separated paths the files API speaks (relative to the files root).
+import { splitSpace } from "@/api/spaces";
 
 export type Crumb = { name: string; path: string };
 
@@ -18,7 +19,8 @@ export function baseName(path: string): string {
 
 /** Every folder from the root down to `path`, the root first with an empty name. */
 export function crumbs(path: string): Crumb[] {
-  const list: Crumb[] = [{ name: "", path: "" }];
+  // A shared folder is a place of its own: its crumbs start at the folder, not at Home.
+  const list: Crumb[] = splitSpace(path).space === null ? [{ name: "", path: "" }] : [];
   if (!path) return list;
   let current = "";
   for (const name of path.split("/")) {

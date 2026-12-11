@@ -1,0 +1,17 @@
+.add {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.add > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.access {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
