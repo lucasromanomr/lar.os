@@ -102,7 +102,7 @@ mod tests {
         let world = World::new(vec![store_app("web", FILE)]);
         let id = AppId::parse("web").unwrap();
         InstallStoreApp::new(world.runtime())
-            .execute(&id, &BTreeMap::new())
+            .execute(&id, &BTreeMap::new(), None)
             .await
             .unwrap();
         world.settle().await;
