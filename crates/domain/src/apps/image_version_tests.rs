@@ -8,8 +8,7 @@ fn local(digests: &[&str], version: Option<&str>) -> LocalImage {
     LocalImage {
         repo_digests: digests.iter().map(|d| (*d).to_owned()).collect(),
         version: version.map(Into::into),
-        created: None,
-        user: None,
+        ..LocalImage::default()
     }
 }
 

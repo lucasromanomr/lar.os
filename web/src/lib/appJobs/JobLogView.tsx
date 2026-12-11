@@ -1,6 +1,7 @@
 import { ArrowDown, Check, Copy } from "@/design/icons";
 import { useState } from "react";
 import type { JobLogLineDto } from "@/api/appJobs";
+import { apiErrorText, ruleError } from "@/api/errorKey";
 import { Button, IconButton } from "@/design";
 import { locale, t } from "@/i18n";
 import { logText } from "./jobLog";
@@ -26,6 +27,9 @@ export function JobLogView({ log }: { log: JobLogState }) {
   const failedJob = log.job?.phase === "failed";
   const state = log.failed ? "failed" : !log.ended ? "live" : failedJob ? "failed" : "done";
   const stateKey = log.failed ? "joblog.unreadable" : !log.ended ? "joblog.live" : failedJob ? "joblog.failed" : "joblog.done";
+  const status = log.ended && !log.failed && log.job?.errorCode
+    ? apiErrorText(ruleError(log.job.errorCode, log.job.errorParams), {}, stateKey)
+    : t(stateKey);
 
   const copy = () => {
     void navigator.clipboard?.writeText(logText(log.lines)).then(() => {
@@ -39,7 +43,7 @@ export function JobLogView({ log }: { log: JobLogState }) {
       <div className={styles.bar}>
         <span className={styles.state} data-state={state} role="status">
           <span className={styles.light} aria-hidden="true" />
-          {t(stateKey)}
+          <span>{status}</span>
         </span>
         <span className={styles.tools}>
           {!following && (

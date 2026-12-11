@@ -101,6 +101,11 @@ impl ComposeFile {
             .collect()
     }
 
+    /// The platform a service explicitly requests, if any.
+    pub fn platform(&self, service: &str) -> Option<&str> {
+        self.0.get("services")?.get(service)?.get("platform")?.as_str()
+    }
+
     /// Points `service` at another image; `false` when the service does not exist.
     pub fn set_image(&mut self, service: &str, image: &ImageRef) -> bool {
         match self.services_mut().find(|(name, _)| name.as_str() == service) {

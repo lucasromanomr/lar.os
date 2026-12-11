@@ -1,10 +1,12 @@
+//! Installs Store apps after checking their settings and image platforms.
+
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppId, AppLabel, AppSource, ComposeFile, EnvOverride, InstalledApp, JobKind, Permissions, plan_ports,
-    require_consent,
+    AppId, AppLabel, AppSource, ComposeFile, EnvOverride, ImageRef, InstalledApp, JobKind, Permissions,
+    plan_ports, require_consent,
 };
 
 use super::consent::check_new;
@@ -18,6 +20,7 @@ pub struct InstallStoreApp {
 }
 
 impl InstallStoreApp {
+    /// Uses the shared app runtime to look up the Store and start install jobs.
     pub fn new(rt: AppsRuntime) -> Self {
         Self { rt }
     }
@@ -67,6 +70,7 @@ impl InstallStoreApp {
             notes: app.notes.clone(),
         };
         self.rt.require_new(&record.id).await?;
+        check_store_images(&self.rt, &file).await?;
         let saved = keep_env(&self.rt, &record.id, env).await?;
         let id = record.id.clone();
         let started = install(&self.rt, record, file);
@@ -76,6 +80,59 @@ impl InstallStoreApp {
         }
         started
     }
+}
+
+async fn check_store_images(rt: &AppsRuntime, file: &ComposeFile) -> Result<(), DomainError> {
+    let platform = format!("linux/{}", rt.defaults.arch);
+    let mut checked = Vec::new();
+    for (service, image) in file.images() {
+        if let Some(requested) = file.platform(&service)
+            && requested != platform
+            && !requested
+                .strip_prefix(&platform)
+                .is_some_and(|rest| rest.starts_with('/'))
+        {
+            return Err(unsupported_image(&image, &platform));
+        }
+        if checked.contains(&image) {
+            continue;
+        }
+        // The registry endpoint is best effort. Some manifests only reveal
+        // their platform after the pull, so the job also checks the local image.
+        if let Ok(platforms) = rt.images.remote_platforms(&image).await
+            && !platforms.is_empty()
+            && !platforms.contains(&platform)
+        {
+            return Err(unsupported_image(&image, &platform));
+        }
+        checked.push(image);
+    }
+    Ok(())
+}
+
+async fn check_downloaded_images(rt: &AppsRuntime, file: &ComposeFile) -> Result<(), DomainError> {
+    let platform = format!("linux/{}", rt.defaults.arch);
+    for (_, image) in file.images() {
+        if let Some(found) = rt
+            .images
+            .local_image(&image)
+            .await?
+            .and_then(|local| local.platform)
+            && found != platform
+        {
+            return Err(unsupported_image(&image, &platform));
+        }
+    }
+    Ok(())
+}
+
+fn unsupported_image(image: &ImageRef, platform: &str) -> DomainError {
+    DomainError::invalid(
+        "app_image_platform_unsupported",
+        format!("image {image} does not support {platform}"),
+    )
+    .with("image", image)
+    .with("platform", platform)
 }
 
 /// Starts the install job shared by store and custom installs.
@@ -100,6 +157,9 @@ pub(super) fn install(
                 rt.pull_missing(&job, &file).await?;
             } else {
                 rt.pull_all(&job, &file).await?;
+            }
+            if matches!(record.source, AppSource::Store { .. }) {
+                check_downloaded_images(&rt, &file).await?;
             }
             rt.start(&job, &file).await?;
             rt.repo.save(&record).await
