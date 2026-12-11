@@ -61,7 +61,7 @@ Keep the last `n` copies, plus one copy per day for `d` days, per week for `w` w
 ## Restore
 
 - **App in place**: stops the app, restores each of its paths from the chosen snapshot next to the current one, moves the current folder aside as `<name>.before-restore-<UTC>` and the restored one into its place, then starts the app. The old data stays until the user deletes it, so a restore can itself be undone. Only `lar-app` snapshots restore in place, and only while the app is installed (`backup_app_not_installed`).
-- **To a folder**: any snapshot (settings, app or folder) is restored under `Restored/<subject> <date>` in Files, changing nothing else. This is how single files are recovered, and how settings are recovered by hand until the in-place settings restore of the first-run assistant exists.
+- **To a folder**: any snapshot (settings, app or folder) is restored under `Restored/<subject> <date>` in Files, keeping the original full paths below it (`Restored/LarOS 2026-12-11 04.45/var/lib/lar/...`), changing nothing else. This is how single files are recovered, and how settings are recovered by hand until the in-place settings restore of the first-run assistant exists.
 
 ## Later slices
 
