@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 
-use super::{HostFacts, PowerAction, Vm, VmName};
+use super::{HostFacts, PowerAction, Vm, VmName, VmPlan};
 use crate::DomainError;
 
 /// Port: the machine's hypervisor and the virtual machines it runs.
@@ -13,6 +13,9 @@ pub trait Hypervisor: Send + Sync {
     async fn facts(&self) -> Result<HostFacts, DomainError>;
     /// Every machine the hypervisor knows, sorted by name.
     async fn list(&self) -> Result<Vec<Vm>, DomainError>;
+    /// Defines the machine from `plan` and boots it. A machine whose network
+    /// cannot start (no private network) is left undefined.
+    async fn create(&self, plan: &VmPlan) -> Result<(), DomainError>;
     /// Applies a power action. The caller has checked it fits the state.
     async fn power(&self, name: &VmName, action: PowerAction) -> Result<(), DomainError>;
     /// Makes the machine start (or not) when the server starts.

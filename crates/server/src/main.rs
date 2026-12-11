@@ -693,7 +693,7 @@ async fn main() -> anyhow::Result<()> {
         },
         share_links,
         volumes: volumes_state,
-        vms: vms_wiring::build(&config.data_dir),
+        vms: vms_wiring::build(&config, &shutdown)?,
         docker_space,
         imports,
         gateway: gateway_state,

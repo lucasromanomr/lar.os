@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::vms::{HostArch, HostFacts, Hypervisor, PowerAction, Vm, VmName, VmState};
+use lar_domain::vms::{HostArch, HostFacts, Hypervisor, PowerAction, Vm, VmName, VmNetwork, VmPlan, VmState};
 
-use super::{command, host_probe, parse};
+use super::{command, domain_xml, host_probe, parse};
 
 const LABEL: &str = "virsh";
 const URI: &str = "qemu:///system";
@@ -63,6 +63,32 @@ impl VirshHypervisor {
     }
 }
 
+impl VirshHypervisor {
+    /// libvirt's `default` NAT network, started when it is not running. Its
+    /// DNS server can clash with an ad blocker on port 53, so it is started
+    /// only when a machine asks for it, and never set to start at boot.
+    async fn private_network(&self) -> Result<(), DomainError> {
+        let info = self.virsh(&["net-info", "default"], QUICK).await;
+        let active = info.as_deref().is_ok_and(|text| {
+            text.lines()
+                .any(|l| l.starts_with("Active:") && l.trim_end().ends_with("yes"))
+        });
+        if active {
+            return Ok(());
+        }
+        self.virsh(&["net-start", "default"], QUICK)
+            .await
+            .map(drop)
+            .map_err(|e| {
+                tracing::warn!(error = %e, "libvirt's private network did not start");
+                DomainError::unavailable_rule(
+                    "vm_private_network_unavailable",
+                    "libvirt's private network could not start",
+                )
+            })
+    }
+}
+
 /// The real path, or `None` when it does not exist (so it can never match).
 async fn canonical(path: &Path) -> Option<PathBuf> {
     tokio::fs::canonicalize(path).await.ok()
@@ -92,7 +118,32 @@ impl Hypervisor for VirshHypervisor {
             uefi_firmware: found.uefi_firmware,
             cpus: std::thread::available_parallelism().map_or(1, |n| n.get() as u32),
             memory_mib: found.memory_mib,
+            home_interface: found.home_interface,
         })
+    }
+
+    async fn create(&self, plan: &VmPlan) -> Result<(), DomainError> {
+        if plan.network == VmNetwork::Private {
+            self.private_network().await?;
+        }
+        let xml = tempfile::Builder::new()
+            .prefix("lar-vm-")
+            .suffix(".xml")
+            .tempfile()
+            .map_err(|e| DomainError::external("vm definition", e))?;
+        tokio::fs::write(xml.path(), domain_xml::domain_xml(plan))
+            .await
+            .map_err(|e| DomainError::external("vm definition", e))?;
+        let file = xml.path().to_string_lossy().into_owned();
+        self.virsh(&["define", &file], QUICK).await?;
+        if let Err(e) = self.virsh(&["start", plan.name.as_str()], SLOW).await {
+            // A machine that never booted is not left behind half made.
+            let _ = self
+                .virsh(&["undefine", "--nvram", plan.name.as_str()], SLOW)
+                .await;
+            return Err(e);
+        }
+        Ok(())
     }
 
     async fn list(&self) -> Result<Vec<Vm>, DomainError> {
