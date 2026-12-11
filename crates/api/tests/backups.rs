@@ -377,7 +377,10 @@ async fn restores_into_a_folder_and_forgets_plans() {
     .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(started["state"], "running");
-    assert_eq!(started["folder"], "Restored/LarOS 2025-12-10 20.53");
+    assert_eq!(
+        started["folder"],
+        "Restored/LarOS 2025-12-10 20.53-abcdef0123456789"
+    );
     let in_place = Some(json!({ "to": "app" }));
     let (status, _) = call(
         &app,

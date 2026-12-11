@@ -117,7 +117,7 @@ pub struct FileName(String);
 
 impl FileName {
     /// Linux `NAME_MAX`.
-    const MAX_BYTES: usize = 255;
+    pub(crate) const MAX_BYTES: usize = 255;
 
     pub fn parse(raw: &str) -> Result<Self, DomainError> {
         if raw.is_empty() || raw == "." || raw == ".." {

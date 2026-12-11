@@ -11,7 +11,7 @@ use lar_domain::backups::{
 use lar_domain::files::RelativePath;
 
 use super::restic_command::{Restic, wrong_password};
-use super::{restic_json, restic_recovery, restic_verify, swap};
+use super::{restic_json, restic_recovery, restic_restore_folder, restic_verify, swap};
 
 /// Short commands (version, key check, listing); copies, restores and
 /// pruning have no limit.
@@ -196,18 +196,7 @@ impl BackupEngine for ResticEngine {
         let parent = target.parent().unwrap_or_default();
         let parent = self.real(&parent, true).await?;
         let name = target.name().ok_or(DomainError::Forbidden)?;
-        let target = parent.join(name);
-        tokio::fs::create_dir(&target).await.map_err(|e| match e.kind() {
-            std::io::ErrorKind::AlreadyExists => {
-                DomainError::conflict("backup_restore_exists", format!("{name} already exists"))
-            }
-            _ => DomainError::external("restore folder", e),
-        })?;
-        let target = target.display().to_string();
-        self.restic(repo, dir)
-            .ok(&["restore", snapshot.as_str(), "--target", &target], None)
-            .await?;
-        Ok(())
+        restic_restore_folder::restore(&self.restic(repo, dir), snapshot, parent, name).await
     }
 
     async fn restore_in_place(
