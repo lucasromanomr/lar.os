@@ -5,7 +5,6 @@ import type { AppManifest } from "../types";
 export const files: AppManifest = {
   id: "files",
   titleKey: "apps.files",
-  adminOnly: true,
   icon: Folder,
   tone: "blue",
   pinned: true,

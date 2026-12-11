@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use lar_domain::files::RelativePath;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{EntryDto, FilesState};
+use super::{EntryDto, Files};
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -22,10 +22,7 @@ pub struct ListingDto {
     pub entries: Vec<EntryDto>,
 }
 
-pub async fn handle(
-    State(state): State<FilesState>,
-    Query(q): Query<ListQuery>,
-) -> Result<Json<ListingDto>, ApiError> {
+pub async fn handle(Files(state): Files, Query(q): Query<ListQuery>) -> Result<Json<ListingDto>, ApiError> {
     let path = RelativePath::parse(&q.path)?;
     let entries = state.list.execute(&path).await?;
     Ok(Json(ListingDto {

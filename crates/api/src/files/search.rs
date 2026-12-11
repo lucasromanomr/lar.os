@@ -1,13 +1,13 @@
 use std::time::SystemTime;
 
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use lar_domain::DomainError;
 use lar_domain::files::{RelativePath, SearchKind, SearchQuery};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{EntryDto, FilesState};
+use super::{EntryDto, Files};
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -33,7 +33,7 @@ pub struct SearchResultDto {
 
 /// `GET /api/v1/files/search?path=<dir>&q=<text>[&kind=image][&minBytes=N][&withinDays=N]`.
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Query(p): Query<SearchParams>,
 ) -> Result<Json<SearchResultDto>, ApiError> {
     let dir = RelativePath::parse(&p.path)?;
