@@ -86,7 +86,7 @@ impl RefreshCatalog {
                 .await
             {
                 Ok(Some(fresh)) => {
-                    parts.push((source, self.saved.save(&source.id, fresh).await?));
+                    parts.push((source, self.saved.save(&source.id, fresh.catalog).await?));
                     changed = true;
                 }
                 Ok(None) => parts.extend(held.map(|c| (source, c))),

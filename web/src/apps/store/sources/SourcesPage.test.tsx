@@ -11,9 +11,17 @@ vi.mock("@/api/apps", () => ({ storeApi: api }));
 const casaos: StoreSourceDto = { id: "casaos", name: "CasaOS", url: "https://example.com/main.zip", kind: "casaos", enabled: true, builtin: true, appCount: 180 };
 const bear: StoreSourceDto = { id: "bigbear", name: "Big Bear", url: "https://github.com/bigbeartechworld/big-bear-casaos/archive/refs/heads/master.zip", kind: "casaos", enabled: false, builtin: false, appCount: 0 };
 
+const sparkles: StoreSourceDto = { id: "sparkles", name: "Sparkles", url: "https://github.com/a/b/archive/refs/heads/main.zip", kind: "umbrel", enabled: true, builtin: false, appCount: 3 };
+
 afterEach(() => vi.clearAllMocks());
 
 describe("SourcesPage", () => {
+  it("marks umbrelOS stores", () => {
+    render(<SourcesPage sources={[casaos, sparkles]} onChanged={vi.fn()} />);
+    expect(screen.getByText("umbrelOS")).toBeTruthy();
+  });
+
+
   it("lists sources, hides Remove for the built-in one and suggests stores not added", () => {
     render(<SourcesPage sources={[casaos, bear]} onChanged={vi.fn()} />);
     expect(screen.getByText("180 apps · example.com")).toBeTruthy();

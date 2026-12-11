@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::store::{
-    Catalog, CatalogSource, SourceCatalogs, SourceId, SourceKind, SourceUrl, StoreSource, StoreSources,
+    Catalog, CatalogSource, FetchedCatalog, SourceCatalogs, SourceId, SourceKind, SourceUrl, StoreSource,
+    StoreSources,
 };
 
 use super::fakes::catalog;
@@ -106,6 +107,8 @@ pub struct FakeSource {
     /// Fetches running right now, and the most ever at once.
     pub in_flight: AtomicUsize,
     pub max_parallel: AtomicUsize,
+    /// Layout every fetched catalog reports.
+    pub kind: SourceKind,
 }
 
 impl FakeSource {
@@ -116,7 +119,13 @@ impl FakeSource {
             asked_with: Mutex::default(),
             in_flight: AtomicUsize::default(),
             max_parallel: AtomicUsize::default(),
+            kind: SourceKind::Casaos,
         }
+    }
+
+    /// Fetched catalogs report `kind` as their layout.
+    pub fn of_kind(self, kind: SourceKind) -> Self {
+        Self { kind, ..self }
     }
 
     /// `source` answers `reply` instead of the default.
@@ -141,7 +150,11 @@ impl FakeSource {
 
 #[async_trait]
 impl CatalogSource for FakeSource {
-    async fn fetch(&self, source: &StoreSource, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
+    async fn fetch(
+        &self,
+        source: &StoreSource,
+        etag: Option<&str>,
+    ) -> Result<Option<FetchedCatalog>, DomainError> {
         self.asked_with
             .lock()
             .unwrap()
@@ -158,7 +171,10 @@ impl CatalogSource for FakeSource {
             .cloned()
             .unwrap_or_else(|| self.default.clone());
         match reply {
-            Ok(Some(new_etag)) => Ok(Some(catalog_of(source, &new_etag))),
+            Ok(Some(new_etag)) => Ok(Some(FetchedCatalog {
+                catalog: catalog_of(source, &new_etag),
+                kind: self.kind,
+            })),
             Ok(None) => Ok(None),
             Err(e) => Err(DomainError::external("catalog download", e)),
         }
