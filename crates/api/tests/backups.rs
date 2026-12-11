@@ -140,6 +140,9 @@ impl BackupEngine for World {
     async fn check(&self, _: &BackupRepo, _: u8) -> Result<(), DomainError> {
         Ok(())
     }
+    async fn prepare_settings_recovery(&self, _: &BackupRepo, _: &Snapshot) -> Result<PathBuf, DomainError> {
+        Ok("/var/lib/lar/cache/recovery/.test/settings.db".into())
+    }
     async fn test_restore(&self, _: &BackupRepo, _: &SnapshotId) -> Result<(), DomainError> {
         Ok(())
     }
@@ -388,6 +391,46 @@ async fn restores_into_a_folder_and_forgets_plans() {
     let (_, overview) = call(&app, "GET", "/api/v1/backups", None).await;
     assert_eq!(overview["busy"], true);
     assert_eq!(overview["restore"]["subject"]["kind"], "system");
+}
+
+#[tokio::test]
+async fn opens_existing_copies_and_stages_system_settings_without_a_plan() {
+    let app = app();
+    let credentials = json!({ "folder": "Old", "password": "a long secret phrase" });
+    let (status, copies) = call(
+        &app,
+        "POST",
+        "/api/v1/backups/recovery/snapshots",
+        Some(credentials.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(copies[0]["subject"]["kind"], "system");
+    assert!(!copies.to_string().contains("secret"));
+
+    let (status, running) = call(
+        &app,
+        "POST",
+        "/api/v1/backups/recovery/snapshots/abcdef01/restore",
+        Some(credentials),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(running["state"], "running");
+    assert_eq!(running["planId"], Value::Null);
+    assert_eq!(running["folder"], Value::Null);
+    assert_eq!(running["settingsFile"], Value::Null);
+    let (_, overview) = call(&app, "GET", "/api/v1/backups", None).await;
+    assert_eq!(overview["plans"], json!([]));
+
+    let (_, error) = call(
+        &app,
+        "POST",
+        "/api/v1/backups/recovery/snapshots",
+        Some(json!({ "folder": "", "password": "a long secret phrase" })),
+    )
+    .await;
+    assert_eq!(error["code"], "backup_folder_is_root");
 }
 
 #[tokio::test]

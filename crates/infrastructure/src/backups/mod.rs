@@ -6,6 +6,7 @@ mod plan_row;
 mod restic_command;
 mod restic_engine;
 mod restic_json;
+mod restic_recovery;
 mod restic_verify;
 mod sqlite_plan_store;
 mod sqlite_run_store;

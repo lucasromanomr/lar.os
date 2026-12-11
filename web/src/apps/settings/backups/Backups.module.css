@@ -67,6 +67,16 @@
   gap: var(--space-4);
 }
 
+.recoveryResult {
+  padding: var(--space-3);
+}
+
+.recoveryCommands {
+  overflow-x: auto;
+  font-size: var(--text-footnote);
+  user-select: all;
+}
+
 @media (max-width: 520px) {
   .retention {
     grid-template-columns: repeat(2, minmax(0, 1fr));

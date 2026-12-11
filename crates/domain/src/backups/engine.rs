@@ -59,6 +59,12 @@ pub trait BackupEngine: Send + Sync {
         snapshot: &SnapshotId,
         target: &RelativePath,
     ) -> Result<(), DomainError>;
+    /// Prepares the database from a settings copy in a private cache folder for offline recovery.
+    async fn prepare_settings_recovery(
+        &self,
+        repo: &BackupRepo,
+        snapshot: &Snapshot,
+    ) -> Result<PathBuf, DomainError>;
     /// Puts `paths` of the snapshot back where they were; each current path is
     /// kept beside it as `<name>.before-restore-<stamp>`.
     async fn restore_in_place(

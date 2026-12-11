@@ -4,6 +4,7 @@ import type { BackupsDto } from "./generated/BackupsDto";
 import type { CreatedPlanDto } from "./generated/CreatedPlanDto";
 import type { NewPlanDto } from "./generated/NewPlanDto";
 import type { PlanSettingsDto } from "./generated/PlanSettingsDto";
+import type { RecoveryRepositoryDto } from "./generated/RecoveryRepositoryDto";
 import type { RestoreDto } from "./generated/RestoreDto";
 import type { RestoreToDto } from "./generated/RestoreToDto";
 import type { RunDto } from "./generated/RunDto";
@@ -26,4 +27,8 @@ export const backupsApi = {
   snapshots: (id: number) => request<SnapshotDto[]>("GET", `${plan(id)}/snapshots`),
   restore: (id: number, snapshot: string, to: RestoreToDto) =>
     request<RestoreDto>("POST", `${plan(id)}/snapshots/${encodeURIComponent(snapshot)}/restore`, { to }),
+  recoveryCopies: (repository: RecoveryRepositoryDto) =>
+    request<SnapshotDto[]>("POST", "/v1/backups/recovery/snapshots", repository),
+  recover: (repository: RecoveryRepositoryDto, snapshot: string) =>
+    request<RestoreDto>("POST", `/v1/backups/recovery/snapshots/${encodeURIComponent(snapshot)}/restore`, repository),
 };

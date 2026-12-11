@@ -1,5 +1,6 @@
 //! The restic engine against the real program; skipped where restic is missing.
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use lar_domain::apps::AppId;
@@ -19,9 +20,22 @@ fn repo(folder: &str, password: &str) -> BackupRepo {
     }
 }
 
+fn restic_program() -> Option<PathBuf> {
+    let search = std::env::var_os("PATH")?;
+    std::env::split_paths(&search)
+        .map(|dir| dir.join("restic"))
+        .find(|candidate| {
+            candidate
+                .metadata()
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })?
+        .canonicalize()
+        .ok()
+}
+
 async fn engine(root: &Path) -> Option<ResticEngine> {
     let engine = ResticEngine::new(
-        "restic".into(),
+        restic_program()?,
         root.to_path_buf(),
         root.join(".cache"),
         root.join(".scratch"),
@@ -50,6 +64,57 @@ async fn creates_opens_and_refuses_folders() {
         engine.open_or_init(&busy).await.unwrap_err().code(),
         Some("backup_folder_not_empty")
     );
+}
+
+#[tokio::test]
+async fn prepares_a_verified_settings_copy_outside_the_files_root() {
+    let Some(program) = restic_program() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let files = dir.path().join("files");
+    let data = dir.path().join("old server");
+    let cache = dir.path().join("new-server/cache");
+    std::fs::create_dir(&files).unwrap();
+    std::fs::create_dir_all(data.join("backup-staging")).unwrap();
+    std::fs::write(data.join("backup-staging/lar.db"), "consistent backup").unwrap();
+    std::fs::write(data.join("other-secret"), "not needed").unwrap();
+    let engine = ResticEngine::new(
+        program.clone(),
+        files.clone(),
+        cache.join("restic"),
+        cache.join("restore-test"),
+    );
+    if !engine.available().await {
+        return;
+    }
+    let mut secret = [0; 16];
+    getrandom::fill(&mut secret).unwrap();
+    let password = format!("{:032x}", u128::from_be_bytes(secret));
+    let r = repo("Backups", &password);
+    engine.open_or_init(&r).await.unwrap();
+    engine.copy(&r, &Subject::System, &[data], &[]).await.unwrap();
+    let snapshot = engine.snapshots(&r).await.unwrap().pop().unwrap();
+    let prepared = engine.prepare_settings_recovery(&r, &snapshot).await.unwrap();
+    assert!(prepared.starts_with(cache.join("recovery")));
+    assert!(!prepared.starts_with(&files));
+    assert_eq!(std::fs::read_to_string(&prepared).unwrap(), "consistent backup");
+    assert_eq!(
+        std::fs::metadata(&prepared).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(std::fs::read_dir(prepared.parent().unwrap()).unwrap().count(), 1);
+    let exposed = ResticEngine::new(
+        program,
+        files.clone(),
+        cache.join("restic"),
+        files.join("restore-test"),
+    );
+    let failure = exposed
+        .prepare_settings_recovery(&r, &snapshot)
+        .await
+        .unwrap_err();
+    assert_eq!(failure.code(), Some("backup_recovery_private_folder"));
 }
 
 #[tokio::test]
@@ -140,7 +205,11 @@ async fn tests_restores_and_finds_damage() {
         let mut bytes = std::fs::read(&pack).unwrap();
         let middle = bytes.len() / 2;
         bytes[middle] ^= 0xff;
+        // Restic can write read-only packs. Make the test fixture writable before injecting damage.
+        let permissions = std::fs::metadata(&pack).unwrap().permissions();
+        std::fs::set_permissions(&pack, std::fs::Permissions::from_mode(permissions.mode() | 0o200)).unwrap();
         std::fs::write(&pack, bytes).unwrap();
+        std::fs::set_permissions(&pack, permissions).unwrap();
     }
     let err = engine.check(&r, 100).await.unwrap_err();
     assert_eq!(err.code(), Some("backup_repository_damaged"));

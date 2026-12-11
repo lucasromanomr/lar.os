@@ -320,12 +320,15 @@ pub enum RestoreStateDto {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct RestoreDto {
-    #[ts(type = "number")]
-    pub plan_id: i64,
+    /// The saved plan, absent when restoring through recovery mode.
+    #[ts(type = "number | null")]
+    pub plan_id: Option<i64>,
     pub snapshot: String,
     pub subject: SubjectDto,
     /// The folder of Files it goes to; absent for an app restored in place.
     pub folder: Option<String>,
+    /// A database in the private cache to apply with the offline CLI.
+    pub settings_file: Option<String>,
     pub started_at: String,
     pub state: RestoreStateDto,
     pub code: Option<String>,
@@ -339,10 +342,11 @@ impl From<RestoreStatus> for RestoreDto {
             RestoreState::Failed { code } => (RestoreStateDto::Failed, Some(code)),
         };
         Self {
-            plan_id: r.plan.0,
+            plan_id: r.plan.map(|id| id.0),
             snapshot: r.snapshot.to_string(),
             subject: (&r.subject).into(),
             folder: r.folder,
+            settings_file: r.settings_file,
             started_at: rfc3339(r.started_at),
             state,
             code,

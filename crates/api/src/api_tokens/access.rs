@@ -21,6 +21,7 @@ const CLOSED: &[&str] = &[
     "/api/v1/factory-reset",
     // Export hands out every password hash and key; import replaces every account.
     "/api/v1/settings-transfer",
+    "/api/v1/backups/recovery",
 ];
 
 /// Areas a token reaches only for reading, whatever its scope. A VM console is a
@@ -38,7 +39,7 @@ pub fn token_may(grant: ApiTokenGrant, method: &Method, path: &str) -> Result<()
     if closed || interactive(path) {
         return Err(DomainError::forbidden_rule(
             "api_token_area_closed",
-            "API tokens cannot reach accounts, tokens, the terminal, VM consoles, factory reset or settings transfer",
+            "API tokens cannot reach accounts, tokens, the terminal, VM consoles, factory reset, settings transfer or backup recovery",
         ));
     }
     let writes = method != Method::GET && method != Method::HEAD;
@@ -101,6 +102,7 @@ mod tests {
             "/api/v1/terminal/ws",
             "/api/v1/factory-reset",
             "/api/v1/settings-transfer/export",
+            "/api/v1/backups/recovery/snapshots",
             "/api/v1/vms/win/console",
         ] {
             let err = token_may(act, &Method::GET, path).unwrap_err();

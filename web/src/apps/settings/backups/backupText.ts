@@ -47,7 +47,9 @@ export function formatNext(iso: string, locale: string): string {
 /** How a plan's last restore test went, in a sentence. */
 export function testText(test: RestoreTestDto, locale: string): string {
   const when = formatWhen(test.at, locale);
-  if (test.passed) return t("settings.backups.test.passed", { when });
+  if (test.passed) {
+    return t(test.restored ? "settings.backups.test.restoredPassed" : "settings.backups.test.repositoryChecked", { when });
+  }
   return t("settings.backups.test.failed", { when, reason: failureText(test.code) });
 }
 

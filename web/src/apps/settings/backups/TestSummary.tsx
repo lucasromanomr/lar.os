@@ -14,7 +14,10 @@ type Props = {
 export function TestSummary({ plan, testing, appNames }: Props) {
   const test = plan.lastTest;
   const footer = plan.settings.restoreTest ? t("settings.backups.test.monthly") : t("settings.backups.test.off");
-  const restored = test?.restored ? t("settings.backups.test.restored", { item: subjectLabel(test.restored, appNames) }) : undefined;
+  // Older records also set `restored` when the restore itself failed.
+  const restored = test?.restored && (test.passed || test.code === "backup_test_stale_items")
+    ? t("settings.backups.test.restored", { item: subjectLabel(test.restored, appNames) })
+    : undefined;
   return (
     <ListGroup title={t("settings.backups.test.title")} footer={footer}>
       {testing && <ListRow title={t("settings.backups.test.running")} />}
