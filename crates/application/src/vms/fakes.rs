@@ -11,6 +11,7 @@ pub(super) struct FakeHypervisor {
     pub facts: Mutex<HostFacts>,
     pub vms: Mutex<Vec<Vm>>,
     pub calls: Mutex<Vec<String>>,
+    pub vnc: Mutex<Option<u16>>,
 }
 
 impl FakeHypervisor {
@@ -38,6 +39,7 @@ impl FakeHypervisor {
                 autostart: true,
             }]),
             calls: Mutex::new(Vec::new()),
+            vnc: Mutex::new(Some(5900)),
         }
     }
 
@@ -69,6 +71,10 @@ impl Hypervisor for FakeHypervisor {
     async fn power(&self, name: &VmName, action: PowerAction) -> Result<(), DomainError> {
         self.record(format!("power {name} {action:?}"));
         Ok(())
+    }
+
+    async fn vnc_port(&self, _: &VmName) -> Result<Option<u16>, DomainError> {
+        Ok(*self.vnc.lock().expect("vnc lock"))
     }
 
     async fn set_autostart(&self, name: &VmName, on: bool) -> Result<(), DomainError> {
