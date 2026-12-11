@@ -2,6 +2,7 @@ import { Dialog as Radix } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { X } from "../../icons";
 import { cx } from "../../lib/cx";
+import { focusWithoutKeyboard } from "../../lib/touchFocus";
 import { IconButton } from "../IconButton/IconButton";
 import { SheetContext } from "./context";
 import { SheetNav, type SheetNavProps } from "./SheetNav";
@@ -35,7 +36,7 @@ export function Sheet<T extends string>({ open, onOpenChange, title, description
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
         <Radix.Overlay className={styles.overlay} />
-        <Radix.Content className={cx(styles.sheet, styles[size], nav && styles.withNav, "sq")}>
+        <Radix.Content className={cx(styles.sheet, styles[size], nav && styles.withNav, "sq")} onOpenAutoFocus={focusWithoutKeyboard}>
           <header className={styles.header}>
             <div className={styles.heading}>
               <Radix.Title className={styles.title}>{title}</Radix.Title>

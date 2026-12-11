@@ -1,7 +1,7 @@
 import { Search } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import { type KeyboardEvent, useEffect, useId, useState } from "react";
-import { AppIcon, cx } from "@/design";
+import { AppIcon, cx, focusWithoutKeyboard } from "@/design";
 import { t } from "@/i18n";
 import type { Command } from "./commands";
 import { rank } from "./rank";
@@ -44,7 +44,7 @@ export function CommandPalette({ open, onOpenChange, commands }: Props) {
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={cx(styles.palette, "sq", "material-thick")} aria-describedby={undefined}>
+        <Dialog.Content className={cx(styles.palette, "sq", "material-thick")} aria-describedby={undefined} onOpenAutoFocus={focusWithoutKeyboard}>
           <Dialog.Title className="sr-only">{t("palette.title")}</Dialog.Title>
           <div className={styles.field}>
             <Search className={styles.searchIcon} aria-hidden="true" />

@@ -1,0 +1,6 @@
+.hint {
+  margin: 0;
+  padding: 0 var(--space-4);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
