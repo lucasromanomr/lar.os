@@ -35,13 +35,15 @@ fn firmware(arch: &HostArch) -> &'static [&'static str] {
 }
 
 /// What is installed for `arch` below `root` (`/` in production).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct Installed {
     pub kvm_device: bool,
     pub cpu_virt_flag: Option<bool>,
     pub qemu: bool,
     pub uefi_firmware: bool,
     pub memory_mib: u64,
+    /// The default route's interface, when it is wired (not Wi-Fi).
+    pub home_interface: Option<String>,
 }
 
 /// Looks at files only; missing files are `false`, never an error.
@@ -67,7 +69,12 @@ pub(super) async fn installed(root: &Path, arch: &HostArch) -> Installed {
         HostArch::X86_64 => Some(parse::cpu_virt_flag(&read("proc/cpuinfo").await)),
         _ => None,
     };
+    let home_interface = match parse::default_route_interface(&read("proc/net/route").await) {
+        Some(iface) if !exists(&format!("sys/class/net/{iface}/wireless")).await => Some(iface),
+        _ => None,
+    };
     Installed {
+        home_interface,
         kvm_device: exists("dev/kvm").await,
         cpu_virt_flag,
         qemu: qemu && emulator(arch).is_some(),
@@ -93,6 +100,22 @@ mod tests {
         let found = installed(dir.path(), &HostArch::X86_64).await;
         assert_eq!(found.cpu_virt_flag, Some(false));
         assert!(!found.kvm_device && !found.qemu && !found.uefi_firmware);
+        assert_eq!(found.home_interface, None);
+    }
+
+    #[tokio::test]
+    async fn wifi_is_no_home_interface() {
+        let dir = tempfile::tempdir().unwrap();
+        touch(
+            dir.path(),
+            "proc/net/route",
+            "Iface Destination\nwlan0 00000000\n",
+        );
+        touch(dir.path(), "sys/class/net/wlan0/wireless/x", "");
+        assert_eq!(
+            installed(dir.path(), &HostArch::Aarch64).await.home_interface,
+            None
+        );
     }
 
     #[tokio::test]
@@ -108,6 +131,7 @@ mod tests {
             touch(root, rel, "");
         }
         touch(root, "proc/meminfo", "MemTotal:        8245692 kB\n");
+        touch(root, "proc/net/route", "Iface Destination\neth0 00000000\n");
         let found = installed(root, &HostArch::Aarch64).await;
         assert_eq!(
             found,
@@ -117,6 +141,7 @@ mod tests {
                 qemu: true,
                 uefi_firmware: true,
                 memory_mib: 8052,
+                home_interface: Some("eth0".into()),
             }
         );
         // The x86 emulator is not there.

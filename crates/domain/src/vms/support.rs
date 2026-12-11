@@ -47,6 +47,9 @@ pub struct HostFacts {
     pub uefi_firmware: bool,
     pub cpus: u32,
     pub memory_mib: u64,
+    /// The wired interface of the default route, for machines on the home
+    /// network. `None` on Wi-Fi, where macvtap does not work.
+    pub home_interface: Option<String>,
 }
 
 /// One reason the host cannot run machines yet, in the order to fix them.
@@ -85,6 +88,7 @@ pub struct VmSupport {
     pub problems: Vec<VmProblem>,
     pub cpus: u32,
     pub memory_mib: u64,
+    pub home_interface: Option<String>,
 }
 
 impl VmSupport {
@@ -125,6 +129,7 @@ impl VmSupport {
             problems,
             cpus: facts.cpus,
             memory_mib: facts.memory_mib,
+            home_interface: facts.home_interface.clone(),
         }
     }
 
@@ -149,6 +154,7 @@ mod tests {
             uefi_firmware: true,
             cpus: 4,
             memory_mib: 8192,
+            home_interface: Some("eth0".into()),
         }
     }
 
