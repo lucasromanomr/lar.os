@@ -4,6 +4,7 @@ import { AppFields } from "./AppFields";
 import { ClockFields } from "./ClockFields";
 import { LinksFields } from "./LinksFields";
 import { NoteFields } from "./NoteFields";
+import { WeatherFields } from "./WeatherFields";
 import { WidgetLookFields } from "./WidgetLookFields";
 import { infoName, widgetName } from "./WidgetView";
 import { type HomeWidget, WIDGET_INFO, type WidgetList, type WidgetPatch, patchWidget, removeWidget, resizeWidget, toggleInfo } from "./widgetModel";
@@ -43,6 +44,7 @@ export function WidgetSettings({ id, widgets, update, onClose }: Props) {
       <div className={styles.settings}>
         {widget.kind === "note" && <NoteFields widget={widget} onPatch={patch} />}
         {widget.kind === "app" && <AppFields widget={widget} onPatch={patch} />}
+        {widget.kind === "weather" && <WeatherFields widget={widget} onPatch={patch} />}
         <WidgetLookFields widget={widget} onResize={(size) => update((layout) => resizeWidget(layout, id, size))} onPatch={patch} />
         {widget.kind === "clock" && <ClockFields widget={widget} onPatch={patch} />}
         {widget.kind === "links" && <LinksFields widget={widget} onPatch={patch} />}

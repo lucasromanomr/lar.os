@@ -1,0 +1,68 @@
+//! Composition of the backups feature: restic over folders of Files, the
+//! plan and run tables, and the apps runtime for stopping apps while copied.
+
+use std::sync::Arc;
+
+use lar_api::backups::BackupsState;
+use lar_application::apps::AppsRuntime;
+use lar_application::backups::{
+    Activity, BackupDeps, CreatePlan, DeletePlan, GetBackups, ListRuns, ListSnapshots, RestoreSnapshot,
+    StartBackup, UpdatePlan,
+};
+use lar_domain::auth::Clock;
+use lar_domain::backups::RunStore;
+use lar_infrastructure::SqlitePool;
+use lar_infrastructure::backups::{
+    LocalBackupSources, ResticEngine, SourceLayout, SqlitePlanStore, SqliteRunStore,
+};
+
+use crate::config::Config;
+
+/// The feature's state. Runs cut short by the last stop are marked
+/// interrupted first, so none shows as running forever.
+pub async fn build(
+    config: &Config,
+    db: SqlitePool,
+    apps: &AppsRuntime,
+    clock: Arc<dyn Clock>,
+) -> BackupsState {
+    let runs = Arc::new(SqliteRunStore::new(db.clone()));
+    if let Err(e) = runs.interrupt_unfinished(clock.now()).await {
+        tracing::warn!(error = %e, "backups: could not close unfinished runs");
+    }
+    let cache = config.data_dir.join("cache").join("restic");
+    if let Err(e) = std::fs::create_dir_all(&cache) {
+        tracing::warn!(error = %e, "backups: could not create the restic cache");
+    }
+    let layout = SourceLayout {
+        data_dir: config.data_dir.clone(),
+        files_root: config.files_root.clone(),
+        apps_dir: config.data_dir.join("apps"),
+        cache: cache.clone(),
+    };
+    let deps = BackupDeps {
+        plans: Arc::new(SqlitePlanStore::new(db.clone())),
+        runs,
+        engine: Arc::new(ResticEngine::new(
+            "restic".into(),
+            config.files_root.clone(),
+            cache,
+        )),
+        sources: Arc::new(LocalBackupSources::new(layout, db)),
+        apps: apps.repo.clone(),
+        containers: apps.engine.clone(),
+        tasks: apps.tasks.clone(),
+        clock,
+        activity: Arc::new(Activity::default()),
+    };
+    BackupsState {
+        get: GetBackups::new(deps.clone()),
+        create: CreatePlan::new(deps.clone()),
+        update: UpdatePlan::new(deps.clone()),
+        delete: DeletePlan::new(deps.clone()),
+        start: StartBackup::new(deps.clone()),
+        runs: ListRuns::new(deps.clone()),
+        snapshots: ListSnapshots::new(deps.clone()),
+        restore: RestoreSnapshot::new(deps),
+    }
+}

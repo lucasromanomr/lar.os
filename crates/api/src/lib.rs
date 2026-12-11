@@ -6,6 +6,7 @@
 pub mod account;
 pub mod apps;
 pub mod auth;
+pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
@@ -21,6 +22,7 @@ pub mod links;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
@@ -36,7 +38,9 @@ pub mod trial;
 pub mod two_factor;
 pub mod updates;
 pub mod users;
+pub mod vms;
 pub mod volumes;
+pub mod weather;
 pub mod wireguard;
 
 use axum::routing::{any, get};
@@ -94,9 +98,12 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
+        .nest("/api/v1/vms", vms::routes(state.vms))
         .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest("/api/v1/updates", updates::routes(state.updates))
+        .nest("/api/v1/backups", backups::routes(state.backups))
+        .nest("/api/v1/weather", weather::routes(state.weather))
         .nest(
             "/api/v1/factory-reset",
             factory_reset::routes(state.factory_reset),

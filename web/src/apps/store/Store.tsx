@@ -15,6 +15,7 @@ import { useDebounced } from "@/lib/useDebounced";
 import { pageKey, type StoreView } from "./view";
 import { sourcesById } from "./sources/knownStores";
 import { StoreContent } from "./StoreContent";
+import { storeAppRequests } from "./openStoreApp";
 import styles from "./Store.module.css";
 
 /**
@@ -62,6 +63,8 @@ export function Store() {
     setDetail(null);
     setPicked(next);
   };
+  // The global search asks for an app's page: show it over whatever list is picked.
+  storeAppRequests.useRequests(setDetail);
   const back = () => (detail ? setDetail(null) : navigate({ kind: "discover" }));
   const canGoBack = detail !== null || (stacked && view.kind !== "discover");
 

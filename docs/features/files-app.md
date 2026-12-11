@@ -81,7 +81,16 @@ Browse, upload, download and organise the server's files from the browser, on de
 - The sheet asks the server what the file really holds: `GET /api/v1/files/identify?path=` reads the first 8 KB and matches known signatures (magic bytes, via the `infer` crate). Bytes with no signature are called text when they are valid UTF-8 without control characters, otherwise unknown data.
 - The sheet shows the kind and MIME type; when the name's extension disagrees with the content it says what the file looks like (".png", for a picture named `scan`).
 - It offers the viewers that fit the content (picture, video, audio, text), then Download, Share link and Get Info. With no viewer, Download is the primary button.
-- Text files (by name, or by content through the sheet) open in a plain text viewer that reads only the first 512 KB with a `Range` request and says so when the file is longer.
+- Text files (by name, or by content through the sheet) open in the text editor (below).
+
+## Text editor
+
+- Text and code files open in a full-window editor (CodeMirror 6, MIT, loaded only the first time a text file opens). Highlighting follows the file name: JavaScript/TypeScript, JSON, Markdown, HTML, CSS, Python, Rust, SQL, XML, YAML, shell, TOML, Dockerfile, INI/properties and nginx; anything else is plain text. Colours come from the `--syntax-*` tokens, so light and dark themes both work.
+- The bar shows the language, "Edited" while there are unsaved changes, a line-wrap toggle, Download and **Save** (also ⌘S / Ctrl+S). Line numbers, folding, undo history and find/replace (⌘F) are built in.
+- Files up to 5 MB open for editing; bigger ones and files that are not valid UTF-8 show a message with Download instead.
+- Saving uses `PUT /api/v1/files/text?path=&expected=<time>`: the server writes only if the file's modified time is still the one the editor read (sent by downloads as `x-lar-modified`). If someone changed it meanwhile, a dialog offers **Reload** (lose mine) or **Keep mine** (save with `overwrite=1`). The write is atomic and keeps the file's owner and permissions, so a script stays executable.
+- Closing with unsaved changes asks first (Discard or Cancel).
+- The folder background menu has **New Text File**: it asks for a name ("untitled.txt"), creates the empty file (`PUT /files/text` without `expected` refuses to replace an existing one) and opens it in the editor.
 
 ## PDF
 
@@ -196,4 +205,3 @@ The backend and the reasons behind the sign-in are in `cloud-drives.md`; this is
 - Picking any folder as an import destination (only the favourites for now) and a full import history view.
 - Drag to reorder the sidebar, touch drag on iPhone/iPad, column view.
 - See [files-roadmap.md](files-roadmap.md) for the full gap list and order of work.
-- PDF and text preview.

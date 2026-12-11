@@ -11,6 +11,9 @@ const ERRORS: Partial<Record<string, MessageKey>> = {
   not_found: "files.error.notFound",
   network: "files.error.network",
   invalid: "files.error.invalid",
+  changed_elsewhere: "files.editor.changedElsewhere",
+  text_too_large: "files.editor.tooLarge",
+  not_utf8_text: "files.editor.notText",
 };
 
 /** A sentence for a failed call, never the server's own (English, technical) text. */

@@ -10,6 +10,11 @@ export function authErrorKey(error: unknown): MessageKey {
     case "network": return "auth.error.network";
     case "two_factor_wrong_code": return "auth.error.wrongCode";
     case "two_factor_challenge_expired": return "auth.error.challengeExpired";
+    case "passkeys_unknown": return "auth.error.passkeyUnknown";
+    case "passkeys_need_name": return "errors.passkeysNeedName";
+    case "passkeys_need_https": return "errors.passkeysNeedHttps";
+    case "passkeys_rejected":
+    case "passkeys_expired": return "auth.error.passkeyRejected";
     default: return "auth.error.generic";
   }
 }
