@@ -65,18 +65,22 @@ impl fmt::Display for SourceId {
 pub enum SourceKind {
     /// CasaOS / ZimaOS store: `Apps/<Name>/docker-compose.yml` with `x-casaos`.
     Casaos,
+    /// umbrelOS community store: `<app-id>/umbrel-app.yml` next to its `docker-compose.yml`.
+    Umbrel,
 }
 
 impl SourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Casaos => "casaos",
+            Self::Umbrel => "umbrel",
         }
     }
 
     pub fn parse(raw: &str) -> Result<Self, DomainError> {
         match raw {
             "casaos" => Ok(Self::Casaos),
+            "umbrel" => Ok(Self::Umbrel),
             other => Err(DomainError::invalid(
                 "store_source_kind_invalid",
                 format!("unknown source kind {other}"),
@@ -221,6 +225,8 @@ mod tests {
     fn kinds_round_trip() {
         assert_eq!(SourceKind::parse("casaos").unwrap(), SourceKind::Casaos);
         assert_eq!(SourceKind::Casaos.as_str(), "casaos");
-        assert!(SourceKind::parse("umbrel").is_err());
+        assert_eq!(SourceKind::parse("umbrel").unwrap(), SourceKind::Umbrel);
+        assert_eq!(SourceKind::Umbrel.as_str(), "umbrel");
+        assert!(SourceKind::parse("runtipi").is_err());
     }
 }

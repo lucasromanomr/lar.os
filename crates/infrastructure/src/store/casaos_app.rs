@@ -86,14 +86,14 @@ fn main_service(
 
 /// `index` with exactly one leading `/` (`panel`, `/panel` and `//panel` all
 /// give `/panel`), so the page address never holds `//`; default `/`.
-fn web_path(index: Option<String>) -> String {
+pub(super) fn web_path(index: Option<String>) -> String {
     format!(
         "/{}",
         index.as_deref().unwrap_or_default().trim_start_matches('/')
     )
 }
 
-fn ports(service: &Value) -> impl Iterator<Item = &Value> {
+pub(super) fn ports(service: &Value) -> impl Iterator<Item = &Value> {
     service
         .get("ports")
         .and_then(Value::as_array)
@@ -108,7 +108,7 @@ fn first_published_port(service: &Value) -> Option<u16> {
 /// Host port of one Compose port entry: long form (`published: "8080"`) or
 /// short form (`"8080:80"`, `"127.0.0.1:8080:80/tcp"`). Ranges and
 /// container-only entries have no single host port.
-fn published(port: &Value) -> Option<u16> {
+pub(super) fn published(port: &Value) -> Option<u16> {
     let host = match port {
         Value::Object(long) => long.get("published").and_then(text)?,
         Value::String(short) => {

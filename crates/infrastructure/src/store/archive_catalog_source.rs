@@ -4,27 +4,27 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::store::{Catalog, CatalogSource, StoreSource};
+use lar_domain::store::{CatalogSource, FetchedCatalog, StoreSource};
 use reqwest::StatusCode;
 use reqwest::header::{ETAG, IF_NONE_MATCH};
 use tokio::io::AsyncWriteExt;
 
-use super::casaos_archive;
+use super::archive_catalog;
 
 const WHAT: &str = "app catalog download";
 
-/// Adapter: downloads a CasaOS-format app store (`.zip` or `.tar.gz`) from a
-/// source's address, asking with the last ETag so an unchanged store costs one request.
+/// Adapter: downloads an app store (`.zip` or `.tar.gz`, CasaOS or umbrelOS
+/// layout) from a source's address, asking with the last ETag so an unchanged store costs one request.
 /// The download goes to an unnamed temporary file under `work_dir`, never
 /// whole into memory, and is converted on a blocking thread.
 #[derive(Debug)]
-pub struct CasaosCatalogSource {
+pub struct ArchiveCatalogSource {
     client: reqwest::Client,
     work_dir: PathBuf,
     max_bytes: u64,
 }
 
-impl CasaosCatalogSource {
+impl ArchiveCatalogSource {
     /// Default download limit. The release zip is under 2 MB; a whole branch
     /// download, images included, is about 250 MB.
     pub const MAX_BYTES: u64 = 512 * 1024 * 1024;
@@ -80,8 +80,12 @@ impl CasaosCatalogSource {
 }
 
 #[async_trait]
-impl CatalogSource for CasaosCatalogSource {
-    async fn fetch(&self, source: &StoreSource, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
+impl CatalogSource for ArchiveCatalogSource {
+    async fn fetch(
+        &self,
+        source: &StoreSource,
+        etag: Option<&str>,
+    ) -> Result<Option<FetchedCatalog>, DomainError> {
         let mut req = self.client.get(source.url.as_str());
         if let Some(etag) = etag {
             req = req.header(IF_NONE_MATCH, etag);
@@ -104,13 +108,18 @@ impl CatalogSource for CasaosCatalogSource {
         let file = self.download(res).await?;
         let fetched_at = SystemTime::now();
         let store_id = source.id.to_string();
-        let catalog = tokio::task::spawn_blocking(move || {
-            casaos_archive::read_catalog(BufReader::new(file), &store_id, new_etag, fetched_at)
+        let fetched = tokio::task::spawn_blocking(move || {
+            archive_catalog::read_catalog(BufReader::new(file), &store_id, new_etag, fetched_at)
         })
         .await
         .map_err(|e| DomainError::external(WHAT, e))??;
-        tracing::info!(source = %source.id, apps = catalog.apps().len(), "app catalog downloaded");
-        Ok(Some(catalog))
+        tracing::info!(
+            source = %source.id,
+            layout = fetched.kind.as_str(),
+            apps = fetched.catalog.apps().len(),
+            "app catalog downloaded"
+        );
+        Ok(Some(fetched))
     }
 }
 
@@ -124,7 +133,8 @@ mod tests {
     use axum::response::IntoResponse;
     use axum::routing::get;
 
-    use super::super::casaos_archive::tests::{sample_files, zip_of};
+    use super::super::casaos_archive::tests::sample_files;
+    use super::super::store_archive::tests::zip_of;
     use super::*;
 
     /// Serves the sample store at `/store.zip` with ETag `"v1"`, a 500 at
@@ -157,20 +167,20 @@ mod tests {
 
     /// The adapter with one source to ask.
     struct Under {
-        adapter: CasaosCatalogSource,
+        adapter: ArchiveCatalogSource,
         store: StoreSource,
     }
 
     impl Under {
-        async fn fetch(&self, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
-            self.adapter.fetch(&self.store, etag).await
+        async fn fetch(&self, etag: Option<&str>) -> Result<Option<lar_domain::store::Catalog>, DomainError> {
+            Ok(self.adapter.fetch(&self.store, etag).await?.map(|f| f.catalog))
         }
     }
 
     fn source(url: String, dir: &tempfile::TempDir, max: u64) -> Under {
         use lar_domain::store::{SourceId, SourceKind, SourceUrl};
         Under {
-            adapter: CasaosCatalogSource::new(dir.path().join("store"), max).unwrap(),
+            adapter: ArchiveCatalogSource::new(dir.path().join("store"), max).unwrap(),
             store: StoreSource {
                 id: SourceId::parse("casaos").unwrap(),
                 name: "CasaOS".into(),
@@ -186,7 +196,7 @@ mod tests {
     async fn downloads_then_skips_when_unchanged() {
         let (base, hits) = serve().await;
         let dir = tempfile::tempdir().unwrap();
-        let s = source(format!("{base}/store.zip"), &dir, CasaosCatalogSource::MAX_BYTES);
+        let s = source(format!("{base}/store.zip"), &dir, ArchiveCatalogSource::MAX_BYTES);
         let catalog = s.fetch(None).await.unwrap().unwrap();
         assert_eq!(catalog.apps().len(), 4);
         assert_eq!(catalog.source_etag(), Some("\"v1\""));
@@ -232,7 +242,7 @@ mod tests {
         let url = std::env::var("LAR_STORE_URL").expect("set LAR_STORE_URL");
         let dir = tempfile::tempdir().unwrap();
         let started = std::time::Instant::now();
-        let s = source(url, &dir, CasaosCatalogSource::MAX_BYTES);
+        let s = source(url, &dir, ArchiveCatalogSource::MAX_BYTES);
         let catalog = s.fetch(None).await.unwrap().unwrap();
         println!(
             "apps: {}, etag: {:?}, took {:?}",
