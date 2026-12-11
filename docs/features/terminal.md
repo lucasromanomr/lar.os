@@ -15,6 +15,7 @@ Give Lucas a shell on the server itself inside the web interface, without needin
   - `{ "type": "resize", "cols": 120, "rows": 40 }` changes the PTY size (same ranges as above; an invalid size or unknown JSON is ignored).
 - When the shell ends (the user typed `exit`, for example), the server sends the rest of the output, then a text frame `{ "type": "exit", "code": 0 }`, and closes the WebSocket. `code` is `null` when the shell was killed by a signal.
 - When the browser closes the WebSocket (or the connection drops), the server terminates the shell and reaps the process: no zombie processes, forgotten threads or descriptors.
+- PTY launches take turns until the parent closes the slave, so a new shell cannot inherit another session's slave and get caught by its cleanup. A signal that interrupts a PTY read is retried. On Linux, the cleanup tests wait for both reader closure and the process's exit state because these can become visible at different times.
 
 ## Rules and edge cases
 - The route sits behind the login session like all of `/api/v1`; the cookie is checked on the upgrade request.
