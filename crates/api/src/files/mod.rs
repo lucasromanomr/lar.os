@@ -7,6 +7,7 @@ mod entry;
 mod extract;
 mod folder_tags;
 mod get_sidebar;
+mod homes;
 mod identify;
 mod info;
 mod list;
@@ -42,6 +43,7 @@ pub use entry::{EntryDto, EntryKindDto};
 pub use extract::ExtractRequest;
 pub use folder_tags::{FolderTagsDto, TaggedItemDto};
 pub use get_sidebar::SidebarDto;
+pub use homes::{Files, HomeFolders, Homes};
 pub use identify::FileIdentityDto;
 pub use info::EntryInfoDto;
 pub use list::ListingDto;
@@ -84,6 +86,8 @@ pub struct FilesState {
     pub list_trash: ListTrash,
     pub restore: RestoreFromTrash,
     pub delete_from_trash: DeleteFromTrash,
+    /// Members' home folders; `None` lets every user see the whole files root.
+    pub homes: Homes,
 }
 
 /// Routes under `/api/v1/files`.

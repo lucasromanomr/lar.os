@@ -22,6 +22,7 @@ pub mod links;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod notifications;
 pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
@@ -41,6 +42,7 @@ pub mod users;
 pub mod vms;
 pub mod volumes;
 pub mod weather;
+pub mod wireguard;
 
 use axum::routing::{any, get};
 use axum::{Router, middleware};
@@ -87,12 +89,17 @@ pub fn router(state: AppState) -> Router {
         )
         .nest("/api/v1/shares", shares::routes(state.shares))
         .nest("/api/v1/ssh", ssh::routes(state.ssh))
+        .nest("/api/v1/wireguard", wireguard::routes(state.wireguard))
         .nest(
             "/api/v1/remote-mounts",
             remote_mounts::routes(state.remote_mounts),
         )
         .nest("/api/v1/cloud-drives", cloud_drives::routes(state.cloud_drives))
         .nest("/api/v1/power", power::routes(state.power))
+        .nest(
+            "/api/v1/notifications",
+            notifications::routes(state.notifications),
+        )
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))

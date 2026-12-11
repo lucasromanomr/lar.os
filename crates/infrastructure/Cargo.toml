@@ -22,6 +22,7 @@ if-addrs.workspace = true
 image.workspace = true
 instant-acme.workspace = true
 kamadak-exif.workspace = true
+lettre.workspace = true
 portable-pty.workspace = true
 rcgen.workspace = true
 reqwest.workspace = true
@@ -42,6 +43,7 @@ tokio-util.workspace = true
 flate2.workspace = true
 tar.workspace = true
 tracing.workspace = true
+x25519-dalek.workspace = true
 xattr.workspace = true
 zip.workspace = true
 futures-util = { workspace = true, features = ["std"] }
