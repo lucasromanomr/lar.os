@@ -1,0 +1,7 @@
+{"latitude":-23.5,"longitude":-46.625,"generationtime_ms":0.2,"utc_offset_seconds":-10800,"timezone":"America/Sao_Paulo","timezone_abbreviation":"GMT-3","elevation":760.0,
+"current_units":{"time":"unixtime","interval":"seconds","temperature_2m":"°C","apparent_temperature":"°C","relative_humidity_2m":"%","is_day":"","weather_code":"wmo code","wind_speed_10m":"km/h"},
+"current":{"time":1797048000,"interval":900,"temperature_2m":24.3,"apparent_temperature":25.9,"relative_humidity_2m":68,"is_day":1,"weather_code":2,"wind_speed_10m":11.2},
+"hourly_units":{"time":"unixtime","temperature_2m":"°C","weather_code":"wmo code","is_day":""},
+"hourly":{"time":[1797048000,1797051600,1797055200],"temperature_2m":[24.3,25.1,null],"weather_code":[2,61,95],"is_day":[1,1,0]},
+"daily_units":{"time":"unixtime","weather_code":"wmo code","temperature_2m_max":"°C","temperature_2m_min":"°C","precipitation_probability_max":"%"},
+"daily":{"time":[1797044400,1797130800],"weather_code":[61,0],"temperature_2m_max":[27.4,29.0],"temperature_2m_min":[18.2,19.5],"precipitation_probability_max":[80,null]}}
