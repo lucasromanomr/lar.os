@@ -52,3 +52,5 @@
 
 :root[data-density="compact"] { --density-text: 0.94; }
 :root[data-density="large"] { --density-text: 1.08; }
+:root[data-density="small"] { --density-text: 0.9; }
+:root[data-density="smallest"] { --density-text: 0.86; }
