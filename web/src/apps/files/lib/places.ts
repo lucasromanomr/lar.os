@@ -1,5 +1,6 @@
 import { t, type MessageKey } from "@/i18n";
 import type { Location } from "./history";
+import { spaceName, splitSpace } from "@/api/spaces";
 import { baseName } from "./path";
 
 /** Sidebar favourites: folders under the files root, created on first use. */
@@ -21,6 +22,8 @@ export function locationTitle(location: Location): string {
   if (location.kind === "cloud") return t("files.cloud.title");
   if (location.kind === "recents") return t("files.recents.title");
   if (location.kind === "tag") return t(`files.tags.${location.color}`);
+  const { space, path } = splitSpace(location.path);
+  if (space !== null && path === "") return spaceName(space);
   const favorite = FAVORITES.find((f) => f.path === location.path);
   return favorite ? t(favorite.label) : baseName(location.path);
 }

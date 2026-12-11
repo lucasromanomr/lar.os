@@ -44,7 +44,7 @@ pub use entry::{EntryDto, EntryKindDto};
 pub use extract::ExtractRequest;
 pub use folder_tags::{FolderTagsDto, TaggedItemDto};
 pub use get_sidebar::SidebarDto;
-pub use homes::{Files, HomeFolders, Homes};
+pub use homes::{Files, HomeFolders, Homes, MemberFiles};
 pub use identify::FileIdentityDto;
 pub use index::{FileIndexDto, SetFileIndexRequest};
 pub use info::EntryInfoDto;

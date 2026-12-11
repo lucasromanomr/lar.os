@@ -40,8 +40,11 @@ mod ups_wiring;
 mod vms_wiring;
 mod wireguard_wiring;
 
+use lar_api::shared_folders::SharedFoldersState;
 use lar_application::app_access::{GetAppAccess, SetAppAccess};
+use lar_application::shared_folders::{ListFolderGrants, SetFolderGrants};
 use lar_infrastructure::app_access::SqliteAppAccessStore;
+use lar_infrastructure::shared_folders::SqliteFolderGrantStore;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -222,9 +225,15 @@ async fn main() -> anyhow::Result<()> {
         &files_shared,
         Some(file_index.search),
     )?;
+    let folder_grants = Arc::new(SqliteFolderGrantStore::new(db.clone()));
+    let shared_folders = SharedFoldersState {
+        list: ListFolderGrants::new(folder_grants.clone()),
+        set: SetFolderGrants::new(folder_grants),
+    };
     files.homes = Some(Arc::new(files_wiring::MemberHomes::new(
         config.files_root.clone(),
         files_shared,
+        shared_folders.list.clone(),
     )));
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
@@ -673,6 +682,7 @@ async fn main() -> anyhow::Result<()> {
         two_factor,
         passkeys,
         users: users_state,
+        shared_folders,
         app_access: lar_api::app_access::AppAccessState {
             get: app_access.clone(),
             set: SetAppAccess::new(app_access_store),
