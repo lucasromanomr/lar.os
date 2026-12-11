@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { filesApi } from "@/api/files";
+import { isReadOnlyPath } from "@/api/spaces";
 import type { DropTarget } from "@/design";
 import { draggedEntries, dropPlan, endDrag, canDropInto } from "../lib/dragStore";
 import { errorText } from "../lib/messages";
@@ -25,11 +26,12 @@ export function useDropInto(setNotice: (text: string) => void, changed: () => vo
 
   return useMemo(() => {
     const folder = (dir: string): DropTarget => ({
-      accepts: () => canDropInto(dir),
+      // A folder shared read only takes nothing.
+      accepts: () => !isReadOnlyPath(dir) && canDropInto(dir),
       onDrop: (copy) => void run(dropPlan(dir, copy).map((s) => () => (s.op === "copy" ? filesApi.copy(s.from, dir) : filesApi.move(s.from, dir)))),
     });
     const trash: DropTarget = {
-      accepts: () => draggedEntries() !== null,
+      accepts: () => draggedEntries()?.every((e) => !isReadOnlyPath(e.path)) === true,
       onDrop: () => void run((draggedEntries() ?? []).map((e) => () => filesApi.trash(e.path))),
     };
     return { folder, trash };

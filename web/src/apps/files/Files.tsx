@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SplitView, useElementWidth, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
+import { isReadOnlyPath } from "@/api/spaces";
 import { FilesSidebar } from "./components/FilesSidebar";
 import { useDropInto } from "./hooks/useDropInto";
 import { FolderView } from "./components/FolderView";
@@ -84,7 +85,7 @@ export function Files() {
   return (
     <div ref={frame} className={styles.app}>
       <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebarToggle={narrow ? undefined : { label: t("common.hideSidebar"), showLabel: t("common.showSidebar"), onToggle: toggleWide }} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} onError={setNotice} drop={drop} />}>
-        <DropZone target={dir === null ? null : title || t("files.home")} onFiles={addFiles}>
+        <DropZone target={dir === null || isReadOnlyPath(dir) ? null : title || t("files.home")} onFiles={addFiles}>
           {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "cloud" && <CloudView leading={leading} notice={notice} onNotice={setNotice} onOpen={(path) => select({ kind: "dir", path })} />}

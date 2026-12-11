@@ -29,6 +29,8 @@ export type EntryHandlers = {
   isPinned: (path: string) => boolean;
   /** Present for a folder shared on the network: stops sharing it. */
   stopNetworkFor: (path: string) => (() => void) | undefined;
+  /** Inside a folder shared read only: the menus keep only what reads (open, download, copy, info). */
+  readOnly?: boolean;
 };
 
 const icon = (Glyph: typeof Copy) => <Glyph aria-hidden="true" />;
@@ -46,7 +48,7 @@ function openItems(entry: FileEntry, single: boolean, files: FileEntry[], h: Ent
   if (files.length > 0) items.push({ label: t("files.download"), icon: icon(Download), onSelect: () => h.onDownload(files) });
   if (single) {
     items.push({ label: t("files.info.menu"), icon: icon(Info), shortcut: modKey("I"), onSelect: () => h.onInfo(entry) });
-    items.push({ label: t("files.rename"), icon: icon(Pencil), onSelect: () => h.onRename(entry) });
+    if (!h.readOnly) items.push({ label: t("files.rename"), icon: icon(Pencil), onSelect: () => h.onRename(entry) });
   }
   return items;
 }
@@ -92,6 +94,14 @@ export function entryItems(entry: FileEntry, selected: FileEntry[], handlers: En
   const group = selected.length > 1 && selected.some((e) => e.path === entry.path) ? selected : [entry];
   const files = group.filter((e) => e.kind !== "dir");
   const single = group.length === 1;
+  if (handlers.readOnly) {
+    return [
+      ...openItems(entry, single, files, handlers),
+      { kind: "separator" },
+      { label: t("files.copy"), icon: icon(Copy), shortcut: modKey("C"), onSelect: () => handlers.onCopy(group) },
+      ...shareItems(entry, single, handlers),
+    ];
+  }
   return [
     ...openItems(entry, single, files, handlers),
     { kind: "separator" },

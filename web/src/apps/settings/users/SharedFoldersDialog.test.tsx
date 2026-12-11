@@ -31,12 +31,13 @@ describe("SharedFoldersDialog", () => {
     const media = await screen.findByLabelText("Access to Media");
     expect((media as HTMLSelectElement).value).toBe("read");
     fireEvent.change(media, { target: { value: "write" } });
-    const pick = await screen.findByLabelText("Share a folder");
-    expect([...(pick as HTMLSelectElement).options].map((o) => o.value)).toEqual(["Documents", "Downloads"]);
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Media" }));
+    expect((await screen.findByRole("button", { name: "Share “Media”" })).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Morning Light" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Share “Morning Light”" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(closed).toBe(true));
-    expect(saved).toEqual({ folders: [{ path: "Media", writable: true }, { path: "Documents", writable: false }] });
+    expect(saved).toEqual({ folders: [{ path: "Media", writable: true }, { path: "Media/Morning Light", writable: false }] });
   });
 
   it("removes a folder", async () => {

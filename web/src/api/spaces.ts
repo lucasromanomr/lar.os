@@ -49,11 +49,22 @@ export function sameSpace(paths: readonly string[]): { space: number | null; pat
 }
 
 const names = new Map<number, string>();
+const readOnly = new Set<number>();
 
-/** Remembers the shared folders' names, for titles and breadcrumbs. */
-export function setSpaceNames(list: readonly { id: number; name: string }[]): void {
+/** Remembers the shared folders' names (for titles and breadcrumbs) and which are read only. */
+export function setSpaceNames(list: readonly { id: number; name: string; writable?: boolean }[]): void {
   names.clear();
-  for (const item of list) names.set(item.id, item.name);
+  readOnly.clear();
+  for (const item of list) {
+    names.set(item.id, item.name);
+    if (item.writable === false) readOnly.add(item.id);
+  }
+}
+
+/** Whether `path` lies in a folder shared read only: the server refuses every change there. */
+export function isReadOnlyPath(path: string): boolean {
+  const { space } = splitSpace(path);
+  return space !== null && readOnly.has(space);
 }
 
 /** The name of a shared folder, or its marker when unknown. */
