@@ -12,14 +12,16 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use lar_api::updates::{self, UpdatesState};
-use lar_application::updates::{CheckForUpdates, GetUpdateStatus, InstallUpdate, UpdateTracker, UpdatesDeps};
+use lar_application::updates::{
+    CheckForUpdates, GetInstallProgress, GetUpdateStatus, InstallUpdate, UpdateTracker, UpdatesDeps,
+};
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
 use lar_domain::power::LocalOffset;
 use lar_domain::settings::{Settings, SettingsPatch, SettingsStore};
 use lar_domain::updates::{
-    PackageFetcher, PackageRef, PackageUnpacker, Progress, Release, ReleaseAsset, ReleaseFeed, UpdateError,
-    UpdateInstaller, Version,
+    InstallJournal, InstallLogLine, InstallOutcome, InstallProgress, InstallStep, PackageFetcher, PackageRef,
+    PackageUnpacker, Progress, Release, ReleaseAsset, ReleaseFeed, UpdateError, UpdateInstaller, Version,
 };
 use serde_json::{Value, json};
 use time::UtcOffset;
@@ -70,8 +72,8 @@ struct Machine {
 
 #[async_trait]
 impl PackageFetcher for Machine {
-    async fn fetch(&self, package: &PackageRef, progress: &Progress) -> Result<PathBuf, DomainError> {
-        progress(1.0);
+    async fn fetch(&self, package: &PackageRef, progress: &mut dyn Progress) -> Result<PathBuf, DomainError> {
+        progress.verifying().await?;
         Ok(PathBuf::from("/updates").join(&package.file_name))
     }
 }
@@ -92,9 +94,26 @@ impl UpdateInstaller for Machine {
             Err(UpdateError::not_installable("development run"))
         }
     }
-    async fn start(&self, dir: &Path) -> Result<(), DomainError> {
+    async fn start(&self, dir: &Path, _progress: &InstallProgress) -> Result<(), DomainError> {
         self.started.lock().unwrap().push(dir.to_owned());
         Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Journal(Mutex<Option<InstallProgress>>);
+
+#[async_trait]
+impl InstallJournal for Journal {
+    async fn read(&self) -> Result<Option<InstallProgress>, DomainError> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    async fn record(&self, state: &InstallProgress, _message: &str) -> Result<(), DomainError> {
+        *self.0.lock().unwrap() = Some(state.clone());
+        Ok(())
+    }
+    async fn lines(&self, _started_at: SystemTime) -> Result<Vec<InstallLogLine>, DomainError> {
+        Ok(Vec::new())
     }
 }
 
@@ -135,6 +154,7 @@ struct Setup {
     feed: Arc<Feed>,
     machine: Arc<Machine>,
     store: Arc<Store>,
+    journal: Arc<Journal>,
 }
 
 fn setup(enabled: bool, installable: bool) -> Setup {
@@ -144,11 +164,13 @@ fn setup(enabled: bool, installable: bool) -> Setup {
         started: Mutex::default(),
     });
     let store = Arc::new(Store::default());
+    let journal = Arc::new(Journal::default());
     let deps = UpdatesDeps {
         feed: enabled.then(|| feed.clone() as Arc<dyn ReleaseFeed>),
         fetcher: machine.clone(),
         unpacker: machine.clone(),
         installer: machine.clone(),
+        journal: journal.clone(),
         settings: store.clone(),
         clock: Arc::new(Fixed),
         offset: Arc::new(Fixed),
@@ -159,6 +181,7 @@ fn setup(enabled: bool, installable: bool) -> Setup {
     let state = UpdatesState {
         status: GetUpdateStatus::new(deps.clone()),
         check: CheckForUpdates::new(deps.clone()),
+        progress: GetInstallProgress::new(deps.clone()),
         install: InstallUpdate::new(deps),
     };
     let app = Router::new().nest("/api/v1/updates", updates::routes(state));
@@ -167,6 +190,7 @@ fn setup(enabled: bool, installable: bool) -> Setup {
         feed,
         machine,
         store,
+        journal,
     }
 }
 
@@ -263,6 +287,44 @@ async fn install_answers_202_and_hands_the_package_over() {
     let (status, body) = call(&s.app, "POST", "/api/v1/updates/install").await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["code"], "update_in_progress");
+}
+
+#[tokio::test]
+async fn progress_keeps_the_failed_step_and_the_completed_rollback() {
+    let s = setup(true, true);
+    let (_, before) = call(&s.app, "GET", "/api/v1/updates/progress").await;
+    assert!(before.is_null());
+
+    let now = Fixed.now();
+    let attempt = InstallProgress {
+        started_at: now,
+        updated_at: now,
+        from: Some(Version::parse("0.1.0").unwrap()),
+        to: Some(Version::parse("0.2.0").unwrap()),
+        step: InstallStep::Rollback,
+        download_percent: 100,
+        rollback_from: Some(InstallStep::Health),
+        outcome: InstallOutcome::RolledBack,
+        finished_at: Some(now),
+    };
+    s.journal
+        .record(&attempt, "Previous release is healthy")
+        .await
+        .unwrap();
+    let (status, body) = call(&s.app, "GET", "/api/v1/updates/progress").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["outcome"], "rolled_back");
+    assert_eq!(body["from"], "0.1.0");
+    assert_eq!(body["to"], "0.2.0");
+    assert_eq!(body["finishedAt"], "2026-12-10T12:00:00Z");
+    assert_eq!(
+        body["steps"],
+        json!([
+            {"name":"download","status":"done"}, {"name":"verify","status":"done"},
+            {"name":"install","status":"done"}, {"name":"restart","status":"done"},
+            {"name":"health","status":"failed"}, {"name":"rollback","status":"done"},
+        ])
+    );
 }
 
 #[tokio::test]

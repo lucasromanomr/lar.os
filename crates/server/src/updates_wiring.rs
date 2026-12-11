@@ -8,7 +8,8 @@ use std::time::{Duration, SystemTime};
 
 use lar_api::updates::UpdatesState;
 use lar_application::updates::{
-    AutoInstallUpdate, CheckForUpdates, GetUpdateStatus, InstallUpdate, UpdateTracker, UpdatesDeps,
+    AutoInstallUpdate, CheckForUpdates, GetInstallProgress, GetUpdateStatus, InstallUpdate, UpdateTracker,
+    UpdatesDeps,
 };
 use lar_domain::DomainError;
 use lar_domain::settings::SettingsStore;
@@ -16,7 +17,7 @@ use lar_domain::updates::{ReleaseFeed, UpdateRepo, Version, arch_name};
 use lar_infrastructure::auth::SystemClock;
 use lar_infrastructure::power::DateOffset;
 use lar_infrastructure::updates::{
-    GithubReleaseFeed, HttpPackageFetcher, SystemdInstaller, TarPackageUnpacker,
+    FileInstallJournal, GithubReleaseFeed, HttpPackageFetcher, SystemdInstaller, TarPackageUnpacker,
 };
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -41,9 +42,11 @@ pub fn build(
         None => None,
     };
     let enabled = feed.is_some();
+    let dir = data_dir.join("updates");
     let deps = UpdatesDeps {
         feed,
-        fetcher: Arc::new(HttpPackageFetcher::new(data_dir.join("updates"))?),
+        fetcher: Arc::new(HttpPackageFetcher::new(dir.clone())?),
+        journal: Arc::new(FileInstallJournal::new(dir)),
         unpacker: Arc::new(TarPackageUnpacker),
         installer: Arc::new(SystemdInstaller::system()),
         settings,
@@ -58,6 +61,7 @@ pub fn build(
     let state = UpdatesState {
         status: GetUpdateStatus::new(deps.clone()),
         check: CheckForUpdates::new(deps.clone()),
+        progress: GetInstallProgress::new(deps.clone()),
         install: InstallUpdate::new(deps.clone()),
     };
     if !enabled {

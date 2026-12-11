@@ -28,8 +28,8 @@ Both files must have HTTPS download URLs.
 3. The checksum file is read first (1 KiB at most). The archive then streams to `<LAR_DATA_DIR>/updates/`, never whole into memory, hashed with SHA-256 on the way; progress (0..1) shows on the screen. A size limit of 512 MiB guards the disk.
 4. A different hash removes the download and fails with `update_checksum_mismatch`.
 5. The archive is unpacked into `<LAR_DATA_DIR>/updates/lar-<version>-<arch>/`, replacing an older unpack of the same name. Every entry must sit below the top folder: absolute paths, `..`, hard links and links that point outside the folder are refused (`update_package_invalid`), and nothing of that archive is kept.
-6. The installer runs outside `lar.service`, so restarting LarOS does not stop it: `systemd-run --unit=lar-update --collect --quiet <unpacked>/install.sh --upgrade`, with each argument passed on its own (never a shell). `install.sh --upgrade` swaps `/opt/lar/bin` and `/opt/lar/web`, restarts LarOS, checks `/api/health` and puts the old version back when that fails.
-7. The state then reads `installing` until LarOS restarts. If it still runs 15 minutes later, the install is taken as failed (`update_install_failed`) and can be tried again.
+6. The installer runs outside `lar.service`, so restarting LarOS does not stop it: `systemd-run --unit=lar-update --collect --quiet <unpacked>/install.sh --upgrade`, with each argument passed on its own (never a shell). `install.sh --upgrade` swaps `/opt/lar/bin` and `/opt/lar/web`, restarts LarOS, checks `/api/health` for up to 60 seconds and puts the old version back when that fails.
+7. The download, checksum, installer and health check report into the same progress record. The atomic `<LAR_DATA_DIR>/updates/progress.json` snapshot and append-only `progress.log` live outside the program directory. The terminal result survives a restart. A rollback verifies that the restored release answers its own health check before reporting recovery. An interrupted preparation fails when the server returns. A detached install that leaves no result expires after 15 minutes.
 
 Download or unpack failures leave the state `failed` with their code; the running version is never touched before step 6.
 
@@ -45,6 +45,7 @@ Updates replace LarOS's own program, not anything Home io uses, so checking and 
 Every route needs a session.
 
 - `GET /api/v1/updates`: the status.
+- `GET /api/v1/updates/progress`: the last install or JSON `null`. It includes the source and target versions, the ordered step states, download percentage, final outcome and time, and the last 200 log lines for the attempt.
 - `POST /api/v1/updates/check`: checks now and answers the status.
 - `POST /api/v1/updates/install`: starts download, checks and install in the background and answers 202 with the status.
 
@@ -82,7 +83,11 @@ Status body:
 | `update_install_failed` | — (status) | `systemd-run` failed, or LarOS did not restart in 15 minutes |
 
 ## Screen
-Settings › General › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress bar while downloading, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
+Settings › General › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress sheet, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
+
+The progress sheet opens for a running install when the shell loads. Settings and the dashboard widget can reopen the latest result. The sheet polls once a second, retains its log while the API is unreachable, and offers a page reload after success to load the new web files.
+
+Start the mock web server with `cd web && VITE_MOCK=1 npm run dev`. Dismiss the sample approval prompt with **Later** if it appears, then use **Check now** and **Update now**. Add `?update=rollback` to the page URL before starting the update to simulate a failed health check and rollback.
 
 ## Rollback and the database
 

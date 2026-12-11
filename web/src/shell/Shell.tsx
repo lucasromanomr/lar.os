@@ -2,6 +2,7 @@ import type { AuthUser } from "@/api/contracts";
 import { useEffect } from "react";
 import { requestOpenApp } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
+import { UpdateProgressProvider } from "@/lib/updateProgress/UpdateProgressProvider";
 import { PwaPrompts } from "@/pwa/PwaPrompts";
 import { ApprovalPrompt } from "./common/approvals/ApprovalPrompt";
 import { useServerSettings } from "./common/useServerSettings";
@@ -15,13 +16,14 @@ export function Shell(props: ShellProps) {
   useServerSettings(); // loads the server-wide appearance and name right after sign-in
   useLaunchApp();
   const desktop = useDesktopShell();
-  return (
+  const content = (
     <>
       {desktop ? <Desktop {...props} /> : <Handheld {...props} />}
       <PwaPrompts />
       <ApprovalPrompt />
     </>
   );
+  return props.user.role === "admin" ? <UpdateProgressProvider>{content}</UpdateProgressProvider> : content;
 }
 
 /**
