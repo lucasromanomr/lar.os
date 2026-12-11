@@ -17,7 +17,20 @@ export type FilesPrefs = {
   confirmTrash: boolean;
   /** The video player starts the next video of the folder when one ends. */
   autoplayNext: boolean;
+  /** What ← and → do in the video player (Shift + arrow does the other). */
+  arrowKeys: "videos" | "seek";
+  /** Seconds one seek key jumps. */
+  seekStep: number;
+  /** Speed every video starts at. */
+  playbackRate: number;
+  /** Keep the last volume and mute between videos and visits. */
+  rememberVolume: boolean;
 };
+
+/** Seek steps offered in Settings, in seconds. */
+export const SEEK_STEPS: readonly number[] = [5, 10, 15, 30];
+/** Playback speeds offered in Settings and reached with the speed keys. */
+export const PLAYBACK_RATES: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 export const DEFAULT_PREFS: FilesPrefs = {
   view: "icons",
@@ -27,11 +40,17 @@ export const DEFAULT_PREFS: FilesPrefs = {
   thumbnails: true,
   confirmTrash: false,
   autoplayNext: true,
+  arrowKeys: "videos",
+  seekStep: 10,
+  playbackRate: 1,
+  rememberVolume: true,
 };
 
 const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
 
 const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+const oneOf = (value: unknown, allowed: readonly number[], fallback: number) =>
+  typeof value === "number" && allowed.includes(value) ? value : fallback;
 
 /** Prefs from stored JSON, keeping only valid fields. */
 export function parsePrefs(text: string | null): FilesPrefs {
@@ -55,6 +74,10 @@ export function parsePrefs(text: string | null): FilesPrefs {
     thumbnails: bool(raw.thumbnails, d.thumbnails),
     confirmTrash: bool(raw.confirmTrash, d.confirmTrash),
     autoplayNext: bool(raw.autoplayNext, d.autoplayNext),
+    arrowKeys: raw.arrowKeys === "seek" ? "seek" : "videos",
+    seekStep: oneOf(raw.seekStep, SEEK_STEPS, d.seekStep),
+    playbackRate: oneOf(raw.playbackRate, PLAYBACK_RATES, d.playbackRate),
+    rememberVolume: bool(raw.rememberVolume, d.rememberVolume),
   };
 }
 
