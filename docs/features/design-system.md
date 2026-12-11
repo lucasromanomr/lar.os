@@ -42,8 +42,10 @@ design/
 - Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts, density and icon size).
 
 ## Icon size
-- Settings > Appearance > Icon size, listed largest to smallest: **Extra large**, **Large**, **Medium** (default), **Small** and **Extra small**, device-local (`lar.iconSize`, `data-icon-size` on `<html>`). Separate from Density: only app icons and what holds them change.
-- It sets `--icon-scale` (1.3, 1.15, 1, 0.88, 0.76; the same numbers as `ICON_SCALE` in `design/theme/iconSize.ts`), which multiplies on top of `--density`: the Dock's zoom and the room the desktop keeps for it, the desktop icon tiles, their grid cells and the add-link tile, and the handheld home screen icons and Dock.
+- Settings > Appearance > Icon size holds two choices, each listed largest to smallest: **Extra large**, **Large**, **Medium** (default), **Small** and **Extra small**, both device-local. Separate from Density: only app icons and what holds them change.
+- **Desktop and home screen** (`lar.iconSize`, `data-icon-size`, `--icon-scale`): the desktop icon tiles, their grid cells and the add-link tile, and the handheld home screen icons.
+- **Dock** (`lar.dockIconSize`, `data-dock-icon-size`, `--dock-icon-scale`): the desktop Dock's zoom and the room the desktop keeps for it, and the handheld Dock's icons.
+- Both scales are 1.3, 1.15, 1, 0.88, 0.76 (the same numbers as `ICON_SCALE` in `design/theme/iconSize.ts`) and multiply on top of `--density`.
 - Desktop icon positions are stored in unscaled pixels (`icons/grid.ts` `cellToPoint`); the screen position is `cellToScreen(cell, scale)` and a drop point goes back with `screenToPoint`, so every device keeps the same arrangement whatever its icon size. Bigger icons fit fewer cells; an icon past a full grid is left out, as on a small screen.
 - On the handheld home screen the cell size the grid aims for grows with the scale (`pages.ts` `gridFor(..., scale)`): fewer rows and, on a tablet, fewer columns; a phone keeps four columns.
 

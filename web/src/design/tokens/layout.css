@@ -44,9 +44,13 @@
 :root[data-density="small"] { --density: 0.78; }
 :root[data-density="smallest"] { --density: 0.7; }
 
-/* Settings > Appearance > Icon size: desktop icons, the Dock and the home screen (iconSize.ts). */
-:root { --icon-scale: 1; }
+/* Settings > Appearance > Icon size (iconSize.ts): desktop and home screen icons, and the Dock. */
+:root { --icon-scale: 1; --dock-icon-scale: 1; }
 :root[data-icon-size="xsmall"] { --icon-scale: 0.76; }
 :root[data-icon-size="small"] { --icon-scale: 0.88; }
 :root[data-icon-size="large"] { --icon-scale: 1.15; }
 :root[data-icon-size="xlarge"] { --icon-scale: 1.3; }
+:root[data-dock-icon-size="xsmall"] { --dock-icon-scale: 0.76; }
+:root[data-dock-icon-size="small"] { --dock-icon-scale: 0.88; }
+:root[data-dock-icon-size="large"] { --dock-icon-scale: 1.15; }
+:root[data-dock-icon-size="xlarge"] { --dock-icon-scale: 1.3; }
