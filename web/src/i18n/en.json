@@ -1999,5 +1999,8 @@
   "apps.store.systemAccess": "System access",
   "apps.store.systemAccess.yes": "Asks for it",
   "apps.store.systemAccess.no": "Not needed",
-  "apps.store.systemAccess.badge": "Asks for system access"
+  "apps.store.systemAccess.badge": "Asks for system access",
+  "settings.appearance.fullscreenMaximize": "Full screen when maximised",
+  "settings.appearance.fullscreenMaximize.hint": "On a phone or tablet, a maximised window covers the whole screen. Tap the bar at the bottom to show the Dock. Only on this device.",
+  "shell.showDock": "Show Dock"
 }
