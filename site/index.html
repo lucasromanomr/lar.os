@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LarOS: a home server for the Raspberry Pi and small PCs</title>
+  <meta name="description" content="LarOS turns a Raspberry Pi or a small PC into a home server: apps, files, shared folders, remote access and backups, from a web page that feels at home on a computer, iPhone and iPad.">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#"><img src="assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/lucasromanomr/lar.os">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Your home server,<br>as easy as your phone.</h1>
+      <p class="lead">LarOS turns a Raspberry Pi or a small PC into a home server for apps, files, shared folders, remote access and backups. You run it from a web page that works like macOS on a computer and like iOS on an iPhone or iPad. It is one small program, written in Rust, and it idles at about 10 MB of memory.</p>
+      <div class="command" role="group" aria-label="Install command">
+        <code id="cmd">curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash</code>
+        <button type="button" data-copy="cmd">Copy</button>
+      </div>
+      <p class="small">64-bit Raspberry Pi OS, Debian or Ubuntu, on arm64 or x86_64. <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md">Full install guide</a></p>
+      <figure class="shot wide"><img src="assets/desktop-files.webp" alt="LarOS desktop in a browser: the Files window, the Dock and widgets for storage, system load, network and uptime" width="1600" height="1000"></figure>
+    </section>
+
+    <section id="features">
+      <h2>Everything a home server needs</h2>
+      <div class="grid">
+        <article><h3>App Store</h3><p>Install Jellyfin, Immich, Home Assistant, Pi-hole and hundreds more from the CasaOS catalog and other sources, with live install progress, updates and rollback. Your own Docker Compose apps work too.</p></article>
+        <article><h3>Files</h3><p>A Finder-style file manager: columns, search through subfolders, tags, recents, previews of photos, videos, PDFs and text, resumable uploads and share links.</p></article>
+        <article><h3>Shared folders</h3><p>SMB shares for every computer at home, Time Machine backups for Macs, and folders mounted from other machines or cloud drives.</p></article>
+        <article><h3>Remote access</h3><p>Reach your apps from anywhere through Tailscale, a Cloudflare Tunnel or WireGuard, with HTTPS certificates from Let's Encrypt or a local authority, and dynamic DNS.</p></article>
+        <article><h3>Backups</h3><p>Encrypted, scheduled copies of the settings, every app and chosen folders to a disk, a share or the cloud, with restores you can try without risk.</p></article>
+        <article><h3>Monitor and alerts</h3><p>CPU, memory, temperature, network and disks live and over time, disk health, power cuts on a UPS, and notifications when something needs you.</p></article>
+        <article><h3>Users and security</h3><p>Several users with their own apps and folders, passkeys, two-factor sign-in, API tokens, and a list of every signed-in device.</p></article>
+        <article><h3>Automations</h3><p>"When this happens, do that" without a script: restart an app every night, get told when a disk fills up.</p></article>
+        <article><h3>Virtual machines</h3><p>Run Home Assistant OS, a Linux or Windows desktop or a router appliance next to your apps.</p></article>
+        <article><h3>AI agents</h3><p>A built-in MCP server lets an agent read the server's state and act on it with a token you control, asking you before anything risky.</p></article>
+        <article><h3>Terminal</h3><p>A real shell in the browser when you need one, on the desktop or on an iPad.</p></article>
+        <article><h3>Two languages</h3><p>English and Brazilian Portuguese throughout, with dates and sizes in your own format.</p></article>
+      </div>
+    </section>
+
+    <section class="gallery" aria-label="Screens">
+      <figure class="shot"><img src="assets/desktop-store.webp" alt="The Store window with featured and recommended apps" width="1600" height="1000" loading="lazy"><figcaption>The Store</figcaption></figure>
+      <figure class="shot"><img src="assets/desktop-monitor.webp" alt="The Monitor window with CPU, memory, temperature and network charts" width="1600" height="1000" loading="lazy"><figcaption>Monitor</figcaption></figure>
+      <figure class="shot"><img src="assets/ipad.webp" alt="LarOS on an iPad in landscape, with windows like on a computer" width="1400" height="1050" loading="lazy"><figcaption>iPad</figcaption></figure>
+      <figure class="shot phone"><img src="assets/iphone.webp" alt="LarOS on an iPhone: a home screen with widgets, apps and a Dock" width="590" height="1280" loading="lazy"><figcaption>iPhone</figcaption></figure>
+    </section>
+
+    <section id="how">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><strong>One program.</strong> LarOS is a single Rust binary that runs as a systemd service. It serves the web interface and an API, keeps its settings in a small SQLite database, and uses no Node.js, PHP or extra database server.</li>
+        <li><strong>Apps are containers.</strong> Store apps run in Docker with Compose files, so they keep running while LarOS restarts or updates, and each one can be stopped, updated or rolled back on its own.</li>
+        <li><strong>It drives what Linux already has.</strong> Samba for shares, NetworkManager for Wi-Fi, smartctl for disk health, ffmpeg for video, restic for backups. When one is missing, only that feature says so.</li>
+        <li><strong>The interface is a web app.</strong> Open the server's address in any browser. On a computer you get windows, a Dock and widgets; on an iPhone or iPad, a home screen with touch gestures. You can add it to the home screen as an app.</li>
+        <li><strong>Updates come from GitHub Releases.</strong> Each release is checked against its SHA-256 before it is installed, and LarOS goes back to the previous version by itself if the new one does not start.</li>
+      </ol>
+    </section>
+
+    <section id="install">
+      <h2>Install, update, remove</h2>
+      <div class="cols">
+        <div>
+          <h3>Requirements</h3>
+          <ul>
+            <li>Raspberry Pi 4 or 5, or any 64-bit x86 PC</li>
+            <li>1 GB of memory at least, 4 GB or more for apps</li>
+            <li>64-bit Linux with systemd: Raspberry Pi OS Bookworm, Debian 12, Ubuntu 22.04 or newer</li>
+            <li>Docker for apps; Samba, smartmontools, ffmpeg and others for the features that use them</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Install</h3>
+          <pre><code>curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash</code></pre>
+          <p>Then open the address it prints and create your account. Add <code>-s -- --beta</code> after <code>bash</code> for the beta channel.</p>
+          <h3>Update</h3>
+          <p>Settings › General › Software update, or turn on automatic updates at night. Choose the <em>Stable</em> or <em>Beta</em> channel there.</p>
+          <h3>Remove</h3>
+          <pre><code>sudo /opt/lar/uninstall.sh            # keeps your data
+sudo /opt/lar/uninstall.sh --purge    # deletes settings and data too</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="contribute">
+      <h2>Contribute</h2>
+      <p>Bug reports, ideas, translations and pull requests are welcome. Start with the <a href="https://github.com/lucasromanomr/lar.os/blob/main/CONTRIBUTING.md">contributing guide</a>; security problems go through <a href="https://github.com/lucasromanomr/lar.os/security/policy">the security policy</a>, never a public issue.</p>
+      <p class="small">LarOS is source-available under <a href="https://github.com/lucasromanomr/lar.os/blob/main/LICENSE.md">PolyForm Strict 1.0.0</a>: you may read the code and run it at home for personal, noncommercial use. Commercial use, redistribution and reuse of the code in other projects are not allowed. Details in <a href="https://github.com/lucasromanomr/lar.os/blob/main/LICENSING.md">LICENSING.md</a>.</p>
+    </section>
+  </main>
+
+  <footer>© 2026 Lucas Romano · <a href="https://github.com/lucasromanomr/lar.os/releases">Releases</a> · <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md">Install guide</a></footer>
+
+  <script>
+    document.querySelectorAll("[data-copy]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const text = document.getElementById(button.dataset.copy).textContent;
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+        setTimeout(() => { button.textContent = "Copy"; }, 1500);
+      });
+    });
+  </script>
+</body>
+</html>

@@ -12,7 +12,7 @@ On a 64-bit Raspberry Pi OS, Debian or Ubuntu machine with systemd:
 curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash
 ```
 
-Then open the address it prints. Requirements, the beta channel, updating and removing: [docs/install.md](docs/install.md).
+Then open the address it prints. Requirements, the beta channel, updating and removing: [docs/install.md](docs/install.md). Project page with screenshots: [lucasromanomr.github.io/lar.os](https://lucasromanomr.github.io/lar.os/).
 
 ## Develop
 
