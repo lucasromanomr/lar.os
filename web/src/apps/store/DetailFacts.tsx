@@ -1,11 +1,14 @@
 import type { StoreAppDto } from "@/api/apps";
+import { useContext } from "react";
 import { Section } from "@/design";
 import { t } from "@/i18n";
+import { SourcesContext } from "./installed";
 import { categoryName } from "./logic";
 import styles from "./Detail.module.css";
 
 /** The Information block: a card of label and value cells split by hairlines. */
 export function DetailFacts({ app }: { app: StoreAppDto }) {
+  const source = useContext(SourcesContext).get(app.storeId)?.name ?? app.storeId;
   return (
     <Section inset={false} title={t("apps.store.information")}>
       <dl className={`${styles.facts} sq`}>
@@ -14,6 +17,7 @@ export function DetailFacts({ app }: { app: StoreAppDto }) {
         <Fact label={t("apps.store.version")} value={app.version} />
         <Fact label={t("apps.store.updated")} value={app.updatedAt ?? ""} />
         <Fact label={t("apps.store.architectures")} value={app.architectures.join(", ") || t("apps.store.anyArch")} />
+        <Fact label={t("apps.store.source")} value={source} />
         <Fact label={t("apps.store.webPort")} value={app.webPort === null ? t("apps.store.noWebPage") : String(app.webPort)} />
       </dl>
     </Section>

@@ -76,12 +76,18 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 - The sidebar (on a phone, the chip row on Discover) has Discover, **All apps**, **Installed** and **Updates**, then the categories. Installed and Updates show how many apps they hold.
 - Installed lists the store apps that are installed here, Updates the installed store apps with something newer waiting (the daily update check of `apps.md`, `GET /api/v1/apps/updates`). Both are filtered in the browser from the full list.
 - Every list has the same options on top, kept while moving between lists: order by **Name** or **Recently updated**, and **Other processors**, which also lists apps made for another architecture. Those cannot be installed: their button reads "Not for this server" and is disabled.
+- **Sources** (last item of the store's own lists) shows each source with its app count and host, an on/off switch and, for added stores, Remove (with a confirmation that says installed apps keep running). Below, **Add a store** asks for a name and an `https://` address; while the server reads the store the dialog says so, and a refusal is worded from its error code. Suggested community stores not added yet (Big Bear, LinuxServer) can be added with one tap. Any change reloads the open list.
+- An app from an added store shows a "Third party" badge next to its developer, and its page lists the source by name.
+- The sidebar can be collapsed; the choice is remembered on the device (`useSidebarOpen("store")`).
 - The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Get** otherwise.
 
 ## Browsing
 - The sidebar (on a phone, the chip row on Discover) has Discover, **All apps**, **Installed** and **Updates**, then the categories. Installed and Updates show how many apps they hold.
 - Installed lists the store apps that are installed here, Updates the installed store apps with something newer waiting (the daily update check of `apps.md`, `GET /api/v1/apps/updates`). Both are filtered in the browser from the full list.
 - Every list has the same options on top, kept while moving between lists: order by **Name** or **Recently updated**, and **Other processors**, which also lists apps made for another architecture. Those cannot be installed: their button reads "Not for this server" and is disabled.
+- **Sources** (last item of the store's own lists) shows each source with its app count and host, an on/off switch and, for added stores, Remove (with a confirmation that says installed apps keep running). Below, **Add a store** asks for a name and an `https://` address; while the server reads the store the dialog says so, and a refusal is worded from its error code. Suggested community stores not added yet (Big Bear, LinuxServer) can be added with one tap. Any change reloads the open list.
+- An app from an added store shows a "Third party" badge next to its developer, and its page lists the source by name.
+- The sidebar can be collapsed; the choice is remembered on the device (`useSidebarOpen("store")`).
 - The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Get** otherwise.
 
 ## Installing (slice 3, see `apps.md`)
