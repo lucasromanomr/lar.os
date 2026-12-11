@@ -225,7 +225,9 @@ scripts/ci.sh server   # only the Rust part; scripts/ci.sh web: only the web par
 
 A PR is opened only with `scripts/ci.sh` passing, and the result goes in the description.
 
-GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` and `web`, required by the branch protection of `main`) and `.github/workflows/release.yml` (release archives). **Every job is skipped while the repository is private**, because private Actions minutes are billed to Lucas; on a public repository they are free. Do not add workflows without that guard, and never turn on Copilot or any other Actions-based review.
+GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` and `web`, required by the branch protection of `main`) and `.github/workflows/release.yml` (release archives). The repository is public, so Actions minutes are free. Every workflow still keeps the guard `if: ${{ !github.event.repository.private }}`, so nothing runs (and nothing is billed to Lucas) if the repository ever goes private again; do not add workflows without it.
+
+GitHub's security checks stay on by the owner's decision: CodeQL default setup (with Copilot Autofix suggestions on its alerts), Dependabot alerts and security updates, and secret scanning with push protection. Treat their alerts on a pull request as a failed check. Copilot code review and "Assign to Copilot" (agentic autofix) stay off, because they spend the account's paid Copilot credits.
 
 ### Branches, worktrees and PRs
 - One plan task = one branch = one PR against `main`. Large tasks are cut into slices, each its own PR, merged as soon as it is green so `main` always shows progress.
