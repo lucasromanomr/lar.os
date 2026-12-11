@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AppEntry, addToDock, dockIds, hideApp, homeEntries, removeFromDock, showApp } from "./homeApps";
+import { type AppEntry, addToDock, addToDockAt, dockIds, hideApp, homeEntries, removeFromDock, showApp } from "./homeApps";
 import { DEFAULT_LAYOUT, PAGE_BREAK, parseLayout } from "./homeLayout";
 
 const known = ["a", "b", "c", "d", "e"];
@@ -34,5 +34,19 @@ describe("hiding and the Dock", () => {
   it("parses the new fields and drops repeats", () => {
     expect(parseLayout({ widgets: [], apps: ["a", "|", "a", "|"], hidden: ["x", "x"], dock: ["d", "|"] })).toMatchObject({ apps: ["a", "|", "|"], hidden: ["x"], dock: ["d"] });
     expect(parseLayout({ widgets: [], apps: [] }).dock).toBeNull();
+  });
+});
+
+describe("dropping into the Dock", () => {
+  it("puts the app where it was dropped", () => {
+    const hiddenX = { ...DEFAULT_LAYOUT, hidden: ["x"] };
+    const next = addToDockAt(hiddenX, ["a", "b"], "x", 1, 4);
+    expect(next.dock).toEqual(["a", "x", "b"]);
+    expect(next.hidden).toEqual([]);
+  });
+
+  it("ignores a full Dock or an app already in it", () => {
+    expect(addToDockAt(DEFAULT_LAYOUT, ["a", "b"], "c", 0, 2)).toBe(DEFAULT_LAYOUT);
+    expect(addToDockAt(DEFAULT_LAYOUT, ["a", "b"], "a", 0, 4)).toBe(DEFAULT_LAYOUT);
   });
 });
