@@ -4,6 +4,7 @@ export type StoreView =
   | { kind: "all" }
   | { kind: "installed" }
   | { kind: "updates" }
+  | { kind: "sources" }
   | { kind: "category"; name: string }
   | { kind: "search"; text: string };
 

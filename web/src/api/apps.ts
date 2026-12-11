@@ -9,6 +9,7 @@ import type { StoreAppDto } from "./generated/StoreAppDto";
 import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
 import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
 import type { StoreHomeDto } from "./generated/StoreHomeDto";
+import type { StoreSourceDto } from "./generated/StoreSourceDto";
 import { request } from "./client";
 import { locale } from "@/i18n";
 
@@ -16,7 +17,7 @@ export type { AppDto } from "./generated/AppDto";
 export type { AppStatusDto as AppStatus } from "./generated/AppStatusDto";
 export type { PresenceDto } from "./generated/PresenceDto";
 export type { ContainerDto } from "./generated/ContainerDto";
-export type { AppsOverviewDto, AppUsageDto, AppUsageEntryDto, LogLineDto, StoreAppDto, StoreAppSummaryDto, StoreCategoryDto, StoreHomeDto };
+export type { AppsOverviewDto, AppUsageDto, AppUsageEntryDto, LogLineDto, StoreAppDto, StoreAppSummaryDto, StoreCategoryDto, StoreHomeDto, StoreSourceDto };
 
 export type AppAction = "start" | "stop" | "restart";
 
@@ -44,6 +45,11 @@ export const storeApi = {
   apps: (query: StoreQuery) => request<StoreAppSummaryDto[]>("GET", storeAppsPath(query)),
   app: (id: string) => request<StoreAppDto>("GET", `/v1/store/apps/${encodeURIComponent(id)}?${lang()}`),
   refresh: () => request<RefreshDto>("POST", "/v1/store/refresh"),
+  sources: () => request<StoreSourceDto[]>("GET", "/v1/store/sources"),
+  /** Downloads and reads the store before keeping it, so it can take a while. */
+  addSource: (name: string, url: string) => request<StoreSourceDto>("POST", "/v1/store/sources", { name, url }),
+  setSourceEnabled: (id: string, enabled: boolean) => request<void>("PATCH", `/v1/store/sources/${encodeURIComponent(id)}`, { enabled }),
+  removeSource: (id: string) => request<void>("DELETE", `/v1/store/sources/${encodeURIComponent(id)}`),
 };
 
 export const appsApi = {

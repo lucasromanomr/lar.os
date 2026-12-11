@@ -1,22 +1,20 @@
-import { ChevronLeft, CircleAlert, PanelLeft } from "@/design/icons";
+import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { useMemo, useState } from "react";
 import { appsApi, storeApi } from "@/api/apps";
 import { jobsApi } from "@/api/appJobs";
-import { Button, EmptyState, IconButton, PageHeader, SearchField, SplitView, useMediaQuery } from "@/design";
+import { IconButton, PageHeader, SearchField, SplitView, useMediaQuery, useSidebarOpen } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
-import { AppDetail } from "./AppDetail";
-import { DiscoverPage } from "./DiscoverPage";
 import { DEFAULT_OPTIONS, storeInstalledCount, updatesByStoreId, type ListOptions } from "./filters";
-import { InstalledContext, UpdatesContext } from "./installed";
+import { InstalledContext, SourcesContext, UpdatesContext } from "./installed";
 import { categoryName, installedByStoreId, searchTerm } from "./logic";
-import { Skeleton } from "./Skeleton";
 import { StoreSidebar } from "./StoreSidebar";
 import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
 import { useAsync } from "@/lib/useAsync";
 import { useDebounced } from "@/lib/useDebounced";
 import { pageKey, type StoreView } from "./view";
-import { ListPage } from "./ListPage";
+import { sourcesById } from "./sources/suggestions";
+import { StoreContent } from "./StoreContent";
 import styles from "./Store.module.css";
 
 /**
@@ -28,7 +26,7 @@ export function Store() {
   const host = useAppHost();
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen, toggleSidebar] = useSidebarOpen("store");
   const [picked, setPicked] = useState<StoreView>({ kind: "discover" });
   const [detail, setDetail] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -38,6 +36,11 @@ export function Store() {
   const home = useAsync("home", storeApi.home);
   const installed = useAsync("installed", appsApi.overview);
   const updates = useAsync("updates", jobsApi.updates);
+  const sources = useAsync("sources", storeApi.sources);
+  // Bumped when the sources change, so open lists ask the server again.
+  const [catalogRound, setCatalogRound] = useState(0);
+  const onSourcesChanged = () => (sources.reload(), home.reload(), setCatalogRound((n) => n + 1));
+  const sourceMap = useMemo(() => sourcesById(sources.data ?? []), [sources.data]);
   useReloadOnAppChanges(installed.reload);
   useReloadOnAppChanges(updates.reload);
   const installedApps = installed.data?.apps;
@@ -64,8 +67,8 @@ export function Store() {
     <IconButton label={t("common.back")} onClick={back}>
       <ChevronLeft aria-hidden="true" />
     </IconButton>
-  ) : stacked ? undefined : (
-    <IconButton label={t("apps.store.toggleSidebar")} pressed={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)} variant="ghost">
+  ) : stacked || sidebarOpen ? undefined : (
+    <IconButton label={t("common.showSidebar")} pressed={false} onClick={toggleSidebar} variant="ghost">
       <PanelLeft aria-hidden="true" />
     </IconButton>
   );
@@ -78,35 +81,39 @@ export function Store() {
   return (
     <InstalledContext.Provider value={installedMap}>
     <UpdatesContext.Provider value={updateMap}>
+    <SourcesContext.Provider value={sourceMap}>
       <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
-      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")}>
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")} sidebarToggle={{ label: t("common.hideSidebar"), onToggle: toggleSidebar }}>
         <PageHeader
           leading={leading}
           title={detail ? "" : title}
           actions={stacked && !detail ? <SearchField value={search} onChange={onSearch} placeholder={t("apps.store.search")} clearLabel={t("common.clear")} className={styles.headerSearch} /> : undefined}
         />
-        <div key={detail ? `app:${detail}` : pageKey(view)} className={detail ? styles.forward : styles.back}>
-          {detail ? (
-            <AppDetail id={detail} />
-          ) : view.kind === "discover" ? (
-            home.failed ? (
-              <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={home.reload}>{t("common.retry")}</Button>} />
-            ) : home.data ? (
-              <DiscoverPage home={home.data} counts={counts} onOpenApp={setDetail} onNavigate={navigate} onRefreshed={home.reload} showCategories={stacked || !sidebarOpen} />
-            ) : (
-              <Skeleton cards />
-            )
-          ) : (
-            <ListPage view={view} options={options} onOptions={setOptions} installed={installedMap} updates={updateMap} onOpenApp={setDetail} />
-          )}
+        <div key={detail ? `app:${detail}` : `${pageKey(view)}:${catalogRound}`} className={detail ? styles.forward : styles.back}>
+          <StoreContent
+            view={view}
+            detail={detail}
+            home={home}
+            sources={sources.data}
+            counts={counts}
+            options={options}
+            onOptions={setOptions}
+            installed={installedMap}
+            updates={updateMap}
+            showCategories={stacked || !sidebarOpen}
+            onOpenApp={setDetail}
+            onNavigate={navigate}
+            onSourcesChanged={onSourcesChanged}
+          />
         </div>
       </SplitView>
+    </SourcesContext.Provider>
     </UpdatesContext.Provider>
     </InstalledContext.Provider>
   );
 }
 
-const LIST_TITLES = { all: "apps.store.all", installed: "apps.store.installed", updates: "apps.store.updates", discover: "apps.store.discover" } as const;
+const LIST_TITLES = { all: "apps.store.all", installed: "apps.store.installed", updates: "apps.store.updates", sources: "apps.store.sources", discover: "apps.store.discover" } as const;
 
 /** The header title of a view. */
 function viewTitle(view: StoreView): string {
