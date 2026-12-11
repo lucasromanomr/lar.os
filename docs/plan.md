@@ -39,7 +39,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3b.4 Docker space: usage, reviewed cleanup, weekly image cleanup | `feature/docker-cleanup` | Apps and Store | 🔄 |
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
 | 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | ⏳ |
-| 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ⏳ |
+| 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ✅ |
 
 ## Stage 4: System 🔄
 | Track | Front | Status |

@@ -5,6 +5,8 @@ import type { Link } from "@/api/links";
 import { Button, ContextMenuArea, useMediaQuery } from "@/design";
 import { locale, t } from "@/i18n";
 import { LinkDialog } from "../common/links/LinkDialog";
+import { NotificationBell } from "../common/notifications/NotificationBell";
+import { isAdmin } from "@/auth/currentUser";
 import { useNow } from "../common/useNow";
 import { AddWidget } from "./home/AddWidget";
 import { HomeDock } from "./home/HomeDock";
@@ -74,7 +76,10 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
         ) : (
           <header className={styles.homeHeader}>
             <p className={styles.homeDate}>{today.format(now)}</p>
-            <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditingLink("new")} onEditHome={editHome} />
+            <span className={styles.homeActions}>
+              {isAdmin() && <NotificationBell className={`${styles.homeBell} material`} />}
+              <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditingLink("new")} onEditHome={editHome} />
+            </span>
           </header>
         )}
         <HomePager items={items} editing={editing} pins={pins} target={target} onBackground={() => setEditing(false)} label={t("shell.apps")} controlRef={pagerRef} />

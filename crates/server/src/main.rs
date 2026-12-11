@@ -18,6 +18,7 @@ mod imports_worker;
 mod migrate;
 mod migration_installer;
 mod network_watch;
+mod notifications_wiring;
 mod power_schedule;
 mod remote_mounts_boot;
 mod shares_wiring;
@@ -387,6 +388,7 @@ async fn main() -> anyhow::Result<()> {
     };
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
+    let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
@@ -566,7 +568,8 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     )
-    .with_second_factor(second_factor);
+    .with_second_factor(second_factor)
+    .with_notifier(notifier.clone());
 
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
@@ -673,6 +676,7 @@ async fn main() -> anyhow::Result<()> {
         network,
         dns,
         power,
+        notifications,
         disks,
         remote_mounts,
         cloud_drives: cloud.state,
@@ -813,7 +817,12 @@ async fn main() -> anyhow::Result<()> {
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
-    let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
+    let disk_monitor = disks_monitor::spawn(
+        refresh_disks,
+        notifier,
+        disks_monitor::EVERY,
+        shutdown.child_token(),
+    );
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
     // Trial mode never powers the host off; a saved schedule waits for normal mode.
     let schedule = if config.trial {

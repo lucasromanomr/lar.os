@@ -21,6 +21,7 @@ pub mod links;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod notifications;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
@@ -89,6 +90,10 @@ pub fn router(state: AppState) -> Router {
         )
         .nest("/api/v1/cloud-drives", cloud_drives::routes(state.cloud_drives))
         .nest("/api/v1/power", power::routes(state.power))
+        .nest(
+            "/api/v1/notifications",
+            notifications::routes(state.notifications),
+        )
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
