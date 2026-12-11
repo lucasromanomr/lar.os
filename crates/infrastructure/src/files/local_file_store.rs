@@ -133,13 +133,15 @@ impl FileStore for LocalFileStore {
             _ => None,
         };
 
-        // A hidden temp file in the same folder: the final rename is atomic and
-        // the temp file deletes itself if anything below fails.
-        let temp = tokio::task::spawn_blocking(move || {
-            tempfile::Builder::new()
+        // Stage on the destination filesystem so publication is atomic. The
+        // directory stays private even after the finished file gets its mode.
+        let (staging, temp) = tokio::task::spawn_blocking(move || {
+            let staging = tempfile::Builder::new()
                 .prefix(".lar-upload-")
-                .permissions(std::fs::Permissions::from_mode(0o644))
-                .tempfile_in(real_dir)
+                .permissions(std::fs::Permissions::from_mode(0o700))
+                .tempdir_in(real_dir)?;
+            let temp = tempfile::NamedTempFile::new_in(staging.path())?;
+            Ok::<_, std::io::Error>((staging, temp))
         })
         .await
         .map_err(|e| DomainError::external("files", e))?
@@ -151,23 +153,30 @@ impl FileStore for LocalFileStore {
             .await
             .map_err(|e| DomainError::external("upload", e))?;
         file.flush().await.map_err(|e| io_error(e, &path))?;
-        if let Some(old) = &replaced {
-            keep_owner_and_mode(temp.as_file(), old);
-        }
-        file.sync_all().await.map_err(|e| io_error(e, &path))?;
         drop(file);
 
         let to = target.clone();
         tokio::task::spawn_blocking(move || {
+            let _staging = staging;
+            let uploaded = temp.as_file();
+            if let Some(old) = &replaced {
+                keep_owner_and_mode(uploaded, old);
+            } else {
+                // Setting the final mode explicitly keeps uploads readable
+                // when the service uses a private umask for its own data.
+                uploaded.set_permissions(std::fs::Permissions::from_mode(0o644))?;
+            }
+            uploaded.sync_all()?;
             if overwrite {
                 temp.persist(to)
             } else {
                 temp.persist_noclobber(to)
             }
+            .map_err(|e| e.error)
         })
         .await
         .map_err(|e| DomainError::external("files", e))?
-        .map_err(|e| io_error(e.error, &path))?;
+        .map_err(|e| io_error(e, &path))?;
         entry_at(&target, path).await
     }
 
@@ -558,6 +567,44 @@ mod tests {
             ["B.txt", "a.txt"],
             "no temp files left"
         );
+    }
+
+    #[test]
+    fn uploads_publish_the_final_mode_under_the_service_umask() {
+        // umask is process-wide. Reuse the filesystem assertions in a child so
+        // concurrent tests are unaffected.
+        let output = std::process::Command::new("sh")
+            .args(["-c", "umask 077 && exec \"$@\"", "sh"])
+            .arg(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "files::local_file_store::tests::uploads_are_atomic_and_never_clobber_by_accident",
+            ])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success() && stdout.contains("1 passed"), "{stdout}");
+    }
+
+    #[tokio::test]
+    async fn an_in_progress_upload_stays_private() {
+        let f = fixture();
+        let destination = f.root.join("empty");
+        let upload_dir = destination.clone();
+        let body = ByteStream::new(stream::once(async move {
+            let mut entries = fs::read_dir(upload_dir).unwrap();
+            let staging = entries.next().unwrap().unwrap().metadata().unwrap();
+            assert!(staging.is_dir());
+            assert_eq!(staging.permissions().mode() & 0o077, 0);
+            assert!(entries.next().is_none(), "only the staging directory exists");
+            Ok(Bytes::from_static(b"complete"))
+        }));
+
+        f.store
+            .upload(&p("empty"), &n("new.txt"), false, body)
+            .await
+            .unwrap();
+        assert_eq!(names_in(&destination), ["new.txt"]);
     }
 
     #[tokio::test]

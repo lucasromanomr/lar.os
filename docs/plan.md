@@ -43,6 +43,8 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | ⏳ |
 | 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ✅ |
 
+- Uploads use private staging before atomic publication with the intended file mode ✅.
+
 ## Stage 4: System 🔄
 | Track | Front | Status |
 |---|---|---|
