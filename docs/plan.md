@@ -113,7 +113,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 - Public site redesign using LarOS design tokens and product screenshots ✅.
 - Bilingual blog comparison with five home server alternatives and dated sources ✅.
 - Publish releases with packages for both processors and offer updates only when the running processor's archive and checksum are available ✅.
-- License check of dependencies (`cargo deny`).
+- Dependency checks for advisories, licenses, bans and sources (`cargo deny`) ✅.
 - Full `rust-review` before the first version.
 - Extract reusable crates per ADR 0005 when their criteria hold.
 - Bring the app crates to `#![warn(missing_docs)]`.
