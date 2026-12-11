@@ -3,7 +3,7 @@
 # runs the same script (.github/workflows/ci.yml) once the repository is public.
 #
 #   scripts/ci.sh          server, then web (the default)
-#   scripts/ci.sh server   Rust: fmt, clippy, tests, architecture, migrations, generated types
+#   scripts/ci.sh server   Rust: cargo-deny, fmt, clippy, tests, architecture, migrations, generated types
 #   scripts/ci.sh web      web UI: npm ci, typecheck, lint, tests with coverage floor, build
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,6 +12,14 @@ part=${1:-all}
 case $part in all | server | web) ;; *) echo "usage: $0 [all|server|web]" >&2; exit 2 ;; esac
 
 server() {
+  if command -v cargo-deny >/dev/null; then
+    cargo deny --locked check advisories licenses bans sources
+  elif [[ ${CI:-} == true ]]; then
+    echo "cargo-deny is required in CI. Install it with: cargo install cargo-deny --locked" >&2
+    return 1
+  else
+    echo "warning: cargo-deny check skipped. Install it with: cargo install cargo-deny --locked" >&2
+  fi
   cargo fmt --check
   cargo clippy --all-targets --locked -- -D warnings
   cargo test --locked
