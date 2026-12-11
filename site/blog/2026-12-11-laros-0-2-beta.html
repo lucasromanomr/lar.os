@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="heading">LarOS 0.2.0 betas are available</title>
+  <meta name="description" data-i18n-content="description" content="LarOS 0.2.0 brings a first public beta and a follow-up with security and reliability fixes.">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="expect" href="#language-ready" blocking="render">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
+    <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
+      <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
+      <span aria-hidden="true">|</span>
+      <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+    </div>
+    <nav>
+      <a href="../" data-i18n="home">Home</a>
+      <a href="../#requirements" data-i18n="requirements">Requirements</a>
+      <a href="./">Blog</a>
+      <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
+    </nav>
+  </header>
+
+  <main class="reading">
+    <article>
+      <div data-lang="en">
+        <time class="small" datetime="2026-12-11">December 11, 2026</time>
+        <h1>LarOS 0.2.0 betas are available</h1>
+        <p>The first public beta turns a Raspberry Pi or small PC into a home server you can manage from a browser, with windows on a computer and a touch interface on an iPhone or iPad.</p>
+        <h2>What’s in 0.2.0-beta.1</h2>
+        <p>Install apps from the Store or use your own Docker Compose files. The Files app handles previews, resumable uploads, share links and cloud drives. LarOS also supports SMB shares, Time Machine, remote access, disk health alerts, encrypted scheduled backups and automations.</p>
+        <h2>What changed in 0.2.0-beta.2</h2>
+        <p>The second beta expands checks on which Compose apps require approval for host access and limits which actions API tokens can take. It restores passkey sign-in and management, limits incorrect two-factor codes and blocks changes from pages outside LarOS.</p>
+        <p>Open browser tabs no longer delay restarts, monitor charts reconnect after a dropped connection, and a failing automation no longer stops the others.</p>
+        <h2>Try the beta</h2>
+        <p>Back up anything important first. If you already use the Beta channel, open Settings › General › Software update. For a new installation, check the <a href="../#requirements">requirements</a> and run this command.</p>
+      </div>
+      <div data-lang="pt">
+        <time class="small" datetime="2026-12-11">11 de dezembro de 2026</time>
+        <h1>As versões beta do LarOS 0.2.0 já estão disponíveis</h1>
+        <p>O primeiro beta público transforma um Raspberry Pi ou um PC pequeno em um servidor doméstico que você gerencia pelo navegador, com janelas no computador e uma interface por toque no iPhone ou iPad.</p>
+        <h2>O que vem no 0.2.0-beta.1</h2>
+        <p>Instale apps da Loja ou use seus próprios arquivos do Docker Compose. O app Arquivos oferece prévias, uploads que podem ser retomados, links de compartilhamento e acesso a serviços de armazenamento na nuvem. O LarOS também oferece compartilhamentos SMB, Time Machine, acesso remoto, alertas sobre a saúde dos discos, backups criptografados agendados e automações.</p>
+        <h2>O que mudou no 0.2.0-beta.2</h2>
+        <p>O segundo beta amplia as verificações para exigir aprovação de apps do Compose que acessam o sistema e limita as ações que tokens de API podem executar. A atualização também corrige o login e o gerenciamento de chaves de acesso, limita as tentativas com códigos incorretos na autenticação em dois fatores e bloqueia alterações enviadas por páginas de fora do LarOS.</p>
+        <p>Abas abertas no navegador deixaram de atrasar reinicializações, os gráficos do Monitor se reconectam quando a conexão cai e uma falha em uma automação não interrompe as demais.</p>
+        <h2>Experimente o beta</h2>
+        <p>Faça antes um backup dos dados importantes. Se você já usa o canal Beta, abra Ajustes › Geral › Atualização de software. Para uma nova instalação, confira os <a href="../#requirements">requisitos</a> e execute este comando.</p>
+      </div>
+      <pre><code>curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash -s -- --beta</code></pre>
+      <p><a href="../releases.html" data-i18n="releaseNotes">Release notes</a> · <a href="https://github.com/lucasromanomr/lar.os/issues/new/choose" data-i18n="report">Report a problem</a></p>
+    </article>
+  </main>
+
+  <footer>© 2026 Lucas Romano · <a href="https://github.com/lucasromanomr/lar.os">GitHub</a> · <a href="../releases.html" data-i18n="releaseNotes">Release notes</a> · <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a></footer>
+
+  <script type="application/json" id="translations">
+    {
+      "heading": "As versões beta do LarOS 0.2.0 já estão disponíveis",
+      "description": "O LarOS 0.2.0 estreia com um beta público e uma atualização com correções de segurança e estabilidade.",
+      "report": "Relatar um problema"
+    }
+  </script>
+  <script src="../i18n.js"></script>
+  <template id="language-ready"></template>
+</body>
+</html>
