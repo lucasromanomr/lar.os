@@ -16,6 +16,12 @@ describe("wallpaper", () => {
     expect(css).not.toMatch(/position:\s*fixed/);
   });
 
+  it("follows the theme only for the default pair, so Auto in dark mode keeps a chosen photo", () => {
+    const selectors = [...css.matchAll(/([^{}]+)\{\s*background: url\("\/wallpapers\/lar-(?:day|night)\.svg/g)].map((m) => m[1] ?? "");
+    expect(selectors).toHaveLength(3);
+    for (const selector of selectors) expect(selector).toContain('[data-wallpaper="default"]');
+  });
+
   it("marks the root with the picture and clears it", () => {
     const root = document.createElement("html");
     showWallpaper(root, "/w/a.webp");
