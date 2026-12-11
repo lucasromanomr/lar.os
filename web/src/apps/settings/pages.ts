@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, Wifi, Wrench, Zap } from "@/design/icons";
+import { Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Wifi, Wrench, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import type { MessageKey } from "@/i18n";
@@ -12,12 +12,14 @@ export type SettingsPage = {
   titleKey: MessageKey;
   icon: IconComponent;
   tone: Tone;
-  /** Sidebar group the page sits in. */
-  section: "system" | "personal";
+  /** Sidebar group the page sits in; `account` is the profile card above the groups. */
+  section: "account" | "system" | "personal";
   Component: ComponentType;
 };
 
 export const PAGES: readonly SettingsPage[] = [
+  { id: "account", titleKey: "settings.account", icon: UserCircle, tone: "blue", section: "account",
+    Component: lazy(() => import("./account/AccountPage").then((m) => ({ default: m.AccountPage }))) },
   { id: "general", titleKey: "settings.general", icon: Info, tone: "graphite", section: "system",
     Component: lazy(() => import("./GeneralPage").then((m) => ({ default: m.GeneralPage }))) },
   { id: "network", titleKey: "settings.network", icon: Wifi, tone: "blue", section: "system",

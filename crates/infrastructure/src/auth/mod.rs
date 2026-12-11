@@ -1,6 +1,6 @@
 mod argon2_password_hasher;
 mod os_token_source;
-mod sqlite_session_store;
+pub(crate) mod sqlite_session_store;
 mod sqlite_user_repository;
 mod system_clock;
 

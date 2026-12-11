@@ -4,6 +4,7 @@ import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, 
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
 import { useSettingsRequest } from "./navigation";
+import { ProfileCard } from "./account/ProfileCard";
 import { PageList } from "./PageList";
 import { PAGES, SECTIONS } from "./pages";
 
@@ -24,10 +25,11 @@ export function Settings() {
     setPageId(requested.pageId);
   }
   const [sidebarOpen, setSidebarOpen, toggleSidebar] = useSidebarOpen("settings");
-  const page = PAGES.find((p) => p.id === pageId) ?? (stacked ? undefined : PAGES[0]);
+  const page = PAGES.find((p) => p.id === pageId) ?? (stacked ? undefined : PAGES.find((p) => p.id === "general"));
 
   const sidebar = (
     <Sidebar label={t("apps.settings")}>
+      <ProfileCard selected={!stacked && page?.id === "account"} onOpen={() => setPageId("account")} />
       {SECTIONS.map((section) => (
         <SidebarSection key={section.id} title={t(section.titleKey)}>
           {PAGES.filter((p) => p.section === section.id).map((p) => (
