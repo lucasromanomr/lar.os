@@ -205,3 +205,17 @@ async fn updates_take_an_optional_approval() {
     .await;
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
 }
+
+#[tokio::test]
+async fn repairs_the_permissions_of_installed_apps() {
+    let world = World::new();
+    world.install("notes");
+    let app = app(&world);
+    let (status, body) = send(&app, "POST", "/api/v1/apps/notes/repair-permissions", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, serde_json::json!({"created": 0, "fixed": 0}));
+    let (status, _) = send(&app, "POST", "/api/v1/apps/ghost/repair-permissions", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = send(&app, "POST", "/api/v1/apps/Bad!/repair-permissions", None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

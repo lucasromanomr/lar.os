@@ -71,6 +71,8 @@ pub(super) struct Machine {
     images: HashSet<String>,
     digests: HashMap<String, (String, String)>,
     labels: HashMap<String, String>,
+    users: HashMap<String, String>,
+    owned: Vec<(Vec<DataFolder>, bool)>,
     taken: BTreeSet<u16>,
     fail_up: bool,
     fail_pull: Option<String>,
@@ -162,6 +164,14 @@ impl World {
     }
     pub fn label(&self, image: &str, version: &str) {
         self.with(|m| m.labels.insert(image.into(), version.into()));
+    }
+    /// Makes `image` run as `user` (`Config.User`).
+    pub fn image_user(&self, image: &str, user: &str) {
+        self.with(|m| m.users.insert(image.into(), user.into()));
+    }
+    /// Every `own_data_folders` call: the folders and whether it repaired.
+    pub fn owned(&self) -> Vec<(Vec<DataFolder>, bool)> {
+        self.with(|m| m.owned.clone())
     }
     pub fn set_version(&self, id: &str, version: &str) {
         self.with(|m| m.records.get_mut(id).unwrap().version = Some(version.into()));
@@ -261,6 +271,7 @@ impl ImageStore for World {
                 repo_digests: digests,
                 version: m.labels.get(&name).cloned(),
                 created: None,
+                user: m.users.get(&name).cloned(),
             })
         }))
     }
@@ -366,6 +377,16 @@ impl AppFiles for World {
         self.call(format!("remove-data {id}"));
         self.with(|m| m.data.remove(id.as_str()));
         Ok(())
+    }
+    async fn own_data_folders(
+        &self,
+        _: &AppId,
+        folders: &[DataFolder],
+        repair: bool,
+    ) -> Result<OwnershipReport, DomainError> {
+        self.with(|m| m.owned.push((folders.to_vec(), repair)));
+        let fixed = if repair { folders.len() as u32 } else { 0 };
+        Ok(OwnershipReport { created: 0, fixed })
     }
 }
 
