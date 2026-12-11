@@ -1,5 +1,4 @@
-import en from "@/i18n/en.json";
-import { t, type MessageKey } from "@/i18n";
+import { isMessageKey, t } from "@/i18n";
 import { Bot, Briefcase, CircleDollarSign, Code, Film, Gamepad2, House, LayoutGrid, MessagesSquare, Network, Package, Shield, Wrench } from "@/design/icons";
 import type { IconComponent } from "@/design/icons";
 import type { AppDto } from "@/api/apps";
@@ -61,5 +60,5 @@ export function paragraphs(text: string): string[] {
 /** A catalog category (English, from the catalog) in the UI language; unknown ones stay as they are. */
 export function categoryName(category: string): string {
   const key = `apps.store.cat.${category.trim().toLowerCase().replace(/\s+/g, "-")}`;
-  return key in en ? t(key as MessageKey) : category;
+  return isMessageKey(key) ? t(key) : category;
 }

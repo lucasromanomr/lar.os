@@ -46,7 +46,7 @@ function Session({ name, onBack, onRetry }: Props & { onRetry: () => void }) {
         )}
       </div>
       <div className={styles.stage}>
-        <div className={styles.screen} ref={screen} data-allow-zoom="false" />
+        <div className={styles.screen} ref={screen} />
         <Overlay status={rfb.status} onRetry={onRetry} />
       </div>
     </div>

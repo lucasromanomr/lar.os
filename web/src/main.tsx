@@ -1,19 +1,22 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { SharePage } from "./apps/files/public/SharePage";
+import { PageUnavailable } from "./PageUnavailable";
 import { shareTokenFrom } from "./apps/files/public/shareToken";
 import { initAppearance, initDensity, initFont, initIconPack, initIconSize, initMotion, setAppearanceChooser } from "./design";
 import { locale } from "./i18n";
-import { blockZoom } from "./pwa/noZoom";
 import { initPwaState } from "./pwa/pwaStore";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
-import { reloadOnStaleBuild } from "./lib/staleBuild";
+import { recoverFromStaleBuild, reloadOnStaleBuild } from "./lib/staleBuild";
 import { watchDisplayCorners } from "./lib/displayCorners";
 import { watchViewport } from "./lib/viewport";
 import { showViewportProbe, viewportProbeEnabled } from "./lib/viewportProbe";
+import { Isolate } from "./shell/common/Isolate";
+import { Wallpaper } from "./shell/common/Wallpaper";
 import { changeAppearance } from "./shell/common/serverSettings";
 import "./design/base/index.css";
+
+const SharePage = lazy(() => import("./apps/files/public/SharePage").then((module) => ({ default: module.SharePage })));
 
 document.documentElement.lang = locale;
 initAppearance();
@@ -24,7 +27,6 @@ initFont();
 initDensity();
 initIconSize();
 initPwaState();
-blockZoom();
 registerServiceWorker();
 reloadOnStaleBuild();
 watchViewport();
@@ -37,7 +39,13 @@ const root = document.getElementById("root");
 void initIconPack().then(() => {
   if (!root) return;
   createRoot(root).render(
-    // `/s/<token>` is a public share page for visitors without an account: no sign-in, no shell.
-    <StrictMode>{shareToken ? <SharePage token={shareToken} /> : <App />}</StrictMode>,
+    <StrictMode>
+      <Isolate name="application" fallback={<PageUnavailable onRetry={() => location.reload()} />} onError={recoverFromStaleBuild}>
+        <Suspense fallback={<Wallpaper />}>
+          {/* A public share only loads its own screen. It never checks for a session. */}
+          {shareToken ? <SharePage token={shareToken} /> : <App />}
+        </Suspense>
+      </Isolate>
+    </StrictMode>,
   );
 });

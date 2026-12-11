@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import type { Plugin } from "vite";
+import { normalizePath, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import pkg from "./package.json" with { type: "json" };
 
@@ -18,8 +18,24 @@ function pwaServiceWorker(): Plugin {
   };
 }
 
+/** Fills Portuguese's English fallbacks without loading both catalogs in production. */
+function catalogFallbacks(): Plugin {
+  const english = fileURLToPath(new URL("./src/i18n/en.json", import.meta.url));
+  const portuguese = normalizePath(fileURLToPath(new URL("./src/i18n/pt-BR.json", import.meta.url)));
+  return {
+    name: "laros-catalog-fallbacks",
+    apply: "build",
+    enforce: "pre",
+    transform(source, id) {
+      if (id !== portuguese) return;
+      this.addWatchFile(english);
+      return JSON.stringify({ ...JSON.parse(readFileSync(english, "utf8")), ...JSON.parse(source) });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), pwaServiceWorker()],
+  plugins: [react(), catalogFallbacks(), pwaServiceWorker()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

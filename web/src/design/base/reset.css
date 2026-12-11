@@ -6,8 +6,6 @@
 }
 
 html {
-  /* No double-tap zoom: a stray zoom left after rotating looks like the app slid into a corner. */
-  touch-action: manipulation;
   /* If the page ever shows past its edge, it is the wallpaper's colour, never a white band.
      Safari also paints the strip behind the status bar with it: a chosen photo sets
      --wallpaper-tint to the colour along its top (shell/common/wallpaperTint.ts). */
@@ -87,19 +85,6 @@ button, input, select, textarea {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
-}
-
-/*
- * touch-action is not inherited past a scrolling panel, so html's `manipulation` alone leaves
- * double-tap zoom alive inside every list. Every element opts out (zero specificity, so drag
- * handles that set `none` still win); only an image viewer marked data-allow-zoom keeps pinch.
- */
-:where(*) {
-  touch-action: manipulation;
-}
-
-:where([data-allow-zoom], [data-allow-zoom] *) {
-  touch-action: auto;
 }
 
 /* iOS zooms into any field under 16 px when it gets focus; fields on touch screens never are. */

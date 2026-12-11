@@ -20,36 +20,23 @@ function editing(doc: Document): boolean {
   return el.isContentEditable || el.matches("input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range]), textarea, select");
 }
 
+function pageZoomed(win: Window): boolean {
+  return Math.abs((win.visualViewport?.scale ?? 1) - 1) >= 0.01;
+}
+
 /**
- * Undoes any document scroll. While a text field has focus the browser may scroll to keep it
- * above the keyboard, so nothing is touched then; leaving the field settles again.
+ * Undoes document scroll at the default zoom. A zoomed page can pan, and a text field may need
+ * scrolling to stay visible above the keyboard. The viewport settles again when those end.
  */
 export function settleViewport(win: Window = window): boolean {
   const doc = win.document;
-  if (editing(doc)) return false;
+  if (pageZoomed(win) || editing(doc)) return false;
   const panned = (win.visualViewport?.offsetTop ?? 0) !== 0 || (win.visualViewport?.offsetLeft ?? 0) !== 0;
   const scrolled = panned || win.scrollX !== 0 || win.scrollY !== 0 || doc.documentElement.scrollTop !== 0 || doc.body.scrollTop !== 0;
   if (!scrolled) return false;
   win.scrollTo(0, 0);
   doc.documentElement.scrollTop = 0;
   doc.body.scrollTop = 0;
-  return true;
-}
-
-/**
- * Undoes a page zoom that slipped through (iOS lets a pinch start before script can stop it,
- * and keeps the zoom after a rotation). Rewriting the viewport tag makes Safari snap back to
- * scale 1. Skipped while a text field has focus, where the keyboard may pan the view.
- */
-export function resetZoom(win: Window = window): boolean {
-  const scale = win.visualViewport?.scale ?? 1;
-  if (Math.abs(scale - 1) < 0.01 || editing(win.document)) return false;
-  const meta = win.document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-  if (!meta) return false;
-  const content = meta.content;
-  // A different value first, then the real one: setting the same text again is ignored.
-  meta.content = `${content}, minimum-scale=1`;
-  meta.content = content;
   return true;
 }
 
@@ -63,7 +50,7 @@ export function resetZoom(win: Window = window): boolean {
  */
 export function relayout(win: Window = window): void {
   const root = win.document.documentElement;
-  if (root.dataset.relayout !== undefined) return;
+  if (pageZoomed(win) || root.dataset.relayout !== undefined) return;
   root.dataset.relayout = "";
   root.style.minHeight = "calc(100% + 1px)";
   win.requestAnimationFrame(() => {
@@ -76,11 +63,13 @@ export function relayout(win: Window = window): void {
 
 /** Settles now and a few more times while the browser finishes a rotation or resize. */
 function settleSoon(win: Window, timers: Set<number>): void {
+  // A pinch or a pan at a zoomed scale can deliver many visual-viewport events.
+  if (pageZoomed(win)) return;
   for (const delay of SETTLE_DELAYS) {
     const timer = win.setTimeout(() => {
       timers.delete(timer);
+      if (pageZoomed(win)) return;
       settleViewport(win);
-      resetZoom(win);
       applyScreenGap(win);
     }, delay);
     timers.add(timer);
@@ -114,7 +103,7 @@ export function watchViewport(win: Window = window): () => void {
   win.document.addEventListener("visibilitychange", resumed);
   win.document.addEventListener("focusout", blurred);
   vv?.addEventListener("resize", settle);
-  // iOS pans the visual viewport (keyboard, a pinch that got through) without a window scroll.
+  // A keyboard, pan, or pinch can change the visual viewport without a window scroll.
   vv?.addEventListener("scroll", settle);
   settle();
   return () => {
