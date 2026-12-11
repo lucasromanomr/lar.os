@@ -44,6 +44,7 @@ export function LogFeedViewer({ feed }: { feed: LogFeed }) {
     void copyText(cleanLogText(selection), frame.current ?? document.body).then(setToast);
   };
   const download = () => {
+    if (feed.downloadUrl) return saveFile(feed.downloadUrl(filters.source || null), "");
     const url = URL.createObjectURL(new Blob([cleanLogText(visible())], { type: "text/plain" }));
     saveFile(url, feed.fileName);
     setTimeout(() => URL.revokeObjectURL(url), 1_000);

@@ -20,7 +20,7 @@ pub fn parse_entry(line: &str) -> Option<JournalEntry> {
     let raw = message(value.get("MESSAGE")?)?;
     let (mut message, marked_keys) = journal_ansi::strip(&raw);
     message.truncate(message.trim_end_matches(['\n', '\r']).len());
-    let styled = !marked_keys.is_empty() || raw.trim_start().starts_with("\\x1b[");
+    let styled = !marked_keys.is_empty() || raw.contains('\x1b');
     let parsed = (identifier == "lar")
         .then(|| tracing_line::parse(&message, styled.then_some(marked_keys.as_slice())))
         .flatten();
@@ -76,6 +76,16 @@ mod tests {
             (e.identifier.as_str(), e.message.as_str()),
             ("lar", "disk almost full")
         );
+    }
+
+    #[test]
+    fn a_coloured_tracing_line_without_fields_is_parsed() {
+        let line = r#"{"__REALTIME_TIMESTAMP":"1","PRIORITY":"6","SYSLOG_IDENTIFIER":"lar","MESSAGE":"\u001b[2m2026-12-11T12:00:28.637267Z\u001b[0m \u001b[33m WARN\u001b[0m \u001b[2mlar::network_watch\u001b[0m\u001b[2m:\u001b[0m network: signal stream ended=soon"}"#;
+        let e = parse_entry(line).unwrap();
+        assert_eq!(e.priority, JournalPriority::Warning);
+        assert_eq!(e.target.as_deref(), Some("lar::network_watch"));
+        assert_eq!(e.message, "network: signal stream ended=soon");
+        assert!(e.fields.is_empty());
     }
 
     #[test]

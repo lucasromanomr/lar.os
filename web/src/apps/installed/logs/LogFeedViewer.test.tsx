@@ -6,6 +6,9 @@ import type { ViewLine } from "./logFeed";
 import { cleanLogText } from "./logRows";
 import { logDay, logTime } from "./logTime";
 import { LogFeedViewer } from "./LogFeedViewer";
+import { saveFile } from "./saveFile";
+
+vi.mock("./saveFile", () => ({ saveFile: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -48,4 +51,20 @@ it("shows one clock, dated rows, fields, origins and a repeat badge, and copies 
     if (restore) Object.defineProperty(navigator, "clipboard", restore);
     else Reflect.deleteProperty(navigator, "clipboard");
   }
+});
+
+it("downloads app logs from the server and journal lines as clean local text", async () => {
+  const line: ViewLine = { at: "2026-12-11T12:00:28Z", service: "web", source: "stdout", text: "ready" };
+  const downloadUrl = vi.fn((service: string | null) => "/server/" + (service ?? "all"));
+  render(<LogFeedViewer feed={{ fileName: "app-logs.txt", load: async () => [line], downloadUrl }} />);
+  await screen.findByText(line.text);
+  fireEvent.click(screen.getByRole("button", { name: t("installed.logsDownload") }));
+  expect(downloadUrl).toHaveBeenCalledWith(null);
+  expect(saveFile).toHaveBeenLastCalledWith("/server/all", "");
+  cleanup();
+
+  render(<LogFeedViewer feed={{ fileName: "lar-logs.txt", journal: true, load: async () => [line] }} />);
+  await screen.findByText(line.text);
+  fireEvent.click(screen.getByRole("button", { name: t("installed.logsDownload") }));
+  expect(saveFile).toHaveBeenLastCalledWith(expect.stringMatching(/^blob:/), "lar-logs.txt");
 });

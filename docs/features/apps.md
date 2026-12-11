@@ -174,8 +174,9 @@ One word per app says what its icon shows, so the desktop, the Dock, the home sc
 The Apps window shows each app's container logs live, with severity and service filters, search
 with highlighted matches and next and previous controls, and pause and resume. ANSI control
 sequences are removed in the viewer. Consecutive identical lines from the same service share a
-row with a count. Copy and download use plain text and include each occurrence in the current
-filtered view. Individual rows can be copied too. The bulk download API is documented below.
+row with a count. Copy uses plain text and includes each occurrence in the current filtered
+view; individual rows can be copied too. Download asks the server for the recent output of the
+chosen service, or of all of them, so it is not limited to the lines on screen (API below).
 
 ### Opening from any address
 "Open" (the app's page, its context menu, the store's Open button) never uses a stored server address. The host is always the one the browser is using now (`location.hostname`), so an app opens on the LAN IP, `<hostname>.local`, the Tailscale IP, the MagicDNS name or any other name the UI was reached through. Same decision and reasoning as for link shortcuts ([`links.md`](links.md#opening-from-any-address)): IP or name both work; over Tailscale the MagicDNS name is the stable one.
