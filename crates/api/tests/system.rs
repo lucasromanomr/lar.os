@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
 mod support {
+    pub mod journal;
     pub mod server_addresses;
 }
 
@@ -92,6 +93,7 @@ fn app_with_shutdown(probe: Fixed, shutdown: CancellationToken) -> axum::Router 
         get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
         get_addresses: support::server_addresses::get_addresses(Ok(Vec::new())),
+        read_journal: support::journal::read_journal(),
         shutdown,
         trial: false,
     };
@@ -227,4 +229,49 @@ async fn stream_ends_on_shutdown() {
     shutdown.cancel();
     let rest = tokio::time::timeout(Duration::from_secs(5), body.collect()).await;
     assert!(rest.is_ok(), "stream kept running after shutdown");
+}
+
+#[tokio::test]
+async fn logs_returns_the_journal_entries() {
+    let (status, json) = get(
+        app(Fixed(Err("unused"))),
+        "/api/v1/system/logs?source=kernel&tail=50",
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json[0]["at"], "2025-12-11T00:00:00Z");
+    assert_eq!(json[0]["priority"], "info");
+    assert_eq!(json[1]["priority"], "error");
+    assert_eq!(json[1]["identifier"], "lar");
+    assert_eq!(json[1]["message"], "docker is not answering");
+}
+
+#[tokio::test]
+async fn logs_rejects_bad_queries() {
+    for uri in [
+        "/api/v1/system/logs?source=secrets",
+        "/api/v1/system/logs?tail=0",
+        "/api/v1/system/logs?tail=lots",
+        "/api/v1/system/logs?follow=maybe",
+    ] {
+        let (status, json) = get(app(Fixed(Err("unused"))), uri).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(json["code"], "invalid", "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn following_logs_streams_entry_events() {
+    let res = app(Fixed(Err("unused")))
+        .oneshot(
+            Request::get("/api/v1/system/logs?follow=true")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let text = String::from_utf8(bytes.to_vec()).unwrap();
+    assert_eq!(text.matches("event: entry").count(), 2);
 }
