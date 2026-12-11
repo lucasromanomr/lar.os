@@ -1,19 +1,19 @@
-import { LayoutGrid, PanelsTopLeft } from "@/design/icons";
-import { useRef } from "react";
-import { findApp } from "@/apps/registry";
-import type { AppManifest } from "@/apps/types";
+import { LayoutGrid, PanelsTopLeft, SquarePlus } from "@/design/icons";
+import { useRef, useState } from "react";
+import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import { MiniPlayer } from "../../common/player";
 import type { WindowManager } from "../useWindowManager";
 import { useReorder } from "../../handheld/home/useReorder";
 import { moveKept, updateDock, useKept } from "./dockStore";
+import { AddToDock } from "./AddToDock";
 import { DockItem } from "./DockItem";
+import { useDockEntries } from "./useDockEntries";
 import styles from "./Dock.module.css";
 
 /** The kept apps first (the pinned ones until the Dock is edited), then any other open app, in the order it was opened. */
-export function dockApps(openIds: readonly string[], kept: readonly string[]): AppManifest[] {
-  const ids = [...kept, ...openIds.filter((id) => !kept.includes(id))];
-  return ids.map(findApp).filter((app): app is AppManifest => app !== undefined);
+export function dockIds(openIds: readonly string[], kept: readonly string[]): string[] {
+  return [...kept, ...openIds.filter((id) => !kept.includes(id))];
 }
 
 type Props = {
@@ -29,11 +29,18 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
   const once = useOncePerPress();
   const open = wm.state.windows;
   const { kept, toggle } = useKept();
-  const apps = dockApps(open.map((w) => w.id), kept);
-  // Only kept apps reorder; an app that is only running stays after them.
-  const sort = useReorder((from, to) => updateDock(kept, (list) => moveKept(list, from, Math.min(to, list.length - 1))));
+  const entries = useDockEntries(dockIds(open.map((w) => w.id), kept));
+  // Only kept apps reorder (an app that is only running stays after them), by the ids on show:
+  // a kept installed app that is gone leaves a gap in `kept` but not in the Dock.
+  const shown = entries.filter((entry) => kept.includes(entry.id)).map((entry) => entry.id);
+  const sort = useReorder((from, to) =>
+    updateDock(kept, (list) => moveKept(list, list.indexOf(shown[from] ?? ""), list.indexOf(shown[Math.min(to, shown.length - 1)] ?? ""))),
+  );
+  const [adding, setAdding] = useState(false);
   return (
-    <nav className={`${styles.dock} material sq`} aria-label={t("shell.dock")}>
+    <>
+    <ContextMenuArea items={[{ label: t("dock.addApps"), icon: <SquarePlus />, onSelect: () => setAdding(true) }]}>
+    <nav className={`${styles.dock} material sq`} aria-label={t("shell.dock")} data-dock="">
       <button
         type="button"
         className={styles.launcher}
@@ -56,35 +63,37 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
       </button>
       <span className={styles.divider} aria-hidden="true" />
       <ul className={styles.items} data-sorting={sort.dragging !== null || undefined}>
-        {apps.map((app, index) => {
-          const win = open.find((w) => w.id === app.id);
-          const active = wm.top?.id === app.id;
+        {entries.map((entry, index) => {
+          const { id } = entry;
+          const win = open.find((w) => w.id === id);
+          const active = wm.top?.id === id;
           const activate = () => {
-            if (!win) wm.open(app.id);
-            else if (active) wm.minimize(app.id);
-            else wm.focus(app.id);
+            if (entry.open) entry.open();
+            else if (!win) wm.open(id);
+            else if (active) wm.minimize(id);
+            else wm.focus(id);
           };
           return (
             <DockItem
-              key={app.id}
-              app={app}
+              key={id}
+              entry={entry}
               running={Boolean(win)}
               active={active}
               onActivate={() => !sort.dragged() && activate()}
-              onShow={() => wm.open(app.id)}
-              onClose={() => wm.close(app.id)}
-              kept={{
-                on: kept.includes(app.id),
-                toggle: () => toggle(app.id),
-              }}
+              onShow={() => wm.open(id)}
+              onClose={() => wm.close(id)}
+              kept={{ on: kept.includes(id), toggle: () => toggle(id) }}
               lifted={sort.dragging === index}
-              onPointerDown={index < kept.length ? sort.begin(index) : undefined}
+              onPointerDown={index < shown.length ? sort.begin(index) : undefined}
             />
           );
         })}
       </ul>
       <MiniPlayer />
     </nav>
+    </ContextMenuArea>
+    {adding && <AddToDock onClose={() => setAdding(false)} />}
+    </>
   );
 }
 
