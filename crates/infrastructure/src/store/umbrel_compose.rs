@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use super::casaos_app::{ports, published};
 use super::casaos_meta::text;
+use super::compose_vars;
 
 /// The rewritten file, its web service and the host port of its page.
 #[derive(Debug)]
@@ -17,7 +18,7 @@ pub(crate) struct Adapted {
 }
 
 /// Variables LarOS fills in at install, left as they are.
-const LAR_VARS: [&str; 4] = ["AppID", "PUID", "PGID", "TZ"];
+pub(super) const LAR_VARS: [&str; 4] = ["AppID", "PUID", "PGID", "TZ"];
 
 /// `id` is the app's umbrelOS id and `port` the host port its manifest asks for.
 /// The error says why the app is left out of the store.
@@ -150,33 +151,13 @@ fn rewrite_strings(value: &mut Value, id: &str, services: &[String]) -> Result<(
 /// variable LarOS cannot fill (the app's derived password, other apps'
 /// addresses, Tor) leaves the app out rather than install it broken.
 fn rewrite(s: &str, id: &str, services: &[String]) -> Result<String, String> {
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(at) = rest.find('$') {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + 1..];
-        if let Some(tail) = after.strip_prefix('$') {
-            out.push_str("$$");
-            rest = tail;
-            continue;
-        }
-        let (name, has_default, len) = variable(after);
-        if name.is_empty() {
-            out.push('$');
-            rest = after;
-            continue;
-        }
-        let whole = &rest[at..at + 1 + len];
-        match name {
-            "APP_DATA_DIR" => out.push_str("/DATA/AppData/$AppID"),
-            "UMBREL_ROOT" => out.push_str("/DATA/umbrel"),
-            n if LAR_VARS.contains(&n) || has_default => out.push_str(whole),
-            n => return Err(format!("uses the umbrelOS variable {n}")),
-        }
-        rest = &after[len..];
-    }
-    out.push_str(rest);
-    let mut text = out.replace("/DATA/umbrel/data/storage", "/DATA");
+    let filled = compose_vars::replace(s, |name, whole, has_default| match name {
+        "APP_DATA_DIR" => Ok("/DATA/AppData/$AppID".into()),
+        "UMBREL_ROOT" => Ok("/DATA/umbrel".into()),
+        n if LAR_VARS.contains(&n) || has_default => Ok(whole.into()),
+        n => Err(format!("uses the umbrelOS variable {n}")),
+    })?;
+    let mut text = filled.replace("/DATA/umbrel/data/storage", "/DATA");
     if text.contains("/DATA/umbrel") {
         return Err("uses umbrelOS's own folders".into());
     }
@@ -186,26 +167,6 @@ fn rewrite(s: &str, id: &str, services: &[String]) -> Result<String, String> {
         }
     }
     Ok(text)
-}
-
-/// The variable at the start of `after` (just past a `$`): its name, whether
-/// it has a default (`${X:-y}`), and how many bytes it takes.
-fn variable(after: &str) -> (&str, bool, usize) {
-    let name_len = |s: &str| {
-        s.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-            .unwrap_or(s.len())
-    };
-    if let Some(braced) = after.strip_prefix('{') {
-        let Some(end) = braced.find('}') else {
-            return ("", false, 0);
-        };
-        let body = &braced[..end];
-        let name = &body[..name_len(body)];
-        let has_default = body[name.len()..].starts_with([':', '-', '+', '?']);
-        return (name, has_default, end + 2);
-    }
-    let n = name_len(after);
-    (&after[..n], false, n)
 }
 
 #[cfg(test)]

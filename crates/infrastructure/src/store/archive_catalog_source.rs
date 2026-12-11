@@ -13,8 +13,8 @@ use super::archive_catalog;
 
 const WHAT: &str = "app catalog download";
 
-/// Adapter: downloads an app store (`.zip` or `.tar.gz`, CasaOS or umbrelOS
-/// layout) from a source's address, asking with the last ETag so an unchanged store costs one request.
+/// Adapter: downloads an app store (`.zip` or `.tar.gz`, CasaOS, umbrelOS or
+/// Runtipi layout) from a source's address, asking with the last ETag so an unchanged store costs one request.
 /// The download goes to an unnamed temporary file under `work_dir`, never
 /// whole into memory, and is converted on a blocking thread.
 #[derive(Debug)]
@@ -108,8 +108,9 @@ impl CatalogSource for ArchiveCatalogSource {
         let file = self.download(res).await?;
         let fetched_at = SystemTime::now();
         let store_id = source.id.to_string();
+        let url = source.url.as_str().to_owned();
         let fetched = tokio::task::spawn_blocking(move || {
-            archive_catalog::read_catalog(BufReader::new(file), &store_id, new_etag, fetched_at)
+            archive_catalog::read_catalog(BufReader::new(file), &store_id, &url, new_etag, fetched_at)
         })
         .await
         .map_err(|e| DomainError::external(WHAT, e))??;
