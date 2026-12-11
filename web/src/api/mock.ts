@@ -32,9 +32,10 @@ import { updatesMock } from "./mocks/updates";
 import { storeSourcesMock } from "./mocks/storeSources";
 import { notificationsMock } from "./mocks/notifications";
 import { backupsMock } from "./mocks/backups";
+import { historyMock } from "./mocks/history";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [twoFactorMock, passkeysMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock, weatherMock, vmsMock, notificationsMock, backupsMock, wireguardMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [twoFactorMock, passkeysMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock, weatherMock, vmsMock, notificationsMock, backupsMock, wireguardMock, historyMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";

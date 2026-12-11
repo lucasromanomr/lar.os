@@ -17,6 +17,7 @@ mod file_index_wiring;
 mod file_index_worker;
 mod files_wiring;
 mod frame_listeners;
+mod history_recorder;
 mod https;
 mod imports_worker;
 mod migrate;
@@ -104,7 +105,8 @@ use lar_application::shares::{
 };
 use lar_application::ssh::{GetSshAccess, UpdateSshAccess};
 use lar_application::system::{
-    GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal, RestartServer,
+    GetHistory, GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal,
+    RecordHistory, RestartServer,
 };
 use lar_application::tailscale::{
     ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
@@ -152,7 +154,8 @@ use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkReposito
 use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
 use lar_infrastructure::ssh::SystemSsh;
 use lar_infrastructure::system::{
-    InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
+    InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSelfUsage,
+    ProcfsSystemProbe, SqliteHistoryStore,
 };
 use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
@@ -302,6 +305,14 @@ async fn main() -> anyhow::Result<()> {
     };
     let refresh_disks =
         RefreshDiskHealth::new(disk_probe, smart, disk_alerts, disk_health, Arc::new(SystemClock));
+    // Usage history: its own metrics probe so each point averages a whole minute.
+    let history_store = Arc::new(SqliteHistoryStore::new(db.clone()));
+    let record_history = RecordHistory::new(
+        Arc::new(ProcfsMetricsProbe::default()),
+        Arc::new(ProcfsSelfUsage::default()),
+        history_store.clone(),
+        Arc::new(SystemClock),
+    );
 
     // Remote SMB/NFS shares share the volumes folder with USB disks. The data
     // directory holds their saved passwords, so only root may enter it.
@@ -632,6 +643,7 @@ async fn main() -> anyhow::Result<()> {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            get_history: GetHistory::new(history_store.clone(), Arc::new(SystemClock)),
             get_addresses: GetServerAddresses::new(
                 Arc::new(InterfaceAddressProbe::default()),
                 tailscale.clone(),
@@ -807,6 +819,7 @@ async fn main() -> anyhow::Result<()> {
         shutdown.child_token(),
     );
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
+    let history = history_recorder::spawn(record_history, history_recorder::EVERY, shutdown.child_token());
     let indexer = file_index_worker::spawn(
         file_index.worker,
         file_index_worker::EVERY,
@@ -868,6 +881,7 @@ async fn main() -> anyhow::Result<()> {
         let _ = tokio::join!(
             disk_monitor,
             sampler,
+            history,
             indexer,
             schedule,
             catalog_refresh,
