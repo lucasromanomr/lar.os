@@ -11,7 +11,8 @@ An **SSH** group with two switches:
   stopped and stays off after a restart. Turning it off asks first.
 - **Only over Tailscale**: sign-ins from any address outside the tailnet are refused. It can only be
   turned on while this server is connected to Tailscale; otherwise the row says to connect
-  Tailscale in Remote access first.
+  Tailscale in Remote access first. While it is on (and SSH runs), Remote access refuses to turn
+  Tailscale off or sign it out (`tailscale_needed_by_ssh`), so nobody is locked out of SSH.
 
 A machine without `sshd` shows "not installed" and both switches stay disabled.
 

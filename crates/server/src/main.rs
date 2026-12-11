@@ -121,9 +121,9 @@ use lar_application::system::{
     RecordHistory, RestartServer,
 };
 use lar_application::tailscale::{
-    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
-    InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
-    StartTailscaleService,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, ForgetTailscaleKey,
+    GetTailscaleSettings, GetTailscaleStatus, InstallTailscale, ListExposures, LogoutTailscale,
+    RefreshTailscaleCertificate, RestoreExposures, ResumeTailscale, StartTailscaleService,
 };
 use lar_application::terminal::OpenTerminal;
 use lar_application::volumes::ListVolumes;
@@ -169,7 +169,7 @@ use lar_infrastructure::system::{
     InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSelfUsage,
     ProcfsSystemProbe, SqliteHistoryStore,
 };
-use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
+use lar_infrastructure::tailscale::{SqliteExposureStore, SqliteTailscaleSettingsStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
 use lar_infrastructure::volumes::StatvfsSpaceProbe;
 use tokio_util::sync::CancellationToken;
@@ -568,6 +568,9 @@ async fn main() -> anyhow::Result<()> {
     let refresh_tailscale =
         RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
+    let tailscale_settings = Arc::new(SqliteTailscaleSettingsStore::new(db.clone()));
+    // Shared by the SSH group and Tailscale (which refuses to turn off while SSH is tailnet-only).
+    let ssh = Arc::new(SystemSsh::default());
     let db_for_tunnel = db.clone();
     let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
     let sessions = Arc::new(SqliteSessionStore::new(db.clone()));
@@ -731,7 +734,7 @@ async fn main() -> anyhow::Result<()> {
         settings,
         shares,
         ssh: {
-            let ssh = Arc::new(SystemSsh::default());
+            let ssh = ssh.clone();
             let tailnet = GetTailscaleStatus::new(tailscale.clone());
             SshState {
                 get: GetSshAccess::new(ssh.clone(), tailnet.clone()),
@@ -804,9 +807,12 @@ async fn main() -> anyhow::Result<()> {
             status: GetTailscaleStatus::new(tailscale.clone()),
             install: InstallTailscale::new(tailscale.clone()),
             start_service: StartTailscaleService::new(tailscale.clone()),
-            connect: ConnectTailscale::new(tailscale.clone()),
-            disconnect: DisconnectTailscale::new(tailscale.clone()),
-            logout: LogoutTailscale::new(tailscale.clone()),
+            connect: ConnectTailscale::new(tailscale.clone(), tailscale_settings.clone()),
+            disconnect: DisconnectTailscale::new(tailscale.clone(), ssh.clone()),
+            resume: ResumeTailscale::new(tailscale.clone(), tailscale_settings.clone()),
+            settings: GetTailscaleSettings::new(tailscale.clone(), tailscale_settings.clone(), ssh.clone()),
+            forget_key: ForgetTailscaleKey::new(tailscale_settings),
+            logout: LogoutTailscale::new(tailscale.clone(), ssh),
             list_exposures: ListExposures::new(exposures.clone(), tailscale.clone()),
             create_exposure: CreateExposure::new(
                 exposures.clone(),

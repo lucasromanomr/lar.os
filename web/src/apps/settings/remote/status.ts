@@ -11,17 +11,21 @@ import type { MessageKey } from "@/i18n";
 export type StatusView = { tone: BadgeTone; label: MessageKey };
 
 /** What Tailscale's button does in each state; `null` hides it. */
-export type TailscaleAction = "install" | "startService" | "connect" | "disconnect" | null;
+export type TailscaleAction = "install" | "startService" | "connect" | "resume" | "turnOff" | null;
 
-export function tailscaleView(state: TailscaleStateDto): StatusView & { action: TailscaleAction } {
+/**
+ * Badge and button for Tailscale's state. Turned off, it comes back with one tap ("resume" reuses the
+ * kept options); a server that must sign in again does too when a key is kept, otherwise it asks.
+ */
+export function tailscaleView(state: TailscaleStateDto, hasKey = false): StatusView & { action: TailscaleAction } {
   switch (state) {
     case "notInstalled": return { tone: "neutral", label: "settings.remote.tailscale.notInstalled", action: "install" };
     case "serviceDown": return { tone: "warning", label: "settings.remote.tailscale.serviceDown", action: "startService" };
     case "missingTun": return { tone: "danger", label: "settings.remote.tailscale.missingTun", action: null };
-    case "needsLogin": return { tone: "warning", label: "settings.remote.tailscale.needsLogin", action: "connect" };
+    case "needsLogin": return { tone: "warning", label: "settings.remote.tailscale.needsLogin", action: hasKey ? "resume" : "connect" };
     case "starting": return { tone: "accent", label: "settings.remote.tailscale.starting", action: null };
-    case "running": return { tone: "success", label: "settings.remote.tailscale.running", action: "disconnect" };
-    case "stopped": return { tone: "neutral", label: "settings.remote.tailscale.stopped", action: "connect" };
+    case "running": return { tone: "success", label: "settings.remote.tailscale.running", action: "turnOff" };
+    case "stopped": return { tone: "neutral", label: "settings.remote.tailscale.stopped", action: "resume" };
   }
 }
 
@@ -75,4 +79,24 @@ export function authKeyError(raw: string): MessageKey | null {
   const key = raw.trim();
   if (!key) return null;
   return /^tskey-[A-Za-z0-9-]+$/.test(key) ? null : "settings.remote.tailscale.authKeyInvalid";
+}
+
+/**
+ * Whether this page was opened through Tailscale: a `*.ts.net` name or a tailnet address
+ * (100.64.0.0/10, fd7a:115c:a1e0::/48). Turning Tailscale off would then cut the page itself.
+ */
+export function viaTailscale(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host.endsWith(".ts.net")) return true;
+  if (host.startsWith("fd7a:115c:a1e0:")) return true;
+  const octets = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  return octets !== null && Number(octets[1]) === 100 && Number(octets[2]) >= 64 && Number(octets[2]) <= 127;
+}
+
+/** What stops working when Tailscale is turned off, in the order the warning lists it. */
+export function turnOffWarnings(facts: { activeExposures: number; viaTailscale: boolean }): MessageKey[] {
+  const warnings: MessageKey[] = [];
+  if (facts.viaTailscale) warnings.push("settings.remote.tailscale.offHere");
+  if (facts.activeExposures > 0) warnings.push("settings.remote.tailscale.offExposures");
+  return warnings;
 }

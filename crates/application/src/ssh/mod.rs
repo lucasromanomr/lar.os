@@ -2,7 +2,7 @@
 //! switch the server and its tailnet restriction (`docs/features/ssh.md`).
 
 #[cfg(test)]
-mod fakes;
+pub(crate) mod fakes;
 mod get_ssh_access;
 mod update_ssh_access;
 

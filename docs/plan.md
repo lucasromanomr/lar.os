@@ -61,7 +61,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5a.1 Gateway: name-based reverse proxy, sign-in gate (L1, L6) | Remote access | ✅ #14 |
 | 5a.2 Certificates: HTTPS listener and local CA with iOS profile (L3) | Remote access | ✅ #23 |
 | 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
-| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; "SSH only over the tailnet" in Settings > Advanced (`docs/features/ssh.md`) |
+| 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; turn off and back on keeping the options and key; "SSH only over the tailnet" in Settings > Advanced (`docs/features/ssh.md`) |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | 🔄 WireGuard server + screen in Settings › Remote access (`docs/features/wireguard.md`); wg-easy import next; DDNS ✅ DuckDNS, Cloudflare and custom update links (`docs/features/ddns.md`) |
 | 5c Encrypted, scheduled backup with restore: plans, runs, restore (API) ✅; Settings page ✅; schedule, restore test (D6) and failure notices 🔄 | Core | 🔄 |

@@ -12,6 +12,7 @@ use tokio::process::Command;
 
 use super::command::{output, run};
 use super::lan_routes::{lan_routes, system_interfaces};
+use super::prefs_json::parse_prefs;
 use super::status_json::parse;
 
 const INSTALLER: &str = "https://tailscale.com/install.sh";
@@ -220,6 +221,14 @@ impl TailscaleClient for TailscaleCli {
             }
         }
         Ok(())
+    }
+
+    async fn current_options(&self) -> Result<Option<UpOptions>, DomainError> {
+        let out = output("tailscale", &self.program, ["debug", "prefs"], QUICK).await?;
+        if !out.status.success() {
+            return Ok(None);
+        }
+        parse_prefs(&out.stdout).map(Some)
     }
 
     async fn down(&self) -> Result<(), DomainError> {

@@ -10,7 +10,8 @@ use ts_rs::TS;
 use super::TailscaleState;
 use crate::error::ApiError;
 
-/// Body of `POST /up`. Every flag defaults to off; the key is used once and never stored.
+/// Body of `POST /up`. Every flag defaults to off. The key is kept on the
+/// server only with `rememberKey`; without a key a kept one stays.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -25,6 +26,9 @@ pub struct UpRequest {
     pub exit_node: bool,
     #[serde(default)]
     pub advertise_lan: bool,
+    /// Keep the typed key so Tailscale can sign in again later without a paste.
+    #[serde(default)]
+    pub remember_key: bool,
 }
 
 impl std::fmt::Debug for UpRequest {
@@ -32,6 +36,7 @@ impl std::fmt::Debug for UpRequest {
         // The auth key is a secret: never printed.
         f.debug_struct("UpRequest")
             .field("hostname", &self.hostname)
+            .field("remember_key", &self.remember_key)
             .finish_non_exhaustive()
     }
 }
@@ -58,6 +63,6 @@ pub async fn handle(
         exit_node: req.exit_node,
         advertise_lan: req.advertise_lan,
     };
-    state.connect.execute(&options).await?;
+    state.connect.execute(&options, req.remember_key).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -4,7 +4,7 @@ use super::{AuthKey, DeviceName};
 
 /// Options for `tailscale up`. Each run states all of them, so turning one off
 /// really turns it off.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpOptions {
     /// Sign in with a key instead of a browser link.
     pub auth_key: Option<AuthKey>,

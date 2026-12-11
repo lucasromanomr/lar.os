@@ -12,8 +12,9 @@ use lar_api::protect;
 use lar_api::tailscale::{self, TailscaleState};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::tailscale::{
-    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
-    InstallTailscale, ListExposures, LogoutTailscale, StartTailscaleService,
+    ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, ForgetTailscaleKey,
+    GetTailscaleSettings, GetTailscaleStatus, InstallTailscale, ListExposures, LogoutTailscale,
+    ResumeTailscale, StartTailscaleService,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::{
@@ -22,9 +23,10 @@ use lar_domain::auth::{
 };
 use lar_domain::certificates::Issued;
 use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository, Upstream};
+use lar_domain::ssh::{SshService, SshStatus};
 use lar_domain::tailscale::{
     Exposure, ExposureListeners, ExposureMode, ExposurePort, ExposureStore, ServedPort, TailscaleClient,
-    TailscalePeer, TailscaleState as Client, TailscaleStatus, UpOptions,
+    TailscalePeer, TailscaleSettingsStore, TailscaleState as Client, TailscaleStatus, UpOptions,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -36,6 +38,10 @@ struct Fake {
     status: Arc<Mutex<TailscaleStatus>>,
     log: Arc<Mutex<Vec<String>>>,
     served: Arc<Mutex<Vec<ServedPort>>>,
+    /// Kept options (`TailscaleSettingsStore`).
+    kept: Arc<Mutex<Option<UpOptions>>>,
+    /// SSH only takes the tailnet (`SshService`).
+    ssh_tailnet_only: Arc<Mutex<bool>>,
 }
 
 impl Fake {
@@ -44,6 +50,8 @@ impl Fake {
             status: Arc::new(Mutex::new(TailscaleStatus::only(state))),
             log: Arc::default(),
             served: Arc::default(),
+            kept: Arc::default(),
+            ssh_tailnet_only: Arc::default(),
         }
     }
     fn calls(&self) -> Vec<String> {
@@ -104,6 +112,36 @@ impl TailscaleClient for Fake {
     async fn unserve(&self, port: u16) -> Result<(), DomainError> {
         self.log.lock().unwrap().push(format!("unserve {port}"));
         self.served.lock().unwrap().retain(|e| e.port != port);
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl TailscaleSettingsStore for Fake {
+    async fn load(&self) -> Result<Option<UpOptions>, DomainError> {
+        Ok(self.kept.lock().unwrap().clone())
+    }
+    async fn save(&self, o: &UpOptions) -> Result<(), DomainError> {
+        *self.kept.lock().unwrap() = Some(o.clone());
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl SshService for Fake {
+    async fn status(&self) -> Result<SshStatus, DomainError> {
+        let only = *self.ssh_tailnet_only.lock().unwrap();
+        Ok(SshStatus {
+            installed: true,
+            running: true,
+            enabled_at_boot: true,
+            tailnet_only: only,
+        })
+    }
+    async fn set_running(&self, _: bool) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn set_tailnet_only(&self, _: bool) -> Result<(), DomainError> {
         Ok(())
     }
 }
@@ -182,15 +220,20 @@ impl RouteRepository for OneRoute {
 
 fn state(fake: &Fake) -> TailscaleState {
     let client: Arc<dyn TailscaleClient> = Arc::new(fake.clone());
+    let kept: Arc<dyn TailscaleSettingsStore> = Arc::new(fake.clone());
+    let ssh: Arc<dyn SshService> = Arc::new(fake.clone());
     let exposures = Arc::new(Exposures::default());
     let lock = ExposureLock::default();
     TailscaleState {
         status: GetTailscaleStatus::new(client.clone()),
         install: InstallTailscale::new(client.clone()),
         start_service: StartTailscaleService::new(client.clone()),
-        connect: ConnectTailscale::new(client.clone()),
-        disconnect: DisconnectTailscale::new(client.clone()),
-        logout: LogoutTailscale::new(client.clone()),
+        connect: ConnectTailscale::new(client.clone(), kept.clone()),
+        disconnect: DisconnectTailscale::new(client.clone(), ssh.clone()),
+        resume: ResumeTailscale::new(client.clone(), kept.clone()),
+        settings: GetTailscaleSettings::new(client.clone(), kept.clone(), ssh.clone()),
+        forget_key: ForgetTailscaleKey::new(kept),
+        logout: LogoutTailscale::new(client.clone(), ssh),
         list_exposures: ListExposures::new(exposures.clone(), client.clone()),
         create_exposure: CreateExposure::new(
             exposures.clone(),
@@ -313,6 +356,58 @@ async fn actions_need_the_service() {
         assert_eq!(status, StatusCode::NO_CONTENT, "{uri}");
     }
     assert_eq!(fake.calls(), ["service", "down", "logout"]);
+}
+
+#[tokio::test]
+async fn turns_off_and_back_on_with_the_kept_key() {
+    let fake = Fake::new(Client::NeedsLogin);
+    let app = app(&fake);
+    let body = json!({ "authKey": "tskey-auth-k1-ABCdef123", "hostname": "lar-pi", "ssh": true, "rememberKey": true });
+    let (status, _) = send(&app, "POST", "/api/v1/tailscale/up", Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, settings) = send(&app, "GET", "/api/v1/tailscale/settings", None).await;
+    assert_eq!(
+        settings,
+        json!({ "saved": true, "hasKey": true, "hostname": "lar-pi", "ssh": true, "exitNode": false,
+                "advertiseLan": false, "sshNeedsTailnet": false })
+    );
+    assert!(
+        !settings.to_string().contains("tskey"),
+        "the key never leaves the server"
+    );
+
+    fake.status.lock().unwrap().state = Client::Running;
+    let (status, _) = send(&app, "POST", "/api/v1/tailscale/down", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    // Signed out meanwhile: turning back on signs in with the kept key and options.
+    fake.status.lock().unwrap().state = Client::NeedsLogin;
+    let (status, _) = send(&app, "POST", "/api/v1/tailscale/resume", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (status, _) = send(&app, "DELETE", "/api/v1/tailscale/saved-key", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, settings) = send(&app, "GET", "/api/v1/tailscale/settings", None).await;
+    assert_eq!(
+        (settings["hasKey"].clone(), settings["ssh"].clone()),
+        (json!(false), json!(true))
+    );
+    let up = r#"up key=Some("tskey-auth-k1-ABCdef123") host=Some("lar-pi") ssh=true exit=false lan=false"#;
+    assert_eq!(fake.calls(), [up, "down", up]);
+}
+
+#[tokio::test]
+async fn never_turns_off_under_tailnet_only_ssh() {
+    let fake = Fake::new(Client::Running);
+    *fake.ssh_tailnet_only.lock().unwrap() = true;
+    let app = app(&fake);
+    for uri in ["/api/v1/tailscale/down", "/api/v1/tailscale/logout"] {
+        let (status, json) = send(&app, "POST", uri, None).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{uri}");
+        assert_eq!(json["code"], "tailscale_needed_by_ssh");
+    }
+    let (_, settings) = send(&app, "GET", "/api/v1/tailscale/settings", None).await;
+    assert_eq!(settings["sshNeedsTailnet"], true);
+    assert!(fake.calls().is_empty());
 }
 
 #[tokio::test]

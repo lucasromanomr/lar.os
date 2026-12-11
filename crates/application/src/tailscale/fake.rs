@@ -8,8 +8,8 @@ use lar_domain::DomainError;
 use lar_domain::certificates::{Issued, KeyMaterial};
 use lar_domain::gateway::RouteId;
 use lar_domain::tailscale::{
-    Exposure, ExposureListeners, ExposureMode, ExposurePort, ExposureStore, ServedPort, TailscaleClient,
-    TailscaleState, TailscaleStatus, UpOptions,
+    AuthKey, Exposure, ExposureListeners, ExposureMode, ExposurePort, ExposureStore, ServedPort,
+    TailscaleClient, TailscaleSettingsStore, TailscaleState, TailscaleStatus, UpOptions,
 };
 
 /// Answers with `status` and records every call in `log`.
@@ -24,6 +24,8 @@ pub struct FakeClient {
     pub unserve_fails: Arc<Mutex<bool>>,
     /// `serve` fails for these ports.
     pub serve_fails: Arc<Mutex<Vec<u16>>>,
+    /// What `current_options` answers.
+    pub current: Arc<Mutex<Option<UpOptions>>>,
 }
 
 impl FakeClient {
@@ -35,6 +37,7 @@ impl FakeClient {
             foreign: Arc::default(),
             unserve_fails: Arc::default(),
             serve_fails: Arc::default(),
+            current: Arc::default(),
         }
     }
 
@@ -64,6 +67,9 @@ impl TailscaleClient for FakeClient {
     async fn up(&self, o: &UpOptions) -> Result<(), DomainError> {
         self.note(format!("up ssh={} key={}", o.ssh, o.auth_key.is_some()));
         Ok(())
+    }
+    async fn current_options(&self) -> Result<Option<UpOptions>, DomainError> {
+        Ok(self.current.lock().unwrap().clone())
     }
     async fn down(&self) -> Result<(), DomainError> {
         self.note("down");
@@ -193,5 +199,34 @@ impl ExposureListeners for FakeListeners {
     }
     fn close(&self, port: u16) {
         self.open.lock().unwrap().retain(|(_, p)| *p != port);
+    }
+}
+
+/// Kept Tailscale settings in memory.
+#[derive(Default)]
+pub struct MemorySettings(Mutex<Option<UpOptions>>);
+
+impl MemorySettings {
+    /// Settings saved before, with `key` kept.
+    pub fn with_key(key: &str) -> Self {
+        Self(Mutex::new(Some(UpOptions {
+            auth_key: Some(AuthKey::parse(key).unwrap()),
+            ..UpOptions::default()
+        })))
+    }
+
+    pub fn get(&self) -> Option<UpOptions> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+#[async_trait]
+impl TailscaleSettingsStore for MemorySettings {
+    async fn load(&self) -> Result<Option<UpOptions>, DomainError> {
+        Ok(self.get())
+    }
+    async fn save(&self, options: &UpOptions) -> Result<(), DomainError> {
+        *self.0.lock().unwrap() = Some(options.clone());
+        Ok(())
     }
 }
