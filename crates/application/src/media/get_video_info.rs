@@ -26,7 +26,7 @@ impl GetVideoInfo {
         ensure_video(path)?;
         Ok(VideoInfo {
             duration_seconds: self.transcoder.duration(path).await?,
-            encoder: self.transcoder.encoder().await,
+            acceleration: self.transcoder.acceleration().await,
         })
     }
 }
@@ -56,7 +56,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(info.duration_seconds, Some(90.5));
-        assert!(info.encoder.is_hardware());
+        assert!(info.acceleration.encoder.is_hardware());
     }
 
     #[tokio::test]

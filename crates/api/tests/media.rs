@@ -7,18 +7,21 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use lar_api::media::{self, MediaState};
-use lar_application::media::{GetVideoInfo, StreamVideo};
+use lar_application::media::{GetAcceleration, GetVideoInfo, StreamVideo};
 use lar_domain::DomainError;
 use lar_domain::files::{ByteStream, RelativePath};
-use lar_domain::media::{VideoEncoder, VideoTranscoder};
+use lar_domain::media::{Acceleration, VideoDecoder, VideoEncoder, VideoTranscoder};
 use tower::ServiceExt;
 
 struct Fake;
 
 #[async_trait]
 impl VideoTranscoder for Fake {
-    async fn encoder(&self) -> VideoEncoder {
-        VideoEncoder::Vaapi
+    async fn acceleration(&self) -> Acceleration {
+        Acceleration {
+            decoder: VideoDecoder::Drm,
+            encoder: VideoEncoder::Software,
+        }
     }
     async fn duration(&self, path: &RelativePath) -> Result<Option<f64>, DomainError> {
         if path.as_str().starts_with("missing") {
@@ -35,6 +38,7 @@ impl VideoTranscoder for Fake {
 async fn get(uri: &str) -> (StatusCode, String, String) {
     let transcoder = Arc::new(Fake);
     let state = MediaState {
+        acceleration: GetAcceleration::new(transcoder.clone()),
         video_info: GetVideoInfo::new(transcoder.clone()),
         stream_video: StreamVideo::new(transcoder),
     };
@@ -53,13 +57,24 @@ async fn get(uri: &str) -> (StatusCode, String, String) {
 }
 
 #[tokio::test]
-async fn video_info_has_length_and_encoder() {
+async fn video_info_has_length_and_acceleration() {
     let (status, _, body) = get("/api/v1/media/video?path=Movies/a.mkv").await;
     assert_eq!(status, StatusCode::OK);
     let json: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(json["durationSeconds"], 61.5);
-    assert_eq!(json["encoder"], "vaapi");
-    assert_eq!(json["hardware"], true);
+    assert_eq!(json["acceleration"]["decoder"], "drm");
+    assert_eq!(json["acceleration"]["hardwareDecode"], true);
+    assert_eq!(json["acceleration"]["encoder"], "software");
+    assert_eq!(json["acceleration"]["hardwareEncode"], false);
+}
+
+#[tokio::test]
+async fn acceleration_says_what_conversions_run_on() {
+    let (status, _, body) = get("/api/v1/media/acceleration").await;
+    assert_eq!(status, StatusCode::OK);
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["decoder"], "drm");
+    assert_eq!(json["hardwareEncode"], false);
 }
 
 #[tokio::test]
