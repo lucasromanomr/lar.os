@@ -6,8 +6,9 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use futures_util::stream;
-use lar_application::system::ReadJournal;
+use lar_application::system::{ReadJournal, RestartServer};
 use lar_domain::DomainError;
+use lar_domain::factory_reset::ServerRestart;
 use lar_domain::system::{Journal, JournalEntries, JournalEntry, JournalPriority, JournalQuery};
 
 /// A journal with two entries; it records the last query it was asked.
@@ -38,4 +39,19 @@ impl Journal for FakeJournal {
 /// The use case over a fresh [`FakeJournal`].
 pub fn read_journal() -> ReadJournal {
     ReadJournal::new(Arc::new(FakeJournal::default()))
+}
+
+/// Counts restart requests.
+#[derive(Default)]
+pub struct CountRestarts(pub std::sync::atomic::AtomicUsize);
+
+impl ServerRestart for CountRestarts {
+    fn restart(&self) {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The restart use case over a [`CountRestarts`] nobody reads.
+pub fn restart_server() -> RestartServer {
+    RestartServer::new(Arc::new(CountRestarts::default()))
 }
