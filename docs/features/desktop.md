@@ -60,7 +60,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - Arrow keys move the highlight (wrapping around), Enter runs it, a click runs a row. The box is a combobox with a listbox, so screen readers follow the highlight.
 
 ## Link shortcuts
-A column of link tiles under the server pill opens web pages in a new tab; see `links.md`.
+Link tiles open web pages in a new tab; see `links.md`. They are desktop icons like the apps: they sit on the same invisible grid, drag to any free cell (positions saved in the shared desktop layout as `link:<id>`) and right-click or long-press to open, edit or remove. The first cell under the server pill keeps the tile that adds a link. Links can't go into the Dock.
 
 ## Later
 A first-run wizard is planned in `docs/plan.md`.
@@ -74,7 +74,7 @@ The date and account menu stay on top and the Dock always stays at the bottom. B
 The handheld home screen is arranged per device, like a phone's own home screen, and saved in `localStorage` (`lar.home`): which widgets it shows, their order, size (`small`, one column, or `wide`, the whole row) and the details each shows (System: CPU, memory, temperature; Network: download, upload, chart; the chart needs a wide widget), plus the order of the app icons with the page breaks started by hand, the apps removed from the home screen and the Dock's apps. Apps the layout does not know yet go at the end; unknown or broken entries fall back to the default (storage and system side by side, network across).
 
 - A long press on a widget offers Customize, Edit Home Screen and Remove; on an app icon, Open, Add to Dock (while it has room), Remove from Home Screen and Edit Home Screen; on the background, Add widget, Add link and Edit Home Screen. Edit Home Screen is also in the account menu.
-- While editing, widgets and icons wiggle (still when animations are off), a finger drags any item (server card, widget, player, app or link) to any cell of any page: the cell it would land in is outlined, and it stays exactly where it is dropped, gaps included, with the other items keeping their cells (one it lands on takes the cell it left when it fits there, others move to the first free spot), a tap on a widget opens its settings and the round badge removes it. Holding an icon at the left or right screen edge turns the page after a short wait and keeps turning while the finger stays there; past the last page there is an empty spare page to drop on. Pages left empty disappear. The badge on an app removes it from the home screen (it stays installed); the Dock's icons wiggle too, reorder among themselves and their badge sends them back to the pages. The Dock holds up to 4 apps on a phone and 8 on wider screens, and may be empty. The top bar has Add and Done; Add lists the widget kinds and the removed apps, which come back at the end; Escape or a tap on empty space also ends editing.
+- While editing, widgets and icons wiggle (still when animations are off), a finger drags any item (server card, widget, player, app or link) to any cell of any page: the cell it would land in is outlined, and it stays exactly where it is dropped, gaps included, with the other items keeping their cells (one it lands on takes the cell it left when it fits there, others move to the first free spot), a tap on a widget opens its settings and the round badge removes it. Holding an icon at the left or right screen edge turns the page after a short wait and keeps turning while the finger stays there; past the last page there is an empty spare page to drop on. Pages left empty disappear. The badge on an app removes it from the home screen (it stays installed); the Dock's icons wiggle too, reorder among themselves and their badge sends them back to the pages. While editing, an app icon dragged onto the Dock goes in where it is dropped (the Dock lights up under it, and the icon floats above the pages since they clip what leaves them), as long as the Dock has room; a Dock icon pulled up out of the Dock goes back to the end of the pages. Widgets, links and installed apps stay on the pages. The Dock holds up to 4 apps on a phone and 8 on wider screens, and may be empty. The top bar has Add and Done; Add lists the widget kinds and the removed apps, which come back at the end; Escape or a tap on empty space also ends editing.
 - Customize changes size and details at once; the last detail cannot be hidden. Add widget lists every kind (kinds can repeat), up to 12 widgets.
 
 ## App icons and their state (desktop and home screen)
@@ -88,3 +88,19 @@ Desktop widgets use the same model and editors as the home screen's: kind, size 
 ## Editing the desktop Dock
 
 The Dock keeps the catalogue's pinned apps until it is edited; from then on its list is kept per device (`lar.desktop.dock`, `shell/desktop/dock/dockStore.ts`), up to 16 apps. Right-click or a long press on a Dock icon offers Open or Show, Keep in Dock or Remove from Dock, and Quit for a running app; an app that is only running shows after the kept ones and can be kept from there. The launcher's icons offer Keep in Dock or Remove from Dock too, so a built-in app taken out of the Dock comes back from there. Kept apps drag to a new place among themselves; the launcher and Mission Control buttons stay first.
+
+Ways to put an app in the Dock:
+- **Drag it there.** A desktop icon of an installed app dropped on the Dock goes in at that place and also stays on the desktop; an app dragged out of the launcher (mouse or trackpad) makes the launcher step aside, follows the pointer and goes in where it is dropped. The Dock lights up while something is over it (`shell/desktop/dock/dockDrop.ts`). On touch the launcher's grid scrolls instead, and its long-press menu has Keep in Dock.
+- **Its menu.** Desktop icons, launcher icons and running apps offer Keep in Dock (or Remove from Dock).
+- **Add apps to the Dock.** Right-click or a long press on the Dock's free space opens a sheet with every app not in the Dock, built-in and installed alike; a tap adds one at the end, and the sheet stays open for more.
+
+Installed apps kept in the Dock (ids `installed:<appId>`, as on the home screen) open their own page, show their state badge and progress like on the desktop, and are skipped while their app is gone or not loaded yet.
+
+## Choosing the desktop's app icons
+
+- Every installed app has an icon on the desktop by default; system apps (Store, Files, Terminal, Settings...) have none until the user puts them there.
+- Any app icon's menu has **Remove from desktop**: the icon goes away and the app stays installed. Its saved position is dropped, so it comes back at the first free cell.
+- To bring icons back, right-click or long-press the empty desktop and pick **Add apps to the desktop…**: a sheet lists every app without an icon (system and installed). A tap puts it on the desktop; the sheet stays open for more.
+- The **All apps** menu of a system app also offers **Show on desktop** / **Remove from desktop**.
+- System icons open their window; the menu also keeps or removes them from the Dock, like installed icons.
+- The choice is kept on this device (`lar.desktop.icons`: installed apps taken off, system apps put on). Positions stay in the shared desktop layout, system icons under `app:sys.<id>`.

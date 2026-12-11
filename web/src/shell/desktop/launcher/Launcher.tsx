@@ -1,12 +1,14 @@
-import { CircleMinus, ExternalLink, PanelBottom } from "@/design/icons";
+import { CircleMinus, ExternalLink, EyeOff, LayoutGrid, PanelBottom } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import { type CSSProperties, useState } from "react";
 import { APPS } from "@/apps/registry";
 import { AppIcon, ContextMenuArea, SearchField } from "@/design";
 import { t } from "@/i18n";
 import { useKept } from "../dock/dockStore";
+import { onDesk, setOnDesk, useDesk } from "../icons/deskStore";
 import { filterApps } from "./filterApps";
 import styles from "./Launcher.module.css";
+import { useCarryToDock } from "./useCarryToDock";
 
 type Props = { onOpen: (id: string) => void; onClose: () => void };
 
@@ -21,12 +23,16 @@ export function Launcher({ onOpen, onClose }: Props) {
   // Radix returns focus only to a Dialog.Trigger, and the launcher opens from several places.
   const [opener] = useState(() => document.activeElement);
   const dock = useKept();
+  const desk = useDesk();
+  const carry = useCarryToDock(onClose);
+  const carried = carry.carry ? APPS.find((app) => app.id === carry.carry?.id) : undefined;
   const apps = filterApps(APPS, query, (app) => t(app.titleKey));
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Content
           className={styles.launcher}
+          data-carrying={carry.carry ? "" : undefined}
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             // On touch, focusing the search field would raise the keyboard over the grid the
@@ -64,9 +70,17 @@ export function Launcher({ onOpen, onClose }: Props) {
                     dock.kept.includes(app.id)
                       ? { label: t("home.removeFromDock"), icon: <CircleMinus />, onSelect: () => dock.toggle(app.id) }
                       : { label: t("dock.keep"), icon: <PanelBottom />, onSelect: () => dock.toggle(app.id) },
+                    onDesk(desk, app.id)
+                      ? { label: t("desktop.removeIcon"), icon: <EyeOff />, onSelect: () => setOnDesk(app.id, false) }
+                      : { label: t("desktop.showOnDesk"), icon: <LayoutGrid />, onSelect: () => setOnDesk(app.id, true) },
                   ]}
                 >
-                  <button type="button" className={styles.app} onClick={() => onOpen(app.id)}>
+                  <button
+                    type="button"
+                    className={styles.app}
+                    onPointerDown={carry.begin(app.id)}
+                    onClick={() => !carry.dragged() && onOpen(app.id)}
+                  >
                     <AppIcon icon={app.icon} tone={app.tone} size={72} />
                     <span>{t(app.titleKey)}</span>
                   </button>
@@ -75,6 +89,11 @@ export function Launcher({ onOpen, onClose }: Props) {
             ))}
           </ul>
           {apps.length === 0 && <p className={styles.empty}>{t("shell.noApps")}</p>}
+          {carry.carry && carried && (
+            <div className={styles.carried} style={{ left: carry.carry.x, top: carry.carry.y }} aria-hidden="true">
+              <AppIcon icon={carried.icon} tone={carried.tone} size={64} />
+            </div>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
