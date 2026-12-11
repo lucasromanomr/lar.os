@@ -12,7 +12,10 @@
  * Hiding the sidebar slides it out instead of dropping it: it stays laid out, invisible and out
  * of the tab order, so both ways animate without replaying when the window first opens.
  */
+/* A column, so the collapse row and the sidebar's own scroll area share its height. */
 .sidebar {
+  display: flex;
+  flex-direction: column;
   width: var(--sidebar-w);
   flex: none;
   padding-top: var(--space-2);
@@ -32,8 +35,18 @@
   margin-bottom: calc(-1 * var(--space-2));
 }
 
+.sidebar > * {
+  flex-shrink: 0;
+}
+
+/* The sidebar itself takes what is left under the collapse row and scrolls inside it. */
+.sidebar > :last-child {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
 .sidebar[hidden] {
-  display: block;
+  display: flex;
   margin-left: calc(-1 * var(--sidebar-w));
   opacity: 0;
   visibility: hidden;
