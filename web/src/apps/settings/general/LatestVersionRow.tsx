@@ -3,6 +3,7 @@ import { Download } from "@/design/icons";
 import type { UpdateStatusDto } from "@/api/generated/UpdateStatusDto";
 import { AppIcon, Button, ListRow, ProgressBar } from "@/design";
 import { t } from "@/i18n";
+import { useUpdateProgressActions } from "@/lib/updateProgress/context";
 import { formatDateTime } from "../storage/format";
 import styles from "./General.module.css";
 import { ReleaseNotesDialog } from "./ReleaseNotesDialog";
@@ -40,14 +41,16 @@ function subtitleFor(status: UpdateStatusDto): ReactNode {
 
 /** The newest version of the channel, with "What's new", "Check now" and "Update now". */
 export function LatestVersionRow({ status, busy, onCheck, onInstall }: LatestVersionRowProps) {
+  const progress = useUpdateProgressActions();
   const [notesOpen, setNotesOpen] = useState(false);
   const { key, version } = headline(status);
-  const working = busy !== null || status.state === "checking" || status.state === "downloading" || status.state === "installing";
-  const trailing = status.enabled && (
+  const working = progress?.running || busy !== null || status.state === "checking" || status.state === "downloading" || status.state === "installing";
+  const trailing = (status.enabled || progress?.hasAttempt) && (
     <span className={styles.actions}>
-      {status.latest && status.updateAvailable && <Button size="sm" variant="plain" onClick={() => setNotesOpen(true)}>{t("settings.update.whatsNew")}</Button>}
-      <Button size="sm" disabled={working} onClick={onCheck}>{t("settings.update.checkNow")}</Button>
-      {status.updateAvailable && <Button size="sm" variant="primary" disabled={working} onClick={onInstall}>{t("settings.update.updateNow")}</Button>}
+      {status.enabled && status.latest && status.updateAvailable && <Button size="sm" variant="plain" onClick={() => setNotesOpen(true)}>{t("settings.update.whatsNew")}</Button>}
+      {progress?.hasAttempt && <Button size="sm" variant="plain" onClick={progress.show}>{t("updateProgress.view")}</Button>}
+      {status.enabled && <Button size="sm" disabled={working} onClick={onCheck}>{t("settings.update.checkNow")}</Button>}
+      {status.enabled && status.updateAvailable && <Button size="sm" variant="primary" disabled={working} onClick={onInstall}>{t("settings.update.updateNow")}</Button>}
     </span>
   );
   return (

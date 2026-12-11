@@ -1,76 +1,83 @@
-//! Use case: download, verify, unpack and hand the newest version to the installer.
-
-use std::sync::Arc;
+//! Use case: reserve an install and hand it to the background worker.
 
 use lar_domain::DomainError;
-use lar_domain::updates::{PackageRef, UpdateError};
+use lar_domain::updates::{
+    InstallOutcome, InstallProgress, InstallStep, PackageRef, UpdateError, UpdateState,
+};
 
+use super::install_run::InstallRun;
 use super::{UpdateStatus, UpdatesDeps, status};
 
-/// Use case: reserves the one install slot and gives back the work to run in
-/// the background, so the request answers at once.
+/// Reserves the one install slot and gives back the work to run in the background.
 #[derive(Debug, Clone)]
 pub struct InstallUpdate {
     deps: UpdatesDeps,
 }
 
-/// An install that holds the slot; [`PendingInstall::run`] does the work.
+/// An install that holds the slot; [Self::run] does the work.
 #[derive(Debug)]
 pub struct PendingInstall {
-    deps: UpdatesDeps,
+    run: InstallRun,
     package: PackageRef,
 }
 
 impl InstallUpdate {
+    /// Builds the use case from the updater's shared ports.
     pub fn new(deps: UpdatesDeps) -> Self {
         Self { deps }
     }
 
-    /// Refuses with `updates_disabled`, `update_in_progress`,
-    /// `update_not_available`, `update_package_missing` or
-    /// `update_not_installable` before anything is downloaded.
+    /// Validates and records the request before the background work begins.
     pub async fn execute(&self) -> Result<(UpdateStatus, PendingInstall), DomainError> {
         self.deps.feed()?;
-        let before = status::read(&self.deps).await?;
+        let mut before = status::read(&self.deps).await?;
         if before.state.is_installing() {
             return Err(UpdateError::in_progress());
         }
-        let latest = match before.latest {
-            Some(release) if before.update_available => release,
-            _ => return Err(UpdateError::not_available()),
-        };
-        let package = PackageRef::for_release(&latest, &self.deps.arch)?;
+        let latest = before
+            .latest
+            .as_ref()
+            .filter(|_| before.update_available)
+            .ok_or_else(UpdateError::not_available)?;
+        let package = PackageRef::for_release(latest, &self.deps.arch)?;
         self.deps.installer.ensure_installable().await?;
-        self.deps.tracker.begin_install(self.deps.clock.now())?;
-        let pending = PendingInstall {
+        self.deps.tracker.begin_install()?;
+        let now = self.deps.clock.now();
+        let mut run = InstallRun {
             deps: self.deps.clone(),
-            package,
+            state: InstallProgress {
+                started_at: now,
+                updated_at: now,
+                from: Some(self.deps.current.clone()),
+                to: Some(package.version.clone()),
+                step: InstallStep::Download,
+                download_percent: 0,
+                rollback_from: None,
+                outcome: InstallOutcome::Running,
+                finished_at: None,
+            },
         };
-        Ok((status::read(&self.deps).await?, pending))
+        // Recheck under the reservation in case another request handed off to systemd.
+        if self.deps.journal.read().await?.is_some_and(|mut previous| {
+            previous.reconcile(false, now);
+            previous.outcome == InstallOutcome::Running
+        }) {
+            return Err(UpdateError::in_progress());
+        }
+        run.record("Downloading the release archive").await?;
+        before.state = UpdateState::Downloading;
+        before.progress = Some(0.0);
+        before.error_code = None;
+        Ok((before, PendingInstall { run, package }))
     }
 }
 
 impl PendingInstall {
-    /// Downloads, verifies, unpacks and starts the installer. Failures end in
-    /// the `failed` state with their code; nothing installed is touched before
-    /// the installer starts.
-    pub async fn run(self) {
-        let version = self.package.version.to_string();
-        tracing::info!(%version, "installing LarOS update");
-        if let Err(e) = self.steps().await {
-            let code = e.code().unwrap_or("update_install_failed");
-            tracing::warn!(%version, code, error = %e, "LarOS update failed");
-            self.deps.tracker.fail(code);
+    /// Downloads, verifies, unpacks and starts the installer.
+    pub async fn run(mut self) {
+        if let Err(e) = self.run.prepare(&self.package).await {
+            self.run.fail(e).await;
         }
-    }
-
-    async fn steps(&self) -> Result<(), DomainError> {
-        let tracker = self.deps.tracker.clone();
-        let progress: Arc<lar_domain::updates::Progress> = Arc::new(move |share| tracker.set_progress(share));
-        let archive = self.deps.fetcher.fetch(&self.package, progress.as_ref()).await?;
-        let dir = self.deps.unpacker.unpack(&archive, &self.package.top_dir).await?;
-        self.deps.tracker.installing(self.deps.clock.now());
-        self.deps.installer.start(&dir).await
     }
 }
 
