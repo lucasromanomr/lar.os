@@ -2,7 +2,11 @@
 
 use std::time::Duration;
 
+use std::sync::Arc;
+
 use lar_application::disks::RefreshDiskHealth;
+use lar_domain::disks::{DiskAlert, HealthStatus};
+use lar_domain::notifications::{Category, Level, NewNotification, Notifier};
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
@@ -10,9 +14,15 @@ use tokio_util::sync::CancellationToken;
 /// Six hours: SMART counters move slowly and every read wakes sleeping drives.
 pub const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
-/// Runs `refresh` now and then every `every`, logging alerts and failures.
-/// Stops as soon as `cancel` fires, even mid-check (a running smartctl is killed).
-pub fn spawn(refresh: RefreshDiskHealth, every: Duration, cancel: CancellationToken) -> JoinHandle<()> {
+/// Runs `refresh` now and then every `every`, logging alerts and failures and
+/// reporting each alert to `notifier`. Stops as soon as `cancel` fires, even
+/// mid-check (a running smartctl is killed).
+pub fn spawn(
+    refresh: RefreshDiskHealth,
+    notifier: Arc<dyn Notifier>,
+    every: Duration,
+    cancel: CancellationToken,
+) -> JoinHandle<()> {
     tokio::spawn(async move {
         let mut ticks = tokio::time::interval(every);
         // After a long check or a suspended machine, wait a full period instead of bursting.
@@ -37,6 +47,9 @@ pub fn spawn(refresh: RefreshDiskHealth, every: Duration, cancel: CancellationTo
                             issues = %a.issues.join(","),
                             "disk health got worse"
                         );
+                        if let Some(n) = notification(a) {
+                            notifier.notify(n).await;
+                        }
                     }
                     for (disk, e) in &outcome.failures {
                         tracing::warn!(%disk, error = %e, "disk health check failed");
@@ -47,6 +60,23 @@ pub fn spawn(refresh: RefreshDiskHealth, every: Duration, cancel: CancellationTo
         }
         tracing::debug!("disk monitor stopped");
     })
+}
+
+/// The notification for a disk that got worse; none for a move to healthy or unknown.
+fn notification(a: &DiskAlert) -> Option<NewNotification> {
+    let (code, level) = match a.current {
+        HealthStatus::Warning => ("disk_health_warning", Level::Warning),
+        HealthStatus::Failing => ("disk_health_failing", Level::Critical),
+        HealthStatus::Healthy | HealthStatus::Unknown => return None,
+    };
+    let model = a.model.clone().unwrap_or_else(|| a.disk.to_string());
+    let message = format!("disk {} ({model}) is now {}", a.disk, a.current.as_str());
+    Some(
+        NewNotification::new(Category::Disks, level, code, message)
+            .with("disk", &a.disk)
+            .with("model", model)
+            .with("issues", a.issues.join(", ")),
+    )
 }
 
 #[cfg(test)]
@@ -80,6 +110,41 @@ mod tests {
             }
             Ok(vec![])
         }
+    }
+
+    /// Drops every notification.
+    struct Silent;
+
+    #[async_trait]
+    impl Notifier for Silent {
+        async fn notify(&self, _: NewNotification) {}
+    }
+
+    fn alert(current: HealthStatus) -> DiskAlert {
+        DiskAlert {
+            id: 1,
+            disk: DiskName::parse("sda").unwrap(),
+            model: Some("WD Red".into()),
+            serial: None,
+            previous: HealthStatus::Healthy,
+            current,
+            issues: vec!["reallocated_sectors".into()],
+            created_at: SystemTime::UNIX_EPOCH,
+            dismissed: false,
+        }
+    }
+
+    #[test]
+    fn alerts_become_notifications_by_severity() {
+        let n = notification(&alert(HealthStatus::Failing)).unwrap();
+        assert_eq!(
+            (n.code.as_str(), n.level),
+            ("disk_health_failing", Level::Critical)
+        );
+        assert_eq!(n.param("model"), Some("WD Red"));
+        let n = notification(&alert(HealthStatus::Warning)).unwrap();
+        assert_eq!(n.level, Level::Warning);
+        assert!(notification(&alert(HealthStatus::Healthy)).is_none());
     }
 
     struct Nothing;
@@ -132,7 +197,7 @@ mod tests {
             hang: false,
         });
         let cancel = CancellationToken::new();
-        let task = spawn(refresh(probe.clone()), EVERY, cancel.clone());
+        let task = spawn(refresh(probe.clone()), Arc::new(Silent), EVERY, cancel.clone());
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert_eq!(probe.calls.load(Ordering::SeqCst), 1);
         tokio::time::sleep(EVERY).await;
@@ -148,7 +213,7 @@ mod tests {
             hang: true,
         });
         let cancel = CancellationToken::new();
-        let task = spawn(refresh(probe.clone()), EVERY, cancel.clone());
+        let task = spawn(refresh(probe.clone()), Arc::new(Silent), EVERY, cancel.clone());
         while probe.calls.load(Ordering::SeqCst) == 0 {
             tokio::task::yield_now().await;
         }

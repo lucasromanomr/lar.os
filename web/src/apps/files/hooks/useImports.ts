@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isAdmin } from "@/auth/currentUser";
 import { canStreamImports, importsApi, streamImport, type ImportJob, type NewImport } from "@/api/imports";
 import { isOpen, upsertJob } from "../lib/imports";
 
@@ -36,7 +37,8 @@ export function useImports(onFinished: (destination: string) => void): Imports {
 
   useEffect(() => {
     let live = true;
-    importsApi.list().then((list) => live && setJobs(list.filter(isOpen)), () => {});
+    // Imports are the administrators' (members have no drives to import from).
+    if (isAdmin()) importsApi.list().then((list) => live && setJobs(list.filter(isOpen)), () => {});
     return () => {
       live = false;
     };

@@ -46,6 +46,8 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   the machine, and Home io can drive the same `tailscaled`.
 /// - **SSH**: every write. Starting, stopping or limiting `sshd` changes how
 ///   everyone reaches the machine, Home io's owner included.
+/// - **WireGuard**: every write. LarOS's VPN adds an interface, firewall
+///   rules and IP forwarding to the machine.
 /// - **Virtual machines**: every write. libvirt's system connection is shared
 ///   with Home io, whose machines LarOS lists next to its own.
 /// - **Docker space**: the cleanup and the weekly cleanup switch. Docker is
@@ -68,6 +70,7 @@ pub fn is_machine_wide(method: &Method, path: &str) -> bool {
         "/api/v1/shares",
         "/api/v1/tailscale",
         "/api/v1/ssh",
+        "/api/v1/wireguard",
         "/api/v1/vms",
     ]
     .iter()
@@ -172,6 +175,12 @@ mod tests {
     #[test]
     fn ssh_changes_are_refused_but_not_the_state() {
         assert!(is_machine_wide(&Method::PUT, "/api/v1/ssh"));
+        assert!(is_machine_wide(&Method::PUT, "/api/v1/wireguard"));
+        assert!(is_machine_wide(&Method::POST, "/api/v1/wireguard/clients"));
+        assert!(!is_machine_wide(
+            &Method::GET,
+            "/api/v1/wireguard/clients/1/config"
+        ));
         assert!(!is_machine_wide(&Method::GET, "/api/v1/ssh"));
     }
 

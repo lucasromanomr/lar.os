@@ -1,0 +1,134 @@
+.popover {
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(560px, calc(100dvh - 96px));
+  overflow: auto;
+  padding: var(--space-3);
+  --sq-r: var(--radius-xl);
+  z-index: 7000;
+}
+
+.bell {
+  position: relative;
+}
+
+.count {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: white;
+  font-size: 10px;
+  font-weight: var(--weight-bold);
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
+.heading {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+}
+
+.headerActions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+}
+
+.itemBody {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  gap: var(--space-2);
+  text-align: start;
+}
+
+.levelIcon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+
+.item[data-level="warning"] .levelIcon {
+  color: var(--warning);
+}
+
+.item[data-level="critical"] .levelIcon {
+  color: var(--danger);
+}
+
+.itemText {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemTitle {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.item[data-read] .itemTitle {
+  font-weight: var(--weight-regular);
+}
+
+.itemBodyText {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  overflow-wrap: anywhere;
+}
+
+.itemTime {
+  color: var(--label-3);
+  font-size: var(--text-caption);
+}
+
+.unreadDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.settingsLink {
+  align-self: center;
+}

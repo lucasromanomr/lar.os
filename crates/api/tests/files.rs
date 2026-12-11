@@ -17,6 +17,7 @@ use lar_application::files::{
     SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_domain::DomainError;
+use lar_domain::auth::{Role, User, Username};
 use lar_domain::files::{
     ArchiveKind, Archiver, ByteRange, ByteStream, ContentKind, Download, Entry, EntryKind, FileCopier,
     FileIdentifier, FileIdentity, FileName, FileSearcher, FileStore, MediaThumbnailer, RelativePath,
@@ -349,9 +350,9 @@ impl SidebarStore for Fake {
     }
 }
 
-fn app() -> axum::Router {
+fn state() -> FilesState {
     let store = Arc::new(Fake);
-    let state = FilesState {
+    FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
         thumbnail: GetThumbnail::new(store.clone(), store.clone()),
@@ -379,8 +380,12 @@ fn app() -> axum::Router {
         list_trash: ListTrash::new(store.clone()),
         restore: RestoreFromTrash::new(store.clone()),
         delete_from_trash: DeleteFromTrash::new(store),
-    };
-    axum::Router::new().nest("/api/v1/files", files::routes(state))
+        homes: None,
+    }
+}
+
+fn app() -> axum::Router {
+    axum::Router::new().nest("/api/v1/files", files::routes(state()))
 }
 
 struct Reply {
@@ -1007,6 +1012,51 @@ async fn resumable_uploads_start_resume_and_finish() {
 
     let cancelled = send_body("DELETE", &format!("/api/v1/files/uploads/{UPLOAD_ID}"), "").await;
     assert_eq!(cancelled.status, StatusCode::NO_CONTENT);
+}
+
+/// Counts the members whose home was asked for.
+#[derive(Debug, Default)]
+struct Homes(std::sync::atomic::AtomicUsize);
+
+#[async_trait]
+impl files::HomeFolders for Homes {
+    async fn files_for(&self, user: &User) -> Result<FilesState, DomainError> {
+        assert_eq!(user.username.as_str(), "ana");
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(state())
+    }
+}
+
+#[tokio::test]
+async fn members_get_their_home_and_administrators_the_root() {
+    let homes = Arc::new(Homes::default());
+    let mut with_homes = state();
+    with_homes.homes = Some(homes.clone());
+    let app = axum::Router::new().nest("/api/v1/files", files::routes(with_homes));
+    let list = |user: Option<User>| {
+        let mut req = Request::get("/api/v1/files/list").body(Body::empty()).unwrap();
+        if let Some(user) = user {
+            req.extensions_mut().insert(user);
+        }
+        app.clone().oneshot(req)
+    };
+    let user = |role| User {
+        id: 2,
+        username: Username::parse("ana").unwrap(),
+        role,
+    };
+
+    assert_eq!(
+        list(Some(user(Role::Admin))).await.unwrap().status(),
+        StatusCode::OK
+    );
+    assert_eq!(homes.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert_eq!(
+        list(Some(user(Role::Member))).await.unwrap().status(),
+        StatusCode::OK
+    );
+    assert_eq!(homes.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(list(None).await.unwrap().status(), StatusCode::UNAUTHORIZED);
 }
 
 async fn put_text(uri: &str, body: &'static str) -> Reply {
