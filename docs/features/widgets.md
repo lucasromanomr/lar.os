@@ -16,8 +16,19 @@ their taste.
 | Uptime | How long the server has been on, and since when | none | none |
 | Clock | The local time (digital or a clock face) and the date; in a wide or large widget, up to three other cities with their offset from local time | date, seconds (off by default), other cities | face, other cities |
 | Note | A short text kept on this device (up to 1000 characters) | none | the text |
+| App | One installed app: its state, CPU and memory; with room, download/upload speed (from two readings 5 s apart) and, large, a CPU chart | CPU, memory, network | which app |
+| Apps | How many apps run, are stopped, busy or in trouble; with room, the apps with their state, problems first | none | none |
+| Disks | The worst SMART health of the physical disks, how many there are and the hottest temperature; with room, each disk | none | none |
+| Updates | Whether a newer LarOS is out (download progress while it runs) and the version running | none | none |
+| Remote access | Tailscale's state and the server's tailnet name; with room, the devices, online first, and how many are online | none | none |
+| Power | What the server draws now, measured or estimated; with room, a chart of the last five minutes | none | none |
 
-Kinds can repeat: two clocks with different cities are fine.
+Kinds can repeat: two clocks with different cities, or one app widget per app, are fine.
+
+Server widgets ask the server again while they are on screen and skip rounds while the page is
+hidden: app usage and power every 5 s, disks and remote access every minute, updates every 10
+minutes. They reuse the existing routes (`/apps/{id}/stats`, `/disks`, `/updates`,
+`/tailscale/status`, `/power/now`); an app widget whose app was removed asks to pick another.
 
 ## Sizes
 

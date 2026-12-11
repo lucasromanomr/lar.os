@@ -9,6 +9,8 @@ type Props = {
   /** The kind's own colour; the user's pick, when there is one, wins. */
   tone: Tone;
   title: string;
+  /** A picture to show instead of the icon (an app's own icon). */
+  picture?: string;
   /** Text at the right of the heading. */
   aside?: ReactNode;
   children: ReactNode;
@@ -19,13 +21,13 @@ type Props = {
  * of its colour), tinted (filled with the colour, white text) or clear (no background, text
  * shadowed so it reads on any wallpaper), as the widget is set.
  */
-export function Widget({ icon: Icon, tone, title, aside, children }: Props) {
+export function Widget({ icon: Icon, tone, title, picture, aside, children }: Props) {
   const look = useWidgetLook();
   const colour = look.tone ?? tone;
   return (
     <section className={cx(styles.widget, look.style === "glass" && "material", "sq")} data-tone={colour} data-style={look.style} data-size={look.size} aria-label={title}>
       <header className={styles.head}>
-        {look.style === "glass" ? <AppIcon icon={Icon} tone={colour} size={20} /> : <Icon className={styles.glyph} aria-hidden="true" />}
+        {look.style === "glass" || picture ? <AppIcon icon={Icon} tone={colour} size={20} src={picture} /> : <Icon className={styles.glyph} aria-hidden="true" />}
         <h3 className={styles.title}>{title}</h3>
         {aside && <span className={styles.aside}>{aside}</span>}
       </header>
