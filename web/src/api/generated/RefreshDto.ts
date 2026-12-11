@@ -7,4 +7,8 @@ export type RefreshDto = {
 /**
  * A newer catalog was downloaded.
  */
-changed: boolean, appCount: number, fetchedAt: string | null, };
+changed: boolean, appCount: number, fetchedAt: string | null, 
+/**
+ * Sources that could not be read this time (they keep their last apps).
+ */
+failed: Array<string>, };

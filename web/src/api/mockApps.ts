@@ -28,7 +28,7 @@ const CATEGORY_ICONS: Record<string, string> = {
 function summary([id, name, category, tagline, webPort]: Seed, index: number): StoreAppSummaryDto {
   const x86Only = id === "tunnel";
   const updatedAt = `2026-${String(12 - (index % 4)).padStart(2, "0")}-${String(1 + ((index * 7) % 28)).padStart(2, "0")}`;
-  return { id, name, tagline, category, developer: `${name} Team`, icon: "", thumbnail: null, architectures: x86Only ? ["amd64"] : ["amd64", "arm64"], version: "1.4.2", webPort, updatedAt, runsHere: !x86Only };
+  return { id, storeId: "casaos", name, tagline, category, developer: `${name} Team`, icon: "", thumbnail: null, architectures: x86Only ? ["amd64"] : ["amd64", "arm64"], version: "1.4.2", webPort, updatedAt, runsHere: !x86Only };
 }
 
 const APPS = SEEDS.map(summary);

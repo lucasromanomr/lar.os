@@ -3,9 +3,7 @@ use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::store::{
-    AppId, Catalog, CatalogCache, CatalogSource, LocalizedText, StoreApp, StoreCategory,
-};
+use lar_domain::store::{AppId, Catalog, CatalogCache, LocalizedText, StoreApp, StoreCategory};
 
 pub fn app(id: &str, name: &str, category: &str, archs: &[&str]) -> StoreApp {
     StoreApp {
@@ -113,43 +111,5 @@ impl CatalogCache for FakeCache {
 
     fn current(&self) -> Option<Arc<Catalog>> {
         self.memory.lock().unwrap().clone()
-    }
-}
-
-/// Answers every fetch with a clone of `reply`, remembering the etag it was asked with.
-pub struct FakeSource {
-    pub reply: Result<Option<String>, &'static str>,
-    pub asked_with: Mutex<Vec<Option<String>>>,
-    /// Fetches running right now, and the most ever at once.
-    pub in_flight: std::sync::atomic::AtomicUsize,
-    pub max_parallel: std::sync::atomic::AtomicUsize,
-}
-
-impl FakeSource {
-    /// `Ok(Some(etag))`: a new catalog with that etag; `Ok(None)`: unchanged; `Err`: failure.
-    pub fn new(reply: Result<Option<&str>, &'static str>) -> Self {
-        Self {
-            reply: reply.map(|e| e.map(str::to_owned)),
-            asked_with: Mutex::default(),
-            in_flight: Default::default(),
-            max_parallel: Default::default(),
-        }
-    }
-}
-
-#[async_trait]
-impl CatalogSource for FakeSource {
-    async fn fetch(&self, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
-        use std::sync::atomic::Ordering::SeqCst;
-        self.asked_with.lock().unwrap().push(etag.map(str::to_owned));
-        let now = self.in_flight.fetch_add(1, SeqCst) + 1;
-        self.max_parallel.fetch_max(now, SeqCst);
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-        self.in_flight.fetch_sub(1, SeqCst);
-        match &self.reply {
-            Ok(Some(new_etag)) => Ok(Some(catalog(new_etag))),
-            Ok(None) => Ok(None),
-            Err(e) => Err(DomainError::external("catalog download", e)),
-        }
     }
 }
