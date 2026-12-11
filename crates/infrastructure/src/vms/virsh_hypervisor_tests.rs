@@ -31,6 +31,7 @@ case "$1" in
   list) printf 'haos\nbad name\n\n' ;;
   domstate) echo "{state}" ;;
   dominfo) printf 'Name: haos\nUUID: u-1\nState: {state}\nCPU(s): 2\nMax memory: 2097152 KiB\nAutostart: disable\n' ;;
+  vncdisplay) echo "127.0.0.1:2" ;;
   net-info) echo "Active:         no" ;;
   define) cp "$2" "{d}/defined.xml" ;;
   domblklist) printf ' file disk vda {d}/vms/haos/disk.qcow2\n file disk vdb {d}/other.qcow2\n file cdrom sda /x.iso\n' ;;
@@ -146,4 +147,11 @@ async fn create_starts_the_private_network_then_defines_and_boots() {
     assert_eq!(args[3], "start haos");
     let xml = std::fs::read_to_string(fake.dir.path().join("defined.xml")).unwrap();
     assert!(xml.contains("<name>haos</name>"));
+}
+
+#[tokio::test]
+async fn reads_the_vnc_port() {
+    let fake = Fake::new("running");
+    assert_eq!(fake.hv.vnc_port(&haos()).await.unwrap(), Some(5902));
+    assert_eq!(fake.args(), ["vncdisplay haos"]);
 }

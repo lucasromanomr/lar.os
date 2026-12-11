@@ -1,15 +1,17 @@
 //! Builds the virtual machines feature: libvirt through `virsh`, disks under
-//! `LAR_VMS_DIR`, installers from the files root, creation in the background.
+//! `LAR_VMS_DIR`, installers from the files root, creation in the background,
+//! screens over the loopback VNC port.
 
 use std::sync::Arc;
 
 use lar_api::vms::VmsState;
 use lar_application::vms::{
-    ChangeVmPower, CreateVm, CreationBoard, DeleteVm, DismissVmCreation, GetVms, SetVmAutostart,
+    ChangeVmPower, CreateVm, CreationBoard, DeleteVm, DismissVmCreation, GetVms, OpenVmConsole,
+    SetVmAutostart,
 };
 use lar_domain::vms::Hypervisor;
 use lar_infrastructure::apps::TokioTaskRunner;
-use lar_infrastructure::vms::{LocalVmStorage, VirshHypervisor};
+use lar_infrastructure::vms::{LocalVmStorage, TcpConsoleDialer, VirshHypervisor};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
@@ -26,6 +28,7 @@ pub fn build(config: &Config, shutdown: &CancellationToken) -> anyhow::Result<Vm
         dismiss: DismissVmCreation::new(board),
         power: ChangeVmPower::new(hv.clone()),
         autostart: SetVmAutostart::new(hv.clone()),
-        delete: DeleteVm::new(hv),
+        delete: DeleteVm::new(hv.clone()),
+        console: OpenVmConsole::new(hv, Arc::new(TcpConsoleDialer)),
     })
 }

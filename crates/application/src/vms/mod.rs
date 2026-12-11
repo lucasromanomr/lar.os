@@ -11,6 +11,7 @@ mod dismiss_vm_creation;
 #[cfg(test)]
 mod fakes;
 mod get_vms;
+mod open_vm_console;
 mod set_vm_autostart;
 
 use lar_domain::DomainError;
@@ -22,6 +23,7 @@ pub use creation_board::CreationBoard;
 pub use delete_vm::DeleteVm;
 pub use dismiss_vm_creation::DismissVmCreation;
 pub use get_vms::{GetVms, VmsOverview};
+pub use open_vm_console::OpenVmConsole;
 pub use set_vm_autostart::SetVmAutostart;
 
 /// A host that cannot run machines is `vms_not_ready` (503), naming its first problem.
