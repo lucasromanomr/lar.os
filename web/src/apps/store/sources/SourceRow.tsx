@@ -27,6 +27,7 @@ export function SourceRow({ source, onChanged, onError }: Props) {
         <span className={styles.title}>
           {source.name}
           {!source.builtin && <Badge>{t("apps.store.sources.thirdParty")}</Badge>}
+          {source.kind === "umbrel" && <Badge>{t("apps.store.sources.umbrel")}</Badge>}
         </span>
       }
       subtitle={source.enabled ? t("apps.store.sources.count", { count: source.appCount, host }) : t("apps.store.sources.off", { host })}
