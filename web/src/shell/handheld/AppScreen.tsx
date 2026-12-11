@@ -1,4 +1,5 @@
 import { X } from "@/design/icons";
+import { appTitle } from "@/apps/registry";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";
@@ -34,7 +35,7 @@ export function AppScreen({ app, onClose }: { app: AppManifest; onClose: () => v
       className={styles.screen}
       role="dialog"
       aria-modal="true"
-      aria-label={t(app.titleKey)}
+      aria-label={appTitle(app)}
       data-leaving={leaving || undefined}
       onAnimationEnd={(event) => leaving && event.target === event.currentTarget && onClose()}
       onKeyDown={(event) => event.key === "Escape" && close()}
@@ -42,7 +43,7 @@ export function AppScreen({ app, onClose }: { app: AppManifest; onClose: () => v
     >
       <header className={styles.screenBar}>
         <span className={styles.screenSpacer} aria-hidden="true" />
-        <h1 className={styles.screenTitle}>{t(app.titleKey)}</h1>
+        <h1 className={styles.screenTitle}>{appTitle(app)}</h1>
         <IconButton label={t("window.close")} onClick={close} autoFocus>
           <X aria-hidden="true" />
         </IconButton>
