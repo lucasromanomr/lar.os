@@ -47,7 +47,8 @@ Items carry colour tags: `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `
 
 ## Upload
 `POST /api/v1/files/upload?dir=<folder>&name=<name>[&overwrite=1]`, with the raw file as the body:
-- The body is written gradually to a hidden temporary file in the same folder and only renamed to the final name at the end. The final name never points to a half-written file (only the hidden temporary `.lar-upload-*` shows up while the upload runs); if the connection drops, the temporary file is deleted.
+- The body is written gradually inside a private `.lar-upload-*` folder on the destination filesystem. The final name appears only after the complete file is published atomically. A failed or interrupted upload removes its staging folder.
+- New files are published with mode `0644`, even when the service uses a stricter umask. Replacing a regular file keeps its mode and, when LarOS can set it, its owner and group. The staging folder stays private while these permissions are applied.
 - If the name already exists and there is no `overwrite=1`, it answers `409 conflict` before reading the body. A folder is never overwritten.
 - There is no size limit on this route (the others keep the default limit).
 - Answers `201` with the created entry.
@@ -57,7 +58,7 @@ Large files arrive in parts, so a dropped connection costs one part, not the who
 - `POST /api/v1/files/uploads` with `{ dir, name, size, overwrite? }` checks the name first (`409` when taken without `overwrite`, or when it is a folder) and answers `201 { id, size, received: 0 }`.
 - `PATCH /api/v1/files/uploads/{id}?offset=<n>` with the next bytes as the body. `offset` must equal `received` (`409` `upload_offset` otherwise); bytes past `size` are refused whole (`400` `upload_too_large`); a part arriving while another is still being written gets `409` `upload_busy`. Bytes that arrived before a connection dropped are kept. The answer is `{ received, entry: null }`, or `{ received, entry }` once the last byte arrived and the file was moved into its folder (all or nothing, like a plain upload). If that final move fails (for example a name taken meanwhile), the upload stays and an empty part at the end retries it.
 - `GET /api/v1/files/uploads/{id}` answers `{ id, size, received }`, telling the client where to resume; `DELETE` cancels and frees the space (`204`, also when already gone).
-- Ids are 32 random hex characters; anything else is `404`. Unfinished bytes live in `<LAR_DATA_DIR>/uploads` (`<id>.part` + `<id>.json`), never in the files root, and uploads untouched for 24 hours are deleted when a new one starts. The finished file is copied into place, because the data directory may be on another disk.
+- Ids are 32 random hex characters; anything else is `404`. Unfinished bytes live in `<LAR_DATA_DIR>/uploads` (`<id>.part` + `<id>.json`), never in the files root, and uploads untouched for 24 hours are deleted when a new one starts. The finished file uses the same atomic publication and permission rules as a plain upload. It is copied into place because the data directory may be on another disk.
 
 ## Organise
 - `POST /mkdir { path }`: creates a folder (the parent must exist). `201` with the entry; `409` if it already exists.
