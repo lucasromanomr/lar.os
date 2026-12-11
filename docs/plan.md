@@ -74,7 +74,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | Item | What | Front |
 |---|---|---|
 | L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
-| L9 | Export and import settings with a password | Core |
+| L9 | Export and import settings with a password ✅ (Settings › Advanced, `docs/features/settings-transfer.md`) | Core |
 | L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 — ✅ search on desktop and handheld (`docs/features/global-search.md`), FTS5 file index with background pass (`docs/features/file-index.md`) | Core + Interface |
 | L12 | Monitor history (1 hour, 1 day and 1 week) ✅ (`docs/features/system-monitor.md#history`) | Core |

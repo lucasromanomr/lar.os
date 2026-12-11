@@ -32,6 +32,7 @@ mod notifications_wiring;
 mod passkeys_wiring;
 mod power_schedule;
 mod remote_mounts_boot;
+mod settings_transfer_wiring;
 mod shares_wiring;
 mod store_wiring;
 mod two_factor_wiring;
@@ -578,9 +579,12 @@ async fn main() -> anyhow::Result<()> {
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let app_access_store = Arc::new(SqliteAppAccessStore::new(db.clone()));
     let app_access = GetAppAccess::new(app_access_store.clone());
+    let transfer_db = db.clone();
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
+    let settings_transfer =
+        settings_transfer_wiring::build(transfer_db, &config.data_dir, Arc::new(restart.clone()));
     let authenticate = Authenticate::new(sessions.clone(), clock.clone());
     let login = Login::new(
         users.clone(),
@@ -807,6 +811,7 @@ async fn main() -> anyhow::Result<()> {
         },
         updates,
         factory_reset,
+        settings_transfer,
         weather: weather_state()?,
         trial: config.trial,
     };
