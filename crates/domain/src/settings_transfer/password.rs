@@ -11,7 +11,7 @@ const MAX_CHARS: usize = 1024;
 impl TransferPassword {
     pub fn parse(raw: &str) -> Result<Self, DomainError> {
         let n = raw.chars().count();
-        if n < MIN_CHARS || n > MAX_CHARS {
+        if !(MIN_CHARS..=MAX_CHARS).contains(&n) {
             return Err(DomainError::invalid(
                 "settings_transfer_password_short",
                 "the password needs at least 8 characters",
