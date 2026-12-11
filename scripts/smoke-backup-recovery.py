@@ -50,17 +50,17 @@ def restic_copy(repository, password, subject, path, *args):
 
 
 @contextmanager
-def without_repository_data(repository):
-    """Temporarily make the data packs unavailable while leaving snapshots listable."""
-    data = repository / "data"
-    moved = repository.parent / "held-data"
-    data.rename(moved)
-    data.mkdir()
+def without_repository_index(repository):
+    """Keep snapshots listable but prevent Restic from looking up their trees."""
+    index = repository / "index"
+    moved = repository.parent / "held-index"
+    index.rename(moved)
+    index.mkdir()
     try:
         yield
     finally:
-        data.rmdir()
-        moved.rename(data)
+        index.rmdir()
+        moved.rename(index)
 
 
 def restore(target, credentials, snapshot, expected="done"):
@@ -135,7 +135,8 @@ def smoke(binary, scratch):
         versions = [s for s in snapshots if s["subject"] == {"kind": "folder", "name": "Sample/Versions"}]
         assert len(versions) == 2 and versions[0]["time"][:16] == versions[1]["time"][:16]
 
-        with without_repository_data(target_repository):
+        # A missing index fails promptly even with Restic versions that retry missing packs.
+        with without_repository_index(target_repository):
             failed = restore(target, credentials, folder, expected="failed")
             assert not (target.files / failed["folder"]).exists(), "failed restore published a folder"
             assert not list((target.files / "Restored").iterdir()), "failed restore left staging behind"
