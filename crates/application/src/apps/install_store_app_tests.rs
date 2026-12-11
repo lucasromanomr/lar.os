@@ -105,6 +105,63 @@ async fn refuses_other_processors() {
 }
 
 #[tokio::test]
+async fn refuses_an_incompatible_sidecar_before_saving_settings_or_pulling() {
+    let compose = format!("{FILE}  worker:\n    image: example/worker:1\n");
+    let world = World::new(vec![store_app("web", &compose)]);
+    world.registry_platforms("nginx:1", &["linux/amd64", "linux/arm64"]);
+    world.registry_platforms("example/worker:1", &["linux/amd64", "windows/arm64"]);
+    let rt = world.runtime();
+    let err = InstallStoreApp::new(rt.clone())
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        DomainError::Rule { code: "app_image_platform_unsupported", params, .. }
+            if params == [("image", "example/worker:1".to_owned()), ("platform", "linux/arm64".to_owned())]
+    ));
+    world.settle().await;
+    assert!(world.calls().is_empty());
+
+    let mut rt = rt;
+    std::sync::Arc::make_mut(&mut rt.defaults).arch = "amd64".into();
+    InstallStoreApp::new(rt)
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap();
+    world.settle().await;
+    assert_eq!(world.last_job().phase, JobPhase::Done);
+}
+
+#[tokio::test]
+async fn refuses_an_explicit_platform_that_differs_from_the_host() {
+    let compose = format!("{FILE}    platform: linux/amd64\n");
+    let world = World::new(vec![store_app("web", &compose)]);
+    world.registry_platforms("nginx:1", &["linux/amd64", "linux/arm64"]);
+    let err = InstallStoreApp::new(world.runtime())
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Some("app_image_platform_unsupported"));
+}
+
+#[tokio::test]
+async fn checks_the_downloaded_image_when_the_registry_did_not_report_a_platform() {
+    let world = World::new(vec![store_app("web", FILE)]);
+    world.downloaded_platform("nginx:1", "linux/amd64");
+    InstallStoreApp::new(world.runtime())
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap();
+    world.settle().await;
+    let job = world.last_job();
+    assert_eq!(job.phase, JobPhase::Failed);
+    assert_eq!(job.error_code, Some("app_image_platform_unsupported"));
+    assert!(!world.calls().iter().any(|call| call.starts_with("up ")));
+    assert!(world.saved("web").is_none());
+}
+
+#[tokio::test]
 async fn keeps_the_catalogs_web_scheme() {
     let mut app = store_app("web", FILE);
     app.web_scheme = lar_domain::apps::WebScheme::Https;

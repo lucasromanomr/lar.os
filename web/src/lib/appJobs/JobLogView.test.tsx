@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobLogLineDto } from "@/api/appJobs";
 import { t } from "@/i18n";
 import { JobLogView } from "./JobLogView";
+import { queuedJob } from "./queued";
 import type { JobLogState } from "./useJobLog";
 
 const line = (seq: number, level: JobLogLineDto["level"], text: string): JobLogLineDto => ({ seq, at: "2026-12-10T10:00:00Z", level, text });
@@ -32,6 +33,18 @@ describe("JobLogView", () => {
   it("says done when the job ended", () => {
     render(<JobLogView log={state({ ended: true, lines: [line(1, "info", "Done")] })} />);
     expect(screen.getByRole("status").textContent).toContain(t("joblog.done"));
+  });
+
+  it("announces a translated reason when an image prevents an install", () => {
+    const params = { image: "example/worker:1", platform: "linux/arm64" };
+    const job = {
+      ...queuedJob({ appId: "web", jobId: 1 }, "install"),
+      phase: "failed" as const,
+      errorCode: "app_image_platform_unsupported",
+      errorParams: params,
+    };
+    render(<JobLogView log={state({ job, ended: true })} />);
+    expect(screen.getByRole("status").textContent).toBe(t("errors.appImagePlatformUnsupported", params));
   });
 
   it("copies the whole log", async () => {

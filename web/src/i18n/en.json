@@ -196,6 +196,7 @@
   "duration.minutes": "{n} min",
   "errors.appAlreadyInstalled": "{app} is already installed.",
   "errors.appArchUnsupported": "{app} does not run on this server's processor ({arch}).",
+  "errors.appImagePlatformUnsupported": "Image {image} does not support this server's platform ({platform}).",
   "errors.appBusy": "{app} is busy with another operation. Try again when it finishes.",
   "errors.appComposeNotEdited": "The Compose file was not edited.",
   "errors.appComposeRolledBack": "The app did not start with the edited file, so the previous one is back.",

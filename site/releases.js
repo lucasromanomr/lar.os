@@ -65,16 +65,20 @@ export function renderMarkdown(markdown) {
   return blocks.join("\n");
 }
 
-function renderRelease(release, template) {
+function renderRelease(release, template, translatedNotes) {
   const card = template.content.cloneNode(true);
-  card.querySelector("h2").textContent = release.name || release.tag_name;
+  card.querySelector('h2 [data-lang="en"]').textContent = release.name || release.tag_name;
+  card.querySelector('h2 [data-lang="pt"]').textContent = `LarOS ${release.tag_name.replace(/^v/, "")}`;
   card.querySelector("code").textContent = release.tag_name;
   card.querySelector("time").dateTime = release.published_at || release.created_at;
   if (release.prerelease) {
     const badge = /-beta(?:[.-]|$)/i.test(release.tag_name) ? ".badge" : ".prerelease";
     card.querySelector(badge).hidden = false;
   }
-  card.querySelector(".release-body").innerHTML = renderMarkdown(release.body ?? "");
+  card.querySelector('.release-body[data-lang="en"]').innerHTML = renderMarkdown(release.body ?? "");
+  if (translatedNotes) {
+    card.querySelector('.release-body[data-lang="pt"]').innerHTML = renderMarkdown(translatedNotes);
+  }
   card.querySelector("article > a").href = `${githubReleases}/tag/${encodeURIComponent(release.tag_name)}`;
   return card;
 }
@@ -83,6 +87,7 @@ async function loadReleases() {
   const loading = document.getElementById("loading");
   const list = document.getElementById("releases");
   const template = document.getElementById("release");
+  const translations = new Map(Object.entries(JSON.parse(document.getElementById("release-translations").textContent)));
   const cards = document.createDocumentFragment();
   const formatDates = () => {
     const format = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: "long", timeZone: "UTC" });
@@ -98,7 +103,9 @@ async function loadReleases() {
       const response = await fetch(`${apiReleases}?per_page=${pageSize}&page=${page}`);
       if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
       const releases = await response.json();
-      for (const release of releases) cards.append(renderRelease(release, template));
+      for (const release of releases) {
+        cards.append(renderRelease(release, template, translations.get(release.tag_name)));
+      }
       if (releases.length < pageSize) break;
     }
     document.getElementById("empty").hidden = cards.hasChildNodes();

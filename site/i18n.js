@@ -2,9 +2,13 @@
   const storageKey = "laros-lang";
   const switcher = document.querySelector(".language");
   const buttons = switcher.querySelectorAll("button");
+  const dates = document.querySelectorAll("time[datetime]");
   const page = document.getElementById("translations");
   const portuguese = {
     home: "Início",
+    skip: "Ir para o conteúdo",
+    navigation: "Navegação principal",
+    allPosts: "Todos os artigos",
     requirements: "Requisitos",
     releaseNotes: "Notas de versão",
     installGuide: "Guia de instalação",
@@ -35,6 +39,8 @@
     for (const button of buttons) {
       button.setAttribute("aria-pressed", String(button.value === language));
     }
+    const format = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: "long", timeZone: "UTC" });
+    for (const date of dates) date.textContent = format.format(new Date(date.dateTime));
     document.dispatchEvent(new Event("laros-language-change"));
   }
 

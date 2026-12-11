@@ -131,6 +131,9 @@ pub trait ImageStore: Send + Sync {
     async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError>;
     /// Digest the registry serves for `image` now (`sha256:…`).
     async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError>;
+    /// Platforms reported by the registry without pulling image layers, as
+    /// `os/architecture`. An empty list means the metadata is inconclusive.
+    async fn remote_platforms(&self, image: &ImageRef) -> Result<Vec<String>, DomainError>;
 }
 
 /// Port: the live event feed the UI listens to.

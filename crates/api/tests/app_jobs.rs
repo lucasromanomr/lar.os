@@ -79,6 +79,26 @@ async fn plan_rejects_missing_or_unknown_apps() {
 }
 
 #[tokio::test]
+async fn an_incompatible_store_image_is_reported_before_a_job_is_queued() {
+    let world = World::new();
+    *world.image_platforms.lock().unwrap() = vec!["linux/amd64".into()];
+    let (status, body) = send(
+        &app(&world),
+        "POST",
+        "/api/v1/apps/install",
+        Some(serde_json::json!({"storeId": "web"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["code"], "app_image_platform_unsupported");
+    assert_eq!(
+        body["params"],
+        serde_json::json!({"image": "nginx:1", "platform": "linux/arm64"})
+    );
+    assert!(world.tasks.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn installs_a_store_app_as_a_job() {
     let world = World::new();
     world.taken.lock().unwrap().insert(8080);

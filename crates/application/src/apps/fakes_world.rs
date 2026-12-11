@@ -71,6 +71,8 @@ pub(super) struct Machine {
     previous: HashMap<String, String>,
     data: HashSet<String>,
     images: HashSet<String>,
+    remote_platforms: HashMap<String, Vec<String>>,
+    local_platforms: HashMap<String, String>,
     digests: HashMap<String, (String, String)>,
     labels: HashMap<String, String>,
     users: HashMap<String, String>,
@@ -146,6 +148,15 @@ impl World {
 
     pub fn taken(&self, ports: &[u16]) {
         self.with(|m| m.taken.extend(ports));
+    }
+    pub fn registry_platforms(&self, image: &str, platforms: &[&str]) {
+        self.with(|m| {
+            m.remote_platforms
+                .insert(image.into(), platforms.iter().map(|p| (*p).into()).collect());
+        });
+    }
+    pub fn downloaded_platform(&self, image: &str, platform: &str) {
+        self.with(|m| m.local_platforms.insert(image.into(), platform.into()));
     }
     pub fn fail_up(&self) {
         self.with(|m| m.fail_up = true);
@@ -275,12 +286,21 @@ impl ImageStore for World {
                 version: m.labels.get(&name).cloned(),
                 created: None,
                 user: m.users.get(&name).cloned(),
+                platform: m.local_platforms.get(&name).cloned(),
             })
         }))
     }
     async fn remote_digest(&self, image: &ImageRef) -> Result<String, DomainError> {
         self.with(|m| m.digests.get(&image.to_string()).map(|d| d.1.clone()))
             .ok_or_else(|| DomainError::external("registry", "offline"))
+    }
+    async fn remote_platforms(&self, image: &ImageRef) -> Result<Vec<String>, DomainError> {
+        Ok(self.with(|m| {
+            m.remote_platforms
+                .get(&image.to_string())
+                .cloned()
+                .unwrap_or_default()
+        }))
     }
 }
 

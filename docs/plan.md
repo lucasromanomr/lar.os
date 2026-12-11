@@ -36,7 +36,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3a Desktop shell (menu bar, Dock, snapping windows, Mission Control, handheld home) | `feature/macos-shell` | Interface | ✅ #22 |
 | 3b.1 Apps on the Docker Engine API | `feature/apps-docker` | Apps and Store | ✅ #19 |
 | 3b.2 Store catalog from the CasaOS AppStore | `feature/store-catalog` | Apps and Store | ⏳ |
-| 3b.3 Install, update, uninstall with progress and rollback | `feature/apps-install` | Apps and Store | ⏳ |
+| 3b.3 Install, update, uninstall with progress and rollback | `feature/apps-install` | Apps and Store | Store image platform check ✅ |
 | 3b.4 Docker space: usage, reviewed cleanup, weekly image cleanup | `feature/docker-cleanup` | Apps and Store | 🔄 |
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
 | 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | ⏳ |
@@ -110,6 +110,8 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 - Public release ✅ in the repository, settings pending: PolyForm Strict license + CLA, CONTRIBUTING, SECURITY, issue forms, CI and release workflows (skipped while private), `scripts/release.sh`, `docs/releasing.md`; last steps in `docs/going-public.md`.
 - Persistent self-update progress and rollback outcome in Settings and the dashboard ✅.
 - Bilingual public project site with requirements, a blog and live GitHub release notes ✅; see `docs/features/project-site.md`.
+- Public site redesign using LarOS design tokens and product screenshots ✅.
+- Bilingual blog comparison with five home server alternatives and dated sources ✅.
 - Publish releases with packages for both processors and offer updates only when the running processor's archive and checksum are available ✅.
 - Dependency checks for advisories, licenses, bans and sources (`cargo deny`) ✅.
 - Full `rust-review` before the first version.
