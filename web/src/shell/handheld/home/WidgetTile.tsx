@@ -3,7 +3,7 @@ import type { SystemMetrics } from "@/api/contracts";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
-import { type HomeWidget, removeWidget } from "./homeLayout";
+import { type HomeWidget, removeWidget } from "./widgetModel";
 import { updateHome } from "./homeStore";
 import { WidgetView, widgetName } from "./WidgetView";
 import edit from "./HomeEdit.module.css";

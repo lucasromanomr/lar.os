@@ -1,0 +1,140 @@
+/* Clock widget: digital time or a face, the date and other cities. */
+
+.clock {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.clock[data-size="wide"] {
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.clock[data-size="large"][data-face="analog"] .local {
+  align-items: center;
+  margin: auto 0;
+}
+
+.local {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.time {
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.clock[data-size="large"] .time {
+  font-size: 64px;
+}
+
+.date {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--label-2);
+}
+
+/* "sexta-feira, 11 de dezembro" starts with a capital, the rest stays as the language writes it. */
+.date::first-letter {
+  text-transform: uppercase;
+}
+
+.cities {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.clock[data-size="wide"] .cities {
+  flex: 1;
+  max-width: 180px;
+}
+
+.city {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-footnote);
+}
+
+.cityName {
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cityOffset {
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.cityTime {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.face {
+  display: block;
+  flex: none;
+}
+
+.dial {
+  fill: var(--fill-2);
+  stroke: var(--fill);
+  stroke-width: 1;
+}
+
+.tick,
+.tickMajor {
+  stroke: var(--label-3);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.tickMajor {
+  stroke: var(--label-2);
+  stroke-width: 2.5;
+}
+
+.hour,
+.minute {
+  stroke: var(--label);
+  stroke-linecap: round;
+}
+
+.hour {
+  stroke-width: 4.5;
+}
+
+.minute {
+  stroke-width: 3;
+}
+
+.second {
+  stroke: var(--swatch-orange);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.pin {
+  fill: var(--label);
+}
