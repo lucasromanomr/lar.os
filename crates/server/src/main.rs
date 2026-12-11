@@ -77,7 +77,7 @@ use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
 use lar_application::links::{AddLink, LinkIconImage, ListLinks, RemoveLink, UpdateLink};
-use lar_application::media::{GetVideoInfo, StreamVideo};
+use lar_application::media::{GetAcceleration, GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
     ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetDns, GetNetworkStatus,
@@ -196,6 +196,7 @@ async fn main() -> anyhow::Result<()> {
     let archiver = Arc::new(LocalArchiver::open(&config.files_root)?);
     let transcoder = Arc::new(FfmpegTranscoder::open(&config.files_root)?);
     let media = MediaState {
+        acceleration: GetAcceleration::new(transcoder.clone()),
         video_info: GetVideoInfo::new(transcoder.clone()),
         stream_video: StreamVideo::new(transcoder),
     };

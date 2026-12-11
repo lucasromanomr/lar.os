@@ -15,7 +15,29 @@ GPU when the machine has one.
   under the video; seeking asks for a new stream at that second and the browser closing the
   old request stops the old conversion.
 - When the conversion fails too, the player offers the download.
-- The player says what converts the video: "GPU (VAAPI)" or "processor".
+- The player says what decodes and what encodes the video, for example "decodes on GPU
+  (Raspberry Pi), encodes on processor".
+- Settings > Files shows the same two answers from `GET /api/v1/media/acceleration`.
+
+## Decoders
+Reading the source is picked apart from writing H.264, because some machines decode in
+hardware but cannot encode (a Raspberry Pi 5 decodes HEVC only). Picked once, in this order:
+
+| Decoder | `-hwaccel` | Needs | Typical machine |
+|---|---|---|---|
+| CUDA | `cuda` | `/dev/nvidia0` | NVIDIA cards |
+| VA-API | `vaapi` | `/dev/dri/renderD128` | Intel and AMD GPUs |
+| DRM | `drm` | a Video4Linux device named `rpi-hevc-dec` | Raspberry Pi 5 with Raspberry Pi's ffmpeg |
+| Software | none | nothing | everything else |
+
+- A decoder counts only when `ffmpeg -hwaccels` lists it and its device exists, and a test run
+  (ten frames of a small H.264 sample through the whole pipeline, as `nobody`) succeeds.
+- No `-hwaccel_output_format` is set, so decoded frames come back to memory and the existing
+  filters work, and ffmpeg falls back to the CPU on its own for codecs the hardware cannot
+  read (the Pi only reads HEVC; everything else is decoded by the CPU).
+- VA-API decoding and encoding share one device (`-init_hw_device vaapi=va:...`).
+- The process gets one extra group: the encoder's device group wins; a decoder needing another
+  group fails its test and the CPU decodes.
 
 ## Encoders
 Picked once, on the first video, in this order:

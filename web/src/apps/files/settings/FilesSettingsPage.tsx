@@ -4,12 +4,13 @@ import { t } from "@/i18n";
 import styles from "@/apps/settings/Settings.module.css";
 import { setFilesPrefs, useFilesPrefs } from "../hooks/useFilesPrefs";
 import type { SortKey } from "../lib/sort";
+import { AccelerationGroup } from "./AccelerationGroup";
 
 const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
 
 /**
  * Settings > Files: how folders open (view, order, hidden files, thumbnails) and how deleting
- * and videos behave. Stored on this device only, like animations.
+ * and videos behave, plus what the server converts videos on. Stored on this device only, like animations.
  */
 export function FilesSettingsPage() {
   const prefs = useFilesPrefs();
@@ -36,6 +37,7 @@ export function FilesSettingsPage() {
         <ListRow leading={<AppIcon icon={Film} tone="pink" size={30} />} title={t("files.prefs.autoplayNext")}
           trailing={toggle(t("files.prefs.autoplayNext"), prefs.autoplayNext, (autoplayNext) => setFilesPrefs({ autoplayNext }))} />
       </ListGroup>
+      <AccelerationGroup />
     </div>
   );
 }
