@@ -9,7 +9,7 @@ const find = (entries: AppMenuEntry[], key: string) => entries.find((e) => e !==
 describe("app context menu", () => {
   it("offers stop for a running app and start for a stopped one", () => {
     expect(keys(appMenuEntries(app("running"), { url: "http://x", updatable: false, locked: false }))).toEqual([
-      "installed.open", "installed.stop", "installed.restart", "installed.menu.settings", "installed.menu.compose", "appMenu.ports", "appMenu.env", "installed.logs", "installed.menu.uninstall",
+      "installed.open", "appMenu.openInWindow", "installed.stop", "installed.restart", "installed.menu.settings", "installed.menu.compose", "appMenu.ports", "appMenu.env", "installed.logs", "installed.menu.uninstall",
     ]);
     expect(keys(appMenuEntries(app("stopped"), { url: null, updatable: false, locked: false }))).toContain("installed.start");
   });
@@ -25,6 +25,7 @@ describe("app context menu", () => {
     }
     expect(find(entries, "installed.menu.settings")).toMatchObject({ disabled: false });
     expect(find(entries, "installed.open")).toMatchObject({ disabled: true });
+    expect(find(entries, "appMenu.openInWindow")).toMatchObject({ disabled: true });
   });
 
   it("offers the running job's log, named after an install or any other job", () => {

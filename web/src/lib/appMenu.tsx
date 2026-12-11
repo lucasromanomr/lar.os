@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { jobsApi } from "@/api/appJobs";
 import { type AppDto, appsApi } from "@/api/apps";
 import { openAppSettings } from "@/apps/installed/openAppSettings";
+import { openInWindow } from "@/apps/web/webWindows";
 import type { MenuItem } from "@/design";
-import { Activity, Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
+import { Activity, AppWindow, Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
 import { t, type MessageKey } from "@/i18n";
 import { noteStarted, snapshot } from "@/lib/appJobs/appEvents";
 import { activeJob } from "@/lib/appJobs/jobs";
@@ -35,6 +36,7 @@ export function openAppPage(app: AppDto): void {
 
 const ICONS: Partial<Record<MessageKey, ReactNode>> = {
   "installed.open": <ExternalLink aria-hidden="true" />,
+  "appMenu.openInWindow": <AppWindow aria-hidden="true" />,
   "installed.start": <Play aria-hidden="true" />,
   "installed.stop": <Square aria-hidden="true" />,
   "installed.restart": <RotateCw aria-hidden="true" />,
@@ -58,6 +60,8 @@ export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[]
     switch (action.kind) {
       case "open":
         return openAppPage(app);
+      case "window":
+        return url ? openInWindow(app, url) : undefined;
       case "lifecycle":
         return void appsApi.act(app.id, action.action).then(onChanged, onFailed);
       case "settings":

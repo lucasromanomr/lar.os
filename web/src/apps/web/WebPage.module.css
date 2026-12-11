@@ -1,0 +1,23 @@
+/* The page fills the window body; its lower corners follow the window's (none on handheld). */
+.frame {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  border-end-start-radius: var(--sq-r, 0px);
+  border-end-end-radius: var(--sq-r, 0px);
+  background: var(--surface);
+}
+
+@supports (corner-shape: squircle) {
+  .frame {
+    corner-shape: squircle;
+  }
+}
+
+.center {
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+  padding: var(--space-6);
+}
