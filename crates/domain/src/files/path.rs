@@ -81,6 +81,28 @@ impl RelativePath {
             .chain(std::iter::once(self.clone()))
             .collect()
     }
+
+    /// `rest` below this folder: `a` joined with `b/c` is `a/b/c`.
+    pub fn join(&self, rest: &Self) -> Self {
+        match (self.is_root(), rest.is_root()) {
+            (true, _) => rest.clone(),
+            (_, true) => self.clone(),
+            _ => Self(format!("{}/{}", self.0, rest.0)),
+        }
+    }
+
+    /// The part of this path below `base`, or `None` when it is not inside `base`
+    /// (`base` itself gives the root).
+    pub fn below(&self, base: &Self) -> Option<Self> {
+        if base.is_root() {
+            return Some(self.clone());
+        }
+        if self.0 == base.0 {
+            return Some(Self::root());
+        }
+        let rest = self.0.strip_prefix(&base.0)?.strip_prefix('/')?;
+        Some(Self(rest.to_owned()))
+    }
 }
 
 impl fmt::Display for RelativePath {
@@ -128,6 +150,19 @@ fn invalid(msg: &str) -> DomainError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joins_and_takes_paths_apart() {
+        let home = RelativePath::parse("Users/ana").unwrap();
+        let doc = RelativePath::parse("docs/a.txt").unwrap();
+        let full = home.join(&doc);
+        assert_eq!(full.as_str(), "Users/ana/docs/a.txt");
+        assert_eq!(full.below(&home), Some(doc));
+        assert_eq!(home.below(&home), Some(RelativePath::root()));
+        assert_eq!(RelativePath::root().join(&home), home);
+        let other = RelativePath::parse("Users/anabel/x").unwrap();
+        assert_eq!(other.below(&home), None);
+    }
 
     fn ok(raw: &str) -> String {
         RelativePath::parse(raw)

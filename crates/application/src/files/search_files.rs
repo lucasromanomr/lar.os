@@ -12,8 +12,7 @@ use lar_domain::files::{
 #[derive(Clone)]
 pub struct SearchFiles {
     searcher: Arc<dyn FileSearcher>,
-    index: Arc<dyn FileIndexStore>,
-    control: Arc<dyn IndexControl>,
+    index: Option<(Arc<dyn FileIndexStore>, Arc<dyn IndexControl>)>,
 }
 
 impl std::fmt::Debug for SearchFiles {
@@ -30,8 +29,15 @@ impl SearchFiles {
     ) -> Self {
         Self {
             searcher,
-            index,
-            control,
+            index: Some((index, control)),
+        }
+    }
+
+    /// A search that always walks the disk: for a root the index does not cover (a member's home).
+    pub fn walking(searcher: Arc<dyn FileSearcher>) -> Self {
+        Self {
+            searcher,
+            index: None,
         }
     }
 
@@ -50,12 +56,13 @@ impl SearchFiles {
 
     /// The index's answer, or `None` when it is off, not ready yet or failing.
     async fn indexed(&self, query: &SearchQuery) -> Option<SearchResult> {
-        let usable = self.index.settings().await.is_ok_and(|s| s.usable());
+        let (index, control) = self.index.as_ref()?;
+        let usable = index.settings().await.is_ok_and(|s| s.usable());
         if !usable {
             return None;
         }
-        self.control.request_pass();
-        match self.index.search(query).await {
+        control.request_pass();
+        match index.search(query).await {
             Ok(result) => Some(result),
             Err(e) => {
                 tracing::warn!(error = %e, "file index search failed; walking the disk");

@@ -1,5 +1,6 @@
 import { ArrowUpDown, Eye, FolderOpen, Image, LayoutGrid, Trash2 } from "@/design/icons";
 import { AppIcon, ListGroup, ListRow, Segmented, Select, Toggle } from "@/design";
+import { isAdmin } from "@/auth/currentUser";
 import { t } from "@/i18n";
 import styles from "@/apps/settings/Settings.module.css";
 import { setFilesPrefs, useFilesPrefs } from "../hooks/useFilesPrefs";
@@ -39,7 +40,7 @@ export function FilesSettingsPage() {
       </ListGroup>
       <IndexGroup />
       <PlayerGroup />
-      <AccelerationGroup />
+      {isAdmin() && <AccelerationGroup />}
     </div>
   );
 }

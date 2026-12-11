@@ -1,10 +1,10 @@
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use lar_domain::files::RelativePath;
 use serde::Deserialize;
 
-use super::FilesState;
+use super::Files;
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -14,10 +14,7 @@ pub struct ThumbnailQuery {
 
 /// `GET /api/v1/files/thumbnail?path=<file>`: PNG of a PDF's first page or JPEG of a photo or video
 /// frame, cached by the browser for a day.
-pub async fn handle(
-    State(state): State<FilesState>,
-    Query(q): Query<ThumbnailQuery>,
-) -> Result<Response, ApiError> {
+pub async fn handle(Files(state): Files, Query(q): Query<ThumbnailQuery>) -> Result<Response, ApiError> {
     let path = RelativePath::parse(&q.path)?;
     let thumbnail = state.thumbnail.execute(&path).await?;
     Ok((

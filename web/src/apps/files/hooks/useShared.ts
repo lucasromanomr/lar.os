@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { sharesApi } from "@/api/shares";
 import { shareLinksApi } from "@/api/shareLinks";
+import { isAdmin } from "@/auth/currentUser";
 import type { ShareDto } from "@/api/generated/ShareDto";
 import type { ShareLinkDto } from "@/api/generated/ShareLinkDto";
 import { buildMarks, type ShareMark } from "../lib/shareMarks";
@@ -20,6 +21,12 @@ function subscribe(listener: () => void): () => void {
 /** Loads network shares and share links again. Either failing (Samba missing, say) counts as none. */
 export function refreshShared(): void {
   if (loading) return;
+  // Members cannot see shares or links: there is nothing to load for them.
+  if (!isAdmin()) {
+    shared = { shares: [], marks: new Map() };
+    for (const listener of listeners) listener();
+    return;
+  }
   loading = true;
   const networkShares = sharesApi.overview().then((o) => o.shares, (): ShareDto[] => []);
   const publicLinks = shareLinksApi.list().catch((): ShareLinkDto[] => []);

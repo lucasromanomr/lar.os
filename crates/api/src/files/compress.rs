@@ -1,11 +1,11 @@
 use axum::Json;
-use axum::extract::State;
+
 use axum::http::StatusCode;
 use lar_domain::files::RelativePath;
 use serde::Deserialize;
 use ts_rs::TS;
 
-use super::{EntryDto, FilesState};
+use super::{EntryDto, Files};
 use crate::error::ApiError;
 
 /// Body of `POST /api/v1/files/compress`: items of one folder, zipped next to them.
@@ -17,7 +17,7 @@ pub struct CompressRequest {
 }
 
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Json(req): Json<CompressRequest>,
 ) -> Result<(StatusCode, Json<EntryDto>), ApiError> {
     let items = req

@@ -1,6 +1,7 @@
 mod archive;
 mod content_identifier;
 mod ffmpeg_thumbnailer;
+mod home_trash;
 mod index;
 pub(crate) mod jail;
 mod local_copier;
@@ -19,6 +20,7 @@ mod xattr_tag_store;
 pub use archive::LocalArchiver;
 pub use content_identifier::ContentIdentifier;
 pub use ffmpeg_thumbnailer::FfmpegThumbnailer;
+pub use home_trash::HomeTrash;
 pub use index::{IndexSignals, LocalFolderScanner, ProcBusyProbe, SqliteFileIndex};
 pub use local_copier::LocalCopier;
 pub use local_file_searcher::LocalFileSearcher;

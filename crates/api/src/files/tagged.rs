@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use lar_domain::DomainError;
 use lar_domain::files::{RelativePath, TagColor};
 use serde::Deserialize;
 
-use super::{FilesState, SearchResultDto};
+use super::{Files, SearchResultDto};
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -16,7 +16,7 @@ pub struct TaggedQuery {
 
 /// `GET /api/v1/files/tagged?path=<dir>&color=<colour>`: every item of that colour below `dir`.
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Query(q): Query<TaggedQuery>,
 ) -> Result<Json<SearchResultDto>, ApiError> {
     let dir = RelativePath::parse(&q.path)?;

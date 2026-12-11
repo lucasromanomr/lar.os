@@ -22,6 +22,9 @@ Searching files by name (the Files app search bar and the global ⌘K search) an
 - `PUT /api/v1/files/index` `{ enabled }` → the same body. Off clears the index; on starts a pass.
 - `POST /api/v1/files/index/refresh` → 202, starts a pass. With the index off: 409 `file_index_off`.
 
+## Members
+- The index covers the whole files root, so its routes are for administrators only; members' searches walk their own home folder, and Settings › Files hides the group for them.
+
 ## Edge cases
 - A folder that disappears takes its whole subtree out of the index on the next pass.
 - Items changed between passes may be missing from results or show old sizes until the next pass; opening them always uses the live disk.

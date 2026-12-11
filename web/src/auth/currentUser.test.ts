@@ -17,7 +17,7 @@ describe("role-aware UI", () => {
     setCurrentUser({ username: "ana", role: "member" });
     expect(isAdmin()).toBe(false);
     expect(findApp("terminal")).toBeUndefined();
-    expect(visibleApps().map((a) => a.id)).toEqual(["settings", "about"]);
-    expect(visiblePages().map((p) => p.id)).toEqual(["account"]);
+    expect(visibleApps().map((a) => a.id)).toEqual(["files", "settings", "about"]);
+    expect(visiblePages().map((p) => p.id)).toEqual(["account", "files"]);
   });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/api/client";
 import { filesApi } from "@/api/files";
 import { IndexGroup } from "./IndexGroup";
 
@@ -27,5 +28,12 @@ describe("IndexGroup", () => {
     const update = await screen.findByRole("button", { name: "Update" });
     await act(async () => fireEvent.click(update));
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("stays hidden for members, who may not see the index", async () => {
+    const forbidden = vi.spyOn(filesApi, "index").mockRejectedValue(new ApiError(403, "forbidden", "forbidden"));
+    const { container } = render(<IndexGroup />);
+    await vi.waitFor(() => expect(forbidden).toHaveBeenCalled());
+    await vi.waitFor(() => expect(container.textContent).toBe(""));
   });
 });

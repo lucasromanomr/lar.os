@@ -15,12 +15,14 @@ mod exposure_listeners;
 mod factory_reset_wiring;
 mod file_index_wiring;
 mod file_index_worker;
+mod files_wiring;
 mod frame_listeners;
 mod https;
 mod imports_worker;
 mod migrate;
 mod migration_installer;
 mod network_watch;
+mod notifications_wiring;
 mod passkeys_wiring;
 mod power_schedule;
 mod remote_mounts_boot;
@@ -29,6 +31,7 @@ mod store_wiring;
 mod two_factor_wiring;
 mod updates_wiring;
 mod vms_wiring;
+mod wireguard_wiring;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -40,7 +43,6 @@ use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
 use lar_api::desktop::DesktopState;
 use lar_api::disks::DisksState;
-use lar_api::files::FilesState;
 use lar_api::gateway::{GatewayState, Upstreams};
 use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
@@ -70,12 +72,6 @@ use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
     DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
     UnmountPartition,
-};
-use lar_application::files::{
-    AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
-    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SetSidebar, SetTags,
-    StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -132,10 +128,7 @@ use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
-use lar_infrastructure::files::{
-    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash,
-    LocalTreeMeasurer, LocalUploadSessions, PdftoppmThumbnailer, SqliteSidebarStore, XattrTagStore,
-};
+use lar_infrastructure::files::{LocalFileStore, LocalTrash, LocalUploadSessions, SqliteSidebarStore};
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
@@ -196,57 +189,32 @@ async fn main() -> anyhow::Result<()> {
         config.data_dir.join("trash"),
         db.clone(),
     )?);
-    let sidebar = Arc::new(SqliteSidebarStore::new(db.clone()));
-    let archiver = Arc::new(LocalArchiver::open(&config.files_root)?);
     let transcoder = Arc::new(FfmpegTranscoder::open(&config.files_root)?);
     let media = MediaState {
         acceleration: GetAcceleration::new(transcoder.clone()),
         video_info: GetVideoInfo::new(transcoder.clone()),
         stream_video: StreamVideo::new(transcoder),
     };
-    let tags = Arc::new(XattrTagStore::open(&config.files_root)?);
-    let upload_sessions = Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?);
     let file_index = file_index_wiring::build(db.clone(), &config.files_root)?;
-    let files = FilesState {
-        list: ListDirectory::new(store.clone()),
-        download: DownloadFile::new(store.clone()),
-        thumbnail: GetThumbnail::new(
-            Arc::new(PdftoppmThumbnailer::open(
-                &config.files_root,
-                config.data_dir.join("thumbnails"),
-            )?),
-            Arc::new(FfmpegThumbnailer::open(
-                &config.files_root,
-                config.data_dir.join("thumbnails"),
-            )?),
-        ),
-        upload: UploadFile::new(store.clone()),
-        save_text: SaveText::new(store.clone()),
-        start_upload: StartUpload::new(store.clone(), upload_sessions.clone()),
-        upload_status: UploadStatus::new(upload_sessions.clone()),
-        append_upload: AppendUpload::new(store.clone(), upload_sessions.clone()),
-        cancel_upload: CancelUpload::new(upload_sessions),
-        create_dir: CreateDirectory::new(store.clone()),
-        rename: RenameEntry::new(store.clone()),
-        move_entry: MoveEntry::new(store.clone()),
-        copy: CopyEntry::new(store.clone(), Arc::new(LocalCopier::open(&config.files_root)?)),
-        compress: CompressEntries::new(store.clone(), archiver.clone()),
-        extract: ExtractArchive::new(store, archiver),
-        identify: IdentifyFile::new(Arc::new(ContentIdentifier::open(&config.files_root)?)),
-        search: file_index.search,
+    let files_shared = files_wiring::Shared {
+        db: db.clone(),
+        trash: trash.clone(),
+        uploads: Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?),
+        thumbnails: config.data_dir.join("thumbnails"),
         index_status: file_index.status,
         set_index: file_index.set,
-        folder_tags: ListFolderTags::new(tags.clone()),
-        set_tags: SetTags::new(tags.clone()),
-        find_tagged: FindTagged::new(tags),
-        info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(&config.files_root)?)),
-        get_sidebar: GetSidebar::new(sidebar.clone()),
-        set_sidebar: SetSidebar::new(sidebar),
-        trash: TrashEntry::new(trash.clone()),
-        list_trash: ListTrash::new(trash.clone()),
-        restore: RestoreFromTrash::new(trash.clone()),
-        delete_from_trash: DeleteFromTrash::new(trash.clone()),
     };
+    let mut files = files_wiring::files_state(
+        &config.files_root,
+        Arc::new(SqliteSidebarStore::new(db.clone())),
+        trash.clone(),
+        &files_shared,
+        Some(file_index.search),
+    )?;
+    files.homes = Some(Arc::new(files_wiring::MemberHomes::new(
+        config.files_root.clone(),
+        files_shared,
+    )));
     let nm = NmBus::default();
     let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
     let network_changes = ChangeCoordinator::new(
@@ -396,6 +364,7 @@ async fn main() -> anyhow::Result<()> {
     };
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
+    let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
@@ -564,6 +533,7 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+    let wireguard = wireguard_wiring::build(db.clone());
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
@@ -576,7 +546,8 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     )
-    .with_second_factor(second_factor);
+    .with_second_factor(second_factor)
+    .with_notifier(notifier.clone());
 
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
@@ -684,6 +655,7 @@ async fn main() -> anyhow::Result<()> {
         network,
         dns,
         power,
+        notifications,
         disks,
         remote_mounts,
         cloud_drives: cloud.state,
@@ -699,6 +671,7 @@ async fn main() -> anyhow::Result<()> {
         },
         share_links,
         volumes: volumes_state,
+        wireguard,
         vms: vms_wiring::build(&config.data_dir),
         docker_space,
         backups,
@@ -827,7 +800,12 @@ async fn main() -> anyhow::Result<()> {
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
-    let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
+    let disk_monitor = disks_monitor::spawn(
+        refresh_disks,
+        notifier,
+        disks_monitor::EVERY,
+        shutdown.child_token(),
+    );
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
     let indexer = file_index_worker::spawn(
         file_index.worker,

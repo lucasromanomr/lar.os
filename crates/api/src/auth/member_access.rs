@@ -30,6 +30,12 @@ pub fn member_may(method: &Method, path: &str) -> bool {
     if path == "/api/v1/account" || path.starts_with("/api/v1/account/") {
         return true;
     }
+    // Files, where the files feature roots them at their own home folder; the search index
+    // covers the whole files root and is the administrators' to switch.
+    let index = path == "/api/v1/files/index" || path.starts_with("/api/v1/files/index/");
+    if !index && (path == "/api/v1/files" || path.starts_with("/api/v1/files/")) {
+        return true;
+    }
     if method != Method::GET && method != Method::HEAD {
         return false;
     }
@@ -68,6 +74,8 @@ mod tests {
         assert!(member_may(&Method::PATCH, "/api/v1/account/profile"));
         assert!(member_may(&Method::DELETE, "/api/v1/account/sessions/3"));
         assert!(member_may(&Method::POST, "/api/v1/account/two-factor/setup"));
+        assert!(member_may(&Method::POST, "/api/v1/files/upload"));
+        assert!(member_may(&Method::DELETE, "/api/v1/files/trash/4"));
     }
 
     #[test]
@@ -78,9 +86,12 @@ mod tests {
         assert!(!member_may(&Method::GET, "/api/v1/apps/jellyfin/logs"));
         assert!(!member_may(&Method::GET, "/api/v1/users"));
         assert!(!member_may(&Method::GET, "/api/v1/terminal/ws"));
-        assert!(!member_may(&Method::GET, "/api/v1/files/list"));
+        assert!(!member_may(&Method::GET, "/api/v1/filesystem"));
+        assert!(!member_may(&Method::GET, "/api/v1/media/video"));
         assert!(!member_may(&Method::GET, "/api/v1/links/7/icon/x"));
         assert!(!member_may(&Method::GET, "/api/v1/accounts"));
         assert!(!member_may(&Method::DELETE, "/api/v1/two-factor/users/2"));
+        assert!(!member_may(&Method::GET, "/api/v1/files/index"));
+        assert!(!member_may(&Method::POST, "/api/v1/files/index/refresh"));
     }
 }
