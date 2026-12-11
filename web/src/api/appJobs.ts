@@ -33,12 +33,15 @@ import type { PresenceOverviewDto } from "./generated/PresenceOverviewDto";
 import type { JobTicketDto } from "./generated/JobTicketDto";
 import type { PermissionsDto } from "./generated/PermissionsDto";
 import type { PlannedPortDto } from "./generated/PlannedPortDto";
+import type { PlannedEnvDto } from "./generated/PlannedEnvDto";
+import type { LocalizedTextDto } from "./generated/LocalizedTextDto";
 import type { RepairPermissionsDto } from "./generated/RepairPermissionsDto";
 import type { RestartPolicyDto } from "./generated/RestartPolicyDto";
 import type { ServiceImageDto } from "./generated/ServiceImageDto";
 import { request } from "./client";
 
 export type { AppComposeDto, ComposeCheckDto, EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto };
+export type { LocalizedTextDto, PlannedEnvDto };
 export type { AppPresenceDto, JobLogDto, JobLogLineDto, PresenceDto, PresenceEventDto, PresenceOverviewDto };
 export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved, AppUpdateDto, AppVersionsDto, ImagePolicyDto, RestartPolicyDto, ServiceImageDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest, InstallPreviewDto, JobDto, JobTicketDto, PermissionsDto, PlannedPortDto, RepairPermissionsDto };
 

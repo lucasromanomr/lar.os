@@ -4,6 +4,7 @@ import type { EnvOverrideDto } from "./EnvOverrideDto";
 import type { GpuModeDto } from "./GpuModeDto";
 import type { ImagePolicyDto } from "./ImagePolicyDto";
 import type { LabelOverrideDto } from "./LabelOverrideDto";
+import type { LocalizedTextDto } from "./LocalizedTextDto";
 import type { PortOverrideDto } from "./PortOverrideDto";
 import type { RestartPolicyDto } from "./RestartPolicyDto";
 import type { VolumeOverrideDto } from "./VolumeOverrideDto";
@@ -55,4 +56,8 @@ services: Array<string>,
 /**
  * Ports the app's file publishes, before the user's changes.
  */
-filePorts: Array<PortOverrideDto>, };
+filePorts: Array<PortOverrideDto>, 
+/**
+ * The catalog's install notes (default sign-in, first steps).
+ */
+notes: LocalizedTextDto | null, };

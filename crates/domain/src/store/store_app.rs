@@ -13,6 +13,10 @@ pub struct StoreApp {
     pub tagline: LocalizedText,
     pub description: LocalizedText,
     pub release_notes: LocalizedText,
+    /// What the user needs before and right after installing: default
+    /// sign-in details and first-run steps (CasaOS `tips.before_install`).
+    /// Plain text where `` `code` `` marks values to copy; empty when none.
+    pub notes: LocalizedText,
     pub category: String,
     /// Who makes the software.
     pub developer: String,
@@ -67,6 +71,7 @@ pub(crate) mod tests {
             tagline: LocalizedText::default(),
             description: LocalizedText::default(),
             release_notes: LocalizedText::default(),
+            notes: LocalizedText::default(),
             category: category.into(),
             developer: String::new(),
             author: String::new(),

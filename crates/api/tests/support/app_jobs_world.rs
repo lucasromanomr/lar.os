@@ -19,7 +19,7 @@ use lar_domain::apps::{
 use lar_domain::store::{Catalog, CatalogCache, LocalizedText, StoreApp};
 use tokio::sync::broadcast;
 
-pub const STORE_COMPOSE: &str = "services:\n  web:\n    image: nginx:1\n    ports: ['8080:80']\n";
+pub const STORE_COMPOSE: &str = "services:\n  web:\n    image: nginx:1\n    ports: ['8080:80']\n    environment: {TOKEN: '', MODE: fast}\n";
 
 /// Installed apps, ports in use, the compose files written and the jobs queued.
 pub struct World {
@@ -46,6 +46,7 @@ impl World {
             tagline: LocalizedText::default(),
             description: LocalizedText::default(),
             release_notes: LocalizedText::default(),
+            notes: LocalizedText::new("Password: `admin`", Some("Senha: `admin`".into())),
             category: "Tools".into(),
             developer: String::new(),
             author: String::new(),
@@ -88,6 +89,7 @@ impl World {
             files: self.clone(),
             host_ports: self.clone(),
             tasks: self.clone(),
+            secrets: self.clone(),
             catalog: self.clone(),
             board: JobBoard::new(self.clone(), self.clone()),
             defaults: Arc::new(InstallDefaults {
@@ -112,6 +114,7 @@ impl World {
             source: lar_domain::apps::AppSource::Custom,
             version: Some("1".into()),
             installed_at: SystemTime::UNIX_EPOCH,
+            notes: Default::default(),
         });
     }
 }
@@ -312,5 +315,11 @@ impl JobLogFeed for World {
 impl ContainerEvents for World {
     async fn container_events(&self) -> Result<EventStream<ContainerEvent>, DomainError> {
         Ok(EventStream::new(stream::empty()))
+    }
+}
+
+impl lar_domain::apps::SecretSource for World {
+    fn new_secret(&self) -> Result<String, DomainError> {
+        Ok("generated-secret".into())
     }
 }

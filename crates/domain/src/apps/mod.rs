@@ -23,6 +23,7 @@ mod permissions;
 mod port_plan;
 mod ports_runtime;
 mod presence;
+mod secret_source;
 mod status;
 mod web_scheme;
 
@@ -32,7 +33,9 @@ pub use app_repository::AppRepository;
 pub use app_settings::{AppNetwork, AppSettings, AppSettingsRepository, RestartPolicy, SHARED_NETWORK};
 pub use app_source::AppSource;
 pub use approval::{Accepted, ComposeDigest, needs_consent, require_consent};
-pub use compose::{ComposeFile, DataMount, PortProtocol, RenderSettings, ServicePort};
+pub use compose::{
+    ComposeFile, DataMount, EnvNeed, EnvVar, GENERATED_SECRETS, PortProtocol, RenderSettings, ServicePort,
+};
 pub use compose_url::{ComposeUrl, is_public_ip};
 pub use container::{AppContainer, ContainerState, ContainerStats, PublishedPort};
 pub use container_engine::{ContainerAction, ContainerEngine, ContainerUsage};
@@ -57,5 +60,6 @@ pub use ports_runtime::{
     ContainerEvents, HostPorts, ImageStore, PullProgress, TaskRunner,
 };
 pub use presence::AppPresence;
+pub use secret_source::SecretSource;
 pub use status::AppStatus;
 pub use web_scheme::WebScheme;

@@ -7,6 +7,9 @@ import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { useAsync } from "@/lib/useAsync";
+import { AppNotes } from "./AppNotes";
+import { changedEnv, initialEnv, type EnvChoices } from "./env";
+import { EnvFields } from "./EnvFields";
 import { PermissionConsent } from "./PermissionConsent";
 import { PermissionList } from "./PermissionList";
 import { PortFields } from "./PortFields";
@@ -51,6 +54,7 @@ type PlanProps = Pick<Props, "name" | "icon" | "onOpenChange" | "onStarted"> & {
 
 function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   const [choices, setChoices] = useState<PortChoices>(() => initialChoices(plan.ports));
+  const [env, setEnv] = useState<EnvChoices>(() => initialEnv(plan.env));
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [allowed, setAllowed] = useState(false);
@@ -62,7 +66,8 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
     setSending(true);
     setError(null);
     const approval = elevated ? { approved: plan.permissions } : {};
-    jobsApi.install({ storeId: plan.appId, ports: changedChoices(plan.ports, choices), ...approval }).then(
+    const request = { storeId: plan.appId, ports: changedChoices(plan.ports, choices), env: changedEnv(plan.env, env), ...approval };
+    jobsApi.install(request).then(
       (ticket) => (noteStarted(queuedJob(ticket, "install", { name, icon })), onOpenChange(false), onStarted?.(ticket.jobId)),
       (e: unknown) => (setSending(false), setError(apiErrorText(e, { conflict: "apps.store.install.conflict" }, "apps.store.install.failed"))),
     );
@@ -81,6 +86,7 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
             <ShieldAlert aria-hidden="true" /> {t("apps.store.install.elevated")}
           </p>
         )}
+        {plan.notes && <AppNotes notes={plan.notes} />}
         <div className={styles.columns}>
           <section>
             <h3 className={styles.heading}>{t("apps.store.perm.title")}</h3>
@@ -94,6 +100,13 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
             </section>
           )}
         </div>
+        {plan.env.length > 0 && (
+          <section className={styles.envSection}>
+            <h3 className={styles.heading}>{t("apps.store.env.title")}</h3>
+            <p className={styles.detail}>{t("apps.store.env.hint")}</p>
+            <EnvFields rows={plan.env} choices={env} onChange={setEnv} />
+          </section>
+        )}
       </div>
       <SheetFooter
         cancel={t("common.cancel")}

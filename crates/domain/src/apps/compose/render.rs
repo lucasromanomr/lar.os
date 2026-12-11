@@ -21,6 +21,9 @@ pub struct RenderSettings {
     pub data_root: Option<String>,
     /// Published host ports to move: port in the file → port to publish.
     pub port_moves: BTreeMap<u16, u16>,
+    /// Environment variables a service declares without a value that get
+    /// this value instead (an empty `TZ:` in a store file gets the server's zone).
+    pub fill_empty: Vec<(String, String)>,
 }
 
 impl ComposeFile {
@@ -36,6 +39,7 @@ impl ComposeFile {
                 volumes.iter_mut().for_each(|v| move_volume(v, root));
             }
             super::ports::move_published(service, &settings.port_moves);
+            super::fill_empty::fill_empty_env(service, &settings.fill_empty);
         }
         Ok(file)
     }
@@ -100,6 +104,7 @@ volumes:
             ],
             data_root: Some("/srv/files/".into()),
             port_moves: BTreeMap::from([(8384, 18384)]),
+            fill_empty: vec![],
         };
         let f = ComposeFile::render(STORE_FILE, &settings).unwrap();
         let s = &f.0["services"]["sync"];

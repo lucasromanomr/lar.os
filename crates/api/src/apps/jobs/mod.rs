@@ -16,8 +16,10 @@ mod install;
 mod job_log;
 mod job_log_stream;
 mod list;
+mod localized_dto;
 mod permissions_dto;
 mod plan;
+mod plan_env_dto;
 mod presence;
 mod remove;
 mod repair_permissions;
@@ -51,8 +53,10 @@ pub use form::{AppFormDto, EnvVarDto, FormPortDto, FormVolumeDto};
 pub use gpu::GpuDto;
 pub use install::InstallRequest;
 pub use job_log::{JobLogDto, JobLogLevelDto, JobLogLineDto};
+pub use localized_dto::LocalizedTextDto;
 pub use permissions_dto::PermissionsDto;
 pub use plan::{InstallPreviewDto, PlannedPortDto};
+pub use plan_env_dto::{EnvNeedDto, PlannedEnvDto};
 pub use repair_permissions::RepairPermissionsDto;
 pub use settings_advanced_dto::{
     EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto,

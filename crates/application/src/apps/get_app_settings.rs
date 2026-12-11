@@ -3,6 +3,7 @@
 
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppSettings, ServicePort};
+use lar_domain::store::LocalizedText;
 
 use super::AppsRuntime;
 use super::update_app::current_file;
@@ -18,6 +19,8 @@ pub struct AppSettingsView {
     pub services: Vec<String>,
     /// Host ports the original file publishes, before the user's changes.
     pub file_ports: Vec<ServicePort>,
+    /// The catalog's install notes kept with the app; empty when none.
+    pub notes: LocalizedText,
 }
 
 /// Use case: an app's settings.
@@ -34,13 +37,14 @@ impl GetAppSettings {
 
     /// `NotFound` when the app is not installed.
     pub async fn execute(&self, id: &AppId) -> Result<AppSettingsView, DomainError> {
-        super::require(self.rt.repo.as_ref(), id).await?;
+        let record = super::require(self.rt.repo.as_ref(), id).await?;
         let file = current_file(&self.rt, id).await?;
         Ok(AppSettingsView {
             settings: self.rt.settings.get(id).await?,
             binds: file.bind_sources(),
             services: file.services().map(|(name, _)| name.to_owned()).collect(),
             file_ports: file.published_ports(),
+            notes: record.notes,
         })
     }
 }
