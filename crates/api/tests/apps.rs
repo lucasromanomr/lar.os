@@ -14,13 +14,13 @@ use futures_util::stream;
 use http_body_util::BodyExt;
 use lar_api::apps::{self, AppsState};
 use lar_application::apps::{
-    ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, JobBoard, ListApps, ListAppsUsage,
+    CheckAppFraming, ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, JobBoard, ListApps, ListAppsUsage,
 };
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppContainer, AppId, AppRepository, AppSource, ComposeProject, ContainerAction, ContainerEngine,
-    ContainerState, ContainerStats, ContainerUsage, InstalledApp, LogLine, LogLines, LogQuery, LogSource,
-    NetworkTotals, PublishedPort, WebScheme,
+    AppContainer, AppId, AppPageProbe, AppRepository, AppSource, ComposeProject, ContainerAction,
+    ContainerEngine, ContainerState, ContainerStats, ContainerUsage, InstalledApp, LogLine, LogLines,
+    LogQuery, LogSource, NetworkTotals, PageHeaders, PublishedPort, WebScheme,
 };
 use tower::ServiceExt;
 
@@ -159,6 +159,20 @@ impl ContainerEngine for Engine {
     }
 }
 
+/// Jellyfin's page refuses to be framed.
+struct Probe;
+
+#[async_trait]
+impl AppPageProbe for Probe {
+    async fn headers(&self, scheme: WebScheme, port: u16, _: &str) -> Result<PageHeaders, DomainError> {
+        assert_eq!((scheme, port), (WebScheme::Https, 8097));
+        Ok(PageHeaders {
+            frame_options: Some("SAMEORIGIN".into()),
+            content_security_policy: None,
+        })
+    }
+}
+
 fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
     let repo = Arc::new(Repo);
     let engine = Arc::new(Engine {
@@ -172,7 +186,8 @@ fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
         logs: GetAppLogs::new(repo.clone(), engine.clone()),
         download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
         stats: GetAppStats::new(repo.clone(), engine.clone()),
-        usage: ListAppsUsage::new(repo, engine.clone()),
+        usage: ListAppsUsage::new(repo.clone(), engine.clone()),
+        framing: CheckAppFraming::new(repo, Arc::new(Probe)),
     };
     (
         axum::Router::new().nest("/api/v1/apps", apps::routes(state)),
@@ -356,6 +371,16 @@ async fn stats_sum_containers() {
 }
 
 #[tokio::test]
+async fn framing_reads_the_page_headers() {
+    let (app, _) = app_with(true);
+    let (status, _, json) = send(&app, "GET", "/api/v1/apps/jellyfin/framing").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["framing"], "blocked");
+    let (status, _, _) = send(&app, "GET", "/api/v1/apps/nope/framing").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn usage_lists_every_app() {
     let (app, _) = app_with(true);
     let (status, _, json) = send(&app, "GET", "/api/v1/apps/usage").await;
@@ -384,6 +409,7 @@ async fn every_route_needs_a_session() {
         ("GET", "/api/v1/apps/jellyfin/logs?tail=50"),
         ("GET", "/api/v1/apps/jellyfin/logs?follow=true"),
         ("GET", "/api/v1/apps/jellyfin/stats"),
+        ("GET", "/api/v1/apps/jellyfin/framing"),
         ("GET", "/api/v1/apps/usage"),
         ("GET", "/api/v1/apps/jellyfin/logs/download"),
     ] {

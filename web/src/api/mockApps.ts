@@ -121,6 +121,7 @@ export function appsMockRoute(method: string, url: URL): unknown {
   if (path === "/api/v1/apps/presence") return presenceOverview(withMockInstalls(overview()), mockJobsNow());
   if (path === "/api/v1/apps/usage") return mockUsageEntries(withMockInstalls(overview()).apps);
   if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return mockUsage(2);
+  if (/^\/api\/v1\/apps\/[^/]+\/framing$/.test(path)) return { framing: path.includes("dns-shield") ? "blocked" : "allowed" };
   if (/^\/api\/v1\/apps\/[^/]+\/logs$/.test(path)) return logs();
   if (method === "POST" && /^\/api\/v1\/apps\/[^/]+\/(start|stop|restart)$/.test(path)) return null;
   return undefined;
