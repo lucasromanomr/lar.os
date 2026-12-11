@@ -25,6 +25,7 @@ pub mod remote_mounts;
 pub mod settings;
 pub mod share_links;
 pub mod shares;
+pub mod ssh;
 mod state;
 pub mod store;
 pub mod system;
@@ -65,6 +66,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/disks", disks::routes(state.disks))
         .nest("/api/v1/network", network::routes(state.network))
         .nest("/api/v1/shares", shares::routes(state.shares))
+        .nest("/api/v1/ssh", ssh::routes(state.ssh))
         .nest(
             "/api/v1/remote-mounts",
             remote_mounts::routes(state.remote_mounts),

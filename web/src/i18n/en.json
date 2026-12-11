@@ -1721,5 +1721,21 @@
   "errors.updateDownloadFailed": "The update download failed. Try again.",
   "errors.updateChecksumMismatch": "The downloaded update was damaged and was discarded. Try again.",
   "errors.updatePackageInvalid": "The update package is not valid, so it was not installed.",
-  "errors.updateInstallFailed": "The update could not be installed. The current version keeps running."
+  "errors.updateInstallFailed": "The update could not be installed. The current version keeps running.",
+  "settings.advanced.ssh": "SSH",
+  "settings.advanced.ssh.server": "Remote login (SSH)",
+  "settings.advanced.ssh.on": "On",
+  "settings.advanced.ssh.off": "Off",
+  "settings.advanced.ssh.notInstalled": "Not installed",
+  "settings.advanced.ssh.tailnet": "Only over Tailscale",
+  "settings.advanced.ssh.tailnet.hint": "Only devices on your tailnet can sign in",
+  "settings.advanced.ssh.tailnet.needsTailscale": "Connect Tailscale in Remote access first",
+  "settings.advanced.ssh.hint": "Changes never end sessions that are already open. The Terminal app always works, even with SSH off.",
+  "settings.advanced.ssh.loadFailed": "Could not read the SSH server.",
+  "settings.advanced.ssh.off.title": "Turn off SSH?",
+  "settings.advanced.ssh.off.hint": "New SSH sign-ins are refused, now and after a restart. Sessions already open stay, and the Terminal app keeps working.",
+  "settings.advanced.ssh.off.confirm": "Turn off",
+  "errors.sshNotInstalled": "No SSH server is installed on this machine.",
+  "errors.sshTailnetNotConnected": "Connect this server to Tailscale before limiting SSH to it, or nobody could sign in.",
+  "errors.sshConfigNotIncluded": "The SSH server ignores LarOS's rule: its configuration does not read the sshd_config.d folder. Nothing was changed."
 }

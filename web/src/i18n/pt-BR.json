@@ -1721,5 +1721,21 @@
   "errors.updateDownloadFailed": "O download da atualização falhou. Tente de novo.",
   "errors.updateChecksumMismatch": "A atualização baixada veio corrompida e foi descartada. Tente de novo.",
   "errors.updatePackageInvalid": "O pacote da atualização não é válido, então não foi instalado.",
-  "errors.updateInstallFailed": "Não foi possível instalar a atualização. A versão atual continua rodando."
+  "errors.updateInstallFailed": "Não foi possível instalar a atualização. A versão atual continua rodando.",
+  "settings.advanced.ssh": "SSH",
+  "settings.advanced.ssh.server": "Acesso remoto (SSH)",
+  "settings.advanced.ssh.on": "Ligado",
+  "settings.advanced.ssh.off": "Desligado",
+  "settings.advanced.ssh.notInstalled": "Não instalado",
+  "settings.advanced.ssh.tailnet": "Só pelo Tailscale",
+  "settings.advanced.ssh.tailnet.hint": "Só aparelhos da sua tailnet podem entrar",
+  "settings.advanced.ssh.tailnet.needsTailscale": "Conecte o Tailscale em Acesso remoto primeiro",
+  "settings.advanced.ssh.hint": "Nenhuma mudança encerra sessões já abertas. O app Terminal funciona sempre, mesmo com o SSH desligado.",
+  "settings.advanced.ssh.loadFailed": "Não foi possível ler o servidor SSH.",
+  "settings.advanced.ssh.off.title": "Desligar o SSH?",
+  "settings.advanced.ssh.off.hint": "Novas entradas por SSH serão recusadas, agora e depois de reiniciar. Sessões já abertas continuam, e o app Terminal segue funcionando.",
+  "settings.advanced.ssh.off.confirm": "Desligar",
+  "errors.sshNotInstalled": "Não há servidor SSH instalado nesta máquina.",
+  "errors.sshTailnetNotConnected": "Conecte este servidor ao Tailscale antes de limitar o SSH a ele, senão ninguém conseguiria entrar.",
+  "errors.sshConfigNotIncluded": "O servidor SSH ignora a regra do LarOS: a configuração dele não lê a pasta sshd_config.d. Nada foi alterado."
 }
