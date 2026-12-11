@@ -1,6 +1,7 @@
 import { Search, X } from "../../icons";
 import { useRef } from "react";
 import { cx } from "../../lib/cx";
+import { touchScreen } from "../../lib/touchFocus";
 import styles from "./TextField.module.css";
 
 export type SearchFieldProps = {
@@ -31,7 +32,7 @@ export function SearchField({ value, onChange, placeholder, clearLabel, autoFocu
         value={value}
         placeholder={placeholder}
         aria-label={placeholder}
-        autoFocus={autoFocus}
+        autoFocus={autoFocus && !touchScreen()}
         onChange={(event) => onChange(event.currentTarget.value)}
         onKeyDown={(event) => event.key === "Escape" && value && (event.stopPropagation(), onChange(""))}
       />
