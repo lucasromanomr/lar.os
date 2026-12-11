@@ -9,6 +9,7 @@ mod folder_tags;
 mod get_sidebar;
 mod homes;
 mod identify;
+mod index;
 mod info;
 mod list;
 mod list_trash;
@@ -30,9 +31,9 @@ use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post, put};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
-    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
-    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ExtractArchive, FindTagged, GetEntryInfo, GetFileIndexStatus, GetSidebar, GetThumbnail, IdentifyFile,
+    ListDirectory, ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText,
+    SearchFiles, SetFileIndex, SetSidebar, SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 
 pub use compress::CompressRequest;
@@ -45,6 +46,7 @@ pub use folder_tags::{FolderTagsDto, TaggedItemDto};
 pub use get_sidebar::SidebarDto;
 pub use homes::{Files, HomeFolders, Homes};
 pub use identify::FileIdentityDto;
+pub use index::{FileIndexDto, SetFileIndexRequest};
 pub use info::EntryInfoDto;
 pub use list::ListingDto;
 pub use list_trash::TrashItemDto;
@@ -77,6 +79,8 @@ pub struct FilesState {
     pub info: GetEntryInfo,
     pub identify: IdentifyFile,
     pub search: SearchFiles,
+    pub index_status: GetFileIndexStatus,
+    pub set_index: SetFileIndex,
     pub folder_tags: ListFolderTags,
     pub set_tags: SetTags,
     pub find_tagged: FindTagged,
@@ -116,6 +120,8 @@ pub fn routes(state: FilesState) -> Router {
         .route("/info", get(info::handle))
         .route("/identify", get(identify::handle))
         .route("/search", get(search::handle))
+        .route("/index", get(index::get).put(index::put))
+        .route("/index/refresh", post(index::refresh))
         .route("/tags", get(folder_tags::handle).put(set_tags::handle))
         .route("/tagged", get(tagged::handle))
         .route("/sidebar", get(get_sidebar::handle).put(set_sidebar::handle))

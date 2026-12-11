@@ -9,9 +9,9 @@ use async_trait::async_trait;
 use lar_api::files::{FilesState, HomeFolders};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
-    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
-    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ExtractArchive, FindTagged, GetEntryInfo, GetFileIndexStatus, GetSidebar, GetThumbnail, IdentifyFile,
+    ListDirectory, ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText,
+    SearchFiles, SetFileIndex, SetSidebar, SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::User;
@@ -23,22 +23,31 @@ use lar_infrastructure::files::{
 };
 
 /// What every view of the files shares: one trash, one set of resumable uploads,
-/// one thumbnail cache (keyed by real path, so views never mix them up).
+/// one thumbnail cache (keyed by real path, so views never mix them up), and the one
+/// file index of the whole files root (members may not reach its routes).
 #[derive(Clone)]
 pub struct Shared {
     pub db: SqlitePool,
     pub trash: Arc<dyn Trash>,
     pub uploads: Arc<dyn UploadSessions>,
     pub thumbnails: PathBuf,
+    pub index_status: GetFileIndexStatus,
+    pub set_index: SetFileIndex,
 }
 
-/// The use cases over the folder `root`, with this sidebar and trash.
+/// The use cases over the folder `root`, with this sidebar and trash. `search` is the indexed
+/// search of the whole files root; without it (a member's home) searches walk `root`.
 pub fn files_state(
     root: &Path,
     sidebar: Arc<dyn SidebarStore>,
     trash: Arc<dyn Trash>,
     shared: &Shared,
+    search: Option<SearchFiles>,
 ) -> Result<FilesState, DomainError> {
+    let search = match search {
+        Some(search) => search,
+        None => SearchFiles::walking(Arc::new(LocalFileSearcher::open(root)?)),
+    };
     let store = Arc::new(LocalFileStore::open(root)?);
     let archiver = Arc::new(LocalArchiver::open(root)?);
     let tags = Arc::new(XattrTagStore::open(root)?);
@@ -63,7 +72,9 @@ pub fn files_state(
         compress: CompressEntries::new(store.clone(), archiver.clone()),
         extract: ExtractArchive::new(store, archiver),
         identify: IdentifyFile::new(Arc::new(ContentIdentifier::open(root)?)),
-        search: SearchFiles::new(Arc::new(LocalFileSearcher::open(root)?)),
+        search,
+        index_status: shared.index_status.clone(),
+        set_index: shared.set_index.clone(),
         folder_tags: ListFolderTags::new(tags.clone()),
         set_tags: SetTags::new(tags.clone()),
         find_tagged: FindTagged::new(tags),
@@ -120,7 +131,7 @@ impl HomeFolders for MemberHomes {
         let trash = Arc::new(HomeTrash::new(self.shared.trash.clone(), home));
         let shared = self.shared.clone();
         // Opening creates the folder and resolves real paths: blocking file-system calls.
-        let state = tokio::task::spawn_blocking(move || files_state(&dir, sidebar, trash, &shared))
+        let state = tokio::task::spawn_blocking(move || files_state(&dir, sidebar, trash, &shared, None))
             .await
             .map_err(|e| DomainError::external("home folder", e))??;
         if let Ok(mut built) = self.built.lock() {

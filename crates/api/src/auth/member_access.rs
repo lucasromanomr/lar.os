@@ -30,8 +30,10 @@ pub fn member_may(method: &Method, path: &str) -> bool {
     if path == "/api/v1/account" || path.starts_with("/api/v1/account/") {
         return true;
     }
-    // Files, where the files feature roots them at their own home folder.
-    if path == "/api/v1/files" || path.starts_with("/api/v1/files/") {
+    // Files, where the files feature roots them at their own home folder; the search index
+    // covers the whole files root and is the administrators' to switch.
+    let index = path == "/api/v1/files/index" || path.starts_with("/api/v1/files/index/");
+    if !index && (path == "/api/v1/files" || path.starts_with("/api/v1/files/")) {
         return true;
     }
     if method != Method::GET && method != Method::HEAD {
@@ -89,5 +91,7 @@ mod tests {
         assert!(!member_may(&Method::GET, "/api/v1/links/7/icon/x"));
         assert!(!member_may(&Method::GET, "/api/v1/accounts"));
         assert!(!member_may(&Method::DELETE, "/api/v1/two-factor/users/2"));
+        assert!(!member_may(&Method::GET, "/api/v1/files/index"));
+        assert!(!member_may(&Method::POST, "/api/v1/files/index/refresh"));
     }
 }
