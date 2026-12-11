@@ -19,7 +19,35 @@ sits next to the other windows, snaps, minimises to the Dock and shows in Missio
   allow-presentation allow-top-navigation-by-user-activation`: the app keeps its own origin
   and features, but cannot take the whole LarOS tab away without a click.
 
+## Frame listener
+Most pages a window can't show are refused for two reasons the app owner rarely changes: the
+app forbids framing, or LarOS is on `https:` and the app on `http:` (mixed content). So LarOS
+serves the app's page itself, on a port of its own, and the window loads it from there:
+
+`POST /api/v1/apps/{id}/frame` `{ "secure": true }` → `{ "port": 41234 }` (or `null`)
+
+- The server opens one listener per app web port and scheme (`secure` = LarOS's page is on
+  HTTPS; the listener then uses LarOS's certificates, so the frame is HTTPS too) on the same
+  address as LarOS's HTTP listener, and keeps it until LarOS stops. `port` is `null` when the
+  app has no web page or its page is HTTPS already (the app's own address is used then).
+- The listener forwards to the app **at the server address the browser reached**, never to
+  loopback: an app published only on `127.0.0.1`, or reached through a public or tailnet
+  address, stays out of reach (502). Nothing that wasn't already on the home network is exposed.
+- Requests: LarOS's cookies (`lar_session`, `lar_gate`) are removed before they reach the app,
+  like on gateway routes.
+- Answers: `X-Frame-Options` and every `frame-ancestors` directive are removed, and one
+  `frame-ancestors` naming only LarOS's own origins (`http://<host>[:port]`, and
+  `https://<host>[:port]` when LarOS has HTTPS) is added; the rest of the app's policy stays.
+  `Set-Cookie` for a `lar_*` name is dropped, since cookies are shared by every port of a host.
+  A redirect to the app's own port becomes a path, so the browser stays on the listener.
+- `GET /.lar/frame-check` on the listener answers 204 when the app accepts a connection (502
+  otherwise), readable by any page (CORS). The UI asks it first, with a 4 s timeout: a firewall
+  in front of the random port, or an HTTPS certificate the browser doesn't trust there, makes
+  the window fall back to the app's own address and the framing check below.
+- The listener is used only when the app's address has the same host name as LarOS's page.
+
 ## Framing check
+Used when there is no frame listener for the app (see above).
 Many apps forbid being framed (`X-Frame-Options`, `Content-Security-Policy: frame-ancestors`).
 The browser does not tell the page why a frame stayed blank, so the server asks:
 
@@ -37,9 +65,10 @@ The browser does not tell the page why a frame stayed blank, so the server asks:
 The UI remembers each answer for a minute. While the first answer is pending the window shows
 a spinner. When the page is blocked, the window says so and offers **Open in New Tab**; the next
 time within the minute the menu goes straight to a new tab. An `http:` page while LarOS itself is
-on `https:` would be mixed content, so it always opens in a new tab.
+on `https:` would be mixed content, so without a frame listener it opens in a new tab.
 
 ## Limits
 - Page windows are not restored after a reload: the list of open pages lives in memory.
+- Frame listeners take a random port at each start and stay open until LarOS stops.
 - Cookies of the app are first-party (same host, another port is the same site), so logins
   inside the window work like in a tab.

@@ -11,10 +11,10 @@ use lar_application::apps::{
     AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckAppFraming, CheckUpdates, ControlApp,
     ConvertCustomApp, DownloadAppLogs, EditAppCompose, FollowJobLog, GetAppCompose, GetAppLogs,
     GetAppSettings, GetAppStats, GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp,
-    JobBoard, ListApps, ListAppsUsage, ListJobs, ListPresence, PlanInstall, RemoveApp, RepairAppPermissions,
-    ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
+    JobBoard, ListApps, ListAppsUsage, ListJobs, ListPresence, OpenAppFrame, PlanInstall, RemoveApp,
+    RepairAppPermissions, ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
-use lar_domain::apps::InstallDefaults;
+use lar_domain::apps::{FrameListeners, InstallDefaults};
 use lar_domain::store::CatalogCache;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::{
@@ -42,6 +42,7 @@ pub fn build(
     db: SqlitePool,
     catalog: Arc<dyn CatalogCache>,
     trash: Arc<dyn Trash>,
+    frames: Arc<dyn FrameListeners>,
     shutdown: &CancellationToken,
 ) -> anyhow::Result<Apps> {
     let repo = Arc::new(SqliteAppRepository::new(db.clone()));
@@ -94,7 +95,8 @@ pub fn build(
             download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
             stats: GetAppStats::new(repo.clone(), engine.clone()),
             usage: ListAppsUsage::new(repo.clone(), engine),
-            framing: CheckAppFraming::new(repo, Arc::new(HttpPageProbe::new()?)),
+            framing: CheckAppFraming::new(repo.clone(), Arc::new(HttpPageProbe::new()?)),
+            frame: OpenAppFrame::new(repo, frames),
         },
         jobs: AppJobsState {
             plan: PlanInstall::new(rt.clone()),

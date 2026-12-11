@@ -2,6 +2,7 @@
 import type { AppsOverviewDto } from "./generated/AppsOverviewDto";
 import type { AppUsageDto } from "./generated/AppUsageDto";
 import type { AppUsageEntryDto } from "./generated/AppUsageEntryDto";
+import type { FrameDto } from "./generated/FrameDto";
 import type { FramingDto } from "./generated/FramingDto";
 import type { LogLineDto } from "./generated/LogLineDto";
 import type { RefreshDto } from "./generated/RefreshDto";
@@ -59,6 +60,9 @@ export const appsApi = {
   stats: (id: string) => request<AppUsageDto>("GET", `/v1/apps/${encodeURIComponent(id)}/stats`),
   /** Whether the app's page lets LarOS show it inside a window. */
   framing: (id: string) => request<FramingDto>("GET", `/v1/apps/${encodeURIComponent(id)}/framing`),
+  /** Port on this server that shows the app's page with LarOS allowed to frame it; `null` = use the app's own address. */
+  frame: (id: string, secure: boolean) =>
+    request<FrameDto>("POST", `/v1/apps/${encodeURIComponent(id)}/frame`, { secure }),
   /** CPU, memory and network byte counters of every installed app (about a second). */
   usage: () => request<AppUsageEntryDto[]>("GET", "/v1/apps/usage"),
   logs: (id: string, tail: number) => request<LogLineDto[]>("GET", `/v1/apps/${encodeURIComponent(id)}/logs?tail=${tail}`),
