@@ -370,6 +370,7 @@ impl UserRepository for FakeUsers {
                 user: User {
                     id: 1,
                     username: username.clone(),
+                    role: lar_domain::auth::Role::Admin,
                 },
                 password_hash: String::new(),
             }),

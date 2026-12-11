@@ -64,8 +64,7 @@ All of them need a session.
 - The password hash stays in `auth_users`; the account store updates it there.
 
 ## Next (same plan item, separate pull requests)
-1. **Several users**: an administrator adds people with the *user* or *administrator* role;
-   users get their own Files home and only the apps and shares an administrator gives them.
+1. **Several users**: see [users.md](users.md).
 2. **Two-step verification (TOTP)** with one-time recovery codes, set up from this page.
 3. **Passkeys (WebAuthn)**. A passkey is bound to the name in the address bar (the *relying party
    ID*). The same LarOS is reached as `192.168.x.y`, `lar.local`, a `*.ts.net` name or the

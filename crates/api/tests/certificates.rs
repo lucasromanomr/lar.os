@@ -232,6 +232,7 @@ impl SessionStore for Accounts {
         Ok((t == &SessionToken::from_bytes([1; 32])).then(|| User {
             id: 1,
             username: Username::parse("lucas").unwrap(),
+            role: lar_domain::auth::Role::Admin,
         }))
     }
     async fn delete(&self, _: &SessionToken) -> Result<(), DomainError> {

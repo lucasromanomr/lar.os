@@ -34,6 +34,7 @@ pub mod tailscale;
 pub mod terminal;
 pub mod trial;
 pub mod updates;
+pub mod users;
 pub mod volumes;
 
 use axum::routing::{any, get};
@@ -50,6 +51,7 @@ pub fn router(state: AppState) -> Router {
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
     let routes = Router::new()
         .nest("/api/v1/account", account::routes(state.account.clone()))
+        .nest("/api/v1/users", users::routes(state.users))
         .nest("/api/v1/system", system::routes(state.system))
         .nest("/api/v1/files", files::routes(state.files))
         .nest("/api/v1/media", media::routes(state.media))
@@ -95,6 +97,8 @@ pub fn router(state: AppState) -> Router {
     // Trial mode refuses what would change the machine Home io also runs on.
     let routes = if state.trial { trial::guard(routes) } else { routes };
     let routes = account::track_sessions(routes, state.account);
+    // Members reach only their account and what the desktop shows (`auth::member_may`).
+    let routes = routes.route_layer(middleware::from_fn(auth::limit_members));
     let protected = protect(routes, state.auth.clone());
 
     let app = Router::new()

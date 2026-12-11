@@ -30,4 +30,5 @@ pub mod system;
 pub mod tailscale;
 pub mod terminal;
 pub mod updates;
+pub mod users;
 pub mod volumes;

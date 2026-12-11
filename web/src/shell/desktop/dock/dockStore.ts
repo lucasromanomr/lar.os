@@ -1,7 +1,7 @@
 // Which apps the desktop Dock keeps, in which order, on this device. `null` means the
 // catalogue's pinned apps; once the user edits the Dock, the list is saved as it is.
 import { useSyncExternalStore } from "react";
-import { APPS } from "@/apps/registry";
+import { visibleApps } from "@/apps/registry";
 
 const KEY = "lar.desktop.dock";
 /** Most apps kept in the Dock; running apps still show beside them. */
@@ -82,17 +82,18 @@ export function useSavedDock(): string[] | null {
   );
 }
 
-const KNOWN = APPS.map((app) => app.id);
-const PINNED = APPS.filter((app) => app.pinned).map((app) => app.id);
+// Functions, not constants: what the user may open is known only after sign-in.
+const KNOWN = () => visibleApps().map((app) => app.id);
+const PINNED = () => visibleApps().filter((app) => app.pinned).map((app) => app.id);
 
 /** Puts an app in the Dock at `index` among the kept apps (from a drop or the Add sheet). */
 export function putInDock(id: string, index = Infinity): void {
-  const kept = keptApps(savedDock(), KNOWN, PINNED);
+  const kept = keptApps(savedDock(), KNOWN(), PINNED());
   updateDock(kept, (list) => keepAt(list, id, index));
 }
 
 /** The apps the Dock keeps now, and a switch for one of them (keep it, or take it out). */
 export function useKept(): { kept: string[]; toggle: (id: string) => void } {
-  const kept = keptApps(useSavedDock(), KNOWN, PINNED);
+  const kept = keptApps(useSavedDock(), KNOWN(), PINNED());
   return { kept, toggle: (id) => updateDock(kept, (list) => (list.includes(id) ? unkeep(list, id) : keep(list, id))) };
 }

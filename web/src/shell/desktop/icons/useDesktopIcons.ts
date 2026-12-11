@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useIconScale } from "@/design";
 import type { Link } from "@/api/links";
-import { APPS } from "@/apps/registry";
+import { visibleApps } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
 import { type AppIconEntry, useAppIcons } from "../../common/presence/useAppIcons";
 import { type Bounds, desktopReserve } from "../../wm/geometry";
@@ -41,7 +41,7 @@ export function useDesktopIcons(bounds: Bounds | null, links: readonly Link[]) {
   const shown = useMemo(() => {
     if (!entries) return null;
     const installed = entries.map((entry) => ({ deskId: `${INSTALLED}${entry.appId}`, entry }));
-    const system = APPS.map((app) => ({ deskId: app.id, system: app }));
+    const system = visibleApps().map((app) => ({ deskId: app.id, system: app }));
     const apps = [...system, ...installed].filter((item) => onDesk(desk, item.deskId)).map((item) => ({ ...item, id: layoutId(item.deskId) }));
     return [...links.map((link) => ({ id: linkId(link), deskId: linkId(link), link })), ...apps];
   }, [entries, desk, links]);

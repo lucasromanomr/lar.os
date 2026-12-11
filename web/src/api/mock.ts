@@ -14,6 +14,7 @@ import { dnsMock } from "./mocks/dns";
 import { dockerSpaceMock } from "./mocks/dockerSpace";
 import { sshMock } from "./mocks/ssh";
 import { accountMock } from "./mocks/account";
+import { usersMock } from "./mocks/users";
 import { filesMock } from "./mocks/files";
 import { factoryResetMock } from "./mocks/factoryReset";
 import { powerMock } from "./mocks/power";
@@ -26,7 +27,7 @@ import { updatesMock } from "./mocks/updates";
 import { storeSourcesMock } from "./mocks/storeSources";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [accountMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
@@ -39,6 +40,11 @@ const startedAt = Date.now();
 
 function storedUser(): string | null {
   return globalThis.sessionStorage?.getItem(USER_KEY) ?? null;
+}
+
+/** `sessionStorage["lar.mock.role"] = "member"` shows what a member sees. */
+function mockRole(): "admin" | "member" {
+  return globalThis.sessionStorage?.getItem("lar.mock.role") === "member" ? "member" : "admin";
 }
 
 function setUser(username: string | null): void {
@@ -109,7 +115,7 @@ function route(method: string, url: URL, body: unknown): Response {
   if (path === "/api/v1/auth/status") {
     const status: AuthStatus = {
       setupRequired: !signedIn && globalThis.location?.search.includes("setup") === true,
-      user: user ? { username: user } : null,
+      user: user ? { username: user, role: mockRole() } : null,
     };
     return json(200, status);
   }
@@ -118,7 +124,7 @@ function route(method: string, url: URL, body: unknown): Response {
     if (password === "wrong") return json(401, { error: "invalid credentials", code: "unauthorized" });
     if (password === "toomany") return json(429, { error: "too many attempts", code: "rate_limited" });
     setUser(username);
-    return json(path.endsWith("setup") ? 201 : 200, { username });
+    return json(path.endsWith("setup") ? 201 : 200, { username, role: mockRole() });
   }
   if (method === "POST" && path === "/api/v1/auth/logout") {
     setUser(null);

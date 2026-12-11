@@ -25,6 +25,7 @@ fn lucas() -> User {
     User {
         id: 1,
         username: Username::parse("lucas").unwrap(),
+        role: lar_domain::auth::Role::Admin,
     }
 }
 

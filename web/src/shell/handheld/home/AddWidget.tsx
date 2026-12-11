@@ -1,5 +1,5 @@
 import { Boxes, Plus } from "@/design/icons";
-import { APPS } from "@/apps/registry";
+import { visibleApps } from "@/apps/registry";
 import { AppIcon, Button, Dialog, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
 import { installedId, showApp } from "./homeApps";
@@ -33,7 +33,7 @@ export function WidgetKinds({ full, onPick }: { full: boolean; onPick: (kind: Wi
 export function AddWidget({ onClose }: { onClose: () => void }) {
   const layout = useHomeLayout();
   const full = layout.widgets.length >= MAX_WIDGETS;
-  const removed = APPS.filter((app) => layout.hidden.includes(app.id));
+  const removed = visibleApps().filter((app) => layout.hidden.includes(app.id));
   const removedInstalled = (useAppIcons() ?? []).filter((entry) => layout.hidden.includes(installedId(entry.appId)));
   const pick = (change: Parameters<typeof updateHome>[0]) => () => {
     updateHome(change);
