@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{AppFiles, AppId};
+use lar_domain::apps::{AppFiles, AppId, DataFolder, OwnershipReport};
 use lar_domain::files::{RelativePath, Trash};
 
 const COMPOSE: &str = "docker-compose.yml";
@@ -13,6 +13,9 @@ const ORIGINAL: &str = "docker-compose.original.yml";
 /// Digest of the compose file the user accepted, one line of hex.
 const APPROVAL: &str = "approval.sha256";
 const APP_DATA: &str = "AppData";
+/// Owner of the entries a repair hands over: root, which Docker and older
+/// LarOS versions created data folders as.
+const ROOT: (u32, u32) = (0, 0);
 
 /// App files on the local disk: `<apps_dir>/<id>/docker-compose.yml` (plus the
 /// previous version) and data in `<files_root>/AppData/<id>`. Ids are checked
@@ -191,6 +194,19 @@ impl AppFiles for LocalAppFiles {
         let relative = RelativePath::parse(&format!("{APP_DATA}/{id}"))?;
         tracing::info!(app = %id, path = %data.display(), "moving the app's data folder to the trash");
         trash.put(&relative).await.map(drop)
+    }
+
+    async fn own_data_folders(
+        &self,
+        id: &AppId,
+        folders: &[DataFolder],
+        repair: bool,
+    ) -> Result<OwnershipReport, DomainError> {
+        let (data, folders) = (self.data(id), folders.to_vec());
+        tokio::task::spawn_blocking(move || super::data_ownership::own_folders(&data, &folders, repair, ROOT))
+            .await
+            .map_err(|e| DomainError::external("apps folder", e))?
+            .map_err(io)
     }
 }
 
