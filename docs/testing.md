@@ -28,6 +28,7 @@ component measures itself.
 | `scripts/test.sh` | `cargo test --workspace`, then `npm test` in `web/` | While working: fast feedback, no fmt, clippy or build. Extra arguments go to `cargo test` (`scripts/test.sh files::`). |
 | `scripts/ci.sh` | fmt, clippy `-D warnings`, default Rust tests, architecture and migration checks, generated types, web typecheck, lint, coverage, build and installer fixtures | Before every PR; the result goes in the PR description. |
 | `scripts/ci.sh backups` | Real restic integration tests, including a verified settings copy | Backup, file storage or settings-transfer changes. |
+| `scripts/ci.sh backup-recovery` | Recovery across two trial servers, retry after a failed restore and an offline settings import | Run with restic installed in the system executable path. |
 | `scripts/ci.sh docker` | App install, failed update, rollback and removal on real Docker | Apps, Store or Compose changes. Run against a disposable daemon. |
 | `scripts/ci.sh uploads` | Direct and resumed uploads over HTTP and file reads from a non-root Docker container | Files changes. Use a disposable daemon with access to the test's temporary directory. |
 | `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |

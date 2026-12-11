@@ -67,6 +67,9 @@ jobs:
       - name: Backup integration
         if: steps.areas.outputs.backups == 'true'
         run: scripts/ci.sh backups
+      - name: Backup recovery over HTTP
+        if: steps.areas.outputs.backups == 'true'
+        run: scripts/ci.sh backup-recovery
       - name: Docker integration
         if: steps.areas.outputs.docker == 'true'
         run: scripts/ci.sh docker

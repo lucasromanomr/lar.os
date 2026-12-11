@@ -6,6 +6,7 @@
 #   scripts/ci.sh server   Rust: cargo-deny, fmt, clippy, tests, architecture, migrations, generated types
 #   scripts/ci.sh web      TypeScript, lint, UI coverage and production build
 #   scripts/ci.sh backups  integration tests against real restic
+#   scripts/ci.sh backup-recovery  HTTP recovery between two trials with real restic
 #   scripts/ci.sh docker   install, failed update, rollback and removal on real Docker
 #   scripts/ci.sh installer  installer and site fixtures (after installing web dependencies)
 #   scripts/ci.sh uploads  HTTP uploads and a non-root reader on real Docker
@@ -65,11 +66,15 @@ case $part in
     umask 077
     cargo test --locked -p lar-infrastructure --lib backups::restic_engine::tests:: -- --ignored
     ;;
+  backup-recovery)
+    restic version
+    http_integration smoke-backup-recovery.py
+    ;;
   docker)
     docker info --format '{{.ServerVersion}}'
     docker compose version
     cargo test --locked -p lar-server --test apps_docker -- --ignored
     ;;
-  *) echo "usage: $0 [all|server|web|backups|docker|installer|uploads]" >&2; exit 2 ;;
+  *) echo "usage: $0 [all|server|web|backups|backup-recovery|docker|installer|uploads]" >&2; exit 2 ;;
 esac
 echo "✓ all checks passed ($part)"

@@ -26,7 +26,8 @@ while IFS= read -r -d '' path; do
   esac
   case $path in
     crates/*/src/backups/* | crates/*/src/files/* | crates/*/src/settings_transfer/* | \
-    crates/api/tests/backups.rs | crates/api/tests/settings_transfer.rs | scripts/integration_server.py)
+    crates/api/tests/backups.rs | crates/api/tests/settings_transfer.rs | \
+    scripts/integration_server.py | scripts/smoke-backup-recovery.py)
       backups=true ;;
   esac
   case $path in
