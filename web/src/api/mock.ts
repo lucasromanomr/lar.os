@@ -43,7 +43,7 @@ import { historyMock } from "./mocks/history";
 import { upsMock } from "./mocks/ups";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [appAccessMock, sharedFoldersMock, twoFactorMock, passkeysMock, apiTokensMock, approvalsMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock, weatherMock, vmsMock, notificationsMock, backupsMock, wireguardMock, historyMock, automationsMock, activityMock, ddnsMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [appAccessMock, sharedFoldersMock, twoFactorMock, passkeysMock, apiTokensMock, approvalsMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock, weatherMock, vmsMock, notificationsMock, backupsMock, wireguardMock, historyMock, automationsMock, activityMock, ddnsMock, upsMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
