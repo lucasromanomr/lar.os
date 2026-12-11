@@ -154,3 +154,13 @@
 .items[data-sorting] .tooltip {
   display: none;
 }
+
+/* An app dragged from the desktop or the launcher is over the Dock: it will land here. */
+.dock[data-drop] {
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 0.25));
+  scale: 1.03;
+}
+
+.dock {
+  transition: box-shadow var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
+}
