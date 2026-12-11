@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::body::Body;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use lar_application::files::{MAX_TEXT_BYTES, SaveMode};
 use lar_domain::DomainError;
 use lar_domain::files::RelativePath;
@@ -8,7 +8,7 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use super::{EntryDto, FilesState, flag};
+use super::{EntryDto, Files, flag};
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -24,7 +24,7 @@ pub struct SaveTextQuery {
 /// UTF-8 text.
 /// Answers the saved entry, whose `modified` the editor sends with its next save.
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Query(q): Query<SaveTextQuery>,
     body: Body,
 ) -> Result<Json<EntryDto>, ApiError> {

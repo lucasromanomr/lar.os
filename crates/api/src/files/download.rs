@@ -1,12 +1,12 @@
 use axum::body::Body;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use lar_domain::DomainError;
 use lar_domain::files::{ByteRange, Download, RelativePath};
 use serde::Deserialize;
 
-use super::{FilesState, flag};
+use super::{Files, flag};
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -17,7 +17,7 @@ pub struct DownloadQuery {
 
 /// `GET /api/v1/files/download?path=<file>[&inline=1]`, streamed, with single `Range` support.
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Query(q): Query<DownloadQuery>,
     request_headers: HeaderMap,
 ) -> Result<Response, ApiError> {

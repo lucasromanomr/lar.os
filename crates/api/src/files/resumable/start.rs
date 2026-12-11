@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::extract::State;
+
 use axum::http::StatusCode;
 use lar_domain::files::{FileName, RelativePath, UploadTarget};
 use serde::Deserialize;
@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use super::UploadSessionDto;
 use crate::error::ApiError;
-use crate::files::FilesState;
+use crate::files::Files;
 
 /// Body of `POST /api/v1/files/uploads`: where the file goes and its full size in bytes.
 #[derive(Debug, Deserialize, TS)]
@@ -24,7 +24,7 @@ pub struct StartUploadRequest {
 }
 
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Json(req): Json<StartUploadRequest>,
 ) -> Result<(StatusCode, Json<UploadSessionDto>), ApiError> {
     let target = UploadTarget {
