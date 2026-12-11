@@ -61,7 +61,7 @@
 }
 
 .box {
-  height: min(560px, 58vh);
+  height: var(--log-console-height, min(560px, 58vh));
   margin: 0;
   overflow: auto;
   padding: var(--space-2) 0;
@@ -72,6 +72,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
+}
+
+.clipboard {
+  position: fixed;
+  inset: 0 auto auto 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .empty {

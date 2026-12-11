@@ -1,7 +1,7 @@
 //! Use case: ask the release feed for new versions now.
 
 use lar_domain::DomainError;
-use lar_domain::updates::{LatestReleases, UpdateError};
+use lar_domain::updates::{InstallOutcome, LatestReleases, UpdateError};
 
 use super::{UpdateStatus, UpdatesDeps, status};
 
@@ -20,7 +20,13 @@ impl CheckForUpdates {
     pub async fn execute(&self) -> Result<UpdateStatus, DomainError> {
         let feed = self.deps.feed()?;
         let tracker = &self.deps.tracker;
-        tracker.begin_check(self.deps.clock.now())?;
+        if super::get_install_progress::snapshot(&self.deps)
+            .await?
+            .is_some_and(|s| s.outcome == InstallOutcome::Running)
+        {
+            return Err(UpdateError::in_progress());
+        }
+        tracker.begin_check()?;
         match feed.releases().await {
             Ok(releases) => tracker.finish_check(
                 Ok(LatestReleases::pick(releases, &self.deps.arch)),

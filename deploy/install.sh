@@ -89,7 +89,7 @@ homeio_present() {
   [[ -e $HOMEIO_DIR ]] && return 0
   systemctl is-active --quiet home-server 2>/dev/null && return 0
   command -v docker >/dev/null &&
-    docker ps --format '{{.Names}}' 2>/dev/null | grep -qi homeio
+    docker ps --format '{{.Names}}' 2>/dev/null | grep -i homeio >/dev/null
 }
 
 # A backup written by backup-homeio.sh: MANIFEST present (written last), the
@@ -130,7 +130,7 @@ check_homeio() {
 
 port_in_use() {
   if command -v ss >/dev/null; then
-    ss -Htln "sport = :$1" | grep -q .
+    ss -Htln "sport = :$1" | grep . >/dev/null
   else
     (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
   fi
@@ -218,12 +218,21 @@ start_service() {
 
 # True once LarOS answers /api/health on the port, within $2 seconds.
 healthy_within() {
-  local url="http://127.0.0.1:$1/api/health"
+  local url="http://127.0.0.1:$1/api/health" start=$SECONDS
+  health_waited=0
   [[ $DRY_RUN -eq 1 ]] && { printf '[dry-run] wait for %s\n' "$url"; return 0; }
-  for _ in $(seq "$2"); do
-    if curl -fsS -o /dev/null "$url" 2>/dev/null; then return 0; fi
-    sleep 1
+  while (( SECONDS - start < $2 )); do
+    if curl --max-time 1 -fsS -o /dev/null "$url" 2>/dev/null; then
+      health_waited=$((SECONDS - start))
+      return 0
+    fi
+    health_waited=$((SECONDS - start))
+    if [[ -n $progress_dir ]]; then
+      upgrade_note info "Waiting for /api/health (${health_waited} s elapsed)"
+    fi
+    if (( health_waited < $2 )); then sleep 1; fi
   done
+  health_waited=$((SECONDS - start))
   return 1
 }
 
@@ -235,41 +244,153 @@ wait_healthy() {
 
 # --- upgrade ----------------------------------------------------------------
 
-# Keeps the running program so a failed upgrade can be undone.
+progress_dir="" upgrade_started="" upgrade_step=launch rollback_from=null
+from_json=null to_json=null
+swap_started=0 health_waited=0
+
+timestamp() { date -u +'%Y-%m-%dT%H:%M:%SZ'; }
+
+# Version files may be absent on a manual install. Only version characters go
+# into the JSON so even an unexpected version file cannot break its syntax.
+version_json() {
+  local version=$1
+  if [[ $version =~ ^v?[0-9]+[.][0-9]+[.][0-9]+[a-zA-Z0-9.+-]*$ ]]; then
+    printf '"%s"' "$version"
+  else
+    printf 'null'
+  fi
+}
+
+read_version() {
+  if [[ -f $1 ]]; then awk 'NR == 1 { print $1; exit }' "$1"; fi
+}
+
+start_progress() {
+  [[ $DRY_RUN -eq 0 ]] || return 0
+  local dir=${LAR_UPDATE_PROGRESS_DIR:-$DATA_DIR/updates}
+  (umask 077; mkdir -p "$dir")
+  dir=$(cd "$dir" && pwd -P)
+  case $dir in "$PREFIX" | "$PREFIX"/*) fail "update progress must live outside $PREFIX" ;; esac
+  progress_dir=$dir
+  upgrade_started=${LAR_UPDATE_STARTED_AT:-$(timestamp)}
+  [[ $upgrade_started =~ ^[0-9T:Z.-]+$ ]] || fail "invalid update start time"
+  from_json=$(version_json "${LAR_UPDATE_FROM:-$(read_version "$PREFIX/VERSION")}")
+  to_json=$(version_json "${LAR_UPDATE_TO:-$(read_version "$SRC/VERSION")}")
+}
+
+upgrade_note() {
+  local level=$1 message=$2 at
+  say "$message"
+  [[ -n $progress_dir ]] || return 0
+  at=$(timestamp)
+  if ! printf '%s\t%s\t%s\t%s\n' "$upgrade_started" "$at" "$level" "$message" >>"$progress_dir/progress.log"; then
+    echo "warning: could not append the update log" >&2
+  fi
+}
+
+write_progress() {
+  local outcome=$1 now tmp finished=null
+  [[ -n $progress_dir ]] || return 0
+  now=$(timestamp) || return 1
+  if [[ $outcome != running ]]; then finished=\"$now\"; fi
+  tmp=$(mktemp "$progress_dir/progress.json.XXXXXX") || return 1
+  if printf '{"startedAt":"%s","updatedAt":"%s","from":%s,"to":%s,"step":"%s","downloadPercent":100,"rollbackFrom":%s,"outcome":"%s","finishedAt":%s}\n' \
+    "$upgrade_started" "$now" "$from_json" "$to_json" "$upgrade_step" "$rollback_from" "$outcome" "$finished" >"$tmp" &&
+    mv -f "$tmp" "$progress_dir/progress.json"; then
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+
+upgrade_phase() {
+  upgrade_step=$1
+  upgrade_note info "$2"
+  write_progress running || echo "warning: could not record the update step" >&2
+}
+
+# Keeps all files needed to start the running release again after a failed swap.
 keep_previous() {
-  say "keeping the current version as lar.previous"
+  upgrade_note info "Saving the current release for rollback"
   run cp -f "$PREFIX/bin/lar" "$PREFIX/bin/lar.previous"
   run rm -rf "$PREFIX/web.previous"
   run cp -R "$PREFIX/web" "$PREFIX/web.previous"
+  run rm -f "$PREFIX/VERSION.previous" "$PREFIX/lar.service.previous"
+  if [[ -f $PREFIX/VERSION ]]; then run cp -f "$PREFIX/VERSION" "$PREFIX/VERSION.previous"; fi
+  if [[ -f $UNIT ]]; then run cp -f "$UNIT" "$PREFIX/lar.service.previous"; fi
+}
+
+restore_optional() {
+  if [[ -f $1 ]]; then run mv -f "$1" "$2"; else run rm -f "$2"; fi
 }
 
 roll_back() {
-  echo "error: the new version did not start; going back to the previous one" >&2
-  run mv -f "$PREFIX/bin/lar.previous" "$PREFIX/bin/lar"
-  run rm -rf "$PREFIX/web"
-  run mv "$PREFIX/web.previous" "$PREFIX/web"
-  run systemctl restart lar
-  journalctl -u lar -n 30 --no-pager >&2 2>/dev/null || true
-  fail "upgrade to $(head -c 40 "$SRC/VERSION" 2>/dev/null) failed and was rolled back"
+  local port=$1
+  rollback_from=\"$upgrade_step\"
+  upgrade_phase rollback "Rolling back to the previous release"
+  run systemctl stop lar || true
+  run mv -f "$PREFIX/bin/lar.previous" "$PREFIX/bin/lar" &&
+    run rm -rf "$PREFIX/web" &&
+    run mv "$PREFIX/web.previous" "$PREFIX/web" &&
+    restore_optional "$PREFIX/VERSION.previous" "$PREFIX/VERSION" &&
+    restore_optional "$PREFIX/lar.service.previous" "$UNIT" &&
+    run systemctl daemon-reload || return 1
+  # Repeated failures in the new release may have hit the unit's start limit.
+  run systemctl reset-failed lar || true
+  run systemctl restart lar &&
+    healthy_within "$port" 60
 }
 
+upgrade_failed() {
+  local status=$1 port=$2
+  if [[ $status -eq 0 ]]; then return; fi
+  if [[ $swap_started -eq 1 ]]; then
+    upgrade_note error "The new release failed during $upgrade_step"
+    if roll_back "$port"; then
+      upgrade_note info "Previous release is healthy after ${health_waited} s"
+      write_progress rolled_back || echo "warning: could not record rollback completion" >&2
+      return
+    fi
+  fi
+  upgrade_note error "Upgrade failed during $upgrade_step; see journalctl -u lar-update"
+  write_progress failed || echo "warning: could not record the update failure" >&2
+}
+
+# An EXIT trap records early failures and restores the old release when a
+# command fails after stopping the service, including a failed service start.
 upgrade() {
+  start_progress
+  local port recovery_port=0
+  trap 'upgrade_failed "$?" 0' EXIT
+  port=$(choose_port)
+  if [[ $port =~ ^[0-9]+$ ]]; then recovery_port=$port; fi
+  # Expand port here because a successful return ends the function's local scope.
+  trap 'upgrade_failed "$?" '"$recovery_port" EXIT
   [[ -x $PREFIX/bin/lar && -d $PREFIX/web && -f $CONF_DIR/lar.env ]] ||
     fail "--upgrade needs an installed LarOS ($PREFIX and $CONF_DIR/lar.env); install it first"
-  local port
-  port=$(choose_port)
-  [[ -n $port ]] || fail "could not read the port from $CONF_DIR/lar.env (LAR_ADDR)"
+  [[ $port =~ ^[0-9]+$ ]] || fail "could not read the port from $CONF_DIR/lar.env (LAR_ADDR)"
+  check_platform
+  write_progress running
   keep_previous
+  upgrade_phase stop "Stopping LarOS"
+  swap_started=1
+  run systemctl stop lar
+  upgrade_phase replace "Replacing the program and web files"
   install_program
+  upgrade_phase restart "Starting LarOS"
   start_service
-  healthy_within "$port" 60 || roll_back
-  echo "LarOS upgraded to $(cut -d' ' -f1 "$SRC/VERSION" 2>/dev/null)"
+  upgrade_phase health "Checking /api/health (up to 60 s)"
+  healthy_within "$port" 60 || fail "LarOS did not answer /api/health after ${health_waited} s"
+  upgrade_note info "The new release is healthy after ${health_waited} s"
+  write_progress succeeded || echo "warning: could not record the update result" >&2
+  trap - EXIT
+  echo "LarOS upgraded to $(read_version "$SRC/VERSION")"
 }
 
 main() {
   check_root
-  check_platform
   if [[ $UPGRADE -eq 1 ]]; then upgrade; return; fi
+  check_platform
   check_homeio
   # Next to Home io LarOS starts in trial mode; on its own, the normal setup.
   homeio_present && TRIAL=1

@@ -10,8 +10,8 @@ use lar_domain::auth::Clock;
 use lar_domain::power::LocalOffset;
 use lar_domain::settings::{Settings, SettingsPatch, SettingsStore};
 use lar_domain::updates::{
-    LatestReleases, PackageFetcher, PackageRef, PackageUnpacker, Progress, Release, ReleaseAsset,
-    ReleaseFeed, UpdateError, UpdateInstaller, Version,
+    InstallJournal, InstallLogLine, InstallProgress, LatestReleases, PackageFetcher, PackageRef,
+    PackageUnpacker, Progress, Release, ReleaseAsset, ReleaseFeed, UpdateError, UpdateInstaller, Version,
 };
 use time::UtcOffset;
 
@@ -82,8 +82,9 @@ impl Packages {
 
 #[async_trait]
 impl PackageFetcher for Packages {
-    async fn fetch(&self, package: &PackageRef, progress: &Progress) -> Result<PathBuf, DomainError> {
-        progress(0.5);
+    async fn fetch(&self, package: &PackageRef, progress: &mut dyn Progress) -> Result<PathBuf, DomainError> {
+        progress.downloaded(50).await?;
+        progress.verifying().await?;
         self.fetched.lock().unwrap().push(package.file_name.clone());
         if *self.corrupt.lock().unwrap() {
             return Err(UpdateError::checksum_mismatch());
@@ -122,9 +123,26 @@ impl UpdateInstaller for Installer {
         }
         Ok(())
     }
-    async fn start(&self, dir: &Path) -> Result<(), DomainError> {
+    async fn start(&self, dir: &Path, _progress: &InstallProgress) -> Result<(), DomainError> {
         self.started.lock().unwrap().push(dir.display().to_string());
         Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Journal(Mutex<Option<InstallProgress>>);
+
+#[async_trait]
+impl InstallJournal for Journal {
+    async fn read(&self) -> Result<Option<InstallProgress>, DomainError> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    async fn record(&self, state: &InstallProgress, _message: &str) -> Result<(), DomainError> {
+        *self.0.lock().unwrap() = Some(state.clone());
+        Ok(())
+    }
+    async fn lines(&self, _started_at: SystemTime) -> Result<Vec<InstallLogLine>, DomainError> {
+        Ok(Vec::new())
     }
 }
 
@@ -174,6 +192,7 @@ pub struct World {
     pub installer: Arc<Installer>,
     pub settings: Arc<MemorySettings>,
     tracker: UpdateTracker,
+    journal: Arc<Journal>,
     current: Version,
 }
 
@@ -185,6 +204,7 @@ impl World {
             installer: Arc::default(),
             settings: Arc::default(),
             tracker: UpdateTracker::default(),
+            journal: Arc::default(),
             current: Version::parse(current).unwrap(),
         }
     }
@@ -196,7 +216,7 @@ impl World {
     /// As if a check had found these releases.
     pub fn found(&self, tags: &[(&str, bool)]) {
         let releases = tags.iter().filter_map(|(t, p)| release(t, *p));
-        self.tracker.begin_check(self.now()).unwrap();
+        self.tracker.begin_check().unwrap();
         self.tracker
             .finish_check(Ok(LatestReleases::pick(releases, ARCH)), self.now());
     }
@@ -211,6 +231,7 @@ impl World {
             clock: Arc::new(FixedClock),
             offset: Arc::new(Brazil),
             tracker: self.tracker.clone(),
+            journal: self.journal.clone(),
             current: self.current.clone(),
             arch: ARCH.into(),
         }

@@ -3,6 +3,7 @@
 //! the ports behind the network, the disk and the installer.
 
 mod codes;
+mod install_progress;
 mod package;
 mod package_fetcher;
 mod package_unpacker;
@@ -15,6 +16,7 @@ mod version;
 mod window;
 
 pub use codes::UpdateError;
+pub use install_progress::{InstallJournal, InstallLogLine, InstallOutcome, InstallProgress, InstallStep};
 pub use package::{PackageRef, arch_name, parse_checksum};
 pub use package_fetcher::{PackageFetcher, Progress};
 pub use package_unpacker::PackageUnpacker;
