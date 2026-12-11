@@ -1,10 +1,12 @@
 import { ChevronLeft, ChevronRight, Download, X } from "@/design/icons";
 import { Dialog } from "radix-ui";
-import type { KeyboardEvent } from "react";
+import { useRef } from "react";
 import { IconButton } from "@/design";
 import type { FileEntry } from "@/api/files";
 import { t } from "@/i18n";
-import { filesPrefs } from "../../hooks/useFilesPrefs";
+import { useFilesPrefs } from "../../hooks/useFilesPrefs";
+import { usePlayerKeys } from "../../hooks/usePlayerKeys";
+import type { StageControls } from "../../hooks/useStageControls";
 import { Playlist } from "./Playlist";
 import { VideoStage } from "./VideoStage";
 import { focusContent } from "./focusContent";
@@ -22,17 +24,20 @@ export type VideoPlayerProps = {
 /**
  * Full-window video player with the folder's other videos beside it (below on phones).
  * The next video starts when one ends; `VideoStage` falls back to the server's conversion.
+ * Keyboard shortcuts follow Settings > Files (see `playerKeys.ts`).
  */
 export function VideoPlayer({ videos, index, onIndex, onClose, onDownload }: VideoPlayerProps) {
+  const prefs = useFilesPrefs();
+  const stage = useRef<StageControls>(null);
+  const step = (delta: -1 | 1) => {
+    const next = index + delta;
+    if (next >= 0 && next < videos.length) onIndex(next);
+  };
+  const { onKeyDown, rate, osd } = usePlayerKeys({ prefs, stage, step });
   const video = videos[index];
   if (!video) return null;
   const hasPrev = index > 0;
   const hasNext = index < videos.length - 1;
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.target instanceof HTMLVideoElement) return; // the player's own keys (seek, volume)
-    if (event.key === "ArrowLeft" && hasPrev) onIndex(index - 1);
-    if (event.key === "ArrowRight" && hasNext) onIndex(index + 1);
-  };
 
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -53,8 +58,10 @@ export function VideoPlayer({ videos, index, onIndex, onClose, onDownload }: Vid
           </header>
           <div className={styles.player}>
             <div className={styles.stage}>
-              <VideoStage key={video.path} path={video.path} onDownload={() => onDownload(video)}
-                onEnded={() => hasNext && filesPrefs().autoplayNext && onIndex(index + 1)} />
+              <VideoStage key={video.path} ref={stage} path={video.path} onDownload={() => onDownload(video)}
+                rate={rate} rememberVolume={prefs.rememberVolume}
+                onEnded={() => hasNext && prefs.autoplayNext && onIndex(index + 1)} />
+              {osd && <p key={osd.id} className={styles.osd} role="status">{osd.text}</p>}
               {hasPrev && (
                 <IconButton className={styles.prev} label={t("files.video.previous")} size="lg" onClick={() => onIndex(index - 1)}>
                   <ChevronLeft aria-hidden="true" />

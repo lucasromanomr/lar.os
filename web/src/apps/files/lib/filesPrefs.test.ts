@@ -17,6 +17,13 @@ describe("filesPrefs", () => {
     expect(parsePrefs(JSON.stringify({ sort: { key: "colour" } })).sort.key).toBe("name");
   });
 
+  it("keeps only the player options Settings offers", () => {
+    const prefs = parsePrefs(JSON.stringify({ arrowKeys: "seek", seekStep: 15, playbackRate: 1.5, rememberVolume: false }));
+    expect(prefs).toMatchObject({ arrowKeys: "seek", seekStep: 15, playbackRate: 1.5, rememberVolume: false });
+    const odd = parsePrefs(JSON.stringify({ arrowKeys: "up", seekStep: 7, playbackRate: "fast" }));
+    expect(odd).toMatchObject({ arrowKeys: "videos", seekStep: 10, playbackRate: 1 });
+  });
+
   it("hides dot-files unless asked", () => {
     expect(isShown(".git", DEFAULT_PREFS)).toBe(false);
     expect(isShown(".git", { showHidden: true })).toBe(true);

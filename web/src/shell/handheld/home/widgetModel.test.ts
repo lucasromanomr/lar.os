@@ -35,6 +35,22 @@ describe("parseWidgets", () => {
   });
 });
 
+describe("weather widgets", () => {
+  it("start with the hours and days on, details off", () => {
+    expect(newWidget("weather", "w")).toEqual({ id: "w", kind: "weather", size: "small", info: ["hourly", "daily"] });
+  });
+
+  it("keep a sane place only", () => {
+    const place = { name: "Campinas", latitude: -22.91, longitude: -47.06 };
+    expect(parseWidgets([{ id: "w", kind: "weather", place }])[0]?.place).toEqual(place);
+    for (const bad of [{ name: "", latitude: 0, longitude: 0 }, { name: "X", latitude: 95, longitude: 0 }, { name: "X", latitude: 0, longitude: "1" }, "Campinas"]) {
+      expect(parseWidgets([{ id: "w", kind: "weather", place: bad }])[0]?.place).toBeUndefined();
+    }
+    expect(parseWidgets([{ id: "n", kind: "note", place }])[0]?.place).toBeUndefined();
+    expect(patchWidget(list(newWidget("weather", "w")), "w", { place }).widgets[0]?.place).toEqual(place);
+  });
+});
+
 describe("patchWidget", () => {
   const start = list(newWidget("clock", "clock"), newWidget("note", "note"));
 

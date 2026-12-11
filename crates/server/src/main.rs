@@ -19,6 +19,7 @@ mod migrate;
 mod migration_installer;
 mod network_watch;
 mod notifications_wiring;
+mod passkeys_wiring;
 mod power_schedule;
 mod remote_mounts_boot;
 mod shares_wiring;
@@ -557,6 +558,7 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+    let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -648,6 +650,7 @@ async fn main() -> anyhow::Result<()> {
         },
         account,
         two_factor,
+        passkeys,
         users: users_state,
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
@@ -767,6 +770,7 @@ async fn main() -> anyhow::Result<()> {
         },
         updates,
         factory_reset,
+        weather: weather_state()?,
         trial: config.trial,
     };
     let gateway = state.gateway.clone();
@@ -942,4 +946,14 @@ fn restrict_to_owner(dir: &std::path::Path) -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
         .with_context(|| format!("restrict {}", dir.display()))
+}
+
+/// The weather widget's routes over Open-Meteo, with its forecast cache shared by both use cases.
+fn weather_state() -> anyhow::Result<lar_api::weather::WeatherState> {
+    let source: Arc<dyn lar_domain::weather::WeatherSource> =
+        Arc::new(lar_infrastructure::weather::OpenMeteo::new()?);
+    Ok(lar_api::weather::WeatherState {
+        forecast: lar_application::weather::GetForecast::new(source.clone()),
+        places: lar_application::weather::SearchPlaces::new(source),
+    })
 }
