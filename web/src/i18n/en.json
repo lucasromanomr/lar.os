@@ -2563,7 +2563,7 @@
   "settings.remote.ddns.title": "Dynamic DNS",
   "settings.remote.ddns.subtitle": "A name that follows your home's public address",
   "settings.remote.ddns.footer": "Internet providers change your home's public address from time to time. LarOS checks it every 5 minutes and tells your DNS provider when it changes. You still need port forwarding on your router to reach LarOS through this name.",
-  "settings.remote.ddns.pointsSince": "{name} → {ip}, updated {when}",
+  "settings.remote.ddns.pointsSince": "→ {ip}, updated {when}",
   "settings.remote.ddns.paused": "Paused",
   "settings.remote.ddns.failing": "Failing",
   "settings.remote.ddns.upToDate": "Up to date",

@@ -12,14 +12,14 @@ import styles from "../Remote.module.css";
 import { DdnsDialog } from "./DdnsDialog";
 import { ddnsBadge, failureKey } from "./ddnsView";
 
-/** The row's second line: what failed, or where the name points and since when. */
+/** The row's second line: what failed, or the address the name points at and since when. */
 function subtitle(ddns: DdnsDto | null): string {
   if (!ddns) return t("settings.remote.ddns.subtitle");
   const { ip, updatedAt, error } = ddns.status;
-  if (ddns.enabled && error) return `${ddns.fullName} · ${t(failureKey(error))}`;
-  if (!ip) return ddns.fullName;
+  if (ddns.enabled && error) return t(failureKey(error));
+  if (!ip) return t("settings.remote.ddns.title");
   const when = updatedAt ? relativeTime(updatedAt, Date.now(), locale) : null;
-  return when ? t("settings.remote.ddns.pointsSince", { name: ddns.fullName, ip, when }) : `${ddns.fullName} → ${ip}`;
+  return when ? t("settings.remote.ddns.pointsSince", { ip, when }) : `→ ${ip}`;
 }
 
 /** Dynamic DNS: keeps a DuckDNS, Cloudflare or custom name pointing at this home's public address. */
@@ -40,7 +40,7 @@ export function DdnsGroup() {
     <ListGroup title={t("settings.remote.ddns")}
       footer={<>{t("settings.remote.ddns.footer")}{action.error && <span className={styles.error} role="alert"> {action.error}</span>}</>}>
       <ListRow leading={<AppIcon icon={Globe} tone="teal" size={30} />}
-        title={t("settings.remote.ddns.title")}
+        title={ddns?.fullName ?? t("settings.remote.ddns.title")}
         subtitle={subtitle(ddns)}
         trailing={
           <span className={styles.trailing}>

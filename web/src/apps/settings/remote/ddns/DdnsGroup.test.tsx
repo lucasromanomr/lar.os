@@ -20,7 +20,8 @@ describe("DdnsGroup", () => {
     serveMock();
     render(<DdnsGroup />);
     expect(await screen.findByText(t("settings.remote.ddns.upToDate"))).toBeTruthy();
-    expect(screen.getByText(/casa-lucas\.duckdns\.org → 203\.0\.113\.7/)).toBeTruthy();
+    expect(screen.getByText("casa-lucas.duckdns.org")).toBeTruthy();
+    expect(screen.getByText(/→ 203\.0\.113\.7/)).toBeTruthy();
 
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: t("settings.remote.ddns.edit") })));
     const secret = screen.getByLabelText(t("settings.remote.ddns.token"));
