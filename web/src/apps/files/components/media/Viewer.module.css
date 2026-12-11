@@ -187,3 +187,33 @@
     padding-inline: var(--space-4);
   }
 }
+
+/* Feedback of a keyboard shortcut ("+10 s", "Volume 60%"), centred over the video. */
+.osd {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, black 60%, transparent);
+  color: white;
+  font-size: var(--text-title3);
+  font-weight: var(--weight-semibold);
+  pointer-events: none;
+  animation: osd 900ms var(--ease-out) forwards;
+}
+
+@keyframes osd {
+  0% { opacity: 0; scale: 0.92; }
+  15% { opacity: 1; scale: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osd { animation: none; }
+}
+
+:root[data-motion="off"] .osd { animation: none; }
