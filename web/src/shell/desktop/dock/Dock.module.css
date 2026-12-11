@@ -9,8 +9,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: 8px 10px;
-  /* Settings > Appearance > Density: the whole Dock grows or shrinks, icons and gaps alike. */
-  zoom: var(--density);
+  /* Settings > Appearance > Density and Icon size: the whole Dock grows or shrinks, icons and gaps alike. */
+  zoom: calc(var(--density) * var(--icon-scale));
 }
 
 .launcher {
@@ -136,7 +136,7 @@
 @media (max-width: 759px) {
   .dock {
     left: calc((100% - 177px) / 2);
-    zoom: calc(var(--density) * 0.86);
+    zoom: calc(var(--density) * var(--icon-scale) * 0.86);
   }
 }
 

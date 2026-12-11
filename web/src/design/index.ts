@@ -47,4 +47,5 @@ export * from "./theme/appearance";
 export { useAppearance } from "./theme/useAppearance";
 export { animationsEnabled, initMotion, setAnimationsEnabled, useAnimations } from "./theme/motion";
 export { DENSITIES, DENSITY_ORDER, type Density, initDensity, useDensity } from "./theme/density";
+export { ICON_SCALE, ICON_SIZES, ICON_SIZE_ORDER, type IconSize, initIconSize, useIconScale, useIconSize } from "./theme/iconSize";
 export { FONTS, type FontChoice, currentFont, initFont, setFont, useFont } from "./theme/fonts";

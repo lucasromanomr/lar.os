@@ -7,7 +7,7 @@
 import type { WallpaperDto } from "@/api/generated/WallpaperDto";
 import type { MessageKey } from "@/i18n";
 
-export type WallpaperCategory = "laros" | "abstract" | "earth" | "space";
+export type WallpaperCategory = "laros" | "landscapes" | "abstract" | "earth" | "space";
 /** `auto` has a light and a dark version and follows the theme. */
 export type WallpaperTone = "auto" | "light" | "dark";
 export type BuiltinWallpaper = { id: string; category: WallpaperCategory; tone: WallpaperTone; name: MessageKey };
@@ -45,7 +45,8 @@ export const WALLPAPERS: readonly BuiltinWallpaper[] = [
   space("saturn-shadow", "wallpaper.saturnShadow"),
 ];
 
-export const CATEGORIES: readonly WallpaperCategory[] = ["laros", "abstract", "earth", "space"];
+/** Categories in picker order; WALLPAPERS lists them in the same order, which the preview steps through. */
+export const CATEGORIES: readonly WallpaperCategory[] = ["laros", "landscapes", "abstract", "earth", "space"];
 
 export const DEFAULT_WALLPAPER: WallpaperDto = { kind: "builtin", id: "default" };
 
@@ -68,6 +69,12 @@ export function wallpaperImage(wallpaper: WallpaperDto, customUrl: string | null
   if (!known || known.id === "default") return null;
   if (known.category === "abstract") return `/wallpapers/${known.id}-${dark ? "dark" : "light"}.svg`;
   return `/wallpapers/${known.id}.webp`;
+}
+
+/** The full-size image of a built-in wallpaper, for a preview: the version for `dark` of a theme pair. */
+export function fullUrl(id: string, dark: boolean): string {
+  if (id === "default") return `/wallpapers/lar-${dark ? "night" : "day"}.svg`;
+  return wallpaperImage({ kind: "builtin", id }, null, dark) ?? thumbUrl(id);
 }
 
 export function sameWallpaper(a: WallpaperDto, b: WallpaperDto): boolean {
