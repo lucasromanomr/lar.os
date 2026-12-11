@@ -32,7 +32,8 @@ component in the same folder with no props, rendered in this order:
      second later LarOS stops gracefully with the exit code its service restarts on (the same
      signal the factory reset uses). Apps keep running. The page waits for the server to go away
      and come back, then reloads; after 60 s it offers a reload button.
-4. **SSH and DNS**: its own slice; adds one group line to the page.
+4. **SSH** (`SshGroup`, `docs/features/ssh.md`) and **DNS** (`DnsGroup`, `docs/features/dns.md`):
+   the SSH server on/off and tailnet-only; the server's own DNS servers.
 5. **Factory reset** (`FactoryResetGroup`), always last: erases accounts, settings and apps
    after the password, keeps the files and a backup of the old state
    (`docs/features/factory-reset.md`).

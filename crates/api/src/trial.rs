@@ -44,6 +44,8 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   `POST /api/v1/shares/setup` edits the `smb.conf` Home io serves from.
 /// - **Tailscale**: every write. The client and its `serve` config belong to
 ///   the machine, and Home io can drive the same `tailscaled`.
+/// - **SSH**: every write. Starting, stopping or limiting `sshd` changes how
+///   everyone reaches the machine, Home io's owner included.
 /// - **Docker space**: the cleanup and the weekly cleanup switch. Docker is
 ///   shared with Home io, whose stopped containers and images LarOS cannot
 ///   tell apart from leftovers. The preview only reads, so it stays allowed.
@@ -60,7 +62,9 @@ pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     if let Some(rest) = under(path, "/api/v1/docker") {
         return rest != "/space/preview";
     }
-    under(path, "/api/v1/shares").is_some() || under(path, "/api/v1/tailscale").is_some()
+    ["/api/v1/shares", "/api/v1/tailscale", "/api/v1/ssh"]
+        .iter()
+        .any(|prefix| under(path, prefix).is_some())
 }
 
 fn is_write(method: &Method) -> bool {
@@ -149,6 +153,12 @@ mod tests {
             !is_machine_wide(&Method::PUT, "/api/v1/cloudflare/tunnel"),
             "LarOS's own container"
         );
+    }
+
+    #[test]
+    fn ssh_changes_are_refused_but_not_the_state() {
+        assert!(is_machine_wide(&Method::PUT, "/api/v1/ssh"));
+        assert!(!is_machine_wide(&Method::GET, "/api/v1/ssh"));
     }
 
     #[test]
