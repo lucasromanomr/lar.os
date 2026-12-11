@@ -15,6 +15,7 @@ pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
+mod cross_site;
 pub mod ddns;
 pub mod desktop;
 pub mod disks;
@@ -186,7 +187,10 @@ pub fn router(state: AppState) -> Router {
         )
         .merge(protected)
         .merge(mcp);
-    with_api_not_found(app).layer(TraceLayer::new_for_http())
+    // Changes only from pages LarOS served itself (`cross_site::refuse_cross_site`).
+    with_api_not_found(app)
+        .layer(middleware::from_fn(cross_site::refuse_cross_site))
+        .layer(TraceLayer::new_for_http())
 }
 
 /// Unknown paths under `/api` answer a JSON 404, never the web UI's
