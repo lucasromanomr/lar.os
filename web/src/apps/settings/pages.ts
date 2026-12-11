@@ -40,7 +40,7 @@ export const PAGES: readonly SettingsPage[] = [
     Component: lazy(() => import("./users/UsersPage").then((m) => ({ default: m.UsersPage }))) },
   { id: "advanced", titleKey: "settings.advanced", icon: Wrench, tone: "graphite", section: "system", adminOnly: true,
     Component: lazy(() => import("./advanced/AdvancedPage").then((m) => ({ default: m.AdvancedPage }))) },
-  { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal", adminOnly: true,
+  { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal",
     Component: lazy(() => import("@/apps/files/settings/FilesSettingsPage").then((m) => ({ default: m.FilesSettingsPage }))) },
   { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal", adminOnly: true,
     Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },

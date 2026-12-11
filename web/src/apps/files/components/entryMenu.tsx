@@ -2,6 +2,7 @@ import {
   AppWindow, ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, Info, Link2, Link2Off, Pencil, Scissors, Tag, Trash2,
 } from "@/design/icons";
 import type { MenuItem } from "@/design";
+import { isAdmin } from "@/auth/currentUser";
 import type { FileEntry } from "@/api/files";
 import { t } from "@/i18n";
 import { modKey } from "../lib/shortcut";
@@ -71,13 +72,16 @@ function editItems(entry: FileEntry, group: FileEntry[], h: EntryHandlers): Menu
 /** Public link, network sharing and pinning to the sidebar. */
 function shareItems(entry: FileEntry, single: boolean, h: EntryHandlers): MenuItem[] {
   if (!single) return [];
-  const items: MenuItem[] = [{ kind: "separator" }, { label: t("files.share.menu"), icon: icon(Link2), onSelect: () => h.onShare(entry) }];
-  if (entry.kind !== "dir") return items;
-  items.push({ label: t("files.network.menu"), icon: icon(FolderShared), onSelect: () => h.onShareNetwork(entry) });
-  const stop = h.stopNetworkFor(entry.path);
+  // Links and network shares are the administrators' to make; members only pin folders.
+  const admin = isAdmin();
+  const items: MenuItem[] = [{ kind: "separator" }];
+  if (admin) items.push({ label: t("files.share.menu"), icon: icon(Link2), onSelect: () => h.onShare(entry) });
+  if (entry.kind !== "dir") return items.length > 1 ? items : [];
+  if (admin) items.push({ label: t("files.network.menu"), icon: icon(FolderShared), onSelect: () => h.onShareNetwork(entry) });
+  const stop = admin ? h.stopNetworkFor(entry.path) : undefined;
   if (stop) items.push({ label: t("files.shared.stopNetwork"), icon: icon(Link2Off), onSelect: stop });
   if (!h.isPinned(entry.path)) items.push({ label: t("files.sidebar.add"), icon: icon(FolderPin), onSelect: () => h.onAddToSidebar(entry) });
-  return items;
+  return items.length > 1 ? items : [];
 }
 
 /**

@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::State;
+
 use lar_domain::files::RelativePath;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::FilesState;
+use super::Files;
 use crate::error::ApiError;
 
 /// Body of `POST /api/v1/files/trash`.
@@ -24,7 +24,7 @@ pub struct TrashedDto {
 }
 
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Json(req): Json<TrashRequest>,
 ) -> Result<Json<TrashedDto>, ApiError> {
     let path = RelativePath::parse(&req.path)?;

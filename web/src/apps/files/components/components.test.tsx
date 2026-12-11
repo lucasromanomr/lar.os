@@ -4,6 +4,7 @@ import type { FileEntry } from "@/api/files";
 import type { Folder } from "../hooks/useFolder";
 import type { Selection } from "../hooks/useSelection";
 import type { MenuItem } from "@/design";
+import { setCurrentUser } from "@/auth/currentUser";
 import { entryItems, type EntryHandlers } from "./entryMenu";
 import { FileList } from "./FileList";
 import { FolderBody } from "./FolderBody";
@@ -31,6 +32,19 @@ describe("entry menu", () => {
     expect(labels(entryItems(entry("Pinned", "dir"), [], handlers))).not.toContain("Add to Sidebar");
     expect(labels(entryItems(entry("Shared", "dir"), [], handlers))).toContain("Stop Sharing on Network");
     expect(labels(entryItems(entry("Photos", "dir"), [], handlers))).not.toContain("Stop Sharing on Network");
+  });
+
+  it("leaves sharing to administrators", () => {
+    setCurrentUser({ username: "ana", role: "member" });
+    try {
+      expect(labels(entryItems(entry("a.txt"), [], handlers))).not.toContain("Share Link…");
+      const dir = labels(entryItems(entry("Photos", "dir"), [], handlers));
+      expect(dir).toContain("Add to Sidebar");
+      expect(dir).not.toContain("Share on Network…");
+      expect(labels(entryItems(entry("Pinned", "dir"), [], handlers)).join("|")).not.toContain("—|—");
+    } finally {
+      setCurrentUser(null);
+    }
   });
 
   it("offers Extract only for archives the server can unpack", () => {
