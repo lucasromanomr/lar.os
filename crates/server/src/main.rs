@@ -18,6 +18,7 @@ mod imports_worker;
 mod migrate;
 mod migration_installer;
 mod network_watch;
+mod passkeys_wiring;
 mod power_schedule;
 mod remote_mounts_boot;
 mod shares_wiring;
@@ -555,6 +556,7 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+    let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -645,6 +647,7 @@ async fn main() -> anyhow::Result<()> {
         },
         account,
         two_factor,
+        passkeys,
         users: users_state,
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),

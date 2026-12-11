@@ -2130,5 +2130,22 @@
   "errors.twoFactorOff": "Os dois fatores estão desativados.",
   "errors.twoFactorResetOwn": "Desative os seus dois fatores em Conta.",
   "errors.twoFactorChallengeExpired": "A entrada expirou. Digite a senha de novo.",
-  "settings.account.twoFactor.row": "Dois fatores"
+  "settings.account.twoFactor.row": "Dois fatores",
+  "auth.passkey": "Entrar com passkey",
+  "auth.error.passkeyUnknown": "Essa passkey não está cadastrada neste servidor. Entre com a senha e adicione em Conta.",
+  "auth.error.passkeyRejected": "A passkey não foi aceita. Tente de novo.",
+  "settings.account.passkeys.title": "Passkeys",
+  "settings.account.passkeys.rowHint": "Entrar com Face ID, digital ou o PIN do aparelho",
+  "settings.account.passkeys.hint": "Uma passkey faz você entrar sem senha. Ela só funciona no endereço em que foi criada; esta página está em {host}.",
+  "settings.account.passkeys.add": "Adicionar passkey",
+  "settings.account.passkeys.remove": "Remover {name}",
+  "settings.account.passkeys.made": "Adicionada em {date}",
+  "settings.account.passkeys.worksOn": "funciona em {host}",
+  "settings.account.passkeys.unavailable": "Passkeys precisam de HTTPS e de um nome como lar.local ou o seu nome do Tailscale, não um IP. Abra o LarOS assim para adicionar uma.",
+  "errors.passkeysNeedName": "Passkeys precisam de um nome, não de um IP. Abra o LarOS pelo nome (Tailscale, .local ou o seu domínio).",
+  "errors.passkeysNeedHttps": "Passkeys precisam de HTTPS. Abra o LarOS por https.",
+  "errors.passkeysExpired": "O pedido da passkey expirou. Tente de novo.",
+  "errors.passkeysRejected": "A passkey não foi aceita. Tente de novo.",
+  "errors.passkeysUnknown": "Essa passkey não está cadastrada neste servidor.",
+  "errors.passkeysExists": "Essa passkey já foi adicionada."
 }

@@ -63,6 +63,7 @@ export const FastForward = glyph("FastForward", H.GoForward10SecIcon, "forward")
 export const File = glyph("File", H.File01Icon);
 export const FileArchive = glyph("FileArchive", H.FileZipIcon);
 export const FileText = glyph("FileText", H.File02Icon);
+export const Fingerprint = glyph("Fingerprint", H.FingerPrintIcon, "pop");
 export const Film = glyph("Film", H.Video01Icon);
 export const Folder = glyph("Folder", H.Folder01Icon);
 export const FolderOpen = glyph("FolderOpen", H.FolderOpenIcon);

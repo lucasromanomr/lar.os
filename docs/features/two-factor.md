@@ -75,4 +75,4 @@ wraps it behind the `OneTimeCodes` port. `Login` gets a `SecondFactorGate` that 
 challenges; `FinishSignIn` checks the code and opens the session.
 
 ## Next
-Passkeys (WebAuthn) as another way to sign in; see the note in [account.md](account.md).
+Passkeys (WebAuthn) sign in without password or code: see [passkeys.md](passkeys.md).
