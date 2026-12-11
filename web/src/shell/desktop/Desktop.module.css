@@ -12,8 +12,11 @@
 /* Windows live here: everything above the Dock. */
 .workspace {
   position: absolute;
-  /* Inside the safe area: on an iPad or a phone in windowed mode, never under the status bar or home indicator. */
-  inset: var(--safe-top) var(--safe-right) calc(84px * var(--density) + var(--safe-bottom)) var(--safe-left);
+  /* Inside the safe area: on an iPad or a phone in windowed mode, never under the status bar or
+     home indicator; plus a small gap where the screen's corners are rounder than a window's
+     (lib/displayCorners.ts), so maximized windows keep their own corners clear of the curve. */
+  --gap: var(--display-gap, 0px);
+  inset: calc(var(--safe-top) + var(--gap)) calc(var(--safe-right) + var(--gap)) calc(84px * var(--density) + var(--safe-bottom)) calc(var(--safe-left) + var(--gap));
   z-index: 10;
   pointer-events: none;
 }
