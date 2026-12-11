@@ -165,11 +165,14 @@ async fn settings_restore_only_to_a_folder() {
         .unwrap_err();
     assert_eq!(err.code(), Some("backup_restore_not_app"));
     let status = restore.execute(plan.id, id, RestoreTarget::Folder).await.unwrap();
-    assert_eq!(status.folder.as_deref(), Some("Restored/LarOS 2025-12-10 20.53"));
+    assert_eq!(
+        status.folder.as_deref(),
+        Some("Restored/LarOS 2025-12-10 20.53-abcdef0123456789")
+    );
     w.tasks.run_all().await;
     assert_eq!(
         w.engine.calls().last().unwrap(),
-        "restore abcdef0123456789 to Restored/LarOS 2025-12-10 20.53"
+        "restore abcdef0123456789 to Restored/LarOS 2025-12-10 20.53-abcdef0123456789"
     );
 }
 

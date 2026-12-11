@@ -61,7 +61,7 @@ Keep the last `n` copies, plus one copy per day for `d` days, per week for `w` w
 ## Restore
 
 - **App in place**: stops the app, restores each of its paths from the chosen snapshot next to the current one, moves the current folder aside as `<name>.before-restore-<UTC>` and the restored one into its place, then starts the app. The old data stays until the user deletes it, so a restore can itself be undone. Only `lar-app` snapshots restore in place, and only while the app is installed (`backup_app_not_installed`).
-- **To a folder**: a plan snapshot is restored under `Restored/<subject> <date>` in Files, keeping the original full paths below it (`Restored/LarOS 2026-12-11 04.45/var/lib/lar/...`). Open an existing repository with the recovery flow below to prepare settings for a fresh installation.
+- **To a folder**: snapshots keep their original full paths under `Restored/<subject> <date>-<snapshot-id>` in Files. Two snapshots from the same minute get separate folders. The folder appears when restic finishes restoring and verifying it. A failed attempt can be retried, and a completed folder is never overwritten. Open an existing repository with the recovery flow below to prepare settings for a fresh installation.
 
 ### Recover on another machine
 

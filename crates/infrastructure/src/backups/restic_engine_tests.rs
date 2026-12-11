@@ -153,6 +153,9 @@ async fn copies_lists_thins_and_restores() {
 
     // Into a folder of Files: nothing else changes.
     let target = rel("Restored/a");
+    let missing = SnapshotId::parse("00000000").unwrap();
+    assert!(engine.restore_to(&r, &missing, &target).await.is_err());
+    assert_eq!(std::fs::read_dir(root.join("Restored")).unwrap().count(), 0);
     engine.restore_to(&r, &first.snapshot, &target).await.unwrap();
     let restored = root.join("Restored/a").join(app_dir.strip_prefix("/").unwrap());
     assert_eq!(std::fs::read_to_string(restored.join("db.txt")).unwrap(), "v1");
