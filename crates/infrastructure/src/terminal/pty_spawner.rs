@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -10,6 +10,10 @@ use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError, mpsc, watch};
 
 use super::session_reaper::SessionReaper;
+
+// A fork can briefly inherit another launch's slave before exec. A reaper
+// matching that descriptor could signal the new shell during startup.
+static SPAWN_LOCK: Mutex<()> = Mutex::new(());
 
 /// What each queued input chunk costs on top of its bytes, so a flood of
 /// one-byte frames cannot hold far more memory than the budget says.
@@ -55,6 +59,7 @@ impl PtyShellSpawner {
     }
 
     fn spawn_blocking(&self, size: TerminalSize) -> Result<PtyShell, DomainError> {
+        let spawning = SPAWN_LOCK.lock().map_err(|_| pty_err("spawn lock poisoned"))?;
         let pair = native_pty_system().openpty(pty_size(size)).map_err(pty_err)?;
 
         let mut cmd = CommandBuilder::new(&self.program);
@@ -68,6 +73,7 @@ impl PtyShellSpawner {
         let mut child = pair.slave.spawn_command(cmd).map_err(pty_err)?;
         // The parent must not keep the slave open, or reads never see the terminal close.
         drop(pair.slave);
+        drop(spawning);
         let leader = child
             .process_id()
             .and_then(|pid| i32::try_from(pid).ok())
@@ -148,8 +154,13 @@ fn thread(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), DomainErr
 
 fn read_loop(mut reader: Box<dyn Read + Send>, out: mpsc::Sender<Vec<u8>>) {
     let mut buf = [0u8; 8192];
-    // Linux reports the closed terminal as EIO; any error ends the stream.
-    while let Ok(n @ 1..) = reader.read(&mut buf) {
+    loop {
+        let n = match reader.read(&mut buf) {
+            Ok(n @ 1..) => n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            // Linux reports the closed terminal as EIO.
+            _ => break,
+        };
         if out.blocking_send(buf[..n].to_vec()).is_err() {
             break;
         }
