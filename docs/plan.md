@@ -84,7 +84,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) ✅ | Apps and Store |
 | L17 | File share links with expiry and password | Files app |
 | L19 | Cloud drive as a location in Files (via rclone) | Files app |
-| L21 | Scheduled tasks | Core |
+| L21 | Scheduled tasks ✅ (daily and periodic automations, `docs/features/automations.md`) | Core |
 | L23 | Music that keeps playing, PDF thumbnails ✅ | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
@@ -120,7 +120,7 @@ After parity. Order follows value and effort in the benchmark.
 | D3 | App update with automatic rollback | Apps and Store |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |
 | D6 | Automatic monthly restore test | Core |
-| D8 | "When, then" automations | Core |
+| D8 | "When, then" automations ✅ (`docs/features/automations.md`) | Core |
 | D10 | Passkeys and single sign-on for apps | Core + Remote access |
 | D11 | MCP scoped per app with dry-run mode | Core |
 | D12 | Health in plain language | Interface |
