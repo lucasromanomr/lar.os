@@ -47,6 +47,7 @@ Every app is an `AppManifest` (`web/src/apps/types.ts`) listed in `web/src/apps/
 - The preference is Auto (follow the browser: `pt*` gives Portuguese, anything else English), English or Português. It is stored in `localStorage` (`lar.language`) and changed in Settings > General; the page reloads to apply it.
 - All text comes from `t(key)` with the `en` and `pt-BR` catalogues in `web/src/i18n/`. A missing key falls back to English and then to the key itself.
 - The production build loads the selected language only, with any missing Portuguese messages filled from English at build time. The shell and first-run wizard load after the matching sign-in phase, and a public share loads its own screen without requesting the shell.
+- If the selected language asset fails to load, the browser shows a localized message and a retry button. Retrying reloads the current page with the same language preference.
 
 ## General rules
 - Visuals come only from the design system (`web/src/design`, imported as `@/design`); see `design-system.md`.

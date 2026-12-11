@@ -1,8 +1,7 @@
 # Testing
 
-Every layer of LarOS has unit tests, and both suites run locally with one command before a PR
-(the repository has no CI service; see AGENTS.md section 9). This page says where tests live,
-how to run them, what coverage looks like today and the rules for new code.
+Every layer of LarOS has unit tests, and both suites run locally with one command before a PR.
+The web suite also has Chromium regressions against the built UI.
 
 ## How tests are organised
 
@@ -17,6 +16,7 @@ how to run them, what coverage looks like today and the rules for new code.
 | Web logic | `*.test.ts` next to the file | Pure functions and stores with Vitest. |
 | Web hooks | `*.test.ts` next to the hook | `renderHook` from Testing Library; the network is faked with `setTransport` (`web/src/api/client.ts`), `vi.spyOn(<feature>Api, ...)` or `vi.mock`. |
 | Web components | `*.test.tsx` next to the component | Testing Library: what the user sees and does (roles, labels, keyboard), with text looked up through `t(...)`. |
+| Web browser | `web/e2e/*.e2e.ts` | Playwright checks first-run keyboard use and layout at 390, 820 and 1440 px, language selection, and recovery after a failed language asset request. |
 
 Tests that need a browser DOM start with `// @vitest-environment happy-dom`; the rest run in Node.
 happy-dom does no layout, so tests stub `getBoundingClientRect` or `ResizeObserver` when a
@@ -30,6 +30,12 @@ component measures itself.
 | `scripts/ci.sh` | fmt, clippy `-D warnings`, all Rust tests, architecture and migration checks, generated types, web typecheck, lint, tests with the coverage floor, build | Before every PR; the result goes in the PR description. |
 | `scripts/coverage.sh` | Both suites with coverage | When checking what a change leaves untested. Slow (the server is rebuilt with instrumentation). |
 | `cd web && npm run coverage` | Web tests with coverage and the floor | Web only. |
+| `cd web && npm run build && npm run test:browser` | Chromium tests using the production build and mocked HTTP responses | First-run, language, and responsive layout regressions. |
+
+From `web/`, run `npm ci` and `npx playwright install --with-deps chromium` before the first
+browser run. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if using an installed Chromium executable.
+The suite starts Vite preview on `127.0.0.1:4173`. Open `web/playwright-report/index.html` for the
+HTML report. Screenshots and traces for failing tests are in `web/test-results/`.
 
 `scripts/coverage.sh` needs `cargo-llvm-cov` once:
 
