@@ -14,7 +14,7 @@ import { hoverDock, dropOnDock } from "../dock/dockDrop";
 import { useKept } from "../dock/dockStore";
 import { useSettle } from "../settle";
 import { startPointerDrag } from "../window/pointerDrag";
-import { type Cell, cellToPoint } from "./grid";
+import { type Cell, cellToScreen } from "./grid";
 import { iconMenu, openIcon } from "./iconMenu";
 import { type PlacedApp, useDesktopIcons } from "./useDesktopIcons";
 import styles from "./DesktopIcons.module.css";
@@ -31,7 +31,7 @@ const DRAG_THRESHOLD = 4;
  * right-click or a long press opens its actions.
  */
 export function DesktopIcons({ bounds, links }: Props) {
-  const { icons, target, drop } = useDesktopIcons(bounds, links);
+  const { icons, target, drop, scale } = useDesktopIcons(bounds, links);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; cell: Cell | null } | null>(null);
   const { layer, release } = useSettle<HTMLDivElement>();
   const [removing, setRemoving] = useState<AppDto | null>(null);
@@ -67,10 +67,10 @@ export function DesktopIcons({ bounds, links }: Props) {
 
   return (
     <div ref={layer} className={styles.layer} aria-label={t("desktop.icons")} role="group">
-      {drag?.cell && <div className={cx(styles.target, "sq")} style={{ left: cellToPoint(drag.cell).x, top: cellToPoint(drag.cell).y }} aria-hidden="true" />}
+      {drag?.cell && <div className={cx(styles.target, "sq")} style={{ left: cellToScreen(drag.cell, scale).x, top: cellToScreen(drag.cell, scale).y }} aria-hidden="true" />}
       {icons.map((icon) => {
         const moving = drag?.id === icon.id;
-        const { x, y } = cellToPoint(icon.cell);
+        const { x, y } = cellToScreen(icon.cell, scale);
         return (
           <ContextMenuArea key={icon.id} items={iconMenu(icon, dock, setRemoving, setEditing)}>
             <button
@@ -96,13 +96,16 @@ export function DesktopIcons({ bounds, links }: Props) {
 
 const iconName = (icon: PlacedApp) => (icon.link ? icon.link.title : icon.system ? t(icon.system.titleKey) : iconFacts(icon.entry).name);
 
+/** Icon edge: 52 px times Settings > Appearance > Icon size. */
+const EDGE = "calc(52px * var(--icon-scale))";
+
 function IconPicture({ icon }: { icon: PlacedApp }) {
-  if (icon.link) return <LinkPicture link={icon.link} size={52} />;
-  if (icon.system) return <AppIcon icon={icon.system.icon} tone={icon.system.tone} size={52} />;
+  if (icon.link) return <LinkPicture link={icon.link} size={EDGE} />;
+  if (icon.system) return <AppIcon icon={icon.system.icon} tone={icon.system.tone} size={EDGE} />;
   const facts = iconFacts(icon.entry);
   return (
     <PresenceIcon presence={facts.presence} progress={facts.progress} ghost={facts.ghost}>
-      <AppIcon icon={Boxes} tone="indigo" size={52} src={facts.src} />
+      <AppIcon icon={Boxes} tone="indigo" size={EDGE} src={facts.src} />
     </PresenceIcon>
   );
 }

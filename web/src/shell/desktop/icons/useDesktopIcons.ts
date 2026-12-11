@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useIconScale } from "@/design";
 import type { Link } from "@/api/links";
 import { APPS } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
@@ -7,7 +8,7 @@ import { type Bounds, desktopReserve } from "../../wm/geometry";
 import { INSTALLED } from "../dock/dockStore";
 import { setPart, useLayout } from "../layoutStore";
 import { onDesk, useDesk } from "./deskStore";
-import { type Cell, type Point, cellToPoint, dropIcon, firstCells, gridFor, placeIcons } from "./grid";
+import { type Cell, type Point, cellToPoint, dropIcon, firstCells, gridFor, placeIcons, screenToPoint } from "./grid";
 
 /**
  * An icon on the desktop: an installed app (`entry`), a system app (`system`) or a link shortcut
@@ -35,6 +36,7 @@ export function useDesktopIcons(bounds: Bounds | null, links: readonly Link[]) {
   const entries = useAppIcons();
   const desk = useDesk();
   const layout = useLayout();
+  const scale = useIconScale();
 
   const shown = useMemo(() => {
     if (!entries) return null;
@@ -45,7 +47,7 @@ export function useDesktopIcons(bounds: Bounds | null, links: readonly Link[]) {
   }, [entries, desk, links]);
 
   // The workspace ends above the Dock (84 px); the grid is measured on the whole desktop.
-  const grid = useMemo(() => (bounds ? gridFor(bounds.width - desktopReserve(bounds).right, bounds.height + 84) : null), [bounds]);
+  const grid = useMemo(() => (bounds ? gridFor(bounds.width - desktopReserve(bounds).right, bounds.height + 84, scale) : null), [bounds, scale]);
   const reserved = useMemo(() => (grid ? firstCells(1, grid) : []), [grid]); // the add-link tile
   const saved = useMemo(() => layout ?? new Map<string, Point>(), [layout]);
   const placed = useMemo(() => {
@@ -59,16 +61,16 @@ export function useDesktopIcons(bounds: Bounds | null, links: readonly Link[]) {
     return cell ? [{ ...item, cell } as PlacedApp] : [];
   });
 
-  /** The cell `id` would land in if dropped at `point`. */
-  const target = (id: string, point: Point): Cell | null => (grid ? (dropIcon(id, point, placed, reserved, grid).get(id) ?? null) : null);
+  /** The cell `id` would land in if dropped at `point` (on screen). */
+  const target = (id: string, point: Point): Cell | null => (grid ? (dropIcon(id, screenToPoint(point, scale), placed, reserved, grid).get(id) ?? null) : null);
 
   const drop = (id: string, point: Point) => {
     if (!grid) return;
-    const next = dropIcon(id, point, placed, reserved, grid);
+    const next = dropIcon(id, screenToPoint(point, scale), placed, reserved, grid);
     const points = [...next].map(([key, cell]) => [key, cellToPoint(cell)] as [string, Point]);
     setPart("app:", points.filter(([key]) => key.startsWith("app:")));
     setPart("link:", points.filter(([key]) => key.startsWith("link:")));
   };
 
-  return { icons, target, drop };
+  return { icons, target, drop, scale };
 }

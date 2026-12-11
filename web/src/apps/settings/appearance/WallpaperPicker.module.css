@@ -5,23 +5,95 @@
   padding: var(--space-2) 0 var(--space-4);
 }
 
-.groupTitle {
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin-bottom: var(--space-2);
+}
+
+.groupTitle {
   font-size: var(--text-footnote);
   font-weight: var(--weight-semibold);
   color: var(--label-2);
 }
 
-.grid {
+/* Arrows for a mouse; touch screens and trackpads swipe the row. */
+.arrows {
+  display: none;
+  gap: var(--space-1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arrows {
+    display: flex;
+  }
+}
+
+.arrow {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: var(--space-4) var(--space-3);
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  background: var(--fill-2);
+  color: var(--label-2);
+  cursor: pointer;
+  transition: background-color var(--duration-fast), color var(--duration-fast), scale var(--duration-fast) var(--ease-spring);
+
+  & svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--label) 12%, transparent);
+    color: var(--label);
+  }
+
+  &:active {
+    scale: 0.92;
+  }
+}
+
+/*
+ * One row per category, scrolling sideways and snapping to each picture. It bleeds into the
+ * group's padding so pictures slide in from the edge, and the room around each tile keeps the
+ * selection ring and hover lift from being clipped.
+ */
+.strip {
+  display: grid;
+  grid-auto-flow: column;
+  /* About two and a half pictures on a phone, so the next one peeks in and says "swipe". */
+  grid-auto-columns: min(188px, calc((100% - 2 * var(--space-3)) / 2.4));
+  gap: var(--space-3);
+  margin-inline: calc(-1 * var(--space-5));
+  padding: 6px var(--space-5) var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--space-5);
+  scrollbar-width: none;
+}
+
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+.item {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+  scroll-snap-align: start;
 }
 
 .option {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  width: 100%;
   min-width: 0;
   text-align: start;
   cursor: pointer;
@@ -89,6 +161,49 @@
 /* "Follows the theme" on wallpapers with a light and a dark version. */
 .option {
   position: relative;
+}
+
+/*
+ * Full-screen preview, also reachable by a double tap; shown on hover and keyboard focus. It sits
+ * in the picture's bottom corner (the picture is 16:10 of the tile's width), clear of the badge.
+ */
+.expand {
+  position: absolute;
+  top: calc(62.5cqw - 34px);
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--duration-fast), scale var(--duration-fast) var(--ease-spring);
+
+  & svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:active {
+    scale: 0.9;
+  }
+}
+
+.item:hover .expand,
+.expand:focus-visible {
+  opacity: 1;
+}
+
+/* Touch screens have no hover: the button stays visible, small and quiet. */
+@media (hover: none) {
+  .expand {
+    opacity: 0.85;
+  }
 }
 
 .pairBadge {
