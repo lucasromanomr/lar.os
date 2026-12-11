@@ -1,9 +1,8 @@
 import { Boxes } from "@/design/icons";
 import type { ReactNode } from "react";
-import { findApp } from "@/apps/registry";
+import { appTitle, findApp } from "@/apps/registry";
 import { openAppSettings } from "@/apps/installed/openAppSettings";
 import { AppIcon } from "@/design";
-import { t } from "@/i18n";
 import { openAppPage } from "@/lib/appMenu";
 import { PresenceIcon } from "../../common/presence/PresenceIcon";
 import { type AppIconEntry, iconFacts, useAppIcons } from "../../common/presence/useAppIcons";
@@ -27,7 +26,7 @@ export function useDockEntries(ids: readonly string[]): DockEntry[] {
 function systemEntry(id: string): DockEntry | null {
   const app = findApp(id);
   if (!app) return null;
-  return { id, title: t(app.titleKey), picture: <AppIcon icon={app.icon} tone={app.tone} size={48} /> };
+  return { id, title: appTitle(app), picture: <AppIcon icon={app.icon} tone={app.tone} size={48} src={app.iconSrc} /> };
 }
 
 function installedEntry(id: string, icons: readonly AppIconEntry[]): DockEntry | null {
