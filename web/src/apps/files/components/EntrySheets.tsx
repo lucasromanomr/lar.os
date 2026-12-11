@@ -7,7 +7,7 @@ import { NetworkShareDialog } from "./network/NetworkShareDialog";
 import { ShareDialog } from "./share/ShareDialog";
 
 /** The open sheet about one item, if any. */
-export function EntrySheets({ sheet, handlers, onClose }: { sheet: EntrySheet; handlers: EntryHandlers; onClose: () => void }) {
+export function EntrySheets({ sheet, handlers, onClose, onSaved }: { sheet: EntrySheet; handlers: EntryHandlers; onClose: () => void; onSaved?: () => void }) {
   if (!sheet) return null;
   // Sharing may have changed in the sheet: badges and the sidebar follow.
   const close = () => {
@@ -17,7 +17,7 @@ export function EntrySheets({ sheet, handlers, onClose }: { sheet: EntrySheet; h
   const { entry } = sheet;
   if (sheet.kind === "openWith" || sheet.kind === "text" || sheet.kind === "pdf") {
     return (
-      <OpenWith key={entry.path} entry={entry} initial={sheet.kind === "openWith" ? undefined : sheet.kind} onClose={onClose}
+      <OpenWith key={entry.path} entry={entry} initial={sheet.kind === "openWith" ? undefined : sheet.kind} onClose={onClose} onSaved={onSaved}
         onDownload={() => handlers.onDownload([entry])} onShare={() => handlers.onShare(entry)} onInfo={() => handlers.onInfo(entry)} />
     );
   }
