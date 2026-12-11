@@ -1,4 +1,4 @@
-import { Clock, Cpu, HardDrive, type IconComponent, NotebookPen, Power, Wifi } from "@/design/icons";
+import { Boxes, Clock, Cpu, Download, Globe, HardDrive, type IconComponent, LayoutGrid, NotebookPen, Power, Wifi, Zap } from "@/design/icons";
 import type { SystemMetrics } from "@/api/contracts";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import type { Tone } from "@/design";
@@ -10,6 +10,12 @@ import { StorageWidget } from "../../desktop/widgets/StorageWidget";
 import { SystemWidget } from "../../desktop/widgets/SystemWidget";
 import { UptimeWidget } from "../../desktop/widgets/UptimeWidget";
 import { WidgetLookContext } from "../../desktop/widgets/widgetLook";
+import { AppWidget } from "../../desktop/widgets/server/AppWidget";
+import { AppsWidget } from "../../desktop/widgets/server/AppsWidget";
+import { DisksWidget } from "../../desktop/widgets/server/DisksWidget";
+import { PowerWidget } from "../../desktop/widgets/server/PowerWidget";
+import { RemoteWidget } from "../../desktop/widgets/server/RemoteWidget";
+import { UpdatesWidget } from "../../desktop/widgets/server/UpdatesWidget";
 import type { HomeWidget, WidgetInfo, WidgetKind } from "./widgetModel";
 
 /** Icon and colour of each widget kind, for the add list and as the default look. */
@@ -20,6 +26,12 @@ export const WIDGET_LOOK: Record<WidgetKind, { icon: IconComponent; tone: Tone }
   uptime: { icon: Power, tone: "green" },
   clock: { icon: Clock, tone: "graphite" },
   note: { icon: NotebookPen, tone: "yellow" },
+  app: { icon: Boxes, tone: "indigo" },
+  apps: { icon: LayoutGrid, tone: "purple" },
+  disks: { icon: HardDrive, tone: "teal" },
+  updates: { icon: Download, tone: "blue" },
+  remote: { icon: Globe, tone: "blue" },
+  power: { icon: Zap, tone: "yellow" },
 };
 
 const NAMES = {
@@ -29,6 +41,12 @@ const NAMES = {
   uptime: "widgets.uptime",
   clock: "widgets.clock",
   note: "widgets.note",
+  app: "widgets.app",
+  apps: "widgets.apps",
+  disks: "widgets.disks",
+  updates: "widgets.updates",
+  remote: "widgets.remote",
+  power: "widgets.power",
 } as const satisfies Record<WidgetKind, string>;
 
 const INFO_NAMES = {
@@ -41,6 +59,7 @@ const INFO_NAMES = {
   date: "home.info.date",
   seconds: "home.info.seconds",
   cities: "home.info.cities",
+  network: "home.info.network",
 } as const satisfies Record<WidgetInfo, string>;
 
 /** The widget's name in the interface language. */
@@ -70,6 +89,18 @@ function Content({ widget, metrics, summary }: Props) {
       return <ClockWidget widget={widget} />;
     case "note":
       return <NoteWidget note={widget.note} />;
+    case "app":
+      return <AppWidget widget={widget} />;
+    case "apps":
+      return <AppsWidget size={widget.size} />;
+    case "disks":
+      return <DisksWidget size={widget.size} />;
+    case "updates":
+      return <UpdatesWidget />;
+    case "remote":
+      return <RemoteWidget size={widget.size} />;
+    case "power":
+      return <PowerWidget size={widget.size} />;
   }
 }
 
