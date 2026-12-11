@@ -90,7 +90,7 @@ The Monitor's Apps tab lists every installed app with its CPU, memory and networ
 ## Edge cases
 - Several clients at the same time share the same previous reading. Since rates use the real time between readings, the values stay correct, just with smaller windows.
 - Machines without swap answer 0 in the swap fields.
-- Machines without a sensor (containers, some VMs) answer `temperatureCelsius: null`.
+- CPU thermal zones are read first. When they have no reading, LarOS uses Intel `coretemp` (preferring the package reading) or AMD `k10temp` (preferring `Tdie`, then `Tctl`). Machines without a CPU sensor (containers, some VMs) answer `temperatureCelsius: null`.
 
 ### History
 The Overview has a period switch: **Live** (the last samples of this session, as before), **1 hour**, **1 day** and **1 week**. With a period chosen, each card's chart and its "average · peak" line cover that period; the big numbers stay live. A fifth card, **LarOS itself**, shows how much CPU and memory the LarOS process uses, so the owner can see what the server software costs the Pi.
