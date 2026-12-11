@@ -40,6 +40,8 @@ export const PAGES: readonly SettingsPage[] = [
     Component: lazy(() => import("./energy/EnergyPage").then((m) => ({ default: m.EnergyPage }))) },
   { id: "notifications", titleKey: "settings.notifications", icon: BellRing, tone: "red", section: "system", adminOnly: true,
     Component: lazy(() => import("./notifications/NotificationsPage").then((m) => ({ default: m.NotificationsPage }))) },
+  { id: "automations", titleKey: "settings.automations", icon: Zap, tone: "indigo", section: "system", adminOnly: true,
+    Component: lazy(() => import("./automations/AutomationsPage").then((m) => ({ default: m.AutomationsPage }))) },
   { id: "users", titleKey: "settings.users", icon: Users, tone: "orange", section: "system", adminOnly: true,
     Component: lazy(() => import("./users/UsersPage").then((m) => ({ default: m.UsersPage }))) },
   { id: "advanced", titleKey: "settings.advanced", icon: Wrench, tone: "graphite", section: "system", adminOnly: true,
