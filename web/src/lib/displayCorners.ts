@@ -1,13 +1,14 @@
 // Phones and tablets with a home indicator have rounded screen corners. The web has no API for
 // their radius, so it is estimated from the screen size (Apple's are about 47-55 pt on iPhone and
-// 18 pt on iPad). Windows that reach the screen's corners (maximized, snapped) use a radius
-// concentric with it, `--window-edge-radius`; full-screen app screens use `--display-radius`.
+// 18 pt on iPad). Windows keep their own, quieter corner radius; where a screen corner is rounder
+// than a window's, the desktop workspace keeps a small gap from the screen edge
+// (`--display-gap`), so a maximized or snapped window never runs under the screen's curve.
 
 /** Typical corner radius of a phone screen and of a tablet screen, in CSS px. */
 const PHONE = 50;
 const TABLET = 18;
-/** Smallest corner a window keeps, however tight the screen's own corner is. */
-const MIN_WINDOW = 10;
+/** A window's corner radius (`--radius-2xl`), in CSS px. */
+export const WINDOW_RADIUS = 28;
 
 type Screen = { coarse: boolean; insets: number[]; shortSide: number };
 
@@ -17,9 +18,12 @@ export function estimateDisplayRadius({ coarse, insets, shortSide }: Screen): nu
   return shortSide < 500 ? PHONE : TABLET;
 }
 
-/** A window corner `gap` px in from a screen corner of `radius` that runs parallel to it. */
-export function concentricRadius(radius: number, gap: number): number {
-  return Math.max(MIN_WINDOW, radius - gap);
+/**
+ * The gap that keeps a corner of radius `inner` fully inside a screen corner of radius `outer`:
+ * along the diagonal the two arcs meet when the inset is (outer − inner)(1 − 1/√2).
+ */
+export function cornerGap(outer: number, inner = WINDOW_RADIUS): number {
+  return outer <= inner ? 0 : Math.ceil((outer - inner) * (1 - Math.SQRT1_2));
 }
 
 function safeInsets(doc: Document): number[] {
@@ -32,22 +36,18 @@ function safeInsets(doc: Document): number[] {
   return insets;
 }
 
-/** Sets `--display-radius` and `--window-edge-radius` on <html> (only on rounded screens), now and after rotations. */
-export function watchDisplayCorners(win: Window = window, gap = 8): void {
+/** Sets `--display-gap` on <html> (only on screens rounder than a window), now and after rotations. */
+export function watchDisplayCorners(win: Window = window): void {
   const apply = () => {
     const radius = estimateDisplayRadius({
       coarse: win.matchMedia("(pointer: coarse)").matches,
       insets: safeInsets(win.document),
       shortSide: Math.min(win.screen.width, win.screen.height),
     });
+    const gap = cornerGap(radius);
     const root = win.document.documentElement.style;
-    if (radius === 0) {
-      root.removeProperty("--display-radius");
-      root.removeProperty("--window-edge-radius");
-      return;
-    }
-    root.setProperty("--display-radius", `${radius}px`);
-    root.setProperty("--window-edge-radius", `${concentricRadius(radius, gap)}px`);
+    if (gap === 0) root.removeProperty("--display-gap");
+    else root.setProperty("--display-gap", `${gap}px`);
   };
   apply();
   win.addEventListener("resize", apply);

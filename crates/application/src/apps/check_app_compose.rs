@@ -115,6 +115,7 @@ pub(super) fn render(
         vars: rt.defaults.vars(&record.id),
         data_root: (!imported).then(|| rt.defaults.files_root.clone()),
         port_moves: BTreeMap::new(),
+        fill_empty: Vec::new(),
     };
     ComposeFile::render(yaml, &settings)
 }

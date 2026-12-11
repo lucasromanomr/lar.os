@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, ComposeFile, Permissions, PortConflict, ServicePort, plan_ports};
+use lar_domain::apps::{AppId, ComposeFile, EnvVar, Permissions, PortConflict, ServicePort, plan_ports};
+use lar_domain::store::LocalizedText;
 
 use super::AppsRuntime;
 
@@ -21,6 +22,10 @@ pub struct InstallPreview {
     pub conflicts: Vec<PortConflict>,
     /// Where the web page would be.
     pub web_port: Option<u16>,
+    /// The catalog's notes: default sign-in, first steps.
+    pub notes: LocalizedText,
+    /// The file's environment, with what still needs a value.
+    pub env: Vec<EnvVar>,
 }
 
 /// Use case: preview a store install (permissions, ports, compatibility).
@@ -56,6 +61,8 @@ impl PlanInstall {
             ports,
             moves: plan.moves,
             conflicts: plan.conflicts,
+            notes: app.notes.clone(),
+            env: file.env_vars(),
         })
     }
 }

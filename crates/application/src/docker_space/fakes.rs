@@ -127,6 +127,7 @@ impl AppRepository for World {
                 source: AppSource::Custom,
                 version: None,
                 installed_at: SystemTime::UNIX_EPOCH,
+                notes: Default::default(),
             })
             .collect())
     }

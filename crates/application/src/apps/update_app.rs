@@ -118,6 +118,7 @@ impl UpdateApp {
         let moves = carry_ports(&current.published_ports(), &fresh.published_ports());
         record.version = Some(app.version.clone());
         record.web_scheme = app.web_scheme;
+        record.notes = app.notes.clone();
         ComposeFile::render(&app.compose, &defaults.store_render(&record.id, moves))
     }
 }

@@ -2,8 +2,10 @@
 //! into a [`StoreApp`]. Pure: no I/O.
 
 use lar_domain::apps::WebScheme;
-use lar_domain::store::{AppId, LocalizedText, StoreApp};
+use lar_domain::store::{AppId, StoreApp};
 use serde_json::{Map, Value};
+
+use super::casaos_meta::{field, list, localized, notes, text};
 
 /// Converts the Compose file found in `Apps/<dir>/`. The error says why the app was skipped.
 pub(crate) fn convert(dir: &str, compose: &str, store_id: &str) -> Result<StoreApp, String> {
@@ -32,6 +34,7 @@ pub(crate) fn convert(dir: &str, compose: &str, store_id: &str) -> Result<StoreA
         tagline: localized(meta.get("tagline")),
         description: localized(meta.get("description")),
         release_notes: localized(meta.get("release_notes")),
+        notes: notes(meta),
         category: field(meta, "category").unwrap_or_default(),
         developer: field(meta, "developer").unwrap_or_default(),
         author: field(meta, "author").unwrap_or_default(),
@@ -79,45 +82,6 @@ fn main_service(
         .or_else(|| services.keys().next())
         .cloned()
         .ok_or_else(|| "no services".to_owned())
-}
-
-/// A scalar as text; blank counts as missing.
-fn text(v: &Value) -> Option<String> {
-    let s = match v {
-        Value::String(s) => s.trim().to_owned(),
-        Value::Number(n) => n.to_string(),
-        Value::Bool(b) => b.to_string(),
-        _ => return None,
-    };
-    (!s.is_empty()).then_some(s)
-}
-
-fn field(meta: &Map<String, Value>, key: &str) -> Option<String> {
-    meta.get(key).and_then(text)
-}
-
-/// A list of scalars, skipping blanks and anything else.
-fn list(v: Option<&Value>) -> Vec<String> {
-    v.and_then(Value::as_array)
-        .map(|items| items.iter().filter_map(text).collect())
-        .unwrap_or_default()
-}
-
-/// A text given per locale (`en_US: ...`) or as one plain string. English is
-/// `en_US`, then `en_GB`, then any locale; Portuguese is `pt_BR`, then `pt_PT`.
-fn localized(v: Option<&Value>) -> LocalizedText {
-    match v {
-        Some(Value::Object(by_locale)) => {
-            let get = |k: &str| by_locale.get(k).and_then(text);
-            let en = get("en_US")
-                .or_else(|| get("en_GB"))
-                .or_else(|| by_locale.values().find_map(text))
-                .unwrap_or_default();
-            LocalizedText::new(en, get("pt_BR").or_else(|| get("pt_PT")))
-        }
-        Some(other) => LocalizedText::new(text(other).unwrap_or_default(), None),
-        None => LocalizedText::default(),
-    }
 }
 
 /// `index` with exactly one leading `/` (`panel`, `/panel` and `//panel` all
@@ -169,6 +133,8 @@ fn image_tag(service: &Value) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use lar_domain::store::LocalizedText;
+
     use super::*;
 
     const RDT: &str = include_str!("../../tests/fixtures/casaos/Apps/RDTClient/docker-compose.yml");
@@ -283,6 +249,17 @@ x-casaos:
         let https = yaml.replace("  index: admin\n", "  index: //panel\n  scheme: https\n");
         let c = convert("acme", &https, "s").unwrap();
         assert_eq!((c.web_scheme, c.web_path.as_str()), (WebScheme::Https, "/panel"));
+    }
+
+    #[test]
+    fn keeps_the_notes_shown_before_install() {
+        let yaml = "services: {a: {image: x}}\nx-casaos:\n  tips:\n    before_install:\n      en_US: 'Default password: `casaos`'\n";
+        let a = convert("x", yaml, "s").unwrap();
+        assert_eq!(a.notes.en, "Default password: `casaos`");
+        assert_eq!(
+            convert("RDTClient", RDT, "s").unwrap().notes,
+            LocalizedText::default()
+        );
     }
 
     #[test]

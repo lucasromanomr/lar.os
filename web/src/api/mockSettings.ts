@@ -43,6 +43,7 @@ const initial = (id: string): AppSettingsDto => ({
   labels: id === "movie-night" ? [{ service: id, key: "traefik.http.routers.movies.rule", value: "Host(`movies.home.lan`)" }] : [],
   services: id === "home-brain" ? [id, `${id}-db`] : [id],
   filePorts: [{ service: id, containerPort: 8096, protocol: "tcp", hostPort: 8096 }],
+  notes: id === "movie-night" ? { en: "Default username: `admin`\nDefault password: `changeme`", ptBr: "Usuário padrão: `admin`\nSenha padrão: `changeme`" } : null,
 });
 
 /** An app of the list with the name and icon the user chose in the mock settings. */
