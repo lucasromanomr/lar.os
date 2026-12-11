@@ -13,9 +13,18 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use lar_api::vms::{self, VmsState};
-use lar_application::vms::{ChangeVmPower, DeleteVm, GetVms, SetVmAutostart};
+use lar_application::vms::{
+    ChangeVmPower, CreateVm, CreationBoard, DeleteVm, DismissVmCreation, GetVms, SetVmAutostart,
+};
 use lar_domain::DomainError;
-use lar_domain::vms::{HostArch, HostFacts, Hypervisor, PowerAction, Vm, VmName, VmState};
+use std::path::PathBuf;
+
+use lar_domain::apps::{BackgroundTask, TaskRunner};
+use lar_domain::files::RelativePath;
+use lar_domain::vms::{
+    HostArch, HostFacts, Hypervisor, PowerAction, ProgressFn, ReadyImage, Vm, VmName, VmPlan, VmState,
+    VmStorage,
+};
 use serde_json::{Value, json};
 use support::no_session::without_session;
 use tower::ServiceExt;
@@ -40,6 +49,7 @@ impl Hv {
                 uefi_firmware: true,
                 cpus: 4,
                 memory_mib: 8192,
+                home_interface: Some("eth0".into()),
             }),
             state: Mutex::new(state),
             log: Mutex::new(Vec::new()),
@@ -62,6 +72,10 @@ impl Hypervisor for Hv {
             autostart: false,
         }])
     }
+    async fn create(&self, plan: &VmPlan) -> Result<(), DomainError> {
+        self.log.lock().unwrap().push(format!("create {}", plan.name));
+        Ok(())
+    }
     async fn power(&self, name: &VmName, action: PowerAction) -> Result<(), DomainError> {
         self.log.lock().unwrap().push(format!("{action:?} {name}"));
         Ok(())
@@ -79,9 +93,47 @@ impl Hypervisor for Hv {
     }
 }
 
+/// Disks in memory: an ISO path only resolves under `isos/`.
+struct Disks;
+
+#[async_trait]
+impl VmStorage for Disks {
+    async fn iso(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
+        if !path.as_str().starts_with("isos/") {
+            return Err(DomainError::invalid("vm_iso_invalid", "not an ISO"));
+        }
+        Ok(PathBuf::from("/DATA").join(path.as_str()))
+    }
+    async fn blank_disk(&self, name: &VmName, _: u32) -> Result<PathBuf, DomainError> {
+        Ok(PathBuf::from(format!("/vms/{name}.qcow2")))
+    }
+    async fn image_disk(
+        &self,
+        name: &VmName,
+        _: ReadyImage,
+        _: &HostArch,
+        _: u32,
+        _: ProgressFn<'_>,
+        _: &(dyn Fn() + Send + Sync),
+    ) -> Result<PathBuf, DomainError> {
+        Ok(PathBuf::from(format!("/vms/{name}.qcow2")))
+    }
+    async fn discard(&self, _: &VmName) {}
+}
+
+/// Keeps background work for the test to inspect; it never runs.
+struct Parked;
+
+impl TaskRunner for Parked {
+    fn spawn(&self, _: BackgroundTask) {}
+}
+
 fn app(hv: Arc<Hv>) -> Router {
+    let board = Arc::new(CreationBoard::default());
     let state = VmsState {
-        get: GetVms::new(hv.clone()),
+        get: GetVms::new(hv.clone(), board.clone()),
+        create: CreateVm::new(hv.clone(), Arc::new(Disks), board.clone(), Arc::new(Parked)),
+        dismiss: DismissVmCreation::new(board),
         power: ChangeVmPower::new(hv.clone()),
         autostart: SetVmAutostart::new(hv.clone()),
         delete: DeleteVm::new(hv),
@@ -110,11 +162,15 @@ async fn lists_support_and_machines() {
     assert_eq!(
         body,
         json!({
-            "support": { "ready": true, "arch": "aarch64", "problems": [], "cpus": 4, "memoryMib": 8192 },
+            "support": {
+                "ready": true, "arch": "aarch64", "problems": [], "cpus": 4, "memoryMib": 8192,
+                "homeInterface": "eth0"
+            },
             "machines": [{
                 "name": "haos", "uuid": "u-1", "state": "running", "vcpus": 2,
                 "memoryMib": 4096, "autostart": false
-            }]
+            }],
+            "creating": []
         })
     );
 }
@@ -202,4 +258,66 @@ async fn refuses_visitors() {
     let app = without_session(app(Hv::new(VmState::Running)));
     let (status, _) = call(app, "GET", "/api/v1/vms", None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn create_checks_then_lists_the_machine_on_its_way() {
+    let app = app(Hv::new(VmState::Running));
+    let body = json!({
+        "name": "debian", "vcpus": 2, "memoryMib": 2048, "diskGib": 20,
+        "source": { "kind": "iso", "path": "isos/debian.iso" }, "network": "private"
+    });
+    let (status, _) = call(app.clone(), "POST", "/api/v1/vms", Some(body)).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let (_, list) = call(app.clone(), "GET", "/api/v1/vms", None).await;
+    assert_eq!(
+        list["creating"],
+        json!([{ "name": "debian", "stage": "preparingDisk", "percent": null, "errorCode": null }])
+    );
+    let (status, _) = call(app, "DELETE", "/api/v1/vms/creations/debian", None).await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "only failed attempts can be dismissed"
+    );
+}
+
+#[tokio::test]
+async fn create_refuses_broken_rules() {
+    let app = app(Hv::new(VmState::Running));
+    let cases = [
+        (
+            json!({ "kind": "image", "image": "homeAssistant" }),
+            "ha2",
+            16,
+            "vm_disk_out_of_range",
+        ),
+        (
+            json!({ "kind": "image", "image": "homeAssistant" }),
+            "haos",
+            64,
+            "vm_name_taken",
+        ),
+        (
+            json!({ "kind": "iso", "path": "notes.txt" }),
+            "debian",
+            20,
+            "vm_iso_invalid",
+        ),
+        (
+            json!({ "kind": "iso", "path": "isos/x.iso" }),
+            "bad name",
+            20,
+            "vm_name_invalid",
+        ),
+    ];
+    for (source, name, disk, code) in cases {
+        let body = json!({
+            "name": name, "vcpus": 2, "memoryMib": 2048, "diskGib": disk,
+            "source": source, "network": "home"
+        });
+        let (status, body) = call(app.clone(), "POST", "/api/v1/vms", Some(body)).await;
+        assert!(status.is_client_error(), "{code}: {status}");
+        assert_eq!(body["code"], code);
+    }
 }
