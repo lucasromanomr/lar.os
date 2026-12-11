@@ -1,5 +1,5 @@
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, TextWrap, X } from "@/design/icons";
 import { Button, IconButton, Spinner } from "@/design";
 import type { FileEntry } from "@/api/files";
@@ -35,6 +35,13 @@ export function TextEditor({ entry, onClose, onDownload, onSaved }: TextEditorPr
     return ok;
   };
   const close = () => (file.dirty ? setAsking(true) : onClose());
+  // Back to the text once a question closes; after Radix's own focus return, which waits a tick.
+  const asked = asking || file.conflict;
+  useEffect(() => {
+    if (asked || !editor) return;
+    const timer = setTimeout(() => editor.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [asked, editor]);
   const toggleWrap = () => {
     setWrap(!wrap);
     editor?.setWrap(!wrap);
@@ -63,7 +70,7 @@ export function TextEditor({ entry, onClose, onDownload, onSaved }: TextEditorPr
       {asking && <UnsavedDialog name={entry.name} onCancel={() => setAsking(false)} onDiscard={onClose}
         onSave={() => void save().then((ok) => (ok ? onClose() : setAsking(false)))} />}
       {file.conflict && <ConflictDialog name={entry.name} onCancel={file.dismissConflict}
-        onReload={() => { file.dismissConflict(); void file.reload(); }} onKeepMine={() => void save(true)} />}
+        onReload={() => { file.dismissConflict(); file.reload(); }} onKeepMine={() => void save(true)} />}
     </Dialog.Root>
   );
 }

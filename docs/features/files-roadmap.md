@@ -23,7 +23,7 @@ folder's playlist and server conversion (GPU when present), audio in the shell p
 | 3 | Micro-interactions are uneven | Finder, iOS Files | Audit of every state with the motion tokens: hover/press on items, selection, rename field, list insert/remove (new folder, paste, delete), view switch (icons/list) as a cross-fade, sheets and dialogs, upload card, drag-over highlight, long press on touch, reduced motion respected. |
 | 4 | Drag to move or copy between folders and to the sidebar | Finder, iOS Files, Synology, Home io | Drag items onto a folder, a sidebar place or a volume; Alt/Option copies; spring-loaded folders; touch drag with long press. |
 | 5 | "Open with" for unknown files | Finder, iOS Files | Server detects the type by content (magic bytes) and the sheet describes it and offers viewer, text editor, installed app, download, link, info. |
-| 6 | Text and code preview/editor | Synology, CasaOS, Home io | Read-only preview for text/markdown/code/JSON up to a size, then a simple editor with save. |
+| 6 | Text and code preview/editor | Synology, CasaOS, Home io | Done: editor with syntax highlighting, save guarded by modified time, New Text File. |
 | 7 | PDF preview | Finder Quick Look, iOS Files | The browser's PDF viewer in the preview window. |
 
 ### P2: power features
