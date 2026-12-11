@@ -15,6 +15,7 @@
   :root { --bg: #141416; --fg: #f2f2f4; --muted: #a3a3ab; --card: #1e1e22; --line: #2e2e34; --code: #24242a; }
 }
 * { box-sizing: border-box; }
+[hidden], html[lang="en"] [data-lang="pt"], html[lang="pt-BR"] [data-lang="en"] { display: none; }
 body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.55; }
 a { color: var(--accent-2); }
 main { max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
@@ -23,11 +24,17 @@ h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); line-height: 1.08; margin: 0 0 18px;
 h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0 0 24px; }
 h3 { margin: 0 0 6px; font-size: 1.08rem; }
 .small { color: var(--muted); font-size: 0.92rem; }
-.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--fg); text-decoration: none; }
 .brand img { border-radius: 8px; }
-.top nav { display: flex; gap: 18px; flex-wrap: wrap; }
+.top nav { display: flex; gap: 8px 18px; flex-wrap: wrap; margin-left: auto; }
 .top nav a { color: var(--fg); text-decoration: none; font-weight: 600; font-size: 0.95rem; }
+.top nav a[aria-current], .top nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.language:not([hidden]) { display: flex; align-items: center; gap: 2px; }
+.language { color: var(--muted); }
+.language button { min-width: 40px; min-height: 40px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--fg); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.language button[aria-pressed="true"] { background: var(--code); border-color: var(--line); }
+#requirements { scroll-margin-top: 130px; }
 .hero { margin-top: 64px; text-align: center; }
 .lead { max-width: 760px; margin: 0 auto 28px; font-size: 1.15rem; color: var(--muted); }
 .command { display: flex; align-items: center; gap: 8px; max-width: 820px; margin: 0 auto 10px; padding: 8px 8px 8px 18px; background: var(--code); border: 1px solid var(--line); border-radius: 999px; }
@@ -47,10 +54,26 @@ h3 { margin: 0 0 6px; font-size: 1.08rem; }
 .cols > *, .command code { min-width: 0; }
 pre { background: var(--code); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; overflow-x: auto; font-size: 0.88rem; }
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.reading { max-width: 860px; padding-top: 64px; overflow-wrap: anywhere; }
+.reading article > div > h2 { margin: 24px 0 8px; }
+.posts { display: grid; gap: 16px; list-style: none; padding: 0; margin: 28px 0 0; }
+.posts li, .release { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.posts h2, .release h2 { font-size: clamp(1.3rem, 3vw, 1.65rem); margin: 4px 0; }
+.posts p { margin: 8px 0 0; color: var(--muted); }
+.release { margin-top: 18px; }
+.release-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.badge { background: var(--code); border-radius: 999px; padding: 2px 10px; color: var(--fg); font-weight: 600; }
+.release-body :is(h3, h4, h5, h6) { font-size: 1.08rem; margin: 20px 0 6px; }
 footer { text-align: center; color: var(--muted); padding: 32px 20px 48px; border-top: 1px solid var(--line); }
 @media (max-width: 760px) {
   .gallery, .cols { grid-template-columns: minmax(0, 1fr); }
-  .top nav a:not(:last-child) { display: none; }
   .command { border-radius: 18px; flex-direction: column; align-items: stretch; padding: 12px; }
   .command code { white-space: normal; word-break: break-all; }
+}
+@media (max-width: 580px) {
+  .top { flex-wrap: wrap; gap: 8px 16px; }
+  .language { margin-left: auto; }
+  .top nav { width: 100%; justify-content: space-between; margin-left: 0; }
+  .top nav a { display: flex; align-items: center; min-height: 40px; }
+  .reading { padding-top: 40px; }
 }
