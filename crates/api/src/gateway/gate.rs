@@ -10,7 +10,8 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lar_application::auth::LoginOutcome;
 use lar_domain::DomainError;
-use lar_domain::auth::{SESSION_TTL, SessionToken};
+use lar_domain::auth::{SESSION_TTL, SessionToken, User};
+use lar_domain::gateway::Route;
 use serde::Deserialize;
 
 use super::GatewayState;
@@ -60,10 +61,22 @@ fn set_cookie(value: &str, max_age: u64, https: bool) -> String {
 }
 
 /// Whether a request already passed the gate.
-pub async fn signed_in(state: &GatewayState, headers: &HeaderMap) -> bool {
-    match read_token(headers) {
-        Some(token) => state.authenticate.execute(&token).await.is_ok(),
-        None => false,
+pub async fn signed_in(state: &GatewayState, headers: &HeaderMap) -> Option<User> {
+    let token = read_token(headers)?;
+    state.authenticate.execute(&token).await.ok()
+}
+
+/// Whether `user` may use the app behind `route`: administrators every app, members only
+/// the apps granted to them (`docs/features/app-access.md`). Routes made by hand, with no
+/// app, are for administrators.
+pub async fn may_use(state: &GatewayState, user: &User, route: &Route) -> bool {
+    match state.app_access.execute(user).await {
+        Ok(None) => true,
+        Ok(Some(granted)) => route.app_id.as_deref().is_some_and(|id| granted.allows(id)),
+        Err(e) => {
+            tracing::warn!(error = %e, "could not read app access; refusing");
+            false
+        }
     }
 }
 
