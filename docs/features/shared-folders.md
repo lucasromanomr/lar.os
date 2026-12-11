@@ -8,12 +8,15 @@ each either read only or read & write. Plan item 5d.
 ## Behaviour
 - Settings › Users › a member's menu › **Folders…** lists the folders shared with that member,
   each with an access choice (**Read only** / **Read & write**) and a remove button. Below the
-  list, a picker offers the folders at the top of the files root that are not shared yet; a new
-  folder starts read only. Saving replaces the member's list.
+  list, a picker walks the server's folders from the root down (the home folders under `Users`
+  stay hidden); **Share "name"** adds the folder open in it, read only to start. Any folder at
+  any depth can be shared. Saving replaces the member's list.
 - In Files, the member finds them in the sidebar under **Shared with me**, named by the folder's
   own name (a read-only one says so). The member never sees where the folder lives on the server.
 - Read only: list, open, preview, download, search inside it, copy out of it. Every change
-  (upload, new folder, rename, move, delete, save, tags) answers `403 forbidden`.
+  (upload, new folder, rename, move, delete, save, tags) answers `403 forbidden`, and Files does
+  not offer one there: no upload or new-folder buttons, item menus keep only open, download,
+  info and copy, change shortcuts do nothing, and the folder takes no drops.
 - Read & write: everything the member can do in their home, inside that folder only.
 - Administrators see the whole root anyway; the list only exists for members.
 

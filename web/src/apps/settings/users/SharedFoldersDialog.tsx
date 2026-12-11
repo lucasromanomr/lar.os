@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { filesApi } from "@/api/files";
 import type { SharedFolderRequest } from "@/api/generated/SharedFolderRequest";
 import type { UserDto } from "@/api/generated/UserDto";
 import { sharedFoldersApi } from "@/api/sharedFolders";
@@ -10,27 +9,24 @@ import { shownName } from "../account/profileText";
 import { useAction } from "../useAction";
 import { useResource } from "../useResource";
 import styles from "../account/Account.module.css";
-import { addFolder, candidates, removeFolder, setWritable } from "./sharedFolderList";
+import { FolderPicker } from "./FolderPicker";
+import { addFolder, removeFolder, setWritable } from "./sharedFolderList";
 import own from "./SharedFolders.module.css";
 
 type Access = "read" | "write";
 
 /** Picks the folders a member sees under "Shared with me" in Files, each read only or read & write. */
 export function SharedFoldersDialog({ user, onClose }: { user: UserDto; onClose: () => void }) {
-  const root = useResource(useCallback(() => filesApi.list(""), []));
   const stored = useResource(useCallback(() => sharedFoldersApi.forUser(user.id), [user.id]));
   const [edited, setEdited] = useState<SharedFolderRequest[] | null>(null);
-  const [pick, setPick] = useState("");
   const action = useAction();
   const list = edited ?? stored.data?.map(({ path, writable }) => ({ path, writable })) ?? null;
-  const free = candidates(root.data?.entries.filter((e) => e.kind === "dir").map((e) => e.name) ?? [], list ?? []);
-  const picked = free.includes(pick) ? pick : (free[0] ?? "");
   const access = [
     { value: "read" as const, label: t("settings.users.folders.read") },
     { value: "write" as const, label: t("settings.users.folders.write") },
   ];
   const save = () => void action.run("save", () => sharedFoldersApi.setForUser(user.id, list ?? [])).then((ok) => ok && onClose());
-  const failed = root.failed || stored.failed;
+  const failed = stored.failed;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={t("settings.users.folders.title", { name: shownName(user) })}
       description={t("settings.users.folders.hint")}
@@ -49,12 +45,7 @@ export function SharedFoldersDialog({ user, onClose }: { user: UserDto; onClose:
             </div>} />
         ))}
       </ListGroup>
-      {list && free.length > 0 && (
-        <div className={own.add}>
-          <Select label={t("settings.users.folders.add")} options={free.map((name) => ({ value: name, label: name }))} value={picked} onChange={setPick} />
-          <Button onClick={() => setEdited(addFolder(list, picked))}>{t("settings.users.folders.addButton")}</Button>
-        </div>
-      )}
+      {list && <FolderPicker chosen={list} onAdd={(path) => setEdited(addFolder(list, path))} />}
       {action.error && <p role="alert" className={styles.error}>{action.error}</p>}
     </Dialog>
   );
