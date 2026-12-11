@@ -44,7 +44,8 @@ pub async fn build(
         data_dir: config.data_dir.clone(),
         files_root: config.files_root.clone(),
         apps_dir: config.data_dir.join("apps"),
-        cache: cache.clone(),
+        // restic's cache and the restore test's scratch folder live here.
+        cache: config.data_dir.join("cache"),
     };
     let deps = BackupDeps {
         plans: Arc::new(SqlitePlanStore::new(db.clone())),

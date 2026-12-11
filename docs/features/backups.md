@@ -38,7 +38,7 @@ Each run makes one restic snapshot per **item**, tagged so items can be listed, 
 
 | Item | Tag | Paths |
 |---|---|---|
-| LarOS settings | `lar-system` | the data folder (`LAR_DATA_DIR`) with a consistent copy of the database (SQLite `VACUUM INTO`) instead of the live file; without `backups/`, the restic cache and the files root when it sits inside |
+| LarOS settings | `lar-system` | the data folder (`LAR_DATA_DIR`) with a consistent copy of the database (SQLite `VACUUM INTO`) instead of the live file; without `backups/`, `cache/` (restic's cache, the restore test's scratch folder) and the files root when it sits inside |
 | Each chosen app | `lar-app=<id>` | the app's folder (Compose file, settings) and its data: bind mounts inside `<files root>/AppData` and its named Docker volumes |
 | Each chosen folder | `lar-folder=<path>` | that folder of Files |
 
@@ -63,10 +63,24 @@ Keep the last `n` copies, plus one copy per day for `d` days, per week for `w` w
 - **App in place**: stops the app, restores each of its paths from the chosen snapshot next to the current one, moves the current folder aside as `<name>.before-restore-<UTC>` and the restored one into its place, then starts the app. The old data stays until the user deletes it, so a restore can itself be undone. Only `lar-app` snapshots restore in place, and only while the app is installed (`backup_app_not_installed`).
 - **To a folder**: any snapshot (settings, app or folder) is restored under `Restored/<subject> <date>` in Files, keeping the original full paths below it (`Restored/LarOS 2026-12-11 04.45/var/lib/lar/...`), changing nothing else. This is how single files are recovered, and how settings are recovered by hand until the in-place settings restore of the first-run assistant exists.
 
-## Later slices
+## Schedule
 
-- A schedule per plan (daily or weekly at a time), with a notice through the notifications feature when a run fails.
-- **Restore test** (D6): monthly, restores the newest copy of every item into a temporary folder, checks it against the snapshot, runs `restic check` on a sample of the data, and reports.
+- Each plan can run by itself every day, or once a week on a chosen day, at a time of day in the server's time zone (the same rules as the power schedule). New plans in the UI start with every day at 03:00; plans that existed before the schedule start with it off.
+- The server looks once a minute, starting ten minutes after it boots (a Raspberry Pi without an RTC battery can boot with a wrong clock). A plan is owed a run when its newest scheduled moment is later than both its last run and the moment its timetable was last set; so a moment missed while the server was off is caught up once, and changing the timetable never starts a run for a moment that is already past.
+- One thing runs at a time on the whole server: if two plans are owed, the second starts at a later look.
+- A run that ends with any failed item sends the `backup_failed` notification (plan name, failed and total items) through the notifications feature.
+
+## Restore test (D6)
+
+Proof that copies can come back, not only that runs end without errors. A plan with the test on (the default) is tested once a month (30 days after the last test, or after the plan was made); any plan can also be tested from its menu once it has run.
+
+1. `restic check --read-data-subset=5%`: the repository's structure, plus 5% of its data read back and checked against their hashes. Damage is `backup_repository_damaged`.
+2. One copy is restored in full into `<data>/cache/restore-test` (outside Files, left out of the settings' copies) with `restic restore --verify`, then the folder is removed. The copy is the newest settings copy; for a plan without the settings, the smallest newest copy of an item that restic reports as at most 1 GiB (restic before 0.17 reports no sizes, so such plans skip this step and rely on the check). A failure is `backup_test_restore_failed`.
+3. Every item the plan copies today must have a copy, and, with a schedule on, one no older than the gap between runs plus a day (2 days daily, 8 days weekly). Items that fail this are listed; the code is `backup_test_stale_items`.
+
+The newest result is kept on the plan (when, passed or the first failure code, the restored item, the stale items) and shown in the plan's sheet. A failed test sends the `backup_test_failed` notification.
+
+## Later slices
 - Restoring the settings in place from the first-run assistant (L8).
 
 ## API
@@ -75,11 +89,12 @@ Under `/api/v1/backups` (admins only; members never reach it):
 
 | Route | Does |
 |---|---|
-| `GET /` | restic present, the plans with their last run, whether something runs, the last restore |
+| `GET /` | restic present, the plans with their last run, next scheduled run and last restore test, whether something runs, which plan is being tested, the last restore |
 | `POST /plans` | create a plan (creates or opens the repository) |
 | `PUT /plans/{id}` | change a plan (not its folder or password) |
 | `DELETE /plans/{id}` | forget the plan; the copies stay in the folder |
 | `POST /plans/{id}/run` | start a run now |
+| `POST /plans/{id}/test` | start a restore test now (`backup_never_run` before the first run) |
 | `GET /plans/{id}/runs` | the plan's last runs |
 | `GET /plans/{id}/snapshots` | the copies in the repository |
 | `POST /plans/{id}/snapshots/{snapshot}/restore` | `{ "to": "app" }` or `{ "to": "folder" }` |

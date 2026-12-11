@@ -22,7 +22,7 @@ type Open =
 
 /** Settings › Backups: plans, their last runs and copies, and restores. */
 export function BackupsPage() {
-  const { overview, apps, appNames, save, run, remove, restore } = useBackups();
+  const { overview, apps, appNames, save, run, test, remove, restore } = useBackups();
   const [open, setOpen] = useState<Open>({ kind: "none" });
   const [runError, setRunError] = useState<string | null>(null);
   const close = () => setOpen({ kind: "none" });
@@ -50,7 +50,7 @@ export function BackupsPage() {
       <PlansGroup plans={data.plans} busy={data.busy} available={data.available}
         onAdd={() => setOpen({ kind: "edit", plan: null })} onOpen={(plan) => setOpen({ kind: "sheet", plan })}
         onEdit={(plan) => setOpen({ kind: "edit", plan })} onDelete={(plan) => setOpen({ kind: "delete", plan })}
-        onRun={(plan) => void run(plan).then(setRunError)} />
+        onRun={(plan) => void run(plan).then(setRunError)} onTest={(plan) => void test(plan).then(setRunError)} />
       {runError && <p className={styles.error} role="alert">{runError}</p>}
       {data.restore && <RestoreGroup restore={data.restore} appNames={appNames} />}
 
@@ -61,7 +61,7 @@ export function BackupsPage() {
         <DeletePlanDialog plan={open.plan} onCancel={close} onConfirm={() => closeOnSuccess(remove(open.plan))} />
       )}
       {open.kind === "sheet" && (
-        <PlanSheet plan={current(open.plan)} busy={data.busy} appNames={appNames} onClose={close}
+        <PlanSheet plan={current(open.plan)} busy={data.busy} testing={data.testingPlanId === open.plan.id} appNames={appNames} onClose={close}
           onRestore={(choice) => setOpen({ kind: "restore", plan: open.plan, choice })} />
       )}
       {open.kind === "restore" && (

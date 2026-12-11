@@ -13,14 +13,17 @@ const day = (n: number) => new Date(Date.UTC(2026, 11, 11 - n, 3, 0)).toISOStrin
 const settings: PlanSettingsDto = {
   name: "Diário", system: true, allApps: true, apps: [], folders: ["Documents"], stopApps: true,
   retention: { last: 3, daily: 7, weekly: 4, monthly: 6 },
+  schedule: { enabled: true, repeat: "daily", time: "03:00" }, restoreTest: true,
 };
 
 const state: BackupsDto = {
   available: true,
   busy: false,
   restore: null,
+  testingPlanId: null,
   plans: [{
-    id: 1, folder: "Volumes/Backup Disk/LarOS", settings, createdAt: day(30),
+    id: 1, folder: "Volumes/Backup Disk/LarOS", settings, createdAt: day(30), nextRun: day(-1),
+    lastTest: { at: day(4), passed: true, code: null, restored: { kind: "system", name: "" }, stale: [] },
     lastRun: {
       id: 9, startedAt: day(0), finishedAt: day(0), state: "done", addedBytes: 182 * MiB,
       items: [
@@ -38,13 +41,13 @@ const snapshots: SnapshotDto[] = [0, 1, 2].flatMap((n) => [
   { id: `bb22cc3${n}`, subject: { kind: "app", name: "jellyfin" }, time: day(n), paths: ["/DATA/AppData/jellyfin"], sizeBytes: 2100 * MiB },
 ]);
 
-const PLAN = /^\/api\/v1\/backups\/plans\/(\d+)(\/run|\/runs|\/snapshots|\/snapshots\/([0-9a-f]+)\/restore)?$/;
+const PLAN = /^\/api\/v1\/backups\/plans\/(\d+)(\/run|\/test|\/runs|\/snapshots|\/snapshots\/([0-9a-f]+)\/restore)?$/;
 
 function create(body: NewPlanDto): Response {
   if (state.plans.some((p) => p.folder === body.folder)) {
     return failure(409, "backup_folder_in_use", "another plan already writes there");
   }
-  const plan: PlanDto = { id: state.plans.length + 1, folder: body.folder, settings: body.settings, createdAt: new Date().toISOString(), lastRun: null };
+  const plan: PlanDto = { id: state.plans.length + 1, folder: body.folder, settings: body.settings, createdAt: new Date().toISOString(), lastRun: null, nextRun: null, lastTest: null };
   state.plans.push(plan);
   return json(201, { plan, opened: false });
 }
@@ -59,6 +62,10 @@ export const backupsMock: MockRoute = (method, url, body) => {
   const [, , tail, snapshot] = match;
   if (!tail && method === "PUT") { plan.settings = body as PlanSettingsDto; return noContent(); }
   if (!tail && method === "DELETE") { state.plans = state.plans.filter((p) => p !== plan); return noContent(); }
+  if (tail === "/test" && method === "POST") {
+    plan.lastTest = { at: new Date().toISOString(), passed: true, code: null, restored: { kind: "system", name: "" }, stale: [] };
+    return new Response(null, { status: 202 });
+  }
   if (tail === "/runs") return json(200, plan.lastRun ? [plan.lastRun] : []);
   if (tail === "/snapshots") return json(200, snapshots);
   if (tail === "/run" && method === "POST") return json(202, { id: 10, startedAt: new Date().toISOString(), finishedAt: null, state: "running", addedBytes: 0, items: [] });
