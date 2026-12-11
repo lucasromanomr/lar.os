@@ -88,6 +88,7 @@ pub fn router(state: AppState) -> Router {
             two_factor::ADMIN_PREFIX,
             two_factor::admin_routes(state.two_factor.clone()),
         )
+        .nest(passkeys::ACCOUNT_PREFIX, passkeys::routes(state.passkeys.clone()))
         .nest("/api/v1/system", system::routes(state.system))
         .nest("/api/v1/files", files::routes(state.files))
         .nest("/api/v1/media", media::routes(state.media))
@@ -177,6 +178,7 @@ pub fn router(state: AppState) -> Router {
             two_factor::PUBLIC_PREFIX,
             two_factor::public_routes(state.two_factor),
         )
+        .nest(passkeys::PUBLIC_PREFIX, passkeys::public_routes(state.passkeys))
         // Public: visitors of share links have no session (docs/features/share-links.md).
         .nest(
             share_links::PUBLIC_PREFIX,
