@@ -1,4 +1,4 @@
-import { findApp } from "@/apps/registry";
+import { appTitle, findApp } from "@/apps/registry";
 import { t } from "@/i18n";
 import type { Tile } from "../../wm/overview";
 import styles from "./MissionControl.module.css";
@@ -24,7 +24,7 @@ export function MissionControl({ tiles, onClose }: Props) {
               className={styles.label}
               style={{ transform: `translate(${tile.rect.x}px, ${tile.rect.y + tile.rect.h + 8}px)`, width: tile.rect.w }}
             >
-              {t(app.titleKey)}
+              {appTitle(app)}
             </span>
           ) : null;
         })}

@@ -223,3 +223,59 @@
   inset: 0;
   z-index: 1;
 }
+
+/* Header glyph of tinted and clear widgets: the icon alone, no tile behind it. */
+.glyph {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--label);
+}
+
+/* Tinted: filled with the widget's colour, everything drawn in white. */
+.widget[data-style="tinted"] {
+  --label: #ffffff;
+  --label-2: rgb(255 255 255 / 0.78);
+  --label-3: rgb(255 255 255 / 0.55);
+  --fill: rgb(255 255 255 / 0.24);
+  --fill-2: rgb(255 255 255 / 0.16);
+  --accent: #ffffff;
+  --green: rgb(255 255 255 / 0.7);
+  --swatch-purple: rgb(255 255 255 / 0.8);
+  --swatch-orange: rgb(255 255 255 / 0.62);
+  color: var(--label);
+  background: linear-gradient(160deg, var(--tone-a), var(--tone-b));
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.22), var(--shadow-md);
+}
+
+/* White on yellow does not read: a yellow widget writes in near-black instead. */
+.widget[data-style="tinted"][data-tone="yellow"] {
+  --label: rgb(40 30 0 / 0.92);
+  --label-2: rgb(40 30 0 / 0.68);
+  --label-3: rgb(40 30 0 / 0.45);
+  --fill: rgb(40 30 0 / 0.14);
+  --fill-2: rgb(40 30 0 / 0.08);
+  --accent: rgb(40 30 0 / 0.85);
+}
+
+.widget[data-style="tinted"]::after {
+  background: radial-gradient(120% 90% at 0% 0%, rgb(255 255 255 / 0.18), transparent 60%);
+}
+
+/* Clear: only the content, in the wallpaper's text colour with a soft shadow to stay readable. */
+.widget[data-style="clear"] {
+  --label: var(--on-wallpaper);
+  --label-2: color-mix(in srgb, var(--on-wallpaper) 78%, transparent);
+  --label-3: color-mix(in srgb, var(--on-wallpaper) 55%, transparent);
+  --fill: color-mix(in srgb, var(--on-wallpaper) 22%, transparent);
+  color: var(--label);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.widget[data-style="clear"]::after {
+  content: none;
+}
+
+.widget[data-style="clear"] svg {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+}

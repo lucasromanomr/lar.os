@@ -1,7 +1,10 @@
-import { Button, Dialog, ListGroup, ListRow, Segmented, Toggle } from "@/design";
+import { Button, Dialog, ListGroup, ListRow, Toggle } from "@/design";
 import { t } from "@/i18n";
-import { type HomeWidget, WIDGET_INFO, WIDGET_SIZES, type WidgetList, removeWidget, resizeWidget, toggleInfo } from "./homeLayout";
+import { ClockFields } from "./ClockFields";
+import { NoteFields } from "./NoteFields";
+import { WidgetLookFields } from "./WidgetLookFields";
 import { infoName, widgetName } from "./WidgetView";
+import { type HomeWidget, WIDGET_INFO, type WidgetList, type WidgetPatch, patchWidget, removeWidget, resizeWidget, toggleInfo } from "./widgetModel";
 import styles from "./HomeEdit.module.css";
 
 type Props = {
@@ -12,12 +15,13 @@ type Props = {
   onClose: () => void;
 };
 
-/** Size and details of one widget, or its removal. Changes apply at once. */
+/** Size, look, details and the kind's own settings of one widget, or its removal. Changes apply at once. */
 export function WidgetSettings({ id, widgets, update, onClose }: Props) {
   const widget = widgets.find((w) => w.id === id);
   if (!widget) return null;
   const name = widgetName(widget.kind);
   const details = WIDGET_INFO[widget.kind];
+  const patch = (change: WidgetPatch) => update((layout) => patchWidget(layout, id, change));
   const remove = () => {
     update((layout) => removeWidget(layout, id));
     onClose();
@@ -35,12 +39,9 @@ export function WidgetSettings({ id, widgets, update, onClose }: Props) {
       }
     >
       <div className={styles.settings}>
-        <Segmented
-          label={t("home.size")}
-          options={WIDGET_SIZES.map((size) => ({ value: size, label: t(`home.size.${size}`) }))}
-          value={widget.size}
-          onChange={(size) => update((layout) => resizeWidget(layout, id, size))}
-        />
+        {widget.kind === "note" && <NoteFields widget={widget} onPatch={patch} />}
+        <WidgetLookFields widget={widget} onResize={(size) => update((layout) => resizeWidget(layout, id, size))} onPatch={patch} />
+        {widget.kind === "clock" && <ClockFields widget={widget} onPatch={patch} />}
         {details.length > 0 && (
           <ListGroup title={t("home.show")}>
             {details.map((key) => {

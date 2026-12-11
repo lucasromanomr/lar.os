@@ -27,8 +27,16 @@ pub async fn handle(
     let lang = q.language()?;
     let home = state.home.execute().await?;
     Ok(Json(StoreHomeDto {
-        featured: StoreAppSummaryDto::list(&home.featured, lang),
-        recommended: StoreAppSummaryDto::list(&home.recommended, lang),
+        featured: home
+            .featured
+            .iter()
+            .map(|a| StoreAppSummaryDto::new(a, true, lang))
+            .collect(),
+        recommended: home
+            .recommended
+            .iter()
+            .map(|a| StoreAppSummaryDto::new(a, true, lang))
+            .collect(),
         categories: home.categories.into_iter().map(Into::into).collect(),
         app_count: u32::try_from(home.app_count).unwrap_or(u32::MAX),
         fetched_at: home.fetched_at.map(rfc3339),

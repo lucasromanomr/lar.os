@@ -1,0 +1,18 @@
+/* Note widget: the text fades out at the bottom when it does not fit. */
+
+.note,
+.noteEmpty {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  font-size: var(--text-callout);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+}
+
+.noteEmpty {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}

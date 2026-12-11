@@ -2,6 +2,7 @@
 import type { AppsOverviewDto } from "./generated/AppsOverviewDto";
 import type { AppUsageDto } from "./generated/AppUsageDto";
 import type { AppUsageEntryDto } from "./generated/AppUsageEntryDto";
+import type { FramingDto } from "./generated/FramingDto";
 import type { LogLineDto } from "./generated/LogLineDto";
 import type { RefreshDto } from "./generated/RefreshDto";
 import type { StoreAppDto } from "./generated/StoreAppDto";
@@ -21,13 +22,18 @@ export type AppAction = "start" | "stop" | "restart";
 
 const lang = () => `lang=${encodeURIComponent(locale)}`;
 
-/** Store listing filters; both optional. */
-export type StoreQuery = { category?: string; q?: string };
+/**
+ * Store listing filters, all optional. `arch: "all"` also lists apps made for other processors;
+ * `sort: "updated"` puts the most recently changed first.
+ */
+export type StoreQuery = { category?: string; q?: string; arch?: "all"; sort?: "updated" };
 
-export function storeAppsPath({ category, q }: StoreQuery): string {
+export function storeAppsPath({ category, q, arch, sort }: StoreQuery): string {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (q) params.set("q", q);
+  if (arch) params.set("arch", arch);
+  if (sort) params.set("sort", sort);
   params.set("lang", locale);
   return `/v1/store/apps?${params.toString()}`;
 }
@@ -44,6 +50,8 @@ export const appsApi = {
   overview: () => request<AppsOverviewDto>("GET", "/v1/apps"),
   act: (id: string, action: AppAction) => request<void>("POST", `/v1/apps/${encodeURIComponent(id)}/${action}`),
   stats: (id: string) => request<AppUsageDto>("GET", `/v1/apps/${encodeURIComponent(id)}/stats`),
+  /** Whether the app's page lets LarOS show it inside a window. */
+  framing: (id: string) => request<FramingDto>("GET", `/v1/apps/${encodeURIComponent(id)}/framing`),
   /** CPU, memory and network byte counters of every installed app (about a second). */
   usage: () => request<AppUsageEntryDto[]>("GET", "/v1/apps/usage"),
   logs: (id: string, tail: number) => request<LogLineDto[]>("GET", `/v1/apps/${encodeURIComponent(id)}/logs?tail=${tail}`),

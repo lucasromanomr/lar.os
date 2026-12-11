@@ -1,8 +1,7 @@
-use std::sync::Arc;
-
 use axum::Json;
 use axum::extract::{Query, State};
-use lar_application::store::StoreAppFilter;
+use lar_application::store::{ListedApp, StoreAppFilter, StoreSort};
+use lar_domain::DomainError;
 use lar_domain::store::{Language, SearchText, StoreApp};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -10,13 +9,37 @@ use ts_rs::TS;
 use super::{LangQuery, StoreState};
 use crate::error::ApiError;
 
-/// Query of `GET /api/v1/store/apps`: all optional.
+/// Query of `GET /api/v1/store/apps`: all optional. `arch=all` also lists apps
+/// made for other architectures; `sort=updated` puts the most recently changed first.
 #[derive(Debug, Deserialize)]
 pub struct AppsQuery {
     category: Option<String>,
     q: Option<String>,
+    arch: Option<String>,
+    sort: Option<String>,
     #[serde(flatten)]
     lang: LangQuery,
+}
+
+impl AppsQuery {
+    fn filter(&self) -> Result<StoreAppFilter, DomainError> {
+        let all_architectures = match self.arch.as_deref() {
+            None | Some("") | Some("here") => false,
+            Some("all") => true,
+            Some(other) => return Err(DomainError::Invalid(format!("unknown arch filter {other}"))),
+        };
+        let sort = match self.sort.as_deref() {
+            None | Some("") | Some("name") => StoreSort::Name,
+            Some("updated") => StoreSort::Updated,
+            Some(other) => return Err(DomainError::Invalid(format!("unknown sort {other}"))),
+        };
+        Ok(StoreAppFilter {
+            category: self.category.clone().filter(|c| !c.trim().is_empty()),
+            query: self.q.as_deref().and_then(SearchText::new),
+            all_architectures,
+            sort,
+        })
+    }
 }
 
 /// One app in a store listing: light, without description or Compose file.
@@ -34,10 +57,15 @@ pub struct StoreAppSummaryDto {
     pub architectures: Vec<String>,
     pub version: String,
     pub web_port: Option<u16>,
+    /// When the catalog last changed the app, as the catalog wrote it (usually `YYYY-MM-DD`).
+    pub updated_at: Option<String>,
+    /// Whether the app is made for this server's architecture (only those can be installed).
+    pub runs_here: bool,
 }
 
 impl StoreAppSummaryDto {
-    pub fn new(app: &StoreApp, lang: Language) -> Self {
+    /// A listing entry; `runs_here` says whether this server can install it.
+    pub fn new(app: &StoreApp, runs_here: bool, lang: Language) -> Self {
         Self {
             id: app.id.to_string(),
             name: app.name.clone(),
@@ -49,11 +77,15 @@ impl StoreAppSummaryDto {
             architectures: app.architectures.clone(),
             version: app.version.clone(),
             web_port: app.web_port,
+            updated_at: app.updated_at.clone(),
+            runs_here,
         }
     }
 
-    pub(super) fn list(apps: &[Arc<StoreApp>], lang: Language) -> Vec<Self> {
-        apps.iter().map(|a| Self::new(a, lang)).collect()
+    fn list(apps: &[ListedApp], lang: Language) -> Vec<Self> {
+        apps.iter()
+            .map(|l| Self::new(&l.app, l.runs_here, lang))
+            .collect()
     }
 }
 
@@ -62,10 +94,7 @@ pub async fn handle(
     Query(q): Query<AppsQuery>,
 ) -> Result<Json<Vec<StoreAppSummaryDto>>, ApiError> {
     let lang = q.lang.language()?;
-    let filter = StoreAppFilter {
-        category: q.category.filter(|c| !c.trim().is_empty()),
-        query: q.q.as_deref().and_then(SearchText::new),
-    };
+    let filter = q.filter()?;
     let apps = state.list_apps.execute(&filter).await?;
     Ok(Json(StoreAppSummaryDto::list(&apps, lang)))
 }
