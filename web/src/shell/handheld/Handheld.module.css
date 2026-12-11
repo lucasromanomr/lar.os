@@ -198,9 +198,9 @@ a.gridApp {
   margin: auto;
 }
 
-/* Settings > Appearance > Density: home screen and Dock icons grow or shrink with it. */
+/* Settings > Appearance > Density and Icon size: home screen and Dock icons grow or shrink with them. */
 .gridApp > :first-child {
-  zoom: var(--density);
+  zoom: calc(var(--density) * var(--icon-scale));
 }
 
 /* A home icon dragged while editing is over the Dock: it will go in here. */

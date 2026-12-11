@@ -46,7 +46,7 @@ pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Re
     let plan = if apply {
         // Apps are installed through the same jobs the web interface uses.
         let shutdown = CancellationToken::new();
-        let (_, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
+        let (_, catalog) = store_wiring::build(&config.data_dir, db.clone(), &config.store_url)?;
         let shares = shares_wiring::coordinator(config, db.clone(), &files_root)?;
         let create_share = CreateShare::new(shares, lar.users.clone());
         let trash = Arc::new(LocalTrash::open(

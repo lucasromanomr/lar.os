@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CELL, ORIGIN, cellToPoint, dropIcon, firstCells, gridFor, placeIcons, pointToCell } from "./grid";
+import { CELL, ORIGIN, cellToPoint, cellToScreen, dropIcon, firstCells, gridFor, placeIcons, pointToCell, screenToPoint } from "./grid";
 
 const grid = { cols: 4, rows: 3 };
 
@@ -49,5 +49,24 @@ describe("dropIcon", () => {
     expect(moved.get("b")).toEqual({ col: 2, row: 0 });
     expect(moved.get("a")).not.toEqual({ col: 2, row: 0 });
     expect(dropIcon("a", cellToPoint({ col: 3, row: 2 }), placed, [], grid).get("a")).toEqual({ col: 3, row: 2 });
+  });
+});
+
+describe("icon size", () => {
+  it("fits fewer cells for bigger icons", () => {
+    const width = ORIGIN.x + 10 * CELL.w;
+    const height = ORIGIN.y + 100 + 5 * CELL.h;
+    expect(gridFor(width, height)).toEqual({ cols: 10, rows: 5 });
+    expect(gridFor(width, height, 1.25)).toEqual({ cols: 8, rows: 3 });
+  });
+
+  it("keeps stored positions in unscaled pixels", () => {
+    const cell = { col: 3, row: 2 };
+    const onScreen = cellToScreen(cell, 1.3);
+    expect(onScreen).toEqual({ x: ORIGIN.x + 3 * CELL.w * 1.3, y: ORIGIN.y + 2 * CELL.h * 1.3 });
+    const back = screenToPoint(onScreen, 1.3);
+    expect(back.x).toBeCloseTo(cellToPoint(cell).x);
+    expect(back.y).toBeCloseTo(cellToPoint(cell).y);
+    expect(cellToScreen(cell, 1)).toEqual(cellToPoint(cell));
   });
 });

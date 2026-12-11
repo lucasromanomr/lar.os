@@ -1,5 +1,5 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { cx } from "@/design";
+import { cx, useIconScale } from "@/design";
 import { t } from "@/i18n";
 import type { Pin, Pins } from "./homeLayout";
 import { gridFor, pageCount, paginate } from "./pages";
@@ -45,7 +45,7 @@ export function HomePager({ items, editing, pins, target, onBackground, label, c
   const scroller = useRef<HTMLDivElement>(null);
   const { width, height } = useBoxSize(scroller);
   const [current, setCurrent] = useState(0);
-  const { cols, rows } = gridFor(width, height, GAP);
+  const { cols, rows } = gridFor(width, height, GAP, useIconScale());
   const spots = width > 0 ? paginate(items, cols, rows, pins) : [];
   const used = pageCount(spots);
   const total = editing ? used + 1 : used;

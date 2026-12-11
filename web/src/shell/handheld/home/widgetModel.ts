@@ -4,7 +4,7 @@
 import type { Tone } from "@/design";
 
 /** Widgets the home screen and the desktop can hold. */
-export const WIDGET_KINDS = ["storage", "system", "network", "uptime", "clock", "note", "app", "apps", "disks", "updates", "remote", "power"] as const;
+export const WIDGET_KINDS = ["storage", "system", "network", "uptime", "clock", "note", "app", "apps", "disks", "updates", "remote", "power", "links", "player", "docker"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** `small` is a square, `wide` two squares side by side, `large` four squares (two by two). */
@@ -37,6 +37,9 @@ export const WIDGET_INFO = {
   updates: [],
   remote: [],
   power: [],
+  links: [],
+  player: [],
+  docker: [],
 } as const satisfies Record<WidgetKind, readonly string[]>;
 export type WidgetInfo = (typeof WIDGET_INFO)[WidgetKind][number];
 
@@ -45,12 +48,15 @@ const OFF_BY_DEFAULT: readonly WidgetInfo[] = ["seconds"];
 
 /** Most extra cities one clock lists. */
 export const MAX_CITIES = 3;
+/** Most links one shortcuts widget keeps. */
+export const MAX_LINKS = 24;
 /** Longest note kept, in characters. */
 export const MAX_NOTE = 1000;
 
 /**
  * One widget. `style` and `tone` are left out while they are the default (glass, the kind's own
- * colour); `face` and `cities` belong to clocks, `note` to notes, `app` to app widgets.
+ * colour); `face` and `cities` belong to clocks, `note` to notes, `app` to app widgets,
+ * `links` to shortcut widgets.
  */
 export type HomeWidget = {
   id: string;
@@ -65,11 +71,13 @@ export type HomeWidget = {
   note?: string;
   /** Id of the installed app an `app` widget follows. */
   app?: string;
+  /** Ids of the links a `links` widget shows, in order; left out to show every link. */
+  links?: number[];
 };
 /** Anything that holds a list of widgets: the home screen layout, the desktop's widgets. */
 export type WidgetList = { widgets: HomeWidget[] };
 /** The settings `patchWidget` may change in one go. */
-export type WidgetPatch = Partial<Pick<HomeWidget, "style" | "tone" | "face" | "cities" | "note" | "app">>;
+export type WidgetPatch = Partial<Pick<HomeWidget, "style" | "tone" | "face" | "cities" | "note" | "app" | "links">>;
 
 /** Most widgets one home screen holds; plenty for a phone and a bound on what is stored. */
 export const MAX_WIDGETS = 12;
@@ -114,6 +122,8 @@ function parseExtras(raw: Record<string, unknown>): WidgetPatch {
   if (cities && cities.length > 0) extras.cities = cities;
   if (raw.kind === "note" && typeof raw.note === "string" && raw.note.length > 0) extras.note = raw.note.slice(0, MAX_NOTE);
   if (raw.kind === "app" && typeof raw.app === "string" && raw.app.length > 0 && raw.app.length <= 96) extras.app = raw.app;
+  const links = raw.kind === "links" && Array.isArray(raw.links) ? raw.links.filter((id): id is number => Number.isSafeInteger(id) && (id as number) > 0) : [];
+  if (links.length > 0) extras.links = [...new Set(links)].slice(0, MAX_LINKS);
   return extras;
 }
 

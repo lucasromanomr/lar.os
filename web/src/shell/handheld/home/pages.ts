@@ -13,10 +13,13 @@ export type Spot = { id: string; page: number; col: number; row: number; w: numb
 export const MIN_ROW = 96;
 export const MIN_COL = 84;
 
-/** Columns and rows that fit `width` x `height` (in CSS px, gaps included) with cells of at least the minimum size. */
-export function gridFor(width: number, height: number, gap: number): { cols: number; rows: number } {
-  const fit = (space: number, min: number) => Math.max(1, Math.floor((space + gap) / (min + gap)));
-  // Even column counts keep 2-wide widgets in pairs.
+/**
+ * Columns and rows that fit `width` x `height` (in CSS px, gaps included) with cells of at least
+ * the minimum size, times `scale` (Settings > Appearance > Icon size): bigger icons, fewer cells.
+ */
+export function gridFor(width: number, height: number, gap: number, scale = 1): { cols: number; rows: number } {
+  const fit = (space: number, min: number) => Math.max(1, Math.floor((space + gap) / (min * scale + gap)));
+  // Even column counts keep 2-wide widgets in pairs; a phone keeps four, like a springboard.
   const cols = Math.max(4, fit(width, MIN_COL) - (fit(width, MIN_COL) % 2));
   return { cols, rows: Math.max(2, fit(height, MIN_ROW)) };
 }
