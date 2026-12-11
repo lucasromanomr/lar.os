@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import type { UpdateStatusDto } from "@/api/generated/UpdateStatusDto";
 import { updatesApi } from "@/api/updates";
+import { useUpdateProgressActions } from "@/lib/updateProgress/context";
 import { useAction } from "../useAction";
 import { useResource } from "../useResource";
 import { pollDelay, updateErrorKey } from "./updateLogic";
@@ -24,17 +25,26 @@ export type Updates = {
  * shows what the server recorded.
  */
 export function useUpdates(): Updates {
+  const progress = useUpdateProgressActions();
   const resource = useResource(updatesApi.status);
   const { data, reload, set } = resource;
   const action = useAction(updateErrorKey);
   const { run } = action;
 
+  const delay = pollDelay(data);
   useEffect(() => {
-    const delay = pollDelay(data);
     if (delay === undefined) return undefined;
-    const timer = setTimeout(() => void reload(), delay);
-    return () => clearTimeout(timer);
-  }, [data, reload]);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      if (!stopped) timer = setTimeout(() => void reload().then(schedule), delay);
+    };
+    schedule();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [delay, reload]);
 
   const press = useCallback(
     (key: "check" | "install", call: () => Promise<UpdateStatusDto>) => {
@@ -45,7 +55,11 @@ export function useUpdates(): Updates {
     [run, set, reload],
   );
   const check = useCallback(() => press("check", updatesApi.check), [press]);
-  const install = useCallback(() => press("install", updatesApi.install), [press]);
+  const install = useCallback(() => press("install", () => {
+    const request = updatesApi.install();
+    progress?.follow(request);
+    return request;
+  }), [press, progress]);
   const refresh = useCallback(() => void reload(), [reload]);
   return { status: data, busy: action.busy, error: action.error, check, install, reload: refresh };
 }

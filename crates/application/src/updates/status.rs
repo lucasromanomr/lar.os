@@ -4,7 +4,7 @@ use std::time::SystemTime;
 
 use lar_domain::DomainError;
 use lar_domain::settings::UpdateChannel;
-use lar_domain::updates::{Release, UpdateState, Version};
+use lar_domain::updates::{InstallOutcome, InstallStep, Release, UpdateState, Version};
 
 use super::UpdatesDeps;
 
@@ -29,7 +29,20 @@ pub struct UpdateStatus {
 /// Reads the settings and the tracker into one status.
 pub(super) async fn read(deps: &UpdatesDeps) -> Result<UpdateStatus, DomainError> {
     let settings = deps.settings.load().await?;
-    let activity = deps.tracker.snapshot(deps.clock.now());
+    let install = super::get_install_progress::snapshot(deps).await?;
+    let activity = deps.tracker.snapshot();
+    let (state, progress, error_code) = match install {
+        Some(s) if s.outcome == InstallOutcome::Running && s.step == InstallStep::Download => (
+            UpdateState::Downloading,
+            Some(f64::from(s.download_percent) / 100.0),
+            None,
+        ),
+        Some(s) if s.outcome == InstallOutcome::Running => (UpdateState::Installing, None, None),
+        Some(s) if s.outcome == InstallOutcome::Failed && activity.state == UpdateState::Idle => {
+            (UpdateState::Failed, None, Some("update_install_failed"))
+        }
+        _ => (activity.state, None, activity.error_code),
+    };
     let latest = activity.latest.for_channel(settings.update_channel).cloned();
     let update_available = latest.as_ref().is_some_and(|r| r.version > deps.current);
     Ok(UpdateStatus {
@@ -40,8 +53,8 @@ pub(super) async fn read(deps: &UpdatesDeps) -> Result<UpdateStatus, DomainError
         update_available,
         auto_install: settings.auto_install_updates,
         last_checked: activity.last_checked,
-        state: activity.state,
-        progress: activity.progress,
-        error_code: activity.error_code,
+        state,
+        progress,
+        error_code,
     })
 }
