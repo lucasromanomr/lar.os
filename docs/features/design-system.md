@@ -39,7 +39,7 @@ design/
 - Settings > Appearance > Density, listed largest to smallest: **Large**, **Default**, **Compact**, **Small** and **Smallest**, device-local (`lar.density`, `data-density` on `<html>`), like the font.
 - It sets `--density` (Large 1.125, Default 1, Compact 0.875, Small 0.78, Smallest 0.7), which multiplies every `--space-*` and `--control-*` token, the window title bar height and the Dock (with the room the desktop keeps for it), and `--density-text` (1.08, 1, 0.94, 0.9, 0.86), which scales the type more gently. Touch targets keep `--tap` (44 px) at every density. Handheld app icons follow it too.
 - Components get this for free by using the tokens; a new fixed size in px that should follow the density is written `calc(<px> * var(--density))`.
-- Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts, density and icon size).
+- Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts, density, icon size and icon pack).
 
 ## Icon size
 - Settings > Appearance > Icon size holds two choices, each listed largest to smallest: **Extra large**, **Large**, **Medium** (default), **Small** and **Extra small**, both device-local. Separate from Density: only app icons and what holds them change.
@@ -61,6 +61,11 @@ design/
 - Glyphs are decorative (`aria-hidden`) unless given an `aria-label`; the control around them carries the name.
 - **Motion**: an icon can declare a hover motion (`spin`, `down`, `up`, `forward`, `back`, `wiggle`, `pop`, `pulse`). It plays when the control that holds it (button, link, menu item, option, tab, or any `data-icon-host` element) is hovered or focused, once and briefly, and never with reduced motion. Pick a motion only when it says something: settings turn, downloads drop, trash wiggles, add pops. CSS in `base/icon-motion.css`.
 - App icons stay `AppIcon`: a squircle with the app's gradient and a white glyph from the catalog.
+
+## Icon packs
+- Settings > Appearance > Icon style swaps the drawing behind every catalog name, on this device only (`lar.iconPack`, `data-icon-pack`, `design/theme/iconPack.ts`): **Hugeicons** (default, in the main bundle), **Lucide**, **Phosphor**, **Tabler**, **Fluent** (Microsoft), **Material** (Google Material Symbols, rounded) and **MingCute**. Only permissive licences (ISC, MIT, Apache-2.0); Solar (CC BY 4.0) and Iconoir (too many missing icons) were left out. Credits in `CREDITS.md`.
+- Each pack is `design/icons/packs/<id>.json` (`{ size, stroke, icons: { Name: svgBody } }`), a lazy chunk of 35 to 110 KB loaded only when chosen. The first paint waits for it (`initIconPack` in `main.tsx`), so icons don't swap after loading. `glyph(name, hugeicon, motion)` draws the pack's body when there is one and falls back to Hugeicons otherwise. Line packs take the glyph's `strokeWidth` (scaled to their grid); filled packs ignore it.
+- The JSON is generated, never edited: `npm run icons:packs` (`web/scripts/icon-packs/`) reads the catalog names, finds each in every set through `concepts.mjs` (candidate names) and `packs.mjs` (set, suffixes, per-pack overrides) from the `@iconify-json/*` dev dependencies, and fails when a set has no match. It also writes `samples.json`, the four icons each Settings card shows. A test checks that every pack covers every catalog name, so **a new catalog icon needs a regenerate** (and a concept line when the name differs from the sets' own).
 
 ## Fonts
 - Three choices in Settings > Appearance: **Nunito** (default), **Inter** and the **system** font. The choice is device-local (`localStorage` key `lar.font`) and applied as `data-font` on `<html>`; Nunito sets nothing.
