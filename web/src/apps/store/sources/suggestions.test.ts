@@ -3,8 +3,8 @@ import { SUGGESTED, notAdded, sourcesById } from "./suggestions";
 
 describe("notAdded", () => {
   it("leaves out stores already added by address", () => {
-    expect(notAdded(SUGGESTED, [SUGGESTED[0]?.url ?? ""]).map((s) => s.name)).toEqual(["LinuxServer"]);
-    expect(notAdded(SUGGESTED, [])).toHaveLength(2);
+    expect(notAdded(SUGGESTED, [SUGGESTED[0]?.url ?? ""]).map((s) => s.name)).toEqual(["LinuxServer", "Runtipi"]);
+    expect(notAdded(SUGGESTED, [])).toHaveLength(3);
   });
 });
 
