@@ -43,3 +43,14 @@ The body of `POST` and `PUT` is `{ "title", "url" }`. A link is `{ id, title, ur
 - The interface shows its own text for `invalid` and `conflict` and never the server's English message.
 - Icons are not fetched from the linked site: no request leaves the browser until the user opens a link.
 - The list belongs to the signed-in session: signing out, or a session that expires, empties it, and answers to requests made before that are dropped. Changes wait for the first load, so a load that finishes late cannot hide a link just added.
+
+## Link pictures
+
+- Each link chooses what its tile shows: the **site icon** (default), an **image** at another address, or a plain **colour** tile with a globe (the colour comes from the host).
+- The server fetches the picture, because the browser often can't: the site may be on the home network behind a self-signed certificate, or only plain HTTP while LarOS is on HTTPS.
+  - Site icon: the page's HTML is read (first 512 KB) for `<link rel="apple-touch-icon">` or the largest `<link rel="icon">`; without one, `/favicon.ico`.
+  - Limits: 6 s per request, 4 redirects, http/https only, at most 256 KB per picture. Certificates are not checked; a spoofed answer could only show a wrong picture.
+  - The format is told from the bytes (PNG, JPEG, GIF, WebP, ICO, SVG); anything else is refused.
+- `GET /api/v1/links/{id}/icon` serves it with `Cache-Control: private, max-age=86400`, `nosniff` and a sandbox CSP (an SVG opened on its own runs nothing). `404` for a colour tile or a site with no icon, `503` when it can't be reached; the tile then shows the colour tile. The interface adds a version (`?v=`) built from the address and choice, so a change shows at once.
+- `GET /api/v1/links/icon-preview?url=&icon=&iconUrl=` serves the picture a link would get, for the live preview in the edit dialog (asked once typing pauses for half a second).
+- Saved as `icon_kind` (`favicon`, `glyph`, `image`) and `icon_url` in `links_entries`. Old links default to the site icon. Nothing is cached on the server.

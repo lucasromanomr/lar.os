@@ -5,6 +5,14 @@
  */
 export type LinkDto = { id: number, title: string, url: string, 
 /**
+ * `favicon`, `glyph` or `image`.
+ */
+icon: string, 
+/**
+ * The picture's address, for an `image` icon.
+ */
+iconUrl: string | null, 
+/**
  * RFC 3339, UTC.
  */
 createdAt: string, };
