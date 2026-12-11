@@ -94,6 +94,8 @@ fn app_with_shutdown(probe: Fixed, shutdown: CancellationToken) -> axum::Router 
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
         get_addresses: support::server_addresses::get_addresses(Ok(Vec::new())),
         read_journal: support::journal::read_journal(),
+        restart_server: support::journal::restart_server(),
+        restart_delay: std::time::Duration::ZERO,
         shutdown,
         trial: false,
     };
@@ -274,4 +276,38 @@ async fn following_logs_streams_entry_events() {
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
     let text = String::from_utf8(bytes.to_vec()).unwrap();
     assert_eq!(text.matches("event: entry").count(), 2);
+}
+
+#[tokio::test]
+async fn restart_answers_accepted_then_restarts() {
+    use std::sync::atomic::Ordering;
+    let restarts = Arc::new(support::journal::CountRestarts::default());
+    let state = SystemState {
+        get_summary: GetSystemSummary::new(Arc::new(Fixed(Err("unused")))),
+        get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
+        list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
+        get_addresses: support::server_addresses::get_addresses(Ok(Vec::new())),
+        read_journal: support::journal::read_journal(),
+        restart_server: lar_application::system::RestartServer::new(restarts.clone()),
+        restart_delay: Duration::ZERO,
+        shutdown: CancellationToken::new(),
+        trial: false,
+    };
+    let res = axum::Router::new()
+        .nest("/api/v1/system", system::routes(state))
+        .oneshot(
+            Request::post("/api/v1/system/restart")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::ACCEPTED);
+    for _ in 0..100 {
+        if restarts.0.load(Ordering::SeqCst) == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the restart never ran");
 }

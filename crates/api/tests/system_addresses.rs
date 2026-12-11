@@ -53,6 +53,8 @@ fn app(ips: Result<Vec<&str>, &'static str>) -> axum::Router {
         list_processes: ListProcesses::new(Arc::new(Unused)),
         get_addresses: support::server_addresses::get_addresses(ips),
         read_journal: support::journal::read_journal(),
+        restart_server: support::journal::restart_server(),
+        restart_delay: std::time::Duration::ZERO,
         shutdown: CancellationToken::new(),
         trial: false,
     };
