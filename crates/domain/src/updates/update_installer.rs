@@ -4,6 +4,7 @@ use std::path::Path;
 
 use async_trait::async_trait;
 
+use super::InstallProgress;
 use crate::DomainError;
 
 /// Runs the package's `install.sh --upgrade` outside LarOS's own service.
@@ -14,5 +15,5 @@ pub trait UpdateInstaller: Send + Sync {
     async fn ensure_installable(&self) -> Result<(), DomainError>;
     /// Starts the installer of the unpacked package in `dir` and returns once
     /// it runs on its own; it restarts LarOS when done.
-    async fn start(&self, dir: &Path) -> Result<(), DomainError>;
+    async fn start(&self, dir: &Path, progress: &InstallProgress) -> Result<(), DomainError>;
 }
