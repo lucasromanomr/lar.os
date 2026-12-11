@@ -82,7 +82,7 @@ scripts/ci.sh        # everything a pull request must pass: fmt, clippy, tests, 
 
 - `main` is protected. Every pull request needs the checks **server** and **web** to pass and an approving review from the project owner.
 - Only the project owner merges. Pull requests are always **squash-merged**; the squash title is the pull request title.
-- GitHub deletes the head branch automatically after the merge. Start new work from a fresh branch off `main`.
+- GitHub deletes the head branch automatically after the merge. Don't delete it by hand or push to it again, and don't reuse its name: start new work from a fresh branch off `main`.
 - Reviews look at correctness, security, tests, size of the change, and the clean-room rule.
 
 ## 9. Translations

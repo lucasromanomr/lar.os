@@ -237,6 +237,7 @@ GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` a
   - Right before opening the PR, `git fetch origin main` again and merge it into the branch (`git merge origin/main`), resolve conflicts, run `scripts/ci.sh` and only then push and open the PR. A PR is never opened behind `main`.
   - Before asking for review or merge, and whenever the PR shows "behind" or a conflict, merge the latest `origin/main` again and rerun `scripts/ci.sh` (only `scripts/ci.sh web` or `server` when `main` changed only that side; docs-only changes need no rerun).
   - Update with a merge commit, never a rebase and force-push (force-push is blocked); if history must be rewritten, push it to a new branch name and open a new PR.
+- **Merged branches are deleted automatically.** The repository setting "Automatically delete head branches" is on: after a PR is merged, GitHub deletes its branch. Don't delete branches by hand, don't push to a merged branch and don't reuse its name; follow-up work starts on a new branch from a fresh `origin/main`.
 
 ### Review
 - Every change goes through `/ponytail-review` (correctness, security, load, tests, excess code).
