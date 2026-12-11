@@ -164,27 +164,10 @@
   color: var(--label-2);
 }
 
-.done {
+.choiceLabel {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--space-4);
-}
-
-.doneIcon {
-  width: 56px;
-  height: 56px;
-  color: var(--success);
-}
-
-.tips {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  align-self: stretch;
-  padding-left: var(--space-5);
-  list-style: disc;
-  color: var(--label-2);
+  gap: var(--space-3);
 }
 
 @keyframes rise {
