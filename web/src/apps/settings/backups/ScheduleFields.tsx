@@ -16,7 +16,7 @@ export function ScheduleFields({ form, error, set }: Props) {
   const days = WEEKDAYS.map((value) => ({ value, label: weekdayName(value, locale) }));
   return (
     <>
-      <div className={styles.switchRow}>
+      <div className={styles.repeatRow}>
         {t("settings.backups.form.repeat")}
         <Segmented label={t("settings.backups.form.repeat")} options={modes} value={form.repeat} onChange={(repeat) => set({ repeat })} />
       </div>
