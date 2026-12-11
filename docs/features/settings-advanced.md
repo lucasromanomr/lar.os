@@ -23,7 +23,10 @@ component in the same folder with no props, rendered in this order:
    program, pause, download of the lines on screen). Each line shows the local time, and its
    colour comes from the journal's priority instead of being guessed from the text.
 3. **Diagnostics**: a support report to download and a restart of the LarOS service (next slice).
-4. **SSH and DNS** and **Factory reset**: their own slices; each adds one group line to the page.
+4. **SSH and DNS**: its own slice; adds one group line to the page.
+5. **Factory reset** (`FactoryResetGroup`), always last: erases accounts, settings and apps
+   after the password, keeps the files and a backup of the old state
+   (`docs/features/factory-reset.md`).
 
 ## System logs API
 `GET /api/v1/system/logs?source=lar|kernel|system&tail=500[&follow=true]`

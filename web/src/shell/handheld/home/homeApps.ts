@@ -45,8 +45,15 @@ export function showApp(layout: HomeLayout, id: string): HomeLayout {
 
 /** Adds an app to the end of the Dock when it has room; it leaves the home pages meanwhile. */
 export function addToDock(layout: HomeLayout, current: readonly string[], id: string, max: number): HomeLayout {
+  return addToDockAt(layout, current, id, Infinity, max);
+}
+
+/** Adds an app to the Dock at `index` (a drop) when it has room; it leaves the home pages meanwhile. */
+export function addToDockAt(layout: HomeLayout, current: readonly string[], id: string, index: number, max: number): HomeLayout {
   if (current.includes(id) || current.length >= max) return layout;
-  return { ...layout, dock: [...current, id], hidden: layout.hidden.filter((h) => h !== id) };
+  const dock = [...current];
+  dock.splice(Math.max(0, Math.min(index, dock.length)), 0, id);
+  return { ...layout, dock, hidden: layout.hidden.filter((h) => h !== id) };
 }
 
 /** Takes an app out of the Dock; it goes back to the end of the home pages. */

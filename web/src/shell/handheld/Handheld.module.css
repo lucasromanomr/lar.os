@@ -120,6 +120,7 @@ a.gridApp {
   --sq-r: 34px;
   margin-top: auto;
   padding: 14px 16px;
+  transition: box-shadow var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
 }
 
 .dockRow {
@@ -203,4 +204,10 @@ a.gridApp {
 /* Settings > Appearance > Density: home screen and Dock icons grow or shrink with it. */
 .gridApp > :first-child {
   zoom: var(--density);
+}
+
+/* A home icon dragged while editing is over the Dock: it will go in here. */
+.dock[data-drop] {
+  box-shadow: 0 0 0 2px var(--accent);
+  scale: 1.03;
 }

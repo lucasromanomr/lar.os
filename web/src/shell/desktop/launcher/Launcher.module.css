@@ -55,3 +55,24 @@
   margin-top: 56px;
   color: var(--label-2);
 }
+
+/* An app is being carried to the Dock: the launcher steps aside so the Dock shows. */
+.launcher[data-carrying] {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.launcher[data-carrying] > :not(.carried) {
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.carried {
+  position: fixed;
+  z-index: 1;
+  translate: -50% -50%;
+  scale: 1.08;
+  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.3));
+  pointer-events: none;
+}

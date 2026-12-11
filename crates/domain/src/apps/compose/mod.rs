@@ -3,6 +3,7 @@
 //! The file is kept as a JSON value (YAML is parsed with `serde-saphyr`), so
 //! keys the LarOS does not know survive untouched when it is written back.
 
+mod data_mounts;
 mod gpu;
 mod overrides;
 #[cfg(test)]
@@ -16,6 +17,7 @@ mod substitute;
 
 use serde_json::{Map, Value};
 
+pub use data_mounts::DataMount;
 pub use ports::{PortProtocol, ServicePort};
 pub use render::RenderSettings;
 

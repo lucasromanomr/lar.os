@@ -11,8 +11,8 @@ use lar_application::apps::{
     AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckUpdates, ControlApp, ConvertCustomApp,
     DownloadAppLogs, EditAppCompose, FollowJobLog, GetAppCompose, GetAppLogs, GetAppSettings, GetAppStats,
     GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs,
-    ListPresence, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings,
-    WatchAppEvents,
+    ListPresence, PlanInstall, RemoveApp, RepairAppPermissions, ResetAppCompose, RollbackApp, UpdateApp,
+    UpdateAppSettings, WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
@@ -101,6 +101,7 @@ pub fn build(
             update: UpdateApp::new(rt.clone()),
             rollback: RollbackApp::new(rt.clone()),
             remove: RemoveApp::new(rt.clone()),
+            repair_permissions: RepairAppPermissions::new(rt.clone()),
             settings: GetAppSettings::new(rt.clone()),
             update_settings: UpdateAppSettings::new(rt.clone()),
             compose: GetAppCompose::new(rt.clone()),
