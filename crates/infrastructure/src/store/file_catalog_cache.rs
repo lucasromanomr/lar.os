@@ -284,9 +284,15 @@ mod tests {
     fn sample(etag: &str) -> Catalog {
         let zip = zip_of(&sample_files(""));
         let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-        read_catalog(Cursor::new(zip), "casaos", Some(etag.into()), at)
-            .unwrap()
-            .catalog
+        read_catalog(
+            Cursor::new(zip),
+            "casaos",
+            "https://example.com/s.zip",
+            Some(etag.into()),
+            at,
+        )
+        .unwrap()
+        .catalog
     }
 
     #[tokio::test]

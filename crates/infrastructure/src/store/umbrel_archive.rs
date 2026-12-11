@@ -116,6 +116,7 @@ mod tests {
         let fetched = read_catalog(
             Cursor::new(zip_of(&files)),
             "sparkles",
+            "",
             None,
             SystemTime::UNIX_EPOCH,
         )
@@ -135,6 +136,6 @@ mod tests {
     #[test]
     fn a_store_with_nothing_runnable_is_an_error() {
         let files = app("", "x", "torOnly: true\n");
-        assert!(read_catalog(Cursor::new(zip_of(&files)), "s", None, SystemTime::UNIX_EPOCH).is_err());
+        assert!(read_catalog(Cursor::new(zip_of(&files)), "s", "", None, SystemTime::UNIX_EPOCH).is_err());
     }
 }

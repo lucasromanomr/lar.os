@@ -148,6 +148,7 @@ pub(crate) mod tests {
         let fetched = read_catalog(
             Cursor::new(bytes),
             "casaos",
+            "https://example.com/store.zip",
             Some("\"e1\"".into()),
             SystemTime::UNIX_EPOCH,
         )?;

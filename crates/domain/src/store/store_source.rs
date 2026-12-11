@@ -67,6 +67,8 @@ pub enum SourceKind {
     Casaos,
     /// umbrelOS community store: `<app-id>/umbrel-app.yml` next to its `docker-compose.yml`.
     Umbrel,
+    /// Runtipi store: `apps/<id>/config.json` next to a dynamic `docker-compose.json`.
+    Runtipi,
 }
 
 impl SourceKind {
@@ -74,6 +76,7 @@ impl SourceKind {
         match self {
             Self::Casaos => "casaos",
             Self::Umbrel => "umbrel",
+            Self::Runtipi => "runtipi",
         }
     }
 
@@ -81,6 +84,7 @@ impl SourceKind {
         match raw {
             "casaos" => Ok(Self::Casaos),
             "umbrel" => Ok(Self::Umbrel),
+            "runtipi" => Ok(Self::Runtipi),
             other => Err(DomainError::invalid(
                 "store_source_kind_invalid",
                 format!("unknown source kind {other}"),
@@ -227,6 +231,7 @@ mod tests {
         assert_eq!(SourceKind::Casaos.as_str(), "casaos");
         assert_eq!(SourceKind::parse("umbrel").unwrap(), SourceKind::Umbrel);
         assert_eq!(SourceKind::Umbrel.as_str(), "umbrel");
-        assert!(SourceKind::parse("runtipi").is_err());
+        assert_eq!(SourceKind::parse("runtipi").unwrap(), SourceKind::Runtipi);
+        assert!(SourceKind::parse("yunohost").is_err());
     }
 }
