@@ -111,7 +111,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 - Persistent self-update progress and rollback outcome in Settings and the dashboard ✅.
 - Bilingual public project site with requirements, a blog and live GitHub release notes ✅; see `docs/features/project-site.md`.
 - Publish releases with packages for both processors and offer updates only when the running processor's archive and checksum are available ✅.
-- License check of dependencies (`cargo deny`).
+- Dependency checks for advisories, licenses, bans and sources (`cargo deny`) ✅.
 - Full `rust-review` before the first version.
 - Extract reusable crates per ADR 0005 when their criteria hold.
 - Bring the app crates to `#![warn(missing_docs)]`.
