@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { ProcessInfo, ProcessSort } from "@/api/contracts";
-import { Card, EmptyState, Segmented, Spinner } from "@/design";
+import { Card, EmptyState, LoadingView, Segmented } from "@/design";
 import { locale, type MessageKey, t } from "@/i18n";
 import { formatBytes, formatPercent } from "@/lib/format";
 import { CircleAlert } from "@/design/icons";
@@ -74,7 +74,7 @@ export function Processes() {
       </div>
       <Card padding="none" className={styles.tableCard}>
         {!rows ? (
-          <Spinner label={t("common.loading")} className={styles.spinner} />
+          <LoadingView label={t("common.loading")} />
         ) : (
           <table className={styles.table}>
             <thead>

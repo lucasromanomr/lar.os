@@ -1,6 +1,6 @@
 import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
-import { AppIcon, Badge, Button, Card, EmptyState, Section, Spinner } from "@/design";
+import { AppIcon, Badge, Button, Card, EmptyState, LoadingView, Section } from "@/design";
 import { t } from "@/i18n";
 import { useContext } from "react";
 import { DetailFacts } from "./DetailFacts";
@@ -17,7 +17,7 @@ export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: strin
   if (app.failed) {
     return <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={app.reload}>{t("common.retry")}</Button>} />;
   }
-  if (!app.data) return <Spinner label={t("common.loading")} className={styles.spinner} />;
+  if (!app.data) return <LoadingView label={t("common.loading")} />;
   return <DetailBody app={app.data} onOpenApp={onOpenApp} />;
 }
 

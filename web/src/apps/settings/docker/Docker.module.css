@@ -1,12 +1,6 @@
 /* The Docker page: a usage card with a stacked bar and tinted tiles, the preview lists and a
    tinted result. Category colours come from the design system's tones (`data-tone`). */
 
-.loading {
-  display: grid;
-  place-items: center;
-  min-height: 200px;
-}
-
 .banner,
 .callout {
   --c: var(--danger);

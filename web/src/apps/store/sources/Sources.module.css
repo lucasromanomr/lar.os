@@ -16,10 +16,6 @@
   gap: var(--space-3);
 }
 
-.spinner {
-  margin: var(--space-8) auto;
-}
-
 /* A known store's detail sheet: paragraph, facts in label/value rows, notes. */
 .details {
   display: grid;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Container, Trash2 } from "@/design/icons";
-import { Button, Dialog, EmptyState, Spinner } from "@/design";
+import { Button, Dialog, EmptyState, LoadingView } from "@/design";
 import { locale, t } from "@/i18n";
 import { formatBytes } from "@/lib/format";
 import shared from "../Settings.module.css";
@@ -30,7 +30,7 @@ export function DockerPage() {
       <div className={shared.page}>
         {usage.failed
           ? <EmptyState icon={Container} title={t("settings.docker.unavailable")} actions={<Button onClick={() => void usage.reload()}>{t("common.retry")}</Button>} />
-          : <div className={styles.loading}><Spinner label={t("common.loading")} /></div>}
+          : <LoadingView label={t("common.loading")} />}
       </div>
     );
   }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CloudOff } from "@/design/icons";
-import { Badge, EmptyState, PageHeader, Panel, Segmented, Spinner } from "@/design";
+import { Badge, EmptyState, LoadingView, PageHeader, Panel, Segmented } from "@/design";
 import { t } from "@/i18n";
 import { useMetrics, useMetricsFailing } from "@/shell/common/useMetrics";
 import { AppsUsage } from "./AppsUsage";
@@ -8,7 +8,6 @@ import { Disks } from "./Disks";
 import { healthOf } from "./health";
 import { Overview } from "./Overview";
 import { Processes } from "./Processes";
-import styles from "./Monitor.module.css";
 
 type Tab = "overview" | "apps" | "processes" | "disks";
 
@@ -49,7 +48,7 @@ export function Monitor() {
       {!metrics && failing ? (
         <EmptyState icon={CloudOff} title={t("monitor.unreachable")} description={t("monitor.retrying")} />
       ) : !metrics ? (
-        <Spinner label={t("common.loading")} className={styles.spinner} />
+        <LoadingView label={t("common.loading")} />
       ) : tab === "overview" ? (
         <Overview metrics={metrics} />
       ) : tab === "apps" ? (

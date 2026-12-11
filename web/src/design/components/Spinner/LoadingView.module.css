@@ -1,0 +1,13 @@
+/*
+ * Fills a flex parent (flex: 1) and otherwise takes a tall block of its own, so the spinner sits
+ * near the middle of a window's content instead of at its top-left corner.
+ */
+.view {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: clamp(160px, 45dvh, 420px);
+  padding: var(--space-6);
+}
