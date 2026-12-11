@@ -19,6 +19,7 @@ pub struct AppState {
     pub network: crate::network::NetworkState,
     pub dns: crate::network::DnsState,
     pub power: crate::power::PowerState,
+    pub notifications: crate::notifications::NotificationsState,
     pub disks: crate::disks::DisksState,
     pub remote_mounts: crate::remote_mounts::RemoteMountsState,
     pub cloud_drives: crate::cloud_drives::CloudDrivesState,

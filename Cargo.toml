@@ -46,6 +46,7 @@ if-addrs = "0.16"
 instant-acme = { version = "0.8", default-features = false, features = ["hyper-rustls", "rcgen", "ring", "time"] }
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 kamadak-exif = "0.6"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "rustls-platform-verifier"] }
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

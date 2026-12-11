@@ -5,6 +5,8 @@ import type { Link } from "@/api/links";
 import { Button, ContextMenuArea, useMediaQuery } from "@/design";
 import { locale, t } from "@/i18n";
 import { LinkDialog } from "../common/links/LinkDialog";
+import { NotificationBell } from "../common/notifications/NotificationBell";
+import { isAdmin } from "@/auth/currentUser";
 import { openGlobalSearch } from "../common/search/GlobalSearch";
 import { useNow } from "../common/useNow";
 import { AddWidget } from "./home/AddWidget";
@@ -83,6 +85,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
               <button type="button" className={`${styles.searchButton} material`} aria-label={t("palette.open")} onClick={openGlobalSearch}>
                 <Search aria-hidden="true" />
               </button>
+              {isAdmin() && <NotificationBell className={`${styles.homeBell} material`} />}
               <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditingLink("new")} onEditHome={editHome} />
             </span>
           </header>
