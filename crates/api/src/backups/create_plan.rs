@@ -44,7 +44,12 @@ pub async fn handle(
     };
     let create = state.create;
     let (plan, opening) = detached("backup plan creation", async move { create.execute(plan).await }).await?;
-    let plan = PlanOverview { plan, last_run: None };
+    // The page reloads the overview, which carries the next run.
+    let plan = PlanOverview {
+        plan,
+        last_run: None,
+        next_run: None,
+    };
     Ok((
         StatusCode::CREATED,
         Json(CreatedPlanDto {

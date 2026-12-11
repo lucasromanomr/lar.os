@@ -17,4 +17,8 @@ busy: boolean, plans: Array<PlanDto>,
 /**
  * The last restore since LarOS started.
  */
-restore: RestoreDto | null, };
+restore: RestoreDto | null, 
+/**
+ * The plan whose restore test is running.
+ */
+testingPlanId: number | null, };
