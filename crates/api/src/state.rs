@@ -29,6 +29,7 @@ pub struct AppState {
     pub cloudflare: crate::cloudflare::CloudflareState,
     pub tailscale: crate::tailscale::TailscaleState,
     pub updates: crate::updates::UpdatesState,
+    pub factory_reset: crate::factory_reset::FactoryResetState,
     /// `LAR_TRIAL`: refuse machine-wide actions (see `crate::trial`).
     pub trial: bool,
 }

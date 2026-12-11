@@ -41,3 +41,5 @@
 
 :root[data-density="compact"] { --density: 0.875; }
 :root[data-density="large"] { --density: 1.125; }
+:root[data-density="small"] { --density: 0.78; }
+:root[data-density="smallest"] { --density: 0.7; }
