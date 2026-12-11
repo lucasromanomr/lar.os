@@ -1,6 +1,7 @@
 //! Use case: one look at the UPS, from the background loop: warn when the power fails or returns,
 //! and power the server off before the battery runs out.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::power::RequestPowerAction;
@@ -17,6 +18,8 @@ pub struct CheckUps {
     deps: UpsDeps,
     power: RequestPowerAction,
     watch: Arc<Mutex<UpsWatch>>,
+    /// The "shutting down" notice went out for this power cut; retries stay quiet.
+    shutdown_told: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for CheckUps {
@@ -31,6 +34,7 @@ impl CheckUps {
             deps,
             power,
             watch: Arc::default(),
+            shutdown_told: Arc::default(),
         }
     }
 
@@ -75,17 +79,36 @@ impl CheckUps {
                 "UPS battery low; shutting the server down",
             ),
         };
-        let n = NewNotification::new(Category::System, level, code, message).with("charge", &charge);
-        self.deps.notifier.notify(n).await;
-        if event == UpsEvent::ShutDown {
-            tracing::warn!(charge = %charge, "UPS battery low: powering off");
-            match self.power.execute(PowerAction::Shutdown, true) {
-                Ok(pending) => {
-                    if let Err(e) = pending.run().await {
-                        tracing::error!(error = %e, "UPS shutdown failed");
-                    }
+        let retry = event == UpsEvent::ShutDown && self.shutdown_told.swap(true, Ordering::Relaxed);
+        if event == UpsEvent::BackOnline {
+            self.shutdown_told.store(false, Ordering::Relaxed);
+        }
+        if !retry {
+            let n = NewNotification::new(Category::System, level, code, message).with("charge", &charge);
+            self.deps.notifier.notify(n).await;
+        }
+        if event == UpsEvent::ShutDown && !self.power_off(&charge).await {
+            self.watch
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .shutdown_failed();
+        }
+    }
+
+    /// Asks for the power-off; `false` when it could not start, so the next look retries.
+    async fn power_off(&self, charge: &str) -> bool {
+        tracing::warn!(charge = %charge, "UPS battery low: powering off");
+        match self.power.execute(PowerAction::Shutdown, true) {
+            Ok(pending) => match pending.run().await {
+                Ok(()) => true,
+                Err(e) => {
+                    tracing::error!(error = %e, "UPS shutdown failed; retrying on the next reading");
+                    false
                 }
-                Err(e) => tracing::warn!(error = %e, "UPS shutdown not started"),
+            },
+            Err(e) => {
+                tracing::warn!(error = %e, "UPS shutdown not started; retrying on the next reading");
+                false
             }
         }
     }

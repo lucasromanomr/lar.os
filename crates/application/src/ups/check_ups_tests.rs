@@ -37,6 +37,22 @@ async fn warns_on_a_cut_and_powers_off_at_the_limit() {
 }
 
 #[tokio::test]
+async fn a_failed_power_off_is_retried_without_a_new_notice() {
+    let w = World::default();
+    let power = Arc::new(FakePower::new(true));
+    let check = CheckUps::new(
+        w.deps(),
+        RequestPowerAction::new(power.clone(), PowerActionGate::default()),
+    );
+    w.reading(true, 10);
+    for _ in 0..3 {
+        check.execute().await.unwrap();
+    }
+    assert_eq!(power.runs(), [PowerAction::Shutdown, PowerAction::Shutdown]);
+    assert_eq!(w.notices(), ["ups_on_battery", "ups_shutting_down"]);
+}
+
+#[tokio::test]
 async fn screen_shows_nut_state_and_saves_settings() {
     let w = World::default();
     assert_eq!(

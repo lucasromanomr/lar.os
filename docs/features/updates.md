@@ -82,3 +82,11 @@ Status body:
 
 ## Screen
 Settings › General › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress bar while downloading, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
+
+## Rollback and the database
+
+`install.sh` rolls back to the previous binary when the new one fails its health check, but it
+keeps the database the new one may already have migrated. The server therefore runs migrations
+with `ignore_missing` (`infrastructure/src/db.rs`): an older binary starts on a newer schema.
+That only holds while migrations keep the old columns working, so a migration never drops or
+renames a column an older release still reads; a table rebuild keeps the same columns.

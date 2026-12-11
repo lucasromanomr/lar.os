@@ -46,6 +46,7 @@ use lar_application::app_access::{GetAppAccess, SetAppAccess};
 use lar_application::shared_folders::{ListFolderGrants, SetFolderGrants};
 use lar_infrastructure::app_access::SqliteAppAccessStore;
 use lar_infrastructure::shared_folders::SqliteFolderGrantStore;
+use std::future::IntoFuture;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -939,9 +940,19 @@ async fn main() -> anyhow::Result<()> {
         stop.cancel();
     });
     // Peer addresses feed the sign-in rate limit; server addresses the Wi-Fi switch.
-    axum::serve(listener, connection_ends::make_service(app))
+    let server = axum::serve(listener, connection_ends::make_service(app))
         .with_graceful_shutdown(shutdown.clone().cancelled_owned())
-        .await?;
+        .into_future();
+    // Graceful shutdown waits for every connection, and event streams (app events, logs
+    // that follow, terminals) stay open as long as a tab does: after the drain time the
+    // rest are dropped, so a restart or `systemctl stop` never hangs on an open tab.
+    tokio::select! {
+        served = server => served?,
+        () = async {
+            shutdown.cancelled().await;
+            tokio::time::sleep(DRAIN_TIMEOUT).await;
+        } => tracing::warn!("connections still open after the drain time; closing them"),
+    }
     // Stops the background tasks; re-applying the network is idempotent, so stopping it midway is safe.
     shutdown.cancel();
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
@@ -985,6 +996,8 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// How long open connections get to finish once LarOS is stopping.
+const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
 const DAY: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
 

@@ -15,7 +15,7 @@ A Raspberry Pi on an SD card or SSD does not like losing power mid-write. With a
   4. restarts the drivers (`nut-driver-enumerator`, `nut-driver.target`, both optional) and enables and restarts `nut-server`.
   A machine where NUT already lists a UPS is never changed: LarOS just reads it.
 - A background loop looks every 10 seconds. On the first reading on battery it sends `ups_on_battery` (warning); when the mains return, `ups_back_online` (info). Both carry the charge.
-- **Shut down on low battery** (on by default) with **Shut down at** 10–90 % (30 % by default): on battery, once the charge reaches the limit or the UPS raises its own low-battery flag, LarOS sends `ups_shutting_down` (critical, passes quiet hours) and powers the machine off through the power feature (the same path as Settings › Energy › Shut down). It happens once per power cut.
+- **Shut down on low battery** (on by default) with **Shut down at** 10–90 % (30 % by default): on battery, once the charge reaches the limit or the UPS raises its own low-battery flag, LarOS sends `ups_shutting_down` (critical, passes quiet hours) and powers the machine off through the power feature (the same path as Settings › Energy › Shut down). It happens once per power cut. A charge at or under the limit must show in two readings in a row (10 s apart), since some drivers report one odd charge during a self test; the UPS's own low-battery flag acts at once. If the power-off cannot start (another power action is running, `systemctl` failed), the next reading asks again without a new notice.
 - Trial mode: the setup answers `trial_mode` (it installs packages and edits `/etc/nut`), and the watch loop does not run, so a trial never powers the host off.
 
 ## Rules and edge cases
