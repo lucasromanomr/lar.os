@@ -65,7 +65,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; turn off and back on keeping the options and key; "SSH only over the tailnet" in Settings > Advanced (`docs/features/ssh.md`) |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | 🔄 WireGuard server + screen in Settings › Remote access (`docs/features/wireguard.md`); wg-easy import next; DDNS ✅ DuckDNS, Cloudflare and custom update links (`docs/features/ddns.md`) |
-| 5c Encrypted, scheduled backup with restore: plans, runs, restore (API) ✅; Settings page ✅; schedule, restore test (D6) and failure notices 🔄 | Core | 🔄 |
+| 5c Encrypted scheduled backups, failure notices, restore tests and recovery on a fresh installation from an existing repository ✅ (`docs/features/backups.md`) | Core | ✅ |
 | 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); passkeys (`docs/features/passkeys.md`); members' Files home folder (`docs/features/member-home.md`); per-app access (`docs/features/app-access.md`); folders shared with members (`docs/features/shared-folders.md`) |
 | 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
 
@@ -128,7 +128,7 @@ After parity. Order follows value and effort in the benchmark.
 | D2 | Timeline of every change with Undo — 🟡 timeline done (`docs/features/activity.md`); Undo to do | Core |
 | D3 | App update with automatic rollback | Apps and Store |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |
-| D6 | Automatic monthly restore test | Core |
+| D6 | Automatic monthly restore test reports the repository check and whether a copy was restored ✅ | Core |
 | D8 | "When, then" automations ✅ (`docs/features/automations.md`) | Core |
 | D10 | Passkeys and single sign-on for apps | Core + Remote access |
 | D11 | MCP scoped per app with dry-run mode | Core |
