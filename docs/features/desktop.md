@@ -95,3 +95,12 @@ Ways to put an app in the Dock:
 - **Add apps to the Dock.** Right-click or a long press on the Dock's free space opens a sheet with every app not in the Dock, built-in and installed alike; a tap adds one at the end, and the sheet stays open for more.
 
 Installed apps kept in the Dock (ids `installed:<appId>`, as on the home screen) open their own page, show their state badge and progress like on the desktop, and are skipped while their app is gone or not loaded yet.
+
+## Choosing the desktop's app icons
+
+- Every installed app has an icon on the desktop by default; system apps (Store, Files, Terminal, Settings...) have none until the user puts them there.
+- Any app icon's menu has **Remove from desktop**: the icon goes away and the app stays installed. Its saved position is dropped, so it comes back at the first free cell.
+- To bring icons back, right-click or long-press the empty desktop and pick **Add apps to the desktop…**: a sheet lists every app without an icon (system and installed). A tap puts it on the desktop; the sheet stays open for more.
+- The **All apps** menu of a system app also offers **Show on desktop** / **Remove from desktop**.
+- System icons open their window; the menu also keeps or removes them from the Dock, like installed icons.
+- The choice is kept on this device (`lar.desktop.icons`: installed apps taken off, system apps put on). Positions stay in the shared desktop layout, system icons under `app:sys.<id>`.
