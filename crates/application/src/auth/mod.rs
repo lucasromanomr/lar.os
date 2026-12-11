@@ -5,7 +5,7 @@ mod logout;
 mod setup_admin;
 
 #[cfg(test)]
-mod fakes;
+pub(crate) mod fakes;
 
 pub use authenticate::Authenticate;
 pub use get_auth_status::{AuthStatus, GetAuthStatus};
