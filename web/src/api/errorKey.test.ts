@@ -35,4 +35,11 @@ describe("apiErrorText", () => {
   it("works for rules that did not come from a failed call", () => {
     expect(apiErrorText(ruleError("app_service_unknown", { service: "db" }), {}, "welcome.error")).toContain("db");
   });
+
+  it("includes the image and required platform in a Store compatibility error", () => {
+    const error = ruleError("app_image_platform_unsupported", { image: "worker:1", platform: "linux/arm64" });
+    expect(apiErrorKey(error, {}, "welcome.error")).toBe("errors.appImagePlatformUnsupported");
+    expect(apiErrorText(error, {}, "welcome.error")).toContain("worker:1");
+    expect(apiErrorText(error, {}, "welcome.error")).toContain("linux/arm64");
+  });
 });

@@ -1,6 +1,7 @@
 import { ArrowDown, Check, Copy } from "@/design/icons";
 import { useState } from "react";
 import type { JobLogLineDto } from "@/api/appJobs";
+import { apiErrorText, ruleError } from "@/api/errorKey";
 import { Button, IconButton } from "@/design";
 import { locale, t } from "@/i18n";
 import { logText } from "./jobLog";
@@ -48,13 +49,17 @@ async function copyLog(text: string, box: HTMLPreElement | null): Promise<boolea
 export function JobLogView({ log }: { log: JobLogState }) {
   const failedJob = log.job?.phase === "failed";
   const state = log.failed ? "unreadable" : !log.ended ? "live" : failedJob ? "failed" : "done";
-  return <LogConsole lines={log.lines} state={state} />;
+  // A finished job that broke a rule shows that rule in the user's language.
+  const status = log.ended && !log.failed && log.job?.errorCode
+    ? apiErrorText(ruleError(log.job.errorCode, log.job.errorParams), {}, `joblog.${state}`)
+    : undefined;
+  return <LogConsole lines={log.lines} state={state} status={status} />;
 }
 
 type ConsoleState = "unreadable" | "live" | "failed" | "done";
 
 /** The shared console for installer actions, with a copy button and keyboard scrolling. */
-export function LogConsole({ lines, state }: { lines: readonly JobLogLineDto[]; state: ConsoleState }) {
+export function LogConsole({ lines, state, status }: { lines: readonly JobLogLineDto[]; state: ConsoleState; status?: string }) {
   const { ref, following, onScroll, jump } = useStickToBottom<HTMLPreElement>();
   const [copied, setCopied] = useState(false);
 
@@ -74,7 +79,7 @@ export function LogConsole({ lines, state }: { lines: readonly JobLogLineDto[]; 
       <div className={styles.bar}>
         <span className={styles.state} data-state={state === "unreadable" ? "failed" : state} role="status">
           <span className={styles.light} aria-hidden="true" />
-          {t(`joblog.${state}`)}
+          <span>{status ?? t(`joblog.${state}`)}</span>
         </span>
         <span className={styles.tools}>
           {!following && (

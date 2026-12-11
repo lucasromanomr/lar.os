@@ -28,6 +28,7 @@ pub struct World {
     pub previous: Mutex<Option<String>>,
     pub tasks: Mutex<Vec<BackgroundTask>>,
     pub settings: Mutex<lar_domain::apps::AppSettings>,
+    pub image_platforms: Mutex<Vec<String>>,
     /// The original compose file (`docker-compose.base.yml`) and the store's copy kept aside.
     pub base: Mutex<Option<String>>,
     pub original: Mutex<Option<String>>,
@@ -69,6 +70,7 @@ impl World {
             previous: Mutex::default(),
             tasks: Mutex::default(),
             settings: Mutex::default(),
+            image_platforms: Mutex::default(),
             base: Mutex::default(),
             original: Mutex::default(),
             catalog: Arc::new(catalog),
@@ -169,13 +171,14 @@ impl ImageStore for World {
     async fn local_image(&self, image: &ImageRef) -> Result<Option<LocalImage>, DomainError> {
         Ok(Some(LocalImage {
             repo_digests: vec![format!("{}@sha256:1", image.repository)],
-            version: None,
-            created: None,
-            user: None,
+            ..LocalImage::default()
         }))
     }
     async fn remote_digest(&self, _: &ImageRef) -> Result<String, DomainError> {
         Ok("sha256:1".into())
+    }
+    async fn remote_platforms(&self, _: &ImageRef) -> Result<Vec<String>, DomainError> {
+        Ok(self.image_platforms.lock().unwrap().clone())
     }
 }
 

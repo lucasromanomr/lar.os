@@ -32,9 +32,12 @@
   color: var(--label-2);
   font-size: var(--text-footnote);
   font-weight: var(--weight-medium);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .light {
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
