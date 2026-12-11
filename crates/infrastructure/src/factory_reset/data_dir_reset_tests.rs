@@ -59,7 +59,10 @@ fn a_half_done_reset_finishes_on_the_next_start() {
     apply_pending(d, &[]).unwrap().unwrap();
     let backup = d.join("backups/factory-reset-x");
     assert!(backup.join("lar.db").exists() && backup.join("lar.db-wal").exists());
-    assert!(backup.join("files/Photos/a.jpg").exists(), "no keep list: moved too");
+    assert!(
+        backup.join("files/Photos/a.jpg").exists(),
+        "no keep list: moved too"
+    );
 }
 
 #[test]

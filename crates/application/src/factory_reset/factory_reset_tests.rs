@@ -70,7 +70,12 @@ async fn an_app_that_will_not_stop_does_not_stop_the_reset() {
         ..Default::default()
     };
     let s = setup(compose, Stager::default()).await;
-    s.reset.execute(&s.user, "correct horse").await.unwrap().run().await;
+    s.reset
+        .execute(&s.user, "correct horse")
+        .await
+        .unwrap()
+        .run()
+        .await;
     assert_eq!(*s.compose.downs.lock().unwrap(), ["lar-web", "lar-db"]);
     assert_eq!(s.restart.0.load(Ordering::SeqCst), 1);
 }
@@ -86,9 +91,19 @@ async fn only_one_reset_at_a_time() {
 
 #[tokio::test]
 async fn a_failed_staging_can_be_retried() {
-    let s = setup(Compose::default(), Stager { fail: true, ..Default::default() }).await;
+    let s = setup(
+        Compose::default(),
+        Stager {
+            fail: true,
+            ..Default::default()
+        },
+    )
+    .await;
     let err = s.reset.execute(&s.user, "correct horse").await.unwrap_err();
     assert!(matches!(err, DomainError::External { .. }), "{err:?}");
     let err = s.reset.execute(&s.user, "correct horse").await.unwrap_err();
-    assert!(matches!(err, DomainError::External { .. }), "not stuck as running: {err:?}");
+    assert!(
+        matches!(err, DomainError::External { .. }),
+        "not stuck as running: {err:?}"
+    );
 }

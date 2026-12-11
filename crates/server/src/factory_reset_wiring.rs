@@ -18,7 +18,8 @@ use crate::config::Config;
 /// `backups/`. Runs before the database opens; the files root is never moved,
 /// even when it sits inside the data folder (the development layout).
 pub fn apply_at_boot(config: &Config) -> anyhow::Result<()> {
-    let backup = apply_pending(&config.data_dir, &[&config.files_root]).context("finish the factory reset")?;
+    let backup =
+        apply_pending(&config.data_dir, &[&config.files_root]).context("finish the factory reset")?;
     if let Some(backup) = backup {
         tracing::warn!(backup = %backup.display(), "factory reset done: starting with no accounts, settings or apps");
     }

@@ -149,7 +149,11 @@ async fn post(app: Router, body: Value) -> (StatusCode, Value) {
 #[tokio::test]
 async fn the_right_password_stages_the_reset_and_restarts() {
     let (stager, restart) = (Arc::new(Stager::default()), Arc::new(Restart::default()));
-    let (status, body) = post(app(stager.clone(), restart.clone()), json!({ "password": PASSWORD })).await;
+    let (status, body) = post(
+        app(stager.clone(), restart.clone()),
+        json!({ "password": PASSWORD }),
+    )
+    .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(body, json!({ "backup": "factory-reset-20261211T000000Z" }));
     assert_eq!(stager.0.load(Ordering::SeqCst), 1);
@@ -165,7 +169,11 @@ async fn the_right_password_stages_the_reset_and_restarts() {
 #[tokio::test]
 async fn a_wrong_password_is_refused_with_its_code() {
     let (stager, restart) = (Arc::new(Stager::default()), Arc::new(Restart::default()));
-    let (status, body) = post(app(stager.clone(), restart.clone()), json!({ "password": "nope" })).await;
+    let (status, body) = post(
+        app(stager.clone(), restart.clone()),
+        json!({ "password": "nope" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["code"], "factory_reset_wrong_password");
     assert_eq!(stager.0.load(Ordering::SeqCst), 0);

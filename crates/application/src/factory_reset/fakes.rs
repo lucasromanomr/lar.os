@@ -26,7 +26,12 @@ impl ComposeRunner for Compose {
     ) -> Result<(), DomainError> {
         unimplemented!()
     }
-    async fn down(&self, project: &ComposeProject, file: Option<&Path>, volumes: bool) -> Result<(), DomainError> {
+    async fn down(
+        &self,
+        project: &ComposeProject,
+        file: Option<&Path>,
+        volumes: bool,
+    ) -> Result<(), DomainError> {
         assert!(file.is_none() && !volumes, "keeps data and needs no file");
         self.downs.lock().unwrap().push(project.as_str().to_owned());
         if self.fail == Some(project.as_str()) {

@@ -48,7 +48,9 @@ impl ResetStager for DataDirReset {
             tokio::fs::write(&tmp, name.as_str()).await?;
             tokio::fs::rename(&tmp, self.data_dir.join(MARKER)).await
         };
-        write.await.map_err(|e| DomainError::external("factory reset marker", e))?;
+        write
+            .await
+            .map_err(|e| DomainError::external("factory reset marker", e))?;
         Ok(name)
     }
 }

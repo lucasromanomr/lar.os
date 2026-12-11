@@ -54,7 +54,11 @@ impl FactoryReset {
     /// costs a full argon2 check.
     pub async fn execute(&self, user: &User, password: &str) -> Result<PendingReset, DomainError> {
         let p = &self.ports;
-        let hash = p.users.find_credentials(&user.username).await?.map(|c| c.password_hash);
+        let hash = p
+            .users
+            .find_credentials(&user.username)
+            .await?
+            .map(|c| c.password_hash);
         if !p.hasher.verify(password, hash.as_deref()).await? {
             return Err(DomainError::invalid(
                 "factory_reset_wrong_password",
@@ -67,7 +71,10 @@ impl FactoryReset {
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            return Err(DomainError::conflict("factory_reset_running", "a factory reset is already running"));
+            return Err(DomainError::conflict(
+                "factory_reset_running",
+                "a factory reset is already running",
+            ));
         }
         let backup = match p.stager.stage().await {
             Ok(backup) => backup,
@@ -92,7 +99,9 @@ pub struct PendingReset {
 
 impl std::fmt::Debug for PendingReset {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PendingReset").field("backup", &self.backup).finish_non_exhaustive()
+        f.debug_struct("PendingReset")
+            .field("backup", &self.backup)
+            .finish_non_exhaustive()
     }
 }
 
