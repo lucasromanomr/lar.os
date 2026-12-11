@@ -6,6 +6,7 @@ import { type MessageKey, t } from "@/i18n";
 import { PlanContentFields } from "./PlanContentFields";
 import { type PlanErrors, type PlanForm, emptyPlanForm, formFromPlan, validatePlan } from "./planForm";
 import { RetentionFields } from "./RetentionFields";
+import { ScheduleFields } from "./ScheduleFields";
 import styles from "./Backups.module.css";
 
 type Props = {
@@ -59,6 +60,7 @@ export function PlanDialog({ plan, apps, onCancel, onSave }: Props) {
           <p className={styles.warning}>{t("settings.backups.form.passwordWarning")}</p>
         </>}
         <PlanContentFields form={form} apps={apps} set={set} />
+        <ScheduleFields form={form} error={errors.time} set={set} />
         <RetentionFields form={form} error={errors.retention} set={set} />
         {serverError && <p className={styles.error} role="alert">{serverError}</p>}
       </form>

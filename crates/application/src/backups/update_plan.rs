@@ -17,6 +17,12 @@ impl UpdatePlan {
     pub async fn execute(&self, id: PlanId, settings: PlanSettings) -> Result<(), DomainError> {
         let plan = self.deps.plan(id).await?;
         settings.check(&plan.folder)?;
-        self.deps.plans.update(id, &settings).await
+        // A new timetable owes nothing from before it was set.
+        let since = if settings.schedule == plan.settings.schedule {
+            plan.schedule_since
+        } else {
+            self.deps.clock.now()
+        };
+        self.deps.plans.update(id, &settings, since).await
     }
 }

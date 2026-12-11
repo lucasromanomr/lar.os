@@ -11,7 +11,7 @@ use lar_domain::backups::{
 use lar_domain::files::RelativePath;
 
 use super::restic_command::{Restic, wrong_password};
-use super::{restic_json, swap};
+use super::{restic_json, restic_verify, swap};
 
 /// Short commands (version, key check, listing); copies, restores and
 /// pruning have no limit.
@@ -25,16 +25,19 @@ pub struct ResticEngine {
     program: PathBuf,
     files_root: PathBuf,
     cache: PathBuf,
+    scratch: PathBuf,
 }
 
 impl ResticEngine {
-    /// `cache` is restic's local index cache (inside the data folder, left out
-    /// of the settings' copies).
-    pub fn new(program: PathBuf, files_root: PathBuf, cache: PathBuf) -> Self {
+    /// `cache` is restic's local index cache and `scratch` the folder restore
+    /// tests write to; both inside the data folder and left out of the
+    /// settings' copies.
+    pub fn new(program: PathBuf, files_root: PathBuf, cache: PathBuf, scratch: PathBuf) -> Self {
         Self {
             program,
             files_root,
             cache,
+            scratch,
         }
     }
 
@@ -241,6 +244,16 @@ impl BackupEngine for ResticEngine {
                 .map_err(|e| DomainError::external("restore", format!("{}: {e}", path.display())))?;
         }
         Ok(())
+    }
+
+    async fn check(&self, repo: &BackupRepo, read_percent: u8) -> Result<(), DomainError> {
+        let dir = self.repo_dir(repo).await?;
+        restic_verify::check(&self.restic(repo, dir), read_percent).await
+    }
+
+    async fn test_restore(&self, repo: &BackupRepo, snapshot: &SnapshotId) -> Result<(), DomainError> {
+        let dir = self.repo_dir(repo).await?;
+        restic_verify::test_restore(&self.restic(repo, dir), snapshot, &self.scratch).await
     }
 }
 
