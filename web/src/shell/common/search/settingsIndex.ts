@@ -34,7 +34,7 @@ export const SETTING_OPTIONS: Readonly<Record<string, readonly MessageKey[]>> = 
     "settings.advanced.diagnostics.restart",
     "settings.advanced.factoryReset",
   ],
-  files: ["files.prefs.view", "files.prefs.sort", "files.prefs.showHidden", "files.prefs.confirmTrash", "files.prefs.player", "files.prefs.acceleration"],
+  files: ["files.prefs.view", "files.prefs.sort", "files.prefs.showHidden", "files.prefs.confirmTrash", "files.prefs.index", "files.prefs.player", "files.prefs.acceleration"],
   appearance: [
     "settings.appearance.theme",
     "settings.appearance.accent",

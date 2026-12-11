@@ -29,7 +29,20 @@ function search(q: string): EntryDto[] {
   return Object.values(TREE).flat().filter((item) => fold(item.name).includes(fold(q.trim())));
 }
 
-export const filesMock: MockRoute = (method, url) => {
+let index = { enabled: true, ready: true, activity: "idle", items: Object.values(TREE).flat().length, lastPass: new Date(Date.now() - 600_000).toISOString() };
+
+/** `GET/PUT /api/v1/files/index` and `POST .../refresh`: the search index's switch and state. */
+function indexRoute(method: string, body: unknown): Response {
+  if (method === "PUT") {
+    const enabled = (body as { enabled?: boolean } | null)?.enabled === true;
+    index = { ...index, enabled, ready: enabled && index.ready, items: enabled ? index.items : 0 };
+  }
+  if (method === "POST") return index.enabled ? json(202, null) : failure(409, "file_index_off", "the file index is off");
+  return json(200, index);
+}
+
+export const filesMock: MockRoute = (method, url, body) => {
+  if (url.pathname === "/api/v1/files/index" || url.pathname === "/api/v1/files/index/refresh") return indexRoute(method, body);
   if (method === "GET" && url.pathname === "/api/v1/files/search") return json(200, { entries: search(url.searchParams.get("q") ?? ""), truncated: false });
   if (method !== "GET" || url.pathname !== "/api/v1/files/list") return undefined;
   const path = url.searchParams.get("path") ?? "";

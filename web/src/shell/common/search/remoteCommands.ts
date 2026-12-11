@@ -37,7 +37,7 @@ export function storeCommands(apps: readonly StoreAppSummaryDto[], installed: Re
     }));
 }
 
-/** Files and folders; a folder opens in Files, a file opens the folder that holds it. */
+/** Files and folders; a folder opens in Files, a file opens the folder that holds it, selected. */
 export function fileCommands(entries: readonly EntryDto[], open = openFilesAt): Command[] {
   return entries.slice(0, REMOTE_LIMIT).map((entry) => {
     const folder = entry.kind === "dir";
@@ -49,7 +49,7 @@ export function fileCommands(entries: readonly EntryDto[], open = openFilesAt): 
       subtitle: parent ? `/${parent}` : t("files.home"),
       icon: folder ? Folder : File,
       tone: folder ? "blue" : "graphite",
-      run: () => open(folder ? entry.path : parent),
+      run: () => (folder ? open(entry.path) : open(parent, entry.path)),
     };
   });
 }

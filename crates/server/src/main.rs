@@ -12,6 +12,8 @@ mod docker_space_wiring;
 mod energy_sampler;
 mod exposure_listeners;
 mod factory_reset_wiring;
+mod file_index_wiring;
+mod file_index_worker;
 mod frame_listeners;
 mod https;
 mod imports_worker;
@@ -70,7 +72,7 @@ use lar_application::disks::{
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SetSidebar,
     SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
@@ -129,7 +131,7 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileSearcher, LocalFileStore,
+    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore,
     LocalTrash, LocalTreeMeasurer, LocalUploadSessions, PdftoppmThumbnailer, SqliteSidebarStore,
     XattrTagStore,
 };
@@ -203,6 +205,7 @@ async fn main() -> anyhow::Result<()> {
     };
     let tags = Arc::new(XattrTagStore::open(&config.files_root)?);
     let upload_sessions = Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?);
+    let file_index = file_index_wiring::build(db.clone(), &config.files_root)?;
     let files = FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
@@ -229,7 +232,9 @@ async fn main() -> anyhow::Result<()> {
         compress: CompressEntries::new(store.clone(), archiver.clone()),
         extract: ExtractArchive::new(store, archiver),
         identify: IdentifyFile::new(Arc::new(ContentIdentifier::open(&config.files_root)?)),
-        search: SearchFiles::new(Arc::new(LocalFileSearcher::open(&config.files_root)?)),
+        search: file_index.search,
+        index_status: file_index.status,
+        set_index: file_index.set,
         folder_tags: ListFolderTags::new(tags.clone()),
         set_tags: SetTags::new(tags.clone()),
         find_tagged: FindTagged::new(tags),
@@ -820,6 +825,7 @@ async fn main() -> anyhow::Result<()> {
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
+    let indexer = file_index_worker::spawn(file_index.worker, file_index_worker::EVERY, shutdown.child_token());
     // Trial mode never powers the host off; a saved schedule waits for normal mode.
     let schedule = if config.trial {
         tokio::spawn(async {})
@@ -876,6 +882,7 @@ async fn main() -> anyhow::Result<()> {
         let _ = tokio::join!(
             disk_monitor,
             sampler,
+            indexer,
             schedule,
             catalog_refresh,
             import_worker,
