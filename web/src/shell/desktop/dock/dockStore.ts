@@ -9,13 +9,27 @@ export const DOCK_MAX = 16;
 const listeners = new Set<() => void>();
 let current: string[] | null | undefined;
 
-/** The kept apps: the saved list (apps that no longer exist dropped), or the pinned ones. */
+/** Prefix of an installed (Docker) app's id in the Dock, as on the home screen. */
+export const INSTALLED = "installed:";
+
+/**
+ * The kept apps: the saved list (system apps that no longer exist dropped), or the pinned ones.
+ * Installed apps stay listed: they load later, and the Dock skips one that is gone.
+ */
 export function keptApps(saved: readonly string[] | null, known: readonly string[], pinned: readonly string[]): string[] {
-  return (saved ?? pinned).filter((id) => known.includes(id));
+  return (saved ?? pinned).filter((id) => known.includes(id) || id.startsWith(INSTALLED));
 }
 
 export function keep(list: readonly string[], id: string): string[] {
   return list.includes(id) || list.length >= DOCK_MAX ? [...list] : [...list, id];
+}
+
+/** `list` with `id` at `index` (moved there if already kept); unchanged when the Dock is full. */
+export function keepAt(list: readonly string[], id: string, index: number): string[] {
+  if (!list.includes(id) && list.length >= DOCK_MAX) return [...list];
+  const next = list.filter((item) => item !== id);
+  next.splice(Math.max(0, Math.min(index, next.length)), 0, id);
+  return next;
 }
 
 export function unkeep(list: readonly string[], id: string): string[] {
@@ -70,6 +84,12 @@ export function useSavedDock(): string[] | null {
 
 const KNOWN = APPS.map((app) => app.id);
 const PINNED = APPS.filter((app) => app.pinned).map((app) => app.id);
+
+/** Puts an app in the Dock at `index` among the kept apps (from a drop or the Add sheet). */
+export function putInDock(id: string, index = Infinity): void {
+  const kept = keptApps(savedDock(), KNOWN, PINNED);
+  updateDock(kept, (list) => keepAt(list, id, index));
+}
 
 /** The apps the Dock keeps now, and a switch for one of them (keep it, or take it out). */
 export function useKept(): { kept: string[]; toggle: (id: string) => void } {
