@@ -2147,5 +2147,15 @@
   "errors.passkeysExpired": "O pedido da passkey expirou. Tente de novo.",
   "errors.passkeysRejected": "A passkey não foi aceita. Tente de novo.",
   "errors.passkeysUnknown": "Essa passkey não está cadastrada neste servidor.",
-  "errors.passkeysExists": "Essa passkey já foi adicionada."
+  "errors.passkeysExists": "Essa passkey já foi adicionada.",
+  "monitor.span": "Período",
+  "monitor.span.live": "Ao vivo",
+  "monitor.span.hour": "1 hora",
+  "monitor.span.day": "1 dia",
+  "monitor.span.week": "1 semana",
+  "monitor.lar": "O próprio LarOS",
+  "monitor.lar.cpu": "% CPU",
+  "monitor.lar.memory": "Usando {memory} de memória",
+  "monitor.lar.waiting": "Primeira leitura um minuto após iniciar",
+  "monitor.history.empty": "Nada gravado neste período ainda. O LarOS guarda um ponto por minuto."
 }
