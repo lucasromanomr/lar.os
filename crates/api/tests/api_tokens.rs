@@ -253,3 +253,40 @@ async fn unknown_or_revoked_tokens_and_no_token_get_401() {
     let (status, _) = send(app, with_token("GET", "/api/v1/apps", &secret)).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn a_bad_bearer_never_falls_back_to_the_session_cookie() {
+    let state = state();
+    // Here any cookie counts as a valid session, so only the token layer can refuse.
+    let routes = Router::new().route("/api/v1/apps", get(|| async { "apps" }));
+    let cookie_ok = routes.route_layer(middleware::from_fn(
+        |mut req: axum::extract::Request, next: middleware::Next| async move {
+            if req.extensions().get::<User>().is_none() && req.headers().contains_key(header::COOKIE) {
+                req.extensions_mut().insert(user(1));
+            }
+            next.run(req).await
+        },
+    ));
+    let app = api_tokens::accept_tokens(cookie_ok, state);
+    let with_cookie = |bearer: &str| {
+        Request::get("/api/v1/apps")
+            .header(header::COOKIE, "lar_session=x")
+            .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    let forged = ApiTokenSecret::from_bytes([201; 32]).reveal();
+    assert_eq!(
+        send(app.clone(), with_cookie(&forged)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        send(app.clone(), with_cookie("garbage")).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let cookie_only = Request::get("/api/v1/apps")
+        .header(header::COOKIE, "lar_session=x")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(app, cookie_only).await.0, StatusCode::OK);
+}
