@@ -1,0 +1,27 @@
+/*
+ * The wallpaper is the page's own background (on <html>), not a layer. iOS paints the root
+ * background over the whole canvas, under the status bar and the home indicator, wherever it
+ * lays the fixed layers out. A fixed full-screen layer was not reliable there: coming back to
+ * the home-screen app, after a rotation or a resize, iOS could leave its picture unpainted (or
+ * shifted) under the status bar, showing a bare band. Content still respects the safe areas.
+ * The colour under the picture is the colour along its top (wallpaperTint.ts).
+ */
+:root[data-wallpaper] {
+  background: url("/wallpapers/lar-day.svg") center / cover no-repeat, var(--wallpaper-tint, #e9b88f);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-wallpaper]:not([data-theme="light"]) {
+    background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, #141a2e);
+  }
+}
+
+:root[data-wallpaper][data-theme="dark"] {
+  background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, #141a2e);
+}
+
+/* A chosen photo or upload: the same everywhere, whatever the theme. */
+:root[data-wallpaper="custom"],
+:root[data-wallpaper="custom"][data-theme] {
+  background: var(--wallpaper-image) center / cover no-repeat, var(--wallpaper-tint, #1c2230);
+}

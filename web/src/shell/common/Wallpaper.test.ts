@@ -1,15 +1,30 @@
+// @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { showWallpaper } from "./Wallpaper";
 
 // The bug this guards against only shows on a real iPhone or iPad (a bare band under the status
-// bar when iOS lays fixed layers out below it), so the test pins the rule that prevents it.
-const css = readFileSync(new URL("./Wallpaper.module.css", import.meta.url), "utf8");
-const rule = /\.wallpaper\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+// bar when iOS lays fixed layers out below it), so the test pins the rule that prevents it:
+// the picture is the root's own background, which iOS paints under the bars.
 
-describe("wallpaper layer", () => {
-  it("is fixed and reaches past every edge, under the status bar and the home indicator", () => {
-    expect(rule).toMatch(/position:\s*fixed/);
-    expect(rule).toMatch(/inset:\s*calc\(-1 \* var\(--overscan-y\)\) calc\(-1 \* var\(--overscan-x\)\)/);
-    expect(rule).toMatch(/--overscan-y:\s*calc\(max\(var\(--safe-top\), var\(--safe-bottom\)\) \+ \d+px\)/);
+// Read from disk: Vitest hands CSS imports over empty. Tests run from web/.
+const css = readFileSync("src/shell/common/Wallpaper.css", "utf8");
+
+describe("wallpaper", () => {
+  it("is painted by the page root, not by a fixed layer", () => {
+    expect(css).toMatch(/:root\[data-wallpaper="custom"\][^{]*\{\s*background: var\(--wallpaper-image\) center \/ cover no-repeat/);
+    expect(css).not.toMatch(/position:\s*fixed/);
+  });
+
+  it("marks the root with the picture and clears it", () => {
+    const root = document.createElement("html");
+    showWallpaper(root, "/w/a.webp");
+    expect(root.dataset.wallpaper).toBe("custom");
+    expect(root.style.getPropertyValue("--wallpaper-image")).toBe('url("/w/a.webp")');
+    showWallpaper(root, null);
+    expect(root.dataset.wallpaper).toBe("default");
+    expect(root.style.getPropertyValue("--wallpaper-image")).toBe("");
+    showWallpaper(root, undefined);
+    expect(root.dataset.wallpaper).toBeUndefined();
   });
 });
