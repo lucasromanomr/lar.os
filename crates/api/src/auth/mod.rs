@@ -12,6 +12,7 @@ use lar_domain::auth::User;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub use cookie::read_token;
 pub use require_session::require_session;
 pub use status::AuthStatusDto;
 

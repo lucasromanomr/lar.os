@@ -1,5 +1,6 @@
 import { AppIcon, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
+import { ProfileCard } from "./account/ProfileCard";
 import { PAGES, SECTIONS } from "./pages";
 import styles from "./Settings.module.css";
 
@@ -7,6 +8,9 @@ import styles from "./Settings.module.css";
 export function PageList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className={`${styles.page} ${styles.pageList}`}>
+      <div className={styles.profileCard}>
+        <ProfileCard selected={false} onOpen={() => onOpen("account")} />
+      </div>
       {SECTIONS.map((section) => (
         <ListGroup key={section.id} title={t(section.titleKey)}>
           {PAGES.filter((p) => p.section === section.id).map((p) => (

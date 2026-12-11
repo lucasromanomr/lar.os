@@ -1,0 +1,106 @@
+.avatar {
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  box-shadow: 0 0 0 0.5px var(--border);
+}
+
+.initials {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 70%, white), var(--accent));
+  color: var(--label-on-accent);
+  font-family: var(--font-display);
+  font-size: calc(var(--avatar-size) * 0.4);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.photo {
+  position: relative;
+  flex: none;
+  border-radius: var(--radius-full);
+}
+
+.photoButton {
+  position: absolute;
+  inset-inline-end: -2px;
+  inset-block-end: -2px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--canvas);
+  border-radius: var(--radius-full);
+  background: var(--fill-strong);
+  color: var(--label);
+  backdrop-filter: blur(var(--blur-regular));
+}
+
+.photoButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.heroText {
+  min-width: 0;
+}
+
+.heroName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameField {
+  width: min(240px, 42vw);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.card {
+  display: flex;
+  margin-block-end: var(--space-2);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  text-align: start;
+}
+
+.card:hover {
+  background: var(--fill);
+}
+
+.card[aria-current="page"] {
+  background: var(--accent-soft);
+}
+
+.cardText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.cardName {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardHint {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
