@@ -5,6 +5,7 @@ mod account_wiring;
 mod api_tokens_wiring;
 mod apps_wiring;
 mod backup_check;
+mod backups_wiring;
 mod cloud_drives_wiring;
 mod config;
 mod connection_ends;
@@ -19,12 +20,14 @@ mod imports_worker;
 mod migrate;
 mod migration_installer;
 mod network_watch;
+mod passkeys_wiring;
 mod power_schedule;
 mod remote_mounts_boot;
 mod shares_wiring;
 mod store_wiring;
 mod two_factor_wiring;
 mod updates_wiring;
+mod vms_wiring;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -70,8 +73,8 @@ use lar_application::disks::{
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
-    StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -217,6 +220,7 @@ async fn main() -> anyhow::Result<()> {
             )?),
         ),
         upload: UploadFile::new(store.clone()),
+        save_text: SaveText::new(store.clone()),
         start_upload: StartUpload::new(store.clone(), upload_sessions.clone()),
         upload_status: UploadStatus::new(upload_sessions.clone()),
         append_upload: AppendUpload::new(store.clone(), upload_sessions.clone()),
@@ -281,6 +285,7 @@ async fn main() -> anyhow::Result<()> {
         shutdown.clone(),
     ));
     let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
+    let backups = backups_wiring::build(&config, db.clone(), &apps.runtime, Arc::new(SystemClock)).await;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -557,6 +562,7 @@ async fn main() -> anyhow::Result<()> {
         tokens.clone(),
     );
     let api_tokens = api_tokens_wiring::build(db.clone(), tokens.clone(), clock.clone());
+    let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -648,6 +654,7 @@ async fn main() -> anyhow::Result<()> {
         account,
         api_tokens,
         two_factor,
+        passkeys,
         users: users_state,
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
@@ -691,7 +698,9 @@ async fn main() -> anyhow::Result<()> {
         },
         share_links,
         volumes: volumes_state,
+        vms: vms_wiring::build(&config.data_dir),
         docker_space,
+        backups,
         imports,
         gateway: gateway_state,
         cloudflare: CloudflareState {
@@ -766,6 +775,7 @@ async fn main() -> anyhow::Result<()> {
         },
         updates,
         factory_reset,
+        weather: weather_state()?,
         trial: config.trial,
     };
     let gateway = state.gateway.clone();
@@ -936,4 +946,14 @@ fn restrict_to_owner(dir: &std::path::Path) -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
         .with_context(|| format!("restrict {}", dir.display()))
+}
+
+/// The weather widget's routes over Open-Meteo, with its forecast cache shared by both use cases.
+fn weather_state() -> anyhow::Result<lar_api::weather::WeatherState> {
+    let source: Arc<dyn lar_domain::weather::WeatherSource> =
+        Arc::new(lar_infrastructure::weather::OpenMeteo::new()?);
+    Ok(lar_api::weather::WeatherState {
+        forecast: lar_application::weather::GetForecast::new(source.clone()),
+        places: lar_application::weather::SearchPlaces::new(source),
+    })
 }

@@ -1,0 +1,19 @@
+//! Backups adapters: restic, the plan and run tables, and the sources of
+//! each item (`docs/features/backups.md`).
+
+mod local_backup_sources;
+mod restic_command;
+mod restic_engine;
+mod restic_json;
+mod sqlite_plan_store;
+mod sqlite_run_store;
+mod swap;
+
+pub use local_backup_sources::{LocalBackupSources, STAGING, SourceLayout};
+pub use restic_engine::ResticEngine;
+pub use sqlite_plan_store::SqlitePlanStore;
+pub use sqlite_run_store::SqliteRunStore;
+
+fn db(e: sqlx::Error) -> lar_domain::DomainError {
+    lar_domain::DomainError::external("database", e)
+}

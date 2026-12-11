@@ -25,12 +25,13 @@ their taste.
 | Shortcuts | Link icons (4 small, 8 wide, 16 large) that open in a new tab | none | which links (all until one is turned off) |
 | Now playing | The song playing from Files with play/pause; with room, skip buttons and the time | none | none |
 | Docker space | Everything Docker holds on disk and what a cleanup could free; with room, each category | none | none |
+| Weather | The temperature and sky now at a chosen city with today's high and low; wide, the next hours; large, also the next six days with the chance of rain ([weather.md](weather.md)) | next hours, next days, feels like/humidity/wind (off by default) | the city |
 
 Kinds can repeat: two clocks with different cities, or one app widget per app, are fine.
 
 Server widgets ask the server again while they are on screen and skip rounds while the page is
 hidden: app usage and power every 5 s, disks and remote access every minute, updates and Docker
-space every 10 minutes. They reuse the existing routes (`/apps/{id}/stats`, `/disks`, `/updates`,
+space every 10 minutes, weather every 15 minutes. They reuse the existing routes (`/apps/{id}/stats`, `/disks`, `/updates`,
 `/tailscale/status`, `/power/now`); an app widget whose app was removed asks to pick another.
 
 ## Sizes

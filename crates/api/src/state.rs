@@ -6,6 +6,7 @@ pub struct AppState {
     pub account: crate::account::AccountState,
     pub api_tokens: crate::api_tokens::ApiTokensState,
     pub two_factor: crate::two_factor::TwoFactorState,
+    pub passkeys: crate::passkeys::PasskeysState,
     pub users: crate::users::UsersState,
     pub system: crate::system::SystemState,
     pub files: crate::files::FilesState,
@@ -14,6 +15,7 @@ pub struct AppState {
     pub store: crate::store::StoreState,
     pub apps: crate::apps::AppsState,
     pub app_jobs: crate::apps::AppJobsState,
+    pub backups: crate::backups::BackupsState,
     pub migration: crate::migration::MigrationState,
     pub network: crate::network::NetworkState,
     pub dns: crate::network::DnsState,
@@ -26,6 +28,7 @@ pub struct AppState {
     pub ssh: crate::ssh::SshState,
     pub share_links: crate::share_links::ShareLinksState,
     pub volumes: crate::volumes::VolumesState,
+    pub vms: crate::vms::VmsState,
     pub docker_space: crate::docker_space::DockerSpaceState,
     pub imports: crate::imports::ImportsState,
     pub gateway: crate::gateway::GatewayState,
@@ -36,6 +39,7 @@ pub struct AppState {
     pub tailscale: crate::tailscale::TailscaleState,
     pub updates: crate::updates::UpdatesState,
     pub factory_reset: crate::factory_reset::FactoryResetState,
+    pub weather: crate::weather::WeatherState,
     /// `LAR_TRIAL`: refuse machine-wide actions (see `crate::trial`).
     pub trial: bool,
 }

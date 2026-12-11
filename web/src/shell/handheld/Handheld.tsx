@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useOpenAppRequests } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
+import { GlobalSearch } from "../common/search/GlobalSearch";
 import { Wallpaper } from "../common/Wallpaper";
 import { useSummary } from "../common/useSummary";
 import type { ShellProps } from "../Shell";
@@ -31,6 +32,7 @@ export function Handheld({ user, onSignOut }: ShellProps) {
       <Wallpaper />
       <HomeScreen summary={summary} username={user.username} onOpen={open} onSignOut={onSignOut} hidden={app !== undefined} />
       {app && <AppScreen app={app} onClose={() => setOpenId(null)} />}
+      <GlobalSearch openApp={open} signOut={onSignOut} />
     </>
   );
 }

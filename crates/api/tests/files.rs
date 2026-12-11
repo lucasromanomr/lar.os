@@ -13,8 +13,8 @@ use lar_api::files::{self, FilesState};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
-    StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
@@ -356,6 +356,7 @@ fn app() -> axum::Router {
         download: DownloadFile::new(store.clone()),
         thumbnail: GetThumbnail::new(store.clone(), store.clone()),
         upload: UploadFile::new(store.clone()),
+        save_text: SaveText::new(store.clone()),
         start_upload: StartUpload::new(store.clone(), store.clone()),
         upload_status: UploadStatus::new(store.clone()),
         append_upload: AppendUpload::new(store.clone(), store.clone()),
@@ -1006,4 +1007,50 @@ async fn resumable_uploads_start_resume_and_finish() {
 
     let cancelled = send_body("DELETE", &format!("/api/v1/files/uploads/{UPLOAD_ID}"), "").await;
     assert_eq!(cancelled.status, StatusCode::NO_CONTENT);
+}
+
+async fn put_text(uri: &str, body: &'static str) -> Reply {
+    send(Request::put(uri).body(Body::from(body)).unwrap()).await
+}
+
+#[tokio::test]
+async fn text_saves_only_over_the_version_the_editor_opened() {
+    let opened = "2023-11-14T22:13:20Z";
+    let r = put_text(
+        &format!("/api/v1/files/text?path=docs/a.txt&expected={opened}"),
+        "hello",
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json()["path"], "docs/a.txt");
+
+    let r = put_text(
+        "/api/v1/files/text?path=docs/a.txt&expected=2023-11-14T22:20:00Z",
+        "x",
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.code(), "changed_elsewhere");
+
+    let r = put_text("/api/v1/files/text?path=docs/a.txt&overwrite=1", "mine").await;
+    assert_eq!(r.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn downloads_say_when_the_file_was_modified() {
+    let r = get("/api/v1/files/download?path=docs/a.txt&inline=1").await;
+    assert_eq!(
+        r.header(header::HeaderName::from_static("x-lar-modified")),
+        "2023-11-14T22:13:20Z"
+    );
+}
+
+#[tokio::test]
+async fn text_refuses_bad_times_paths_and_existing_files_without_a_time() {
+    let r = put_text("/api/v1/files/text?path=docs/a.txt&expected=yesterday", "x").await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = put_text("/api/v1/files/text?path=../a.txt", "x").await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = put_text("/api/v1/files/text?path=docs/exists.txt", "x").await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
 }

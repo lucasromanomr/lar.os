@@ -1,0 +1,53 @@
+/* The text editor: a full window that follows the light or dark theme (unlike the media
+   viewers), with the text on a rounded panel. */
+.overlay {
+  color-scheme: normal;
+  background: color-mix(in srgb, var(--canvas) 96%, transparent);
+}
+
+.content {
+  color-scheme: normal;
+}
+
+.paper {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 var(--space-4) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  border: 1px solid var(--separator);
+  overflow: hidden;
+  animation: rise var(--duration-base) var(--ease-out);
+}
+
+.host {
+  height: 100%;
+}
+
+.message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  color: var(--label-2);
+  text-align: center;
+}
+
+.content > .message {
+  position: static;
+  flex: 1;
+}
+
+.error {
+  margin: 0 var(--space-4) var(--space-2);
+  color: var(--danger);
+  font-size: var(--text-footnote);
+  text-align: center;
+}
+
+@keyframes rise {
+  from { opacity: 0; translate: 0 8px; }
+}

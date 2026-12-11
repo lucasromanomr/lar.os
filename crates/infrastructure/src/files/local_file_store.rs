@@ -126,11 +126,12 @@ impl FileStore for LocalFileStore {
         let real_dir = self.jail.real_dir(dir).await?;
         let path = dir.child(name);
         let target = real_dir.join(name.as_str());
-        match tokio::fs::symlink_metadata(&target).await {
+        let replaced = match tokio::fs::symlink_metadata(&target).await {
             Ok(meta) if meta.is_dir() => return Err(DomainError::Conflict(format!("{path} is a folder"))),
             Ok(_) if !overwrite => return Err(DomainError::Conflict(format!("{path} already exists"))),
-            _ => {}
-        }
+            Ok(meta) if meta.is_file() => Some(meta),
+            _ => None,
+        };
 
         // A hidden temp file in the same folder: the final rename is atomic and
         // the temp file deletes itself if anything below fails.
@@ -150,6 +151,9 @@ impl FileStore for LocalFileStore {
             .await
             .map_err(|e| DomainError::external("upload", e))?;
         file.flush().await.map_err(|e| io_error(e, &path))?;
+        if let Some(old) = &replaced {
+            keep_owner_and_mode(temp.as_file(), old);
+        }
         file.sync_all().await.map_err(|e| io_error(e, &path))?;
         drop(file);
 
@@ -210,6 +214,15 @@ impl FileStore for LocalFileStore {
             .map_err(|e| io_error(e.into_io(), from))?;
         entry_at(&target, new_path).await
     }
+}
+
+/// A replaced file keeps its owner and permissions (an edited script stays executable, a
+/// file of a Samba user stays theirs). Best effort: without the rights to change the owner,
+/// the new file keeps LarOS's.
+fn keep_owner_and_mode(new: &std::fs::File, old: &std::fs::Metadata) {
+    use std::os::unix::fs::MetadataExt;
+    let _ = std::os::unix::fs::fchown(new, Some(old.uid()), Some(old.gid()));
+    let _ = new.set_permissions(std::fs::Permissions::from_mode(old.mode() & 0o777));
 }
 
 #[cfg(test)]
@@ -525,11 +538,15 @@ mod tests {
             "hello world"
         );
 
+        let script = f.root.join("docs/a.txt");
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
         f.store
             .upload(&p("docs"), &n("a.txt"), true, body(&["replaced"]))
             .await
             .unwrap();
-        assert_eq!(fs::read_to_string(f.root.join("docs/a.txt")).unwrap(), "replaced");
+        assert_eq!(fs::read_to_string(&script).unwrap(), "replaced");
+        let mode = fs::metadata(&script).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o755, "a replaced file keeps its mode");
 
         let onto_dir = f
             .store
