@@ -49,4 +49,7 @@ pub mod volumes;
 pub mod weather;
 pub mod wireguard;
 
+#[cfg(test)]
+pub(crate) mod test_script;
+
 pub use sqlx::SqlitePool;

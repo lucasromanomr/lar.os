@@ -104,11 +104,10 @@ impl ComposeRunner for DockerComposeCli {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use lar_domain::apps::AppId;
 
     use super::*;
+    use crate::test_script;
 
     /// A `docker` that writes its arguments (and one server variable) to a file.
     fn fake_docker(dir: &Path, exit: u8) -> PathBuf {
@@ -118,8 +117,7 @@ mod tests {
             "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{log}'\necho \"PKG=$CARGO_PKG_NAME\" >> '{log}'\necho 'container web is unhealthy' >&2\nexit {exit}\n",
             log = log.display()
         );
-        std::fs::write(&script, body).unwrap();
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_script::write(&script, &body);
         script
     }
 

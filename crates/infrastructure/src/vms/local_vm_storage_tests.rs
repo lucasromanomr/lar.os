@@ -1,7 +1,6 @@
 //! The storage adapter against fake `qemu-img`/`xz` scripts, a temporary
 //! files root and a one-shot local HTTP server.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -10,10 +9,10 @@ use lar_domain::vms::{VmName, VmStorage};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::LocalVmStorage;
+use crate::test_script;
 
 fn script(path: &Path, body: &str) {
-    std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_script::write(path, &format!("#!/bin/sh\n{body}\n"));
 }
 
 struct Fake {

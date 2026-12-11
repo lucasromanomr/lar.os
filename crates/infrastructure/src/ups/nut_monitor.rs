@@ -61,17 +61,15 @@ impl UpsMonitor for NutMonitor {
 mod tests {
     #![allow(clippy::unwrap_used)]
 
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
+    use crate::test_script;
 
     #[tokio::test]
     async fn reads_the_first_ups_or_says_nut_is_missing() {
         let dir = tempfile::tempdir().unwrap();
         let fake = dir.path().join("upsc");
         let script = "#!/bin/sh\nif [ \"$1\" = -l ]; then echo lar; else printf 'battery.charge: 55\\nups.status: OB\\n'; fi\n";
-        std::fs::write(&fake, script).unwrap();
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_script::write(&fake, script);
         let device = NutMonitor::with_program(fake.to_str().unwrap())
             .read()
             .await

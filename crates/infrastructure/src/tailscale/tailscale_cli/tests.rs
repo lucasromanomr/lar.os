@@ -1,10 +1,9 @@
 //! Runs the adapter against a fake `tailscale` script that records its arguments.
 
-use std::os::unix::fs::PermissionsExt;
-
 use lar_domain::tailscale::{AuthKey, DeviceName};
 
 use super::*;
+use crate::test_script;
 
 struct Fake {
     dir: tempfile::TempDir,
@@ -39,8 +38,7 @@ esac
             d = d.display()
         );
         let program = d.join("tailscale");
-        std::fs::write(&program, script).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_script::write(&program, &script);
         let cli = TailscaleCli::with_paths(
             program,
             "true".into(),
