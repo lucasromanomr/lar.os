@@ -58,6 +58,11 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
           trailing={<Toggle label={t("installed.settings.autoUpdate")} checked={draft.autoUpdate} onChange={(on) => set("autoUpdate", on)} />}
         />
         <ListRow
+          title={t("installed.settings.openInWindow")}
+          subtitle={t("installed.settings.openInWindowHint")}
+          trailing={<Toggle label={t("installed.settings.openInWindow")} checked={draft.openInWindow} onChange={(on) => set("openInWindow", on)} />}
+        />
+        <ListRow
           title={t("installed.settings.memory")}
           subtitle={t("installed.settings.memoryHint")}
           trailing={

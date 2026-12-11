@@ -18,6 +18,8 @@ pub struct AppView {
     pub custom_name: bool,
     /// Whether the icon is the user's.
     pub custom_icon: bool,
+    /// Whether the user wants the app's page in a LarOS window.
+    pub open_in_window: bool,
     pub status: AppStatus,
     /// What the app's icon shows: its job while one runs, else its state.
     pub presence: AppPresence,
@@ -73,6 +75,7 @@ impl ListApps {
             let s = self.settings.get(&view.app.id).await?;
             view.custom_name = s.display_name.is_some();
             view.custom_icon = s.icon_url.is_some();
+            view.open_in_window = s.open_in_window;
             view.app.name = s.display_name.unwrap_or(std::mem::take(&mut view.app.name));
             view.app.icon = s.icon_url.or(view.app.icon.take());
             let latest = self.board.latest(&view.app.id);
@@ -94,6 +97,7 @@ impl ListApps {
                         app,
                         custom_name: false,
                         custom_icon: false,
+                        open_in_window: false,
                         status: AppStatus::Unknown,
                         presence: AppPresence::Unknown,
                         job: None,
@@ -131,6 +135,7 @@ impl ListApps {
                 AppView {
                     custom_name: false,
                     custom_icon: false,
+                    open_in_window: false,
                     status: AppStatus::of(&containers),
                     presence: AppPresence::Unknown,
                     job: None,

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { jobsApi } from "@/api/appJobs";
 import { type AppDto, appsApi } from "@/api/apps";
 import { openAppSettings } from "@/apps/installed/openAppSettings";
-import { openInWindow } from "@/apps/web/webWindows";
+import { openInTab, openInWindow } from "@/apps/web/webWindows";
 import type { MenuItem } from "@/design";
 import { Activity, AppWindow, Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
 import { t, type MessageKey } from "@/i18n";
@@ -29,14 +29,18 @@ export function appPage(app: AppDto): string | null {
   return appAddress(app);
 }
 
+/** Opens the app's page: in a LarOS window when the app is set to, otherwise in a new tab. */
 export function openAppPage(app: AppDto): void {
   const url = appPage(app);
-  if (url) window.open(url, "_blank", "noopener,noreferrer");
+  if (!url) return;
+  if (app.openInWindow) openInWindow(app, url);
+  else openInTab(url);
 }
 
 const ICONS: Partial<Record<MessageKey, ReactNode>> = {
   "installed.open": <ExternalLink aria-hidden="true" />,
   "appMenu.openInWindow": <AppWindow aria-hidden="true" />,
+  "appMenu.openInTab": <ExternalLink aria-hidden="true" />,
   "installed.start": <Play aria-hidden="true" />,
   "installed.stop": <Square aria-hidden="true" />,
   "installed.restart": <RotateCw aria-hidden="true" />,
@@ -62,6 +66,8 @@ export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[]
         return openAppPage(app);
       case "window":
         return url ? openInWindow(app, url) : undefined;
+      case "tab":
+        return url ? openInTab(url) : undefined;
       case "lifecycle":
         return void appsApi.act(app.id, action.action).then(onChanged, onFailed);
       case "settings":

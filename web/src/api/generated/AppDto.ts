@@ -23,7 +23,11 @@ customName: boolean,
 /**
  * Whether `icon` is the user's choice.
  */
-customIcon: boolean, webPort: number | null, webPath: string, 
+customIcon: boolean, 
+/**
+ * The app's page opens in a LarOS window instead of a browser tab.
+ */
+openInWindow: boolean, webPort: number | null, webPath: string, 
 /**
  * How the web page is opened: `http` (most apps) or `https`.
  */

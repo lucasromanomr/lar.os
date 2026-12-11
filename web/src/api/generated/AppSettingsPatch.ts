@@ -25,6 +25,10 @@ displayName?: string | null,
  */
 iconUrl?: string | null, 
 /**
+ * Opens the app's page in a LarOS window; never restarts the app.
+ */
+openInWindow?: boolean, 
+/**
  * Replaces the whole list.
  */
 ports?: Array<PortOverrideDto>, 

@@ -30,6 +30,8 @@ pub struct AppSettings {
     pub display_name: Option<String>,
     /// Icon shown instead of the app's own; never restarts anything.
     pub icon_url: Option<String>,
+    /// The app's page opens in a LarOS window instead of a browser tab; never restarts anything.
+    pub open_in_window: bool,
     /// Ports, variables, folders and labels added to the app's services.
     pub overrides: AppOverrides,
 }
@@ -122,12 +124,13 @@ impl AppSettings {
     }
 
     /// Whether `other` runs the same containers: only the fields that never
-    /// restart anything (auto update, name, icon) differ.
+    /// restart anything (auto update, name, icon, opening in a window) differ.
     pub fn same_containers(&self, other: &Self) -> bool {
         let plain = |s: &Self| Self {
             auto_update: false,
             display_name: None,
             icon_url: None,
+            open_in_window: false,
             ..s.clone()
         };
         plain(self) == plain(other)
@@ -188,6 +191,7 @@ mod tests {
         let named = AppSettings {
             display_name: Some("My media".into()),
             icon_url: Some("/icons/media.png".into()),
+            open_in_window: true,
             ..AppSettings::default()
         };
         assert!(named.check(&[]).is_ok());
