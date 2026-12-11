@@ -2162,7 +2162,6 @@
   "errors.twoFactorResetOwn": "Desative os seus dois fatores em Conta.",
   "errors.twoFactorChallengeExpired": "A entrada expirou. Digite a senha de novo.",
   "settings.account.twoFactor.row": "Dois fatores",
-<<<<<<< HEAD
   "notifications.event.notificationTest.title": "Notificação de teste do LarOS",
   "notifications.event.notificationTest.body": "O canal {channel} está funcionando.",
   "notifications.event.diskHealthWarning.title": "O disco {disk} precisa de atenção",
@@ -2241,7 +2240,6 @@
   "errors.channelLimit": "Você pode ter até {max} destinos.",
   "errors.smtpNotConfigured": "Configure o servidor de e-mail abaixo primeiro.",
   "errors.channelTestFailed": "O teste não chegou: {reason}",
-=======
   "apps.vms": "Máquinas Virtuais",
   "vms.loading": "Carregando máquinas virtuais…",
   "vms.loadFailed": "Não foi possível ler as máquinas virtuais.",
@@ -2294,7 +2292,6 @@
   "errors.vmNotRunning": "{name} está desligada.",
   "errors.vmRunning": "Desligue {name} antes de apagar.",
   "errors.vmNameInvalid": "Use até {max} letras, números, hífens, pontos ou sublinhados, começando com letra ou número.",
->>>>>>> origin/main
   "auth.passkey": "Entrar com passkey",
   "auth.error.passkeyUnknown": "Essa passkey não está cadastrada neste servidor. Entre com a senha e adicione em Conta.",
   "auth.error.passkeyRejected": "A passkey não foi aceita. Tente de novo.",
