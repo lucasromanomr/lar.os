@@ -72,7 +72,7 @@ use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust,
 use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
-use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
+use lar_application::links::{AddLink, LinkIconImage, ListLinks, RemoveLink, UpdateLink};
 use lar_application::media::{GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
@@ -131,7 +131,7 @@ use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
-use lar_infrastructure::links::SqliteLinkStore;
+use lar_infrastructure::links::{HttpIconFetcher, SqliteLinkStore};
 use lar_infrastructure::media::FfmpegTranscoder;
 use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
 use lar_infrastructure::network::{
@@ -687,7 +687,8 @@ async fn main() -> anyhow::Result<()> {
             list: ListLinks::new(links.clone()),
             add: AddLink::new(links.clone()),
             update: UpdateLink::new(links.clone()),
-            remove: RemoveLink::new(links),
+            remove: RemoveLink::new(links.clone()),
+            icon: LinkIconImage::new(links, Arc::new(HttpIconFetcher::new()?)),
         },
         desktop: DesktopState {
             get: GetDesktopLayout::new(desktop_layout.clone()),

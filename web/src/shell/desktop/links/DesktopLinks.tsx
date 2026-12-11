@@ -1,11 +1,12 @@
-import { Globe, Plus } from "@/design/icons";
+import { Plus } from "@/design/icons";
 import { useEffect, useState } from "react";
 import type { Link } from "@/api/links";
-import { AppIcon, ContextMenuArea } from "@/design";
+import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import { LinkDialog } from "../../common/links/LinkDialog";
 import { linkMenuItems } from "../../common/links/LinkMenu";
-import { hostOf, toneFor } from "../../common/links/linkVisual";
+import { LinkPicture } from "../../common/links/LinkPicture";
+import { hostOf } from "../../common/links/linkVisual";
 import { loadLinks, useLinks } from "../../common/links/linksStore";
 import { serverUrl, useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import styles from "./DesktopLinks.module.css";
@@ -33,7 +34,7 @@ export function DesktopLinks() {
           <li key={link.id}>
             <ContextMenuArea items={linkMenuItems(link, setEditing)}>
               <a className={styles.tile} href={serverUrl(link.url)} target="_blank" rel="noopener noreferrer" title={hostOf(link.url)}>
-                <AppIcon icon={Globe} tone={toneFor(link.url)} size={52} />
+                <LinkPicture link={link} size={52} />
                 <span className={styles.label}>{link.title}</span>
               </a>
             </ContextMenuArea>

@@ -13,7 +13,7 @@ import { Skeleton } from "./Skeleton";
 import { StoreSidebar } from "./StoreSidebar";
 import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
 import { useAsync } from "@/lib/useAsync";
-import { useDebounced } from "./useDebounced";
+import { useDebounced } from "@/lib/useDebounced";
 import { pageKey, type StoreView } from "./view";
 import styles from "./Store.module.css";
 
