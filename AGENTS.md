@@ -232,7 +232,11 @@ GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` a
 - Parallel work uses **one git worktree per task** (`git worktree add ../lar-<topic> -b feature/<topic> origin/main`), never sharing a directory.
 - Each task touches only its feature's files, plus the registration lines from section 2. Conflicts in those lines are resolved by whoever integrates, keeping both entries.
 - PR with the template `.github/pull_request_template.md`, in English. **Squash merge** after review. Once `main` is protected, only Lucas approves and merges.
-- Before asking for review: merge the latest `main` and run `scripts/ci.sh` again.
+- **Branches stay up to date with `main`.** `main` moves fast and its ruleset requires branches to be up to date before merging, so:
+  - Start every branch from a fresh `git fetch origin main` (`origin/main`, never a stale local `main`).
+  - Right before opening the PR, `git fetch origin main` again and merge it into the branch (`git merge origin/main`), resolve conflicts, run `scripts/ci.sh` and only then push and open the PR. A PR is never opened behind `main`.
+  - Before asking for review or merge, and whenever the PR shows "behind" or a conflict, merge the latest `origin/main` again and rerun `scripts/ci.sh` (only `scripts/ci.sh web` or `server` when `main` changed only that side; docs-only changes need no rerun).
+  - Update with a merge commit, never a rebase and force-push (force-push is blocked); if history must be rewritten, push it to a new branch name and open a new PR.
 
 ### Review
 - Every change goes through `/ponytail-review` (correctness, security, load, tests, excess code).
