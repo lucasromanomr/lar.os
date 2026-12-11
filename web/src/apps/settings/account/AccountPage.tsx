@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { accountApi } from "@/api/account";
-import { ListGroup, Spinner } from "@/design";
+import { ListGroup, LoadingView } from "@/design";
 import { t } from "@/i18n";
 import shared from "../Settings.module.css";
 import { useAction } from "../useAction";
@@ -16,7 +16,7 @@ export function AccountPage() {
   const profile = useProfile();
   const action = useAction();
   const sessions = useResource(useCallback(() => accountApi.sessions(), []));
-  if (!profile) return <Spinner label={t("common.loading")} />;
+  if (!profile) return <LoadingView label={t("common.loading")} />;
   return (
     <div className={shared.page}>
       <ProfileHero profile={profile} action={action} />

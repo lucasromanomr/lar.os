@@ -1,7 +1,7 @@
 import { Layers, Plus } from "@/design/icons";
 import { useState } from "react";
 import type { StoreSourceDto } from "@/api/apps";
-import { AppIcon, Badge, Button, ListGroup, ListRow, Spinner } from "@/design";
+import { AppIcon, Badge, Button, ListGroup, ListRow, LoadingView } from "@/design";
 import { t } from "@/i18n";
 import { AddSourceDialog } from "./AddSourceDialog";
 import { SourceRow } from "./SourceRow";
@@ -17,7 +17,7 @@ export function SourcesPage({ sources, onChanged }: Props) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<KnownStore | null>(null);
-  if (!sources) return <Spinner label={t("common.loading")} className={styles.spinner} />;
+  if (!sources) return <LoadingView label={t("common.loading")} />;
   const urls = sources.map((s) => s.url);
   const changed = () => (setError(null), onChanged());
   return (

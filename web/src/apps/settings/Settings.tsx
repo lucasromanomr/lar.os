@@ -1,6 +1,6 @@
 import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { Suspense, useState } from "react";
-import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
+import { AppIcon, IconButton, LoadingView, PageHeader, Sidebar, SidebarItem, SidebarSection, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
 import { useSettingsRequest } from "./navigation";
@@ -71,7 +71,7 @@ export function Settings() {
           <PageHeader leading={leading} eyebrow={t(SECTIONS.find((s) => s.id === page.section)?.titleKey ?? "apps.settings")} title={t(page.titleKey)} />
           {/* Keyed by page so each page settles in when it replaces the last one. */}
           <div key={page.id} className="enter">
-            <Suspense fallback={<Spinner label={t("common.loading")} />}>
+            <Suspense fallback={<LoadingView label={t("common.loading")} />}>
               <page.Component />
             </Suspense>
           </div>
