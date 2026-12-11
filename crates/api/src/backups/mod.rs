@@ -9,12 +9,15 @@ mod list_runs;
 mod list_snapshots;
 mod restore;
 mod run;
+mod schedule_dto;
+mod test;
 mod update_plan;
 
 use axum::Router;
 use axum::routing::{get, post, put};
 use lar_application::backups::{
-    CreatePlan, DeletePlan, GetBackups, ListRuns, ListSnapshots, RestoreSnapshot, StartBackup, UpdatePlan,
+    CreatePlan, DeletePlan, GetBackups, ListRuns, ListSnapshots, RestoreSnapshot, StartBackup,
+    StartRestoreTest, UpdatePlan,
 };
 use lar_domain::DomainError;
 
@@ -24,6 +27,7 @@ pub use dto::{
     RunStateDto, SnapshotDto, SubjectDto, SubjectKindDto,
 };
 pub use restore::{RestoreInputDto, RestoreToDto};
+pub use schedule_dto::{BackupScheduleDto, RestoreTestDto};
 
 /// Use cases of the backups feature.
 #[derive(Debug, Clone)]
@@ -36,6 +40,7 @@ pub struct BackupsState {
     pub runs: ListRuns,
     pub snapshots: ListSnapshots,
     pub restore: RestoreSnapshot,
+    pub test: StartRestoreTest,
 }
 
 /// Routes under `/api/v1/backups`.
@@ -48,6 +53,7 @@ pub fn routes(state: BackupsState) -> Router {
             put(update_plan::handle).delete(delete_plan::handle),
         )
         .route("/plans/{id}/run", post(run::handle))
+        .route("/plans/{id}/test", post(test::handle))
         .route("/plans/{id}/runs", get(list_runs::handle))
         .route("/plans/{id}/snapshots", get(list_snapshots::handle))
         .route("/plans/{id}/snapshots/{snapshot}/restore", post(restore::handle))

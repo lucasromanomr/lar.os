@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use super::{BackupPassword, Retention};
+use super::{BackupPassword, BackupSchedule, RestoreTest, Retention};
 use crate::DomainError;
 use crate::apps::AppId;
 use crate::files::RelativePath;
@@ -41,6 +41,10 @@ pub struct PlanSettings {
     pub retention: Retention,
     /// Stop a running app while its data is copied, so its databases are at rest.
     pub stop_apps: bool,
+    /// When the plan runs by itself.
+    pub schedule: BackupSchedule,
+    /// Test once a month that the copies can be restored.
+    pub restore_test: bool,
 }
 
 impl PlanSettings {
@@ -120,6 +124,10 @@ pub struct BackupPlan {
     pub folder: RelativePath,
     pub password: BackupPassword,
     pub created_at: SystemTime,
+    /// When the schedule was set: scheduled moments before it are not owed.
+    pub schedule_since: SystemTime,
+    /// The newest restore test, if any ran.
+    pub last_test: Option<RestoreTest>,
 }
 
 #[cfg(test)]
@@ -138,6 +146,8 @@ mod tests {
             folders: folders.iter().map(|f| rel(f)).collect(),
             retention: Retention::default(),
             stop_apps: true,
+            schedule: BackupSchedule::default(),
+            restore_test: true,
         }
     }
 

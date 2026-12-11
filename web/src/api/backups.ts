@@ -20,6 +20,8 @@ export const backupsApi = {
   /** Forgets the plan; its copies stay in the folder. */
   remove: (id: number) => request<void>("DELETE", plan(id)),
   run: (id: number) => request<RunDto>("POST", `${plan(id)}/run`),
+  /** Starts the restore test: check the copies, restore one and look for stale items. */
+  test: (id: number) => request<void>("POST", `${plan(id)}/test`),
   runs: (id: number) => request<RunDto[]>("GET", `${plan(id)}/runs`),
   snapshots: (id: number) => request<SnapshotDto[]>("GET", `${plan(id)}/snapshots`),
   restore: (id: number, snapshot: string, to: RestoreToDto) =>
