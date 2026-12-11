@@ -27,6 +27,7 @@ pub struct AppState {
     pub ssh: crate::ssh::SshState,
     pub share_links: crate::share_links::ShareLinksState,
     pub volumes: crate::volumes::VolumesState,
+    pub wireguard: crate::wireguard::WireguardState,
     pub vms: crate::vms::VmsState,
     pub docker_space: crate::docker_space::DockerSpaceState,
     pub imports: crate::imports::ImportsState,
