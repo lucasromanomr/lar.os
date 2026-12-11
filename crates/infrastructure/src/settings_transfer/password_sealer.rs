@@ -38,7 +38,13 @@ fn seal(plain: &[u8], password: &str) -> Result<Vec<u8>, DomainError> {
     getrandom::fill(&mut nonce).map_err(|e| DomainError::external("random", e))?;
     let cipher = XChaCha20Poly1305::new(&key(password, &salt)?);
     let sealed = cipher
-        .encrypt(&XNonce::from(nonce), Payload { msg: plain, aad: MAGIC })
+        .encrypt(
+            &XNonce::from(nonce),
+            Payload {
+                msg: plain,
+                aad: MAGIC,
+            },
+        )
         .map_err(|_| DomainError::external("encrypt", "the settings could not be encrypted"))?;
     Ok([MAGIC.as_slice(), &salt, &nonce, &sealed].concat())
 }
@@ -54,8 +60,19 @@ fn open(file: &[u8], password: &str) -> Result<Vec<u8>, DomainError> {
     let cipher = XChaCha20Poly1305::new(&key(password, salt)?);
     // A wrong password and a damaged file look the same to the tag check.
     cipher
-        .decrypt(&XNonce::from(nonce), Payload { msg: sealed, aad: MAGIC })
-        .map_err(|_| DomainError::invalid("settings_transfer_wrong_password", "wrong password or damaged file"))
+        .decrypt(
+            &XNonce::from(nonce),
+            Payload {
+                msg: sealed,
+                aad: MAGIC,
+            },
+        )
+        .map_err(|_| {
+            DomainError::invalid(
+                "settings_transfer_wrong_password",
+                "wrong password or damaged file",
+            )
+        })
 }
 
 #[async_trait]
@@ -84,17 +101,32 @@ mod tests {
     #[tokio::test]
     async fn round_trip_and_refusals() {
         let password = TransferPassword::parse("a good password").unwrap();
-        let file = PasswordSealer.seal(b"settings".to_vec(), &password).await.unwrap();
+        let file = PasswordSealer
+            .seal(b"settings".to_vec(), &password)
+            .await
+            .unwrap();
         assert!(file.starts_with(MAGIC));
         assert!(!file.windows(8).any(|w| w == b"settings"));
-        assert_eq!(PasswordSealer.open(file.clone(), "a good password").await.unwrap(), b"settings");
-        let wrong = PasswordSealer.open(file.clone(), "another one").await.unwrap_err();
+        assert_eq!(
+            PasswordSealer
+                .open(file.clone(), "a good password")
+                .await
+                .unwrap(),
+            b"settings"
+        );
+        let wrong = PasswordSealer
+            .open(file.clone(), "another one")
+            .await
+            .unwrap_err();
         assert_eq!(wrong.code(), Some("settings_transfer_wrong_password"));
         let mut damaged = file;
         let last = damaged.len() - 1;
         damaged[last] ^= 1;
         assert!(PasswordSealer.open(damaged, "a good password").await.is_err());
-        let other = PasswordSealer.open(b"PK\x03\x04 zip".to_vec(), "x").await.unwrap_err();
+        let other = PasswordSealer
+            .open(b"PK\x03\x04 zip".to_vec(), "x")
+            .await
+            .unwrap_err();
         assert_eq!(other.code(), Some("settings_transfer_not_a_file"));
     }
 }

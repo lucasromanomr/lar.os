@@ -49,5 +49,10 @@ pub async fn handle(
         tokio::time::sleep(delay).await;
         import.restart();
     });
-    Ok((StatusCode::ACCEPTED, Json(ImportedSettingsDto { tables: report.tables })))
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(ImportedSettingsDto {
+            tables: report.tables,
+        }),
+    ))
 }

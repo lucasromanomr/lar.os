@@ -12,8 +12,11 @@ impl TransferPassword {
     pub fn parse(raw: &str) -> Result<Self, DomainError> {
         let n = raw.chars().count();
         if n < MIN_CHARS || n > MAX_CHARS {
-            return Err(DomainError::invalid("settings_transfer_password_short", "the password needs at least 8 characters")
-                .with("min", MIN_CHARS));
+            return Err(DomainError::invalid(
+                "settings_transfer_password_short",
+                "the password needs at least 8 characters",
+            )
+            .with("min", MIN_CHARS));
         }
         Ok(Self(raw.to_owned()))
     }
@@ -35,7 +38,10 @@ mod tests {
 
     #[test]
     fn needs_eight_characters() {
-        assert_eq!(TransferPassword::parse("short").unwrap_err().code(), Some("settings_transfer_password_short"));
+        assert_eq!(
+            TransferPassword::parse("short").unwrap_err().code(),
+            Some("settings_transfer_password_short")
+        );
         assert_eq!(TransferPassword::parse("ãããããããã").unwrap().expose(), "ãããããããã");
         assert!(!format!("{:?}", TransferPassword::parse("very secret").unwrap()).contains("secret"));
     }

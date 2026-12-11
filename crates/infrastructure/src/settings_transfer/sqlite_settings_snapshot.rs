@@ -98,24 +98,39 @@ impl SqliteSettingsSnapshot {
         tokio::fs::create_dir_all(&self.scratch).await.map_err(io)?;
         let mut id = [0u8; 8];
         getrandom::fill(&mut id).map_err(|e| DomainError::external("random", e))?;
-        let name = format!("{kind}-{}.db", id.iter().map(|b| format!("{b:02x}")).collect::<String>());
+        let name = format!(
+            "{kind}-{}.db",
+            id.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        );
         Ok(Scratch(self.scratch.join(name)))
     }
 }
 
 async fn open_copy(path: &Path) -> Result<SqliteConnection, DomainError> {
-    SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(path).foreign_keys(false)).await.map_err(db)
+    SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(path).foreign_keys(false))
+        .await
+        .map_err(db)
 }
 
 /// Table names in `schema` (`main` or `imported`), real tables only.
 async fn tables(conn: &mut SqliteConnection, schema: &str) -> Result<Vec<String>, DomainError> {
-    let sql = format!("SELECT name FROM {schema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_all(&mut *conn).await.map_err(db)
+    let sql =
+        format!("SELECT name FROM {schema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(db)
 }
 
 async fn columns(conn: &mut SqliteConnection, schema: &str, table: &str) -> Result<Vec<String>, DomainError> {
-    let sql = format!("SELECT name FROM pragma_table_info({}, '{schema}')", quoted_literal(table));
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_all(&mut *conn).await.map_err(db)
+    let sql = format!(
+        "SELECT name FROM pragma_table_info({}, '{schema}')",
+        quoted_literal(table)
+    );
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(db)
 }
 
 fn quoted_literal(s: &str) -> String {
@@ -124,23 +139,36 @@ fn quoted_literal(s: &str) -> String {
 
 async fn newest_migration(conn: &mut SqliteConnection, schema: &str) -> Result<i64, DomainError> {
     let sql = format!("SELECT COALESCE(MAX(version), 0) FROM {schema}.{MIGRATIONS}");
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_one(&mut *conn).await.map_err(|_| not_a_file())
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(|_| not_a_file())
 }
 
 #[async_trait]
 impl SettingsSnapshot for SqliteSettingsSnapshot {
     async fn export(&self) -> Result<Vec<u8>, DomainError> {
         let file = self.scratch_file("export").await?;
-        let target = file.0.to_str().ok_or_else(|| io(std::io::Error::other("path is not UTF-8")))?;
-        sqlx::query("VACUUM INTO ?").bind(target).execute(&self.pool).await.map_err(db)?;
+        let target = file
+            .0
+            .to_str()
+            .ok_or_else(|| io(std::io::Error::other("path is not UTF-8")))?;
+        sqlx::query("VACUUM INTO ?")
+            .bind(target)
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
         let mut copy = open_copy(&file.0).await?;
         // Virtual tables take their shadow tables with them, so a second pass drops what is left.
         for _ in 0..2 {
             for table in tables(&mut copy, "main").await? {
                 if table != MIGRATIONS && !TRANSFERABLE.contains(&table.as_str()) {
-                    let _ = sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE IF EXISTS {}", quoted(&table))))
-                        .execute(&mut copy)
-                        .await;
+                    let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
+                        "DROP TABLE IF EXISTS {}",
+                        quoted(&table)
+                    )))
+                    .execute(&mut copy)
+                    .await;
                 }
             }
         }
@@ -155,9 +183,16 @@ impl SettingsSnapshot for SqliteSettingsSnapshot {
         }
         let file = self.scratch_file("import").await?;
         tokio::fs::write(&file.0, &plain).await.map_err(io)?;
-        let path = file.0.to_str().ok_or_else(|| io(std::io::Error::other("path is not UTF-8")))?;
+        let path = file
+            .0
+            .to_str()
+            .ok_or_else(|| io(std::io::Error::other("path is not UTF-8")))?;
         let mut conn = self.pool.acquire().await.map_err(db)?;
-        sqlx::query("ATTACH DATABASE ? AS imported").bind(path).execute(&mut *conn).await.map_err(|_| not_a_file())?;
+        sqlx::query("ATTACH DATABASE ? AS imported")
+            .bind(path)
+            .execute(&mut *conn)
+            .await
+            .map_err(|_| not_a_file())?;
         let result = replace(&mut conn).await;
         let _ = sqlx::query("DETACH DATABASE imported").execute(&mut *conn).await;
         result
@@ -170,34 +205,62 @@ async fn replace(conn: &mut SqliteConnection) -> Result<ImportReport, DomainErro
     let ours = tables(conn, "main").await?;
     // A file without accounts would lock everyone out.
     let accounts: i64 = if theirs.iter().any(|t| t == "auth_users") {
-        sqlx::query_scalar("SELECT COUNT(*) FROM imported.auth_users").fetch_one(&mut *conn).await.map_err(|_| not_a_file())?
+        sqlx::query_scalar("SELECT COUNT(*) FROM imported.auth_users")
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(|_| not_a_file())?
     } else {
         0
     };
     if accounts == 0 {
         return Err(not_a_file());
     }
-    let (their_version, our_version) = (newest_migration(conn, "imported").await?, newest_migration(conn, "main").await?);
+    let (their_version, our_version) = (
+        newest_migration(conn, "imported").await?,
+        newest_migration(conn, "main").await?,
+    );
     if their_version > our_version {
-        return Err(DomainError::invalid("settings_transfer_newer", "the file comes from a newer LarOS; update first"));
+        return Err(DomainError::invalid(
+            "settings_transfer_newer",
+            "the file comes from a newer LarOS; update first",
+        ));
     }
     let mut tx = conn.begin().await.map_err(db)?;
-    sqlx::query("PRAGMA defer_foreign_keys = ON").execute(&mut *tx).await.map_err(db)?;
+    sqlx::query("PRAGMA defer_foreign_keys = ON")
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?;
     let mut count = 0;
     // Children first when clearing, so cascades never touch rows already copied.
     for table in TRANSFERABLE.iter().rev().filter(|t| ours.iter().any(|o| o == *t)) {
-        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM main.{}", quoted(table)))).execute(&mut *tx).await.map_err(db)?;
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM main.{}", quoted(table))))
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
     }
-    for table in TRANSFERABLE.iter().filter(|t| ours.iter().any(|o| o == *t) && theirs.iter().any(|o| o == *t)) {
+    for table in TRANSFERABLE
+        .iter()
+        .filter(|t| ours.iter().any(|o| o == *t) && theirs.iter().any(|o| o == *t))
+    {
         let their_columns = columns(&mut tx, "imported", table).await?;
-        let shared: Vec<String> =
-            columns(&mut tx, "main", table).await?.into_iter().filter(|c| their_columns.contains(c)).map(|c| quoted(&c)).collect();
+        let shared: Vec<String> = columns(&mut tx, "main", table)
+            .await?
+            .into_iter()
+            .filter(|c| their_columns.contains(c))
+            .map(|c| quoted(&c))
+            .collect();
         if shared.is_empty() {
             continue;
         }
         let list = shared.join(", ");
-        let sql = format!("INSERT INTO main.{t} ({list}) SELECT {list} FROM imported.{t}", t = quoted(table));
-        sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&mut *tx).await.map_err(incompatible)?;
+        let sql = format!(
+            "INSERT INTO main.{t} ({list}) SELECT {list} FROM imported.{t}",
+            t = quoted(table)
+        );
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&mut *tx)
+            .await
+            .map_err(incompatible)?;
         count += 1;
     }
     tx.commit().await.map_err(incompatible)?;
@@ -206,7 +269,10 @@ async fn replace(conn: &mut SqliteConnection) -> Result<ImportReport, DomainErro
 
 fn incompatible(e: sqlx::Error) -> DomainError {
     tracing::warn!(error = %e, "settings import refused");
-    DomainError::invalid("settings_transfer_incompatible", "the file's settings do not fit this LarOS")
+    DomainError::invalid(
+        "settings_transfer_incompatible",
+        "the file's settings do not fit this LarOS",
+    )
 }
 
 #[cfg(test)]

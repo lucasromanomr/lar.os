@@ -25,17 +25,32 @@ impl std::fmt::Debug for ImportSettings {
 }
 
 impl ImportSettings {
-    pub fn new(snapshot: Arc<dyn SettingsSnapshot>, sealer: Arc<dyn SettingsSealer>, restart: Arc<dyn ServerRestart>) -> Self {
-        Self { snapshot, sealer, restart, done: Arc::default() }
+    pub fn new(
+        snapshot: Arc<dyn SettingsSnapshot>,
+        sealer: Arc<dyn SettingsSealer>,
+        restart: Arc<dyn ServerRestart>,
+    ) -> Self {
+        Self {
+            snapshot,
+            sealer,
+            restart,
+            done: Arc::default(),
+        }
     }
 
     /// Takes the settings in. The caller answers, then calls [`Self::restart`].
     pub async fn execute(&self, file: Vec<u8>, password: &str) -> Result<ImportReport, DomainError> {
         if file.len() > MAX_FILE_BYTES {
-            return Err(DomainError::invalid("settings_transfer_not_a_file", "the file is too large"));
+            return Err(DomainError::invalid(
+                "settings_transfer_not_a_file",
+                "the file is too large",
+            ));
         }
         if self.done.load(Ordering::Acquire) {
-            return Err(DomainError::conflict("settings_transfer_restarting", "LarOS is restarting"));
+            return Err(DomainError::conflict(
+                "settings_transfer_restarting",
+                "LarOS is restarting",
+            ));
         }
         let plain = self.sealer.open(file, password).await?;
         let report = self.snapshot.import(plain).await?;
@@ -107,7 +122,10 @@ mod tests {
         let fake = Arc::new(Fake::default());
         *fake.settings.lock().unwrap() = b"settings".to_vec();
         let export = ExportSettings::new(fake.clone(), fake.clone());
-        assert_eq!(export.execute("short").await.unwrap_err().code(), Some("settings_transfer_password_short"));
+        assert_eq!(
+            export.execute("short").await.unwrap_err().code(),
+            Some("settings_transfer_password_short")
+        );
         let file = export.execute("a good password").await.unwrap();
 
         let import = ImportSettings::new(fake.clone(), fake.clone(), fake.clone());
@@ -116,9 +134,19 @@ mod tests {
         let err = import.execute(file.clone(), "wrong password").await.unwrap_err();
         assert_eq!(err.code(), Some("settings_transfer_wrong_password"));
         *fake.settings.lock().unwrap() = Vec::new();
-        assert_eq!(import.execute(file.clone(), "a good password").await.unwrap().tables, 3);
+        assert_eq!(
+            import
+                .execute(file.clone(), "a good password")
+                .await
+                .unwrap()
+                .tables,
+            3
+        );
         assert_eq!(*fake.settings.lock().unwrap(), b"settings");
-        assert_eq!(import.execute(file, "a good password").await.unwrap_err().code(), Some("settings_transfer_restarting"));
+        assert_eq!(
+            import.execute(file, "a good password").await.unwrap_err().code(),
+            Some("settings_transfer_restarting")
+        );
         import.restart();
         assert_eq!(fake.restarts.load(Ordering::SeqCst), 1);
     }

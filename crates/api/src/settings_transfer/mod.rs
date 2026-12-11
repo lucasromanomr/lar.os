@@ -11,7 +11,7 @@ use axum::routing::post;
 use lar_application::settings_transfer::{ExportSettings, ImportSettings};
 use lar_domain::settings_transfer::MAX_FILE_BYTES;
 
-pub use export::ExportSettingsDto;
+pub use export::{ExportSettingsDto, ExportedSettingsDto};
 pub use import::{ImportSettingsDto, ImportedSettingsDto};
 
 /// Use cases of the settings transfer.
@@ -28,6 +28,9 @@ pub fn routes(state: SettingsTransferState) -> Router {
     Router::new()
         .route("/export", post(export::handle))
         // The file travels as base64 inside JSON: a third larger than the file itself.
-        .route("/import", post(import::handle).layer(DefaultBodyLimit::max(MAX_FILE_BYTES / 3 * 4 + 64 * 1024)))
+        .route(
+            "/import",
+            post(import::handle).layer(DefaultBodyLimit::max(MAX_FILE_BYTES / 3 * 4 + 64 * 1024)),
+        )
         .with_state(state)
 }

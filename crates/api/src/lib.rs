@@ -87,7 +87,10 @@ pub fn router(state: AppState) -> Router {
             apps::routes(state.apps).merge(apps::job_routes(state.app_jobs)),
         )
         .nest("/api/v1/settings", settings::routes(state.settings))
-        .nest("/api/v1/settings-transfer", settings_transfer::routes(state.settings_transfer))
+        .nest(
+            "/api/v1/settings-transfer",
+            settings_transfer::routes(state.settings_transfer),
+        )
         .nest("/api/v1/terminal", terminal::routes(state.terminal))
         .nest("/api/v1/gateway", gateway::routes(state.gateway))
         .nest("/api/v1/certificates", certificates::routes(state.certificates))

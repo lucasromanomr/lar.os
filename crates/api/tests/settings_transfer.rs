@@ -65,12 +65,17 @@ fn app(fake: &Arc<Fake>) -> Router {
     Router::new().nest("/api/v1/settings-transfer", settings_transfer::routes(state))
 }
 
-async fn post(app: &Router, uri: &str, body: Value) -> (StatusCode, Option<String>, Vec<u8>) {
-    let req = Request::post(uri).header(header::CONTENT_TYPE, "application/json").body(Body::from(body.to_string())).unwrap();
+async fn post(app: &Router, uri: &str, body: Value) -> (StatusCode, Vec<u8>) {
+    let req = Request::post(uri)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
     let res = app.clone().oneshot(req).await.unwrap();
-    let disposition = res.headers().get(header::CONTENT_DISPOSITION).map(|v| v.to_str().unwrap().to_owned());
     let status = res.status();
-    (status, disposition, res.into_body().collect().await.unwrap().to_bytes().to_vec())
+    (
+        status,
+        res.into_body().collect().await.unwrap().to_bytes().to_vec(),
+    )
 }
 
 #[tokio::test]
@@ -78,17 +83,38 @@ async fn export_downloads_and_import_restarts() {
     let fake = Arc::new(Fake::default());
     *fake.settings.lock().unwrap() = b"db".to_vec();
     let app = app(&fake);
-    let (status, _, body) = post(&app, "/api/v1/settings-transfer/export", json!({ "password": "short" })).await;
+    let (status, body) = post(
+        &app,
+        "/api/v1/settings-transfer/export",
+        json!({ "password": "short" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(String::from_utf8(body).unwrap().contains("settings_transfer_password_short"));
-    let (status, disposition, file) = post(&app, "/api/v1/settings-transfer/export", json!({ "password": "long enough" })).await;
+    assert!(
+        String::from_utf8(body)
+            .unwrap()
+            .contains("settings_transfer_password_short")
+    );
+    let (status, body) = post(
+        &app,
+        "/api/v1/settings-transfer/export",
+        json!({ "password": "long enough" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
-    assert!(disposition.unwrap().contains("laros-settings.larsettings"));
+    let file = serde_json::from_slice::<Value>(&body).unwrap()["file"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let file = STANDARD.decode(file).unwrap();
 
     let wrong = json!({ "file": STANDARD.encode(&file), "password": "not it at all" });
-    assert_eq!(post(&app, "/api/v1/settings-transfer/import", wrong).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        post(&app, "/api/v1/settings-transfer/import", wrong).await.0,
+        StatusCode::BAD_REQUEST
+    );
     let right = json!({ "file": STANDARD.encode(&file), "password": "long enough" });
-    let (status, _, body) = post(&app, "/api/v1/settings-transfer/import", right).await;
+    let (status, body) = post(&app, "/api/v1/settings-transfer/import", right).await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(serde_json::from_slice::<Value>(&body).unwrap()["tables"], 5);
     tokio::time::sleep(Duration::from_millis(50)).await;

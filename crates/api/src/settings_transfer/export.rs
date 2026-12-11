@@ -2,9 +2,9 @@
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::header;
-use axum::response::IntoResponse;
-use serde::Deserialize;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::SettingsTransferState;
@@ -24,18 +24,21 @@ impl std::fmt::Debug for ExportSettingsDto {
     }
 }
 
-/// The sealed settings file, as a download.
+/// The sealed file, in base64 like the import takes it; the browser saves it as a download.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ExportedSettingsDto {
+    pub file: String,
+}
+
+/// Seals the settings with the chosen password.
 pub async fn handle(
     State(state): State<SettingsTransferState>,
     Json(body): Json<ExportSettingsDto>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<Json<ExportedSettingsDto>, ApiError> {
     let file = state.export.execute(&body.password).await?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, "application/octet-stream"),
-            (header::CONTENT_DISPOSITION, "attachment; filename=\"laros-settings.larsettings\""),
-            (header::CACHE_CONTROL, "no-store"),
-        ],
-        file,
-    ))
+    Ok(Json(ExportedSettingsDto {
+        file: STANDARD.encode(file),
+    }))
 }

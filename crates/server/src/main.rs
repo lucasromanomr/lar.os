@@ -574,7 +574,8 @@ async fn main() -> anyhow::Result<()> {
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
-    let settings_transfer = settings_transfer_wiring::build(transfer_db, &config.data_dir, Arc::new(restart.clone()));
+    let settings_transfer =
+        settings_transfer_wiring::build(transfer_db, &config.data_dir, Arc::new(restart.clone()));
     let authenticate = Authenticate::new(sessions.clone(), clock.clone());
     let login = Login::new(
         users.clone(),

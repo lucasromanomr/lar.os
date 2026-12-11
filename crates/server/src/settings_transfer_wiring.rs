@@ -12,7 +12,10 @@ use lar_infrastructure::settings_transfer::{PasswordSealer, SqliteSettingsSnapsh
 
 /// The feature's state. Temporary copies go to `<data>/cache/settings-transfer`.
 pub fn build(db: SqlitePool, data_dir: &Path, restart: Arc<dyn ServerRestart>) -> SettingsTransferState {
-    let snapshot = Arc::new(SqliteSettingsSnapshot::new(db, data_dir.join("cache").join("settings-transfer")));
+    let snapshot = Arc::new(SqliteSettingsSnapshot::new(
+        db,
+        data_dir.join("cache").join("settings-transfer"),
+    ));
     let sealer = Arc::new(PasswordSealer);
     SettingsTransferState {
         export: ExportSettings::new(snapshot.clone(), sealer.clone()),
