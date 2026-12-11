@@ -11,7 +11,7 @@ describe("parseLayout", () => {
       widgets: [
         { id: "a", kind: "system", size: "huge", info: ["cpu", "bogus"] },
         { id: "a", kind: "storage" },
-        { id: "b", kind: "weather" },
+        { id: "b", kind: "stocks" },
         { id: "c", kind: "network", info: [] },
       ],
       apps: ["files", 3, "files", "store"],
