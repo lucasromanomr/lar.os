@@ -5,6 +5,7 @@ import { SystemLogsGroup } from "./SystemLogsGroup";
 import { DnsGroup } from "./DnsGroup";
 import { FactoryResetGroup } from "./FactoryResetGroup";
 import { SshGroup } from "./SshGroup";
+import { SettingsTransferGroup } from "./transfer/SettingsTransferGroup";
 
 /**
  * Advanced: low-level tools for when something goes wrong or needs tuning, kept out of the
@@ -18,6 +19,7 @@ export function AdvancedPage() {
       <DiagnosticsGroup />
       <SshGroup />
       <DnsGroup />
+      <SettingsTransferGroup />
       {/* Danger zone: always last. */}
       <FactoryResetGroup />
     </div>
