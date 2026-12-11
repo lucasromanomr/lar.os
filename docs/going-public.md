@@ -10,6 +10,7 @@ The checklist for turning the private `lucasromanomr/lar` into the public `lucas
 - [x] CI workflow (`.github/workflows/ci.yml`) with the checks **server** and **web**, skipped while private
 - [x] Release workflow (`.github/workflows/release.yml`), `scripts/build-release.sh` (arm64 + x86_64), `scripts/release.sh` ([releasing.md](releasing.md))
 - [x] In-app updater following GitHub Releases on the Stable or Beta channel ([features/updates.md](features/updates.md))
+- [x] Project page in `site/` (what LarOS is, how it works, install), published by `.github/workflows/pages.yml`
 - [x] One-line installer `deploy/get.sh`, requirements and install/update/remove guide ([install.md](install.md))
 - [ ] No secrets in the history (checked: no tokens or keys; only private LAN addresses in tests)
 - [ ] Decide about the e-mail address in old commits (below)
@@ -30,6 +31,7 @@ Run `scripts/go-public.sh` on the Mac, or do the same by hand:
 3. **Actions**: allowed; workflow token read-only; Actions cannot approve pull requests.
 4. **Visibility**: Settings › General › Danger zone › Change visibility › Public. From now on Actions minutes are free and `ci.yml` runs on every pull request.
 5. **Security**: private vulnerability reporting and Dependabot alerts on.
+   **Pages**: Settings › Pages › Source = GitHub Actions; `.github/workflows/pages.yml` publishes `site/` to `https://lucasromanomr.github.io/lar.os/`.
 6. **Protect `main`** (Settings › Branches, after step 4: free private repositories cannot use protection):
    - require a pull request with 1 approval from a code owner (`CODEOWNERS` = the owner), dismiss stale approvals;
    - require the status checks `server` and `web`, branch up to date;
