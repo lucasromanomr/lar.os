@@ -3,7 +3,8 @@ import { ApiError } from "@/api/client";
 import type { Link } from "@/api/links";
 import { Button, Dialog, TextField } from "@/design";
 import { t } from "@/i18n";
-import { normalizeUrl } from "./linkVisual";
+import { LinkIconField } from "./LinkIconField";
+import { type LinkIconKind, normalizeUrl } from "./linkVisual";
 import { addLink, updateLink } from "./linksStore";
 import styles from "./Links.module.css";
 
@@ -20,11 +21,13 @@ function errorText(error: unknown): string {
   return t("links.error.generic");
 }
 
-/** Add or edit a link shortcut: a name and an address (a bare host gets https://). */
+/** Add or edit a link shortcut: a name, an address (a bare host gets https://) and its picture. */
 export function LinkDialog({ link, onClose }: Props) {
   const formId = useId();
   const [title, setTitle] = useState(link?.title ?? "");
   const [url, setUrl] = useState(link?.url ?? "");
+  const [icon, setIcon] = useState<LinkIconKind>((link?.icon as LinkIconKind | undefined) ?? "favicon");
+  const [iconUrl, setIconUrl] = useState(link?.iconUrl ?? "");
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -32,7 +35,7 @@ export function LinkDialog({ link, onClose }: Props) {
     event.preventDefault();
     setSaving(true);
     setError(undefined);
-    const input = { title: title.trim(), url: normalizeUrl(url) };
+    const input = { title: title.trim(), url: normalizeUrl(url), icon, ...(icon === "image" ? { iconUrl: normalizeUrl(iconUrl) } : {}) };
     try {
       await (link ? updateLink(link.id, input) : addLink(input));
       onClose();
@@ -52,7 +55,7 @@ export function LinkDialog({ link, onClose }: Props) {
       actions={
         <>
           <Button onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
-          <Button variant="primary" type="submit" form={formId} disabled={saving || !title.trim() || !url.trim()}>
+          <Button variant="primary" type="submit" form={formId} disabled={saving || !title.trim() || !url.trim() || (icon === "image" && !iconUrl.trim())}>
             {t(link ? "common.save" : "links.addButton")}
           </Button>
         </>
@@ -72,6 +75,7 @@ export function LinkDialog({ link, onClose }: Props) {
           error={error}
           onChange={(e) => setUrl(e.currentTarget.value)}
         />
+        <LinkIconField url={url} icon={icon} onIcon={setIcon} iconUrl={iconUrl} onIconUrl={setIconUrl} />
       </form>
     </Dialog>
   );

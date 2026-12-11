@@ -1,6 +1,7 @@
 //! Routes under `/api/v1/links`: link shortcuts on the desktop and home screen.
 
 mod add;
+mod icon;
 mod list;
 mod remove;
 mod update;
@@ -9,9 +10,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use axum::routing::{get, put};
-use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
+use lar_application::links::{AddLink, LinkIconImage, ListLinks, RemoveLink, UpdateLink};
 use lar_domain::DomainError;
-use lar_domain::links::{Link, LinkTitle, LinkUrl, NewLink};
+use lar_domain::links::{Link, LinkIcon, LinkTitle, LinkUrl, NewLink};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -24,6 +25,7 @@ pub struct LinksState {
     pub add: AddLink,
     pub update: UpdateLink,
     pub remove: RemoveLink,
+    pub icon: LinkIconImage,
 }
 
 /// Routes under `/api/v1/links`.
@@ -31,6 +33,8 @@ pub fn routes(state: LinksState) -> Router {
     Router::new()
         .route("/", get(list::handle).post(add::handle))
         .route("/{id}", put(update::handle).delete(remove::handle))
+        .route("/{id}/icon", get(icon::saved))
+        .route("/icon-preview", get(icon::preview))
         .with_state(state)
 }
 
@@ -43,6 +47,17 @@ pub struct LinkInputDto {
     pub title: String,
     /// `http://` or `https://`, without a user name or password.
     pub url: String,
+    /// What the tile shows: `favicon` (the default when left out), `glyph` or `image`.
+    #[ts(optional)]
+    pub icon: Option<String>,
+    /// The picture's address, for an `image` icon.
+    #[ts(optional)]
+    pub icon_url: Option<String>,
+}
+
+/// The icon a submitted link asks for; the site's own when none is given.
+pub(crate) fn icon_of(kind: Option<&str>, url: Option<&str>) -> Result<LinkIcon, DomainError> {
+    kind.map_or(Ok(LinkIcon::Favicon), |kind| LinkIcon::parse(kind, url))
 }
 
 impl TryFrom<LinkInputDto> for NewLink {
@@ -52,6 +67,7 @@ impl TryFrom<LinkInputDto> for NewLink {
         Ok(Self {
             title: LinkTitle::parse(&dto.title)?,
             url: LinkUrl::parse(&dto.url)?,
+            icon: icon_of(dto.icon.as_deref(), dto.icon_url.as_deref())?,
         })
     }
 }
@@ -65,6 +81,10 @@ pub struct LinkDto {
     pub id: i64,
     pub title: String,
     pub url: String,
+    /// `favicon`, `glyph` or `image`.
+    pub icon: String,
+    /// The picture's address, for an `image` icon.
+    pub icon_url: Option<String>,
     /// RFC 3339, UTC.
     pub created_at: String,
 }
@@ -75,6 +95,8 @@ impl From<Link> for LinkDto {
             id: l.id,
             title: l.title.to_string(),
             url: l.url.to_string(),
+            icon: l.icon.kind().to_owned(),
+            icon_url: l.icon.image_url().map(LinkUrl::to_string),
             created_at: rfc3339(l.created_at),
         }
     }

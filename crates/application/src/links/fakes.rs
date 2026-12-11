@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::links::{Link, LinkStore, LinkTitle, LinkUrl, NewLink};
+use lar_domain::links::{Link, LinkIcon, LinkStore, LinkTitle, LinkUrl, NewLink};
 
 #[derive(Default)]
 pub struct MemoryLinks(Mutex<Vec<Link>>);
@@ -15,6 +15,7 @@ pub fn new_link(title: &str, url: &str) -> NewLink {
     NewLink {
         title: LinkTitle::parse(title).unwrap(),
         url: LinkUrl::parse(url).unwrap(),
+        icon: LinkIcon::Favicon,
     }
 }
 
@@ -31,6 +32,7 @@ impl LinkStore for MemoryLinks {
             id,
             title: link.title.clone(),
             url: link.url.clone(),
+            icon: link.icon.clone(),
             created_at: SystemTime::UNIX_EPOCH,
         };
         links.push(saved.clone());
@@ -45,6 +47,7 @@ impl LinkStore for MemoryLinks {
             .ok_or_else(|| DomainError::NotFound(format!("link {id}")))?;
         saved.title = link.title.clone();
         saved.url = link.url.clone();
+        saved.icon = link.icon.clone();
         Ok(saved.clone())
     }
 
@@ -56,5 +59,26 @@ impl LinkStore for MemoryLinks {
             return Err(DomainError::NotFound(format!("link {id}")));
         }
         Ok(())
+    }
+}
+
+/// Hands out a fixed picture and records what was asked for.
+#[derive(Default)]
+pub struct FakeIcons(pub Mutex<Vec<String>>);
+
+pub fn gif() -> lar_domain::links::IconImage {
+    lar_domain::links::IconImage::from_bytes(b"GIF89a".to_vec()).unwrap()
+}
+
+#[async_trait]
+impl lar_domain::links::IconFetcher for FakeIcons {
+    async fn site_icon(&self, page: &LinkUrl) -> Result<lar_domain::links::IconImage, DomainError> {
+        self.0.lock().unwrap().push(format!("site {page}"));
+        Ok(gif())
+    }
+
+    async fn image(&self, url: &LinkUrl) -> Result<lar_domain::links::IconImage, DomainError> {
+        self.0.lock().unwrap().push(format!("image {url}"));
+        Ok(gif())
     }
 }
