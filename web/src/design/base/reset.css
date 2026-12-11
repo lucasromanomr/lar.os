@@ -62,6 +62,18 @@ body {
   height: 100%;
 }
 
+/*
+ * While lib/viewport.ts relays the page out (back from the background, a resize, a rotation),
+ * the interface and every glass pane get a layer of their own for two frames. Making and
+ * dropping those layers forces WebKit to paint them again: after a resume iOS can keep stale
+ * layers and show the glass panes blank (no background, no blur). Opacity, not transform, so
+ * fixed layers inside keep the screen as their containing block.
+ */
+:root[data-relayout] #root,
+:root[data-relayout] :where(.material, .material-thick)::before {
+  will-change: opacity;
+}
+
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure {
   margin: 0;
 }
