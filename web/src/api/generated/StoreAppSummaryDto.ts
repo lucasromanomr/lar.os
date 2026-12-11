@@ -3,4 +3,12 @@
 /**
  * One app in a store listing: light, without description or Compose file.
  */
-export type StoreAppSummaryDto = { id: string, name: string, tagline: string, category: string, developer: string, icon: string, thumbnail: string | null, architectures: Array<string>, version: string, webPort: number | null, };
+export type StoreAppSummaryDto = { id: string, name: string, tagline: string, category: string, developer: string, icon: string, thumbnail: string | null, architectures: Array<string>, version: string, webPort: number | null, 
+/**
+ * When the catalog last changed the app, as the catalog wrote it (usually `YYYY-MM-DD`).
+ */
+updatedAt: string | null, 
+/**
+ * Whether the app is made for this server's architecture (only those can be installed).
+ */
+runsHere: boolean, };

@@ -3,13 +3,20 @@ import type { LinkDto } from "./generated/LinkDto";
 import type { LinkInputDto } from "./generated/LinkInputDto";
 
 let links: LinkDto[] = [
-  { id: 1, title: "Router", url: "http://192.168.1.1", createdAt: "2026-12-01T12:00:00Z" },
-  { id: 2, title: "Home Assistant", url: "http://192.168.8.181:8123", createdAt: "2026-12-02T12:00:00Z" },
+  { id: 1, title: "Router", url: "http://192.168.1.1", icon: "favicon", iconUrl: null, createdAt: "2026-12-01T12:00:00Z" },
+  { id: 2, title: "Home Assistant", url: "http://192.168.8.181:8123", icon: "favicon", iconUrl: null, createdAt: "2026-12-02T12:00:00Z" },
 ];
 let nextId = 3;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const fields = (input: LinkInputDto) => ({
+  title: input.title.trim(),
+  url: input.url.trim(),
+  icon: input.icon ?? "favicon",
+  iconUrl: input.icon === "image" ? (input.iconUrl ?? null) : null,
+});
 
 /** Answers a links request; the mock does not re-check titles and addresses like the server. */
 export function mockLinks(method: string, path: string, body: unknown): Response {
@@ -17,7 +24,7 @@ export function mockLinks(method: string, path: string, body: unknown): Response
   const input = body as LinkInputDto;
   if (method === "GET") return json(200, links);
   if (method === "POST") {
-    const link = { id: nextId++, title: input.title.trim(), url: input.url.trim(), createdAt: new Date().toISOString() };
+    const link = { id: nextId++, ...fields(input), createdAt: new Date().toISOString() };
     links = [...links, link];
     return json(201, link);
   }
@@ -27,7 +34,7 @@ export function mockLinks(method: string, path: string, body: unknown): Response
     links = links.filter((l) => l.id !== id);
     return new Response(null, { status: 204 });
   }
-  const updated = { ...found, title: input.title.trim(), url: input.url.trim() };
+  const updated = { ...found, ...fields(input) };
   links = links.map((l) => (l.id === id ? updated : l));
   return json(200, updated);
 }

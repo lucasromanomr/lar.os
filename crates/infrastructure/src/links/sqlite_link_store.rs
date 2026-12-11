@@ -2,7 +2,7 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::links::{Link, LinkStore, LinkTitle, LinkUrl, NewLink};
+use lar_domain::links::{Link, LinkIcon, LinkStore, LinkTitle, LinkUrl, NewLink};
 use sqlx::SqlitePool;
 
 /// Link shortcuts in the `links_entries` table.
@@ -22,6 +22,8 @@ struct Row {
     id: i64,
     title: String,
     url: String,
+    icon_kind: String,
+    icon_url: Option<String>,
     created_at: i64,
 }
 
@@ -42,6 +44,7 @@ impl TryFrom<Row> for Link {
             id: r.id,
             title: LinkTitle::parse(&r.title).map_err(stored)?,
             url: LinkUrl::parse(&r.url).map_err(stored)?,
+            icon: LinkIcon::parse(&r.icon_kind, r.icon_url.as_deref()).map_err(stored)?,
             created_at: SystemTime::UNIX_EPOCH
                 + Duration::from_secs(u64::try_from(r.created_at).unwrap_or(0)),
         })
@@ -51,21 +54,24 @@ impl TryFrom<Row> for Link {
 #[async_trait]
 impl LinkStore for SqliteLinkStore {
     async fn list(&self) -> Result<Vec<Link>, DomainError> {
-        let rows: Vec<Row> =
-            sqlx::query_as("SELECT id, title, url, created_at FROM links_entries ORDER BY id")
-                .fetch_all(&self.pool)
-                .await
-                .map_err(db)?;
+        let rows: Vec<Row> = sqlx::query_as(
+            "SELECT id, title, url, icon_kind, icon_url, created_at FROM links_entries ORDER BY id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
         rows.into_iter().map(Link::try_from).collect()
     }
 
     async fn add(&self, link: &NewLink) -> Result<Link, DomainError> {
         let row: Row = sqlx::query_as(
-            "INSERT INTO links_entries (title, url, created_at) VALUES (?, ?, unixepoch())
-             RETURNING id, title, url, created_at",
+            "INSERT INTO links_entries (title, url, icon_kind, icon_url, created_at)
+             VALUES (?, ?, ?, ?, unixepoch()) RETURNING id, title, url, icon_kind, icon_url, created_at",
         )
         .bind(link.title.as_str())
         .bind(link.url.as_str())
+        .bind(link.icon.kind())
+        .bind(link.icon.image_url().map(LinkUrl::as_str))
         .fetch_one(&self.pool)
         .await
         .map_err(db)?;
@@ -74,11 +80,13 @@ impl LinkStore for SqliteLinkStore {
 
     async fn update(&self, id: i64, link: &NewLink) -> Result<Link, DomainError> {
         let row: Option<Row> = sqlx::query_as(
-            "UPDATE links_entries SET title = ?, url = ? WHERE id = ?
-             RETURNING id, title, url, created_at",
+            "UPDATE links_entries SET title = ?, url = ?, icon_kind = ?, icon_url = ? WHERE id = ?
+             RETURNING id, title, url, icon_kind, icon_url, created_at",
         )
         .bind(link.title.as_str())
         .bind(link.url.as_str())
+        .bind(link.icon.kind())
+        .bind(link.icon.image_url().map(LinkUrl::as_str))
         .bind(id)
         .fetch_optional(&self.pool)
         .await
@@ -109,6 +117,7 @@ mod tests {
         NewLink {
             title: LinkTitle::parse(title).unwrap(),
             url: LinkUrl::parse(url).unwrap(),
+            icon: LinkIcon::Favicon,
         }
     }
 
@@ -141,5 +150,18 @@ mod tests {
             Err(DomainError::NotFound(_))
         ));
         assert_eq!(titles(store.list().await.unwrap()), ["Modem"]);
+    }
+
+    #[tokio::test]
+    async fn keeps_the_icon_choice() {
+        let store = SqliteLinkStore::new(db::memory().await.unwrap());
+        let mut logo = link("Logo", "https://example.com");
+        logo.icon = LinkIcon::parse("image", Some("https://cdn.example.com/l.png")).unwrap();
+        let saved = store.add(&logo).await.unwrap();
+        assert_eq!(saved.icon, logo.icon);
+        let mut plain = logo.clone();
+        plain.icon = LinkIcon::Glyph;
+        store.update(saved.id, &plain).await.unwrap();
+        assert_eq!(store.list().await.unwrap()[0].icon, LinkIcon::Glyph);
     }
 }

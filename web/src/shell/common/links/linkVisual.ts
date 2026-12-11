@@ -1,6 +1,7 @@
 // Pure helpers for link shortcuts: what the user typed becomes an address, and every
 // address gets a stable icon colour.
 
+import type { Link } from "@/api/links";
 import type { Tone } from "@/design";
 
 /** Colours a link tile can take; a host always maps to the same one. */
@@ -27,7 +28,32 @@ export function hostOf(url: string): string {
 
 /** A tone picked from the host, so two links to one site share a colour. */
 export function toneFor(url: string): Tone {
-  let hash = 0;
-  for (const char of hostOf(url).toLowerCase()) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  return TONES[hash % TONES.length] ?? "blue";
+  return TONES[hashOf(hostOf(url).toLowerCase()) % TONES.length] ?? "blue";
+}
+
+/** What a link tile shows: the site's own icon, a plain coloured tile or a chosen picture. */
+export type LinkIconKind = "favicon" | "glyph" | "image";
+
+/** A small stable hash of `text`. */
+function hashOf(text: string): number {
+  let h = 0;
+  for (const char of text) h = (h * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  return h;
+}
+
+/**
+ * Where the tile's picture comes from (the server fetches it), or null for a plain tile. The
+ * address carries a version, so the browser's one-day cache never shows an old picture.
+ */
+export function linkIconSrc(link: Pick<Link, "id" | "url" | "icon" | "iconUrl">): string | null {
+  if (link.icon === "glyph") return null;
+  return `/api/v1/links/${link.id}/icon?v=${hashOf(`${link.url} ${link.icon} ${link.iconUrl ?? ""}`).toString(36)}`;
+}
+
+/** The picture a link being edited would show, or null for a plain tile or nothing to fetch yet. */
+export function linkPreviewSrc(url: string, icon: LinkIconKind, iconUrl: string): string | null {
+  if (icon === "glyph" || !url || (icon === "image" && !iconUrl)) return null;
+  const query = new URLSearchParams({ url, icon });
+  if (icon === "image") query.set("iconUrl", iconUrl);
+  return `/api/v1/links/icon-preview?${query.toString()}`;
 }
