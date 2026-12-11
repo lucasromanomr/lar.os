@@ -37,6 +37,8 @@ mod updates_wiring;
 mod vms_wiring;
 mod wireguard_wiring;
 
+use lar_application::app_access::{GetAppAccess, SetAppAccess};
+use lar_infrastructure::app_access::SqliteAppAccessStore;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -559,6 +561,8 @@ async fn main() -> anyhow::Result<()> {
     let approvals = approvals_wiring::build(db.clone(), clock.clone(), notifier.clone());
     let wireguard = wireguard_wiring::build(db.clone());
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
+    let app_access_store = Arc::new(SqliteAppAccessStore::new(db.clone()));
+    let app_access = GetAppAccess::new(app_access_store.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -589,6 +593,7 @@ async fn main() -> anyhow::Result<()> {
         tunnel_lock.clone(),
     );
     let gateway_state = GatewayState {
+        app_access: app_access.clone(),
         list: ListRoutes::new(routes.clone()),
         create: CreateRoute::new(routes.clone()),
         update: UpdateRoute::new(routes.clone()),
@@ -654,6 +659,10 @@ async fn main() -> anyhow::Result<()> {
         two_factor,
         passkeys,
         users: users_state,
+        app_access: lar_api::app_access::AppAccessState {
+            get: app_access.clone(),
+            set: SetAppAccess::new(app_access_store),
+        },
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),

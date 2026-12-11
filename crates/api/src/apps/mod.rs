@@ -12,6 +12,7 @@ mod usage;
 
 use axum::Router;
 use axum::routing::{get, post};
+use lar_application::app_access::GetAppAccess;
 use lar_application::apps::{
     CheckAppFraming, ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, ListApps, ListAppsUsage,
     OpenAppFrame,
@@ -50,6 +51,8 @@ pub struct AppsState {
     pub usage: ListAppsUsage,
     pub framing: CheckAppFraming,
     pub frame: OpenAppFrame,
+    /// Which apps a member may see; administrators see them all.
+    pub access: GetAppAccess,
 }
 
 /// Routes under `/api/v1/apps`.

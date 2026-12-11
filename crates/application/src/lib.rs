@@ -4,6 +4,7 @@
 
 pub mod account;
 pub mod api_tokens;
+pub mod app_access;
 pub mod approvals;
 pub mod apps;
 pub mod auth;

@@ -7,6 +7,7 @@ use axum::http::Method;
 /// that is hard to get back: power, disks, network, remote access, updates, sharing,
 /// backups, system settings and virtual machines.
 const AREAS: &[&str] = &[
+    "/api/v1/app-access",
     "/api/v1/backups",
     "/api/v1/certificates",
     "/api/v1/cloud-drives",

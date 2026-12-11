@@ -20,7 +20,7 @@ pretend (simulation).
 A change made with a token waits for approval when it is **sensitive**:
 
 - any `DELETE` (uninstall an app, delete for good from the Trash, delete a VM, forget a device...);
-- any change under power, system (restart LarOS), disks, network, SSH, updates, Cloudflare,
+- any change under members' app access, power, system (restart LarOS), disks, network, SSH, updates, Cloudflare,
   Tailscale, WireGuard, gateway, certificates, shares, share links, remote mounts, cloud drives,
   backups, settings, migration, Docker space and virtual machines.
 
