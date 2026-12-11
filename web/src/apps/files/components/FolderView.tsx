@@ -73,7 +73,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const columnsFit = roomForColumns && !collection;
   // The column strip stays mounted across folders so it can slide instead of fading in again.
   const columns = columnsFit && folder.view === "columns";
-  const background = collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
+  const background = collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
@@ -106,7 +106,8 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       {actions.confirmTrash && <TrashConfirm {...actions.confirmTrash} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
       {tagging && <TagsDialog entries={tagging} onClose={() => setTagging(null)} onError={onNotice} />}
-      <EntrySheets sheet={sheet} handlers={handlers} onClose={() => setSheet(null)} />
+      <EntrySheets sheet={sheet ?? (actions.created && { kind: "text", entry: actions.created })} handlers={handlers}
+        onClose={() => { setSheet(null); actions.clearCreated(); }} onSaved={folder.listing.reload} />
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
       <MediaViewer entries={folder.entries} path={preview} onPath={setPreview} onDownload={(e) => actions.download([e])} />
     </>

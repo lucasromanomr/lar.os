@@ -35,6 +35,15 @@
   --warning: var(--orange);
   --danger: var(--red);
 
+  /* Code highlighting (text editor), readable on the panel in both themes. */
+  --syntax-keyword: light-dark(#a8329f, #ff7ab2);
+  --syntax-string: light-dark(#c3261b, #ff8a73);
+  --syntax-number: light-dark(#3a2ccf, #d6c67a);
+  --syntax-comment: light-dark(#66707c, #8a96a3);
+  --syntax-function: light-dark(#2d6f78, #6cc3b0);
+  --syntax-type: light-dark(#0e5a8a, #63d6ff);
+  --syntax-property: light-dark(#8a5a00, #ffad5c);
+
   /* Accent, picked by the user (data-accent on <html>); blue by default. */
   --accent: light-dark(#0a6cf5, #2d8cff);
   --accent-hover: light-dark(#085ed6, #4a9dff);

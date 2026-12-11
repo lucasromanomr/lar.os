@@ -1,16 +1,32 @@
-// Reading the start of a file as text, for the Files text viewer.
-import { ApiError } from "./client";
-import { downloadUrl } from "./files";
+// Reading and saving whole text files, for the Files text editor.
+import { ApiError, request } from "./client";
+import { downloadUrl, type FileEntry } from "./files";
 
-/** Biggest piece of a file the text viewer reads. */
-export const TEXT_PREVIEW_BYTES = 512 * 1024;
+/** Largest file the editor opens (the server refuses to save more). */
+export const MAX_EDIT_BYTES = 5 * 1024 * 1024;
 
-/** The start of a file decoded as UTF-8, and whether the file goes on past it. */
-export async function readTextStart(path: string, maxBytes = TEXT_PREVIEW_BYTES): Promise<{ text: string; truncated: boolean }> {
-  const response = await fetch(downloadUrl(path, true), { headers: { Range: `bytes=0-${maxBytes - 1}` }, credentials: "same-origin" });
+/** A whole text file and its `modified` when read, which the next save sends back. */
+export type LoadedText = { text: string; modified: string | null };
+
+/** Reads a whole file as UTF-8; anything that is not valid UTF-8 fails with `not_utf8_text`. */
+export async function readWholeText(path: string): Promise<LoadedText> {
+  const response = await fetch(downloadUrl(path, true), { cache: "no-store", credentials: "same-origin" });
   if (!response.ok) throw new ApiError(response.status, response.status === 404 ? "not_found" : "read_failed", "could not read the file");
-  const total = Number(response.headers.get("content-range")?.split("/")[1] ?? Number.NaN);
-  // A cut in the middle of a character shows as one replacement sign at the end; fine for a preview.
-  const text = new TextDecoder().decode(await response.arrayBuffer());
-  return { text, truncated: response.status === 206 && total > maxBytes };
+  const modified = response.headers.get("x-lar-modified");
+  try {
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(await response.arrayBuffer()), modified };
+  } catch {
+    throw new ApiError(0, "not_utf8_text", "the file is not UTF-8 text");
+  }
+}
+
+/** How a save treats the file on disk: only over the loaded version, always, or new only. */
+export type SaveTextMode = { expected: string } | "overwrite" | "create";
+
+/** Saves the editor's text; a file changed elsewhere fails with `changed_elsewhere`. */
+export function saveText(path: string, text: string, mode: SaveTextMode): Promise<FileEntry> {
+  const q = new URLSearchParams({ path });
+  if (mode === "overwrite") q.set("overwrite", "1");
+  else if (mode !== "create") q.set("expected", mode.expected);
+  return request<FileEntry>("PUT", `/v1/files/text?${q}`, new Blob([text], { type: "text/plain" }));
 }

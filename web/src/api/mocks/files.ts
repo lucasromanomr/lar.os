@@ -1,4 +1,4 @@
-// Mock of `GET /api/v1/files/list`: a few read-only folders, enough to try the Files app and the
+// Mock of `GET /api/v1/files/list` and `/search`: a few read-only folders, enough to try the Files app and the
 // audio player. Downloads and thumbnails are not mocked (an <audio> element does not go through fetch).
 import type { EntryDto } from "../generated/EntryDto";
 import { failure, json, type MockRoute } from "./respond";
@@ -23,7 +23,14 @@ const TREE: Record<string, EntryDto[]> = {
   ],
 };
 
+/** Every item whose name holds `q` (case and accents ignored), like the server's walk. */
+function search(q: string): EntryDto[] {
+  const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return Object.values(TREE).flat().filter((item) => fold(item.name).includes(fold(q.trim())));
+}
+
 export const filesMock: MockRoute = (method, url) => {
+  if (method === "GET" && url.pathname === "/api/v1/files/search") return json(200, { entries: search(url.searchParams.get("q") ?? ""), truncated: false });
   if (method !== "GET" || url.pathname !== "/api/v1/files/list") return undefined;
   const path = url.searchParams.get("path") ?? "";
   const entries = TREE[path];

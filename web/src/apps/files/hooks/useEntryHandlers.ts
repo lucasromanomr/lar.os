@@ -24,6 +24,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
   const [preview, setPreview] = useState<string | null>(null);
   const [tagging, setTagging] = useState<FileEntry[] | null>(null);
   const clip = useClip();
+
   const places = useSidebarPlaces();
   const handlers: EntryHandlers = {
     onOpen: (entry) => {
