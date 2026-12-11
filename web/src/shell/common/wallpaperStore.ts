@@ -40,7 +40,7 @@ export function currentWallpaper(): WallpaperDto {
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /** Whether the page shows its dark theme now: chosen in Appearance, or the system's when Auto. */
-function isDark(): boolean {
+export function isDark(): boolean {
   // Server rendering (tests) has no document: light.
   if (typeof document === "undefined") return false;
   const theme = document.documentElement.dataset.theme;

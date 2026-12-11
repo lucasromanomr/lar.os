@@ -1,6 +1,8 @@
 // Desktop icon grid: icons sit in cells like on a Mac desktop. New icons fill the first free
 // cell, column by column; a dropped icon goes to the nearest free cell. Positions are stored
 // in pixels so a different screen size keeps them, and are fitted back into the grid on load.
+// Settings > Appearance > Icon size scales the cells on screen (`scale`); stored positions stay
+// in unscaled pixels, so every device keeps the same arrangement whatever its icon size.
 
 /** Cell size and where the grid starts, in CSS px; matches the link column. */
 export const CELL = { w: 96, h: 104 };
@@ -12,15 +14,22 @@ export type Point = { x: number; y: number };
 export type Cell = { col: number; row: number };
 export type Grid = { cols: number; rows: number };
 
-/** How many cells fit on a desktop of this size (at least one of each). */
-export function gridFor(width: number, height: number): Grid {
+/** How many cells of `scale` times the base size fit on a desktop of this size (at least one of each). */
+export function gridFor(width: number, height: number, scale = 1): Grid {
   return {
-    cols: Math.max(1, Math.floor((width - ORIGIN.x) / CELL.w)),
-    rows: Math.max(1, Math.floor((height - ORIGIN.y - BOTTOM) / CELL.h)),
+    cols: Math.max(1, Math.floor((width - ORIGIN.x) / (CELL.w * scale))),
+    rows: Math.max(1, Math.floor((height - ORIGIN.y - BOTTOM * scale) / (CELL.h * scale))),
   };
 }
 
+/** Where a cell starts, in the unscaled pixels positions are stored in. */
 export const cellToPoint = ({ col, row }: Cell): Point => ({ x: ORIGIN.x + col * CELL.w, y: ORIGIN.y + row * CELL.h });
+
+/** Where a cell starts on screen, with cells `scale` times the base size. */
+export const cellToScreen = ({ col, row }: Cell, scale: number): Point => ({ x: ORIGIN.x + col * CELL.w * scale, y: ORIGIN.y + row * CELL.h * scale });
+
+/** A point on screen (cells `scale` times the base size) in the unscaled pixels of `pointToCell`. */
+export const screenToPoint = ({ x, y }: Point, scale: number): Point => ({ x: ORIGIN.x + (x - ORIGIN.x) / scale, y: ORIGIN.y + (y - ORIGIN.y) / scale });
 
 /** The cell a point falls nearest to, kept inside the grid. */
 export function pointToCell({ x, y }: Point, grid: Grid): Cell {
