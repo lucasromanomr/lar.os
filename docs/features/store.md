@@ -78,6 +78,12 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 - Every list has the same options on top, kept while moving between lists: order by **Name** or **Recently updated**, and **Other processors**, which also lists apps made for another architecture. Those cannot be installed: their button reads "Not for this server" and is disabled.
 - The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Get** otherwise.
 
+## Browsing
+- The sidebar (on a phone, the chip row on Discover) has Discover, **All apps**, **Installed** and **Updates**, then the categories. Installed and Updates show how many apps they hold.
+- Installed lists the store apps that are installed here, Updates the installed store apps with something newer waiting (the daily update check of `apps.md`, `GET /api/v1/apps/updates`). Both are filtered in the browser from the full list.
+- Every list has the same options on top, kept while moving between lists: order by **Name** or **Recently updated**, and **Other processors**, which also lists apps made for another architecture. Those cannot be installed: their button reads "Not for this server" and is disabled.
+- The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Get** otherwise.
+
 ## Installing (slice 3, see `apps.md`)
 1. Reject apps without the server's architecture (`arm64` on the Pi).
 2. Replace compose variables: `$AppID`, `$PUID`, `$PGID` (default 1000), `$TZ` (server time zone). A `TZ` a service declares empty (`TZ:` or `- TZ=`, as FreshRSS does) also gets the server time zone.

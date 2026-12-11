@@ -38,12 +38,13 @@ use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
 use lar_api::media::MediaState;
 use lar_api::migration::MigrationState;
-use lar_api::network::NetworkState;
+use lar_api::network::{DnsState, NetworkState};
 use lar_api::power::PowerState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
 use lar_api::share_links::ShareLinksState;
 use lar_api::shares::SharesState;
+use lar_api::ssh::SshState;
 use lar_api::system::SystemState;
 use lar_api::tailscale::TailscaleState;
 use lar_api::terminal::TerminalState;
@@ -72,12 +73,12 @@ use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust,
 use lar_application::imports::{
     CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
 };
-use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
+use lar_application::links::{AddLink, LinkIconImage, ListLinks, RemoveLink, UpdateLink};
 use lar_application::media::{GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
-    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
-    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetDns, GetNetworkStatus,
+    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetDns, SetPrimaryLink, SetWifiEnabled,
 };
 use lar_application::power::{
     AddWolDevice, EnergyLedger, GetEnergySettings, GetEnergyUsage, GetPowerNow, GetPowerSchedule,
@@ -97,6 +98,7 @@ use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
     SyncShares, UpdateShare,
 };
+use lar_application::ssh::{GetSshAccess, UpdateSshAccess};
 use lar_application::system::{
     GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal, RestartServer,
 };
@@ -131,11 +133,12 @@ use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
-use lar_infrastructure::links::SqliteLinkStore;
+use lar_infrastructure::links::{HttpIconFetcher, SqliteLinkStore};
 use lar_infrastructure::media::FfmpegTranscoder;
 use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
 use lar_infrastructure::network::{
-    NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+    NetworkManagerCheckpoints, NetworkManagerControl, NetworkManagerDns, NmBus, SqlitePrimaryLinkStore,
+    UdpDnsProbe,
 };
 use lar_infrastructure::power::{
     DateOffset, PmicMeter, SqliteEnergySettingsStore, SqliteEnergyStore, SqlitePowerScheduleStore,
@@ -147,6 +150,7 @@ use lar_infrastructure::remote_mounts::{
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
 use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
+use lar_infrastructure::ssh::SystemSsh;
 use lar_infrastructure::system::{
     InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
 };
@@ -249,6 +253,11 @@ async fn main() -> anyhow::Result<()> {
         set_wifi_enabled: SetWifiEnabled::new(network_control.clone(), network_changes.clone()),
         set_primary: SetPrimaryLink::new(network_control.clone(), network_changes.clone()),
         confirm: ConfirmChange::new(network_changes.clone()),
+    };
+    let dns_settings = Arc::new(NetworkManagerDns::new(nm.clone()));
+    let dns = DnsState {
+        get: GetDns::new(dns_settings.clone()),
+        set: SetDns::new(dns_settings, Arc::new(UdpDnsProbe::default())),
     };
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, db.clone(), &config.store_url)?;
@@ -632,12 +641,21 @@ async fn main() -> anyhow::Result<()> {
         app_jobs: apps.jobs,
         migration,
         network,
+        dns,
         power,
         disks,
         remote_mounts,
         cloud_drives: cloud.state,
         settings,
         shares,
+        ssh: {
+            let ssh = Arc::new(SystemSsh::default());
+            let tailnet = GetTailscaleStatus::new(tailscale.clone());
+            SshState {
+                get: GetSshAccess::new(ssh.clone(), tailnet.clone()),
+                update: UpdateSshAccess::new(ssh, tailnet),
+            }
+        },
         share_links,
         volumes: volumes_state,
         docker_space,
@@ -689,7 +707,8 @@ async fn main() -> anyhow::Result<()> {
             list: ListLinks::new(links.clone()),
             add: AddLink::new(links.clone()),
             update: UpdateLink::new(links.clone()),
-            remove: RemoveLink::new(links),
+            remove: RemoveLink::new(links.clone()),
+            icon: LinkIconImage::new(links, Arc::new(HttpIconFetcher::new()?)),
         },
         desktop: DesktopState {
             get: GetDesktopLayout::new(desktop_layout.clone()),

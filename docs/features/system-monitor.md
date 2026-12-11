@@ -73,6 +73,19 @@ All live under `/api/v1/system` and, like the rest of `/api/v1`, require a sessi
 - There is no permanent task: collection only happens while someone is connected and stops when the connection closes.
 - If a sample fails, the error goes to the log and the client receives only a comment; the stream continues.
 
+### Apps
+The Monitor's Apps tab lists every installed app with its CPU, memory and network use, read from `GET /api/v1/apps/usage` (see [`apps.md`](apps.md)).
+- The UI reads again 2 s after each answer (not on a fixed beat, since Docker takes about a second to answer), only while the tab is open.
+- Download and upload speeds come from two readings: the change in received and sent bytes divided by the time between the answers. The first reading has no speed yet and shows a dash; so does a reading where a counter went back (a container restarted).
+- An app on the host network shows a dash for its traffic, with the reason on hover: its bytes can't be told apart from the server's own.
+- A stopped app stays in the list, marked as stopped, with dashes.
+- Sort by CPU, memory or network (download plus upload); ties keep the name order so rows don't jump between readings.
+
+### Columns
+- The Apps and Processes tables each have a Columns menu. The name column always shows; the others can be turned on and off, and the menu stays open while ticking.
+- Apps: CPU, memory, download and upload on by default; total received and sent off. Processes: all on by default.
+- The choice is kept per device in `localStorage` (`lar.monitor.columns`), so a phone can show fewer columns than the desktop. On a narrow screen the table scrolls sideways with the name column fixed at the left.
+
 ## Edge cases
 - Several clients at the same time share the same previous reading. Since rates use the real time between readings, the values stay correct, just with smaller windows.
 - Machines without swap answer 0 in the swap fields.

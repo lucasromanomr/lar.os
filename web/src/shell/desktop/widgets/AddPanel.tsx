@@ -1,7 +1,7 @@
 import { Button, Dialog } from "@/design";
 import { t } from "@/i18n";
 import { WidgetKinds } from "../../handheld/home/AddWidget";
-import { MAX_WIDGETS, addWidget } from "../../handheld/home/homeLayout";
+import { MAX_WIDGETS, addWidget } from "../../handheld/home/widgetModel";
 import { updateDesktopWidgets, useDesktopWidgets } from "./widgetStore";
 
 /** Adds a widget to the desktop; it lands at the top of the widget column, on the nearest free cell. */

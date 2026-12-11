@@ -3,17 +3,18 @@ import { CloudOff } from "@/design/icons";
 import { Badge, EmptyState, PageHeader, Panel, Segmented, Spinner } from "@/design";
 import { t } from "@/i18n";
 import { useMetrics, useMetricsFailing } from "@/shell/common/useMetrics";
+import { AppsUsage } from "./AppsUsage";
 import { Disks } from "./Disks";
 import { healthOf } from "./health";
 import { Overview } from "./Overview";
 import { Processes } from "./Processes";
 import styles from "./Monitor.module.css";
 
-type Tab = "overview" | "processes" | "disks";
+type Tab = "overview" | "apps" | "processes" | "disks";
 
 const BADGE = { ok: "success", warning: "warning", critical: "danger" } as const;
 
-/** Activity monitor: a plain-language health line, live charts, processes and disks. */
+/** Activity monitor: a plain-language health line, live charts, apps, processes and disks. */
 export function Monitor() {
   const metrics = useMetrics();
   // Polling keeps retrying; meanwhile say the numbers are missing or old instead of looking live.
@@ -38,6 +39,7 @@ export function Monitor() {
             onChange={setTab}
             options={[
               { value: "overview", label: t("monitor.tab.overview") },
+              { value: "apps", label: t("monitor.tab.apps") },
               { value: "processes", label: t("monitor.processes") },
               { value: "disks", label: t("monitor.disks") },
             ]}
@@ -50,6 +52,8 @@ export function Monitor() {
         <Spinner label={t("common.loading")} className={styles.spinner} />
       ) : tab === "overview" ? (
         <Overview metrics={metrics} />
+      ) : tab === "apps" ? (
+        <AppsUsage />
       ) : tab === "processes" ? (
         <Processes />
       ) : (

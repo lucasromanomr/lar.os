@@ -159,6 +159,7 @@ pub(super) fn to_stats(s: &ContainerStatsResponse) -> ContainerStats {
         cpu_percent,
         memory_bytes: usage.saturating_sub(cache),
         memory_limit_bytes: memory.and_then(|m| m.limit).unwrap_or(0),
+        network: super::docker_traffic::to_network(s),
     }
 }
 

@@ -11,4 +11,12 @@ title: string,
 /**
  * `http://` or `https://`, without a user name or password.
  */
-url: string, };
+url: string, 
+/**
+ * What the tile shows: `favicon` (the default when left out), `glyph` or `image`.
+ */
+icon?: string, 
+/**
+ * The picture's address, for an `image` icon.
+ */
+iconUrl?: string, };

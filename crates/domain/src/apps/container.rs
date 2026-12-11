@@ -50,4 +50,50 @@ pub struct ContainerStats {
     pub memory_bytes: u64,
     /// Memory ceiling Docker applies (the host total when no limit is set).
     pub memory_limit_bytes: u64,
+    /// Bytes moved since the container started; `None` when it has no network of
+    /// its own (host network or networking off), so its traffic can't be told apart.
+    pub network: Option<NetworkTotals>,
+}
+
+/// Bytes a container received and sent since it started. The counters restart at
+/// zero when the container restarts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NetworkTotals {
+    pub rx_bytes: u64,
+    pub tx_bytes: u64,
+}
+
+impl NetworkTotals {
+    /// Adds up the totals that are known; `None` when none is.
+    pub fn sum(items: impl IntoIterator<Item = Option<Self>>) -> Option<Self> {
+        items.into_iter().flatten().reduce(|a, b| Self {
+            rx_bytes: a.rx_bytes.saturating_add(b.rx_bytes),
+            tx_bytes: a.tx_bytes.saturating_add(b.tx_bytes),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn network_sum_skips_unknown_totals() {
+        let a = NetworkTotals {
+            rx_bytes: 10,
+            tx_bytes: 1,
+        };
+        let b = NetworkTotals {
+            rx_bytes: 5,
+            tx_bytes: 2,
+        };
+        assert_eq!(
+            NetworkTotals::sum([Some(a), None, Some(b)]),
+            Some(NetworkTotals {
+                rx_bytes: 15,
+                tx_bytes: 3
+            })
+        );
+        assert_eq!(NetworkTotals::sum([None, None]), None);
+    }
 }

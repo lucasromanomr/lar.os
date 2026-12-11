@@ -1,6 +1,7 @@
 mod confirm;
 mod connect;
 mod disconnect;
+mod dns;
 mod forget;
 mod get_status;
 mod list_networks;
@@ -21,6 +22,7 @@ use ts_rs::TS;
 
 use crate::error::ApiError;
 
+pub use dns::{DnsDto, DnsInputDto, DnsProviderDto, DnsState, dns_routes};
 pub use forget::ForgetDto;
 pub use get_status::{InterfaceKindDto, LinkStateDto, NetworkInterfaceDto, NetworkStatusDto, PendingInfoDto};
 pub use list_networks::{WifiBandDto, WifiNetworkDto, WifiSecurityDto};

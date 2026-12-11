@@ -11,6 +11,7 @@ mod container_engine;
 mod custom_source;
 mod data_owner;
 mod event_stream;
+mod framing;
 mod gpu;
 mod image_ref;
 mod image_version;
@@ -37,11 +38,12 @@ pub use compose::{
     ComposeFile, DataMount, EnvNeed, EnvVar, GENERATED_SECRETS, PortProtocol, RenderSettings, ServicePort,
 };
 pub use compose_url::{ComposeUrl, is_public_ip};
-pub use container::{AppContainer, ContainerState, ContainerStats, PublishedPort};
+pub use container::{AppContainer, ContainerState, ContainerStats, NetworkTotals, PublishedPort};
 pub use container_engine::{ContainerAction, ContainerEngine, ContainerUsage};
 pub use custom_source::{AppForm, ComposeSources, ConvertedCompose, CustomSource, FormPort, FormVolume};
 pub use data_owner::{ContainerUser, DataFolder, FolderOwner, OwnershipReport, folder_owner};
 pub use event_stream::EventStream;
+pub use framing::{AppFraming, AppPageProbe, PageHeaders};
 pub use gpu::{GpuDevices, GpuMode, GpuProbe};
 pub use image_ref::{ImageRef, short_digest};
 pub use image_version::{AvailableImage, ImagePolicy, LocalImage, ServiceImage, UpdateKind, VERSION_LABEL};

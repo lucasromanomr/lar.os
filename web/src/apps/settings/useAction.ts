@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { ApiError } from "@/api/client";
 import { type MessageKey, t } from "@/i18n";
 import { errorMessageKey } from "./errorMessage";
 
@@ -24,7 +25,8 @@ export function useAction(messageFor: (error: unknown) => MessageKey = errorMess
       await work();
       return true;
     } catch (cause) {
-      setError(t(messageFor(cause)));
+      // A broken rule's params fill its text ("{server} did not answer").
+      setError(t(messageFor(cause), cause instanceof ApiError ? cause.params : undefined));
       return false;
     } finally {
       setBusy(null);

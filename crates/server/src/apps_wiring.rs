@@ -8,19 +8,19 @@ use std::time::Duration;
 use anyhow::Context;
 use lar_api::apps::{AppJobsState, AppsState};
 use lar_application::apps::{
-    AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckUpdates, ControlApp, ConvertCustomApp,
-    DownloadAppLogs, EditAppCompose, FollowJobLog, GetAppCompose, GetAppLogs, GetAppSettings, GetAppStats,
-    GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, JobBoard, ListApps, ListJobs,
-    ListPresence, PlanInstall, RemoveApp, RepairAppPermissions, ResetAppCompose, RollbackApp, UpdateApp,
-    UpdateAppSettings, WatchAppEvents,
+    AppsRuntime, AutoUpdateApps, CheckAppCompose, CheckAppFraming, CheckUpdates, ControlApp,
+    ConvertCustomApp, DownloadAppLogs, EditAppCompose, FollowJobLog, GetAppCompose, GetAppLogs,
+    GetAppSettings, GetAppStats, GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp,
+    JobBoard, ListApps, ListAppsUsage, ListJobs, ListPresence, PlanInstall, RemoveApp, RepairAppPermissions,
+    ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings, WatchAppEvents,
 };
 use lar_domain::apps::InstallDefaults;
 use lar_domain::store::CatalogCache;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::{
-    BollardEngine, BroadcastAppEvents, BroadcastJobLogs, DockerComposeCli, HostGpuProbe, LarComposeSources,
-    LocalAppFiles, ProcHostPorts, SqliteAppRepository, SqliteAppSettings, TokioTaskRunner, docker_arch,
-    host_timezone,
+    BollardEngine, BroadcastAppEvents, BroadcastJobLogs, DockerComposeCli, HostGpuProbe, HttpPageProbe,
+    LarComposeSources, LocalAppFiles, ProcHostPorts, SqliteAppRepository, SqliteAppSettings, TokioTaskRunner,
+    docker_arch, host_timezone,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -92,7 +92,9 @@ pub fn build(
             control: ControlApp::new(repo.clone(), engine.clone()),
             logs: GetAppLogs::new(repo.clone(), engine.clone()),
             download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
-            stats: GetAppStats::new(repo, engine),
+            stats: GetAppStats::new(repo.clone(), engine.clone()),
+            usage: ListAppsUsage::new(repo.clone(), engine),
+            framing: CheckAppFraming::new(repo, Arc::new(HttpPageProbe::new()?)),
         },
         jobs: AppJobsState {
             plan: PlanInstall::new(rt.clone()),

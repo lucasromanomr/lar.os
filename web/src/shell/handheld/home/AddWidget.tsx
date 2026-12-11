@@ -3,7 +3,7 @@ import { APPS } from "@/apps/registry";
 import { AppIcon, Button, Dialog, ListGroup, ListRow } from "@/design";
 import { t } from "@/i18n";
 import { installedId, showApp } from "./homeApps";
-import { MAX_WIDGETS, WIDGET_KINDS, type WidgetKind, addWidget } from "./homeLayout";
+import { MAX_WIDGETS, WIDGET_KINDS, type WidgetKind, addWidget } from "./widgetModel";
 import { updateHome, useHomeLayout } from "./homeStore";
 import { WIDGET_LOOK, widgetName } from "./WidgetView";
 import { iconFacts, useAppIcons } from "../../common/presence/useAppIcons";

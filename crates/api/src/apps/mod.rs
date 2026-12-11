@@ -1,17 +1,22 @@
 mod app;
 mod control;
+mod framing;
 mod jobs;
 mod list;
 mod logs;
 mod logs_download;
 mod presence_dto;
 mod stats;
+mod usage;
 
 use axum::Router;
 use axum::routing::{get, post};
-use lar_application::apps::{ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, ListApps};
+use lar_application::apps::{
+    CheckAppFraming, ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, ListApps, ListAppsUsage,
+};
 
 pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDto, PortDto};
+pub use framing::{AppFramingDto, FramingDto};
 pub use jobs::{
     AppComposeDto, ComposeCheckDto, ComposeRequest, EnvOverrideDto, LabelOverrideDto, PortOverrideDto,
     PortProtocolDto, VolumeOverrideDto,
@@ -28,7 +33,8 @@ pub use jobs::{EnvNeedDto, LocalizedTextDto, PlannedEnvDto}; // install notes an
 pub use list::AppsOverviewDto;
 pub use logs::{LogLineDto, LogSourceDto};
 pub use presence_dto::{AppPresenceDto, PresenceDto, PresenceEventDto, PresenceOverviewDto};
-pub use stats::{AppUsageDto, ContainerUsageDto};
+pub use stats::{AppUsageDto, ContainerUsageDto, NetworkTotalsDto};
+pub use usage::AppUsageEntryDto;
 
 /// Use cases of the apps feature.
 #[derive(Debug, Clone)]
@@ -38,15 +44,19 @@ pub struct AppsState {
     pub logs: GetAppLogs,
     pub download_logs: DownloadAppLogs,
     pub stats: GetAppStats,
+    pub usage: ListAppsUsage,
+    pub framing: CheckAppFraming,
 }
 
 /// Routes under `/api/v1/apps`.
 pub fn routes(state: AppsState) -> Router {
     Router::new()
         .route("/", get(list::handle))
+        .route("/usage", get(usage::handle))
         .route("/{id}/logs", get(logs::handle))
         .route("/{id}/logs/download", get(logs_download::handle))
         .route("/{id}/stats", get(stats::handle))
+        .route("/{id}/framing", get(framing::handle))
         .route("/{id}/{action}", post(control::handle))
         .with_state(state)
 }
