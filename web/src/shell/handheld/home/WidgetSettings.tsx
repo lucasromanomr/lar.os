@@ -2,6 +2,7 @@ import { Button, Dialog, ListGroup, ListRow, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { AppFields } from "./AppFields";
 import { ClockFields } from "./ClockFields";
+import { LinksFields } from "./LinksFields";
 import { NoteFields } from "./NoteFields";
 import { WidgetLookFields } from "./WidgetLookFields";
 import { infoName, widgetName } from "./WidgetView";
@@ -44,6 +45,7 @@ export function WidgetSettings({ id, widgets, update, onClose }: Props) {
         {widget.kind === "app" && <AppFields widget={widget} onPatch={patch} />}
         <WidgetLookFields widget={widget} onResize={(size) => update((layout) => resizeWidget(layout, id, size))} onPatch={patch} />
         {widget.kind === "clock" && <ClockFields widget={widget} onPatch={patch} />}
+        {widget.kind === "links" && <LinksFields widget={widget} onPatch={patch} />}
         {details.length > 0 && (
           <ListGroup title={t("home.show")}>
             {details.map((key) => {

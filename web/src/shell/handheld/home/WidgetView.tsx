@@ -1,4 +1,4 @@
-import { Boxes, Clock, Cpu, Download, Globe, HardDrive, type IconComponent, LayoutGrid, NotebookPen, Power, Wifi, Zap } from "@/design/icons";
+import { Boxes, Clock, Container, Cpu, Download, Globe, HardDrive, type IconComponent, LayoutGrid, Link2, Music, NotebookPen, Power, Wifi, Zap } from "@/design/icons";
 import type { SystemMetrics } from "@/api/contracts";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import type { Tone } from "@/design";
@@ -9,7 +9,10 @@ import { NoteWidget } from "../../desktop/widgets/NoteWidget";
 import { StorageWidget } from "../../desktop/widgets/StorageWidget";
 import { SystemWidget } from "../../desktop/widgets/SystemWidget";
 import { UptimeWidget } from "../../desktop/widgets/UptimeWidget";
+import { LinksWidget } from "../../desktop/widgets/LinksWidget";
+import { PlayerWidget } from "../../desktop/widgets/PlayerWidget";
 import { WidgetLookContext } from "../../desktop/widgets/widgetLook";
+import { DockerWidget } from "../../desktop/widgets/server/DockerWidget";
 import { AppWidget } from "../../desktop/widgets/server/AppWidget";
 import { AppsWidget } from "../../desktop/widgets/server/AppsWidget";
 import { DisksWidget } from "../../desktop/widgets/server/DisksWidget";
@@ -32,6 +35,9 @@ export const WIDGET_LOOK: Record<WidgetKind, { icon: IconComponent; tone: Tone }
   updates: { icon: Download, tone: "blue" },
   remote: { icon: Globe, tone: "blue" },
   power: { icon: Zap, tone: "yellow" },
+  links: { icon: Link2, tone: "pink" },
+  player: { icon: Music, tone: "red" },
+  docker: { icon: Container, tone: "blue" },
 };
 
 const NAMES = {
@@ -47,6 +53,9 @@ const NAMES = {
   updates: "widgets.updates",
   remote: "widgets.remote",
   power: "widgets.power",
+  links: "widgets.links",
+  player: "player.nowPlaying",
+  docker: "widgets.docker",
 } as const satisfies Record<WidgetKind, string>;
 
 const INFO_NAMES = {
@@ -101,6 +110,12 @@ function Content({ widget, metrics, summary }: Props) {
       return <RemoteWidget size={widget.size} />;
     case "power":
       return <PowerWidget size={widget.size} />;
+    case "links":
+      return <LinksWidget widget={widget} />;
+    case "player":
+      return <PlayerWidget size={widget.size} />;
+    case "docker":
+      return <DockerWidget size={widget.size} />;
   }
 }
 
