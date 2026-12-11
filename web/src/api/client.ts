@@ -119,14 +119,18 @@ export const api = {
 };
 
 /**
- * Live metrics: the SSE stream, or polling `/metrics` every 3 s when the stream fails
- * (or in mock mode). `onFailure` runs each time a poll fails, so the screen can say the data
- * is missing or out of date while the polling keeps retrying. Returns a function that stops everything.
+ * Live metrics: the SSE stream, or polling `/metrics` every 3 s while the stream is down
+ * (always in mock mode). A dropped stream (a LarOS restart, Wi-Fi) is reopened with backoff
+ * from 5 s to 1 min, and polling stops as soon as it is back. `onFailure` runs when the stream
+ * drops and each time a poll fails, so the screen can say the data is missing or out of date.
+ * Returns a function that stops everything.
  */
 export function subscribeMetrics(onMetrics: (metrics: SystemMetrics) => void, onFailure: () => void = () => {}): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setInterval> | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   let source: EventSource | undefined;
+  let delay = 5_000;
 
   const poll = () => {
     if (stopped || timer) return;
@@ -138,23 +142,37 @@ export function subscribeMetrics(onMetrics: (metrics: SystemMetrics) => void, on
     tick();
     timer = setInterval(tick, 3000);
   };
+  const stopPolling = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
 
-  if (useMock || typeof EventSource === "undefined") {
-    poll();
-  } else {
+  const open = () => {
+    if (stopped) return;
     source = new EventSource("/api/v1/system/stream");
+    source.onopen = () => {
+      delay = 5_000;
+      stopPolling();
+    };
     source.addEventListener("metrics", (event) => {
       onMetrics(JSON.parse((event as MessageEvent<string>).data) as SystemMetrics);
     });
     source.onerror = () => {
       source?.close();
+      onFailure();
       poll();
+      retry = setTimeout(open, delay);
+      delay = Math.min(delay * 2, 60_000);
     };
-  }
+  };
+
+  if (useMock || typeof EventSource === "undefined") poll();
+  else open();
 
   return () => {
     stopped = true;
     source?.close();
-    clearInterval(timer);
+    clearTimeout(retry);
+    stopPolling();
   };
 }
