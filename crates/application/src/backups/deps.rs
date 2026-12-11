@@ -4,6 +4,8 @@ use lar_domain::DomainError;
 use lar_domain::apps::{AppRepository, ContainerEngine, TaskRunner};
 use lar_domain::auth::Clock;
 use lar_domain::backups::{BackupEngine, BackupPlan, BackupRepo, BackupSources, PlanId, PlanStore, RunStore};
+use lar_domain::notifications::Notifier;
+use lar_domain::power::LocalOffset;
 
 use super::Activity;
 
@@ -19,6 +21,10 @@ pub struct BackupDeps {
     pub tasks: Arc<dyn TaskRunner>,
     pub clock: Arc<dyn Clock>,
     pub activity: Arc<Activity>,
+    /// Failed runs and restore tests are reported here.
+    pub notifier: Arc<dyn Notifier>,
+    /// The server's time zone, for schedules.
+    pub offset: Arc<dyn LocalOffset>,
 }
 
 impl std::fmt::Debug for BackupDeps {

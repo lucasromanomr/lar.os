@@ -8,12 +8,18 @@ mod deps;
 mod get_backups;
 mod list_runs;
 mod list_snapshots;
+mod notices;
 mod restore_snapshot;
+mod run_scheduled;
 mod start_backup;
+mod start_restore_test;
+mod test_plan;
 mod update_plan;
 
 #[cfg(test)]
 mod fakes;
+#[cfg(test)]
+mod schedule_tests;
 #[cfg(test)]
 mod tests;
 
@@ -25,5 +31,7 @@ pub use get_backups::{BackupsOverview, GetBackups, PlanOverview};
 pub use list_runs::ListRuns;
 pub use list_snapshots::ListSnapshots;
 pub use restore_snapshot::{RestoreSnapshot, RestoreTarget};
+pub use run_scheduled::{RunScheduled, Started};
 pub use start_backup::StartBackup;
+pub use start_restore_test::StartRestoreTest;
 pub use update_plan::UpdatePlan;

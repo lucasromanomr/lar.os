@@ -1,17 +1,16 @@
 //! Backup plans in the `backups_plans` table.
 
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::AppId;
 use lar_domain::backups::{
-    AppSelection, BackupPassword, BackupPlan, NewPlan, PlanId, PlanSettings, PlanStore, Retention,
+    BackupPlan, NewPlan, PlanId, PlanSettings, PlanStore, RestoreTest, Subject, TestOutcome,
 };
-use lar_domain::files::RelativePath;
 use sqlx::SqlitePool;
 
 use super::db;
+use super::plan_row::{Row, columns, json, lists, secs, weekday};
 
 /// Plans in SQLite.
 #[derive(Debug, Clone)]
@@ -23,105 +22,6 @@ impl SqlitePlanStore {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
-}
-
-/// The columns every query reads, as a literal so queries stay static strings.
-macro_rules! columns {
-    () => {
-        "id, name, folder, password, system, apps_all, apps, folders, \
-         keep_last, keep_daily, keep_weekly, keep_monthly, stop_apps, created_at"
-    };
-}
-
-#[derive(sqlx::FromRow)]
-struct Row {
-    id: i64,
-    name: String,
-    folder: String,
-    password: String,
-    system: bool,
-    apps_all: bool,
-    apps: String,
-    folders: String,
-    keep_last: i64,
-    keep_daily: i64,
-    keep_weekly: i64,
-    keep_monthly: i64,
-    stop_apps: bool,
-    created_at: i64,
-}
-
-fn stored(e: impl std::fmt::Display) -> DomainError {
-    DomainError::external("stored backup plan", e)
-}
-
-fn count(n: i64) -> Result<u16, DomainError> {
-    u16::try_from(n).map_err(stored)
-}
-
-impl TryFrom<Row> for BackupPlan {
-    type Error = DomainError;
-
-    fn try_from(r: Row) -> Result<Self, DomainError> {
-        let apps: Vec<String> = serde_json::from_str(&r.apps).map_err(stored)?;
-        let folders: Vec<String> = serde_json::from_str(&r.folders).map_err(stored)?;
-        let apps = if r.apps_all {
-            AppSelection::All
-        } else {
-            AppSelection::Only(
-                apps.iter()
-                    .map(|a| AppId::parse(a))
-                    .collect::<Result<_, _>>()
-                    .map_err(stored)?,
-            )
-        };
-        Ok(Self {
-            id: PlanId(r.id),
-            settings: PlanSettings {
-                name: r.name,
-                system: r.system,
-                apps,
-                folders: folders
-                    .iter()
-                    .map(|f| RelativePath::parse(f))
-                    .collect::<Result<_, _>>()
-                    .map_err(stored)?,
-                retention: Retention::new(
-                    count(r.keep_last)?,
-                    count(r.keep_daily)?,
-                    count(r.keep_weekly)?,
-                    count(r.keep_monthly)?,
-                )
-                .map_err(stored)?,
-                stop_apps: r.stop_apps,
-            },
-            folder: RelativePath::parse(&r.folder).map_err(stored)?,
-            password: BackupPassword::parse(&r.password).map_err(stored)?,
-            created_at: SystemTime::UNIX_EPOCH
-                + Duration::from_secs(u64::try_from(r.created_at).unwrap_or(0)),
-        })
-    }
-}
-
-/// The JSON columns of a plan's settings.
-fn lists(s: &PlanSettings) -> (bool, String, String) {
-    let (all, ids) = match &s.apps {
-        AppSelection::All => (true, Vec::new()),
-        AppSelection::Only(ids) => (false, ids.iter().map(AppId::as_str).collect()),
-    };
-    let folders: Vec<&str> = s.folders.iter().map(RelativePath::as_str).collect();
-    (all, json(&ids), json(&folders))
-}
-
-/// A list of strings as a JSON array; strings cannot fail to encode.
-fn json(list: &[&str]) -> String {
-    serde_json::to_string(list).unwrap_or_else(|_| "[]".to_owned())
-}
-
-fn secs(t: SystemTime) -> i64 {
-    t.duration_since(SystemTime::UNIX_EPOCH)
-        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
-        .unwrap_or(0)
 }
 
 #[async_trait]
@@ -150,8 +50,9 @@ impl PlanStore for SqlitePlanStore {
         let (all, apps, folders) = lists(s);
         let row: Row = sqlx::query_as(concat!(
             "INSERT INTO backups_plans (name, folder, password, system, apps_all, apps, folders, \
-             keep_last, keep_daily, keep_weekly, keep_monthly, stop_apps, created_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ",
+             keep_last, keep_daily, keep_weekly, keep_monthly, stop_apps, created_at, \
+             schedule_enabled, schedule_weekday, schedule_minute, restore_test) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ",
             columns!()
         ))
         .bind(s.name.trim())
@@ -167,6 +68,10 @@ impl PlanStore for SqlitePlanStore {
         .bind(s.retention.monthly)
         .bind(s.stop_apps)
         .bind(secs(at))
+        .bind(s.schedule.enabled)
+        .bind(weekday(&s.schedule))
+        .bind(s.schedule.time.minute_of_day())
+        .bind(s.restore_test)
         .fetch_one(&self.pool)
         .await
         .map_err(|e| match &e {
@@ -179,11 +84,18 @@ impl PlanStore for SqlitePlanStore {
         row.try_into()
     }
 
-    async fn update(&self, id: PlanId, s: &PlanSettings) -> Result<(), DomainError> {
+    async fn update(
+        &self,
+        id: PlanId,
+        s: &PlanSettings,
+        schedule_since: SystemTime,
+    ) -> Result<(), DomainError> {
         let (all, apps, folders) = lists(s);
         let done = sqlx::query(
             "UPDATE backups_plans SET name = ?, system = ?, apps_all = ?, apps = ?, folders = ?, \
-             keep_last = ?, keep_daily = ?, keep_weekly = ?, keep_monthly = ?, stop_apps = ? WHERE id = ?",
+             keep_last = ?, keep_daily = ?, keep_weekly = ?, keep_monthly = ?, stop_apps = ?, \
+             schedule_enabled = ?, schedule_weekday = ?, schedule_minute = ?, restore_test = ?, \
+             schedule_since = ? WHERE id = ?",
         )
         .bind(s.name.trim())
         .bind(s.system)
@@ -195,6 +107,11 @@ impl PlanStore for SqlitePlanStore {
         .bind(s.retention.weekly)
         .bind(s.retention.monthly)
         .bind(s.stop_apps)
+        .bind(s.schedule.enabled)
+        .bind(weekday(&s.schedule))
+        .bind(s.schedule.time.minute_of_day())
+        .bind(s.restore_test)
+        .bind(secs(schedule_since))
         .bind(id.0)
         .execute(&self.pool)
         .await
@@ -202,6 +119,28 @@ impl PlanStore for SqlitePlanStore {
         if done.rows_affected() == 0 {
             return Err(DomainError::NotFound(format!("backup plan {}", id.0)));
         }
+        Ok(())
+    }
+
+    async fn record_test(&self, id: PlanId, test: &RestoreTest) -> Result<(), DomainError> {
+        let code = match &test.outcome {
+            TestOutcome::Passed => None,
+            TestOutcome::Failed { code } => Some(code.as_str()),
+        };
+        let stale: Vec<String> = test.stale.iter().map(Subject::tag).collect();
+        let stale: Vec<&str> = stale.iter().map(String::as_str).collect();
+        sqlx::query(
+            "UPDATE backups_plans SET test_at = ?, test_code = ?, test_restored = ?, test_stale = ? \
+             WHERE id = ?",
+        )
+        .bind(secs(test.at))
+        .bind(code)
+        .bind(test.restored.as_ref().map(Subject::tag))
+        .bind(json(&stale))
+        .bind(id.0)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
         Ok(())
     }
 
@@ -216,45 +155,5 @@ impl PlanStore for SqlitePlanStore {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::db;
-
-    fn plan() -> NewPlan {
-        NewPlan {
-            settings: PlanSettings {
-                name: "Daily".into(),
-                system: true,
-                apps: AppSelection::Only(vec![AppId::parse("jellyfin").unwrap()]),
-                folders: vec![RelativePath::parse("Documents").unwrap()],
-                retention: Retention::default(),
-                stop_apps: false,
-            },
-            folder: RelativePath::parse("Volumes/Disk/Backups").unwrap(),
-            password: BackupPassword::parse("a long secret phrase").unwrap(),
-        }
-    }
-
-    #[tokio::test]
-    async fn keeps_plans() {
-        let store = SqlitePlanStore::new(db::memory().await.unwrap());
-        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
-        let saved = store.insert(&plan(), at).await.unwrap();
-        assert_eq!(saved.settings, plan().settings);
-        assert_eq!(saved.created_at, at);
-        let err = store.insert(&plan(), at).await.unwrap_err();
-        assert_eq!(err.code(), Some("backup_folder_in_use"));
-
-        let mut settings = plan().settings;
-        settings.apps = AppSelection::All;
-        settings.retention = Retention::new(1, 0, 0, 0).unwrap();
-        store.update(saved.id, &settings).await.unwrap();
-        let got = store.get(saved.id).await.unwrap().unwrap();
-        assert_eq!(got.settings, settings);
-        assert_eq!(got.password, plan().password);
-        assert_eq!(store.list().await.unwrap().len(), 1);
-        assert!(store.delete(saved.id).await.unwrap());
-        assert!(store.get(saved.id).await.unwrap().is_none());
-        assert!(store.update(saved.id, &settings).await.is_err());
-    }
-}
+#[path = "sqlite_plan_store_tests.rs"]
+mod tests;

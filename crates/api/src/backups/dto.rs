@@ -14,6 +14,8 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use ts_rs::TS;
 
+use super::schedule_dto::{BackupScheduleDto, RestoreTestDto};
+
 pub(super) fn rfc3339(t: SystemTime) -> String {
     OffsetDateTime::from(t).format(&Rfc3339).unwrap_or_default()
 }
@@ -30,6 +32,9 @@ pub struct BackupsDto {
     pub plans: Vec<PlanDto>,
     /// The last restore since LarOS started.
     pub restore: Option<RestoreDto>,
+    /// The plan whose restore test is running.
+    #[ts(type = "number | null")]
+    pub testing_plan_id: Option<i64>,
 }
 
 impl From<BackupsOverview> for BackupsDto {
@@ -39,6 +44,7 @@ impl From<BackupsOverview> for BackupsDto {
             busy: o.busy,
             plans: o.plans.into_iter().map(PlanDto::from).collect(),
             restore: o.restore.map(RestoreDto::from),
+            testing_plan_id: o.testing.map(|p| p.0),
         }
     }
 }
@@ -70,6 +76,9 @@ pub struct PlanSettingsDto {
     pub retention: RetentionDto,
     /// Stop a running app while its data is copied.
     pub stop_apps: bool,
+    pub schedule: BackupScheduleDto,
+    /// Test once a month that the copies can be restored.
+    pub restore_test: bool,
 }
 
 impl PlanSettingsDto {
@@ -95,6 +104,8 @@ impl PlanSettingsDto {
                 .collect::<Result<_, _>>()?,
             retention: Retention::new(r.last, r.daily, r.weekly, r.monthly)?,
             stop_apps: self.stop_apps,
+            schedule: self.schedule.parse()?,
+            restore_test: self.restore_test,
         })
     }
 }
@@ -119,6 +130,8 @@ impl From<PlanSettings> for PlanSettingsDto {
                 monthly: r.monthly,
             },
             stop_apps: s.stop_apps,
+            schedule: s.schedule.into(),
+            restore_test: s.restore_test,
         }
     }
 }
@@ -136,6 +149,9 @@ pub struct PlanDto {
     /// RFC 3339, UTC.
     pub created_at: String,
     pub last_run: Option<RunDto>,
+    /// When the schedule runs it next (RFC 3339); absent when off.
+    pub next_run: Option<String>,
+    pub last_test: Option<RestoreTestDto>,
 }
 
 impl From<PlanOverview> for PlanDto {
@@ -143,9 +159,11 @@ impl From<PlanOverview> for PlanDto {
         Self {
             id: o.plan.id.0,
             folder: o.plan.folder.to_string(),
-            settings: o.plan.settings.into(),
             created_at: rfc3339(o.plan.created_at),
+            last_test: o.plan.last_test.map(RestoreTestDto::from),
+            settings: o.plan.settings.into(),
             last_run: o.last_run.map(RunDto::from),
+            next_run: o.next_run.map(rfc3339),
         }
     }
 }
