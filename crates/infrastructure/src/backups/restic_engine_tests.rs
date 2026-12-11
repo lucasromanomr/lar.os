@@ -88,7 +88,10 @@ async fn prepares_a_verified_settings_copy_outside_the_files_root() {
     if !engine.available().await {
         return;
     }
-    let r = repo("Backups", "a long secret phrase");
+    let mut secret = [0; 16];
+    getrandom::fill(&mut secret).unwrap();
+    let password = format!("{:032x}", u128::from_be_bytes(secret));
+    let r = repo("Backups", &password);
     engine.open_or_init(&r).await.unwrap();
     engine.copy(&r, &Subject::System, &[data], &[]).await.unwrap();
     let snapshot = engine.snapshots(&r).await.unwrap().pop().unwrap();
