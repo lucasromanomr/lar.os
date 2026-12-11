@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addFolder, candidates, removeFolder, setWritable } from "./sharedFolderList";
+import { addFolder, browsable, canShare, parentOf, removeFolder, setWritable } from "./sharedFolderList";
 
 describe("sharedFolderList", () => {
-  it("offers root folders not chosen yet, never the home folders", () => {
-    expect(candidates(["Media", "Users", "Documents"], [{ path: "Media", writable: false }])).toEqual(["Documents"]);
+  it("hides the home folders, refuses the root and folders already chosen", () => {
+    expect(browsable(["Media", "Users", "Documents/Users"])).toEqual(["Media", "Documents/Users"]);
+    expect(canShare("", [])).toBe(false);
+    expect(canShare("Media/Photos", [{ path: "Media", writable: false }])).toBe(true);
+    expect(canShare("Media", [{ path: "Media", writable: false }])).toBe(false);
+    expect(parentOf("Media/Photos")).toBe("Media");
+    expect(parentOf("Media")).toBe("");
   });
 
   it("adds read only once, switches access and removes", () => {
