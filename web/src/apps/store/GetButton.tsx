@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { activeJob, percent, phaseKey } from "@/lib/appJobs/jobs";
 import { JobLogSheet } from "@/lib/appJobs/JobLogSheet";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
-import { appUrl } from "@/lib/appUrl";
+import { appAddress, useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import { useInstalled } from "./installed";
 import { InstallDialog } from "./install/InstallDialog";
 import styles from "./GetButton.module.css";
@@ -17,6 +17,7 @@ import styles from "./GetButton.module.css";
  */
 export function GetButton({ app, size = "sm" }: { app: StoreAppSummaryDto; size?: "sm" | "md" | "lg" }) {
   const installed = useInstalled(app.id);
+  useServerAddresses();
   const { jobs } = useAppEvents();
   const [asking, setAsking] = useState(false);
   const [logJob, setLogJob] = useState<number | null>(null);
@@ -48,7 +49,7 @@ export function GetButton({ app, size = "sm" }: { app: StoreAppSummaryDto; size?
     );
   }
   if (installed) {
-    const url = appUrl(installed.webScheme, installed.webPort, installed.webPath, location.hostname);
+    const url = appAddress(installed);
     return (
       <>
         <Button size={size} variant="secondary" className={styles.action} disabled={!url} icon={<ExternalLink aria-hidden="true" />} onClick={() => url && window.open(url, "_blank", "noopener")}>

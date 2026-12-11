@@ -26,6 +26,8 @@ The LarOS interface is a single-page app in `web/` (Vite + React + strict TypeSc
   Below 1200 px wide the clock pill shows only the time and the Dock centres in the space left of it; below 760 px the Dock shrinks a little.
   - On touch, windows are moved by the title bar and resized from any edge or corner with finger-sized, invisible grab areas (24 px edges, 44 px corners). Dock icons do not lift on tap, because a touch hover sticks.
   - The choice follows size and pointer only, never the user agent, so it switches live when an iPad rotates or enters split view.
+  - While a text field has focus the choice holds still: on Android the page shrinks above the virtual keyboard, and on an opened Surface Duo or Fold that alone would drop the short side under 600 px and throw away the desktop, its windows and the launcher being typed into. It catches up once no field has focus (`web/src/shell/useDesktopShell.ts`).
+  - On touch, opening the launcher does not focus its search field, so the keyboard stays down until the field is tapped. The launcher and Mission Control buttons in the Dock act once per press, so a tap delivered twice cannot open and close them at once.
 - **Handheld** otherwise (iPhone, iPad in portrait, iPad split view):
   - Home screen over the wallpaper: date, a server card (name, status, uptime), the storage, system and network widgets as separate blocks (two per row, network across), a grid of app icons and a glass Dock with pinned apps. A menu holds About and sign out.
   - Apps open full screen with a centred title and a close button; a swipe from the left edge closes them.
