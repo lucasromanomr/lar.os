@@ -91,6 +91,7 @@ export const Monitor = glyph(H.ComputerIcon);
 export const Moon = glyph(H.Moon02Icon);
 export const Music = glyph(H.MusicNote01Icon);
 export const Network = glyph(H.Share08Icon);
+export const NotebookPen = glyph(H.Note01Icon);
 export const Package = glyph(H.PackageIcon);
 export const Palette = glyph(H.PaintBoardIcon);
 export const PanelBottom = glyph(H.LayoutBottomIcon);

@@ -2,7 +2,7 @@
 // can drag them, and a drop lands on an invisible grid (like table cells): half a small
 // widget plus half a gap, so small and wide widgets line up in rows and columns. A widget
 // never lands on another; it takes the nearest free spot instead.
-import type { HomeWidget } from "../../handheld/home/homeLayout";
+import type { HomeWidget, WidgetSize } from "../../handheld/home/widgetModel";
 import type { Point } from "../layoutStore";
 
 /** `widget:<id>` of a widget in the desktop's list. */
@@ -11,15 +11,17 @@ export type Size = { w: number; h: number };
 export type Placed = { id: WidgetId; size: Size };
 
 const SMALL: Size = { w: 168, h: 168 };
-const WIDE: Size = { w: 352, h: 168 };
 const GAP = 16;
+const WIDE: Size = { w: 352, h: 168 };
+const LARGE: Size = { w: 352, h: 352 };
+const SIZES: Record<WidgetSize, Size> = { small: SMALL, wide: WIDE, large: LARGE };
 /** Distance from the screen edges. */
 const EDGE = 24;
 /** One grid step: two steps hold a small widget and the gap after it. */
 export const STEP = (SMALL.w + GAP) / 2;
 
 /** The block a widget takes on the desktop. */
-export const placedOf = (widget: HomeWidget): Placed => ({ id: `widget:${widget.id}`, size: widget.size === "wide" ? WIDE : SMALL });
+export const placedOf = (widget: HomeWidget): Placed => ({ id: `widget:${widget.id}`, size: SIZES[widget.size] });
 
 /** Left edge of the default column; the grid's columns are counted from it. */
 const columnLeft = (width: number) => width - EDGE - WIDE.w;

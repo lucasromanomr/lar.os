@@ -15,6 +15,7 @@ import { useAppIcons } from "../../common/presence/useAppIcons";
 import { addToDock, addToDockAt, dockIds, hideApp, homeEntries, installedId } from "./homeApps";
 import { FULL, type PagerItem } from "./HomePager";
 import type { Pin } from "./homeLayout";
+import { homeCells } from "./widgetModel";
 import { updateHome, useHomeLayout } from "./homeStore";
 import { LinkTile } from "./LinkTile";
 import { type GridControl, useGridDrag } from "./useGridDrag";
@@ -100,8 +101,7 @@ export function useHomeItems(options: Options): { items: PagerItem[]; target: (P
     { id: "server", w: FULL, h: 1, node: <ServerCard summary={summary} />, drag: drag("server") },
     ...layout.widgets.map((widget) => ({
       id: `widget:${widget.id}`,
-      w: widget.size === "small" ? 2 : FULL,
-      h: 2,
+      ...homeCells(widget.size, FULL),
       node: <WidgetTile widget={widget} metrics={metrics} summary={summary} editing={editing} dragged={grid.dragged} onEditHome={onEditHome} onCustomize={onCustomize} />,
       drag: drag(`widget:${widget.id}`),
     })),

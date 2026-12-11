@@ -4,7 +4,7 @@ import { type PointerEvent, useState } from "react";
 import { ContextMenuArea, type MenuItem, cx } from "@/design";
 import { t } from "@/i18n";
 import { useMetrics } from "../../common/useMetrics";
-import { removeWidget } from "../../handheld/home/homeLayout";
+import { removeWidget } from "../../handheld/home/widgetModel";
 import { WidgetSettings } from "../../handheld/home/WidgetSettings";
 import { WidgetView, widgetName } from "../../handheld/home/WidgetView";
 import { type Point, setPart, useLayout } from "../layoutStore";

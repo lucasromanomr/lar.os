@@ -2,7 +2,7 @@
 // Where they sit is part of the shared desktop layout (layoutStore); what they are stays per
 // device, like the home screen's widgets.
 import { useSyncExternalStore } from "react";
-import { type HomeWidget, type WidgetList, newWidget, parseWidgets } from "../../handheld/home/homeLayout";
+import { type HomeWidget, type WidgetList, newWidget, parseWidgets } from "../../handheld/home/widgetModel";
 
 const KEY = "lar.desktop.widgets";
 const listeners = new Set<() => void>();
