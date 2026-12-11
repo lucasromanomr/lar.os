@@ -27,12 +27,15 @@
     visibility var(--duration-base) allow-discrete;
 }
 
-/* The collapse button, at the end of a slim row above the sidebar's entries. */
+/*
+ * The collapse button, in its own row above the sidebar's entries: its right edge lines up with
+ * the entries' (the sidebar's own inset), with room above and below so it never touches the
+ * window's edge or the first entry (a search field, a profile card).
+ */
 .sidebarBar {
   display: flex;
   justify-content: flex-end;
-  padding: 0 var(--space-2);
-  margin-bottom: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-3) var(--space-2);
 }
 
 .sidebar > * {
