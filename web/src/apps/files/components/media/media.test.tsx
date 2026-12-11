@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FileEntry } from "@/api/files";
 import { mediaApi } from "@/api/media";
+import { setFilesPrefs } from "../../hooks/useFilesPrefs";
 import { MediaViewer } from "./MediaViewer";
 
 const file = (name: string): FileEntry => ({ name, path: `M/${name}`, kind: "file", sizeBytes: 10, modified: "2026-12-10T12:00:00Z" });
@@ -31,6 +32,25 @@ describe("MediaViewer", () => {
     expect(document.querySelector("video")?.getAttribute("src")).toContain("start=60");
     fireEvent.error(document.querySelector("video")!);
     expect(screen.getByRole("alert").textContent).toContain("can't be played");
+  });
+
+  it("follows the arrow setting and flashes what a shortcut did", () => {
+    const onPath = vi.fn();
+    setFilesPrefs({ arrowKeys: "videos", seekStep: 10 });
+    const { unmount } = render(<MediaViewer entries={entries} path="M/a.mp4" onPath={onPath} onDownload={vi.fn()} />);
+    const video = document.querySelector("video")!;
+    fireEvent.keyDown(video, { key: "ArrowRight" });
+    expect(onPath).toHaveBeenCalledWith("M/b.mkv");
+    fireEvent.keyDown(video, { key: "ArrowRight", shiftKey: true });
+    expect(screen.getByRole("status").textContent).toBe("+10 s");
+    fireEvent.keyDown(video, { key: "m" });
+    expect(video.muted).toBe(true);
+    unmount();
+    setFilesPrefs({ arrowKeys: "seek", seekStep: 15 });
+    render(<MediaViewer entries={entries} path="M/a.mp4" onPath={onPath} onDownload={vi.fn()} />);
+    fireEvent.keyDown(document.querySelector("video")!, { key: "ArrowLeft" });
+    expect(screen.getByRole("status").textContent).toBe("−15 s");
+    setFilesPrefs({ arrowKeys: "videos", seekStep: 10 });
   });
 
   it("shows photos in the image preview and nothing for other files", () => {

@@ -105,7 +105,17 @@ Stored per device in `localStorage` (`lar.files`), like animations; anything unr
 - Show hidden files: names starting with a dot (default off; the count in the toolbar follows).
 - Show thumbnails in the icon view (default on; off saves the server's CPU).
 - Ask before moving to Trash (default off: the Trash can restore), with "Move “name” to the Trash?".
-- Play the next video automatically (default on).
+- Video player: what ← and → do (change video, the default, or skip; Shift + arrow does the other), how far a skip goes (5, 10, 15 or 30 s, default 10), the speed videos start at (0.5× to 2×, default 1×), remember the volume and mute between videos and visits (default on, stored in `lar.files.volume`) and play the next video automatically (default on).
+- Video conversion (read-only): what the server decodes and encodes converted videos on, from `GET /api/v1/media/acceleration`.
+
+## Video player shortcuts
+The player handles these itself, also while the `<video>` has focus, so they work the same in every browser. Keys typed in the seek bar of a converted video, and Space or Enter on a button, keep their own meaning; shortcuts with Ctrl, Alt or ⌘ are left alone.
+- ← → change video or skip (see Settings), Shift + ← → the other one.
+- J and L skip back and forward; N and P go to the next and previous video.
+- Space or K play and pause; ↑ ↓ change the volume by 10%; M mutes; F toggles full screen.
+- < and > (Shift + , and .) step the speed through 0.5×, 0.75×, 1×, 1.25×, 1.5×, 1.75× and 2× for the rest of that player session.
+- Each shortcut flashes a short note over the video ("+10 s", "Volume 60%", "Speed 1.5×").
+- On a converted video a skip asks the server for a new stream at that second.
 
 ## Motion
 Built on the design system's motion tokens, so Settings > Appearance > Animations and the system's reduce-motion setting calm all of it.

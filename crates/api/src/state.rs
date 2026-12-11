@@ -5,6 +5,7 @@ pub struct AppState {
     pub auth: crate::auth::AuthState,
     pub account: crate::account::AccountState,
     pub two_factor: crate::two_factor::TwoFactorState,
+    pub passkeys: crate::passkeys::PasskeysState,
     pub users: crate::users::UsersState,
     pub system: crate::system::SystemState,
     pub files: crate::files::FilesState,
@@ -35,6 +36,7 @@ pub struct AppState {
     pub tailscale: crate::tailscale::TailscaleState,
     pub updates: crate::updates::UpdatesState,
     pub factory_reset: crate::factory_reset::FactoryResetState,
+    pub weather: crate::weather::WeatherState,
     /// `LAR_TRIAL`: refuse machine-wide actions (see `crate::trial`).
     pub trial: bool,
 }
