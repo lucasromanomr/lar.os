@@ -22,6 +22,7 @@ pub mod links;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod notifications;
 pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
@@ -39,5 +40,6 @@ pub mod users;
 pub mod vms;
 pub mod volumes;
 pub mod weather;
+pub mod wireguard;
 
 pub use error::{DomainError, RuleKind};

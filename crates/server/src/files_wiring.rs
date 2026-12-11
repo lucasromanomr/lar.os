@@ -1,0 +1,131 @@
+//! The files feature's use cases, for the whole files root (administrators) or for one
+//! member's home folder (`docs/features/member-home.md`).
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use lar_api::files::{FilesState, HomeFolders};
+use lar_application::files::{
+    AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
+    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
+};
+use lar_domain::DomainError;
+use lar_domain::auth::User;
+use lar_domain::files::{SidebarStore, Trash, UploadSessions, home_folder};
+use lar_infrastructure::SqlitePool;
+use lar_infrastructure::files::{
+    ContentIdentifier, FfmpegThumbnailer, HomeTrash, LocalArchiver, LocalCopier, LocalFileSearcher,
+    LocalFileStore, LocalTreeMeasurer, PdftoppmThumbnailer, SqliteSidebarStore, XattrTagStore,
+};
+
+/// What every view of the files shares: one trash, one set of resumable uploads,
+/// one thumbnail cache (keyed by real path, so views never mix them up).
+#[derive(Clone)]
+pub struct Shared {
+    pub db: SqlitePool,
+    pub trash: Arc<dyn Trash>,
+    pub uploads: Arc<dyn UploadSessions>,
+    pub thumbnails: PathBuf,
+}
+
+/// The use cases over the folder `root`, with this sidebar and trash.
+pub fn files_state(
+    root: &Path,
+    sidebar: Arc<dyn SidebarStore>,
+    trash: Arc<dyn Trash>,
+    shared: &Shared,
+) -> Result<FilesState, DomainError> {
+    let store = Arc::new(LocalFileStore::open(root)?);
+    let archiver = Arc::new(LocalArchiver::open(root)?);
+    let tags = Arc::new(XattrTagStore::open(root)?);
+    let uploads = shared.uploads.clone();
+    Ok(FilesState {
+        list: ListDirectory::new(store.clone()),
+        download: DownloadFile::new(store.clone()),
+        thumbnail: GetThumbnail::new(
+            Arc::new(PdftoppmThumbnailer::open(root, shared.thumbnails.clone())?),
+            Arc::new(FfmpegThumbnailer::open(root, shared.thumbnails.clone())?),
+        ),
+        upload: UploadFile::new(store.clone()),
+        save_text: SaveText::new(store.clone()),
+        start_upload: StartUpload::new(store.clone(), uploads.clone()),
+        upload_status: UploadStatus::new(uploads.clone()),
+        append_upload: AppendUpload::new(store.clone(), uploads.clone()),
+        cancel_upload: CancelUpload::new(uploads),
+        create_dir: CreateDirectory::new(store.clone()),
+        rename: RenameEntry::new(store.clone()),
+        move_entry: MoveEntry::new(store.clone()),
+        copy: CopyEntry::new(store.clone(), Arc::new(LocalCopier::open(root)?)),
+        compress: CompressEntries::new(store.clone(), archiver.clone()),
+        extract: ExtractArchive::new(store, archiver),
+        identify: IdentifyFile::new(Arc::new(ContentIdentifier::open(root)?)),
+        search: SearchFiles::new(Arc::new(LocalFileSearcher::open(root)?)),
+        folder_tags: ListFolderTags::new(tags.clone()),
+        set_tags: SetTags::new(tags.clone()),
+        find_tagged: FindTagged::new(tags),
+        info: GetEntryInfo::new(Arc::new(LocalTreeMeasurer::open(root)?)),
+        get_sidebar: GetSidebar::new(sidebar.clone()),
+        set_sidebar: SetSidebar::new(sidebar),
+        trash: TrashEntry::new(trash.clone()),
+        list_trash: ListTrash::new(trash.clone()),
+        restore: RestoreFromTrash::new(trash.clone()),
+        delete_from_trash: DeleteFromTrash::new(trash),
+        homes: None,
+    })
+}
+
+/// Members' home folders under `<files root>/Users/<username>`, built on first use.
+pub struct MemberHomes {
+    root: PathBuf,
+    shared: Shared,
+    // Std mutex: only held to read or insert, never across an await.
+    built: Mutex<HashMap<i64, FilesState>>,
+}
+
+impl std::fmt::Debug for MemberHomes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MemberHomes")
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
+}
+
+impl MemberHomes {
+    pub fn new(root: PathBuf, shared: Shared) -> Self {
+        Self {
+            root,
+            shared,
+            built: Mutex::default(),
+        }
+    }
+
+    fn cached(&self, id: i64) -> Option<FilesState> {
+        self.built.lock().ok()?.get(&id).cloned()
+    }
+}
+
+#[async_trait]
+impl HomeFolders for MemberHomes {
+    async fn files_for(&self, user: &User) -> Result<FilesState, DomainError> {
+        if let Some(state) = self.cached(user.id) {
+            return Ok(state);
+        }
+        let home = home_folder(&user.username)?;
+        let dir = self.root.join(home.as_str());
+        let sidebar = Arc::new(SqliteSidebarStore::for_member(self.shared.db.clone(), user.id));
+        let trash = Arc::new(HomeTrash::new(self.shared.trash.clone(), home));
+        let shared = self.shared.clone();
+        // Opening creates the folder and resolves real paths: blocking file-system calls.
+        let state = tokio::task::spawn_blocking(move || files_state(&dir, sidebar, trash, &shared))
+            .await
+            .map_err(|e| DomainError::external("home folder", e))??;
+        if let Ok(mut built) = self.built.lock() {
+            built.insert(user.id, state.clone());
+        }
+        Ok(state)
+    }
+}

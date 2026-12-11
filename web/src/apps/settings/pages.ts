@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
+import { BellRing, Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import { isAdmin } from "@/auth/currentUser";
@@ -36,11 +36,13 @@ export const PAGES: readonly SettingsPage[] = [
   { id: "docker", titleKey: "settings.docker", icon: Container, tone: "blue", section: "system", adminOnly: true, Component: lazy(() => import("./docker/DockerPage").then((m) => ({ default: m.DockerPage }))) },
   { id: "energy", titleKey: "settings.energy", icon: Zap, tone: "green", section: "system", adminOnly: true,
     Component: lazy(() => import("./energy/EnergyPage").then((m) => ({ default: m.EnergyPage }))) },
+  { id: "notifications", titleKey: "settings.notifications", icon: BellRing, tone: "red", section: "system", adminOnly: true,
+    Component: lazy(() => import("./notifications/NotificationsPage").then((m) => ({ default: m.NotificationsPage }))) },
   { id: "users", titleKey: "settings.users", icon: Users, tone: "orange", section: "system", adminOnly: true,
     Component: lazy(() => import("./users/UsersPage").then((m) => ({ default: m.UsersPage }))) },
   { id: "advanced", titleKey: "settings.advanced", icon: Wrench, tone: "graphite", section: "system", adminOnly: true,
     Component: lazy(() => import("./advanced/AdvancedPage").then((m) => ({ default: m.AdvancedPage }))) },
-  { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal", adminOnly: true,
+  { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal",
     Component: lazy(() => import("@/apps/files/settings/FilesSettingsPage").then((m) => ({ default: m.FilesSettingsPage }))) },
   { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal", adminOnly: true,
     Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },
