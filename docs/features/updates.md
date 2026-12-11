@@ -87,7 +87,7 @@ Settings › General › Software update shows the running version, the channel 
 
 The progress sheet opens for a running install when the shell loads. Settings and the dashboard widget can reopen the latest result. The sheet polls once a second, retains its log while the API is unreachable, and offers a page reload after success to load the new web files.
 
-Start the mock web server with `cd web && VITE_MOCK=1 npm run dev`. Use **Check now** and **Update now**. Add `?update=rollback` to the page URL before starting the update to simulate a failed health check and rollback.
+Start the mock web server with `cd web && VITE_MOCK=1 npm run dev`. Dismiss the sample approval prompt with **Later** if it appears, then use **Check now** and **Update now**. Add `?update=rollback` to the page URL before starting the update to simulate a failed health check and rollback.
 
 ## Rollback and the database
 
