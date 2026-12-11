@@ -1,10 +1,11 @@
-// Mock of `/api/v1/store/sources`: the built-in CasaOS store plus whatever is added. Adding
+// Mock of `/api/v1/store/sources`: the built-in CasaOS store, Big Bear, plus whatever is added. Adding
 // refuses http:// addresses and any address containing "fail", like an unreadable store.
 import type { StoreSourceDto } from "../generated/StoreSourceDto";
 import { failure, json, noContent, type MockRoute } from "./respond";
 
 const BUILTIN: StoreSourceDto = { id: "casaos", name: "CasaOS", url: "https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip", kind: "casaos", enabled: true, builtin: true, appCount: 10 };
-let sources: StoreSourceDto[] = [BUILTIN];
+const BIG_BEAR: StoreSourceDto = { id: "bigbear", name: "Big Bear", url: "https://github.com/bigbeartechworld/big-bear-casaos/archive/refs/heads/master.zip", kind: "casaos", enabled: true, builtin: false, appCount: 2 };
+let sources: StoreSourceDto[] = [BUILTIN, BIG_BEAR];
 
 function add(body: unknown): Response {
   const { name = "", url = "" } = (body ?? {}) as { name?: string; url?: string };

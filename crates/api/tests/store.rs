@@ -69,6 +69,18 @@ async fn list_can_show_every_architecture_and_sort_by_update() {
 }
 
 #[tokio::test]
+async fn list_marks_and_can_hide_apps_that_ask_for_system_access() {
+    let (_, json) = send(loaded(), "GET", "/api/v1/store/apps").await;
+    assert_eq!(json[0]["systemAccess"], false);
+    assert_eq!(json[1]["systemAccess"], true);
+    let (status, json) = send(loaded(), "GET", "/api/v1/store/apps?access=none").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(ids(&json), ["jellyfin"]);
+    let (_, json) = send(loaded(), "GET", "/api/v1/store/apps/pihole").await;
+    assert_eq!(json["systemAccess"], true);
+}
+
+#[tokio::test]
 async fn detail_has_everything_in_the_chosen_language() {
     let (status, json) = send(loaded(), "GET", "/api/v1/store/apps/plex?lang=pt-BR").await;
     assert_eq!(status, StatusCode::OK);
@@ -92,6 +104,7 @@ async fn bad_input_is_rejected() {
         "/api/v1/store/apps?lang=de",
         "/api/v1/store/apps?arch=riscv",
         "/api/v1/store/apps?sort=stars",
+        "/api/v1/store/apps?access=root",
         "/api/v1/store?lang=xx",
     ] {
         let (status, json) = send(loaded(), "GET", uri).await;

@@ -18,6 +18,7 @@ export function DetailFacts({ app }: { app: StoreAppDto }) {
         <Fact label={t("apps.store.updated")} value={app.updatedAt ?? ""} />
         <Fact label={t("apps.store.architectures")} value={app.architectures.join(", ") || t("apps.store.anyArch")} />
         <Fact label={t("apps.store.source")} value={source} />
+        <Fact label={t("apps.store.systemAccess")} value={t(app.systemAccess ? "apps.store.systemAccess.yes" : "apps.store.systemAccess.no")} />
         <Fact label={t("apps.store.webPort")} value={app.webPort === null ? t("apps.store.noWebPage") : String(app.webPort)} />
       </dl>
     </Section>

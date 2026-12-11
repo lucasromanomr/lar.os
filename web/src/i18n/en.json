@@ -1983,5 +1983,19 @@
   "errors.accountDisplayNameTooLong": "The name can have at most {max} characters.",
   "errors.accountDisplayNameInvalid": "The name can't have line breaks or control characters.",
   "errors.accountAvatarTooLarge": "The photo is too large (at most {maxKb} KB).",
-  "errors.accountAvatarFormat": "Use a PNG, JPEG or WebP photo."
+  "errors.accountAvatarFormat": "Use a PNG, JPEG or WebP photo.",
+  "apps.store.filters": "Filters",
+  "apps.store.filters.on": "Filters ({count})",
+  "apps.store.filters.origin.all": "Official and added stores",
+  "apps.store.filters.origin.official": "Official store only",
+  "apps.store.filters.origin.thirdParty": "Added stores only",
+  "apps.store.filters.noSystemAccess": "Hide apps that ask for system access",
+  "apps.store.filters.hideInstalled": "Hide installed apps",
+  "apps.store.filters.clear": "Clear filters",
+  "apps.store.filters.manageSources": "Manage stores…",
+  "apps.store.filters.empty": "No app matches these filters",
+  "apps.store.systemAccess": "System access",
+  "apps.store.systemAccess.yes": "Asks for it",
+  "apps.store.systemAccess.no": "Not needed",
+  "apps.store.systemAccess.badge": "Asks for system access"
 }

@@ -32,17 +32,17 @@ pub async fn handle(
         featured: home
             .featured
             .iter()
-            .map(|a| StoreAppSummaryDto::new(a, true, lang))
+            .map(|a| StoreAppSummaryDto::new(a, true, a.asks_for_system_access(), lang))
             .collect(),
         recommended: home
             .recommended
             .iter()
-            .map(|a| StoreAppSummaryDto::new(a, true, lang))
+            .map(|a| StoreAppSummaryDto::new(a, true, a.asks_for_system_access(), lang))
             .collect(),
         recently_updated: home
             .recently_updated
             .iter()
-            .map(|a| StoreAppSummaryDto::new(a, true, lang))
+            .map(|a| StoreAppSummaryDto::new(a, true, a.asks_for_system_access(), lang))
             .collect(),
         categories: home.categories.into_iter().map(Into::into).collect(),
         app_count: u32::try_from(home.app_count).unwrap_or(u32::MAX),

@@ -1,11 +1,13 @@
 import type { CSSProperties } from "react";
 import type { StoreAppSummaryDto } from "@/api/apps";
 import { AppIcon } from "@/design";
+import { ShieldAlert } from "@/design/icons";
+import { t } from "@/i18n";
 import { GetButton } from "./GetButton";
 import { appGlyph } from "./logic";
 import styles from "./Tile.module.css";
 
-/** One app in a list or grid: logo, name, tagline and the Get/Open button. */
+/** One app in a list or grid: logo, name (with a shield when it asks for system access), tagline and the Get/Open button. */
 export function AppTile({ app, index, onOpen }: { app: StoreAppSummaryDto; index: number; onOpen: (id: string) => void }) {
   const glyph = appGlyph(app.category);
   return (
@@ -15,7 +17,14 @@ export function AppTile({ app, index, onOpen }: { app: StoreAppSummaryDto; index
           <AppIcon icon={glyph.icon} tone={glyph.tone} size={56} src={app.icon || null} />
         </span>
         <span className={styles.text}>
-          <span className={styles.name}>{app.name}</span>
+          <span className={styles.nameRow}>
+            <span className={styles.name}>{app.name}</span>
+            {app.systemAccess && (
+              <span className={styles.access} role="img" aria-label={t("apps.store.systemAccess.badge")} title={t("apps.store.systemAccess.badge")}>
+                <ShieldAlert aria-hidden="true" />
+              </span>
+            )}
+          </span>
           <span className={styles.tagline}>{app.tagline || app.developer}</span>
         </span>
       </button>

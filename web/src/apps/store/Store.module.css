@@ -87,6 +87,10 @@
   min-inline-size: 10rem;
 }
 
+.filtersButton {
+  flex: none;
+}
+
 .archToggle {
   display: inline-flex;
   align-items: center;
