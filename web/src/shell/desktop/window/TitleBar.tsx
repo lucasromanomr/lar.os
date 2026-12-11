@@ -22,16 +22,22 @@ type Props = {
   onRestore: () => void;
   /** Set in Mission Control, where only the tile picks. */
   inert?: boolean;
+  /** Receives the element where the app may put a control next to the window's (TitleSlotContext). */
+  onSlot?: (element: HTMLDivElement | null) => void;
 };
 
-/** App icon and name on the left, round minimize / zoom / close buttons on the right. */
-export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimize, onToggleMaximize, onClose, onSnap, onRestore, inert }: Props) {
+/**
+ * App icon and name on the left, round minimize / zoom / close buttons on the right, and just
+ * before them a slot for the app's own control (the sidebar toggle).
+ */
+export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimize, onToggleMaximize, onClose, onSnap, onRestore, inert, onSlot }: Props) {
   return (
     <header className={styles.titleBar} inert={inert} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
       <AppIcon icon={app.icon} tone={app.tone} size={26} src={app.iconSrc} />
       <h2 id={titleId} className={styles.title}>
         {appTitle(app)}
       </h2>
+      <div ref={onSlot} className={styles.accessory} />
       <div className={styles.controls}>
         <PositionMenu zone={zone} onSnap={onSnap} onRestore={onRestore} />
         <IconButton label={t("window.minimize")} size="md" onClick={onMinimize}>
