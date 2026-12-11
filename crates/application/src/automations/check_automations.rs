@@ -65,8 +65,11 @@ impl CheckAutomations {
             watch.keep_only(&all.iter().map(|a| a.id).collect::<Vec<_>>());
             all.into_iter().filter(|a| watch.due(a, &moment)).collect()
         };
+        // One automation that cannot record its run must not hold back the others due now.
         for a in &due {
-            self.runner.run(a).await?;
+            if let Err(e) = self.runner.run(a).await {
+                tracing::warn!(automation = a.name.as_str(), error = %e, "automation run not recorded");
+            }
         }
         Ok(due.len())
     }

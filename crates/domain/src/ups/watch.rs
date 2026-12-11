@@ -12,10 +12,16 @@ pub enum UpsEvent {
 }
 
 /// Turns successive readings into events, each once per power cut.
+///
+/// A charge at or under the limit has to show in two readings in a row before the
+/// server powers off: some UPS drivers report an odd charge for one reading (a self
+/// test, a USB hiccup). The UPS's own low-battery signal acts at once.
 #[derive(Debug, Default)]
 pub struct UpsWatch {
     on_battery: bool,
     shutting_down: bool,
+    /// The previous reading was on battery at or under the limit.
+    was_empty: bool,
 }
 
 impl UpsWatch {
@@ -30,12 +36,20 @@ impl UpsWatch {
             self.shutting_down = false;
         }
         self.on_battery = reading.on_battery;
-        let empty = reading.low_battery || reading.charge.is_some_and(|c| c <= settings.shutdown_at);
-        if reading.on_battery && empty && settings.shutdown && !self.shutting_down {
+        let at_limit = reading.on_battery && reading.charge.is_some_and(|c| c <= settings.shutdown_at);
+        let empty = (reading.on_battery && reading.low_battery) || (at_limit && self.was_empty);
+        self.was_empty = at_limit;
+        if empty && settings.shutdown && !self.shutting_down {
             self.shutting_down = true;
             events.push(UpsEvent::ShutDown);
         }
         events
+    }
+
+    /// The power-off could not start (another power action held it, or `systemctl`
+    /// failed): the next reading that is still empty asks again.
+    pub fn shutdown_failed(&mut self) {
+        self.shutting_down = false;
     }
 }
 
@@ -58,7 +72,8 @@ mod tests {
         assert_eq!(w.see(&at(false, 100), s), []);
         assert_eq!(w.see(&at(true, 90), s), [UpsEvent::OnBattery]);
         assert_eq!(w.see(&at(true, 60), s), []);
-        assert_eq!(w.see(&at(true, 30), s), [UpsEvent::ShutDown]);
+        assert_eq!(w.see(&at(true, 30), s), []);
+        assert_eq!(w.see(&at(true, 29), s), [UpsEvent::ShutDown]);
         assert_eq!(w.see(&at(true, 20), s), []);
         assert_eq!(w.see(&at(false, 25), s), [UpsEvent::BackOnline]);
     }
@@ -86,5 +101,17 @@ mod tests {
             ),
             [UpsEvent::OnBattery]
         );
+    }
+
+    #[test]
+    fn one_odd_reading_does_not_power_off_and_a_failed_one_is_retried() {
+        let mut w = UpsWatch::default();
+        let s = UpsSettings::default();
+        assert_eq!(w.see(&at(true, 5), s), [UpsEvent::OnBattery]);
+        assert_eq!(w.see(&at(true, 90), s), []);
+        assert_eq!(w.see(&at(true, 5), s), []);
+        assert_eq!(w.see(&at(true, 5), s), [UpsEvent::ShutDown]);
+        w.shutdown_failed();
+        assert_eq!(w.see(&at(true, 5), s), [UpsEvent::ShutDown]);
     }
 }

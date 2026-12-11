@@ -33,7 +33,12 @@ async fn connect(options: SqliteConnectOptions, max: u32) -> Result<SqlitePool, 
         .connect_with(options)
         .await
         .map_err(|e| DomainError::external("database", e))?;
-    sqlx::migrate!("./migrations")
+    let mut migrator = sqlx::migrate!("./migrations");
+    // An update that fails its health check rolls back to the previous binary, which does
+    // not know the migrations the new one applied. Migrations only add, so the old binary
+    // keeps working with them instead of refusing to start.
+    migrator.set_ignore_missing(true);
+    migrator
         .run(&pool)
         .await
         .map_err(|e| DomainError::external("database migration", e))?;
