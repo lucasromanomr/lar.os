@@ -4,10 +4,13 @@
 mod check;
 mod get;
 mod install;
+mod progress;
 
 use axum::Router;
 use axum::routing::{get, post};
-use lar_application::updates::{CheckForUpdates, GetUpdateStatus, InstallUpdate, UpdateStatus};
+use lar_application::updates::{
+    CheckForUpdates, GetInstallProgress, GetUpdateStatus, InstallUpdate, UpdateStatus,
+};
 use lar_domain::updates::Release;
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -21,6 +24,8 @@ use crate::settings::UpdateChannelDto;
 pub struct UpdatesState {
     pub status: GetUpdateStatus,
     pub check: CheckForUpdates,
+    /// Last attempt and its persisted log.
+    pub progress: GetInstallProgress,
     pub install: InstallUpdate,
 }
 
@@ -28,6 +33,7 @@ pub struct UpdatesState {
 pub fn routes(state: UpdatesState) -> Router {
     Router::new()
         .route("/", get(get::handle))
+        .route("/progress", get(progress::handle))
         .route("/check", post(check::handle))
         .route("/install", post(install::handle))
         .with_state(state)
@@ -66,7 +72,7 @@ impl From<Release> for LatestReleaseDto {
     }
 }
 
-/// Every updates route answers this.
+/// Summary returned by status, check and install.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
