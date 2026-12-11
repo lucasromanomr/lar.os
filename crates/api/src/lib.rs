@@ -12,6 +12,7 @@ pub mod desktop;
 pub mod disks;
 pub mod docker_space;
 pub mod error;
+pub mod factory_reset;
 pub mod files;
 pub mod gateway;
 pub mod imports;
@@ -76,6 +77,10 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest("/api/v1/updates", updates::routes(state.updates))
+        .nest(
+            "/api/v1/factory-reset",
+            factory_reset::routes(state.factory_reset),
+        )
         .nest(
             "/api/v1/share-links",
             share_links::routes(state.share_links.clone()),

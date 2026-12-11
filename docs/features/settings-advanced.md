@@ -21,7 +21,10 @@ component in the same folder with no props, rendered in this order:
 2. **System logs**: the LarOS service's own log and the kernel log, read from the system journal
    (next slice).
 3. **Diagnostics**: a support report to download and a restart of the LarOS service (next slice).
-4. **SSH and DNS** and **Factory reset**: their own slices; each adds one group line to the page.
+4. **SSH and DNS**: its own slice; adds one group line to the page.
+5. **Factory reset** (`FactoryResetGroup`), always last: erases accounts, settings and apps
+   after the password, keeps the files and a backup of the old state
+   (`docs/features/factory-reset.md`).
 
 ## Rules
 - Every group reads through its own API; a group that fails to load says so in its footer and

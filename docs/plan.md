@@ -51,7 +51,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 4e.1 Mount SMB/NFS from other machines (L20) | Disk, network and settings | ✅ #27 |
 | 4e.2 Import photos and copy a USB stick (L18) | Disk, network and settings | ⏳ |
 | 4f Screens for disks, network, shares and power | Interface | ⏳ |
-| 4g Settings › Advanced: app logs, system logs, diagnostics, SSH and DNS, factory reset (`docs/features/settings-advanced.md`) | Advanced settings | 🔄 page + app logs |
+| 4g Settings › Advanced: app logs, system logs, diagnostics, SSH and DNS, factory reset (`docs/features/settings-advanced.md`) | Advanced settings | 🔄 page + app logs #184, factory reset #187 |
 
 ## Stage 5: Access and data 🔄
 Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-in-gateway.md`.
