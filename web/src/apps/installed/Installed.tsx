@@ -2,7 +2,7 @@ import { ChevronLeft, CircleAlert, PanelLeft, Plus } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi } from "@/api/appJobs";
 import { appsApi, type AppDto, type AppsOverviewDto } from "@/api/apps";
-import { Button, EmptyState, IconButton, PageHeader, Spinner, SplitView, useMediaQuery } from "@/design";
+import { Button, EmptyState, IconButton, PageHeader, Spinner, SplitView, useMediaQuery, useSidebarOpen } from "@/design";
 import { t } from "@/i18n";
 import { JobLogSheet } from "@/lib/appJobs/JobLogSheet";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
@@ -29,7 +29,7 @@ export function Installed() {
   const host = useAppHost();
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen, toggleSidebar] = useSidebarOpen("installed");
   // The person's choice, and the `openAppSettings` request it was made after: a newer request wins.
   const [chosen, setChosen] = useState<{ selection: Selection; seq: number }>({ selection: null, seq: 0 });
   const [adding, setAdding] = useState(false);
@@ -60,8 +60,8 @@ export function Installed() {
     <IconButton label={t("common.back")} onClick={() => setSelection(null)}>
       <ChevronLeft aria-hidden="true" />
     </IconButton>
-  ) : stacked ? undefined : (
-    <IconButton label={t("installed.toggleSidebar")} pressed={sidebarOpen} onClick={() => setSidebarOpen((v) => !v)} variant="ghost">
+  ) : stacked || sidebarOpen ? undefined : (
+    <IconButton label={t("common.showSidebar")} pressed={false} onClick={toggleSidebar} variant="ghost">
       <PanelLeft aria-hidden="true" />
     </IconButton>
   );
@@ -79,7 +79,7 @@ export function Installed() {
 
   return (
     <SplitView sidebar={<InstalledSidebar data={data} menu={menu} selected={sidebarSelection} onSelect={(s) => (setFailed(false), setSelection(s))} />} sidebarVisible={!stacked && sidebarOpen}
-      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("installed.toggleSidebar")}>
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("installed.toggleSidebar")} sidebarToggle={{ label: t("common.hideSidebar"), onToggle: toggleSidebar }}>
       <PageHeader leading={leading} title={title} actions={stacked && selected ? undefined : add} />
       {!data.dockerAvailable && <p className={styles.warning}>{t("installed.noDocker")}</p>}
       {failed && <p className={styles.warning} role="alert">{t("installed.actionFailed")}</p>}

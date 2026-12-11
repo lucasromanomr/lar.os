@@ -24,6 +24,14 @@
     visibility var(--duration-base) allow-discrete;
 }
 
+/* The collapse button, at the end of a slim row above the sidebar's entries. */
+.sidebarBar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--space-2);
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
 .sidebar[hidden] {
   display: block;
   margin-left: calc(-1 * var(--sidebar-w));

@@ -144,6 +144,8 @@
   "auth.signin.title": "Welcome back",
   "auth.username": "Username",
   "common.back": "Back",
+  "common.hideSidebar": "Hide Sidebar",
+  "common.showSidebar": "Show Sidebar",
   "common.cancel": "Cancel",
   "common.clear": "Clear",
   "common.close": "Close",
