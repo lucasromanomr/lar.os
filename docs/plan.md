@@ -104,6 +104,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 
 ## Stage 8: Delivery 🔄
 - Installer and systemd service ✅: `scripts/build-release.sh` (arm64 and x86_64 tarballs), `deploy/install.sh` (normal setup, trial next to Home io with a verified backup, `--upgrade` with rollback), one-line `deploy/get.sh`, `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/install.md` and `docs/features/install.md`.
+- Binary version, help and argument validation ✅.
 - Update by prebuilt binary with atomic swap and automatic rollback ✅: in-app check, download, SHA-256 check and detached `install.sh --upgrade` (`docs/features/updates.md`); the swap and rollback live in `install.sh`.
 - Public release ✅ in the repository, settings pending: PolyForm Strict license + CLA, CONTRIBUTING, SECURITY, issue forms, CI and release workflows (skipped while private), `scripts/release.sh`, `docs/releasing.md`; last steps in `docs/going-public.md`.
 - Bilingual public project site with requirements, a blog and live GitHub release notes ✅; see `docs/features/project-site.md`.
