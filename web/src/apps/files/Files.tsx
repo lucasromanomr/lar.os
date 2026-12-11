@@ -13,6 +13,7 @@ import { UploadPanel } from "./components/UploadPanel";
 import { DropZone } from "./components/DropZone";
 
 import { useHistoryNav } from "./hooks/useHistoryNav";
+import { filesRequests } from "./openFilesAt";
 import { useNotice } from "./hooks/useNotice";
 import { useImports } from "./hooks/useImports";
 import { useUploads } from "./hooks/useUploads";
@@ -77,6 +78,7 @@ export function Files() {
     }
   };
 
+  filesRequests.useRequests((path) => select({ kind: "dir", path }));
   const title = locationTitle(location);
   const leading = <NavButtons nav={nav} compact={compact} sidebarVisible={sidebarVisible} sidebarButton={narrow || (!wideOpen && !titleSlot)} onToggleSidebar={toggleSidebar} />;
   return (

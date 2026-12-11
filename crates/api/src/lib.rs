@@ -22,6 +22,7 @@ pub mod links;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
@@ -38,6 +39,7 @@ pub mod two_factor;
 pub mod updates;
 pub mod users;
 pub mod volumes;
+pub mod weather;
 
 use axum::routing::{any, get};
 use axum::{Router, middleware};
@@ -97,6 +99,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest("/api/v1/updates", updates::routes(state.updates))
         .nest("/api/v1/backups", backups::routes(state.backups))
+        .nest("/api/v1/weather", weather::routes(state.weather))
         .nest(
             "/api/v1/factory-reset",
             factory_reset::routes(state.factory_reset),

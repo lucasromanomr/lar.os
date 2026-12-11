@@ -15,6 +15,7 @@ mod move_entry;
 mod rename;
 mod restore_from_trash;
 mod resumable;
+mod save_text;
 mod search;
 mod set_sidebar;
 mod set_tags;
@@ -25,12 +26,12 @@ mod upload;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
-    StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 
 pub use compress::CompressRequest;
@@ -60,6 +61,7 @@ pub struct FilesState {
     pub download: DownloadFile,
     pub thumbnail: GetThumbnail,
     pub upload: UploadFile,
+    pub save_text: SaveText,
     pub start_upload: StartUpload,
     pub upload_status: UploadStatus,
     pub append_upload: AppendUpload,
@@ -100,6 +102,7 @@ pub fn routes(state: FilesState) -> Router {
                 .delete(resumable::cancel::handle)
                 .layer(DefaultBodyLimit::disable()),
         )
+        .route("/text", put(save_text::handle).layer(DefaultBodyLimit::disable()))
         .route("/mkdir", post(create_dir::handle))
         .route("/rename", post(rename::handle))
         .route("/move", post(move_entry::handle))

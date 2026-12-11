@@ -2,9 +2,13 @@
 // tinted or clear, and its colour), the details it shows and the few settings some kinds have
 // (a clock's face and cities, a note's text, the app an app widget follows). Pure functions; the stores keep the lists.
 import type { Tone } from "@/design";
+import { type ClockFace, type WeatherPlace, parseKindSettings } from "./widgetSettingsParse";
+
+// Kind settings (clock faces, caps, places) live in widgetSettingsParse.ts; re-exported here.
+export * from "./widgetSettingsParse";
 
 /** Widgets the home screen and the desktop can hold. */
-export const WIDGET_KINDS = ["storage", "system", "network", "uptime", "clock", "note", "app", "apps", "disks", "updates", "remote", "power", "links", "player", "docker"] as const;
+export const WIDGET_KINDS = ["storage", "system", "network", "uptime", "clock", "note", "app", "apps", "disks", "updates", "remote", "power", "links", "player", "docker", "weather"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** `small` is a square, `wide` two squares side by side, `large` four squares (two by two). */
@@ -18,10 +22,6 @@ export type WidgetStyle = (typeof WIDGET_STYLES)[number];
 /** Colours a widget can take instead of its kind's own. */
 export const WIDGET_TONES = ["blue", "indigo", "purple", "pink", "red", "orange", "yellow", "green", "teal", "graphite"] as const satisfies readonly Tone[];
 export type WidgetTone = (typeof WIDGET_TONES)[number];
-
-/** How a clock draws the time. */
-export const CLOCK_FACES = ["digital", "analog"] as const;
-export type ClockFace = (typeof CLOCK_FACES)[number];
 
 /** Details a widget can show or hide; kinds with none only change size and look. */
 export const WIDGET_INFO = {
@@ -40,23 +40,18 @@ export const WIDGET_INFO = {
   links: [],
   player: [],
   docker: [],
+  weather: ["hourly", "daily", "details"],
 } as const satisfies Record<WidgetKind, readonly string[]>;
 export type WidgetInfo = (typeof WIDGET_INFO)[WidgetKind][number];
 
 /** Details hidden until the user turns them on. */
-const OFF_BY_DEFAULT: readonly WidgetInfo[] = ["seconds"];
+const OFF_BY_DEFAULT: readonly WidgetInfo[] = ["seconds", "details"];
 
-/** Most extra cities one clock lists. */
-export const MAX_CITIES = 3;
-/** Most links one shortcuts widget keeps. */
-export const MAX_LINKS = 24;
-/** Longest note kept, in characters. */
-export const MAX_NOTE = 1000;
 
 /**
  * One widget. `style` and `tone` are left out while they are the default (glass, the kind's own
  * colour); `face` and `cities` belong to clocks, `note` to notes, `app` to app widgets,
- * `links` to shortcut widgets.
+ * `links` to shortcut widgets, `place` to weather widgets.
  */
 export type HomeWidget = {
   id: string;
@@ -73,11 +68,14 @@ export type HomeWidget = {
   app?: string;
   /** Ids of the links a `links` widget shows, in order; left out to show every link. */
   links?: number[];
+  /** Where a `weather` widget reads the forecast. */
+  place?: WeatherPlace;
 };
+
 /** Anything that holds a list of widgets: the home screen layout, the desktop's widgets. */
 export type WidgetList = { widgets: HomeWidget[] };
 /** The settings `patchWidget` may change in one go. */
-export type WidgetPatch = Partial<Pick<HomeWidget, "style" | "tone" | "face" | "cities" | "note" | "app" | "links">>;
+export type WidgetPatch = Partial<Pick<HomeWidget, "style" | "tone" | "face" | "cities" | "note" | "app" | "links" | "place">>;
 
 /** Most widgets one home screen holds; plenty for a phone and a bound on what is stored. */
 export const MAX_WIDGETS = 12;
@@ -97,33 +95,11 @@ export function homeCells(size: WidgetSize, fullRow: number): { w: number; h: nu
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
 
-/** Whether the browser knows `zone` as a time zone. */
-export function isTimeZone(zone: string): boolean {
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone.length > 0;
-  } catch {
-    return false;
-  }
-}
-
-function parseCities(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const zones = raw.filter((zone): zone is string => typeof zone === "string" && zone.length <= 64 && isTimeZone(zone));
-  return [...new Set(zones)].slice(0, MAX_CITIES);
-}
-
-/** The optional settings of a stored widget that look sane; the rest is dropped. */
+/** The look of a stored widget and its kind's own settings, where they look sane; the rest is dropped. */
 function parseExtras(raw: Record<string, unknown>): WidgetPatch {
-  const extras: WidgetPatch = {};
+  const extras: WidgetPatch = parseKindSettings(raw);
   if (oneOf(WIDGET_STYLES, raw.style) && raw.style !== "glass") extras.style = raw.style;
   if (oneOf(WIDGET_TONES, raw.tone)) extras.tone = raw.tone;
-  if (raw.kind === "clock" && oneOf(CLOCK_FACES, raw.face)) extras.face = raw.face;
-  const cities = raw.kind === "clock" ? parseCities(raw.cities) : undefined;
-  if (cities && cities.length > 0) extras.cities = cities;
-  if (raw.kind === "note" && typeof raw.note === "string" && raw.note.length > 0) extras.note = raw.note.slice(0, MAX_NOTE);
-  if (raw.kind === "app" && typeof raw.app === "string" && raw.app.length > 0 && raw.app.length <= 96) extras.app = raw.app;
-  const links = raw.kind === "links" && Array.isArray(raw.links) ? raw.links.filter((id): id is number => Number.isSafeInteger(id) && (id as number) > 0) : [];
-  if (links.length > 0) extras.links = [...new Set(links)].slice(0, MAX_LINKS);
   return extras;
 }
 
