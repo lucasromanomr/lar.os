@@ -16,8 +16,8 @@ use lar_application::store::{
 };
 use lar_domain::DomainError;
 use lar_domain::store::{
-    AppId, Catalog, CatalogCache, CatalogSource, LocalizedText, SourceCatalogs, SourceId, SourceKind,
-    SourceUrl, StoreApp, StoreCategory, StoreSource, StoreSources,
+    AppId, Catalog, CatalogCache, CatalogSource, FetchedCatalog, LocalizedText, SourceCatalogs, SourceId,
+    SourceKind, SourceUrl, StoreApp, StoreCategory, StoreSource, StoreSources,
 };
 use tower::ServiceExt;
 
@@ -176,10 +176,17 @@ pub struct FakeSource(pub Option<&'static str>);
 
 #[async_trait]
 impl CatalogSource for FakeSource {
-    async fn fetch(&self, source: &StoreSource, etag: Option<&str>) -> Result<Option<Catalog>, DomainError> {
+    async fn fetch(
+        &self,
+        source: &StoreSource,
+        etag: Option<&str>,
+    ) -> Result<Option<FetchedCatalog>, DomainError> {
         match self.0 {
             Some(new) if etag == Some(new) => Ok(None),
-            Some(new) => Ok(Some(catalog_of(source.id.as_str(), new))),
+            Some(new) => Ok(Some(FetchedCatalog {
+                catalog: catalog_of(source.id.as_str(), new),
+                kind: SourceKind::Casaos,
+            })),
             None => Err(DomainError::external(
                 "app catalog download",
                 "connection refused",

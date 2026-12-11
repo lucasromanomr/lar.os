@@ -13,7 +13,7 @@ use lar_application::store::{
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::apps::docker_arch;
 use lar_infrastructure::store::{
-    CasaosCatalogSource, FileCatalogCache, FileSourceCatalogs, SqliteStoreSources,
+    ArchiveCatalogSource, FileCatalogCache, FileSourceCatalogs, SqliteStoreSources,
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -30,9 +30,9 @@ pub fn build(
     let catalog = Arc::new(FileCatalogCache::new(&store_dir));
     let sources = Arc::new(SqliteStoreSources::new(db, store_url));
     let saved = Arc::new(FileSourceCatalogs::new(store_dir.join("sources")));
-    let fetcher = Arc::new(CasaosCatalogSource::new(
+    let fetcher = Arc::new(ArchiveCatalogSource::new(
         store_dir,
-        CasaosCatalogSource::MAX_BYTES,
+        ArchiveCatalogSource::MAX_BYTES,
     )?);
     let refresh = RefreshCatalog::new(sources.clone(), fetcher.clone(), saved.clone(), catalog.clone());
     let arch = Some(docker_arch().to_owned());

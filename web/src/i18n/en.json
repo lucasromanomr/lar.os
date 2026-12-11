@@ -246,7 +246,7 @@
   "errors.storeSourceExists": "This store is already added.",
   "errors.storeSourceIdInvalid": "This store could not be found.",
   "errors.storeSourceNameInvalid": "Give the store a name of 1 to {max} characters.",
-  "errors.storeSourceUnreachable": "No store was found at this address. Check that it is a .zip or .tar.gz in the CasaOS layout.",
+  "errors.storeSourceUnreachable": "No store was found at this address. Check that it is a .zip or .tar.gz of a CasaOS or umbrelOS store.",
   "errors.storeSourceUrlInvalid": "The address must start with https:// and point to the store's .zip or .tar.gz.",
   "errors.tagsUnsupported": "This disk can't store tags (FAT, exFAT and NTFS drives don't support them).",
   "errors.trialMode": "Disabled in trial mode while Home io runs on this machine.",

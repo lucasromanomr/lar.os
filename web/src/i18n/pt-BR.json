@@ -246,7 +246,7 @@
   "errors.storeSourceExists": "Essa loja já foi adicionada.",
   "errors.storeSourceIdInvalid": "Essa loja não foi encontrada.",
   "errors.storeSourceNameInvalid": "Dê à loja um nome de 1 a {max} caracteres.",
-  "errors.storeSourceUnreachable": "Nenhuma loja foi encontrada nesse endereço. Confira se é um .zip ou .tar.gz no formato do CasaOS.",
+  "errors.storeSourceUnreachable": "Nenhuma loja foi encontrada nesse endereço. Confira se é um .zip ou .tar.gz de uma loja do CasaOS ou do umbrelOS.",
   "errors.storeSourceUrlInvalid": "O endereço deve começar com https:// e apontar para o .zip ou .tar.gz da loja.",
   "errors.tagsUnsupported": "Este disco não guarda etiquetas (discos FAT, exFAT e NTFS não aceitam).",
   "errors.trialMode": "Desativado no modo de teste enquanto o Home io roda nesta máquina.",

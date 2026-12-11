@@ -14,7 +14,7 @@ pub use crate::apps::AppId;
 pub use catalog::{Catalog, StoreCategory};
 pub use catalog_cache::CatalogCache;
 pub use catalog_merge::merge_catalogs;
-pub use catalog_source::CatalogSource;
+pub use catalog_source::{CatalogSource, FetchedCatalog};
 pub use localized_text::{Language, LocalizedText};
 pub use search_text::SearchText;
 pub use source_catalogs::SourceCatalogs;

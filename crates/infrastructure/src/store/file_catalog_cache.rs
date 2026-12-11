@@ -276,14 +276,17 @@ impl FileCatalog {
 mod tests {
     use std::io::Cursor;
 
-    use super::super::casaos_archive::read_catalog;
-    use super::super::casaos_archive::tests::{sample_files, zip_of};
+    use super::super::archive_catalog::read_catalog;
+    use super::super::casaos_archive::tests::sample_files;
+    use super::super::store_archive::tests::zip_of;
     use super::*;
 
     fn sample(etag: &str) -> Catalog {
         let zip = zip_of(&sample_files(""));
         let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-        read_catalog(Cursor::new(zip), "casaos", Some(etag.into()), at).unwrap()
+        read_catalog(Cursor::new(zip), "casaos", Some(etag.into()), at)
+            .unwrap()
+            .catalog
     }
 
     #[tokio::test]

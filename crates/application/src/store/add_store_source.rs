@@ -50,7 +50,7 @@ impl AddStoreSource {
             ));
         }
         let ids: Vec<SourceId> = existing.into_iter().map(|s| s.id).collect();
-        let source = StoreSource {
+        let mut source = StoreSource {
             id: SourceId::from_name(&name, &ids),
             name,
             url,
@@ -61,19 +61,20 @@ impl AddStoreSource {
         let unreachable = || {
             DomainError::invalid(
                 "store_source_unreachable",
-                "the address did not give a store in the CasaOS layout",
+                "the address did not give a store in the CasaOS or umbrelOS layout",
             )
         };
-        let catalog = match self.fetcher.fetch(&source, None).await {
-            Ok(Some(c)) => c,
+        let fetched = match self.fetcher.fetch(&source, None).await {
+            Ok(Some(f)) => f,
             Ok(None) => return Err(unreachable()),
             Err(e) => {
                 tracing::info!(url = source.url.as_str(), error = %e, "new store source could not be read");
                 return Err(unreachable());
             }
         };
-        let app_count = catalog.apps().len();
-        self.saved.save(&source.id, catalog).await?;
+        source.kind = fetched.kind;
+        let app_count = fetched.catalog.apps().len();
+        self.saved.save(&source.id, fetched.catalog).await?;
         self.sources.add(&source).await?;
         self.refresh.rebuild().await?;
         Ok(SourceSummary { source, app_count })
@@ -95,6 +96,10 @@ mod tests {
     }
 
     fn world(reply: Result<Option<&str>, &'static str>) -> World {
+        world_of(FakeSource::new(reply))
+    }
+
+    fn world_of(fetcher: FakeSource) -> World {
         let casaos = source("casaos", true);
         let saved = Arc::new(FakeSaved::default());
         saved
@@ -103,7 +108,7 @@ mod tests {
             .unwrap()
             .insert("casaos".into(), Arc::new(catalog_of(&casaos, "v1")));
         let sources = Arc::new(FakeSources::with(vec![casaos]));
-        let fetcher = Arc::new(FakeSource::new(reply));
+        let fetcher = Arc::new(fetcher);
         let cache = Arc::new(FakeCache::default());
         let refresh = RefreshCatalog::new(sources.clone(), fetcher.clone(), saved.clone(), cache.clone());
         let add = AddStoreSource::new(sources.clone(), fetcher, saved.clone(), refresh);
@@ -126,9 +131,22 @@ mod tests {
         assert_eq!(added.source.id.as_str(), "bigbear");
         assert_eq!(added.source.name, "Big Bear");
         assert_eq!(added.app_count, 4);
+        assert_eq!(added.source.kind, SourceKind::Casaos);
         assert!(w.saved.get("bigbear").is_some());
         assert_eq!(w.sources.0.lock().unwrap().len(), 2);
         assert_eq!(w.cache.current().unwrap().apps().len(), 8);
+    }
+
+    #[tokio::test]
+    async fn keeps_the_layout_the_archive_had() {
+        let w = world_of(FakeSource::new(Ok(Some("u1"))).of_kind(SourceKind::Umbrel));
+        let added = w
+            .add
+            .execute("Sparkles", "https://sparkles.example/main.zip")
+            .await
+            .unwrap();
+        assert_eq!(added.source.kind, SourceKind::Umbrel);
+        assert_eq!(w.sources.0.lock().unwrap()[1].kind, SourceKind::Umbrel);
     }
 
     #[tokio::test]
