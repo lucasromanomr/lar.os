@@ -1,9 +1,12 @@
-// How roomy the interface is, for this device: Default, Compact (more fits on a small
-// screen) or Large (bigger targets and text). The layout tokens read `data-density`.
+// How roomy the interface is, for this device: Large (bigger targets and text), Default,
+// or one of three tighter steps (Compact, Small, Smallest) that fit more on a screen. The layout tokens read `data-density`.
 import { deviceChoice } from "../lib/deviceChoice";
 
-export const DENSITIES = ["default", "compact", "large"] as const;
+export const DENSITIES = ["default", "compact", "large", "small", "smallest"] as const;
 export type Density = (typeof DENSITIES)[number];
+
+/** The densities as Settings lists them, largest to smallest. */
+export const DENSITY_ORDER: readonly Density[] = ["large", "default", "compact", "small", "smallest"];
 
 const density = deviceChoice<Density>("lar.density", "density", DENSITIES);
 

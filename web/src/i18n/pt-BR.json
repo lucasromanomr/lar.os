@@ -1013,6 +1013,8 @@
   "settings.density.compact": "Compacta",
   "settings.density.default": "Padrão",
   "settings.density.large": "Grande",
+  "settings.density.small": "Pequena",
+  "settings.density.smallest": "Mínima",
   "settings.docker": "Docker",
   "settings.docker.auto": "Limpeza automática",
   "settings.docker.auto.hint": "Só imagens que nenhum contêiner ou app instalado usa. Contêineres e volumes nunca são removidos automaticamente.",

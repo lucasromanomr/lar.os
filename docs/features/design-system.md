@@ -36,8 +36,8 @@ design/
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
 ## Density
-- Settings > Appearance > Density: **Compact**, **Default** or **Large**, device-local (`lar.density`, `data-density` on `<html>`), like the font.
-- It sets `--density` (0.875 / 1 / 1.125), which multiplies every `--space-*` and `--control-*` token, the window title bar height and the Dock (with the room the desktop keeps for it), and `--density-text` (0.94 / 1 / 1.08), which scales the type more gently. Handheld app icons follow it too.
+- Settings > Appearance > Density, listed largest to smallest: **Large**, **Default**, **Compact**, **Small** and **Smallest**, device-local (`lar.density`, `data-density` on `<html>`), like the font.
+- It sets `--density` (Large 1.125, Default 1, Compact 0.875, Small 0.78, Smallest 0.7), which multiplies every `--space-*` and `--control-*` token, the window title bar height and the Dock (with the room the desktop keeps for it), and `--density-text` (1.08, 1, 0.94, 0.9, 0.86), which scales the type more gently. Touch targets keep `--tap` (44 px) at every density. Handheld app icons follow it too.
 - Components get this for free by using the tokens; a new fixed size in px that should follow the density is written `calc(<px> * var(--density))`.
 - Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts and density).
 
