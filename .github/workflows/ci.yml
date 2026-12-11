@@ -1,4 +1,6 @@
-# Runs scripts/ci.sh on every pull request and every push to main.
+# Runs scripts/ci.sh on every pull request. Branch protection requires "server"
+# and "web" to pass on a branch that is up to date with main, so a squash merge
+# lands the exact tree that was already checked; main is not checked again.
 #
 # While the repository is PRIVATE every job is skipped (the `if:` below), so no
 # paid Actions minutes are used: a skipped job never starts a runner. Once the
@@ -8,8 +10,16 @@ name: CI
 
 on:
   pull_request:
+  # Caches saved by a pull request are not shared with other pull requests;
+  # only main's are. When dependencies or this file change, one run on main
+  # refreshes the cache every pull request starts from.
   push:
     branches: [main]
+    paths:
+      - Cargo.lock
+      - rust-toolchain.toml
+      - web/package-lock.json
+      - .github/workflows/ci.yml
   workflow_dispatch:
 
 permissions:
