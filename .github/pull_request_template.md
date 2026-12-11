@@ -5,7 +5,7 @@
 <!-- e.g.: Stage 6 · L10 beta update channel (docs/plan.md), or "bug fix" -->
 
 ## How it was tested
-- [ ] Branch contains the latest `main` (`git fetch origin main && git merge origin/main`) before opening
+- [ ] No conflict with `main` (if there is one, `git fetch origin main && git merge origin/main`)
 - [ ] `scripts/ci.sh` passed locally (paste the last lines below)
 - [ ] New tests for the new logic (use case with a fake port, adapter with a fixture, route with oneshot, component with Testing Library)
 - [ ] UI changes: screenshots at 390, 820 and 1440 px, and every new string in `en` and `pt-BR`
