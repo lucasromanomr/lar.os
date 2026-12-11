@@ -233,6 +233,7 @@ GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` a
 - Each task touches only its feature's files, plus the registration lines from section 2. Conflicts in those lines are resolved by whoever integrates, keeping both entries.
 - PR with the template `.github/pull_request_template.md`, in English. **Squash merge** after review. Once `main` is protected, only Lucas approves and merges.
 - Before asking for review: merge the latest `main` and run `scripts/ci.sh` again.
+- Pull requests with auto-merge on are brought up to date with `main` after every merge by `.github/workflows/update-prs.yml`, which also starts their CI; one that conflicts stays behind until someone resolves it.
 
 ### Review
 - Every change goes through `/ponytail-review` (correctness, security, load, tests, excess code).
