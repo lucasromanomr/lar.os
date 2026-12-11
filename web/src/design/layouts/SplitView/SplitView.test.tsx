@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TitleSlotContext } from "../../hooks/titleSlot";
 import { SplitView } from "./SplitView";
 
 /** ResizeObserver whose reported width the test sets, since happy-dom does no layout. */
@@ -63,11 +64,32 @@ describe("SplitView", () => {
   it("puts a collapse button at the top of the sidebar", () => {
     const onToggle = vi.fn();
     render(
-      <SplitView sidebar={<p>entries</p>} sidebarToggle={{ label: "Hide sidebar", onToggle }}>
+      <SplitView sidebar={<p>entries</p>} sidebarToggle={{ label: "Hide sidebar", showLabel: "Show sidebar", onToggle }}>
         <p>content</p>
       </SplitView>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
     expect(onToggle).toHaveBeenCalledOnce();
+  });
+
+  it("puts the toggle in the window's title bar when there is one, open or collapsed", () => {
+    const slot = document.createElement("div");
+    document.body.append(slot);
+    const onToggle = vi.fn();
+    const draw = (visible: boolean) => (
+      <TitleSlotContext value={slot}>
+        <SplitView sidebar={<p>entries</p>} sidebarVisible={visible} sidebarToggle={{ label: "Hide sidebar", showLabel: "Show sidebar", onToggle }}>
+          <p>content</p>
+        </SplitView>
+      </TitleSlotContext>
+    );
+    const { rerender } = render(draw(true));
+    const hide = within(slot).getByRole("button", { name: "Hide sidebar" });
+    expect(hide.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("button", { name: "Hide sidebar" })).toHaveLength(1);
+    rerender(draw(false));
+    fireEvent.click(within(slot).getByRole("button", { name: "Show sidebar" }));
+    expect(onToggle).toHaveBeenCalledOnce();
+    slot.remove();
   });
 });
