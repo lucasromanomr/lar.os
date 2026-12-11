@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::api_tokens::{ApiToken, ApiTokenGrant, ApiTokenSecret, ApiTokenStore, NewApiToken};
+use lar_domain::api_tokens::{ApiToken, ApiTokenGrant, ApiTokenOptions, ApiTokenSecret, ApiTokenStore, NewApiToken};
 use lar_domain::auth::{Role, User, Username};
 
 /// Tokens with their owner id and digest, in creation order.
@@ -24,6 +24,7 @@ impl ApiTokenStore for MemoryTokens {
             id: i64::try_from(all.len()).unwrap() + 1,
             name: new.name,
             scope: new.scope,
+            options: new.options,
             hint: new.secret.hint(),
             created_at: new.created_at,
             expires_at: new.expires_at,
@@ -40,6 +41,15 @@ impl ApiTokenStore for MemoryTokens {
             .filter(|(u, ..)| *u == user_id)
             .map(|(.., t)| t.clone())
             .collect())
+    }
+    async fn set_options(&self, user_id: i64, id: i64, options: ApiTokenOptions) -> Result<ApiToken, DomainError> {
+        let mut all = self.0.lock().unwrap();
+        let (_, _, token) = all
+            .iter_mut()
+            .find(|(u, _, t)| *u == user_id && t.id == id)
+            .ok_or_else(|| DomainError::NotFound("token".into()))?;
+        token.options = options;
+        Ok(token.clone())
     }
     async fn revoke(&self, user_id: i64, id: i64) -> Result<(), DomainError> {
         let mut all = self.0.lock().unwrap();
@@ -72,6 +82,7 @@ impl ApiTokenStore for MemoryTokens {
             ApiTokenGrant {
                 token_id: token.id,
                 scope: token.scope,
+                options: token.options,
             },
         )))
     }
