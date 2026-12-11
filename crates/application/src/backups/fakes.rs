@@ -1,0 +1,255 @@
+//! Ports in memory for the backups use case tests.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
+
+use async_trait::async_trait;
+use lar_domain::DomainError;
+use lar_domain::apps::{BackgroundTask, ContainerState, TaskRunner};
+use lar_domain::auth::Clock;
+use lar_domain::backups::*;
+use lar_domain::files::RelativePath;
+
+use super::{Activity, BackupDeps};
+use crate::apps::fakes::{Engine, Repo, app, container};
+
+pub const NOW: Duration = Duration::from_secs(1_765_400_000);
+
+pub struct FixedClock;
+
+impl Clock for FixedClock {
+    fn now(&self) -> SystemTime {
+        SystemTime::UNIX_EPOCH + NOW
+    }
+}
+
+/// Keeps spawned tasks until the test runs them.
+#[derive(Default)]
+pub struct Tasks(Mutex<Vec<BackgroundTask>>);
+
+impl Tasks {
+    pub async fn run_all(&self) {
+        let tasks: Vec<_> = self.0.lock().unwrap().drain(..).collect();
+        for task in tasks {
+            task.await;
+        }
+    }
+}
+
+impl TaskRunner for Tasks {
+    fn spawn(&self, task: BackgroundTask) {
+        self.0.lock().unwrap().push(task);
+    }
+}
+
+#[derive(Default)]
+pub struct Plans(pub Mutex<Vec<BackupPlan>>);
+
+#[async_trait]
+impl PlanStore for Plans {
+    async fn list(&self) -> Result<Vec<BackupPlan>, DomainError> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    async fn get(&self, id: PlanId) -> Result<Option<BackupPlan>, DomainError> {
+        Ok(self.0.lock().unwrap().iter().find(|p| p.id == id).cloned())
+    }
+    async fn insert(&self, plan: &NewPlan, at: SystemTime) -> Result<BackupPlan, DomainError> {
+        let mut plans = self.0.lock().unwrap();
+        let saved = BackupPlan {
+            id: PlanId(plans.len() as i64 + 1),
+            settings: plan.settings.clone(),
+            folder: plan.folder.clone(),
+            password: plan.password.clone(),
+            created_at: at,
+        };
+        plans.push(saved.clone());
+        Ok(saved)
+    }
+    async fn update(&self, id: PlanId, settings: &PlanSettings) -> Result<(), DomainError> {
+        let mut plans = self.0.lock().unwrap();
+        let plan = plans
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or(DomainError::NotFound("plan".into()))?;
+        plan.settings = settings.clone();
+        Ok(())
+    }
+    async fn delete(&self, id: PlanId) -> Result<bool, DomainError> {
+        let mut plans = self.0.lock().unwrap();
+        let before = plans.len();
+        plans.retain(|p| p.id != id);
+        Ok(plans.len() < before)
+    }
+}
+
+#[derive(Default)]
+pub struct Runs(pub Mutex<Vec<BackupRun>>);
+
+#[async_trait]
+impl RunStore for Runs {
+    async fn start(&self, plan: PlanId, at: SystemTime) -> Result<BackupRun, DomainError> {
+        let mut runs = self.0.lock().unwrap();
+        let run = BackupRun {
+            id: RunId(runs.len() as i64 + 1),
+            plan,
+            started_at: at,
+            finished_at: None,
+            state: RunState::Running,
+            items: vec![],
+        };
+        runs.push(run.clone());
+        Ok(run)
+    }
+    async fn save(&self, run: &BackupRun) -> Result<(), DomainError> {
+        let mut runs = self.0.lock().unwrap();
+        if let Some(r) = runs.iter_mut().find(|r| r.id == run.id) {
+            *r = run.clone();
+        }
+        Ok(())
+    }
+    async fn list(&self, plan: PlanId, limit: u32) -> Result<Vec<BackupRun>, DomainError> {
+        let runs = self.0.lock().unwrap();
+        Ok(runs
+            .iter()
+            .rev()
+            .filter(|r| r.plan == plan)
+            .take(limit as usize)
+            .cloned()
+            .collect())
+    }
+    async fn interrupt_unfinished(&self, _: SystemTime) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
+/// Records every call as text; `fail_tag` makes copies of that item fail.
+#[derive(Default)]
+pub struct FakeEngine {
+    pub calls: Mutex<Vec<String>>,
+    pub snapshots: Mutex<Vec<Snapshot>>,
+    pub fail_tag: Option<String>,
+    pub opening: Option<RepoOpening>,
+}
+
+impl FakeEngine {
+    pub fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+    fn log(&self, call: String) {
+        self.calls.lock().unwrap().push(call);
+    }
+}
+
+#[async_trait]
+impl BackupEngine for FakeEngine {
+    async fn available(&self) -> bool {
+        true
+    }
+    async fn open_or_init(&self, repo: &BackupRepo) -> Result<RepoOpening, DomainError> {
+        self.log(format!("open {}", repo.folder));
+        Ok(self.opening.unwrap_or(RepoOpening::Created))
+    }
+    async fn copy(
+        &self,
+        _: &BackupRepo,
+        subject: &Subject,
+        paths: &[PathBuf],
+        _: &[PathBuf],
+    ) -> Result<CopyStats, DomainError> {
+        self.log(format!("copy {} {paths:?}", subject.tag()));
+        if self.fail_tag.as_deref() == Some(subject.tag().as_str()) {
+            return Err(DomainError::external("restic", "disk full"));
+        }
+        Ok(CopyStats {
+            snapshot: SnapshotId::parse("0123456789abcdef").unwrap(),
+            added_bytes: 10,
+        })
+    }
+    async fn snapshots(&self, _: &BackupRepo) -> Result<Vec<Snapshot>, DomainError> {
+        Ok(self.snapshots.lock().unwrap().clone())
+    }
+    async fn thin(&self, _: &BackupRepo, r: &Retention) -> Result<(), DomainError> {
+        self.log(format!("thin {}", r.daily));
+        Ok(())
+    }
+    async fn restore_to(
+        &self,
+        _: &BackupRepo,
+        s: &SnapshotId,
+        target: &RelativePath,
+    ) -> Result<(), DomainError> {
+        self.log(format!("restore {s} to {target}"));
+        Ok(())
+    }
+    async fn restore_in_place(
+        &self,
+        _: &BackupRepo,
+        s: &SnapshotId,
+        paths: &[PathBuf],
+        stamp: &str,
+    ) -> Result<(), DomainError> {
+        self.log(format!("in place {s} {paths:?} {stamp}"));
+        Ok(())
+    }
+}
+
+/// Every app uses `/DATA/AppData/<id>`; the settings, `/data`.
+pub struct Sources;
+
+#[async_trait]
+impl BackupSources for Sources {
+    async fn paths(&self, subject: &Subject) -> Result<SourcePaths, DomainError> {
+        let paths = match subject {
+            Subject::System => vec![PathBuf::from("/data")],
+            Subject::App(id) => vec![PathBuf::from(format!("/DATA/AppData/{id}"))],
+            Subject::Folder(p) => vec![PathBuf::from(format!("/DATA/{p}"))],
+        };
+        Ok(SourcePaths {
+            paths,
+            excludes: vec![],
+            skipped: vec![],
+        })
+    }
+}
+
+/// The ports, with handles the tests inspect.
+pub struct World {
+    pub deps: BackupDeps,
+    pub engine: Arc<FakeEngine>,
+    pub containers: Arc<Engine>,
+    pub tasks: Arc<Tasks>,
+    pub runs: Arc<Runs>,
+}
+
+/// Apps `a` (running) and `b` (stopped).
+pub fn world(engine: FakeEngine) -> World {
+    let engine = Arc::new(engine);
+    let containers = Arc::new(Engine {
+        containers: Some(vec![
+            container("a-web", Some("lar-a"), ContainerState::Running),
+            container("b-web", Some("lar-b"), ContainerState::Exited),
+        ]),
+        ..Default::default()
+    });
+    let tasks = Arc::new(Tasks::default());
+    let runs = Arc::new(Runs::default());
+    let deps = BackupDeps {
+        plans: Arc::new(Plans::default()),
+        runs: runs.clone(),
+        engine: engine.clone(),
+        sources: Arc::new(Sources),
+        apps: Arc::new(Repo(vec![app("a"), app("b")])),
+        containers: containers.clone(),
+        tasks: tasks.clone(),
+        clock: Arc::new(FixedClock),
+        activity: Arc::new(Activity::default()),
+    };
+    World {
+        deps,
+        engine,
+        containers,
+        tasks,
+        runs,
+    }
+}

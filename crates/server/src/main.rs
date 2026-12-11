@@ -4,6 +4,7 @@
 mod account_wiring;
 mod apps_wiring;
 mod backup_check;
+mod backups_wiring;
 mod cloud_drives_wiring;
 mod config;
 mod connection_ends;
@@ -27,6 +28,7 @@ mod shares_wiring;
 mod store_wiring;
 mod two_factor_wiring;
 mod updates_wiring;
+mod vms_wiring;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -287,6 +289,7 @@ async fn main() -> anyhow::Result<()> {
         shutdown.clone(),
     ));
     let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
+    let backups = backups_wiring::build(&config, db.clone(), &apps.runtime, Arc::new(SystemClock)).await;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -697,7 +700,9 @@ async fn main() -> anyhow::Result<()> {
         },
         share_links,
         volumes: volumes_state,
+        vms: vms_wiring::build(&config.data_dir),
         docker_space,
+        backups,
         imports,
         gateway: gateway_state,
         cloudflare: CloudflareState {
