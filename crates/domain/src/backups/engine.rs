@@ -68,4 +68,11 @@ pub trait BackupEngine: Send + Sync {
         paths: &[PathBuf],
         stamp: &str,
     ) -> Result<(), DomainError>;
+    /// Checks the repository's structure and reads back `read_percent` of its
+    /// data; damage is `backup_repository_damaged`.
+    async fn check(&self, repo: &BackupRepo, read_percent: u8) -> Result<(), DomainError>;
+    /// Restores the whole snapshot into a scratch folder outside Files,
+    /// verifies every file against the repository and removes the folder;
+    /// a mismatch is `backup_test_restore_failed`.
+    async fn test_restore(&self, repo: &BackupRepo, snapshot: &SnapshotId) -> Result<(), DomainError>;
 }

@@ -4,8 +4,9 @@ import type { PowerActionDto } from "@/api/generated/PowerActionDto";
 import type { ScheduleDto } from "@/api/generated/ScheduleDto";
 import type { ScheduleInputDto } from "@/api/generated/ScheduleInputDto";
 
-export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
-export type Weekday = (typeof WEEKDAYS)[number];
+import { WEEKDAYS, type Weekday } from "../weekdays";
+
+export { WEEKDAYS, type Weekday, isValidTime, weekdayName } from "../weekdays";
 export type ScheduleMode = "off" | "daily" | "weekly";
 
 export type ScheduleForm = { mode: ScheduleMode; action: PowerActionDto; time: string; weekday: Weekday };
@@ -26,15 +27,4 @@ export function scheduleInput(form: ScheduleForm): ScheduleInputDto {
     time: form.time,
     ...(repeat === "weekly" ? { weekday: form.weekday } : {}),
   };
-}
-
-/** `HH:MM` on a 24-hour clock. */
-export function isValidTime(time: string): boolean {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
-}
-
-/** Localized weekday name: 2024-01-01 was a Monday, so day `i` of WEEKDAYS is January `1 + i`. */
-export function weekdayName(day: Weekday, locale: string): string {
-  const date = new Date(Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(day)));
-  return new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(date);
 }

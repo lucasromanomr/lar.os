@@ -6,13 +6,14 @@ import styles from "@/apps/settings/Settings.module.css";
 import { setFilesPrefs, useFilesPrefs } from "../hooks/useFilesPrefs";
 import type { SortKey } from "../lib/sort";
 import { AccelerationGroup } from "./AccelerationGroup";
+import { IndexGroup } from "./IndexGroup";
 import { PlayerGroup } from "./PlayerGroup";
 
 const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
 
 /**
  * Settings > Files: how folders open (view, order, hidden files, thumbnails) and how deleting
- * and the video player behave, plus what the server converts videos on. Stored on this device only, like animations.
+ * and the video player behave, the server's search index, plus what the server converts videos on. Stored on this device only, like animations.
  */
 export function FilesSettingsPage() {
   const prefs = useFilesPrefs();
@@ -37,6 +38,7 @@ export function FilesSettingsPage() {
         <ListRow leading={<AppIcon icon={Trash2} tone="red" size={30} />} title={t("files.prefs.confirmTrash")}
           trailing={toggle(t("files.prefs.confirmTrash"), prefs.confirmTrash, (confirmTrash) => setFilesPrefs({ confirmTrash }))} />
       </ListGroup>
+      <IndexGroup />
       <PlayerGroup />
       {isAdmin() && <AccelerationGroup />}
     </div>

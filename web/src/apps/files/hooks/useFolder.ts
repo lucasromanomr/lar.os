@@ -8,6 +8,7 @@ import type { TagColor } from "../lib/tags";
 import { loadRecents } from "./useRecents";
 import { useFilesPrefs } from "./useFilesPrefs";
 import { useListing } from "./useListing";
+import { useRevealScroll, type Reveal } from "./useReveal";
 import { useSelection } from "./useSelection";
 
 export type ViewMode = "icons" | "list" | "columns";
@@ -21,8 +22,11 @@ function loader(path: string, collection: Collection | undefined): () => Promise
   return () => filesApi.list(path).then((l) => l.entries);
 }
 
-/** Everything one open folder needs: its items, the search, the sort and the selection. */
-export function useFolder(path: string, refreshKey: number, collection?: Collection) {
+/**
+ * Everything one open folder needs: its items, the search, the sort and the selection.
+ * `reveal` is an item the global search found here, to select and scroll to.
+ */
+export function useFolder(path: string, refreshKey: number, collection?: Collection, reveal?: Reveal) {
   const recents = collection?.kind === "recents";
   // The path is the listing's identity; `refreshKey` only reloads it, keeping the items on screen.
   // Recents is no folder: its files come from many, newest opened first.
@@ -40,7 +44,7 @@ export function useFolder(path: string, refreshKey: number, collection?: Collect
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   // Recents is filtered in place; a search through subfolders makes no sense there.
   const deep = useDeepSearch(path, collection ? "" : query, filters);
-  const selection = useSelection(path);
+  const selection = useSelection(path, reveal);
 
   const all = listing.items;
   const entries = useMemo(() => {
@@ -54,6 +58,7 @@ export function useFolder(path: string, refreshKey: number, collection?: Collect
     return sortEntries(shown, sort, prefs.foldersFirst);
   }, [all, query, sort, prefs, deep.active, deep.entries, recents, chosenSort]);
 
+  useRevealScroll(reveal, entries.length > 0);
   const selected = useMemo(() => entries.filter((e) => selection.paths.has(e.path)), [entries, selection.paths]);
 
   return {

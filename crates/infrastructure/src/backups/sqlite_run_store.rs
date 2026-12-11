@@ -218,6 +218,8 @@ mod tests {
                 folders: vec![],
                 retention: Retention::default(),
                 stop_apps: true,
+                schedule: Default::default(),
+                restore_test: true,
             },
             folder: RelativePath::parse("Backups").unwrap(),
             password: BackupPassword::parse("a long secret phrase").unwrap(),
