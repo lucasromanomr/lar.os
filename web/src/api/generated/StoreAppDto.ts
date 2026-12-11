@@ -9,6 +9,10 @@ export type StoreAppDto = { id: string, storeId: string, name: string, tagline: 
  */
 runsHere: boolean, 
 /**
+ * Whether installing it grants powers beyond an isolated container.
+ */
+systemAccess: boolean, 
+/**
  * The catalog's original Compose file.
  */
 compose: string, };

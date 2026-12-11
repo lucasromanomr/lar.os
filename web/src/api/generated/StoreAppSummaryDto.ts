@@ -15,4 +15,9 @@ updatedAt: string | null,
 /**
  * Whether the app is made for this server's architecture (only those can be installed).
  */
-runsHere: boolean, };
+runsHere: boolean, 
+/**
+ * Whether installing it grants powers beyond an isolated container
+ * (host network, privileged mode, devices, Docker, system folders).
+ */
+systemAccess: boolean, };

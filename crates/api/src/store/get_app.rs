@@ -33,6 +33,8 @@ pub struct StoreAppDto {
     pub updated_at: Option<String>,
     /// Whether the app is made for this server's architecture (only those can be installed).
     pub runs_here: bool,
+    /// Whether installing it grants powers beyond an isolated container.
+    pub system_access: bool,
     /// The catalog's original Compose file.
     pub compose: String,
 }
@@ -60,6 +62,7 @@ impl StoreAppDto {
             version: a.version.clone(),
             updated_at: a.updated_at.clone(),
             runs_here: listed.runs_here,
+            system_access: listed.system_access,
             compose: a.compose.clone(),
         }
     }

@@ -41,7 +41,12 @@ fn dated(mut app: StoreApp, updated_at: &str) -> StoreApp {
     app
 }
 
-/// Jellyfin and Plex (Media), Pi-hole (Networking, amd64 only), Ação (Tools, no date).
+fn host_network(mut app: StoreApp) -> StoreApp {
+    app.compose = "services:\n  pihole:\n    image: pihole\n    network_mode: host\n".into();
+    app
+}
+
+/// Jellyfin and Plex (Media), Pi-hole (Networking, amd64 only, host network), Ação (Tools, no date).
 pub fn catalog(etag: &str) -> Catalog {
     Catalog::new(
         vec![
@@ -50,7 +55,10 @@ pub fn catalog(etag: &str) -> Catalog {
                 app("jellyfin", "Jellyfin", "Media", &["amd64", "arm64"]),
                 "2026-11-02",
             ),
-            dated(app("pihole", "Pi-hole", "Networking", &["amd64"]), "2026-11-02"),
+            dated(
+                host_network(app("pihole", "Pi-hole", "Networking", &["amd64"])),
+                "2026-11-02",
+            ),
             app("acao", "Ação", "Tools", &[]),
         ],
         vec![

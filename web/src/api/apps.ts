@@ -26,17 +26,19 @@ const lang = () => `lang=${encodeURIComponent(locale)}`;
 
 /**
  * Store listing filters, all optional. `arch: "all"` also lists apps made for other processors;
- * `sort: "updated"` puts the most recently changed first.
+ * `sort: "updated"` puts the most recently changed first; `access: "none"` leaves out apps that
+ * ask for system access.
  */
-export type StoreQuery = { category?: string; q?: string; arch?: "all"; sort?: "updated"; source?: string };
+export type StoreQuery = { category?: string; q?: string; arch?: "all"; sort?: "updated"; source?: string; access?: "none" };
 
-export function storeAppsPath({ category, q, arch, sort, source }: StoreQuery): string {
+export function storeAppsPath({ category, q, arch, sort, source, access }: StoreQuery): string {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (q) params.set("q", q);
   if (arch) params.set("arch", arch);
   if (sort) params.set("sort", sort);
   if (source) params.set("source", source);
+  if (access) params.set("access", access);
   params.set("lang", locale);
   return `/v1/store/apps?${params.toString()}`;
 }

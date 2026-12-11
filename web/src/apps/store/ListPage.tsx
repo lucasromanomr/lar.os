@@ -11,6 +11,7 @@ type Props = {
   installed: ReadonlyMap<string, AppDto>;
   updates: ReadonlyMap<string, AppUpdateDto>;
   onOpenApp: (id: string) => void;
+  onManageSources?: () => void;
 };
 
 /** Picks what a list view asks the server for and which store ids it keeps. */

@@ -4,6 +4,8 @@ use std::sync::Arc;
 use lar_domain::DomainError;
 use lar_domain::store::{CatalogCache, SearchText, StoreApp};
 
+use super::SystemAccessIndex;
+
 /// Order of a store listing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum StoreSort {
@@ -25,6 +27,8 @@ pub struct StoreAppFilter {
     /// Also list apps made for other architectures (marked as not running here).
     pub all_architectures: bool,
     pub sort: StoreSort,
+    /// Leave out apps that ask for system access (host network, devices, Docker...).
+    pub without_system_access: bool,
 }
 
 /// One app of a listing and whether it runs on this server.
@@ -32,6 +36,8 @@ pub struct StoreAppFilter {
 pub struct ListedApp {
     pub app: Arc<StoreApp>,
     pub runs_here: bool,
+    /// Whether installing it grants powers beyond an isolated container.
+    pub system_access: bool,
 }
 
 /// Use case: browse and search the store. Only apps that run on this server
@@ -40,6 +46,7 @@ pub struct ListedApp {
 pub struct ListStoreApps {
     cache: Arc<dyn CatalogCache>,
     arch: Option<String>,
+    access: Arc<SystemAccessIndex>,
 }
 
 impl std::fmt::Debug for ListStoreApps {
@@ -53,7 +60,11 @@ impl std::fmt::Debug for ListStoreApps {
 impl ListStoreApps {
     /// `arch` is the server's Docker platform (`arm64` on the Pi); `None` means every app runs.
     pub fn new(cache: Arc<dyn CatalogCache>, arch: Option<String>) -> Self {
-        Self { cache, arch }
+        Self {
+            cache,
+            arch,
+            access: Arc::default(),
+        }
     }
 
     /// No catalog yet (first start without network): an empty list.
@@ -61,11 +72,13 @@ impl ListStoreApps {
         let Some(catalog) = self.cache.current() else {
             return Ok(Vec::new());
         };
+        let access = self.access.of(&catalog);
         let mut listed: Vec<ListedApp> = catalog
             .apps()
             .iter()
             .map(|a| ListedApp {
                 runs_here: self.arch.as_deref().is_none_or(|arch| a.supports(arch)),
+                system_access: access.contains(&a.id),
                 app: a.clone(),
             })
             .filter(|l| l.runs_here || filter.all_architectures)
@@ -77,6 +90,7 @@ impl ListStoreApps {
             })
             .filter(|l| filter.query.as_ref().is_none_or(|q| l.app.matches(q)))
             .filter(|l| filter.source.as_deref().is_none_or(|s| l.app.store_id == s))
+            .filter(|l| !(filter.without_system_access && l.system_access))
             .collect();
         if filter.sort == StoreSort::Updated {
             // Stable sort: apps with the same date keep the catalog's name order.
@@ -126,6 +140,22 @@ mod tests {
         };
         assert_eq!(listed(None, only("test")).await.len(), 4);
         assert!(listed(None, only("bigbear")).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn marks_and_hides_apps_that_ask_for_system_access() {
+        let every = listed(None, StoreAppFilter::default()).await;
+        let marked: Vec<&str> = every
+            .iter()
+            .filter(|l| l.system_access)
+            .map(|l| l.app.id.as_str())
+            .collect();
+        assert_eq!(marked, ["pihole"]);
+        let filter = StoreAppFilter {
+            without_system_access: true,
+            ..StoreAppFilter::default()
+        };
+        assert_eq!(listed(None, filter).await.len(), 3);
     }
 
     #[tokio::test]
