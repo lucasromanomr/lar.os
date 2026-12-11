@@ -31,6 +31,10 @@ pub struct Config {
     /// `LAR_TRIAL`, default off; `1` or `true` turns it on. LarOS runs next to
     /// Home io, so actions that change the whole machine are refused.
     pub trial: bool,
+    /// `LAR_VMS_DIR`, default `/var/lib/libvirt/images/lar`. Where LarOS keeps
+    /// virtual machine disks: under libvirt's own images folder, whose
+    /// permissions already let QEMU read them. Only disks in it are ever deleted.
+    pub vms_dir: PathBuf,
     /// `LAR_UPDATE_REPO`, default `lucasromanomr/lar.os`. The GitHub repository
     /// LarOS updates itself from; empty turns updates off.
     pub update_repo: Option<UpdateRepo>,
@@ -74,6 +78,7 @@ impl Config {
             samba_conf: var("LAR_SAMBA_CONF", "./data/samba/lar.conf").into(),
             homeio_env: var("LAR_HOMEIO_ENV", "/opt/home-server/.env").into(),
             trial: is_on(&var("LAR_TRIAL", "")),
+            vms_dir: var("LAR_VMS_DIR", "/var/lib/libvirt/images/lar").into(),
             update_repo: UpdateRepo::parse(&var("LAR_UPDATE_REPO", "lucasromanomr/lar.os"))
                 .context("LAR_UPDATE_REPO must look like owner/name, or be empty")?,
         })
@@ -113,6 +118,7 @@ mod tests {
         assert_eq!((c.apps_puid, c.apps_pgid), (1000, 1000));
         assert!(c.store_url.ends_with(".zip"));
         assert!(!c.trial);
+        assert_eq!(c.vms_dir.to_str(), Some("/var/lib/libvirt/images/lar"));
     }
 
     #[test]

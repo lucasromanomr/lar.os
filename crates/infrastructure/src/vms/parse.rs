@@ -61,6 +61,15 @@ pub(super) fn mem_total_mib(meminfo: &str) -> Option<u64> {
     Some(kib / 1024)
 }
 
+/// The interface of the IPv4 default route in `/proc/net/route`.
+pub(super) fn default_route_interface(route: &str) -> Option<String> {
+    route.lines().skip(1).find_map(|line| {
+        let mut cols = line.split_whitespace();
+        let (iface, dest) = (cols.next()?, cols.next()?);
+        (dest == "00000000").then(|| iface.to_owned())
+    })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -111,6 +120,15 @@ Managed save:   no
  block  disk     vdb      /dev/sdb
 ";
         assert_eq!(disk_files(text), ["/var/lib/lar/vms/haos/disk 1.qcow2"]);
+    }
+
+    #[test]
+    fn finds_the_default_route() {
+        let route = "Iface\tDestination\tGateway\n\
+            docker0\t000011AC\t00000000\n\
+            eth0\t00000000\t0108A8C0\n";
+        assert_eq!(default_route_interface(route).as_deref(), Some("eth0"));
+        assert_eq!(default_route_interface("Iface\tDestination\n"), None);
     }
 
     #[test]
