@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiTokenDto } from "@/api/generated/ApiTokenDto";
-import { curlExample, expiryText, isExpired, lastUseText, lifetimeText } from "./tokenText";
+import { curlExample, mcpCommand, mcpUrl, expiryText, isExpired, lastUseText, lifetimeText } from "./tokenText";
 
 const NOW = Date.parse("2026-12-11T12:00:00Z");
 const token = (over: Partial<ApiTokenDto>): ApiTokenDto => ({
@@ -27,5 +27,10 @@ describe("tokenText", () => {
     expect(lifetimeText(365).key).toBe("settings.api.lifetime.year");
     expect(lifetimeText(30)).toEqual({ key: "settings.api.lifetime.days", vars: { count: 30 } });
     expect(curlExample("https://lar.local", "lar_x")).toBe('curl -H "Authorization: Bearer lar_x" https://lar.local/api/v1/system/summary');
+  });
+
+  it("builds the MCP address and command", () => {
+    expect(mcpUrl("https://lar.local")).toBe("https://lar.local/api/v1/mcp");
+    expect(mcpCommand("https://lar.local", "lar_x")).toBe('claude mcp add --transport http laros https://lar.local/api/v1/mcp --header "Authorization: Bearer lar_x"');
   });
 });

@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
+use lar_application::app_access::GetAppAccess;
+use lar_domain::app_access::{AppAccessStore, GrantedApps};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -217,11 +219,26 @@ fn harness() -> Harness {
         authenticate,
         upstreams: Upstreams::default(),
         trust: ProxyTrust::default(),
+        app_access: GetAppAccess::new(Arc::new(NoGrants)),
     };
     Harness {
         routes,
         gateway,
         auth,
+    }
+}
+
+/// Members are granted nothing; the accounts here are administrators.
+struct NoGrants;
+
+#[async_trait::async_trait]
+impl AppAccessStore for NoGrants {
+    async fn granted(&self, _: i64) -> Result<GrantedApps, lar_domain::DomainError> {
+        Ok(GrantedApps::default())
+    }
+
+    async fn replace(&self, _: i64, _: &GrantedApps) -> Result<(), lar_domain::DomainError> {
+        Ok(())
     }
 }
 

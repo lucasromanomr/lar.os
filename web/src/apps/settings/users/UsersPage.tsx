@@ -10,12 +10,13 @@ import { shownName } from "../account/profileText";
 import shared from "../Settings.module.css";
 import { useAction } from "../useAction";
 import { useResource } from "../useResource";
+import { AppAccessDialog } from "./AppAccessDialog";
 import { NewUserDialog } from "./NewUserDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
 import { UserRow } from "./UserRow";
 import { otherRole, sortUsers } from "./userText";
 
-type Open = { kind: "add" } | { kind: "reset" | "remove" | "twoFactor"; user: UserDto } | null;
+type Open = { kind: "add" } | { kind: "reset" | "remove" | "twoFactor" | "apps"; user: UserDto } | null;
 
 /** Users: the accounts of the server, for administrators to add, promote, reset and remove. */
 export function UsersPage() {
@@ -51,6 +52,7 @@ export function UsersPage() {
         {sortUsers(users.data ?? [], locale).map((user) => (
           <UserRow key={user.id} user={user} self={user.username === me?.username} busy={action.busy !== null}
             twoFactor={twoFactor.data?.userIds.includes(user.id) === true} onResetTwoFactor={() => setOpen({ kind: "twoFactor", user })}
+            onApps={() => setOpen({ kind: "apps", user })}
             onRole={() => setRole(user)} onReset={() => setOpen({ kind: "reset", user })} onRemove={() => setOpen({ kind: "remove", user })} />
         ))}
         <ListRow leading={<AppIcon icon={UserPlus} tone="blue" size={30} />} title={t("settings.users.add")} onClick={() => setOpen({ kind: "add" })} />
@@ -60,6 +62,7 @@ export function UsersPage() {
         users.set((list) => [...(list ?? []), user]);
       }} />}
       {open?.kind === "reset" && <ResetPasswordDialog user={open.user} onClose={close} />}
+      {open?.kind === "apps" && <AppAccessDialog user={open.user} onClose={close} />}
       {open?.kind === "twoFactor" && (
         <Dialog open onOpenChange={(o) => !o && close()} title={t("settings.users.twoFactor.reset.title", { name: shownName(open.user) })}
           description={t("settings.users.twoFactor.reset.hint")}
