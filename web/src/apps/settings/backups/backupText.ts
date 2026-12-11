@@ -1,6 +1,7 @@
 // Words and numbers the Backups page shows for plans, runs, copies and restores.
 import { ruleError, apiErrorKey } from "@/api/errorKey";
 import type { BackupsDto } from "@/api/generated/BackupsDto";
+import type { RestoreTestDto } from "@/api/generated/RestoreTestDto";
 import type { RunDto } from "@/api/generated/RunDto";
 import type { SubjectDto } from "@/api/generated/SubjectDto";
 import { type MessageKey, t } from "@/i18n";
@@ -38,8 +39,20 @@ export function formatWhen(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
 
+/** Weekday and time of a plan's next scheduled run, in the user's language. */
+export function formatNext(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+}
+
+/** How a plan's last restore test went, in a sentence. */
+export function testText(test: RestoreTestDto, locale: string): string {
+  const when = formatWhen(test.at, locale);
+  if (test.passed) return t("settings.backups.test.passed", { when });
+  return t("settings.backups.test.failed", { when, reason: failureText(test.code) });
+}
+
 /** Whether the page should keep reading: a run or restore is going on. */
 export function somethingRuns(data: BackupsDto | null): boolean {
   if (!data) return false;
-  return data.busy || data.restore?.state === "running" || data.plans.some((p) => p.lastRun?.state === "running");
+  return data.busy || data.testingPlanId !== null || data.restore?.state === "running" || data.plans.some((p) => p.lastRun?.state === "running");
 }

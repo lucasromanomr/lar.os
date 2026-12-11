@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BackupsDto } from "@/api/generated/BackupsDto";
-import { failureText, somethingRuns, subjectLabel } from "./backupText";
+import { failureText, somethingRuns, subjectLabel, testText } from "./backupText";
 
 describe("backupText", () => {
   it("names items", () => {
@@ -11,15 +11,22 @@ describe("backupText", () => {
     expect(subjectLabel({ kind: "system", name: "" }, names)).not.toBe("");
   });
 
+  it("words a restore test", () => {
+    const failed = testText({ at: "2026-12-01T03:00:00Z", passed: false, code: "backup_test_stale_items", restored: null, stale: [] }, "en");
+    expect(failed).toContain("no recent copy");
+    expect(testText({ at: "2026-12-01T03:00:00Z", passed: true, code: null, restored: null, stale: [] }, "en")).toMatch(/^Passed/);
+  });
+
   it("words failures by code", () => {
     expect(failureText("backup_engine_missing")).toContain("restic");
     expect(failureText("internal")).toBe(failureText(null));
   });
 
   it("keeps reading while something runs", () => {
-    const idle: BackupsDto = { available: true, busy: false, plans: [], restore: null };
+    const idle: BackupsDto = { available: true, busy: false, plans: [], restore: null, testingPlanId: null };
     expect(somethingRuns(null)).toBe(false);
     expect(somethingRuns(idle)).toBe(false);
     expect(somethingRuns({ ...idle, busy: true })).toBe(true);
+    expect(somethingRuns({ ...idle, testingPlanId: 1 })).toBe(true);
   });
 });

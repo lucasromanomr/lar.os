@@ -2,8 +2,10 @@
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
 mod account_wiring;
+mod api_tokens_wiring;
 mod apps_wiring;
 mod backup_check;
+mod backups_schedule;
 mod backups_wiring;
 mod cloud_drives_wiring;
 mod config;
@@ -13,8 +15,11 @@ mod docker_space_wiring;
 mod energy_sampler;
 mod exposure_listeners;
 mod factory_reset_wiring;
+mod file_index_wiring;
+mod file_index_worker;
 mod files_wiring;
 mod frame_listeners;
+mod history_recorder;
 mod https;
 mod imports_worker;
 mod migrate;
@@ -31,6 +36,8 @@ mod updates_wiring;
 mod vms_wiring;
 mod wireguard_wiring;
 
+use lar_application::app_access::{GetAppAccess, SetAppAccess};
+use lar_infrastructure::app_access::SqliteAppAccessStore;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -102,7 +109,8 @@ use lar_application::shares::{
 };
 use lar_application::ssh::{GetSshAccess, UpdateSshAccess};
 use lar_application::system::{
-    GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal, RestartServer,
+    GetHistory, GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal,
+    RecordHistory, RestartServer,
 };
 use lar_application::tailscale::{
     ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
@@ -150,7 +158,8 @@ use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkReposito
 use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
 use lar_infrastructure::ssh::SystemSsh;
 use lar_infrastructure::system::{
-    InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
+    InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSelfUsage,
+    ProcfsSystemProbe, SqliteHistoryStore,
 };
 use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
@@ -193,17 +202,21 @@ async fn main() -> anyhow::Result<()> {
         video_info: GetVideoInfo::new(transcoder.clone()),
         stream_video: StreamVideo::new(transcoder),
     };
+    let file_index = file_index_wiring::build(db.clone(), &config.files_root)?;
     let files_shared = files_wiring::Shared {
         db: db.clone(),
         trash: trash.clone(),
         uploads: Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?),
         thumbnails: config.data_dir.join("thumbnails"),
+        index_status: file_index.status,
+        set_index: file_index.set,
     };
     let mut files = files_wiring::files_state(
         &config.files_root,
         Arc::new(SqliteSidebarStore::new(db.clone())),
         trash.clone(),
         &files_shared,
+        Some(file_index.search),
     )?;
     files.homes = Some(Arc::new(files_wiring::MemberHomes::new(
         config.files_root.clone(),
@@ -250,7 +263,6 @@ async fn main() -> anyhow::Result<()> {
         shutdown.clone(),
     ));
     let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
-    let backups = backups_wiring::build(&config, db.clone(), &apps.runtime, Arc::new(SystemClock)).await;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -296,6 +308,14 @@ async fn main() -> anyhow::Result<()> {
     };
     let refresh_disks =
         RefreshDiskHealth::new(disk_probe, smart, disk_alerts, disk_health, Arc::new(SystemClock));
+    // Usage history: its own metrics probe so each point averages a whole minute.
+    let history_store = Arc::new(SqliteHistoryStore::new(db.clone()));
+    let record_history = RecordHistory::new(
+        Arc::new(ProcfsMetricsProbe::default()),
+        Arc::new(ProcfsSelfUsage::default()),
+        history_store.clone(),
+        Arc::new(SystemClock),
+    );
 
     // Remote SMB/NFS shares share the volumes folder with USB disks. The data
     // directory holds their saved passwords, so only root may enter it.
@@ -359,6 +379,15 @@ async fn main() -> anyhow::Result<()> {
 
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
+    let backups = backups_wiring::build(
+        &config,
+        db.clone(),
+        &apps.runtime,
+        Arc::new(SystemClock),
+        notifier.clone(),
+        shutdown.child_token(),
+    )
+    .await;
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
@@ -527,8 +556,11 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+    let api_tokens = api_tokens_wiring::build(db.clone(), tokens.clone(), clock.clone());
     let wireguard = wireguard_wiring::build(db.clone());
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
+    let app_access_store = Arc::new(SqliteAppAccessStore::new(db.clone()));
+    let app_access = GetAppAccess::new(app_access_store.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -559,6 +591,7 @@ async fn main() -> anyhow::Result<()> {
         tunnel_lock.clone(),
     );
     let gateway_state = GatewayState {
+        app_access: app_access.clone(),
         list: ListRoutes::new(routes.clone()),
         create: CreateRoute::new(routes.clone()),
         update: UpdateRoute::new(routes.clone()),
@@ -619,13 +652,19 @@ async fn main() -> anyhow::Result<()> {
             authenticate: authenticate.clone(),
         },
         account,
+        api_tokens,
         two_factor,
         passkeys,
         users: users_state,
+        app_access: lar_api::app_access::AppAccessState {
+            get: app_access.clone(),
+            set: SetAppAccess::new(app_access_store),
+        },
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),
             list_processes: ListProcesses::new(Arc::new(ProcfsProcessProbe::default())),
+            get_history: GetHistory::new(history_store.clone(), Arc::new(SystemClock)),
             get_addresses: GetServerAddresses::new(
                 Arc::new(InterfaceAddressProbe::default()),
                 tailscale.clone(),
@@ -801,6 +840,12 @@ async fn main() -> anyhow::Result<()> {
         shutdown.child_token(),
     );
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
+    let history = history_recorder::spawn(record_history, history_recorder::EVERY, shutdown.child_token());
+    let indexer = file_index_worker::spawn(
+        file_index.worker,
+        file_index_worker::EVERY,
+        shutdown.child_token(),
+    );
     // Trial mode never powers the host off; a saved schedule waits for normal mode.
     let schedule = if config.trial {
         tokio::spawn(async {})
@@ -857,6 +902,8 @@ async fn main() -> anyhow::Result<()> {
         let _ = tokio::join!(
             disk_monitor,
             sampler,
+            history,
+            indexer,
             schedule,
             catalog_refresh,
             import_worker,
