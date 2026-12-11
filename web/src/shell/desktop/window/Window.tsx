@@ -1,8 +1,8 @@
-import { type CSSProperties, type RefObject, Suspense, useEffect, useId, useMemo, useRef } from "react";
+import { type CSSProperties, type RefObject, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { appTitle } from "@/apps/registry";
 import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";
-import { Spinner, cx } from "@/design";
+import { Spinner, TitleSlotContext, cx } from "@/design";
 import { t } from "@/i18n";
 import { noteOpening, recoverFromStaleBuild } from "@/lib/staleBuild";
 import { AppFailed } from "../../common/AppFailed";
@@ -39,6 +39,7 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
   const ref = useRef<HTMLElement>(null);
   const onDragStart = useWindowDrag({ win, wm, bounds, workspace, onPreview });
   const host = useMemo(() => ({ layout: "window" as const, close: () => wm.close(win.id) }), [wm, win.id]);
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
 
   // Move keyboard focus into a window when it comes to the front.
   useEffect(() => noteOpening(app.id), [app.id]);
@@ -81,14 +82,17 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
         onClose={() => wm.close(win.id)}
         onSnap={(zone) => wm.snap(win.id, zone)}
         onRestore={() => wm.unsnap(win.id)}
+        onSlot={setSlot}
       />
       <div className={styles.body} inert={Boolean(tile)}>
         <AppHostContext value={host}>
+          <TitleSlotContext value={slot}>
           <Isolate name={app.id} fallback={<AppFailed />} onError={recoverFromStaleBuild}>
             <Suspense fallback={<Spinner label={t("common.loading")} className={styles.loading} />}>
               <app.Component />
             </Suspense>
           </Isolate>
+          </TitleSlotContext>
         </AppHostContext>
       </div>
       {win.zone !== "maximize" && !tile && <ResizeHandles win={win} wm={wm} />}

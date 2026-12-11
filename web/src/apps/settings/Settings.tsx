@@ -1,6 +1,6 @@
 import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { Suspense, useState } from "react";
-import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery, useSidebarOpen } from "@/design";
+import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
 import { useSettingsRequest } from "./navigation";
@@ -28,6 +28,8 @@ export function Settings() {
     setPageId(requested.pageId);
   }
   const [sidebarOpen, setSidebarOpen, toggleSidebar] = useSidebarOpen("settings");
+  // In a window the toggle lives in the title bar; full screen, the header brings the sidebar back.
+  const titleSlot = useTitleSlot();
   const page = pages.find((p) => p.id === pageId) ?? (stacked ? undefined : pages.find((p) => p.id === home));
 
   const sidebar = (
@@ -53,7 +55,7 @@ export function Settings() {
     <IconButton label={t("common.back")} onClick={() => setPageId(null)}>
       <ChevronLeft aria-hidden="true" />
     </IconButton>
-  ) : sidebarOpen ? undefined : (
+  ) : sidebarOpen || titleSlot ? undefined : (
     <IconButton label={t("common.showSidebar")} pressed={false} onClick={toggleSidebar} variant="ghost">
       <PanelLeft aria-hidden="true" />
     </IconButton>
@@ -61,7 +63,7 @@ export function Settings() {
 
   return (
     <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
-      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("settings.toggleSidebar")} sidebarToggle={{ label: t("common.hideSidebar"), onToggle: toggleSidebar }}>
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("settings.toggleSidebar")} sidebarToggle={stacked ? undefined : { label: t("common.hideSidebar"), showLabel: t("common.showSidebar"), onToggle: toggleSidebar }}>
       {!page ? (
         <PageList onOpen={setPageId} />
       ) : (

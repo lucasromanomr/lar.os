@@ -7,6 +7,7 @@ mod list_store_sources;
 mod refresh_catalog;
 mod remove_store_source;
 mod set_store_source_enabled;
+mod system_access_index;
 
 #[cfg(test)]
 pub(crate) mod fakes;
@@ -22,3 +23,4 @@ pub use list_store_sources::{ListStoreSources, SourceSummary};
 pub use refresh_catalog::{RefreshCatalog, RefreshOutcome};
 pub use remove_store_source::RemoveStoreSource;
 pub use set_store_source_enabled::SetStoreSourceEnabled;
+pub use system_access_index::SystemAccessIndex;

@@ -68,6 +68,24 @@
   white-space: nowrap;
 }
 
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.access {
+  display: inline-flex;
+  flex: none;
+  color: var(--warning);
+}
+
+.access svg {
+  width: 1em;
+  height: 1em;
+}
+
 .tagline {
   color: var(--label-2);
   font-size: var(--text-footnote);

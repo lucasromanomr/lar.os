@@ -11,7 +11,7 @@ use crate::error::ApiError;
 
 /// Query of `GET /api/v1/store/apps`: all optional. `arch=all` also lists apps
 /// made for other architectures; `sort=updated` puts the most recently changed first;
-/// `source` keeps one source's apps.
+/// `source` keeps one source's apps; `access=none` leaves out apps that ask for system access.
 #[derive(Debug, Deserialize)]
 pub struct AppsQuery {
     category: Option<String>,
@@ -19,6 +19,7 @@ pub struct AppsQuery {
     arch: Option<String>,
     sort: Option<String>,
     source: Option<String>,
+    access: Option<String>,
     #[serde(flatten)]
     lang: LangQuery,
 }
@@ -35,12 +36,18 @@ impl AppsQuery {
             Some("updated") => StoreSort::Updated,
             Some(other) => return Err(DomainError::Invalid(format!("unknown sort {other}"))),
         };
+        let without_system_access = match self.access.as_deref() {
+            None | Some("") | Some("any") => false,
+            Some("none") => true,
+            Some(other) => return Err(DomainError::Invalid(format!("unknown access filter {other}"))),
+        };
         Ok(StoreAppFilter {
             category: self.category.clone().filter(|c| !c.trim().is_empty()),
             query: self.q.as_deref().and_then(SearchText::new),
             source: self.source.clone().filter(|s| !s.trim().is_empty()),
             all_architectures,
             sort,
+            without_system_access,
         })
     }
 }
@@ -66,11 +73,15 @@ pub struct StoreAppSummaryDto {
     pub updated_at: Option<String>,
     /// Whether the app is made for this server's architecture (only those can be installed).
     pub runs_here: bool,
+    /// Whether installing it grants powers beyond an isolated container
+    /// (host network, privileged mode, devices, Docker, system folders).
+    pub system_access: bool,
 }
 
 impl StoreAppSummaryDto {
-    /// A listing entry; `runs_here` says whether this server can install it.
-    pub fn new(app: &StoreApp, runs_here: bool, lang: Language) -> Self {
+    /// A listing entry; `runs_here` says whether this server can install it and
+    /// `system_access` whether it asks for system access.
+    pub fn new(app: &StoreApp, runs_here: bool, system_access: bool, lang: Language) -> Self {
         Self {
             id: app.id.to_string(),
             store_id: app.store_id.clone(),
@@ -85,12 +96,13 @@ impl StoreAppSummaryDto {
             web_port: app.web_port,
             updated_at: app.updated_at.clone(),
             runs_here,
+            system_access,
         }
     }
 
     fn list(apps: &[ListedApp], lang: Language) -> Vec<Self> {
         apps.iter()
-            .map(|l| Self::new(&l.app, l.runs_here, lang))
+            .map(|l| Self::new(&l.app, l.runs_here, l.system_access, lang))
             .collect()
     }
 }

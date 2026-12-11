@@ -6,38 +6,48 @@ import { DEFAULT_OPTIONS } from "./filters";
 import { SourcesContext } from "./installed";
 import { ListOptionsBar } from "./ListOptionsBar";
 
+const source = (id: string, enabled = true) => ({ id, name: id.toUpperCase(), url: "", kind: "casaos", enabled, builtin: id === "casaos", appCount: 1 }) as StoreSourceDto;
+
+function withSources(ids: StoreSourceDto[], onChange = vi.fn()) {
+  render(
+    <SourcesContext.Provider value={new Map(ids.map((s) => [s.id, s]))}>
+      <ListOptionsBar options={DEFAULT_OPTIONS} onChange={onChange} />
+    </SourcesContext.Provider>,
+  );
+  return onChange;
+}
+
 describe("ListOptionsBar", () => {
   it("changes the order and the processor filter", () => {
     const onChange = vi.fn();
     render(<ListOptionsBar options={DEFAULT_OPTIONS} onChange={onChange} />);
     fireEvent.click(screen.getByRole("radio", { name: "Recent" }));
-    expect(onChange).toHaveBeenLastCalledWith({ sort: "updated", allArchitectures: false, source: "" });
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, sort: "updated" });
     fireEvent.click(screen.getByRole("switch", { name: "Other processors" }));
-    expect(onChange).toHaveBeenLastCalledWith({ sort: "name", allArchitectures: true, source: "" });
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, allArchitectures: true });
   });
 
-  it("offers a source filter only when more than one store is on", () => {
-    const source = (id: string, enabled = true) => ({ id, name: id.toUpperCase(), url: "", kind: "casaos", enabled, builtin: id === "casaos", appCount: 1 }) as StoreSourceDto;
-    const onChange = vi.fn();
-    const sources = new Map([["casaos", source("casaos")], ["bear", source("bear")], ["off", source("off", false)]]);
-    render(
-      <SourcesContext.Provider value={sources}>
-        <ListOptionsBar options={DEFAULT_OPTIONS} onChange={onChange} />
-      </SourcesContext.Provider>,
-    );
+  it("filters by one of the enabled stores", () => {
+    const onChange = withSources([source("casaos"), source("bear"), source("off", false)]);
     const select = screen.getByRole("combobox", { name: "Store" });
     expect(screen.queryByRole("option", { name: "OFF" })).toBeNull();
     fireEvent.change(select, { target: { value: "bear" } });
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, source: "bear" });
   });
 
-  it("has no source filter with a single store", () => {
-    render(<ListOptionsBar options={DEFAULT_OPTIONS} onChange={vi.fn()} />);
-    expect(screen.queryByRole("combobox")).toBeNull();
+  it("keeps the store filter in sight with a single store", () => {
+    withSources([source("casaos")]);
+    expect(screen.getByRole("combobox", { name: "Store" })).toBeTruthy();
   });
 
-  it("hides the processor filter when asked", () => {
+  it("shows the Filters button and hides the processor filter when asked", () => {
     render(<ListOptionsBar options={DEFAULT_OPTIONS} onChange={vi.fn()} hideArch />);
     expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+  });
+
+  it("counts the filters that are on", () => {
+    render(<ListOptionsBar options={{ ...DEFAULT_OPTIONS, origin: "thirdParty", noSystemAccess: true }} onChange={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Filters (2)" })).toBeTruthy();
   });
 });

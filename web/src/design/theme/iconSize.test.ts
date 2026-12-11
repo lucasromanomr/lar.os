@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { ICON_SCALE, ICON_SIZES, ICON_SIZE_ORDER, applyIconSize, parseIconSize } from "./iconSize";
+import { ICON_SCALE, ICON_SIZES, ICON_SIZE_ORDER, applyDockIconSize, applyIconSize, parseIconSize } from "./iconSize";
 
 describe("icon size", () => {
   afterEach(() => localStorage.clear());
@@ -20,6 +20,14 @@ describe("icon size", () => {
     expect(root.dataset.iconSize).toBeUndefined();
   });
 
+  it("keeps the Dock's size apart from the desktop's", () => {
+    const root = document.createElement("html");
+    applyDockIconSize(root, "xlarge");
+    applyIconSize(root, "xsmall");
+    expect(root.dataset.dockIconSize).toBe("xlarge");
+    expect(root.dataset.iconSize).toBe("xsmall");
+  });
+
   it("lists every size once, largest to smallest, with the scales the CSS uses", () => {
     expect([...ICON_SIZE_ORDER].sort()).toEqual([...ICON_SIZES].sort());
     const scales = ICON_SIZE_ORDER.map((s) => ICON_SCALE[s]);
@@ -27,6 +35,7 @@ describe("icon size", () => {
     const css = readFileSync("src/design/tokens/layout.css", "utf8");
     for (const size of ICON_SIZES.filter((s) => s !== "medium")) {
       expect(css).toContain(`[data-icon-size="${size}"] { --icon-scale: ${ICON_SCALE[size]}; }`);
+      expect(css).toContain(`[data-dock-icon-size="${size}"] { --dock-icon-scale: ${ICON_SCALE[size]}; }`);
     }
   });
 });

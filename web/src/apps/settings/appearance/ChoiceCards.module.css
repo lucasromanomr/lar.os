@@ -61,3 +61,11 @@
 
 .rows > i:first-child { width: 80%; background: var(--accent); }
 .rows > i:last-child { width: 60%; }
+
+/* A label above a set of cards when one group holds two (icon size: desktop, Dock). */
+.subtitle {
+  padding-top: var(--space-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--label-2);
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SplitView, useElementWidth, useMediaQuery, useSidebarOpen } from "@/design";
+import { SplitView, useElementWidth, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { FilesSidebar } from "./components/FilesSidebar";
 import { useDropInto } from "./hooks/useDropInto";
@@ -38,9 +38,8 @@ export function Files() {
   const width = useElementWidth(frame);
   const narrow = width > 0 && width < NARROW_PX;
   const touch = useMediaQuery("(pointer: coarse)");
-  // Wide windows remember the choice per device; the
-  // floating sidebar of narrow windows always starts closed.
-  const [wideOpen, , toggleWide] = useSidebarOpen("files");
+  const [wideOpen, , toggleWide] = useSidebarOpen("files"); // per device; narrow windows' floating sidebar starts closed
+  const titleSlot = useTitleSlot(); // in a window the wide toggle lives in the title bar
   const [narrowOpen, setNarrowOpen] = useState(false);
   const sidebarVisible = narrow ? narrowOpen : wideOpen;
   const panelWidth = width - (sidebarVisible && !narrow ? SIDEBAR_PX : 0);
@@ -53,9 +52,7 @@ export function Files() {
   const { location } = nav;
   const dir = location.kind === "dir" ? location.path : null;
   const dirRef = useRef(dir);
-  useEffect(() => {
-    dirRef.current = dir;
-  }, [dir]);
+  useEffect(() => void (dirRef.current = dir), [dir]);
   const refreshIfShown = (changed: string) => changed === dirRef.current && setRefreshKey((n) => n + 1);
   const uploads = useUploads(refreshIfShown);
   const imports = useImports(refreshIfShown);
@@ -81,10 +78,10 @@ export function Files() {
   };
 
   const title = locationTitle(location);
-  const leading = <NavButtons nav={nav} compact={compact} sidebarVisible={sidebarVisible} sidebarButton={narrow || !wideOpen} onToggleSidebar={toggleSidebar} />;
+  const leading = <NavButtons nav={nav} compact={compact} sidebarVisible={sidebarVisible} sidebarButton={narrow || (!wideOpen && !titleSlot)} onToggleSidebar={toggleSidebar} />;
   return (
     <div ref={frame} className={styles.app}>
-      <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebarToggle={narrow ? undefined : { label: t("common.hideSidebar"), onToggle: toggleWide }} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} onError={setNotice} drop={drop} />}>
+      <SplitView sidebarVisible={sidebarVisible} sidebarWidth={SIDEBAR_PX} sidebarToggle={narrow ? undefined : { label: t("common.hideSidebar"), showLabel: t("common.showSidebar"), onToggle: toggleWide }} sidebar={<FilesSidebar location={location} onSelect={select} iconSize={touch ? 30 : 24} onError={setNotice} drop={drop} />}>
         <DropZone target={dir === null ? null : title || t("files.home")} onFiles={addFiles}>
           {location.kind === "trash" && <TrashView leading={leading} notice={notice} onNotice={setNotice} />}
           {location.kind === "links" && <LinksView leading={leading} notice={notice} onNotice={setNotice} />}

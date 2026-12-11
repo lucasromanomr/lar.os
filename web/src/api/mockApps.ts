@@ -24,11 +24,16 @@ const CATEGORY_ICONS: Record<string, string> = {
   Finance: "currency-usd",
 };
 
-// "tunnel" is made for x86 only, so the "Other processors" filter has something to show.
+// "tunnel" is made for x86 only, so the "Other processors" filter has something to show; a few
+// apps ask for system access and a few come from an added store, for the Filters menu.
+const SYSTEM_ACCESS = new Set(["dns-shield", "home-brain", "tunnel"]);
+const ADDED_STORE = new Set(["chat-local", "notes-hub"]);
+
 function summary([id, name, category, tagline, webPort]: Seed, index: number): StoreAppSummaryDto {
   const x86Only = id === "tunnel";
   const updatedAt = `2026-${String(12 - (index % 4)).padStart(2, "0")}-${String(1 + ((index * 7) % 28)).padStart(2, "0")}`;
-  return { id, storeId: "casaos", name, tagline, category, developer: `${name} Team`, icon: "", thumbnail: null, architectures: x86Only ? ["amd64"] : ["amd64", "arm64"], version: "1.4.2", webPort, updatedAt, runsHere: !x86Only };
+  const storeId = ADDED_STORE.has(id) ? "bigbear" : "casaos";
+  return { id, storeId, name, tagline, category, developer: `${name} Team`, icon: "", thumbnail: null, architectures: x86Only ? ["amd64"] : ["amd64", "arm64"], version: "1.4.2", webPort, updatedAt, runsHere: !x86Only, systemAccess: SYSTEM_ACCESS.has(id) };
 }
 
 const APPS = SEEDS.map(summary);
@@ -54,7 +59,6 @@ function categories(): StoreCategoryDto[] {
 function detail(app: StoreAppSummaryDto): StoreAppDto {
   return {
     ...app,
-    storeId: "casaos",
     description: `${app.name} is a sample app used while developing the store screens.\n\nIt shows how a long description wraps, how paragraphs are kept, and how the page scrolls on a phone.`,
     releaseNotes: "- Faster start\n- Fixes for the web page on small screens",
     author: "Sample Store",
@@ -115,7 +119,8 @@ export function appsMockRoute(method: string, url: URL): unknown {
     const q = url.searchParams.get("q")?.toLowerCase() ?? "";
     const everyArch = url.searchParams.get("arch") === "all";
     const source = url.searchParams.get("source");
-    const found = APPS.filter((a) => (everyArch || a.runsHere) && (!category || a.category.toLowerCase() === category) && (!source || a.storeId === source) && (a.name + a.tagline).toLowerCase().includes(q));
+    const safe = url.searchParams.get("access") === "none";
+    const found = APPS.filter((a) => (everyArch || a.runsHere) && (!category || a.category.toLowerCase() === category) && (!source || a.storeId === source) && !(safe && a.systemAccess) && (a.name + a.tagline).toLowerCase().includes(q));
     return url.searchParams.get("sort") === "updated" ? byUpdate(found) : found;
   }
   const storeApp = path.match(/^\/api\/v1\/store\/apps\/([^/]+)$/);

@@ -48,12 +48,18 @@ pub fn app(id: &str, name: &str, category: &str, archs: &[&str]) -> StoreApp {
     }
 }
 
+fn host_network(mut app: StoreApp) -> StoreApp {
+    app.compose.push_str("    network_mode: host\n");
+    app
+}
+
+/// Jellyfin, Plex (amd64 only) and Pi-hole (host network).
 pub fn catalog(etag: &str) -> Catalog {
     Catalog::new(
         vec![
             app("jellyfin", "Jellyfin", "Media", &["amd64", "arm64"]),
             app("plex", "Plex", "Media", &["amd64"]),
-            app("pihole", "Pi-hole", "Networking", &["arm64"]),
+            host_network(app("pihole", "Pi-hole", "Networking", &["arm64"])),
         ],
         vec![StoreCategory {
             name: "Media".into(),
