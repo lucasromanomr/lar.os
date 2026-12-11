@@ -47,6 +47,10 @@ jobs:
           cargo install cargo-zigbuild --locked
       - name: Build both CPUs
         run: scripts/build-release.sh all
+      - name: Verify packages and smoke-test the PC build
+        run: |
+          python3 scripts/smoke-release.py --check-only "dist/lar-${TAG#v}-aarch64.tar.gz"
+          python3 scripts/smoke-release.py "dist/lar-${TAG#v}-x86_64.tar.gz"
       - name: Publish release with packages
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] && gh release view "$TAG" >/dev/null; then

@@ -4,7 +4,7 @@
 #
 #   scripts/ci.sh          server, then web (the default)
 #   scripts/ci.sh server   Rust: cargo-deny, fmt, clippy, tests, architecture, migrations, generated types
-#   scripts/ci.sh web      web UI: npm ci, typecheck, lint, tests with coverage floor, build
+#   scripts/ci.sh web      web UI, project site, and installer readiness checks
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -37,6 +37,9 @@ server() {
 
 web() {
   (cd web && npm ci --no-audit --no-fund && npm run check && npm run build)
+  bash scripts/check-install-readiness.sh
+  node scripts/check-site-markdown.mjs
+  node --test scripts/check-site-install-prompt.mjs
 }
 
 [[ $part == web ]] || server

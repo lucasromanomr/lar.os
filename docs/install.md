@@ -16,7 +16,10 @@ LarOS turns a Raspberry Pi or a small PC into a home server: apps from a Store, 
 
 32-bit systems (armv7, i386) are not supported. LarOS runs as a system service as `root`, because it manages disks, mounts, network and Docker.
 
-The glibc requirement applies to the server binary. The disk tools also need `lsblk` with the `MOUNTPOINTS`, `FSSIZE` and `FSUSED` columns. The versions shipped with Debian 11 and Ubuntu 20.04 lack that combination.
+The glibc requirement applies to the server binary. On systems with older
+versions of `lsblk`, LarOS uses `findmnt` to read additional mount points.
+Usage figures are shown as unknown when the filesystem size and usage columns
+are unavailable. See [disk inventory](features/disks.md#which-disks-show-up).
 
 ### Programs LarOS uses when they are present
 
@@ -34,22 +37,42 @@ LarOS installs as one program. Some features call programs from your system; wit
 | Tailscale remote access | Tailscale | see tailscale.com/download |
 | — always | `curl` and the system CA certificates | `sudo apt install curl ca-certificates` |
 
-## Install
+## Check your machine
 
-Run this on the machine, signed in as a user that can use `sudo`:
+Run the official read-only checks on the machine where LarOS will run. This
+command runs without `sudo` and prints a compatibility report:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | bash -s -- --check --beta
+```
+
+The report checks the operating system, CPU and userspace, PID 1, glibc,
+available memory, free space for the program and state, required tools and the
+release's package and checksum for your CPU. A memory warning near the minimum
+asks you to confirm the installed RAM because Linux reserves some for hardware.
+Docker and Compose are optional for LarOS itself. The report checks their
+installed tools, and GitHub's HTTPS response checks access with your system CA
+certificates. Use `--json` with `--check` for a structured report. A failed check
+returns exit status 1. Omit `--beta` to check for a stable release, or use
+`--version` to check a specific version.
+
+## Install
+
+During the public beta, run this on the server as a user that can use `sudo`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash -s -- --beta
 ```
 
 The script:
 
 1. checks that the machine is 64-bit Linux with systemd;
-2. downloads the newest **stable** release for your CPU from GitHub Releases, and checks its SHA-256;
+2. downloads the newest release for your CPU from GitHub Releases on the selected channel, and checks its SHA-256;
 3. installs the program to `/opt/lar`, writes the settings file `/etc/lar/lar.env`, creates `/var/lib/lar` (LarOS's data) and `/DATA` (your files), and starts the `lar` service;
 4. prints the address to open, for example `http://192.168.1.20`.
 
-If only prereleases are available, use `--beta` to install one of them.
+Omit `--beta` to select the **Stable** channel once a stable release is available.
+Using `--beta` explicitly allows pre-releases.
 
 Open that address in a browser on the same network. The first visit asks you to create the owner account and walks through language, name, time zone and appearance.
 
@@ -59,7 +82,7 @@ Options (put them after `sudo bash -s --`):
 |---|---|
 | `--beta` | install the newest version from the beta channel (newer features, less tested) |
 | `--version 0.2.0` | install one exact version |
-| `--dry-run` | print every step without changing anything |
+| `--dry-run` | download and verify the release, then preview the install steps |
 
 Example: `curl -fsSL .../get.sh | sudo bash -s -- --beta`
 

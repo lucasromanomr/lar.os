@@ -6,13 +6,16 @@ Inspired by CasaOS/ZimaOS and Home io, written from scratch; see [CREDITS.md](CR
 
 ## Install
 
-On a 64-bit Raspberry Pi OS, Debian or Ubuntu machine with systemd:
+LarOS is available as a public beta. Run this on a 64-bit Raspberry Pi OS,
+Debian or Ubuntu machine with systemd:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash -s -- --beta
 ```
 
-Then open the address it prints. Requirements, the beta channel, updating and removing: [docs/install.md](docs/install.md). Project page with screenshots: [lucasromanomr.github.io/lar.os](https://lucasromanomr.github.io/lar.os/).
+Then open the address it prints. Check compatibility before installing and learn
+how to update or remove LarOS in the [installation guide](docs/install.md).
+See screenshots on the [project site](https://lucasromanomr.github.io/lar.os/).
 
 ## Develop
 
