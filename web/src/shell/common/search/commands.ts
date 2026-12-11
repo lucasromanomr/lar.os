@@ -1,5 +1,7 @@
-// What the ⌘K palette can do: open an app, open a Settings page, or run a quick action.
-// Built from the app registry and the Settings page list, so new apps and pages show up alone.
+// What the global search finds on this device without asking the server: system apps,
+// Settings pages and options, installed apps with their actions, links and quick actions.
+// Built from the app registry, the Settings page list and the shell's own stores, so new apps,
+// pages and links show up alone.
 
 import type { IconComponent } from "@/design/icons";
 import { LogOut, Moon, PanelsTopLeft, Sun, SunMoon } from "@/design/icons";
@@ -9,23 +11,30 @@ import type { Tone } from "@/design";
 import type { Theme } from "@/design/theme/appearance";
 import { t } from "@/i18n";
 import type { Searchable } from "./rank";
+import { settingOptionCommands } from "./settingsIndex";
 
-export type CommandKind = "app" | "setting" | "action";
+/** What a result is, shown on its right and used to group results. */
+export type CommandKind = "app" | "installed" | "setting" | "action" | "link" | "store" | "folder" | "file";
 
 export type Command = Searchable & {
   id: string;
   kind: CommandKind;
   icon: IconComponent;
   tone: Tone;
+  /** A picture (an app's logo) shown instead of the glyph when it loads. */
+  src?: string | null;
+  /** A second line: the Settings page of an option, the folder of a file, a link's address. */
+  subtitle?: string;
   run: () => void;
 };
 
-/** What commands need from the desktop. */
+/** What commands need from the shell. */
 export type CommandContext = {
   openApp: (id: string) => void;
   openSettings: (pageId: string) => void;
   setTheme: (theme: Theme) => void;
-  showMissionControl: () => void;
+  /** Only the desktop has Mission Control. */
+  showMissionControl?: () => void;
   signOut: () => void;
 };
 
@@ -35,7 +44,7 @@ const THEME_ACTIONS: ReadonlyArray<{ theme: Theme; icon: IconComponent; tone: To
   { theme: "auto", icon: SunMoon, tone: "graphite" },
 ];
 
-/** Apps first, then Settings pages, then actions: the order shown for an empty query. */
+/** System apps first, then Settings pages and options, then actions: the order of an empty search. */
 export function buildCommands(ctx: CommandContext): Command[] {
   const apps: Command[] = visibleApps().map((app) => ({
     id: `app:${app.id}`,
@@ -46,7 +55,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
     tone: app.tone,
     run: () => ctx.openApp(app.id),
   }));
-  const settings: Command[] = visiblePages().map((page) => ({
+  const pages = visiblePages();
+  const settings: Command[] = pages.map((page) => ({
     id: `setting:${page.id}`,
     kind: "setting",
     title: t(page.titleKey),
@@ -55,6 +65,15 @@ export function buildCommands(ctx: CommandContext): Command[] {
     tone: page.tone,
     run: () => ctx.openSettings(page.id),
   }));
+  return [...apps, ...settings, ...settingOptionCommands(pages, ctx.openSettings), ...actionCommands(ctx)];
+}
+
+/** Mission Control (desktop only), the three appearances and sign out. */
+function actionCommands(ctx: CommandContext): Command[] {
+  const { showMissionControl } = ctx;
+  const mission: Command[] = showMissionControl
+    ? [{ id: "mission-control", kind: "action", title: t("mission.title"), keywords: [t("palette.keyword.windows")], icon: PanelsTopLeft, tone: "blue", run: showMissionControl }]
+    : [];
   const themes: Command[] = THEME_ACTIONS.map(({ theme, icon, tone }) => ({
     id: `theme:${theme}`,
     kind: "action",
@@ -64,15 +83,6 @@ export function buildCommands(ctx: CommandContext): Command[] {
     tone,
     run: () => ctx.setTheme(theme),
   }));
-  const mission: Command = {
-    id: "mission-control",
-    kind: "action",
-    title: t("mission.title"),
-    keywords: [t("palette.keyword.windows")],
-    icon: PanelsTopLeft,
-    tone: "blue",
-    run: ctx.showMissionControl,
-  };
   const signOut: Command = {
     id: "sign-out",
     kind: "action",
@@ -82,5 +92,5 @@ export function buildCommands(ctx: CommandContext): Command[] {
     tone: "red",
     run: ctx.signOut,
   };
-  return [...apps, ...settings, mission, ...themes, signOut];
+  return [...mission, ...themes, signOut];
 }
