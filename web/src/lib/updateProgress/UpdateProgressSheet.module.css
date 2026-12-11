@@ -1,0 +1,48 @@
+.body {
+  --log-console-height: min(340px, 38dvh);
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.status {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 0.5px solid var(--separator);
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding-block: var(--space-1);
+  font-size: var(--text-footnote);
+}
+
+.step + .step {
+  border-top: 0.5px solid var(--separator);
+}
+
+.download {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  max-width: 12rem;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+.download > :first-child {
+  flex: 1;
+}

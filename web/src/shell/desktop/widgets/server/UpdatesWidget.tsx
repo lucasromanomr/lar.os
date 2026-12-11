@@ -1,7 +1,8 @@
 import { Download } from "@/design/icons";
 import type { UpdateStatusDto } from "@/api/generated/UpdateStatusDto";
 import { updatesApi } from "@/api/updates";
-import { ProgressBar } from "@/design";
+import { Button, ProgressBar } from "@/design";
+import { useUpdateProgressActions } from "@/lib/updateProgress/context";
 import { locale, t } from "@/i18n";
 import { Widget } from "../Widget";
 import { usePolled } from "./usePolled";
@@ -26,6 +27,7 @@ function headline(status: UpdateStatusDto): string {
 
 /** Whether a newer LarOS is out (and the download while it runs), with the version running now. */
 export function UpdatesWidget() {
+  const progress = useUpdateProgressActions();
   const { data } = usePolled("updates", updatesApi.status, 10 * 60_000);
   const latest = data?.updateAvailable ? data.latest : null;
   return (
@@ -38,6 +40,7 @@ export function UpdatesWidget() {
             {t("widgets.updates.running", { version: data.currentVersion })}
             {latest?.publishedAt ? ` · ${published.format(new Date(latest.publishedAt))}` : ""}
           </p>
+          {progress?.hasAttempt && <Button size="sm" variant="plain" onClick={progress.show}>{t("updateProgress.view")}</Button>}
         </div>
       ) : (
         <p className={styles.big}>—</p>
