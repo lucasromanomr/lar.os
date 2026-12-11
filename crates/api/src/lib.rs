@@ -6,6 +6,7 @@
 pub mod account;
 pub mod apps;
 pub mod auth;
+pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
@@ -99,6 +100,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest("/api/v1/updates", updates::routes(state.updates))
+        .nest("/api/v1/backups", backups::routes(state.backups))
         .nest("/api/v1/weather", weather::routes(state.weather))
         .nest(
             "/api/v1/factory-reset",
