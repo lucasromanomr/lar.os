@@ -763,6 +763,7 @@ async fn main() -> anyhow::Result<()> {
         },
         updates,
         factory_reset,
+        weather: weather_state()?,
         trial: config.trial,
     };
     let gateway = state.gateway.clone();
@@ -933,4 +934,14 @@ fn restrict_to_owner(dir: &std::path::Path) -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
         .with_context(|| format!("restrict {}", dir.display()))
+}
+
+/// The weather widget's routes over Open-Meteo, with its forecast cache shared by both use cases.
+fn weather_state() -> anyhow::Result<lar_api::weather::WeatherState> {
+    let source: Arc<dyn lar_domain::weather::WeatherSource> =
+        Arc::new(lar_infrastructure::weather::OpenMeteo::new()?);
+    Ok(lar_api::weather::WeatherState {
+        forecast: lar_application::weather::GetForecast::new(source.clone()),
+        places: lar_application::weather::SearchPlaces::new(source),
+    })
 }
