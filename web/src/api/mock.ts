@@ -13,6 +13,7 @@ import { disksMock } from "./mocks/disks";
 import { dnsMock } from "./mocks/dns";
 import { dockerSpaceMock } from "./mocks/dockerSpace";
 import { sshMock } from "./mocks/ssh";
+import { wireguardMock } from "./mocks/wireguard";
 import { accountMock } from "./mocks/account";
 import { secondFactorMock, twoFactorMock } from "./mocks/twoFactor";
 import { usersMock } from "./mocks/users";
@@ -28,7 +29,7 @@ import { updatesMock } from "./mocks/updates";
 import { storeSourcesMock } from "./mocks/storeSources";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [twoFactorMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [twoFactorMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock, wireguardMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
