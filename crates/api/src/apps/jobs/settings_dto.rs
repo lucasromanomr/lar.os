@@ -74,6 +74,8 @@ pub struct AppSettingsDto {
     pub display_name: Option<String>,
     /// Icon (`http(s)` link or `/path`) shown instead of the app's own.
     pub icon_url: Option<String>,
+    /// The app's page opens in a LarOS window instead of a browser tab.
+    pub open_in_window: bool,
     /// Host ports the user chose, by service and container port.
     pub ports: Vec<PortOverrideDto>,
     /// Environment variables the user set.
@@ -118,6 +120,9 @@ pub struct AppSettingsPatch {
     #[serde(default)]
     #[ts(as = "Option<String>", optional = nullable)]
     pub icon_url: Change,
+    /// Opens the app's page in a LarOS window; never restarts the app.
+    #[ts(optional)]
+    pub open_in_window: Option<bool>,
     /// Replaces the whole list.
     #[ts(optional)]
     pub ports: Option<Vec<PortOverrideDto>>,
@@ -162,6 +167,7 @@ impl AppSettingsPatch {
                 .apply(current.display_name)
                 .map(|n| n.trim().to_owned()),
             icon_url: self.icon_url.apply(current.icon_url),
+            open_in_window: self.open_in_window.unwrap_or(current.open_in_window),
             overrides: AppOverrides {
                 ports: pick(self.ports, current.overrides.ports),
                 env: pick(self.env, current.overrides.env),
@@ -199,6 +205,7 @@ impl From<AppSettingsView> for AppSettingsDto {
             binds: v.binds,
             display_name: s.display_name,
             icon_url: s.icon_url,
+            open_in_window: s.open_in_window,
             ports,
             env,
             volumes,

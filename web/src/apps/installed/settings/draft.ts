@@ -6,6 +6,8 @@ export const MIN_MEMORY_MIB = 32;
 
 export type SettingsDraft = {
   autoUpdate: boolean;
+  /** Open the app's page in a LarOS window instead of a browser tab. */
+  openInWindow: boolean;
   restart: RestartPolicyDto;
   /** Empty for the app's own limit. */
   memoryMib: string;
@@ -17,7 +19,7 @@ export type SettingsDraft = {
 
 /** The form's starting values. */
 export function draftOf(s: AppSettingsDto): SettingsDraft {
-  return { autoUpdate: s.autoUpdate, restart: s.restart, memoryMib: s.memoryMib === null ? "" : String(s.memoryMib), readOnly: s.readOnly, network: s.network, gpu: s.gpu, imagePolicy: s.imagePolicy };
+  return { autoUpdate: s.autoUpdate, openInWindow: s.openInWindow, restart: s.restart, memoryMib: s.memoryMib === null ? "" : String(s.memoryMib), readOnly: s.readOnly, network: s.network, gpu: s.gpu, imagePolicy: s.imagePolicy };
 }
 
 /** The memory field as a number (0 = no limit), or `null` when it is not a valid limit. */
@@ -37,6 +39,7 @@ export function patchOf(saved: AppSettingsDto, draft: SettingsDraft): AppSetting
   if (memory === null) return "memory";
   const patch: AppSettingsPatch = {};
   if (draft.autoUpdate !== saved.autoUpdate) patch.autoUpdate = draft.autoUpdate;
+  if (draft.openInWindow !== saved.openInWindow) patch.openInWindow = draft.openInWindow;
   if (draft.restart !== saved.restart) patch.restart = draft.restart;
   if (memory !== (saved.memoryMib ?? 0)) patch.memoryMib = memory;
   if (!sameSet(draft.readOnly, saved.readOnly)) patch.readOnly = draft.readOnly;
@@ -46,9 +49,11 @@ export function patchOf(saved: AppSettingsDto, draft: SettingsDraft): AppSetting
   return patch;
 }
 
-/** Whether saving `patch` restarts the app (anything beyond the auto-update switch). */
+const NO_RESTART: ReadonlySet<string> = new Set(["autoUpdate", "openInWindow"]);
+
+/** Whether saving `patch` restarts the app (anything beyond the auto-update and window switches). */
 export function restartsApp(patch: AppSettingsPatch): boolean {
-  return Object.keys(patch).some((key) => key !== "autoUpdate");
+  return Object.keys(patch).some((key) => !NO_RESTART.has(key));
 }
 
 /** The hardware an app would get, in short: `renderD128, video19, media0` or `NVIDIA`. */

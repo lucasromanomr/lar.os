@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AppSettingsDto } from "@/api/appJobs";
 import { draftOf, gpuSummary, parseMemory, patchOf, restartsApp, toggleReadOnly } from "./draft";
 
-const saved: AppSettingsDto = { autoUpdate: false, restart: "file", memoryMib: 512, readOnly: ["/a"], network: "default", gpu: "none", imagePolicy: "follow", binds: ["/a", "/b"],
+const saved: AppSettingsDto = { autoUpdate: false, openInWindow: false, restart: "file", memoryMib: 512, readOnly: ["/a"], network: "default", gpu: "none", imagePolicy: "follow", binds: ["/a", "/b"],
   displayName: null, iconUrl: null, ports: [], env: [], volumes: [], labels: [], services: ["web"], filePorts: [], notes: null };
 
 describe("app settings draft", () => {
@@ -17,6 +17,8 @@ describe("app settings draft", () => {
     const patch = patchOf(saved, draft);
     expect(patch).toEqual({ autoUpdate: true, network: "shared", readOnly: ["/a", "/b"], memoryMib: 0 });
     expect(restartsApp({ autoUpdate: true })).toBe(false);
+    expect(patchOf(saved, { ...draftOf(saved), openInWindow: true })).toEqual({ openInWindow: true });
+    expect(restartsApp({ openInWindow: true, autoUpdate: false })).toBe(false);
     expect(typeof patch !== "string" && restartsApp(patch)).toBe(true);
   });
 

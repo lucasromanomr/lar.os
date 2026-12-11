@@ -34,4 +34,10 @@ describe("app context menu", () => {
     expect(find(appMenuEntries(app("running"), { ...base, job: "update" }), "appMenu.jobLog")).toBeTruthy();
     expect(keys(appMenuEntries(app("running"), { ...base, job: null }))).not.toContain("appMenu.jobLog");
   });
+  it("offers a new tab instead of a window when the app always opens in a window", () => {
+    const always = { ...app("running"), openInWindow: true } as AppDto;
+    const entries = appMenuEntries(always, { url: "http://x", updatable: false, locked: false });
+    expect(find(entries, "appMenu.openInTab")).toMatchObject({ action: { kind: "tab" }, disabled: false });
+    expect(find(entries, "appMenu.openInWindow")).toBeUndefined();
+  });
 });

@@ -8,6 +8,10 @@ sits next to the other windows, snaps, minimises to the Dock and shows in Missio
 - The context menu of an installed app (desktop icon, iPhone/iPad home tile, Apps list; right
   click or long press) has **Open in Window** right under **Open**. It is disabled when the app
   has no web page.
+- **Always Open in a Window** (app settings, Runtime section; `openInWindow` in the app's settings,
+  saved on the server and sent with every app in `GET /api/v1/apps`) makes the app's normal
+  open (double click, tap, Dock, **Open**) use a window. The menu then offers **Open in New Tab**
+  instead of **Open in Window**. Changing it never restarts the app.
 - The window is `web:<appId>`: its title is the app's own name, its icon the app's logo. It
   remembers its size and place like any other window. On handheld it opens full screen.
 - The page is shown in an iframe sandboxed with `allow-same-origin allow-scripts allow-forms

@@ -34,6 +34,10 @@ displayName: string | null,
  */
 iconUrl: string | null, 
 /**
+ * The app's page opens in a LarOS window instead of a browser tab.
+ */
+openInWindow: boolean, 
+/**
  * Host ports the user chose, by service and container port.
  */
 ports: Array<PortOverrideDto>, 

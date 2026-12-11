@@ -8,6 +8,7 @@ import type { MessageKey } from "@/i18n";
 export type AppMenuAction =
   | { kind: "open" }
   | { kind: "window" }
+  | { kind: "tab" }
   | { kind: "lifecycle"; action: "start" | "stop" | "restart" }
   | { kind: "settings"; section: AppSettingsSection }
   | { kind: "update" }
@@ -40,7 +41,10 @@ export function appMenuEntries(app: AppDto, { url, updatable, locked, job }: App
   const main = primaryAction(app.status);
   const entries: AppMenuEntry[] = [
     { key: "installed.open", action: { kind: "open" }, disabled: url === null },
-    { key: "appMenu.openInWindow", action: { kind: "window" }, disabled: url === null },
+    // "Open" follows the app's setting; the second entry offers the other way.
+    app.openInWindow
+      ? { key: "appMenu.openInTab", action: { kind: "tab" }, disabled: url === null }
+      : { key: "appMenu.openInWindow", action: { kind: "window" }, disabled: url === null },
     "separator",
   ];
   if (main) entries.push({ key: main === "start" ? "installed.start" : "installed.stop", action: { kind: "lifecycle", action: main }, disabled: locked });
