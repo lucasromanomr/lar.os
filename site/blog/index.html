@@ -5,28 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="title">LarOS project blog</title>
   <meta name="description" data-i18n-content="description" content="Announcements and updates from the LarOS project.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f4f8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141417">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
   <link rel="expect" href="#language-ready" blocking="render">
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
   <header class="top">
-    <a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
-    <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
-      <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
-      <span aria-hidden="true">|</span>
-      <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+    <div class="top-inner">
+      <a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
+      <nav aria-label="Main navigation" data-i18n-aria-label="navigation">
+        <a href="../" data-i18n="home">Home</a>
+        <a href="../#requirements" data-i18n="requirements">Requirements</a>
+        <a href="./" aria-current="page">Blog</a>
+        <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
+      </nav>
+      <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
+        <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
+        <span aria-hidden="true">|</span>
+        <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+      </div>
     </div>
-    <nav>
-      <a href="../" data-i18n="home">Home</a>
-      <a href="../#requirements" data-i18n="requirements">Requirements</a>
-      <a href="./" aria-current="page">Blog</a>
-      <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
-    </nav>
   </header>
 
-  <main class="reading">
-    <h1 data-i18n="heading">Project blog</h1>
+  <main class="reading" id="main">
+    <div class="reading-header">
+      <h1 data-i18n="heading">Project blog</h1>
+      <p class="lead" data-i18n="blogIntro">Release announcements and guides for running your home server.</p>
+    </div>
     <ul class="posts">
       <li>
         <div data-lang="en">
@@ -43,13 +51,23 @@
     </ul>
   </main>
 
-  <footer>© 2026 Lucas Romano · <a href="https://github.com/lucasromanomr/lar.os">GitHub</a> · <a href="../releases.html" data-i18n="releaseNotes">Release notes</a> · <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a></footer>
+  <footer>
+    <div class="footer-inner">
+      <p>© 2026 Lucas Romano</p>
+      <div class="footer-links">
+        <a href="https://github.com/lucasromanomr/lar.os">GitHub</a>
+        <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
+        <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a>
+      </div>
+    </div>
+  </footer>
 
   <script type="application/json" id="translations">
     {
       "title": "Blog do projeto LarOS",
       "description": "Anúncios e novidades do projeto LarOS.",
-      "heading": "Blog do projeto"
+      "heading": "Blog do projeto",
+      "blogIntro": "Anúncios de versões e guias para cuidar do seu servidor doméstico."
     }
   </script>
   <script src="../i18n.js"></script>

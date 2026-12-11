@@ -5,29 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="title">LarOS release notes</title>
   <meta name="description" data-i18n-content="description" content="Read the release notes for every published version of LarOS.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f4f8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141417">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <link rel="expect" href="#language-ready" blocking="render">
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
   <header class="top">
-    <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
-    <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
-      <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
-      <span aria-hidden="true">|</span>
-      <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+    <div class="top-inner">
+      <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
+      <nav aria-label="Main navigation" data-i18n-aria-label="navigation">
+        <a href="./" data-i18n="home">Home</a>
+        <a href="./#requirements" data-i18n="requirements">Requirements</a>
+        <a href="blog/">Blog</a>
+        <a href="releases.html" aria-current="page" data-i18n="releaseNotes">Release notes</a>
+      </nav>
+      <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
+        <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
+        <span aria-hidden="true">|</span>
+        <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+      </div>
     </div>
-    <nav>
-      <a href="./" data-i18n="home">Home</a>
-      <a href="./#requirements" data-i18n="requirements">Requirements</a>
-      <a href="blog/">Blog</a>
-      <a href="releases.html" aria-current="page" data-i18n="releaseNotes">Release notes</a>
-    </nav>
   </header>
 
-  <main class="reading">
-    <h1 data-i18n="releaseNotes">Release notes</h1>
-    <p class="small" data-lang="pt">As notas de versão são escritas em inglês.</p>
+  <main class="reading" id="main">
+    <div class="reading-header">
+      <h1 data-i18n="releaseNotes">Release notes</h1>
+      <p class="lead" data-i18n="releaseIntro">See what changed in each published version.</p>
+    </div>
     <div role="status">
       <p id="loading" data-i18n="loading" hidden>Loading releases from GitHub…</p>
       <p id="empty" data-i18n="empty" hidden>No releases have been published yet.</p>
@@ -37,29 +44,48 @@
     <div id="releases"></div>
     <template id="release">
       <article class="release">
-        <h2 lang="en"></h2>
+        <h2><span data-lang="en"></span><span data-lang="pt"></span></h2>
         <p class="small release-meta">
           <code></code>
           <time></time>
           <span class="badge" hidden>Beta</span>
           <span class="badge prerelease" hidden><span data-lang="en">Pre-release</span><span data-lang="pt">Pré-lançamento</span></span>
         </p>
-        <div class="release-body" lang="en"></div>
+        <div class="release-body" data-lang="en" lang="en"></div>
+        <div class="release-body" data-lang="pt" lang="pt-BR">
+          <p>As notas desta versão estão disponíveis em inglês no GitHub.</p>
+        </div>
         <a><span data-lang="en">View release on GitHub</span><span data-lang="pt">Ver versão no GitHub</span></a>
       </article>
     </template>
   </main>
 
-  <footer>© 2026 Lucas Romano · <a href="https://github.com/lucasromanomr/lar.os">GitHub</a> · <a href="releases.html" data-i18n="releaseNotes">Release notes</a> · <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a></footer>
+  <footer>
+    <div class="footer-inner">
+      <p>© 2026 Lucas Romano</p>
+      <div class="footer-links">
+        <a href="https://github.com/lucasromanomr/lar.os">GitHub</a>
+        <a href="releases.html" data-i18n="releaseNotes">Release notes</a>
+        <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a>
+      </div>
+    </div>
+  </footer>
 
   <script type="application/json" id="translations">
     {
       "title": "Notas de versão do LarOS",
       "description": "Leia as notas de cada versão publicada do LarOS.",
+      "releaseIntro": "Veja o que mudou em cada versão publicada.",
       "loading": "Carregando versões do GitHub…",
       "empty": "Nenhuma versão foi publicada ainda.",
       "unavailable": "Não foi possível carregar as versões.",
       "githubReleases": "Ver versões no GitHub"
+    }
+  </script>
+  <script type="application/json" id="release-translations">
+    {
+      "v0.2.0-beta.2": "Correções de segurança e estabilidade identificadas em uma revisão completa do LarOS.\n\n## Correções\n\n- **Apps**: arquivos Compose que acessam pastas do sistema de forma indireta, por exemplo via `~`, `${HOME}`, opções do driver de volumes, `volumes_from` ou `env_file`, agora exigem sua revisão antes da instalação.\n- **Tokens de API**: tokens deixaram de exportar ou importar configurações e de abrir consoles de máquinas virtuais. Instalações iniciadas com um token aguardam sua aprovação.\n- **Chaves de acesso**: as rotas de login e gerenciamento voltaram a funcionar.\n- **Requisições de outros sites**: o LarOS recusa alterações enviadas por páginas que ele não serviu.\n- **Autenticação em dois fatores**: cada pessoa pode errar até 10 códigos em 15 minutos.\n- **Reinicializações e atualizações**: abas abertas deixaram de atrasar o reinício, a reversão de uma atualização funciona com um banco mais novo, o desligamento do nobreak é tentado novamente se falhar e uma automação com erro não interrompe as demais.\n- **Monitor**: os gráficos ao vivo voltam a se conectar após uma queda.\n\n## Notas\n\nAtualize em Ajustes › Geral › Atualização de software no canal Beta ou execute novamente o comando de instalação.",
+      "v0.2.0-beta.1": "O primeiro beta público do LarOS, um servidor doméstico para Raspberry Pi e PCs compactos, com interface web no estilo do macOS no computador e do iOS no iPhone e no iPad.\n\n## Instalação\n\n```sh\ncurl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash -s -- --beta\n```\n\nConsulte o [guia de instalação](https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md) para ver os requisitos e saber como atualizar ou remover o LarOS.\n\n## O que vem nesta versão\n\n- **Apps e Loja**: catálogo do CasaOS e outras fontes, progresso e logs da instalação em tempo real, atualização com reversão, apps próprios do Docker Compose e revisão prévia de apps que pedem acesso ao sistema.\n- **Arquivos**: janelas no estilo do Finder com colunas, busca, etiquetas, arquivos recentes, prévias de fotos, vídeos, PDFs e textos, uploads que podem ser retomados, links de compartilhamento, serviços de nuvem e pastas de rede montadas.\n- **Compartilhamento**: pastas SMB e backups do Time Machine.\n- **Acesso remoto**: Tailscale, Cloudflare Tunnel, WireGuard, DNS dinâmico, certificados do Let's Encrypt e HTTPS local.\n- **Sistema**: monitor com histórico, saúde dos discos e alertas, rede e Wi-Fi com reversão automática, horários para ligar ou desligar, Wake-on-LAN, nobreaks e máquinas virtuais.\n- **Segurança e usuários**: várias contas, chaves de acesso, autenticação em dois fatores, tokens de API e aprovações de ações de agentes pelo servidor MCP integrado.\n- **Backups e automações**: backups criptografados com agendamento e restauração, regras do tipo “quando isso acontecer, faça aquilo” e exportação e importação de configurações.\n- **Atualizações**: canais Estável e Beta em Ajustes › Geral, com verificação SHA-256 e reversão automática.\n\n## Notas\n\n- Esta é uma versão beta. Faça backup dos arquivos importantes e [relate problemas no GitHub](https://github.com/lucasromanomr/lar.os/issues/new/choose).\n- Servidores no canal Beta atualizam em Ajustes › Geral › Atualização de software."
     }
   </script>
   <script src="i18n.js"></script>

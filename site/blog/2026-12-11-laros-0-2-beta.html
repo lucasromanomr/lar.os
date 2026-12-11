@@ -5,32 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="heading">LarOS 0.2.0 betas are available</title>
   <meta name="description" data-i18n-content="description" content="LarOS 0.2.0 brings a first public beta and a follow-up with security and reliability fixes.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f4f8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141417">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
   <link rel="expect" href="#language-ready" blocking="render">
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
   <header class="top">
-    <a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
-    <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
-      <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
-      <span aria-hidden="true">|</span>
-      <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+    <div class="top-inner">
+      <a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
+      <nav aria-label="Main navigation" data-i18n-aria-label="navigation">
+        <a href="../" data-i18n="home">Home</a>
+        <a href="../#requirements" data-i18n="requirements">Requirements</a>
+        <a href="./" aria-current="location">Blog</a>
+        <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
+      </nav>
+      <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
+        <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
+        <span aria-hidden="true">|</span>
+        <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+      </div>
     </div>
-    <nav>
-      <a href="../" data-i18n="home">Home</a>
-      <a href="../#requirements" data-i18n="requirements">Requirements</a>
-      <a href="./">Blog</a>
-      <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
-    </nav>
   </header>
 
-  <main class="reading">
-    <article>
+  <main class="reading" id="main">
+    <p class="back"><a href="./" data-i18n="allPosts">All posts</a></p>
+    <article class="prose">
       <div data-lang="en">
         <time class="small" datetime="2026-12-11">December 11, 2026</time>
         <h1>LarOS 0.2.0 betas are available</h1>
-        <p>The first public beta turns a Raspberry Pi or small PC into a home server you can manage from a browser, with windows on a computer and a touch interface on an iPhone or iPad.</p>
+        <p class="lead">The first public beta turns a Raspberry Pi or small PC into a home server you can manage from a browser, with windows on a computer and a touch interface on an iPhone or iPad.</p>
         <h2>What’s in 0.2.0-beta.1</h2>
         <p>Install apps from the Store or use your own Docker Compose files. The Files app handles previews, resumable uploads, share links and cloud drives. LarOS also supports SMB shares, Time Machine, remote access, disk health alerts, encrypted scheduled backups and automations.</p>
         <h2>What changed in 0.2.0-beta.2</h2>
@@ -42,7 +48,7 @@
       <div data-lang="pt">
         <time class="small" datetime="2026-12-11">11 de dezembro de 2026</time>
         <h1>As versões beta do LarOS 0.2.0 já estão disponíveis</h1>
-        <p>O primeiro beta público transforma um Raspberry Pi ou um PC pequeno em um servidor doméstico que você gerencia pelo navegador, com janelas no computador e uma interface por toque no iPhone ou iPad.</p>
+        <p class="lead">O primeiro beta público transforma um Raspberry Pi ou um PC pequeno em um servidor doméstico que você gerencia pelo navegador, com janelas no computador e uma interface por toque no iPhone ou iPad.</p>
         <h2>O que vem no 0.2.0-beta.1</h2>
         <p>Instale apps da Loja ou use seus próprios arquivos do Docker Compose. O app Arquivos oferece prévias, uploads que podem ser retomados, links de compartilhamento e acesso a serviços de armazenamento na nuvem. O LarOS também oferece compartilhamentos SMB, Time Machine, acesso remoto, alertas sobre a saúde dos discos, backups criptografados agendados e automações.</p>
         <h2>O que mudou no 0.2.0-beta.2</h2>
@@ -56,7 +62,16 @@
     </article>
   </main>
 
-  <footer>© 2026 Lucas Romano · <a href="https://github.com/lucasromanomr/lar.os">GitHub</a> · <a href="../releases.html" data-i18n="releaseNotes">Release notes</a> · <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a></footer>
+  <footer>
+    <div class="footer-inner">
+      <p>© 2026 Lucas Romano</p>
+      <div class="footer-links">
+        <a href="https://github.com/lucasromanomr/lar.os">GitHub</a>
+        <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
+        <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a>
+      </div>
+    </div>
+  </footer>
 
   <script type="application/json" id="translations">
     {
