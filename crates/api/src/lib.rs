@@ -36,6 +36,7 @@ pub mod trial;
 pub mod two_factor;
 pub mod updates;
 pub mod users;
+pub mod vms;
 pub mod volumes;
 
 use axum::routing::{any, get};
@@ -92,6 +93,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
+        .nest("/api/v1/vms", vms::routes(state.vms))
         .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest("/api/v1/updates", updates::routes(state.updates))

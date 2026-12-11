@@ -90,7 +90,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
 | — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info, sidebar, compress and extract API ⏳) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
-| — | Virtual machines (libvirt) | Apps and Store |
+| — | Virtual machines (libvirt) 🔄: support check, list, power, delete; next: create, console | Apps and Store |
 | — | MCP with per-agent keys and action approval | Core |
 
 ## Stage 7: Migration 🔄

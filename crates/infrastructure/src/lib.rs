@@ -32,6 +32,7 @@ pub mod terminal;
 pub mod two_factor;
 pub mod updates;
 pub mod users;
+pub mod vms;
 pub mod volumes;
 
 pub use sqlx::SqlitePool;

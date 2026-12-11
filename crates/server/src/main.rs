@@ -24,6 +24,7 @@ mod shares_wiring;
 mod store_wiring;
 mod two_factor_wiring;
 mod updates_wiring;
+mod vms_wiring;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -688,6 +689,7 @@ async fn main() -> anyhow::Result<()> {
         },
         share_links,
         volumes: volumes_state,
+        vms: vms_wiring::build(&config.data_dir),
         docker_space,
         imports,
         gateway: gateway_state,
