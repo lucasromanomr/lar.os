@@ -79,6 +79,7 @@ describe("subscribeMetrics", () => {
     static last: FakeSource;
     closed = false;
     onerror: (() => void) | null = null;
+    onopen: (() => void) | null = null;
     listeners = new Map<string, (event: MessageEvent<string>) => void>();
     constructor(readonly url: string) {
       FakeSource.last = this;
@@ -120,11 +121,30 @@ describe("subscribeMetrics", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(onMetrics).toHaveBeenCalledWith(metrics);
     transport.mockImplementation(async () => new Response(null, { status: 503 }));
-    await vi.advanceTimersByTimeAsync(3000);
     expect(onFailure).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(onFailure).toHaveBeenCalledTimes(2);
     stop();
     await vi.advanceTimersByTimeAsync(9000);
     expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it("reopens the stream with backoff and stops polling once it is back", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("EventSource", FakeSource);
+    const transport = vi.fn(async () => new Response(JSON.stringify(metrics), { status: 200 }));
+    setTransport(transport);
+    const stop = subscribeMetrics(vi.fn());
+    const first = FakeSource.last;
+    first.onerror?.();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(FakeSource.last).not.toBe(first);
+    FakeSource.last.onopen?.();
+    const polls = transport.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(transport).toHaveBeenCalledTimes(polls);
+    stop();
+    expect(FakeSource.last.closed).toBe(true);
   });
 
   it("polls straight away where there is no EventSource", async () => {

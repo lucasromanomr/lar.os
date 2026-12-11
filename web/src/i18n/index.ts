@@ -45,7 +45,6 @@ export const languagePreference: LanguagePreference = parseLanguagePreference(re
 export const locale: Locale =
   languagePreference === "auto" ? pickLocale(globalThis.navigator?.language) : languagePreference;
 
-/** Stores the choice and reloads, since every string is read once at render time. */
 /** Saves the preference for the next load; false when the browser refuses storage. */
 export function rememberLanguage(preference: LanguagePreference): boolean {
   try {
@@ -57,6 +56,7 @@ export function rememberLanguage(preference: LanguagePreference): boolean {
   }
 }
 
+/** Stores the choice and reloads, since every string is read once at render time. */
 export function setLanguagePreference(preference: LanguagePreference): void {
   // Without storage nothing would change after the reload.
   if (rememberLanguage(preference)) location.reload();
