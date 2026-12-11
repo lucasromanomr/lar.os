@@ -10,15 +10,18 @@ password, and only administrators change the server. Plan item 5d, second slice 
   the setup screen) is an administrator; every account that existed before roles arrived
   becomes one too.
 - **Member**: their own Account page (name, photo, password, sessions) and the desktop: the
-  icons of the apps an administrator granted them (`app-access.md`), widgets of the server's state, the shortcuts and the wallpaper. They
-  cannot change settings, apps, the desktop layout, network or anything else of the server.
+  icons of the apps an administrator granted them (`app-access.md`), widgets of the server's
+  state, the shortcuts and the wallpaper, and Files inside their own home folder
+  (`member-home.md`). They cannot change settings, apps, the desktop layout, network or
+  anything else of the server.
 
 What members may call is one allow list on the server (`auth::member_may`): their account under
-`/api/v1/account`, and reading what the desktop shows (system summary and metrics, settings,
-wallpaper, desktop layout, shortcuts and their icons, the list and usage of the apps granted to them).
+`/api/v1/account`, Files under `/api/v1/files` (rooted at their home folder), and reading what
+the desktop shows (system summary and metrics, settings, wallpaper, desktop layout, shortcuts
+and their icons, the list and usage of the apps granted to them).
 Everything else answers `403 forbidden`. A new route is for administrators until it is added
 there, so a forgotten route can never leak to members. The web UI hides what members cannot use
-(Store, Apps, Files, Terminal, Monitor, and every Settings page except Account); the server's
+(Store, Apps, Terminal, Monitor, and every Settings page except Account and Files); the server's
 check is what protects, the UI only avoids buttons that would fail.
 
 ## What administrators see
@@ -63,5 +66,5 @@ their phone and recovery codes (see [two-factor.md](two-factor.md)).
 `auth_users.role` (`admin` or `member`, default `admin` for the accounts made before it).
 
 ## Next
-- Members' own **Files** home folder, and folders and apps an administrator shares with them.
+- Folders and apps an administrator shares with members.
 - Each member's own desktop layout and appearance.

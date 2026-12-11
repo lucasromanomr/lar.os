@@ -1,11 +1,11 @@
 use axum::Json;
-use axum::extract::State;
+
 use axum::http::StatusCode;
 use lar_domain::files::RelativePath;
 use serde::Deserialize;
 use ts_rs::TS;
 
-use super::{EntryDto, FilesState};
+use super::{EntryDto, Files};
 use crate::error::ApiError;
 
 /// Body of `POST /api/v1/files/copy`. A taken name becomes "name copy"; `toDir` set to the
@@ -19,7 +19,7 @@ pub struct CopyRequest {
 }
 
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Json(req): Json<CopyRequest>,
 ) -> Result<(StatusCode, Json<EntryDto>), ApiError> {
     let from = RelativePath::parse(&req.from)?;
