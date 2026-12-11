@@ -43,6 +43,7 @@ tokio-util.workspace = true
 flate2.workspace = true
 tar.workspace = true
 tracing.workspace = true
+x25519-dalek.workspace = true
 xattr.workspace = true
 zip.workspace = true
 futures-util = { workspace = true, features = ["std"] }

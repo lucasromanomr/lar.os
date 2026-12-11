@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use lar_domain::files::RelativePath;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::FilesState;
+use super::Files;
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -32,7 +32,7 @@ pub struct FolderTagsDto {
 }
 
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Query(q): Query<FolderTagsQuery>,
 ) -> Result<Json<FolderTagsDto>, ApiError> {
     let dir = RelativePath::parse(&q.path)?;

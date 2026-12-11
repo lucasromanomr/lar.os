@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::State;
+
 use lar_domain::files::{RelativePath, SidebarPlaces};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::FilesState;
+use super::Files;
 use crate::error::ApiError;
 
 /// The folders pinned in the Files sidebar, in order. Used by `GET` and `PUT /api/v1/files/sidebar`.
@@ -25,6 +25,6 @@ impl From<Option<SidebarPlaces>> for SidebarDto {
 }
 
 /// `GET /api/v1/files/sidebar`.
-pub async fn handle(State(state): State<FilesState>) -> Result<Json<SidebarDto>, ApiError> {
+pub async fn handle(Files(state): Files) -> Result<Json<SidebarDto>, ApiError> {
     Ok(Json(state.get_sidebar.execute().await?.into()))
 }

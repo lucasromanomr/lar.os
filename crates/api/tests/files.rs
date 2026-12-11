@@ -12,17 +12,18 @@ use http_body_util::BodyExt;
 use lar_api::files::{self, FilesState};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
-    ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
-    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ExtractArchive, FindTagged, GetEntryInfo, GetFileIndexStatus, GetSidebar, GetThumbnail, IdentifyFile,
+    ListDirectory, ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText,
+    SearchFiles, SetFileIndex, SetSidebar, SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_domain::DomainError;
+use lar_domain::auth::{Role, User, Username};
 use lar_domain::files::{
     ArchiveKind, Archiver, ByteRange, ByteStream, ContentKind, Download, Entry, EntryKind, FileCopier,
-    FileIdentifier, FileIdentity, FileName, FileSearcher, FileStore, MediaThumbnailer, RelativePath,
-    SearchQuery, SearchResult, SidebarPlaces, SidebarStore, TagColor, TagStore, Tags, ThumbnailSource,
-    Thumbnailer, Trash, TrashItem, TreeInfo, TreeMeasurer, UploadId, UploadSession, UploadSessions,
-    UploadTarget,
+    FileIdentifier, FileIdentity, FileIndexStore, FileName, FileSearcher, FileStore, IndexActivity,
+    IndexControl, IndexSettings, MediaThumbnailer, RelativePath, ScannedFolder, SearchQuery, SearchResult,
+    SidebarPlaces, SidebarStore, TagColor, TagStore, Tags, ThumbnailSource, Thumbnailer, Trash, TrashItem,
+    TreeInfo, TreeMeasurer, UploadId, UploadSession, UploadSessions, UploadTarget,
 };
 use tower::ServiceExt;
 
@@ -349,9 +350,53 @@ impl SidebarStore for Fake {
     }
 }
 
-fn app() -> axum::Router {
+/// An index that is on but never finished a pass, so searches walk (the `Fake` searcher).
+#[async_trait]
+impl FileIndexStore for Fake {
+    async fn settings(&self) -> Result<IndexSettings, DomainError> {
+        Ok(IndexSettings {
+            enabled: true,
+            ready: false,
+            last_pass: None,
+            last_full_pass: None,
+        })
+    }
+    async fn set_enabled(&self, _: bool) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn folder_stamp(&self, _: &RelativePath) -> Result<Option<i64>, DomainError> {
+        Ok(None)
+    }
+    async fn child_folders(&self, _: &RelativePath) -> Result<Vec<RelativePath>, DomainError> {
+        Ok(Vec::new())
+    }
+    async fn replace_folder(&self, _: &RelativePath, _: &ScannedFolder) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn remove_folder(&self, _: &RelativePath) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn finish_pass(&self, _: SystemTime, _: bool) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn count(&self) -> Result<u64, DomainError> {
+        Ok(42)
+    }
+    async fn search(&self, _: &SearchQuery) -> Result<SearchResult, DomainError> {
+        Err(DomainError::Invalid("the index is not ready".into()))
+    }
+}
+
+impl IndexControl for Fake {
+    fn request_pass(&self) {}
+    fn activity(&self) -> IndexActivity {
+        IndexActivity::Scanning
+    }
+}
+
+fn state() -> FilesState {
     let store = Arc::new(Fake);
-    let state = FilesState {
+    FilesState {
         list: ListDirectory::new(store.clone()),
         download: DownloadFile::new(store.clone()),
         thumbnail: GetThumbnail::new(store.clone(), store.clone()),
@@ -369,7 +414,9 @@ fn app() -> axum::Router {
         extract: ExtractArchive::new(store.clone(), store.clone()),
         info: GetEntryInfo::new(store.clone()),
         identify: IdentifyFile::new(store.clone()),
-        search: SearchFiles::new(store.clone()),
+        search: SearchFiles::new(store.clone(), store.clone(), store.clone()),
+        index_status: GetFileIndexStatus::new(store.clone(), store.clone()),
+        set_index: SetFileIndex::new(store.clone(), store.clone()),
         folder_tags: ListFolderTags::new(store.clone()),
         set_tags: SetTags::new(store.clone()),
         find_tagged: FindTagged::new(store.clone()),
@@ -379,8 +426,12 @@ fn app() -> axum::Router {
         list_trash: ListTrash::new(store.clone()),
         restore: RestoreFromTrash::new(store.clone()),
         delete_from_trash: DeleteFromTrash::new(store),
-    };
-    axum::Router::new().nest("/api/v1/files", files::routes(state))
+        homes: None,
+    }
+}
+
+fn app() -> axum::Router {
+    axum::Router::new().nest("/api/v1/files", files::routes(state()))
 }
 
 struct Reply {
@@ -1009,6 +1060,51 @@ async fn resumable_uploads_start_resume_and_finish() {
     assert_eq!(cancelled.status, StatusCode::NO_CONTENT);
 }
 
+/// Counts the members whose home was asked for.
+#[derive(Debug, Default)]
+struct Homes(std::sync::atomic::AtomicUsize);
+
+#[async_trait]
+impl files::HomeFolders for Homes {
+    async fn files_for(&self, user: &User) -> Result<FilesState, DomainError> {
+        assert_eq!(user.username.as_str(), "ana");
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(state())
+    }
+}
+
+#[tokio::test]
+async fn members_get_their_home_and_administrators_the_root() {
+    let homes = Arc::new(Homes::default());
+    let mut with_homes = state();
+    with_homes.homes = Some(homes.clone());
+    let app = axum::Router::new().nest("/api/v1/files", files::routes(with_homes));
+    let list = |user: Option<User>| {
+        let mut req = Request::get("/api/v1/files/list").body(Body::empty()).unwrap();
+        if let Some(user) = user {
+            req.extensions_mut().insert(user);
+        }
+        app.clone().oneshot(req)
+    };
+    let user = |role| User {
+        id: 2,
+        username: Username::parse("ana").unwrap(),
+        role,
+    };
+
+    assert_eq!(
+        list(Some(user(Role::Admin))).await.unwrap().status(),
+        StatusCode::OK
+    );
+    assert_eq!(homes.0.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert_eq!(
+        list(Some(user(Role::Member))).await.unwrap().status(),
+        StatusCode::OK
+    );
+    assert_eq!(homes.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(list(None).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+}
+
 async fn put_text(uri: &str, body: &'static str) -> Reply {
     send(Request::put(uri).body(Body::from(body)).unwrap()).await
 }
@@ -1053,4 +1149,20 @@ async fn text_refuses_bad_times_paths_and_existing_files_without_a_time() {
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     let r = put_text("/api/v1/files/text?path=docs/exists.txt", "x").await;
     assert_eq!(r.status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn index_reports_its_state_and_takes_the_switch() {
+    let r = get("/api/v1/files/index").await;
+    assert_eq!(r.status, StatusCode::OK);
+    let body = r.json();
+    assert_eq!(body["enabled"], true);
+    assert_eq!(body["ready"], false);
+    assert_eq!(body["activity"], "scanning");
+    assert_eq!(body["items"], 42);
+    assert!(body["lastPass"].is_null());
+    let put = put_json("/api/v1/files/index", serde_json::json!({ "enabled": false })).await;
+    assert_eq!(put.status, StatusCode::OK);
+    let refresh = post_json("/api/v1/files/index/refresh", serde_json::json!({})).await;
+    assert_eq!(refresh.status, StatusCode::ACCEPTED);
 }
