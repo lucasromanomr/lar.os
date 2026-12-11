@@ -1,5 +1,6 @@
 import { Button, Dialog, ListGroup, ListRow, Toggle } from "@/design";
 import { t } from "@/i18n";
+import { AppFields } from "./AppFields";
 import { ClockFields } from "./ClockFields";
 import { NoteFields } from "./NoteFields";
 import { WidgetLookFields } from "./WidgetLookFields";
@@ -40,6 +41,7 @@ export function WidgetSettings({ id, widgets, update, onClose }: Props) {
     >
       <div className={styles.settings}>
         {widget.kind === "note" && <NoteFields widget={widget} onPatch={patch} />}
+        {widget.kind === "app" && <AppFields widget={widget} onPatch={patch} />}
         <WidgetLookFields widget={widget} onResize={(size) => update((layout) => resizeWidget(layout, id, size))} onPatch={patch} />
         {widget.kind === "clock" && <ClockFields widget={widget} onPatch={patch} />}
         {details.length > 0 && (
