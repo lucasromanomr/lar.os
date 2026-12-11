@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/lucasromanomr/lar.os/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.
+  - name: Install, update and uninstall guide
+    url: https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md
+    about: Requirements and step-by-step instructions.

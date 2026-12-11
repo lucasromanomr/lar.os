@@ -24,14 +24,14 @@ fn image_err(image: &ImageRef, e: DockerError) -> DomainError {
     }
 }
 
-/// The parts of `docker image inspect` the version display needs.
+/// The parts of `docker image inspect` the version display and the data
+/// folder owners need.
 fn local_image(found: ImageInspect) -> LocalImage {
+    let (labels, user) = found.config.map(|c| (c.labels, c.user)).unwrap_or_default();
     LocalImage {
         repo_digests: found.repo_digests.unwrap_or_default(),
-        version: found
-            .config
-            .and_then(|c| c.labels)
-            .and_then(|mut labels| labels.remove(VERSION_LABEL)),
+        version: labels.and_then(|mut labels| labels.remove(VERSION_LABEL)),
+        user: user.filter(|u| !u.trim().is_empty()),
         created: found
             .created
             .and_then(|c| OffsetDateTime::parse(&c, &Rfc3339).ok()),

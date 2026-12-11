@@ -10,7 +10,7 @@ import { JobProgress } from "@/lib/appJobs/JobProgress";
 import { isFinished } from "@/lib/appJobs/jobs";
 import { jobPresence } from "@/lib/appJobs/presence";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
-import { appUrl } from "@/lib/appUrl";
+import { appAddress, useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import { LogViewer } from "./logs/LogViewer";
 import type { AppSettingsTarget } from "./openAppSettings";
 import { useScrollToSection } from "./useScrollToSection";
@@ -54,7 +54,8 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
   const running = job && !isFinished(job.phase) ? job : undefined;
   // A maintenance job (install, update, settings...) owns the app until it ends.
   const locked = busy !== null || running !== undefined || !dockerAvailable;
-  const url = appUrl(app.webScheme, app.webPort, app.webPath, location.hostname);
+  useServerAddresses();
+  const url = appAddress(app);
   const refresh = `${job?.id ?? ""}:${job?.phase ?? ""}`;
 
   const act = (action: AppAction) => {

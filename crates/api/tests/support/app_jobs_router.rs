@@ -6,8 +6,8 @@ use lar_api::apps::{self, AppJobsState};
 use lar_application::apps::{
     CheckAppCompose, CheckUpdates, ConvertCustomApp, EditAppCompose, FollowJobLog, GetAppCompose,
     GetAppSettings, GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, ListApps, ListJobs,
-    ListPresence, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings,
-    WatchAppEvents,
+    ListPresence, PlanInstall, RemoveApp, RepairAppPermissions, ResetAppCompose, RollbackApp, UpdateApp,
+    UpdateAppSettings, WatchAppEvents,
 };
 
 use super::app_jobs_world::World;
@@ -24,6 +24,7 @@ pub fn app(world: &Arc<World>) -> axum::Router {
         update: UpdateApp::new(rt.clone()),
         rollback: RollbackApp::new(rt.clone()),
         remove: RemoveApp::new(rt.clone()),
+        repair_permissions: RepairAppPermissions::new(rt.clone()),
         settings: GetAppSettings::new(rt.clone()),
         update_settings: UpdateAppSettings::new(rt.clone()),
         compose: GetAppCompose::new(rt.clone()),

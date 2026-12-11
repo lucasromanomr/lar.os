@@ -1,3 +1,4 @@
+import type { ServerAddressesDto } from "./generated/ServerAddressesDto";
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
 import type {
   AuthStatus,
@@ -108,6 +109,8 @@ export const api = {
   login: (credentials: Credentials) => request<AuthUser>("POST", "/v1/auth/login", credentials),
   logout: () => request<void>("POST", "/v1/auth/logout"),
   summary: () => request<SystemSummaryDto>("GET", "/v1/system/summary"),
+  /** Names and IPs of this server, to open saved addresses through the current one. */
+  addresses: () => request<ServerAddressesDto>("GET", "/v1/system/addresses"),
   metrics: () => request<SystemMetrics>("GET", "/v1/system/metrics"),
   processes: (sort: ProcessSort, limit: number) =>
     request<ProcessInfo[]>("GET", `/v1/system/processes?sort=${sort}&limit=${limit}`),

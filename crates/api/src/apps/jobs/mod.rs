@@ -20,6 +20,7 @@ mod permissions_dto;
 mod plan;
 mod presence;
 mod remove;
+mod repair_permissions;
 mod rollback;
 mod settings;
 mod settings_advanced_dto;
@@ -36,8 +37,8 @@ use axum::routing::{delete, get, post};
 use lar_application::apps::{
     CheckAppCompose, CheckUpdates, ConvertCustomApp, EditAppCompose, FollowJobLog, GetAppCompose,
     GetAppSettings, GetAppVersions, GetGpu, GetJobLog, InstallCustomApp, InstallStoreApp, ListJobs,
-    ListPresence, PlanInstall, RemoveApp, ResetAppCompose, RollbackApp, UpdateApp, UpdateAppSettings,
-    WatchAppEvents,
+    ListPresence, PlanInstall, RemoveApp, RepairAppPermissions, ResetAppCompose, RollbackApp, UpdateApp,
+    UpdateAppSettings, WatchAppEvents,
 };
 
 pub use compose::{AppComposeDto, ComposeRequest};
@@ -52,6 +53,7 @@ pub use install::InstallRequest;
 pub use job_log::{JobLogDto, JobLogLevelDto, JobLogLineDto};
 pub use permissions_dto::PermissionsDto;
 pub use plan::{InstallPreviewDto, PlannedPortDto};
+pub use repair_permissions::RepairPermissionsDto;
 pub use settings_advanced_dto::{
     EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto,
 };
@@ -73,6 +75,7 @@ pub struct AppJobsState {
     pub update: UpdateApp,
     pub rollback: RollbackApp,
     pub remove: RemoveApp,
+    pub repair_permissions: RepairAppPermissions,
     pub settings: GetAppSettings,
     pub update_settings: UpdateAppSettings,
     pub compose: GetAppCompose,
@@ -106,6 +109,7 @@ pub fn job_routes(state: AppJobsState) -> Router {
         .route("/{id}", delete(remove::handle))
         .route("/{id}/update", post(update::handle))
         .route("/{id}/rollback", post(rollback::handle))
+        .route("/{id}/repair-permissions", post(repair_permissions::handle))
         .route("/{id}/versions", get(versions::handle))
         .route(
             "/{id}/settings",

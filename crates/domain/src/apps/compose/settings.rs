@@ -76,7 +76,7 @@ fn pin(service: &str, s: &mut Map<String, Value>, policy: &ImagePolicy) {
     }
 }
 
-fn bind_source(volume: &Value) -> Option<&str> {
+pub(super) fn bind_source(volume: &Value) -> Option<&str> {
     let src = match volume {
         Value::String(short) => short.split(':').next(),
         Value::Object(long) if long.get("type").and_then(Value::as_str) == Some("bind") => {

@@ -38,13 +38,20 @@ We studied three systems before writing ours.
 - **Rendering.** Store and custom files get the same substitutions, and only for names the LarOS knows (`$AppID`, `$PUID`, `$PGID`, `$TZ`; any other `$VAR` is left for Compose): `PUID`/`PGID` come from `LAR_APPS_PUID`/`LAR_APPS_PGID` (default 1000) and `TZ` from the host. Bind sources under `/DATA` move under `LAR_FILES_ROOT`. Named volumes, including `external: true` ones a migration keeps, are written as given.
 - **Ports.** The ports in use are those the host listens on (`/proc/net/tcp*`, `udp*`) plus every port a container publishes. A clash is a conflict with a suggested free port (the next free one, wrapping to 1024). Store installs take `ports: { "8080": 8090 }` to move a port; an install with an open conflict answers `409` with the suggestion in the message. Custom apps are never moved: a clash is `409`.
 - **Checks done before answering `202`**: the app exists in the catalog, runs on this processor (`arm64` on the Pi), is not installed yet, has no job running, its compose parses (at most 1 MiB, a non-empty `services` map) and its ports are free. Custom apps also need a name of 1 to 64 characters, an `http(s)` icon link (or none) and a web path starting with `/`.
-- **The job**: create `AppData/<id>` → pull every image (progress per layer, 2 pulls at a time server-wide; an app imported from another system only pulls images missing from the machine) → write the compose → `up --wait` (300 s) → save the record. If anything fails, the project is brought down, the compose folder removed and the data folder deleted only if this install created it.
+- **The job**: create `AppData/<id>` → pull every image (progress per layer, 2 pulls at a time server-wide; an app imported from another system only pulls images missing from the machine) → write the compose → prepare the data folders (see [Data folder owners](#data-folder-owners)) → `up --wait` (300 s) → save the record. If anything fails, the project is brought down, the compose folder removed and the data folder deleted only if this install created it.
 
 ### Updating and rolling back
 - Store apps move to the catalog's current file, keeping the host ports the user chose (matched by service, container port and protocol). Other apps pull their images again (useful for moving tags).
 - Before anything changes, every image in use is tagged `lar-rollback/<id>-<service>:prev` and the compose file is copied to `docker-compose.prev.yml`. If pulling or starting fails, the job goes to `rollingBack`, the images get their names back, the old file goes up again, and the job ends `failed` with "the update failed and the previous version is back: ...".
 - `POST /{id}/rollback` does the same by hand with `docker-compose.prev.yml` (404 when there is none).
 - Update check: once a day (first run 5 minutes after start), store apps compare their version with the catalog's, and images on moving tags (see [Moving tags and image versions](#moving-tags-and-image-versions)) compare their local digests with the registry's, unless the app is pinned. An unreachable registry only skips that image. `GET /updates` answers the last result.
+
+### Data folder owners
+Docker creates a missing bind-mount folder owned by root, so an image that runs as an ordinary user cannot write to it and restarts forever (OpenList runs as `1001`). LarOS prepares those folders itself, right before every `up`.
+- **Which folders.** Only bind sources inside the app's own data folder, `<LAR_FILES_ROOT>/AppData/<id>/` (the folder itself included). Paths with `..`, bind sources elsewhere (`/DATA/Media`, `/var/run/docker.sock`), named volumes and relative paths are never created or touched. A folder mounted by several services takes the owner of the first one in the file.
+- **Which owner**, per service: its Compose `user:`, else the image's `Config.User` (from `docker image inspect`). A numeric `uid` or `uid:gid` is used as is; a missing or named group takes the uid's number (`1001` → `1001:1001`). A user name (`node`) cannot be turned into a number without reading the image's `/etc/passwd`, so it gets `LAR_APPS_PUID:LAR_APPS_PGID`. Root (`0`, `root`) or no user at all leaves the folders root's, as Docker would: those images start as root, and the ones that drop to another user (`$PUID` images) set up their own folders.
+- **Create.** Every job that brings the app up (install, update, rollback, settings and compose changes) creates the missing folders one segment at a time, each owned by the service's user. A segment that is a link or a file stops that mount: nothing is created through it. A failure here is a warning in the job log, not a failed job.
+- **Repair.** Installs (a reinstall finds the old data), updates and rollbacks, and the "Repair permissions" button in the app's settings (`POST /{id}/repair-permissions`) also walk each of those folders and hand every file and folder still owned by `root:root` to the service's user. Entries owned by anyone else are left alone, so data an app chose to own differently is never changed. Links are neither changed nor followed (`lchown`), and an `AppData` or `AppData/<id>` that is a link is refused. Settings and compose changes skip the walk, which can be long on a large folder.
 
 ### Custom app sources
 "Add custom app" accepts four things and always ends in a Compose file that the user reviews before `POST /custom`:
@@ -156,6 +163,14 @@ One word per app says what its icon shows, so the desktop, the Dock, the home sc
 ### Container logs
 The Apps window shows each app's container logs live, with search (matches highlighted, next and previous), a service filter when the app has several services, pause and resume, and a download of the last 10,000 lines (at most 100,000) as a text file.
 
+### Opening from any address
+"Open" (the app's page, its context menu, the store's Open button) never uses a stored server address. The host is always the one the browser is using now (`location.hostname`), so an app opens on the LAN IP, `<hostname>.local`, the Tailscale IP, the MagicDNS name or any other name the UI was reached through. Same decision and reasoning as for link shortcuts ([`links.md`](links.md#opening-from-any-address)): IP or name both work; over Tailscale the MagicDNS name is the stable one.
+- **Directly**: `<scheme>://<current host>:<webPort><webPath>`, where the scheme is the one the app's catalog entry gives (`http` unless the app serves HTTPS itself). The page's own scheme is never copied: LarOS's certificates cover only LarOS and the gateway, so copying `https:` would break apps that serve plain HTTP on their port. The tailnet reaches every port, so this also works over Tailscale.
+- **Through the gateway**: when the page itself came through a Cloudflare publication (its host is one of `GET /api/v1/cloudflare/publications`), the server's ports are not reachable, because the tunnel carries only published names. If one of the app's enabled gateway routes (`GET /api/v1/gateway/routes`, `appId`) has a publication, the app opens at `<page scheme>//<published name><webPath>`. Without one it falls back to host and port, which is the best guess left.
+- The UI reads the gateway lists only when the page's host is neither an IP nor one of the server's own names, so on the LAN and the tailnet opening an app costs a single request per session (`GET /api/v1/system/addresses`).
+- Tailscale exposures (`https://<MagicDNS name>:<port>`) are not chosen automatically: on the tailnet the app's own port already answers.
+- The rule is `appOpenUrl` in `web/src/lib/serverUrl/`, with tests.
+
 ## API
 | Route | What it does |
 |---|---|
@@ -177,6 +192,7 @@ The Apps window shows each app's container logs live, with search (matches highl
 | `GET /api/v1/apps/gpu` | `{ renderNodes, videoDevices, groups, nvidia, available }` |
 | `PATCH /api/v1/apps/{id}/settings` | Only the fields to change (`memoryMib: 0` removes the limit, `displayName: null` and `iconUrl: null` go back to the app's own, each list replaces the whole list) → `{ settings, job }`, where `job` is the `reconfigure` ticket or `null` when only `autoUpdate`, the name or the icon changed |
 | `POST /api/v1/apps/{id}/update` · `rollback` | 202 `{ jobId, appId }`; `update` takes an optional `{ approved?: PermissionsDto }` and answers 409 `app_permissions_unapproved` when the update needs approval without it |
+| `POST /api/v1/apps/{id}/repair-permissions` | Creates the app's missing data folders and hands root-owned entries in them to the app's user → `{ created, fixed }` |
 | `DELETE /api/v1/apps/{id}?deleteData=true` | 202 `{ jobId, appId }` |
 | `GET /api/v1/apps/jobs` | Running and recent jobs, newest first; each with `appName` and `appIcon` |
 | `GET /api/v1/apps/jobs/{id}/log` | `{ job, lines: { seq, at, level, text }[] }`; 404 for an unknown job, 400 for a bad id |
