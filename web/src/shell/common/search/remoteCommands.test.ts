@@ -36,6 +36,6 @@ describe("fileCommands", () => {
     folder?.run();
     file?.run();
     top?.run();
-    expect(open.mock.calls).toEqual([["Media/Films"], ["Media/Films"], [""]]);
+    expect(open.mock.calls).toEqual([["Media/Films"], ["Media/Films", "Media/Films/a.mkv"], ["", "notes.txt"]]);
   });
 });

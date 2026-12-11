@@ -151,3 +151,16 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.spanBar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.spanHint {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}

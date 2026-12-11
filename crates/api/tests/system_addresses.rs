@@ -3,6 +3,7 @@
 //! `GET /api/v1/system/addresses`, mounted alone with fake ports.
 
 mod support {
+    pub mod history;
     pub mod journal;
     pub mod server_addresses;
 }
@@ -51,6 +52,7 @@ fn app(ips: Result<Vec<&str>, &'static str>) -> axum::Router {
         get_summary: GetSystemSummary::new(Arc::new(Unused)),
         get_metrics: GetSystemMetrics::new(Arc::new(Unused)),
         list_processes: ListProcesses::new(Arc::new(Unused)),
+        get_history: support::history::get_history(),
         get_addresses: support::server_addresses::get_addresses(ips),
         read_journal: support::journal::read_journal(),
         restart_server: support::journal::restart_server(),
