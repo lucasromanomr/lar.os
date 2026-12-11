@@ -2,7 +2,7 @@ import { EyeOff, PanelBottom } from "@/design/icons";
 import { type RefObject, useEffect } from "react";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import type { Link } from "@/api/links";
-import { APPS, findApp } from "@/apps/registry";
+import { findApp, visibleApps } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
 import { t } from "@/i18n";
 import { NowPlaying, currentTrack, usePlayer } from "../../common/player";
@@ -33,8 +33,9 @@ type Options = {
   dockMax: number;
 };
 
-const KNOWN = APPS.map((app) => app.id);
-const PINNED = APPS.filter((app) => app.pinned).map((app) => app.id);
+// Functions, not constants: what the user may open is known only after sign-in.
+const KNOWN = () => visibleApps().map((app) => app.id);
+const PINNED = () => visibleApps().filter((app) => app.pinned).map((app) => app.id);
 const apps = (ids: readonly string[]) => ids.map(findApp).filter((app): app is AppManifest => app !== undefined);
 
 /**
@@ -53,8 +54,8 @@ export function useHomeItems(options: Options): { items: PagerItem[]; target: (P
     // A failed load shows no links; the next sign-in tries again.
     loadLinks().catch(() => undefined);
   }, []);
-  const dock = dockIds(layout, KNOWN, PINNED, dockMax);
-  const entries = homeEntries(layout, KNOWN, dock);
+  const dock = dockIds(layout, KNOWN(), PINNED(), dockMax);
+  const entries = homeEntries(layout, KNOWN(), dock);
   const installed = (useAppIcons() ?? []).filter((entry) => !layout.hidden.includes(installedId(entry.appId)));
   const grid = useGridDrag(pager, (pins) => updateHome((l) => ({ ...l, pins })), {
     // System apps go into the Dock while it has room; widgets, links and installed apps stay on the pages.

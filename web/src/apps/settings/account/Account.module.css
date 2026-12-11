@@ -104,3 +104,9 @@
   color: var(--label-2);
   font-size: var(--text-footnote);
 }
+
+.hint {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}

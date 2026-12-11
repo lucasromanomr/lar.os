@@ -69,6 +69,7 @@ impl UserRepository for Store {
         let user = User {
             id: 1,
             username: username.clone(),
+            role: lar_domain::auth::Role::Admin,
         };
         users.push(Credentials {
             user: user.clone(),
@@ -246,7 +247,7 @@ async fn setup_sets_cookie_and_status_sees_the_user() {
     let after = send(&app, "GET", "/api/v1/auth/status", Some(&setup.cookie()), None).await;
     assert_eq!(
         after.json,
-        serde_json::json!({ "setupRequired": false, "user": { "username": "lucas" } })
+        serde_json::json!({ "setupRequired": false, "user": { "username": "lucas", "role": "admin" } })
     );
 
     let anonymous = send(&app, "GET", "/api/v1/auth/status", None, None).await;
@@ -301,7 +302,10 @@ async fn login_ok_and_failure() {
     )
     .await;
     assert_eq!(ok.status, StatusCode::OK);
-    assert_eq!(ok.json, serde_json::json!({ "username": "lucas" }));
+    assert_eq!(
+        ok.json,
+        serde_json::json!({ "username": "lucas", "role": "admin" })
+    );
     assert!(ok.session_set().contains("Max-Age=2592000"));
     assert!(ok.clears_the_root_cookie());
 

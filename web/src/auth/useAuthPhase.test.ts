@@ -2,10 +2,11 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { notifyUnauthorized, setTransport } from "@/api/client";
+import type { AuthUser } from "@/api/contracts";
 import { storeStep, storedStep } from "@/welcome/steps";
 import { useAuthPhase } from "./useAuthPhase";
 
-const user = { username: "lucas" };
+const user: AuthUser = { username: "lucas", role: "admin" };
 type Answer = { status: number; body?: unknown };
 
 /** Fake server: answers each path from `routes`, recording the calls. */

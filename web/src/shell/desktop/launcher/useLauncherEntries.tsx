@@ -1,4 +1,4 @@
-import { APPS } from "@/apps/registry";
+import { visibleApps } from "@/apps/registry";
 import { serverUrl } from "@/lib/serverUrl/serverAddresses";
 import { LinkPicture } from "../../common/links/LinkPicture";
 import { useLinks } from "../../common/links/linksStore";
@@ -17,7 +17,7 @@ export type LauncherEntry = DockEntry & { link?: true };
 export function useLauncherEntries(size: number): LauncherEntry[] {
   const installed = useAppIcons() ?? [];
   const { links } = useLinks();
-  const ids = [...APPS.map((app) => app.id), ...installed.map((icon) => `${INSTALLED}${icon.appId}`)];
+  const ids = [...visibleApps().map((app) => app.id), ...installed.map((icon) => `${INSTALLED}${icon.appId}`)];
   const apps = useDockEntries(ids, size);
   const byName = (a: LauncherEntry, b: LauncherEntry) => a.title.localeCompare(b.title);
   const system = apps.filter((entry) => !entry.id.startsWith(INSTALLED));

@@ -1,4 +1,4 @@
-import { APPS } from "@/apps/registry";
+import { visibleApps } from "@/apps/registry";
 import { t } from "@/i18n";
 import { useAppIcons } from "../../common/presence/useAppIcons";
 import { AppPicker } from "../dock/AppPicker";
@@ -9,6 +9,6 @@ import { onDesk, setOnDesk, useDesk } from "./deskStore";
 export function AddToDesk({ onClose }: { onClose: () => void }) {
   const desk = useDesk();
   const installed = useAppIcons() ?? [];
-  const ids = [...APPS.map((app) => app.id), ...installed.map((icon) => `${INSTALLED}${icon.appId}`)].filter((id) => !onDesk(desk, id));
+  const ids = [...visibleApps().map((app) => app.id), ...installed.map((icon) => `${INSTALLED}${icon.appId}`)].filter((id) => !onDesk(desk, id));
   return <AppPicker title={t("desktop.addIconsTitle")} ids={ids} empty={t("desktop.allIcons")} onPick={(id) => setOnDesk(id, true)} onClose={onClose} />;
 }

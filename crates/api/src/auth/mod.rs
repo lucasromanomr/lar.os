@@ -1,6 +1,7 @@
 mod cookie;
 mod login;
 mod logout;
+mod member_access;
 mod require_session;
 mod setup;
 mod status;
@@ -8,11 +9,12 @@ mod status;
 use axum::Router;
 use axum::routing::{get, post};
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_domain::auth::User;
+use lar_domain::auth::{Role, User};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use cookie::read_token;
+pub use member_access::{limit_members, member_may};
 pub use require_session::require_session;
 pub use status::AuthStatusDto;
 
@@ -59,12 +61,41 @@ impl std::fmt::Debug for CredentialsDto {
 #[ts(export)]
 pub struct AuthUserDto {
     pub username: String,
+    pub role: RoleDto,
 }
 
 impl From<User> for AuthUserDto {
     fn from(user: User) -> Self {
         Self {
             username: user.username.to_string(),
+            role: user.role.into(),
+        }
+    }
+}
+
+/// A user's role on the wire: `admin` runs the server, `member` uses what is shared.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RoleDto {
+    Admin,
+    Member,
+}
+
+impl From<Role> for RoleDto {
+    fn from(role: Role) -> Self {
+        match role {
+            Role::Admin => Self::Admin,
+            Role::Member => Self::Member,
+        }
+    }
+}
+
+impl From<RoleDto> for Role {
+    fn from(role: RoleDto) -> Self {
+        match role {
+            RoleDto::Admin => Self::Admin,
+            RoleDto::Member => Self::Member,
         }
     }
 }

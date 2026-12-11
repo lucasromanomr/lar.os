@@ -1,4 +1,4 @@
-import { APPS } from "@/apps/registry";
+import { visibleApps } from "@/apps/registry";
 import { t } from "@/i18n";
 import { useAppIcons } from "../../common/presence/useAppIcons";
 import { AppPicker } from "./AppPicker";
@@ -8,7 +8,7 @@ import { DOCK_MAX, INSTALLED, putInDock, useKept } from "./dockStore";
 export function AddToDock({ onClose }: { onClose: () => void }) {
   const { kept } = useKept();
   const installed = useAppIcons() ?? [];
-  const ids = [...APPS.map((app) => app.id), ...installed.map((icon) => `${INSTALLED}${icon.appId}`)].filter((id) => !kept.includes(id));
+  const ids = [...visibleApps().map((app) => app.id), ...installed.map((icon) => `${INSTALLED}${icon.appId}`)].filter((id) => !kept.includes(id));
   const full = kept.length >= DOCK_MAX;
   return (
     <AppPicker
