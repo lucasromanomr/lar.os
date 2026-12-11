@@ -18,13 +18,30 @@ component in the same folder with no props, rendered in this order:
 1. **App logs** (`AppLogsGroup`): one row per installed app. A row opens the Apps window at that
    app's logs (`openAppSettings(id, "logs")`), which already reads, follows, filters and
    downloads them. Nothing is duplicated here.
-2. **System logs**: the LarOS service's own log and the kernel log, read from the system journal
-   (next slice).
+2. **System logs** (`SystemLogsGroup`): a switch between **LarOS** (the `lar.service` unit),
+   **Kernel** and **Whole system**, over the same viewer the app logs use (live, search, filter by
+   program, pause, download of the lines on screen). Each line shows the local time, and its
+   colour comes from the journal's priority instead of being guessed from the text.
 3. **Diagnostics**: a support report to download and a restart of the LarOS service (next slice).
 4. **SSH and DNS**: its own slice; adds one group line to the page.
 5. **Factory reset** (`FactoryResetGroup`), always last: erases accounts, settings and apps
    after the password, keeps the files and a backup of the old state
    (`docs/features/factory-reset.md`).
+
+## System logs API
+`GET /api/v1/system/logs?source=lar|kernel|system&tail=500[&follow=true]`
+- `source` defaults to `lar`; `tail` is 1 to 5000 (default 500); anything else is 400 `invalid`.
+- Without `follow`: a JSON array, oldest first, of `{ at, priority, identifier, message }`;
+  `at` is RFC 3339 UTC, `priority` one of `error` (syslog 0 to 3), `warning`, `notice`, `info`,
+  `debug`; `identifier` is the program (`SYSLOG_IDENTIFIER`, else `_COMM`).
+- With `follow=true`: server-sent events, one `entry` event per entry, live; the stream ends when
+  the client leaves (journalctl is killed) or the server shuts down.
+- Read by running `journalctl --output=json --lines=N` with separate arguments (`--unit=lar.service`
+  for LarOS, `--dmesg` for the kernel). No journalctl answers 503 `unavailable`; a journalctl that
+  fails reads as an empty log. Lines that are not journal entries are skipped; messages journald
+  stores as bytes are decoded leniently.
+- Needs a session, like everything under `/api/v1`. The whole-system journal can hold other
+  services' details, which is fine for LarOS's single administrator.
 
 ## Rules
 - Every group reads through its own API; a group that fails to load says so in its footer and

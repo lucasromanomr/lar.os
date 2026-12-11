@@ -97,7 +97,9 @@ use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
     SyncShares, UpdateShare,
 };
-use lar_application::system::{GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses};
+use lar_application::system::{
+    GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal,
+};
 use lar_application::tailscale::{
     ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
     InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
@@ -146,7 +148,7 @@ use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSett
 use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
 use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
 use lar_infrastructure::system::{
-    InterfaceAddressProbe, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
+    InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
 };
 use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
@@ -614,6 +616,7 @@ async fn main() -> anyhow::Result<()> {
                 tailscale.clone(),
                 Arc::new(SystemClock),
             ),
+            read_journal: ReadJournal::new(Arc::new(JournalctlJournal::system())),
             shutdown: shutdown.child_token(),
             trial: config.trial,
         },
