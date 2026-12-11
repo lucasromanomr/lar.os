@@ -47,6 +47,8 @@ export function Widgets({ summary }: { summary: SystemSummaryDto | null }) {
   ];
 
   const begin = (id: WidgetId, from: Point) => (event: PointerEvent<HTMLDivElement>) => {
+    // Links and buttons inside a widget (shortcuts, player controls) keep their own click.
+    if (event.target instanceof Element && event.target.closest("a, button, input")) return;
     let moved = false;
     const el = event.currentTarget;
     const targetAt = (dx: number, dy: number) => (bounds ? dropSpot(id, { x: from.x + dx, y: from.y + dy }, spots, bounds.width, bounds.height) : from);
