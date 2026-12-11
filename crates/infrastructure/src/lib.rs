@@ -5,6 +5,7 @@ pub mod account;
 pub mod app_access;
 pub mod apps;
 pub mod auth;
+pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
@@ -34,6 +35,7 @@ pub mod terminal;
 pub mod two_factor;
 pub mod updates;
 pub mod users;
+pub mod vms;
 pub mod volumes;
 pub mod weather;
 
