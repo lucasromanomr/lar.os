@@ -11,13 +11,19 @@ import { actionKey, powerActions, stateLook } from "./vmText";
 
 const MiB = 1024 ** 2;
 
-type Props = { vm: VmDto; model: VmsModel; onDelete: () => void };
+type Props = { vm: VmDto; model: VmsModel; onDelete: () => void; onConsole: () => void };
 
-/** One machine: its state, the main power action as a button and the rest in a menu. */
-export function VmRow({ vm, model, onDelete }: Props) {
+/**
+ * One machine: its state, its main action as a button and the rest in a menu. A machine that
+ * is on shows its screen as the main action; its power actions all move to the menu.
+ */
+export function VmRow({ vm, model, onDelete, onConsole }: Props) {
   const busy = model.busy !== null;
   const look = stateLook(vm.state);
-  const [main, ...rest] = powerActions(vm.state);
+  const hasScreen = vm.state === "running" || vm.state === "paused";
+  const actions = powerActions(vm.state);
+  const main = vm.state === "running" ? undefined : actions[0];
+  const rest = main ? actions.slice(1) : actions;
   const power = (action: VmPowerActionDto) => void model.run(`power:${vm.name}`, () => vmsApi.power(vm.name, action));
   const off = vm.state === "shutOff" || vm.state === "crashed";
   const items: MenuItem[] = [
@@ -35,6 +41,9 @@ export function VmRow({ vm, model, onDelete }: Props) {
       subtitle={<span className={styles.subtitle}><Badge tone={look.tone} dot>{t(look.key)}</Badge>{details}</span>}
       trailing={
         <span className={styles.actions}>
+          {hasScreen && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={onConsole}>{t("vms.console.open")}</Button>
+          )}
           {main && (
             <Button size="sm" variant={main === "start" ? "primary" : "secondary"} disabled={busy} onClick={() => power(main)}>
               {t(actionKey(main, vm.state))}

@@ -21,7 +21,11 @@ A **Virtual Machines** app (admins only):
     with progress;
   - and how it reaches the network: the home network (it gets its own address from the router)
     or a private network behind the server (NAT).
-- **Console** (third slice): the machine's screen in the browser, with keyboard and mouse.
+- **Console** (third slice): the machine's screen in the browser, with keyboard, mouse and touch.
+  It is the main button of a machine that is on (its power actions move to the menu) and fills
+  the app with a toolbar: back to the list, Ctrl+Alt+Del (the browser keeps that combination for
+  itself) and full screen where the browser allows it. The picture scales to fit. When the
+  connection fails or closes, the app says so and offers to reconnect.
 
 ## Behaviour
 - LarOS drives libvirt with QEMU/KVM through the `virsh` command (`qemu:///system`), with separate
@@ -85,6 +89,15 @@ All need an admin session.
 | `POST /api/v1/vms/{name}/power` | `{ action: "start" \| "shutdown" \| "forceOff" \| "restart" }` | 204 |
 | `PUT /api/v1/vms/{name}/autostart` | `{ on }` | 204 |
 | `DELETE /api/v1/vms/{name}?keepDisks=true` | — | 204 |
+| `GET /api/v1/vms/{name}/console` | WebSocket upgrade | 101, then RFB bytes both ways in binary frames |
+
+The console is a plain byte bridge: LarOS asks `virsh vncdisplay` for the machine's display,
+connects to `127.0.0.1:5900+N` and copies bytes between that connection and the WebSocket; noVNC
+(MPL-2.0, loaded only when a screen opens) speaks RFB in the browser. The VNC server never
+listens outside the loopback, so the session cookie and admin check are the only way in, and the
+upgrade is refused (403) when the page's `Origin` is not LarOS itself, as for the terminal.
+Errors come before the upgrade as plain answers: `vm_not_running` (409),
+`vm_console_unavailable` (503, no VNC display), 404 for an unknown machine.
 
 Rule codes: `vms_not_ready` (503, the host cannot run machines), `vm_already_running` (409),
 `vm_not_running` (409), `vm_running` (409, delete a running machine), `vm_name_invalid` (400),
@@ -99,7 +112,7 @@ Support problems: `vms_arch_unsupported`, `vms_no_hardware_virtualization`,
 ## Slices
 1. Support check, list, power actions, autostart, delete, the app with its support card. ✅
 2. New machine: ISO from Files, ready images (Home Assistant OS), disks, network mode. ✅
-3. Console in the browser (noVNC over a WebSocket bridged to the machine's local VNC port).
+3. Console in the browser (noVNC over a WebSocket bridged to the machine's local VNC port). ✅
 
 ## Out of scope for now
-USB and PCI passthrough, snapshots, live migration, editing a machine after it is made.
+USB and PCI passthrough, snapshots, a touch keyboard and clipboard in the console, live migration, editing a machine after it is made.

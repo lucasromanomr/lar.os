@@ -15,6 +15,7 @@ pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
+pub mod ddns;
 pub mod desktop;
 pub mod disks;
 pub mod docker_space;
@@ -92,6 +93,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/certificates", certificates::routes(state.certificates))
         .nest("/api/v1/cloudflare", cloudflare::routes(state.cloudflare))
         .nest("/api/v1/tailscale", tailscale::routes(state.tailscale))
+        .nest("/api/v1/ddns", ddns::routes(state.ddns))
         .nest("/api/v1/migration", migration::routes(state.migration))
         .nest("/api/v1/disks", disks::routes(state.disks))
         .nest(

@@ -14,6 +14,7 @@ pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
 pub mod db;
+pub mod ddns;
 pub mod desktop;
 pub mod disks;
 pub mod docker_space;

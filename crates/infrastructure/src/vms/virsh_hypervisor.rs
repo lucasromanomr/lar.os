@@ -179,6 +179,12 @@ impl Hypervisor for VirshHypervisor {
         Ok(())
     }
 
+    async fn vnc_port(&self, name: &VmName) -> Result<Option<u16>, DomainError> {
+        Ok(parse::vnc_port(
+            &self.virsh(&["vncdisplay", name.as_str()], QUICK).await?,
+        ))
+    }
+
     async fn set_autostart(&self, name: &VmName, on: bool) -> Result<(), DomainError> {
         let args: &[&str] = if on {
             &["autostart", name.as_str()]

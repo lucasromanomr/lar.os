@@ -70,6 +70,13 @@ pub(super) fn default_route_interface(route: &str) -> Option<String> {
     })
 }
 
+/// The TCP port of `virsh vncdisplay` (`:0`, `127.0.0.1:1`): VNC display N
+/// listens on 5900 + N. `None` when the machine shows no VNC screen.
+pub(super) fn vnc_port(text: &str) -> Option<u16> {
+    let (_, display) = text.trim().rsplit_once(':')?;
+    5900u16.checked_add(display.parse().ok()?)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -136,5 +143,14 @@ Managed save:   no
         assert!(cpu_virt_flag("processor: 0\nflags\t\t: fpu vme svm sse\n"));
         assert!(!cpu_virt_flag("flags\t\t: fpu vme sse\nFeatures: vmx\n"));
         assert_eq!(mem_total_mib("MemTotal:        8245692 kB\n"), Some(8052));
+    }
+
+    #[test]
+    fn reads_the_vnc_port() {
+        assert_eq!(vnc_port(":0\n"), Some(5900));
+        assert_eq!(vnc_port("127.0.0.1:3\n\n"), Some(5903));
+        assert_eq!(vnc_port(""), None);
+        assert_eq!(vnc_port(":x"), None);
+        assert_eq!(vnc_port(":70000"), None);
     }
 }
