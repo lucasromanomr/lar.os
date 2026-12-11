@@ -22,6 +22,8 @@ fn new_plan(folder: &str) -> NewPlan {
             folders: vec![rel("Documents")],
             retention: Retention::default(),
             stop_apps: true,
+            schedule: BackupSchedule::default(),
+            restore_test: true,
         },
         folder: rel(folder),
         password: BackupPassword::parse("a long secret phrase").unwrap(),

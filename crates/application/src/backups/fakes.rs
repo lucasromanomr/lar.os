@@ -10,6 +10,9 @@ use lar_domain::apps::{BackgroundTask, ContainerState, TaskRunner};
 use lar_domain::auth::Clock;
 use lar_domain::backups::*;
 use lar_domain::files::RelativePath;
+use lar_domain::notifications::{NewNotification, Notifier};
+use lar_domain::power::LocalOffset;
+use time::UtcOffset;
 
 use super::{Activity, BackupDeps};
 use crate::apps::fakes::{Engine, Repo, app, container};
@@ -62,17 +65,32 @@ impl PlanStore for Plans {
             folder: plan.folder.clone(),
             password: plan.password.clone(),
             created_at: at,
+            schedule_since: at,
+            last_test: None,
         };
         plans.push(saved.clone());
         Ok(saved)
     }
-    async fn update(&self, id: PlanId, settings: &PlanSettings) -> Result<(), DomainError> {
+    async fn update(
+        &self,
+        id: PlanId,
+        settings: &PlanSettings,
+        since: SystemTime,
+    ) -> Result<(), DomainError> {
         let mut plans = self.0.lock().unwrap();
         let plan = plans
             .iter_mut()
             .find(|p| p.id == id)
             .ok_or(DomainError::NotFound("plan".into()))?;
         plan.settings = settings.clone();
+        plan.schedule_since = since;
+        Ok(())
+    }
+    async fn record_test(&self, id: PlanId, test: &RestoreTest) -> Result<(), DomainError> {
+        let mut plans = self.0.lock().unwrap();
+        if let Some(plan) = plans.iter_mut().find(|p| p.id == id) {
+            plan.last_test = Some(test.clone());
+        }
         Ok(())
     }
     async fn delete(&self, id: PlanId) -> Result<bool, DomainError> {
@@ -130,6 +148,8 @@ pub struct FakeEngine {
     pub snapshots: Mutex<Vec<Snapshot>>,
     pub fail_tag: Option<String>,
     pub opening: Option<RepoOpening>,
+    /// `check` answers this code as a broken rule.
+    pub check_fails: Option<&'static str>,
 }
 
 impl FakeEngine {
@@ -192,6 +212,38 @@ impl BackupEngine for FakeEngine {
         self.log(format!("in place {s} {paths:?} {stamp}"));
         Ok(())
     }
+    async fn check(&self, _: &BackupRepo, percent: u8) -> Result<(), DomainError> {
+        self.log(format!("check {percent}%"));
+        match self.check_fails {
+            Some(code) => Err(DomainError::conflict(code, "damaged")),
+            None => Ok(()),
+        }
+    }
+    async fn test_restore(&self, _: &BackupRepo, s: &SnapshotId) -> Result<(), DomainError> {
+        self.log(format!("test restore {s}"));
+        Ok(())
+    }
+}
+
+/// Keeps every notification.
+#[derive(Default)]
+pub struct Notices(pub Mutex<Vec<NewNotification>>);
+
+#[async_trait]
+impl Notifier for Notices {
+    async fn notify(&self, n: NewNotification) {
+        self.0.lock().unwrap().push(n);
+    }
+}
+
+/// The server runs at UTC−3.
+pub struct Brt;
+
+#[async_trait]
+impl LocalOffset for Brt {
+    async fn offset(&self) -> Result<UtcOffset, DomainError> {
+        Ok(UtcOffset::from_hms(-3, 0, 0).unwrap())
+    }
 }
 
 /// Every app uses `/DATA/AppData/<id>`; the settings, `/data`.
@@ -220,6 +272,8 @@ pub struct World {
     pub containers: Arc<Engine>,
     pub tasks: Arc<Tasks>,
     pub runs: Arc<Runs>,
+    pub notices: Arc<Notices>,
+    pub plans: Arc<Plans>,
 }
 
 /// Apps `a` (running) and `b` (stopped).
@@ -234,8 +288,10 @@ pub fn world(engine: FakeEngine) -> World {
     });
     let tasks = Arc::new(Tasks::default());
     let runs = Arc::new(Runs::default());
+    let notices = Arc::new(Notices::default());
+    let plans = Arc::new(Plans::default());
     let deps = BackupDeps {
-        plans: Arc::new(Plans::default()),
+        plans: plans.clone(),
         runs: runs.clone(),
         engine: engine.clone(),
         sources: Arc::new(Sources),
@@ -244,6 +300,8 @@ pub fn world(engine: FakeEngine) -> World {
         tasks: tasks.clone(),
         clock: Arc::new(FixedClock),
         activity: Arc::new(Activity::default()),
+        notifier: notices.clone(),
+        offset: Arc::new(Brt),
     };
     World {
         deps,
@@ -251,5 +309,7 @@ pub fn world(engine: FakeEngine) -> World {
         containers,
         tasks,
         runs,
+        notices,
+        plans,
     }
 }
