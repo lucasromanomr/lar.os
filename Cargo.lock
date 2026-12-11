@@ -1433,7 +1433,9 @@ dependencies = [
  "hyper-util",
  "lar-application",
  "lar-domain",
+ "lar-mcp",
  "mime_guess",
+ "percent-encoding",
  "serde",
  "serde_json",
  "time",
@@ -1528,6 +1530,15 @@ dependencies = [
  "zbus",
  "zip",
  "zune-jpeg",
+]
+
+[[package]]
+name = "lar-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
