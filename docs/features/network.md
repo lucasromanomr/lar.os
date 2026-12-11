@@ -100,4 +100,4 @@ All of them require a session. Errors use the common format `{ "error", "code" }
 - On Lucas's Pi (eth0 and wlan0 on the same /24 network), switching the primary to Wi-Fi changes where replies go out; if the browser stops reaching the server, the automatic rollback fixes it.
 
 ## Out of scope for now
-Static IP, DNS, VPN, access point (hotspot), enterprise networks and WEP.
+Static IP, VPN, access point (hotspot), enterprise networks and WEP. The server's DNS servers are chosen in Settings > Advanced (`docs/features/dns.md`).

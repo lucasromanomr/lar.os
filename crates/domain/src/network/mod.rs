@@ -1,5 +1,7 @@
 mod change;
 mod change_guard;
+mod dns;
+mod dns_settings;
 mod interface;
 mod network_control;
 mod primary;
@@ -9,6 +11,8 @@ mod wifi;
 
 pub use change::{ChangeKind, ChangeToken, Checkpoint, PendingChange};
 pub use change_guard::ChangeGuard;
+pub use dns::{CLOUDFLARE_DNS, DnsChoice, DnsProvider, GOOGLE_DNS, MAX_CUSTOM_DNS};
+pub use dns_settings::{DnsProbe, DnsSettings, DnsState};
 pub use interface::{InterfaceKind, InterfaceName, LinkState, NetworkInterface, NetworkSnapshot};
 pub use network_control::{CHANGE_LIMIT, NetworkControl};
 pub use primary::PrimaryLink;
