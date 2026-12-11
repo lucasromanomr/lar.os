@@ -14,7 +14,7 @@ It complements Backups: a backup copies apps, their data and folders on a schedu
 
 ## What travels
 
-Accounts (with password hashes, two-factor, recovery codes and passkeys), profiles, API tokens, app access grants, settings values (name, appearance, language, update channel…), links, the desktop layout, Files sidebars and index settings, notification channels and delivery, automations, energy settings, power schedule, Wake-on-LAN devices, shares and Time Machine, share links, remote mounts, cloud drives, the Let's Encrypt and DNS token settings, Cloudflare Tunnel token, Tailscale exposures, dynamic DNS, the WireGuard server and its clients, Docker clean-up settings, disk alerts, backup plans and Store sources.
+Accounts (with password hashes, two-factor, recovery codes and passkeys), profiles, API tokens, app access grants, settings values (name, appearance, language, update channel…), links, the desktop layout, Files sidebars and index settings, notification channels and delivery, automations, energy settings, power schedule, Wake-on-LAN devices, UPS settings, shares and Time Machine, share links, remote mounts, cloud drives, the Let's Encrypt and DNS token settings, Cloudflare Tunnel token, Tailscale exposures, dynamic DNS, the WireGuard server and its clients, Docker clean-up settings, disk alerts, backup plans and Store sources.
 
 Stays with the machine: sessions (everyone signs in again), history, the activity log, notifications already received, the file index and the trash, installed apps and their gateway routes, certificates (their files live outside the database), imports, backup runs and the network connection. A custom wallpaper image is a file and does not travel; the setting falls back to a built-in one.
 

@@ -53,6 +53,8 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 /// - **Docker space**: the cleanup and the weekly cleanup switch. Docker is
 ///   shared with Home io, whose stopped containers and images LarOS cannot
 ///   tell apart from leftovers. The preview only reads, so it stays allowed.
+/// - **UPS**: the setup installs NUT and rewrites `/etc/nut`. Its settings are
+///   LarOS's own record, so they stay allowed.
 pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     if !is_write(method) {
         return false;
@@ -62,6 +64,9 @@ pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     }
     if let Some(rest) = under(path, "/api/v1/power") {
         return matches!(rest, "/restart" | "/shutdown" | "/schedule");
+    }
+    if under(path, "/api/v1/ups") == Some("/setup") {
+        return true;
     }
     if let Some(rest) = under(path, "/api/v1/docker") {
         return rest != "/space/preview";
@@ -93,6 +98,12 @@ fn under<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ups_setup_is_refused_but_its_settings_are_not() {
+        assert!(is_machine_wide(&Method::POST, "/api/v1/ups/setup"));
+        assert!(!is_machine_wide(&Method::PUT, "/api/v1/ups/settings"));
+    }
 
     #[test]
     fn reads_are_never_refused() {

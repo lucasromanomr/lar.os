@@ -16,7 +16,7 @@ mod update_power_schedule;
 mod wake_wol_device;
 
 #[cfg(test)]
-mod fakes;
+pub(crate) mod fakes;
 
 pub use action_gate::PowerActionGate;
 pub use add_wol_device::AddWolDevice;
