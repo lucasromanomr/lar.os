@@ -22,7 +22,10 @@ A change made with a token waits for approval when it is **sensitive**:
 - any `DELETE` (uninstall an app, delete for good from the Trash, delete a VM, forget a device...);
 - any change under members' app access, automations (they run changes later), power, system (restart LarOS), disks, network, SSH, updates, Cloudflare,
   Tailscale, WireGuard, gateway, certificates, shares, share links, remote mounts, cloud drives,
-  backups, settings, migration, Docker space and virtual machines.
+  backups, settings, migration, Docker space, virtual machines and Store sources;
+- installing an app, adding a custom one or editing an app's compose file: these decide what
+  runs on the machine (a compose can ask for `privileged` or mount `/`), and their consent to
+  those permissions travels in the request itself, so only the owner may give it.
 
 Reads never wait. Browser sessions never wait: the person is the one clicking.
 

@@ -27,9 +27,12 @@ their other devices.
   - *Read and act*: whatever the owner could do in the browser, except the closed areas.
 - **Closed areas** (403 `api_token_area_closed` for every token): `/api/v1/account/**`
   (profile, password, sessions, two-factor, passkeys and the tokens themselves),
-  `/api/v1/users/**`, `/api/v1/two-factor/**`, `/api/v1/terminal/**` and
-  `/api/v1/factory-reset/**`. A token can therefore never mint itself a wider or longer-lived
-  token, lock its owner out, open a root shell or wipe the machine.
+  `/api/v1/users/**`, `/api/v1/two-factor/**`, `/api/v1/terminal/**`,
+  `/api/v1/factory-reset/**`, `/api/v1/settings-transfer/**` (its export holds every password
+  hash and key, its import replaces every account) and the VM console
+  (`/api/v1/vms/{name}/console`, a GET that types into the machine). A token can therefore
+  never mint itself a wider or longer-lived token, lock its owner out, read every secret, open
+  a root shell or wipe the machine.
 - **Ending**: a revoked token stops working on the next request; an expired one answers 401 like
   an unknown one and stays in the list, marked expired, until revoked. Deleting an account
   deletes its tokens. Changing the password does not revoke tokens (they are not sessions);
