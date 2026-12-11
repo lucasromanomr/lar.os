@@ -11,6 +11,7 @@ mod docker_space_wiring;
 mod energy_sampler;
 mod exposure_listeners;
 mod factory_reset_wiring;
+mod frame_listeners;
 mod https;
 mod imports_worker;
 mod migrate;
@@ -261,7 +262,21 @@ async fn main() -> anyhow::Result<()> {
     };
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, db.clone(), &config.store_url)?;
-    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, &shutdown)?;
+    // Certificates the HTTPS listeners serve; filled in by the certificates feature below.
+    let serving = Arc::new(RustlsCertificates::default());
+    let frames = Arc::new(frame_listeners::LanFrameListeners::new(
+        config.addr.ip(),
+        config
+            .https_addr
+            .map(|_| serving.clone().server_config())
+            .transpose()?,
+        lar_api::gateway::LarOrigin {
+            http_port: config.addr.port(),
+            https_port: config.https_addr.map(|a| a.port()),
+        },
+        shutdown.clone(),
+    ));
+    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -491,7 +506,6 @@ async fn main() -> anyhow::Result<()> {
     let acme_settings = Arc::new(SqliteAcmeSettings::new(db.clone()));
     let cloudflare = Arc::new(CloudflareDns::new()?);
     let http01 = Http01Tokens::default();
-    let serving = Arc::new(RustlsCertificates::default());
     let identity = Arc::new(SystemNetworkIdentity);
     let local_issuer = LocalIssuer::new(
         Arc::new(RcgenAuthority),

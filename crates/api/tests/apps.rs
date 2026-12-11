@@ -15,12 +15,14 @@ use http_body_util::BodyExt;
 use lar_api::apps::{self, AppsState};
 use lar_application::apps::{
     CheckAppFraming, ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, JobBoard, ListApps, ListAppsUsage,
+    OpenAppFrame,
 };
 use lar_domain::DomainError;
 use lar_domain::apps::{
     AppContainer, AppId, AppPageProbe, AppRepository, AppSource, ComposeProject, ContainerAction,
-    ContainerEngine, ContainerState, ContainerStats, ContainerUsage, InstalledApp, LogLine, LogLines,
-    LogQuery, LogSource, NetworkTotals, PageHeaders, PublishedPort, WebScheme,
+    ContainerEngine, ContainerState, ContainerStats, ContainerUsage, FrameListeners, FrameScheme,
+    InstalledApp, LogLine, LogLines, LogQuery, LogSource, NetworkTotals, PageHeaders, PublishedPort,
+    WebScheme,
 };
 use tower::ServiceExt;
 
@@ -173,6 +175,16 @@ impl AppPageProbe for Probe {
     }
 }
 
+/// Frame listeners that always answer port 9001.
+struct Frames;
+
+#[async_trait]
+impl FrameListeners for Frames {
+    async fn open(&self, _: u16, _: FrameScheme) -> Result<u16, DomainError> {
+        Ok(9001)
+    }
+}
+
 fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
     let repo = Arc::new(Repo);
     let engine = Arc::new(Engine {
@@ -187,7 +199,8 @@ fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
         download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
         stats: GetAppStats::new(repo.clone(), engine.clone()),
         usage: ListAppsUsage::new(repo.clone(), engine.clone()),
-        framing: CheckAppFraming::new(repo, Arc::new(Probe)),
+        framing: CheckAppFraming::new(repo.clone(), Arc::new(Probe)),
+        frame: OpenAppFrame::new(repo, Arc::new(Frames)),
     };
     (
         axum::Router::new().nest("/api/v1/apps", apps::routes(state)),
@@ -381,6 +394,25 @@ async fn framing_reads_the_page_headers() {
 }
 
 #[tokio::test]
+async fn frame_uses_the_apps_own_address_for_https_pages() {
+    let (app, _) = app_with(true);
+    let frame = |id: &str| {
+        Request::builder()
+            .method("POST")
+            .uri(format!("/api/v1/apps/{id}/frame"))
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"secure":true}"#))
+            .unwrap()
+    };
+    let res = app.clone().oneshot(frame("jellyfin")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(&body[..], br#"{"port":null}"#);
+    let res = app.clone().oneshot(frame("nope")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn usage_lists_every_app() {
     let (app, _) = app_with(true);
     let (status, _, json) = send(&app, "GET", "/api/v1/apps/usage").await;
@@ -410,6 +442,7 @@ async fn every_route_needs_a_session() {
         ("GET", "/api/v1/apps/jellyfin/logs?follow=true"),
         ("GET", "/api/v1/apps/jellyfin/stats"),
         ("GET", "/api/v1/apps/jellyfin/framing"),
+        ("POST", "/api/v1/apps/jellyfin/frame"),
         ("GET", "/api/v1/apps/usage"),
         ("GET", "/api/v1/apps/jellyfin/logs/download"),
     ] {

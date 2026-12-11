@@ -54,7 +54,14 @@ pub async fn run(args: &[String], config: &Config, db: SqlitePool) -> anyhow::Re
             config.data_dir.join("trash"),
             db.clone(),
         )?);
-        let wired = apps_wiring::build(config, db, catalog, trash, &shutdown)?;
+        // The migration never shows app pages, but the apps feature wants its frame listeners.
+        let frames = Arc::new(crate::frame_listeners::LanFrameListeners::new(
+            config.addr.ip(),
+            None,
+            lar_api::gateway::LarOrigin::default(),
+            shutdown.clone(),
+        ));
+        let wired = apps_wiring::build(config, db, catalog, trash, frames, &shutdown)?;
         let installer = JobInstaller::new(wired.jobs.custom, wired.jobs.jobs);
         let adopt = AdoptApp::new(legacy, Arc::new(installer));
         let plan = RunMigration::new(source, lar, adopt, create_share)

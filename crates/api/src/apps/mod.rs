@@ -1,5 +1,6 @@
 mod app;
 mod control;
+mod frame;
 mod framing;
 mod jobs;
 mod list;
@@ -13,9 +14,11 @@ use axum::Router;
 use axum::routing::{get, post};
 use lar_application::apps::{
     CheckAppFraming, ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, ListApps, ListAppsUsage,
+    OpenAppFrame,
 };
 
 pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDto, PortDto};
+pub use frame::{FrameDto, FrameRequest};
 pub use framing::{AppFramingDto, FramingDto};
 pub use jobs::{
     AppComposeDto, ComposeCheckDto, ComposeRequest, EnvOverrideDto, LabelOverrideDto, PortOverrideDto,
@@ -46,6 +49,7 @@ pub struct AppsState {
     pub stats: GetAppStats,
     pub usage: ListAppsUsage,
     pub framing: CheckAppFraming,
+    pub frame: OpenAppFrame,
 }
 
 /// Routes under `/api/v1/apps`.
@@ -57,6 +61,7 @@ pub fn routes(state: AppsState) -> Router {
         .route("/{id}/logs/download", get(logs_download::handle))
         .route("/{id}/stats", get(stats::handle))
         .route("/{id}/framing", get(framing::handle))
+        .route("/{id}/frame", post(frame::handle))
         .route("/{id}/{action}", post(control::handle))
         .with_state(state)
 }
