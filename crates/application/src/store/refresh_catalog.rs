@@ -3,29 +3,36 @@ use std::time::SystemTime;
 
 use futures_util::lock::Mutex;
 use lar_domain::DomainError;
-use lar_domain::store::{CatalogCache, CatalogSource};
+use lar_domain::store::{
+    Catalog, CatalogCache, CatalogSource, SourceCatalogs, SourceId, StoreSource, StoreSources, merge_catalogs,
+};
 
 /// What a refresh did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefreshOutcome {
-    /// A new catalog was downloaded and saved.
+    /// At least one source had a new catalog, downloaded and saved.
     pub changed: bool,
-    /// Apps in the catalog now in use (0 when there is none).
+    /// Apps in the store now (0 when there is none).
     pub app_count: usize,
-    /// When the catalog now in use was downloaded.
+    /// When the store's catalog was put together.
     pub fetched_at: Option<SystemTime>,
+    /// Sources that could not be read this time; they keep their last catalog.
+    pub failed: Vec<SourceId>,
 }
 
-/// Use case: download the app catalog again if it changed, and keep it.
-/// A failed download never touches the catalog already held.
+/// Use case: download every enabled source's catalog again if it changed, and
+/// put the store's catalog together from them (see `merge_catalogs`).
+/// A source that fails keeps the catalog it had; when every source fails the
+/// refresh is an error and the store is left as it was.
 ///
-/// Refreshes run one at a time across clones (the daily task and the API
-/// share one), so a slow download can never save an older catalog over one a
-/// later refresh already saved: the next one starts from the saved catalog
-/// and its ETag.
+/// Refreshes run one at a time across clones (the daily task, the API and the
+/// source changes share one), so a slow download can never save an older
+/// catalog over one a later refresh already saved.
 #[derive(Clone)]
 pub struct RefreshCatalog {
-    source: Arc<dyn CatalogSource>,
+    sources: Arc<dyn StoreSources>,
+    fetcher: Arc<dyn CatalogSource>,
+    saved: Arc<dyn SourceCatalogs>,
     cache: Arc<dyn CatalogCache>,
     running: Arc<Mutex<()>>,
 }
@@ -37,9 +44,17 @@ impl std::fmt::Debug for RefreshCatalog {
 }
 
 impl RefreshCatalog {
-    pub fn new(source: Arc<dyn CatalogSource>, cache: Arc<dyn CatalogCache>) -> Self {
+    /// `cache` holds the store's joined catalog; `saved` each source's own.
+    pub fn new(
+        sources: Arc<dyn StoreSources>,
+        fetcher: Arc<dyn CatalogSource>,
+        saved: Arc<dyn SourceCatalogs>,
+        cache: Arc<dyn CatalogCache>,
+    ) -> Self {
         Self {
-            source,
+            sources,
+            fetcher,
+            saved,
             cache,
             running: Arc::default(),
         }
@@ -48,107 +63,86 @@ impl RefreshCatalog {
     pub async fn execute(&self) -> Result<RefreshOutcome, DomainError> {
         let _running = self.running.lock().await;
         // After a restart the memory is empty: read the disk first, so the
-        // store works offline and the download can be skipped when unchanged.
-        let held = match self.cache.current() {
-            Some(c) => Some(c),
-            None => self.cache.load().await?,
+        // store works offline while the sources are asked.
+        if self.cache.current().is_none() {
+            self.cache.load().await?;
+        }
+        let enabled: Vec<StoreSource> = self
+            .sources
+            .list()
+            .await?
+            .into_iter()
+            .filter(|s| s.enabled)
+            .collect();
+        let mut parts = Vec::new();
+        let mut changed = false;
+        let mut failed = Vec::new();
+        let mut first_error = None;
+        for source in &enabled {
+            let held = self.saved.load(&source.id).await?;
+            match self
+                .fetcher
+                .fetch(source, held.as_ref().and_then(|c| c.source_etag()))
+                .await
+            {
+                Ok(Some(fresh)) => {
+                    parts.push((source, self.saved.save(&source.id, fresh).await?));
+                    changed = true;
+                }
+                Ok(None) => parts.extend(held.map(|c| (source, c))),
+                Err(e) => {
+                    tracing::warn!(source = %source.id, error = %e, "store source refresh failed; keeping its saved catalog");
+                    failed.push(source.id.clone());
+                    parts.extend(held.map(|c| (source, c)));
+                    first_error.get_or_insert(e);
+                }
+            }
+        }
+        if let Some(e) = first_error.filter(|_| failed.len() == enabled.len()) {
+            return Err(e);
+        }
+        let catalog = match self.cache.current() {
+            Some(c) if !changed => c,
+            _ => self.save_merged(&parts).await?,
         };
-        let etag = held.as_ref().and_then(|c| c.source_etag());
-        let now_in_use = match self.source.fetch(etag).await? {
-            Some(fresh) => Some((true, self.cache.save(fresh).await?)),
-            None => held.map(|c| (false, c)),
-        };
-        Ok(match now_in_use {
-            Some((changed, c)) => RefreshOutcome {
-                changed,
-                app_count: c.apps().len(),
-                fetched_at: Some(c.fetched_at()),
-            },
-            None => RefreshOutcome {
-                changed: false,
-                app_count: 0,
-                fetched_at: None,
-            },
-        })
+        Ok(outcome(changed, &catalog, failed))
+    }
+
+    /// Puts the store's catalog together again from what each source saved,
+    /// without downloading: after a source is added, turned on or off, or removed.
+    pub async fn rebuild(&self) -> Result<RefreshOutcome, DomainError> {
+        let _running = self.running.lock().await;
+        let enabled: Vec<StoreSource> = self
+            .sources
+            .list()
+            .await?
+            .into_iter()
+            .filter(|s| s.enabled)
+            .collect();
+        let mut parts = Vec::new();
+        for source in &enabled {
+            parts.extend(self.saved.load(&source.id).await?.map(|c| (source, c)));
+        }
+        let catalog = self.save_merged(&parts).await?;
+        Ok(outcome(false, &catalog, Vec::new()))
+    }
+
+    /// Joins the enabled sources' saved catalogs and makes the result the store's.
+    async fn save_merged(&self, parts: &[(&StoreSource, Arc<Catalog>)]) -> Result<Arc<Catalog>, DomainError> {
+        let pairs: Vec<(&StoreSource, &Catalog)> = parts.iter().map(|(s, c)| (*s, c.as_ref())).collect();
+        self.cache.save(merge_catalogs(&pairs, SystemTime::now())).await
+    }
+}
+
+fn outcome(changed: bool, catalog: &Catalog, failed: Vec<SourceId>) -> RefreshOutcome {
+    RefreshOutcome {
+        changed,
+        app_count: catalog.apps().len(),
+        fetched_at: (!catalog.apps().is_empty()).then(|| catalog.fetched_at()),
+        failed,
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::fakes::{FakeCache, FakeSource, catalog};
-    use super::*;
-
-    fn refresh(source: &Arc<FakeSource>, cache: &Arc<FakeCache>) -> RefreshCatalog {
-        RefreshCatalog::new(source.clone(), cache.clone())
-    }
-
-    #[tokio::test]
-    async fn saves_a_changed_catalog() {
-        let source = Arc::new(FakeSource::new(Ok(Some("v2"))));
-        let cache = Arc::new(FakeCache::with(catalog("v1")));
-        let out = refresh(&source, &cache).execute().await.unwrap();
-        assert!(out.changed);
-        assert_eq!(out.app_count, 4);
-        assert_eq!(*source.asked_with.lock().unwrap(), [Some("v1".to_owned())]);
-        assert_eq!(cache.current().unwrap().source_etag(), Some("v2"));
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn overlapping_refreshes_run_one_after_the_other() {
-        let source = Arc::new(FakeSource::new(Ok(Some("v2"))));
-        let cache = Arc::new(FakeCache::with(catalog("v1")));
-        let a = refresh(&source, &cache);
-        let b = a.clone();
-        let (ra, rb) = tokio::join!(a.execute(), b.execute());
-        ra.unwrap();
-        rb.unwrap();
-        assert_eq!(source.max_parallel.load(std::sync::atomic::Ordering::SeqCst), 1);
-        // The second one starts from what the first one saved.
-        assert_eq!(
-            *source.asked_with.lock().unwrap(),
-            [Some("v1".to_owned()), Some("v2".to_owned())]
-        );
-    }
-
-    #[tokio::test]
-    async fn loads_the_disk_before_asking() {
-        let source = Arc::new(FakeSource::new(Ok(None)));
-        let cache = Arc::new(FakeCache::with(catalog("v1")));
-        *cache.memory.lock().unwrap() = None;
-        let out = refresh(&source, &cache).execute().await.unwrap();
-        assert!(!out.changed);
-        assert_eq!(out.app_count, 4);
-        assert_eq!(*source.asked_with.lock().unwrap(), [Some("v1".to_owned())]);
-        assert!(cache.current().is_some());
-    }
-
-    #[tokio::test]
-    async fn first_run_fetches_without_etag() {
-        let source = Arc::new(FakeSource::new(Ok(Some("v1"))));
-        let cache = Arc::new(FakeCache::default());
-        let out = refresh(&source, &cache).execute().await.unwrap();
-        assert!(out.changed);
-        assert_eq!(*source.asked_with.lock().unwrap(), [None]);
-    }
-
-    #[tokio::test]
-    async fn failure_keeps_the_cache() {
-        let source = Arc::new(FakeSource::new(Err("offline")));
-        let cache = Arc::new(FakeCache::with(catalog("v1")));
-        let err = refresh(&source, &cache).execute().await.unwrap_err();
-        assert!(matches!(err, DomainError::External { .. }));
-        assert_eq!(cache.current().unwrap().source_etag(), Some("v1"));
-        assert!(cache.on_disk.lock().unwrap().is_some());
-    }
-
-    #[tokio::test]
-    async fn failed_save_keeps_the_old_catalog() {
-        let source = Arc::new(FakeSource::new(Ok(Some("v2"))));
-        let cache = Arc::new(FakeCache {
-            fail_save: true,
-            ..FakeCache::with(catalog("v1"))
-        });
-        assert!(refresh(&source, &cache).execute().await.is_err());
-        assert_eq!(cache.current().unwrap().source_etag(), Some("v1"));
-    }
-}
+#[path = "refresh_catalog_tests.rs"]
+mod tests;

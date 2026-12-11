@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use lar_application::apps::{InstallStoreApp, PlanInstall, RemoveApp};
 use lar_domain::apps::{AppId, EnvNeed, EnvOverride, JobPhase};
-use lar_domain::store::{Catalog, CatalogSource};
+use lar_domain::store::{Catalog, CatalogSource, SourceId, SourceKind, SourceUrl, StoreSource};
 use lar_infrastructure::store::CasaosCatalogSource;
 use support::real_docker::RealDocker;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -42,8 +42,16 @@ async fn catalog(zip: Vec<u8>) -> Catalog {
         }
     });
     let work = tempfile::tempdir().unwrap();
-    let source = CasaosCatalogSource::new(url, work.path(), CasaosCatalogSource::MAX_BYTES).unwrap();
-    source.fetch(None).await.unwrap().unwrap()
+    let adapter = CasaosCatalogSource::new(work.path(), CasaosCatalogSource::MAX_BYTES).unwrap();
+    let source = StoreSource {
+        id: SourceId::parse("casaos").unwrap(),
+        name: "CasaOS".into(),
+        url: SourceUrl::parse(&url).unwrap(),
+        kind: SourceKind::Casaos,
+        enabled: true,
+        builtin: true,
+    };
+    adapter.fetch(&source, None).await.unwrap().unwrap()
 }
 
 /// The first line an HTTP server answers on `port`, if any.

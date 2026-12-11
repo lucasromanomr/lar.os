@@ -1,12 +1,13 @@
 use async_trait::async_trait;
 
-use super::Catalog;
+use super::{Catalog, StoreSource};
 use crate::DomainError;
 
-/// Port: a remote catalog of apps, such as the CasaOS app store.
+/// Port: reads a remote catalog of apps, such as a CasaOS app store.
 #[async_trait]
 pub trait CatalogSource: Send + Sync {
-    /// Downloads the catalog. With the `etag` of the catalog already held,
-    /// returns `None` when the source says nothing changed.
-    async fn fetch(&self, etag: Option<&str>) -> Result<Option<Catalog>, DomainError>;
+    /// Downloads `source`'s catalog, its apps marked with the source's id.
+    /// With the `etag` of the catalog already held, returns `None` when the
+    /// source says nothing changed.
+    async fn fetch(&self, source: &StoreSource, etag: Option<&str>) -> Result<Option<Catalog>, DomainError>;
 }

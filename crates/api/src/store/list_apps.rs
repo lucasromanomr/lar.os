@@ -48,6 +48,8 @@ impl AppsQuery {
 #[ts(export)]
 pub struct StoreAppSummaryDto {
     pub id: String,
+    /// The source the app comes from (`casaos`, or an added store's id).
+    pub store_id: String,
     pub name: String,
     pub tagline: String,
     pub category: String,
@@ -68,6 +70,7 @@ impl StoreAppSummaryDto {
     pub fn new(app: &StoreApp, runs_here: bool, lang: Language) -> Self {
         Self {
             id: app.id.to_string(),
+            store_id: app.store_id.clone(),
             name: app.name.clone(),
             tagline: app.tagline.get(lang).to_owned(),
             category: app.category.clone(),

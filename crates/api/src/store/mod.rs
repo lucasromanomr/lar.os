@@ -1,25 +1,35 @@
+mod add_source;
 mod get_app;
 mod get_home;
 mod list_apps;
 mod list_categories;
+mod list_sources;
 mod refresh;
+mod remove_source;
+mod update_source;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
-use axum::routing::{get, post};
-use lar_application::store::{GetStoreApp, GetStoreHome, ListCategories, ListStoreApps, RefreshCatalog};
+use axum::routing::{get, patch, post};
+use lar_application::store::{
+    AddStoreSource, GetStoreApp, GetStoreHome, ListCategories, ListStoreApps, ListStoreSources,
+    RefreshCatalog, RemoveStoreSource, SetStoreSourceEnabled,
+};
 use lar_domain::DomainError;
 use lar_domain::store::Language;
 use serde::Deserialize;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+pub use add_source::AddStoreSourceRequest;
 pub use get_app::StoreAppDto;
 pub use get_home::StoreHomeDto;
 pub use list_apps::StoreAppSummaryDto;
 pub use list_categories::StoreCategoryDto;
+pub use list_sources::StoreSourceDto;
 pub use refresh::RefreshDto;
+pub use update_source::UpdateStoreSourceRequest;
 
 /// Use cases of the store feature.
 #[derive(Debug, Clone)]
@@ -29,6 +39,10 @@ pub struct StoreState {
     pub get_app: GetStoreApp,
     pub list_categories: ListCategories,
     pub refresh: RefreshCatalog,
+    pub list_sources: ListStoreSources,
+    pub add_source: AddStoreSource,
+    pub set_source_enabled: SetStoreSourceEnabled,
+    pub remove_source: RemoveStoreSource,
 }
 
 /// Routes under `/api/v1/store`.
@@ -39,6 +53,11 @@ pub fn routes(state: StoreState) -> Router {
         .route("/apps/{id}", get(get_app::handle))
         .route("/categories", get(list_categories::handle))
         .route("/refresh", post(refresh::handle))
+        .route("/sources", get(list_sources::handle).post(add_source::handle))
+        .route(
+            "/sources/{id}",
+            patch(update_source::handle).delete(remove_source::handle),
+        )
         .with_state(state)
 }
 
