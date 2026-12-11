@@ -23,7 +23,7 @@ describe("LinkDialog", () => {
     fireEvent.change(screen.getByLabelText("Address"), { target: { value: "192.168.1.1" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(sent).toEqual([{ title: "Router", url: "https://192.168.1.1" }]);
+    expect(sent).toEqual([{ title: "Router", url: "https://192.168.1.1", icon: "favicon" }]);
     expect(getLinks().links.map((l) => l.id)).toEqual([7]);
   });
 

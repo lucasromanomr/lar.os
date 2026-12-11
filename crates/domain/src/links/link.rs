@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::SystemTime;
 
-use super::LinkUrl;
+use super::{LinkIcon, LinkUrl};
 use crate::DomainError;
 
 /// The name shown under a link's icon: 1 to 40 characters, trimmed, no control characters.
@@ -44,11 +44,12 @@ impl fmt::Display for LinkTitle {
     }
 }
 
-/// What the user typed for a link: a title and an address.
+/// What the user typed for a link: a title, an address and the picture its tile shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewLink {
     pub title: LinkTitle,
     pub url: LinkUrl,
+    pub icon: LinkIcon,
 }
 
 /// A saved link shortcut.
@@ -57,6 +58,7 @@ pub struct Link {
     pub id: i64,
     pub title: LinkTitle,
     pub url: LinkUrl,
+    pub icon: LinkIcon,
     pub created_at: SystemTime,
 }
 

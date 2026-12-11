@@ -103,7 +103,7 @@ fn router(cache: Arc<MemoryCache>, source: FakeSource) -> axum::Router {
     let state = StoreState {
         home: GetStoreHome::new(cache.clone(), arch.clone()),
         list_apps: ListStoreApps::new(cache.clone(), arch.clone()),
-        get_app: GetStoreApp::new(cache.clone()),
+        get_app: GetStoreApp::new(cache.clone(), arch.clone()),
         list_categories: ListCategories::new(cache.clone(), arch),
         refresh: RefreshCatalog::new(Arc::new(source), cache),
     };
@@ -183,6 +183,19 @@ async fn list_filters_and_stays_light() {
     assert_eq!(json[0]["tagline"], "Jellyfin in English");
     let (_, json) = send(loaded(), "GET", "/api/v1/store/apps?q=hole&category=").await;
     assert_eq!(ids(&json), ["pihole"]);
+    assert_eq!(json[0]["runsHere"], true);
+}
+
+#[tokio::test]
+async fn list_can_show_every_architecture_and_sort_by_update() {
+    let (status, json) = send(loaded(), "GET", "/api/v1/store/apps?arch=all&sort=updated").await;
+    assert_eq!(status, StatusCode::OK);
+    // Same date everywhere: the name order stays.
+    assert_eq!(ids(&json), ["jellyfin", "pihole", "plex"]);
+    assert_eq!(json[2]["runsHere"], false);
+    assert_eq!(json[2]["updatedAt"], "2026-10-09");
+    let (_, json) = send(loaded(), "GET", "/api/v1/store/apps?arch=here&sort=name").await;
+    assert_eq!(ids(&json), ["jellyfin", "pihole"]);
 }
 
 #[tokio::test]
@@ -196,6 +209,7 @@ async fn detail_has_everything_in_the_chosen_language() {
     assert_eq!(json["mainService"], "plex");
     assert_eq!(json["webPath"], "/web");
     assert_eq!(json["updatedAt"], "2026-10-09");
+    assert_eq!(json["runsHere"], false);
     assert_eq!(json["screenshots"][0], "https://cdn.example/1.png");
     assert!(json["compose"].as_str().unwrap().contains("image: acme/plex"));
 }
@@ -206,6 +220,8 @@ async fn bad_input_is_rejected() {
         "/api/v1/store/apps/nope",
         "/api/v1/store/apps/Bad_Id",
         "/api/v1/store/apps?lang=de",
+        "/api/v1/store/apps?arch=riscv",
+        "/api/v1/store/apps?sort=stars",
         "/api/v1/store?lang=xx",
     ] {
         let (status, json) = send(loaded(), "GET", uri).await;

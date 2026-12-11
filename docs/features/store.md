@@ -53,10 +53,16 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 | Route | What it returns |
 |---|---|
 | `GET /api/v1/store?lang=` | Store home: featured, recommended, categories with counts, app total and `fetchedAt` (`null` if there was never a catalog). |
-| `GET /api/v1/store/apps?category=&q=&lang=` | Light list (no description or compose), by name. `category` ignores case; `q` searches name, tagline (English and Portuguese) and developer, ignoring case and accents. |
-| `GET /api/v1/store/apps/{id}?lang=` | Everything about one app, with description, release notes, screenshots and the original compose. `404` if it does not exist; `400` if the `id` is invalid. |
+| `GET /api/v1/store/apps?category=&q=&arch=&sort=&lang=` | Light list (no description or compose), by name. `category` ignores case; `q` searches name, tagline (English and Portuguese) and developer, ignoring case and accents. `arch=all` also lists apps made for other processors (`arch=here`, the default, only this server's); `sort=updated` puts the most recently changed apps first (by `updatedAt`, apps without a date last, ties by name; `sort=name` is the default). Each entry says `runsHere`. Other values give `400`. |
+| `GET /api/v1/store/apps/{id}?lang=` | Everything about one app, with description, release notes, screenshots, the original compose and `runsHere`. `404` if it does not exist; `400` if the `id` is invalid. |
 | `GET /api/v1/store/categories` | Categories with the number of apps for this server. |
 | `POST /api/v1/store/refresh` | Refreshes now. Answers `changed`, `appCount` and `fetchedAt`. |
+
+## Browsing
+- The sidebar (on a phone, the chip row on Discover) has Discover, **All apps**, **Installed** and **Updates**, then the categories. Installed and Updates show how many apps they hold.
+- Installed lists the store apps that are installed here, Updates the installed store apps with something newer waiting (the daily update check of `apps.md`, `GET /api/v1/apps/updates`). Both are filtered in the browser from the full list.
+- Every list has the same options on top, kept while moving between lists: order by **Name** or **Recently updated**, and **Other processors**, which also lists apps made for another architecture. Those cannot be installed: their button reads "Not for this server" and is disabled.
+- The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Get** otherwise.
 
 ## Installing (slice 3, see `apps.md`)
 1. Reject apps without the server's architecture (`arm64` on the Pi).
