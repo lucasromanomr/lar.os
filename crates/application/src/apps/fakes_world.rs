@@ -25,6 +25,7 @@ pub fn store_app(id: &str, compose: &str) -> StoreApp {
         tagline: LocalizedText::default(),
         description: LocalizedText::default(),
         release_notes: LocalizedText::default(),
+        notes: LocalizedText::default(),
         category: "Tools".into(),
         developer: String::new(),
         author: String::new(),

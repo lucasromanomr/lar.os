@@ -96,6 +96,7 @@ pub fn one_app_catalog(id: &str, compose: String, port: u16, version: &str) -> C
         tagline: LocalizedText::default(),
         description: LocalizedText::default(),
         release_notes: LocalizedText::default(),
+        notes: LocalizedText::default(),
         category: "Tools".into(),
         developer: String::new(),
         author: String::new(),
