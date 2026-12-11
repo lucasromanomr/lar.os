@@ -88,6 +88,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L23 | Music that keeps playing, PDF thumbnails ✅ | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
+| — | UPS through NUT: power-cut alerts and clean shutdown on low battery ✅ (`docs/features/ups.md`) | Core |
 | — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info, sidebar, compress and extract API ⏳) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
 | — | Virtual machines (libvirt) ✅: support check, list, power, delete, create (ISO, Home Assistant OS), browser console | Apps and Store |

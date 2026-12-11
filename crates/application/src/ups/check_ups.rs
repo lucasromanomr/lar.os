@@ -27,7 +27,11 @@ impl std::fmt::Debug for CheckUps {
 
 impl CheckUps {
     pub fn new(deps: UpsDeps, power: RequestPowerAction) -> Self {
-        Self { deps, power, watch: Arc::default() }
+        Self {
+            deps,
+            power,
+            watch: Arc::default(),
+        }
     }
 
     /// Without NUT or a UPS there is nothing to watch.
@@ -41,7 +45,10 @@ impl CheckUps {
         let settings = self.deps.settings.get().await?;
         // The lock is never held across an await: events are collected first.
         let events = {
-            let mut watch = self.watch.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut watch = self
+                .watch
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             watch.see(&device.reading, settings)
         };
         for event in events {
@@ -51,11 +58,22 @@ impl CheckUps {
     }
 
     async fn act(&self, event: UpsEvent, device: &UpsDevice) {
-        let charge = device.reading.charge.map_or_else(|| "?".to_owned(), |c| c.to_string());
+        let charge = device
+            .reading
+            .charge
+            .map_or_else(|| "?".to_owned(), |c| c.to_string());
         let (level, code, message) = match event {
-            UpsEvent::OnBattery => (Level::Warning, "ups_on_battery", "the power failed; running on the UPS battery"),
+            UpsEvent::OnBattery => (
+                Level::Warning,
+                "ups_on_battery",
+                "the power failed; running on the UPS battery",
+            ),
             UpsEvent::BackOnline => (Level::Info, "ups_back_online", "the power is back"),
-            UpsEvent::ShutDown => (Level::Critical, "ups_shutting_down", "UPS battery low; shutting the server down"),
+            UpsEvent::ShutDown => (
+                Level::Critical,
+                "ups_shutting_down",
+                "UPS battery low; shutting the server down",
+            ),
         };
         let n = NewNotification::new(Category::System, level, code, message).with("charge", &charge);
         self.deps.notifier.notify(n).await;

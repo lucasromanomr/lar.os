@@ -45,6 +45,7 @@ pub mod terminal;
 pub mod trial;
 pub mod two_factor;
 pub mod updates;
+pub mod ups;
 pub mod users;
 pub mod vms;
 pub mod volumes;
@@ -120,6 +121,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest("/api/v1/updates", updates::routes(state.updates))
+        .nest("/api/v1/ups", ups::routes(state.ups))
         .nest("/api/v1/backups", backups::routes(state.backups))
         .nest("/api/v1/weather", weather::routes(state.weather))
         .nest(

@@ -10,7 +10,13 @@ use crate::power::fakes::FakePower;
 
 fn check(world: &World) -> (CheckUps, Arc<FakePower>) {
     let power = Arc::new(FakePower::new(false));
-    (CheckUps::new(world.deps(), RequestPowerAction::new(power.clone(), PowerActionGate::default())), power)
+    (
+        CheckUps::new(
+            world.deps(),
+            RequestPowerAction::new(power.clone(), PowerActionGate::default()),
+        ),
+        power,
+    )
 }
 
 #[tokio::test]
@@ -33,11 +39,17 @@ async fn warns_on_a_cut_and_powers_off_at_the_limit() {
 #[tokio::test]
 async fn screen_shows_nut_state_and_saves_settings() {
     let w = World::default();
-    assert_eq!(GetUps::new(w.deps()).execute().await.unwrap().nut, NutState::Missing);
+    assert_eq!(
+        GetUps::new(w.deps()).execute().await.unwrap().nut,
+        NutState::Missing
+    );
     let set_up = SetUpUps::new(w.deps()).execute().await.unwrap();
     assert!(matches!(set_up.nut, NutState::Ready(d) if d.name == "lar"));
     let update = UpdateUpsSettings::new(w.deps());
-    assert_eq!(update.execute(true, 5).await.unwrap_err().code(), Some("ups_threshold_invalid"));
+    assert_eq!(
+        update.execute(true, 5).await.unwrap_err().code(),
+        Some("ups_threshold_invalid")
+    );
     update.execute(false, 40).await.unwrap();
     assert!(!GetUps::new(w.deps()).execute().await.unwrap().settings.shutdown);
 }

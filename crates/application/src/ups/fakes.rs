@@ -35,8 +35,16 @@ impl World {
     pub fn reading(&self, on_battery: bool, charge: u8) {
         let mut s = self.0.lock().unwrap();
         s.nut = true;
-        let reading = UpsReading { on_battery, charge: Some(charge), ..UpsReading::default() };
-        s.device = Some(UpsDevice { name: "lar".into(), model: Some("APC Back-UPS".into()), reading });
+        let reading = UpsReading {
+            on_battery,
+            charge: Some(charge),
+            ..UpsReading::default()
+        };
+        s.device = Some(UpsDevice {
+            name: "lar".into(),
+            model: Some("APC Back-UPS".into()),
+            reading,
+        });
     }
 
     pub fn notices(&self) -> Vec<String> {
@@ -49,7 +57,10 @@ impl UpsMonitor for World {
     async fn read(&self) -> Result<Option<UpsDevice>, DomainError> {
         let s = self.0.lock().unwrap();
         if !s.nut {
-            return Err(DomainError::unavailable_rule("ups_nut_missing", "NUT is not installed"));
+            return Err(DomainError::unavailable_rule(
+                "ups_nut_missing",
+                "NUT is not installed",
+            ));
         }
         Ok(s.device.clone())
     }

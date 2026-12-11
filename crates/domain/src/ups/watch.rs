@@ -44,7 +44,11 @@ mod tests {
     use super::*;
 
     fn at(on_battery: bool, charge: u8) -> UpsReading {
-        UpsReading { on_battery, charge: Some(charge), ..UpsReading::default() }
+        UpsReading {
+            on_battery,
+            charge: Some(charge),
+            ..UpsReading::default()
+        }
     }
 
     #[test]
@@ -62,9 +66,25 @@ mod tests {
     #[test]
     fn low_battery_signal_counts_and_off_means_no_shutdown() {
         let mut w = UpsWatch::default();
-        let low = UpsReading { on_battery: true, low_battery: true, ..UpsReading::default() };
-        assert_eq!(w.see(&low, UpsSettings::default()), [UpsEvent::OnBattery, UpsEvent::ShutDown]);
+        let low = UpsReading {
+            on_battery: true,
+            low_battery: true,
+            ..UpsReading::default()
+        };
+        assert_eq!(
+            w.see(&low, UpsSettings::default()),
+            [UpsEvent::OnBattery, UpsEvent::ShutDown]
+        );
         let mut w = UpsWatch::default();
-        assert_eq!(w.see(&low, UpsSettings { shutdown: false, shutdown_at: 30 }), [UpsEvent::OnBattery]);
+        assert_eq!(
+            w.see(
+                &low,
+                UpsSettings {
+                    shutdown: false,
+                    shutdown_at: 30
+                }
+            ),
+            [UpsEvent::OnBattery]
+        );
     }
 }

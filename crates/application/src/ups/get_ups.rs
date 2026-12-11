@@ -40,6 +40,9 @@ impl GetUps {
             Err(e) if e.code() == Some("ups_nut_missing") => NutState::Missing,
             Err(e) => return Err(e),
         };
-        Ok(UpsOverview { nut, settings: self.deps.settings.get().await? })
+        Ok(UpsOverview {
+            nut,
+            settings: self.deps.settings.get().await?,
+        })
     }
 }
