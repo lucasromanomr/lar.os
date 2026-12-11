@@ -4,6 +4,7 @@
 //! keys the LarOS does not know survive untouched when it is written back.
 
 mod data_mounts;
+mod fill_empty;
 mod gpu;
 mod overrides;
 #[cfg(test)]

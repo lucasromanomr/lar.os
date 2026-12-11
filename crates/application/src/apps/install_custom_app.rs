@@ -43,6 +43,7 @@ impl InstallCustomApp {
             vars: defaults.vars(&app.id),
             data_root: (!imported).then(|| defaults.files_root.clone()),
             port_moves: BTreeMap::new(),
+            fill_empty: Vec::new(),
         };
         let file = ComposeFile::render(&app.compose, &settings)?;
         let consent = check_new(&self.rt, &app.id, &file)?;

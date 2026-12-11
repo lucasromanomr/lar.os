@@ -58,6 +58,7 @@ impl ConvertCustomApp {
             vars: defaults.vars(&app_id),
             data_root: Some(defaults.files_root.clone()),
             port_moves: BTreeMap::new(),
+            fill_empty: Vec::new(),
         };
         let file = ComposeFile::render(&converted.compose, &settings)?;
         let ports = file.published_ports();
