@@ -1,8 +1,3 @@
-.spinner {
-  display: block;
-  margin: var(--space-10) auto;
-}
-
 .pane {
   display: flex;
   flex-direction: column;

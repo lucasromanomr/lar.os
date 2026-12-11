@@ -1,7 +1,7 @@
 import { CircleAlert, KeyRound } from "@/design/icons";
 import { useState } from "react";
 import type { ShareDto } from "@/api/generated/ShareDto";
-import { AppIcon, Button, EmptyState, ListGroup, ListRow, Spinner } from "@/design";
+import { AppIcon, Button, EmptyState, ListGroup, ListRow, LoadingView } from "@/design";
 import { t } from "@/i18n";
 import { useSummary } from "@/shell/common/useSummary";
 import pageStyles from "../Settings.module.css";
@@ -33,7 +33,7 @@ export function SharingPage() {
     setAttempt(reason ? { kind: "failed", reason } : { kind: "idle" });
   };
 
-  if (data.kind === "loading") return <Spinner label={t("common.loading")} />;
+  if (data.kind === "loading") return <LoadingView label={t("common.loading")} />;
   if (data.kind === "error") {
     return (
       <EmptyState icon={CircleAlert} title={t("common.loadFailed")}

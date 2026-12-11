@@ -25,6 +25,7 @@ export { Sidebar, SidebarSection, type SidebarProps } from "./components/Sidebar
 export { SidebarItem, type SidebarItemProps } from "./components/Sidebar/SidebarItem";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Sparkline, type SparklineProps, type SparklineSeries } from "./components/Sparkline/Sparkline";
+export { LoadingView } from "./components/Spinner/LoadingView";
 export { Spinner } from "./components/Spinner/Spinner";
 export { SearchField, type SearchFieldProps } from "./components/TextField/SearchField";
 export { TextArea, type TextAreaProps } from "./components/TextField/TextArea";
