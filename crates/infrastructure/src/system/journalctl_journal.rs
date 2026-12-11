@@ -95,12 +95,11 @@ impl Journal for JournalctlJournal {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use futures_util::StreamExt;
     use lar_domain::system::JournalTail;
 
     use super::*;
+    use crate::test_script;
 
     fn query(source: JournalSource, follow: bool) -> JournalQuery {
         JournalQuery {
@@ -132,12 +131,10 @@ mod tests {
     async fn streams_the_entries_a_fake_journalctl_prints() {
         let dir = tempfile::tempdir().unwrap();
         let fake = dir.path().join("journalctl");
-        std::fs::write(
+        test_script::write(
             &fake,
             "#!/bin/sh\necho '{\"__REALTIME_TIMESTAMP\":\"1\",\"PRIORITY\":\"3\",\"SYSLOG_IDENTIFIER\":\"lar\",\"MESSAGE\":\"boom\"}'\necho garbage\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         let entries: Vec<_> = JournalctlJournal::new(&fake, "lar.service")
             .read(query(JournalSource::Lar, false))
             .await

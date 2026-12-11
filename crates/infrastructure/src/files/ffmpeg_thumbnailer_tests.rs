@@ -1,8 +1,7 @@
 //! Tests with a stand-in `ffmpeg` script, plus one with the real program when it is installed.
 
-use std::os::unix::fs::PermissionsExt;
-
 use super::*;
+use crate::test_script;
 
 /// A root with a video, a picture and a folder, and a stand-in `ffmpeg` that logs its
 /// arguments; it prints a JPEG unless `-ss` is given and `short` is set (a sub-second video).
@@ -23,8 +22,7 @@ fn world(short: bool) -> (tempfile::TempDir, FfmpegThumbnailer) {
         "#!/bin/sh\ncat >/dev/null\necho \"$*\" >> '{}'\n{skip}\nprintf '\\377\\330\\377fake'\n",
         log.display()
     );
-    std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_script::write(&script, &body);
     let mut thumbnailer = FfmpegThumbnailer::open(&root, dir.path().join("cache")).unwrap();
     thumbnailer.program = script;
     thumbnailer.as_nobody = false;

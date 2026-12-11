@@ -294,7 +294,6 @@ impl PendingAuthorization for RclonePending {
 mod tests {
     #![allow(clippy::unwrap_used)]
 
-    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
     use axum::Router;
@@ -304,6 +303,7 @@ mod tests {
     use axum::routing::get;
 
     use super::*;
+    use crate::test_script;
 
     /// Stands in for rclone's listener: `/auth` redirects to Google, `/`
     /// takes the answer.
@@ -341,9 +341,9 @@ mod tests {
     /// A stand-in `rclone`: prints the link, then (after a moment) the token.
     fn fake_rclone(dir: &Path, token: &str, exit: i32) -> OsString {
         let path = dir.join("rclone");
-        std::fs::write(
+        test_script::write(
             &path,
-            format!(
+            &format!(
                 "#!/bin/sh\n\
                  echo 'NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=Ab1' >&2\n\
                  sleep 1\n\
@@ -353,9 +353,7 @@ mod tests {
                  echo 'ERROR : couldn'\\''t exchange: invalid_grant' >&2\n\
                  exit {exit}\n"
             ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         path.into_os_string()
     }
 

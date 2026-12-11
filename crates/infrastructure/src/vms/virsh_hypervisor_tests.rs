@@ -1,12 +1,11 @@
 //! Runs the adapter against a fake `virsh` script that records its arguments.
 
-use std::os::unix::fs::PermissionsExt;
-
 use std::path::PathBuf;
 
 use lar_domain::vms::{HostArch, Hypervisor, PowerAction, VmName, VmNetwork, VmPlan, VmState};
 
 use super::VirshHypervisor;
+use crate::test_script;
 
 struct Fake {
     dir: tempfile::TempDir,
@@ -40,8 +39,7 @@ esac
             d = d.display()
         );
         let virsh = d.join("virsh");
-        std::fs::write(&virsh, script).unwrap();
-        std::fs::set_permissions(&virsh, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_script::write(&virsh, &script);
         let hv = VirshHypervisor::with_paths(virsh, d.join("root"), vms);
         Self { dir, hv }
     }

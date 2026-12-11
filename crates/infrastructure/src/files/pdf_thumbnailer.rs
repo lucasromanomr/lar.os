@@ -155,9 +155,8 @@ impl Thumbnailer for PdftoppmThumbnailer {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
+    use crate::test_script;
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\nfake";
 
@@ -176,15 +175,13 @@ mod tests {
         } else {
             "exit 1"
         };
-        std::fs::write(
+        test_script::write(
             &script,
-            format!(
+            &format!(
                 "#!/bin/sh\ncat >/dev/null\necho run >> '{}'\n{body}\n",
                 log.display()
             ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         let mut thumbnailer = PdftoppmThumbnailer::open(&root, dir.path().join("cache")).unwrap();
         thumbnailer.program = script;
         thumbnailer.as_nobody = false;
