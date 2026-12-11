@@ -60,11 +60,11 @@ export const backupsMock: MockRoute = (method, url, body) => {
   const recovery = /^\/api\/v1\/backups\/recovery\/snapshots\/([0-9a-f]+)\/restore$/.exec(url.pathname);
   const copy = recovery && snapshots.find((snapshot) => snapshot.id === recovery[1]);
   if (method === "POST" && copy) {
-    const settings = copy.subject.kind === "system";
+    const systemCopy = copy.subject.kind === "system";
     state.restore = {
       planId: null, snapshot: copy.id, subject: copy.subject, startedAt: new Date().toISOString(), state: "done", code: null,
-      folder: settings ? null : "Restored/jellyfin 2026-12-11 03.00",
-      settingsFile: settings ? "/var/lib/lar/cache/recovery/.example/settings.db" : null,
+      folder: systemCopy ? null : "Restored/jellyfin 2026-12-11 03.00",
+      settingsFile: systemCopy ? "/var/lib/lar/cache/recovery/.example/settings.db" : null,
     };
     return json(202, state.restore);
   }

@@ -20,9 +20,22 @@ fn repo(folder: &str, password: &str) -> BackupRepo {
     }
 }
 
+fn restic_program() -> Option<PathBuf> {
+    let search = std::env::var_os("PATH")?;
+    std::env::split_paths(&search)
+        .map(|dir| dir.join("restic"))
+        .find(|candidate| {
+            candidate
+                .metadata()
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })?
+        .canonicalize()
+        .ok()
+}
+
 async fn engine(root: &Path) -> Option<ResticEngine> {
     let engine = ResticEngine::new(
-        "restic".into(),
+        restic_program()?,
         root.to_path_buf(),
         root.join(".cache"),
         root.join(".scratch"),
@@ -55,6 +68,9 @@ async fn creates_opens_and_refuses_folders() {
 
 #[tokio::test]
 async fn prepares_a_verified_settings_copy_outside_the_files_root() {
+    let Some(program) = restic_program() else {
+        return;
+    };
     let dir = tempfile::tempdir().unwrap();
     let files = dir.path().join("files");
     let data = dir.path().join("old server");
@@ -64,7 +80,7 @@ async fn prepares_a_verified_settings_copy_outside_the_files_root() {
     std::fs::write(data.join("backup-staging/lar.db"), "consistent backup").unwrap();
     std::fs::write(data.join("other-secret"), "not needed").unwrap();
     let engine = ResticEngine::new(
-        "restic".into(),
+        program.clone(),
         files.clone(),
         cache.join("restic"),
         cache.join("restore-test"),
@@ -86,7 +102,7 @@ async fn prepares_a_verified_settings_copy_outside_the_files_root() {
     );
     assert_eq!(std::fs::read_dir(prepared.parent().unwrap()).unwrap().count(), 1);
     let exposed = ResticEngine::new(
-        "restic".into(),
+        program,
         files.clone(),
         cache.join("restic"),
         files.join("restore-test"),
