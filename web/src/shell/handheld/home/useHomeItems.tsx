@@ -12,7 +12,7 @@ import { ServerCard } from "../ServerCard";
 import { AppTile } from "./AppTile";
 import { InstalledTile } from "./InstalledTile";
 import { useAppIcons } from "../../common/presence/useAppIcons";
-import { addToDock, dockIds, hideApp, homeEntries, installedId } from "./homeApps";
+import { addToDock, addToDockAt, dockIds, hideApp, homeEntries, installedId } from "./homeApps";
 import { FULL, type PagerItem } from "./HomePager";
 import type { Pin } from "./homeLayout";
 import { updateHome, useHomeLayout } from "./homeStore";
@@ -55,7 +55,11 @@ export function useHomeItems(options: Options): { items: PagerItem[]; target: (P
   const dock = dockIds(layout, KNOWN, PINNED, dockMax);
   const entries = homeEntries(layout, KNOWN, dock);
   const installed = (useAppIcons() ?? []).filter((entry) => !layout.hidden.includes(installedId(entry.appId)));
-  const grid = useGridDrag(pager, (pins) => updateHome((l) => ({ ...l, pins })));
+  const grid = useGridDrag(pager, (pins) => updateHome((l) => ({ ...l, pins })), {
+    // System apps go into the Dock while it has room; widgets, links and installed apps stay on the pages.
+    accepts: (id) => id.startsWith("app:") && dock.length < dockMax,
+    drop: (id, index) => updateHome((l) => addToDockAt(l, dock, id.slice("app:".length), index, dockMax)),
+  });
   const drag = (id: string) => ({ begin: grid.begin(id), lifted: grid.dragging === id });
 
   let breakBefore = false;
