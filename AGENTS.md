@@ -223,6 +223,8 @@ scripts/ci.sh          # server (fmt, clippy -D warnings, tests, architecture, g
 scripts/ci.sh server   # only the Rust part; scripts/ci.sh web: only the web part
 ```
 
+`scripts/ci.sh server` also runs cargo-deny (advisories, licenses, bans, sources) using [`deny.toml`](deny.toml).
+
 A PR is opened only with `scripts/ci.sh` passing, and the result goes in the description.
 
 GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` and `web`, required by the branch protection of `main`) and `.github/workflows/release.yml` (release archives). **Every job is skipped while the repository is private**, because private Actions minutes are billed to Lucas; on a public repository they are free. Do not add workflows without that guard, and never turn on Copilot or any other Actions-based review.
