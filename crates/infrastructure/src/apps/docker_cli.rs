@@ -119,8 +119,28 @@ fn failure(what: &'static str, stderr: &str) -> DomainError {
         return DomainError::Unavailable("docker compose");
     }
     let lines: Vec<&str> = stderr.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    let tail = lines[lines.len().saturating_sub(5)..].join("\n");
-    DomainError::external(what, tail)
+    // Progress lines ("Container x  Healthy") say nothing about the failure;
+    // when the reason is among the last lines, keep only that.
+    let last = &lines[lines.len().saturating_sub(KEPT_REASON)..];
+    let reasons: Vec<&str> = last.iter().copied().filter(|l| !is_progress(l)).collect();
+    let kept = if reasons.is_empty() {
+        last.to_vec()
+    } else {
+        reasons
+    };
+    DomainError::external(what, kept.join("; "))
+}
+
+/// Last stderr lines searched for the reason of a failure.
+const KEPT_REASON: usize = 20;
+
+/// Whether `line` is one of Compose's progress lines: a resource kind, its
+/// name and a one-word state such as `Created`, `Started` or `Healthy`.
+fn is_progress(line: &str) -> bool {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    matches!(words.as_slice(), [kind, _, state]
+        if ["Container", "Network", "Volume", "Image"].contains(kind)
+            && state.chars().all(|c| c.is_ascii_alphabetic()))
 }
 
 #[cfg(test)]
@@ -139,8 +159,30 @@ mod tests {
         let many: String = (1..=9).map(|n| format!("line {n}\n")).collect();
         match failure("docker compose", &many) {
             DomainError::External { reason, .. } => {
-                assert_eq!(reason, "line 5\nline 6\nline 7\nline 8\nline 9")
+                assert_eq!(
+                    reason,
+                    "line 1; line 2; line 3; line 4; line 5; line 6; line 7; line 8; line 9"
+                )
             }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn keeps_the_reason_and_drops_progress() {
+        let out = " Container a-redis-1 Started \n Container a-redis-1 Waiting \n Container a-redis-1 Healthy \n\
+                   Container a-api-1 Error dependency api failed to start\n\
+                   dependency failed to start: container a-api-1 is unhealthy\n Container a-redis-1 Healthy \n";
+        match failure("docker compose", out) {
+            DomainError::External { reason, .. } => assert_eq!(
+                reason,
+                "Container a-api-1 Error dependency api failed to start; dependency failed to start: container a-api-1 is unhealthy"
+            ),
+            other => panic!("{other:?}"),
+        }
+        let only_progress = " Container a-redis-1 Healthy \n";
+        match failure("docker compose", only_progress) {
+            DomainError::External { reason, .. } => assert_eq!(reason, "Container a-redis-1 Healthy"),
             other => panic!("{other:?}"),
         }
     }
