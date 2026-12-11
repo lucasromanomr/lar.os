@@ -33,6 +33,7 @@ impl GetStoreApp {
             .ok_or_else(|| DomainError::NotFound(format!("store app {id}")))?;
         Ok(ListedApp {
             runs_here: self.arch.as_deref().is_none_or(|arch| app.supports(arch)),
+            system_access: app.asks_for_system_access(),
             app,
         })
     }

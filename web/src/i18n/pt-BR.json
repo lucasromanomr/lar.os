@@ -1964,5 +1964,19 @@
   "errors.accountDisplayNameTooLong": "O nome pode ter no máximo {max} caracteres.",
   "errors.accountDisplayNameInvalid": "O nome não pode ter quebras de linha nem caracteres de controle.",
   "errors.accountAvatarTooLarge": "A foto é grande demais (no máximo {maxKb} KB).",
-  "errors.accountAvatarFormat": "Use uma foto PNG, JPEG ou WebP."
+  "errors.accountAvatarFormat": "Use uma foto PNG, JPEG ou WebP.",
+  "apps.store.filters": "Filtros",
+  "apps.store.filters.on": "Filtros ({count})",
+  "apps.store.filters.origin.all": "Todas as lojas",
+  "apps.store.filters.origin.official": "Só a loja oficial",
+  "apps.store.filters.origin.thirdParty": "Só lojas adicionadas",
+  "apps.store.filters.noSystemAccess": "Esconder apps que pedem acesso ao sistema",
+  "apps.store.filters.hideInstalled": "Esconder apps instalados",
+  "apps.store.filters.clear": "Limpar filtros",
+  "apps.store.filters.manageSources": "Gerenciar lojas…",
+  "apps.store.filters.empty": "Nenhum app com esses filtros",
+  "apps.store.systemAccess": "Acesso ao sistema",
+  "apps.store.systemAccess.yes": "Pede",
+  "apps.store.systemAccess.no": "Não precisa",
+  "apps.store.systemAccess.badge": "Pede acesso ao sistema"
 }
