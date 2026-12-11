@@ -30,13 +30,13 @@ Run `scripts/go-public.sh` on the Mac, or do the same by hand:
 2. **Merge settings**: only *Allow squash merging* (title = PR title), *Automatically delete head branches*.
 3. **Actions**: allowed; workflow token read-only; Actions cannot approve pull requests.
 4. **Visibility**: Settings › General › Danger zone › Change visibility › Public. From now on Actions minutes are free and `ci.yml` runs on every pull request.
-5. **Security**: private vulnerability reporting, Dependabot alerts and security updates, CodeQL default setup and secret scanning with push protection on (free on a public repository).
+5. **Security**: private vulnerability reporting, Dependabot alerts and security updates, CodeQL (`.github/workflows/codeql.yml`) and secret scanning with push protection on (free on a public repository).
    **Pages**: Settings › Pages › Source = GitHub Actions; `.github/workflows/pages.yml` publishes `site/` to `https://lucasromanomr.github.io/lar.os/`.
 6. **Protect `main`** (Settings › Branches, after step 4: free private repositories cannot use protection):
-   - require a pull request with 1 approval from a code owner (`CODEOWNERS` = the owner), dismiss stale approvals;
-   - require the status checks `server` and `web`, branch up to date;
+   - require a pull request (no required approval: the owner cannot approve his own pull requests);
+   - require the status checks `server` and `web`; the branch does not have to be up to date with `main`;
    - require conversation resolution and linear history; no force pushes, no deletion.
-   - Only the owner has write access, so only he can merge. He cannot approve his own pull requests (GitHub forbids it), so for those he merges as admin after the checks pass.
+   - Only the owner has write access, so only he merges.
 7. **Copilot code review and "Assign to Copilot" stay off** (no ruleset; automatic review off in the account's Copilot settings): they spend paid Copilot credits.
 
 ## 4. After going public
