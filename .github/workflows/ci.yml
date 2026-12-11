@@ -1,6 +1,6 @@
 # Runs scripts/ci.sh on every pull request. Branch protection requires "server"
-# and "web" to pass on a branch that is up to date with main, so a squash merge
-# lands the exact tree that was already checked; main is not checked again.
+# and "web" to pass before a pull request merges, so main is not checked again
+# after each merge.
 #
 # While the repository is PRIVATE every job is skipped (the `if:` below), so no
 # paid Actions minutes are used: a skipped job never starts a runner. Once the

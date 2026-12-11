@@ -236,13 +236,11 @@ GitHub's security checks stay on by the owner's decision: CodeQL (advanced setup
 - Parallel work uses **one git worktree per task** (`git worktree add ../lar-<topic> -b feature/<topic> origin/main`), never sharing a directory.
 - Each task touches only its feature's files, plus the registration lines from section 2. Conflicts in those lines are resolved by whoever integrates, keeping both entries.
 - PR with the template `.github/pull_request_template.md`, in English. **Squash merge** after review. Once `main` is protected, only Lucas approves and merges.
-- **Branches stay up to date with `main`.** `main` moves fast and its ruleset requires branches to be up to date before merging, so:
+- **Merging is manual.** Lucas squash-merges a PR once its `server` and `web` checks are green. Nothing merges on its own and nothing updates PR branches automatically.
   - Start every branch from a fresh `git fetch origin main` (`origin/main`, never a stale local `main`).
-  - Right before opening the PR, `git fetch origin main` again and merge it into the branch (`git merge origin/main`), resolve conflicts, run `scripts/ci.sh` and only then push and open the PR. A PR is never opened behind `main`.
-  - Before asking for review or merge, and whenever the PR shows "behind" or a conflict, merge the latest `origin/main` again and rerun `scripts/ci.sh` (only `scripts/ci.sh web` or `server` when `main` changed only that side; docs-only changes need no rerun).
+  - A branch does not have to be up to date with `main` to merge. Update it only when it conflicts with `main`: `git fetch origin main && git merge origin/main`, resolve, rerun `scripts/ci.sh` (or only the side that changed) and push.
   - Update with a merge commit, never a rebase and force-push (force-push is blocked); if history must be rewritten, push it to a new branch name and open a new PR.
 - **Merged branches are deleted automatically.** The repository setting "Automatically delete head branches" is on: after a PR is merged, GitHub deletes its branch. Don't delete branches by hand, don't push to a merged branch and don't reuse its name; follow-up work starts on a new branch from a fresh `origin/main`.
-- Pull requests with auto-merge on are brought up to date with `main` after every merge by `.github/workflows/update-prs.yml`, which also starts their CI; one that conflicts stays behind until someone resolves it.
 
 ### Review
 - Every change goes through `/ponytail-review` (correctness, security, load, tests, excess code).

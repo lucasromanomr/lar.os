@@ -76,12 +76,12 @@ scripts/ci.sh        # everything a pull request must pass: fmt, clippy, tests, 
 - Everything in the repository is written in English: code, comments, commits, pull requests and docs. Only the translation catalogs in `web/src/i18n/` hold other languages.
 - One topic per pull request, kept small. Large work is split into slices that each leave `main` working.
 - Fill in the pull request template. UI changes include screenshots at 390, 820 and 1440 px wide.
-- Merge the latest `main` into your branch before asking for review.
+- Your branch does not need to be up to date with `main`. If it conflicts with `main`, merge the latest `main` into it (no rebase or force-push).
 
 ## 8. Review and merge
 
-- `main` is protected. Every pull request needs the checks **server** and **web** to pass and an approving review from the project owner.
-- Only the project owner merges. Pull requests are always **squash-merged**; the squash title is the pull request title.
+- `main` is protected. Every pull request needs the checks **server** and **web** to pass.
+- Only the project owner merges, by hand, once the checks are green. Pull requests are always **squash-merged**; the squash title is the pull request title.
 - GitHub deletes the head branch automatically after the merge. Don't delete it by hand or push to it again, and don't reuse its name: start new work from a fresh branch off `main`.
 - Reviews look at correctness, security, tests, size of the change, and the clean-room rule.
 
