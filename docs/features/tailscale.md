@@ -72,4 +72,4 @@ Port 443 is never used for an exposure: on the tailnet it keeps reaching LarOS i
 | `DELETE /exposures/{id}` | Stop publishing (204; 503 while `tailscaled` is down) |
 
 ## Later
-- "SSH only over the tailnet": bind `sshd` to the `100.x` IP, with automatic rollback if the connection drops. Belongs to the network stage (4c), which already has the rollback mechanism.
+- "SSH only over the tailnet" lives in Settings > Advanced; see `docs/features/ssh.md`.

@@ -81,7 +81,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
         <DesktopLinks />
       </Isolate>
       <Isolate name="icons">
-        <DesktopIcons bounds={bounds} linkCount={links.length} />
+        <DesktopIcons bounds={bounds} links={links} />
       </Isolate>
       <Isolate name="widgets">
         <Widgets summary={summary} />

@@ -32,7 +32,7 @@ async fn an_install_is_a_ghost_then_runs_and_logs_its_steps() {
     let presence = ListPresence::new(list, rt.board.clone());
 
     let ticket = InstallStoreApp::new(rt.clone())
-        .execute(&id, &Default::default(), None)
+        .execute(&id, &Default::default(), Vec::new(), None)
         .await
         .unwrap();
     let during = presence.execute().await.unwrap();

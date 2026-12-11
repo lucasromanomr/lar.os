@@ -17,6 +17,7 @@ Install and manage Docker apps with one click, from a large and maintained catal
 | `storeId` | The app's source (`casaos`). |
 | `name` | English `title`; without a title, the folder name. |
 | `tagline`, `description`, `releaseNotes` | Text per language. English: `en_US`, then `en_GB`, then any language present. Portuguese: `pt_BR`, then `pt_PT`. Plain text (no languages) counts as English. The API picks by `lang` and falls back to English. |
+| `notes` | `tips.before_install`: default sign-in details and first steps (OpenList: user `admin`, password `casaos`), per language as above. A few files put the per-language text straight under `tips`; that counts too. Plain text where `` `x` `` marks a value to copy; never rendered as HTML. Empty when missing. |
 | `category`, `developer`, `author`, `icon`, `thumbnail` | Same-named fields in `x-casaos` (empty when missing). |
 | `screenshots` | `screenshot_link` (or `screenshot`). |
 | `architectures` | `architectures`, lowercased. An empty list means "runs on any". |
@@ -59,12 +60,18 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 
 ## Installing (slice 3, see `apps.md`)
 1. Reject apps without the server's architecture (`arm64` on the Pi).
-2. Replace compose variables: `$AppID`, `$PUID`, `$PGID` (default 1000), `$TZ` (server time zone), plus `$WEBUI_PORT` and similar ones when declared.
+2. Replace compose variables: `$AppID`, `$PUID`, `$PGID` (default 1000), `$TZ` (server time zone). A `TZ` a service declares empty (`TZ:` or `- TZ=`, as FreshRSS does) also gets the server time zone.
 3. Replace `/DATA/AppData/` with the apps' data root (`<LAR_FILES_ROOT>/AppData/`).
 4. Check published ports against existing containers and listening sockets; suggest a free port.
-5. Refuse host-level power (privileged mode, host namespaces, capabilities, devices, unconfined security options, the Docker socket, system folders) unless the user approved exactly those permissions; see "Approving host-level power" in `apps.md`.
-6. Write `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` and bring the `lar-<id>` project up (separate arguments, never a shell).
-7. Progress tracked per job: pulling images, starting, ready or error, streamed over SSE.
+5. Before installing, the dialog shows the app's `notes` (with a copy button) and its environment variables with the catalog's values and `x-casaos.envs` descriptions. Variables that are blank or name a variable nothing defines (`$MYJDOWNLOADER_EMAIL`, `${OPENAI_ACCESS_TOKEN}`) are marked missing and listed first; they do not block the install, since several are optional. See "Variables at install" in `apps.md`.
+6. Refuse host-level power (privileged mode, host namespaces, capabilities, devices, unconfined security options, the Docker socket, system folders) unless the user approved exactly those permissions; see "Approving host-level power" in `apps.md`.
+7. Write `<LAR_DATA_DIR>/apps/<id>/docker-compose.yml` and bring the `lar-<id>` project up (separate arguments, never a shell).
+8. Progress tracked per job: pulling images, starting, ready or error, streamed over SSE.
+
+## Catalog audit
+`crates/infrastructure/src/store/catalog_audit_tests.rs` runs a whole extracted catalog through the real converter and renderer (`LAR_AUDIT_CATALOG=<Apps/> cargo test -p lar-infrastructure catalog_audit -- --ignored --nocapture`). It checks that every app converts and renders, lists apps without a web port, web ports no service publishes, variables nothing defines, variables the user should fill in, file-looking bind sources (`/etc/resolv.conf`, `/var/run/docker.sock`) and fails if LarOS would create one of those as a folder. On the December 2026 catalog: 182 apps, all converted and rendered; 63 with notes; 5 without a web port (DuckDNS, NetBird, RoonServer, Twingate, playit-agent: none has a web page); 4 with undefined variables (JDownloader2, Maybe, Sure, Twingate); 15 with variables to fill in; 13 file binds, none created by LarOS.
+
+`crates/server/tests/store_catalog_docker.rs` installs popular apps from the real catalog zip on the real Docker daemon and checks each runs without restarts and answers HTTP (`LAR_SMOKE_CATALOG_ZIP=main.zip cargo test -p lar-server --test store_catalog_docker -- --ignored --nocapture`, as root).
 
 ## Edge cases
 - Docker missing or stopped: the store still shows the catalog and explains that Docker must be installed; action endpoints answer `Unavailable`.

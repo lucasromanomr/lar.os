@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { concentricRadius, estimateDisplayRadius } from "./displayCorners";
+import { WINDOW_RADIUS, cornerGap, estimateDisplayRadius } from "./displayCorners";
 
 describe("estimateDisplayRadius", () => {
   it("is 0 with a mouse or without a home indicator", () => {
@@ -12,10 +12,18 @@ describe("estimateDisplayRadius", () => {
   });
 });
 
-describe("concentricRadius", () => {
-  it("follows the screen corner, never tighter than a small corner", () => {
-    expect(concentricRadius(50, 8)).toBe(42);
-    expect(concentricRadius(18, 8)).toBe(10);
-    expect(concentricRadius(12, 8)).toBe(10);
+describe("cornerGap", () => {
+  it("leaves room only where the screen is rounder than a window", () => {
+    expect(cornerGap(0)).toBe(0);
+    expect(cornerGap(18)).toBe(0);
+    expect(cornerGap(WINDOW_RADIUS)).toBe(0);
+    expect(cornerGap(50)).toBe(7);
+  });
+  it("keeps the window's corner inside the screen's curve along the diagonal", () => {
+    const outer = 50;
+    const gap = cornerGap(outer);
+    // Distance from the screen arc's centre to the window corner's outermost point.
+    const point = gap + WINDOW_RADIUS * (1 - Math.SQRT1_2);
+    expect(Math.SQRT2 * (outer - point)).toBeLessThanOrEqual(outer);
   });
 });

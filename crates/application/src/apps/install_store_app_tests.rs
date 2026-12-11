@@ -1,0 +1,200 @@
+use lar_domain::apps::JobPhase;
+
+use super::super::fakes::{World, store_app};
+use super::*;
+
+const FILE: &str = "services:\n  web:\n    image: nginx:1\n    ports: ['8080:80']\n    volumes: ['/DATA/AppData/$AppID:/data']\n";
+
+fn id() -> AppId {
+    AppId::parse("web").unwrap()
+}
+
+#[tokio::test]
+async fn installs_with_moved_ports_and_data_root() {
+    let world = World::new(vec![store_app("web", FILE)]);
+    world.taken(&[8080]);
+    let install = InstallStoreApp::new(world.runtime());
+    let err = install
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Some("app_port_in_use"));
+
+    install
+        .execute(&id(), &BTreeMap::from([(8080, 9090)]), Vec::new(), None)
+        .await
+        .unwrap();
+    world.settle().await;
+    assert_eq!(world.last_job().phase, JobPhase::Done);
+    let saved = world.saved("web").unwrap();
+    assert_eq!(saved.web_port, Some(9090));
+    let yaml = world.compose_of("web").unwrap();
+    assert!(
+        yaml.contains("9090:80") && yaml.contains("/files/AppData/web:/data"),
+        "{yaml}"
+    );
+    assert_eq!(world.calls(), ["pull nginx:1", "up lar-web"]);
+    let job = world.last_job();
+    assert_eq!(
+        (job.label.name.as_str(), job.label.icon.as_deref()),
+        ("WEB", Some("https://example.com/i.png"))
+    );
+    assert_eq!(
+        world.last_log(),
+        [
+            "Install of WEB started",
+            "downloading nginx:1 (1 of 1)",
+            "Pulled nginx:1 (10 B)",
+            "starting containers",
+            "Container lar-web-web-1  Started",
+            "Done"
+        ]
+    );
+    let again = install
+        .execute(&id(), &BTreeMap::from([(8080, 9091)]), Vec::new(), None)
+        .await
+        .unwrap_err();
+    assert_eq!(again.code(), Some("app_already_installed"));
+}
+
+#[tokio::test]
+async fn failed_install_cleans_up_but_keeps_existing_data() {
+    let world = World::new(vec![store_app("web", FILE)]);
+    world.fail_up();
+    world.data_exists("web");
+    InstallStoreApp::new(world.runtime())
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap();
+    world.settle().await;
+    let job = world.last_job();
+    assert_eq!(job.phase, JobPhase::Failed);
+    assert!(world.saved("web").is_none());
+    assert_eq!(
+        world.calls(),
+        ["pull nginx:1", "up lar-web", "down lar-web", "remove-app web"]
+    );
+    let log = world.last_log();
+    assert!(log.iter().any(|l| l.starts_with("The install failed")), "{log:?}");
+    assert_eq!(
+        log.last().map(String::as_str),
+        Some("Failed: docker compose failed: container is unhealthy")
+    );
+}
+
+#[tokio::test]
+async fn refuses_other_processors() {
+    let mut app = store_app("web", FILE);
+    app.architectures = vec!["riscv".into()];
+    let world = World::new(vec![app]);
+    let err = InstallStoreApp::new(world.runtime())
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Some("app_arch_unsupported"));
+}
+
+#[tokio::test]
+async fn keeps_the_catalogs_web_scheme() {
+    let mut app = store_app("web", FILE);
+    app.web_scheme = lar_domain::apps::WebScheme::Https;
+    let world = World::new(vec![app]);
+    InstallStoreApp::new(world.runtime())
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap();
+    world.settle().await;
+    assert_eq!(
+        world.saved("web").unwrap().web_scheme,
+        lar_domain::apps::WebScheme::Https
+    );
+}
+
+#[tokio::test]
+async fn starts_with_the_users_variables_and_generated_secrets() {
+    let file =
+        "services:\n  web:\n    image: x:1\n    environment: {TOKEN: '', JWT_SECRET: '', LEVEL: info}\n";
+    let world = World::new(vec![store_app("web", file)]);
+    let install = InstallStoreApp::new(world.runtime());
+    let env = |name: &str, value: &str| EnvOverride {
+        service: "web".into(),
+        name: name.into(),
+        value: value.into(),
+    };
+    let bad = install
+        .execute(&id(), &BTreeMap::new(), vec![env("1X", "a")], None)
+        .await
+        .unwrap_err();
+    assert_eq!(bad.code(), Some("app_env_name_invalid"));
+    install
+        .execute(&id(), &BTreeMap::new(), vec![env("TOKEN", "abc")], None)
+        .await
+        .unwrap();
+    world.settle().await;
+    let saved = world.runtime().settings.get(&id()).await.unwrap().overrides.env;
+    assert_eq!(
+        saved,
+        [env("TOKEN", "abc"), env("JWT_SECRET", "generated-secret")]
+    );
+    let yaml = world.compose_of("web").unwrap();
+    assert!(
+        yaml.contains("TOKEN: abc") && yaml.contains("JWT_SECRET: generated-secret"),
+        "{yaml}"
+    );
+}
+
+#[tokio::test]
+async fn a_failed_install_forgets_the_variables() {
+    let file = "services:\n  web:\n    image: x:1\n    environment: {JWT_SECRET: ''}\n";
+    let world = World::new(vec![store_app("web", file)]);
+    world.fail_up();
+    InstallStoreApp::new(world.runtime())
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap();
+    world.settle().await;
+    assert_eq!(
+        world.runtime().settings.get(&id()).await.unwrap(),
+        Default::default()
+    );
+}
+
+#[tokio::test]
+async fn elevated_apps_need_the_users_approval() {
+    let file = "services:\n  web:\n    image: frigate:1\n    privileged: true\n    devices: ['/dev/dri']\n";
+    let world = World::new(vec![store_app("web", file)]);
+    let install = InstallStoreApp::new(world.runtime());
+    let err = install
+        .execute(&id(), &BTreeMap::new(), Vec::new(), None)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Some("app_permissions_unapproved"));
+    let partial = Permissions {
+        privileged: true,
+        ..Permissions::default()
+    };
+    let err = install
+        .execute(&id(), &BTreeMap::new(), Vec::new(), Some(&partial))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.code(),
+        Some("app_permissions_unapproved"),
+        "devices not approved"
+    );
+    let all = Permissions {
+        devices: vec!["/dev/dri".into()],
+        ..partial
+    };
+    install
+        .execute(&id(), &BTreeMap::new(), Vec::new(), Some(&all))
+        .await
+        .unwrap();
+    world.settle().await;
+    assert_eq!(world.last_job().phase, JobPhase::Done);
+    let base = world.runtime().files.read_base(&id()).await.unwrap().unwrap();
+    assert_eq!(
+        world.approval_of("web"),
+        Some(lar_domain::apps::ComposeDigest::of(&base).as_str().to_owned())
+    );
+}

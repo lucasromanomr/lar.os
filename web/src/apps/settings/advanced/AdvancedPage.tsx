@@ -1,7 +1,9 @@
 import shared from "../Settings.module.css";
 import { AppLogsGroup } from "./AppLogsGroup";
+import { DiagnosticsGroup } from "./DiagnosticsGroup";
 import { SystemLogsGroup } from "./SystemLogsGroup";
 import { FactoryResetGroup } from "./FactoryResetGroup";
+import { SshGroup } from "./SshGroup";
 
 /**
  * Advanced: low-level tools for when something goes wrong or needs tuning, kept out of the
@@ -12,6 +14,8 @@ export function AdvancedPage() {
     <div className={shared.page}>
       <AppLogsGroup />
       <SystemLogsGroup />
+      <DiagnosticsGroup />
+      <SshGroup />
       {/* Danger zone: always last. */}
       <FactoryResetGroup />
     </div>

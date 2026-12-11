@@ -10,6 +10,7 @@ use ts_rs::TS;
 use super::AppJobsState;
 use super::dto::JobTicketDto;
 use super::permissions_dto::PermissionsDto;
+use super::settings_advanced_dto::EnvOverrideDto;
 use crate::error::ApiError;
 
 /// Body of `POST /api/v1/apps/install`.
@@ -28,6 +29,11 @@ pub struct InstallRequest {
     #[serde(default)]
     #[ts(optional)]
     pub approved: Option<PermissionsDto>,
+    /// Variables the user set in the install dialog, one entry per service;
+    /// they become the app's variable settings.
+    #[serde(default)]
+    #[ts(optional)]
+    pub env: Option<Vec<EnvOverrideDto>>,
 }
 
 /// `POST /api/v1/apps/install`: starts installing a store app.
@@ -38,6 +44,7 @@ pub async fn handle(
     let id = AppId::parse(&req.store_id)?;
     let approved = req.approved.map(Into::into);
     let ports = req.ports.unwrap_or_default();
-    let ticket = state.install.execute(&id, &ports, approved.as_ref()).await?;
+    let env = req.env.unwrap_or_default().into_iter().map(Into::into).collect();
+    let ticket = state.install.execute(&id, &ports, env, approved.as_ref()).await?;
     Ok(JobTicketDto::accepted(ticket))
 }

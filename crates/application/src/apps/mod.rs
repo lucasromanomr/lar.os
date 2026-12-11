@@ -16,6 +16,7 @@ mod get_gpu;
 mod get_job_log;
 mod image_versions;
 mod install_custom_app;
+mod install_env;
 mod install_store_app;
 mod job_board;
 mod job_handle;

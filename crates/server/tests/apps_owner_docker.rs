@@ -40,7 +40,7 @@ async fn data_folders_belong_to_the_container_user() {
     let data = docker.files_root.join("AppData/e2e-owner/data");
 
     let ticket = InstallStoreApp::new(rt.clone())
-        .execute(&id, &Default::default(), None)
+        .execute(&id, &Default::default(), Vec::new(), None)
         .await
         .unwrap();
     let job = docker.finished(ticket.job_id).await;

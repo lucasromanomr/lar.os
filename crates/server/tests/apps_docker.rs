@@ -47,7 +47,7 @@ async fn install_update_with_rollback_and_remove() {
     let id = AppId::parse("e2e-web").unwrap();
 
     let ticket = InstallStoreApp::new(rt.clone())
-        .execute(&id, &Default::default(), None)
+        .execute(&id, &Default::default(), Vec::new(), None)
         .await
         .unwrap();
     let job = docker.finished(ticket.job_id).await;

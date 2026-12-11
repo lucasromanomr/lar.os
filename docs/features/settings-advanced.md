@@ -22,8 +22,18 @@ component in the same folder with no props, rendered in this order:
    **Kernel** and **Whole system**, over the same viewer the app logs use (live, search, filter by
    program, pause, download of the lines on screen). Each line shows the local time, and its
    colour comes from the journal's priority instead of being guessed from the text.
-3. **Diagnostics**: a support report to download and a restart of the LarOS service (next slice).
-4. **SSH and DNS**: its own slice; adds one group line to the page.
+3. **Diagnostics** (`DiagnosticsGroup`):
+   - **Support report**: one text file (`laros-report-<host>-<UTC time>.txt`) built in the browser
+     from the APIs that already exist: version, system summary, resources and disks, each app's
+     state and containers, the last 500 LarOS log entries and 200 kernel entries. A part that
+     cannot be read is marked instead of failing the report. It holds no passwords, keys or app
+     logs. Its contents are technical and stay in English, like the logs they carry.
+   - **Restart LarOS**: after a confirmation, `POST /api/v1/system/restart` answers 202 and a
+     second later LarOS stops gracefully with the exit code its service restarts on (the same
+     signal the factory reset uses). Apps keep running. The page waits for the server to go away
+     and come back, then reloads; after 60 s it offers a reload button.
+4. **SSH** (`SshGroup`, `docs/features/ssh.md`) and **DNS** (`DnsGroup`, `docs/features/dns.md`):
+   the SSH server on/off and tailnet-only; the server's own DNS servers.
 5. **Factory reset** (`FactoryResetGroup`), always last: erases accounts, settings and apps
    after the password, keeps the files and a backup of the old state
    (`docs/features/factory-reset.md`).

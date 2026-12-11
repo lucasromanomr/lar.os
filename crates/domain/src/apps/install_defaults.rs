@@ -25,7 +25,8 @@ impl InstallDefaults {
         ]
     }
 
-    /// Rendering for a store file: variables, `/DATA` moved and the given port moves.
+    /// Rendering for a store file: variables, `/DATA` moved, the given port
+    /// moves, and an empty `TZ` filled with the server's zone like `$TZ`.
     pub fn store_render(
         &self,
         app: &AppId,
@@ -35,6 +36,7 @@ impl InstallDefaults {
             vars: self.vars(app),
             data_root: Some(self.files_root.clone()),
             port_moves,
+            fill_empty: vec![("TZ".into(), self.tz.clone())],
         }
     }
 }
@@ -56,5 +58,6 @@ mod tests {
         assert!(s.vars.contains(&("AppID".into(), "x".into())));
         assert!(s.vars.contains(&("PGID".into(), "100".into())));
         assert_eq!(s.data_root.as_deref(), Some("/DATA"));
+        assert_eq!(s.fill_empty, [("TZ".to_owned(), "UTC".to_owned())]);
     }
 }

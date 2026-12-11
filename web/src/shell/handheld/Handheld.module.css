@@ -153,9 +153,6 @@ a.gridApp {
   flex-direction: column;
   background: var(--canvas);
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
-  /* Its corners follow the screen's, so it rises and leaves as the shape of the screen. */
-  border-radius: var(--display-radius, 0);
-  overflow: hidden;
   animation: rise var(--duration-slow) var(--ease-spring);
 }
 
