@@ -3,13 +3,13 @@
 
 import type { AppDto } from "./generated/AppDto";
 import type { AppsOverviewDto } from "./generated/AppsOverviewDto";
-import type { AppUsageDto } from "./generated/AppUsageDto";
 import type { ContainerDto } from "./generated/ContainerDto";
 import type { LogLineDto } from "./generated/LogLineDto";
 import type { StoreAppDto } from "./generated/StoreAppDto";
 import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
 import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
 import type { StoreHomeDto } from "./generated/StoreHomeDto";
+import { mockUsage, mockUsageEntries } from "./mockAppsUsage";
 import { mockInstalled, mockJobsNow, mockRemoved } from "./mockJobs";
 import { SEEDS, type Seed } from "./mocks/storeSeeds";
 import { withPresence, presenceOverview } from "./mocks/presence";
@@ -87,8 +87,6 @@ function container(name: string, state: "running" | "exited", port: number | nul
   return { id: `${name}-0123456789ab`, name, project: null, service: name, image: `example/${name}:latest`, state, status: state === "running" ? "Up 2 hours" : "Exited (0) 5 minutes ago", ports: port ? [{ hostPort: port, containerPort: port, protocol: "tcp" }] : [] };
 }
 
-const usage = (): AppUsageDto => ({ cpuPercent: 3.4, memoryBytes: 412 * 1024 ** 2, containers: [{ name: "main", service: "main", cpuPercent: 3.4, memoryBytes: 412 * 1024 ** 2, memoryLimitBytes: 8 * 1024 ** 3 }] });
-
 const logs = (): LogLineDto[] =>
   Array.from({ length: 40 }, (_, i) => {
     const level = i % 9 === 8 ? "ERROR" : i % 7 === 3 ? "WARN" : i % 11 === 5 ? "DEBUG" : "INFO";
@@ -117,7 +115,8 @@ export function appsMockRoute(method: string, url: URL): unknown {
   }
   if (path === "/api/v1/apps") return withMockInstalls(overview());
   if (path === "/api/v1/apps/presence") return presenceOverview(withMockInstalls(overview()), mockJobsNow());
-  if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return usage();
+  if (path === "/api/v1/apps/usage") return mockUsageEntries(withMockInstalls(overview()).apps);
+  if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return mockUsage(2);
   if (/^\/api\/v1\/apps\/[^/]+\/logs$/.test(path)) return logs();
   if (method === "POST" && /^\/api\/v1\/apps\/[^/]+\/(start|stop|restart)$/.test(path)) return null;
   return undefined;

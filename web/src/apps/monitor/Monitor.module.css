@@ -76,9 +76,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.table th {
+.table thead th {
   position: sticky;
   top: 0;
+  z-index: 1;
   background: var(--surface);
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-footnote);
@@ -88,13 +89,37 @@
   border-bottom: 0.5px solid var(--separator);
 }
 
-.table td {
+.table td,
+.table tbody th {
   padding: var(--space-2) var(--space-4);
   border-bottom: 0.5px solid var(--separator);
   white-space: nowrap;
 }
 
-.table tr:last-child td {
+.table tbody th {
+  font-weight: var(--weight-semibold);
+  text-align: start;
+}
+
+/* The name stays in view while a narrow screen scrolls the other columns sideways. */
+.table .nameCol {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--surface);
+}
+
+.table thead .nameCol {
+  z-index: 2;
+}
+
+.appName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.table tr:last-child td,
+.table tr:last-child th {
   border-bottom: 0;
 }
 
@@ -123,6 +148,11 @@
 }
 
 @container (max-width: 620px) {
-  .hideNarrow { display: none; }
   .overview, .section { padding: 0 var(--space-4) var(--space-4); }
+}
+
+.barEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
