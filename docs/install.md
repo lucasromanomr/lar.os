@@ -16,6 +16,8 @@ LarOS turns a Raspberry Pi or a small PC into a home server: apps from a Store, 
 
 32-bit systems (armv7, i386) are not supported. LarOS runs as a system service as `root`, because it manages disks, mounts, network and Docker.
 
+The glibc requirement applies to the server binary. The disk tools also need `lsblk` with the `MOUNTPOINTS`, `FSSIZE` and `FSUSED` columns. The versions shipped with Debian 11 and Ubuntu 20.04 lack that combination.
+
 ### Programs LarOS uses when they are present
 
 LarOS installs as one program. Some features call programs from your system; without them, those features say what is missing and the rest works.
@@ -28,9 +30,9 @@ LarOS installs as one program. Some features call programs from your system; wit
 | Network and Wi-Fi settings | NetworkManager | preinstalled on Raspberry Pi OS Bookworm; `sudo apt install network-manager` |
 | Video and music playback, thumbnails | ffmpeg | `sudo apt install ffmpeg` |
 | Cloud drives | rclone | `sudo apt install rclone` |
-| Backups | restic (0.14 or later) | `sudo apt install restic` |
+| Backups | restic (0.14 or later) | `sudo apt install restic` if the available version is 0.14 or newer |
 | Tailscale remote access | Tailscale | see tailscale.com/download |
-| — always | `curl` | `sudo apt install curl` |
+| — always | `curl` and the system CA certificates | `sudo apt install curl ca-certificates` |
 
 ## Install
 
@@ -46,6 +48,8 @@ The script:
 2. downloads the newest **stable** release for your CPU from GitHub Releases, and checks its SHA-256;
 3. installs the program to `/opt/lar`, writes the settings file `/etc/lar/lar.env`, creates `/var/lib/lar` (LarOS's data) and `/DATA` (your files), and starts the `lar` service;
 4. prints the address to open, for example `http://192.168.1.20`.
+
+If only prereleases are available, use `--beta` to install one of them.
 
 Open that address in a browser on the same network. The first visit asks you to create the owner account and walks through language, name, time zone and appearance.
 
