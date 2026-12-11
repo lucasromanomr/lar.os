@@ -211,3 +211,9 @@
     scroll-padding-inline: var(--space-4);
   }
 }
+
+/* "Third party" next to the developer, for apps of an added store. */
+.sourceBadge {
+  margin-inline-start: var(--space-2);
+  vertical-align: middle;
+}

@@ -1,8 +1,10 @@
 import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
-import { AppIcon, Button, Card, EmptyState, Section, Spinner } from "@/design";
+import { AppIcon, Badge, Button, Card, EmptyState, Section, Spinner } from "@/design";
 import { t } from "@/i18n";
+import { useContext } from "react";
 import { DetailFacts } from "./DetailFacts";
+import { SourcesContext } from "./installed";
 import { GetButton } from "./GetButton";
 import { appGlyph, categoryName, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
@@ -20,6 +22,7 @@ export function AppDetail({ id }: { id: string }) {
 
 function DetailBody({ app }: { app: StoreAppDto }) {
   const glyph = appGlyph(app.category);
+  const thirdParty = useContext(SourcesContext).get(app.storeId)?.builtin === false;
   return (
     <article className={styles.detail}>
       <header className={`${styles.band} sq`} data-tone={glyph.tone}>
@@ -30,7 +33,10 @@ function DetailBody({ app }: { app: StoreAppDto }) {
           <div className={styles.heroText}>
             <h2 className={styles.name}>{app.name}</h2>
             <p className={styles.tagline}>{app.tagline}</p>
-            <p className={styles.developer}>{app.developer || app.author}</p>
+            <p className={styles.developer}>
+              {app.developer || app.author}
+              {thirdParty && <Badge className={styles.sourceBadge}>{t("apps.store.sources.thirdParty")}</Badge>}
+            </p>
             <div className={styles.heroActions}>
               <GetButton app={app} size="md" />
             </div>

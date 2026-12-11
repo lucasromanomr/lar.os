@@ -1,4 +1,4 @@
-import { Download, LayoutGrid, Package } from "@/design/icons";
+import { Download, Layers, LayoutGrid, Package } from "@/design/icons";
 import type { IconComponent } from "@/design/icons";
 import type { StoreCategoryDto } from "@/api/apps";
 import { AppIcon, type Tone } from "@/design";
@@ -17,7 +17,7 @@ type Props = {
 type Chip = { key: string; label: string; icon: IconComponent; tone: Tone; count: number | undefined; view: StoreView };
 
 /**
- * The store's own lists (every app, installed, updates) and every category as pills on one row
+ * The store's own lists (every app, installed, updates, sources) and every category as pills on one row
  * that scrolls sideways, for layouts without the sidebar.
  */
 export function CategoryChips({ categories, counts, onNavigate }: Props) {
@@ -25,6 +25,7 @@ export function CategoryChips({ categories, counts, onNavigate }: Props) {
     { key: "all", label: t("apps.store.all"), icon: LayoutGrid, tone: "indigo", count: undefined, view: { kind: "all" } },
     { key: "installed", label: t("apps.store.installed"), icon: Package, tone: "green", count: counts.installed, view: { kind: "installed" } },
     { key: "updates", label: t("apps.store.updates"), icon: Download, tone: "orange", count: counts.updates, view: { kind: "updates" } },
+    { key: "sources", label: t("apps.store.sources"), icon: Layers, tone: "graphite", count: undefined, view: { kind: "sources" } },
     ...categories.map((c): Chip => ({ key: `category:${c.name}`, label: categoryName(c.name), ...categoryGlyph(c.name), count: c.count, view: { kind: "category", name: c.name } })),
   ];
   return (

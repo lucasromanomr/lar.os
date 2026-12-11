@@ -1,4 +1,4 @@
-import { Download, LayoutGrid, Package, Sparkles } from "@/design/icons";
+import { Download, Layers, LayoutGrid, Package, Sparkles } from "@/design/icons";
 import type { IconComponent } from "@/design/icons";
 import type { StoreCategoryDto } from "@/api/apps";
 import { AppIcon, SearchField, Sidebar, SidebarItem, SidebarSection, type Tone } from "@/design";
@@ -26,6 +26,7 @@ export function StoreSidebar({ view, categories, counts, search, onSearch, onNav
     { view: { kind: "all" }, label: "apps.store.all", icon: LayoutGrid, tone: "indigo" },
     { view: { kind: "installed" }, label: "apps.store.installed", icon: Package, tone: "green", count: counts.installed },
     { view: { kind: "updates" }, label: "apps.store.updates", icon: Download, tone: "orange", count: counts.updates },
+    { view: { kind: "sources" }, label: "apps.store.sources", icon: Layers, tone: "graphite" },
   ];
   return (
     <Sidebar label={t("apps.store")}>
