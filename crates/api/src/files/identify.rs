@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use lar_domain::files::{FileIdentity, RelativePath};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::FilesState;
+use super::Files;
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -36,7 +36,7 @@ impl From<FileIdentity> for FileIdentityDto {
 
 /// `GET /api/v1/files/identify?path=<file>`: the content type of a file, for "Open With".
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Query(q): Query<IdentifyQuery>,
 ) -> Result<Json<FileIdentityDto>, ApiError> {
     let path = RelativePath::parse(&q.path)?;

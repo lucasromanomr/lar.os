@@ -4,8 +4,10 @@
 //! the public contract and never leak domain types to the wire directly.
 
 pub mod account;
+pub mod api_tokens;
 pub mod apps;
 pub mod auth;
+pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
@@ -22,6 +24,8 @@ pub mod mcp;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod notifications;
+pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
@@ -37,7 +41,10 @@ pub mod trial;
 pub mod two_factor;
 pub mod updates;
 pub mod users;
+pub mod vms;
 pub mod volumes;
+pub mod weather;
+pub mod wireguard;
 
 use axum::routing::{any, get};
 use axum::{Router, middleware};
@@ -53,6 +60,7 @@ pub fn router(state: AppState) -> Router {
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
     let routes = Router::new()
         .nest("/api/v1/account", account::routes(state.account.clone()))
+        .nest(api_tokens::PREFIX, api_tokens::routes(state.api_tokens.clone()))
         .nest("/api/v1/users", users::routes(state.users))
         .nest(
             two_factor::ACCOUNT_PREFIX,
@@ -84,18 +92,26 @@ pub fn router(state: AppState) -> Router {
         )
         .nest("/api/v1/shares", shares::routes(state.shares))
         .nest("/api/v1/ssh", ssh::routes(state.ssh))
+        .nest("/api/v1/wireguard", wireguard::routes(state.wireguard))
         .nest(
             "/api/v1/remote-mounts",
             remote_mounts::routes(state.remote_mounts),
         )
         .nest("/api/v1/cloud-drives", cloud_drives::routes(state.cloud_drives))
         .nest("/api/v1/power", power::routes(state.power))
+        .nest(
+            "/api/v1/notifications",
+            notifications::routes(state.notifications),
+        )
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
         .nest("/api/v1/volumes", volumes::routes(state.volumes))
+        .nest("/api/v1/vms", vms::routes(state.vms))
         .nest("/api/v1/docker/space", docker_space::routes(state.docker_space))
         .nest("/api/v1/imports", imports::routes(state.imports))
         .nest("/api/v1/updates", updates::routes(state.updates))
+        .nest("/api/v1/backups", backups::routes(state.backups))
+        .nest("/api/v1/weather", weather::routes(state.weather))
         .nest(
             "/api/v1/factory-reset",
             factory_reset::routes(state.factory_reset),
@@ -109,13 +125,17 @@ pub fn router(state: AppState) -> Router {
     let routes = account::track_sessions(routes, state.account);
     // Members reach only their account and what the desktop shows (`auth::member_may`).
     let routes = routes.route_layer(middleware::from_fn(auth::limit_members));
-    let protected = protect(routes, state.auth.clone());
+    // Requests made with an API token stay within its scope (`api_tokens::token_may`).
+    let routes = routes.route_layer(middleware::from_fn(api_tokens::limit_tokens));
+    // `Authorization: Bearer lar_…` stands in for the session cookie.
+    let protected = api_tokens::accept_tokens(protect(routes, state.auth.clone()), state.api_tokens.clone());
     // MCP forwards each tool to the routes above with the caller's credentials, so it needs
-    // only the session check; every rule applies again on the forwarded call.
+    // only the sign-in check; every rule applies again on the forwarded call.
     let mcp = mcp::routes(mcp::McpState {
         api: protected.clone(),
     });
     let mcp = protect(Router::new().nest(mcp::PATH, mcp), state.auth.clone());
+    let mcp = api_tokens::accept_tokens(mcp, state.api_tokens);
 
     let app = Router::new()
         .route("/api/health", get(|| async { "ok" }))

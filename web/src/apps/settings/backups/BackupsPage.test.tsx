@@ -1,0 +1,88 @@
+// @vitest-environment happy-dom
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { setTransport } from "@/api/client";
+import { backupsMock } from "@/api/mocks/backups";
+import { json } from "@/api/mocks/respond";
+import { t } from "@/i18n";
+import { BackupsPage } from "./BackupsPage";
+
+afterEach(() => setTransport(() => Promise.reject(new Error("no network in tests"))));
+
+/** Serves the page from the `VITE_MOCK` backend and records every change. */
+function serveMock(calls: string[]) {
+  setTransport((url, init) => {
+    const method = init?.method ?? "GET";
+    if (method !== "GET") calls.push(`${method} ${url}`);
+    const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+    return Promise.resolve(backupsMock(method, new URL(url, "http://lar.test"), body) ?? new Response(null, { status: 404 }));
+  });
+}
+
+const openMenu = (name: string) => fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+
+describe("BackupsPage", () => {
+  it("lists plans and starts a backup now", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    expect(await screen.findByText("Diário")).toBeTruthy();
+    openMenu(t("settings.backups.more", { name: "Diário" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("settings.backups.runNow") }));
+    await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans/1/run"));
+  });
+
+  it("shows the last run and restores a copy into a folder after asking", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    fireEvent.click(await screen.findByText("Diário"));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(/left out: \/DATA\/Media/)).toBeTruthy();
+    const menus = await within(sheet).findAllByRole("button", { name: t("settings.backups.restore.menu", { name: "jellyfin" }) });
+    fireEvent.keyDown(menus[0]!, { key: "Enter" });
+    expect(screen.getByRole("menuitem", { name: t("settings.backups.restore.appAction", { name: "jellyfin" }) })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: t("settings.backups.restore.folderAction") }));
+    expect(calls).toEqual([]);
+    await act(async () => void fireEvent.click(await screen.findByRole("button", { name: t("settings.backups.restore.confirm") })));
+    await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans/1/snapshots/bb22cc30/restore"));
+    expect(await screen.findByText(t("settings.backups.restore.done", { name: "jellyfin" }))).toBeTruthy();
+  });
+
+  it("creates a plan after checking the form", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    fireEvent.click(await screen.findByText(t("settings.backups.add")));
+    const save = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: t("settings.backups.form.save") })));
+    await save();
+    expect(screen.getByText(t("settings.backups.form.passwordShort"))).toBeTruthy();
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(t(label as never)), { target: { value } });
+    fill("settings.backups.form.name", "Nuvem");
+    fill("settings.backups.form.folder", "Volumes/Drive/LarOS");
+    fill("settings.backups.form.password", "a long secret phrase");
+    fill("settings.backups.form.confirm", "a long secret phrase");
+    fireEvent.click(screen.getByRole("switch", { name: t("settings.backups.form.allApps") }));
+    await save();
+    await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans"));
+    expect(await screen.findByText("Nuvem")).toBeTruthy();
+  });
+
+  it("asks before removing a plan", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    await screen.findByText("Nuvem");
+    openMenu(t("settings.backups.more", { name: "Nuvem" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("settings.backups.delete") }));
+    const dialog = await screen.findByRole("dialog");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: t("settings.backups.delete") })));
+    await waitFor(() => expect(calls).toContain("DELETE /api/v1/backups/plans/2"));
+  });
+
+  it("says when restic is missing", async () => {
+    setTransport(() => Promise.resolve(json(200, { available: false, busy: false, plans: [], restore: null })));
+    render(<BackupsPage />);
+    expect(await screen.findByText(t("settings.backups.engineTitle"))).toBeTruthy();
+  });
+});

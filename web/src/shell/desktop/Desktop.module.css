@@ -47,6 +47,8 @@
 
 .statusPill {
   position: absolute;
+  /* Above the desktop's context-menu backdrop (z 1), so the search button takes clicks. */
+  z-index: 2;
   top: calc(20px + var(--safe-top));
   left: calc(20px + var(--safe-left));
   display: flex;

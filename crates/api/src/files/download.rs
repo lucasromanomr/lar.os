@@ -1,12 +1,12 @@
 use axum::body::Body;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use lar_domain::DomainError;
 use lar_domain::files::{ByteRange, Download, RelativePath};
 use serde::Deserialize;
 
-use super::{FilesState, flag};
+use super::{Files, flag};
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -17,7 +17,7 @@ pub struct DownloadQuery {
 
 /// `GET /api/v1/files/download?path=<file>[&inline=1]`, streamed, with single `Range` support.
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Query(q): Query<DownloadQuery>,
     request_headers: HeaderMap,
 ) -> Result<Response, ApiError> {
@@ -31,8 +31,22 @@ pub async fn handle(
     } else {
         "attachment"
     };
-    respond(download, disposition)
+    let modified = match &download {
+        Download::Full { entry, .. } | Download::Partial { entry, .. } => {
+            Some(super::rfc3339(entry.modified))
+        }
+        Download::RangeNotSatisfiable { .. } => None,
+    };
+    let mut response = respond(download, disposition)?;
+    if let Some(modified) = modified {
+        // The text editor sends this back when saving, to catch changes made elsewhere.
+        response.headers_mut().insert(MODIFIED_HEADER, value(modified)?);
+    }
+    Ok(response)
 }
+
+/// Header with the file's `modified` (RFC 3339, as listings show it) on signed-in downloads.
+pub const MODIFIED_HEADER: &str = "x-lar-modified";
 
 /// The single byte range of the request's `Range` header, if it has a usable one.
 /// Also used by public share-link downloads.

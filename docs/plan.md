@@ -39,7 +39,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3b.4 Docker space: usage, reviewed cleanup, weekly image cleanup | `feature/docker-cleanup` | Apps and Store | 🔄 |
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
 | 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | ⏳ |
-| 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ⏳ |
+| 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ✅ |
 
 ## Stage 4: System 🔄
 | Track | Front | Status |
@@ -63,9 +63,9 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
 | 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; "SSH only over the tailnet" in Settings > Advanced (`docs/features/ssh.md`) |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
-| 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
-| 5c Encrypted, scheduled backup with restore | Core | ⏳ |
-| 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); next passkeys, members' Files home |
+| 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | 🔄 WireGuard server API (`docs/features/wireguard.md`); screen next; DDNS ⏳ |
+| 5c Encrypted, scheduled backup with restore: plans, runs, restore (API) 🔄; Settings page, schedule, restore test (D6) | Core | 🔄 |
+| 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); passkeys (`docs/features/passkeys.md`); members' Files home folder (`docs/features/member-home.md`); next per-app/folder/share permissions |
 | 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
 
 ## Stage 6: Parity with Home io 2.0 (local features) ⏳
@@ -76,7 +76,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
 | L9 | Export and import settings with a password | Core |
 | L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
-| L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 | Core + Interface |
+| L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 — 🟡 search on desktop and handheld done (`docs/features/global-search.md`); FTS5 file index to do | Core + Interface |
 | L12 | Monitor history (1 hour and 1 day) | Core |
 | L13 | Link shortcuts on the desktop ✅ | Interface |
 | L14 | Custom app from Compose, URL, `docker run` or a form ✅ | Apps and Store |
@@ -90,8 +90,8 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
 | — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info, sidebar, compress and extract API ⏳) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
-| — | Virtual machines (libvirt) | Apps and Store |
-| — | MCP with per-agent keys and action approval | Core |
+| — | Virtual machines (libvirt) 🔄: support check, list, power, delete; next: create, console | Apps and Store |
+| — | MCP with per-agent keys and action approval (API tokens 🔄) | Core |
 
 ## Stage 7: Migration 🔄
 | Track | Front | Status |

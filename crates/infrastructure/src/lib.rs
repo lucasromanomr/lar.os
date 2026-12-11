@@ -2,8 +2,10 @@
 //! outside systems. Each adapter implements one domain port, one per file.
 
 pub mod account;
+pub mod api_tokens;
 pub mod apps;
 pub mod auth;
+pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
@@ -19,6 +21,8 @@ pub mod links;
 pub mod media;
 pub mod migration;
 pub mod network;
+pub mod notifications;
+pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
@@ -32,6 +36,9 @@ pub mod terminal;
 pub mod two_factor;
 pub mod updates;
 pub mod users;
+pub mod vms;
 pub mod volumes;
+pub mod weather;
+pub mod wireguard;
 
 pub use sqlx::SqlitePool;

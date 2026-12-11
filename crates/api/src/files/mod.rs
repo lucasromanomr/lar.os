@@ -7,6 +7,7 @@ mod entry;
 mod extract;
 mod folder_tags;
 mod get_sidebar;
+mod homes;
 mod identify;
 mod info;
 mod list;
@@ -15,6 +16,7 @@ mod move_entry;
 mod rename;
 mod restore_from_trash;
 mod resumable;
+mod save_text;
 mod search;
 mod set_sidebar;
 mod set_tags;
@@ -25,12 +27,12 @@ mod upload;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
-    StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 
 pub use compress::CompressRequest;
@@ -41,6 +43,7 @@ pub use entry::{EntryDto, EntryKindDto};
 pub use extract::ExtractRequest;
 pub use folder_tags::{FolderTagsDto, TaggedItemDto};
 pub use get_sidebar::SidebarDto;
+pub use homes::{Files, HomeFolders, Homes};
 pub use identify::FileIdentityDto;
 pub use info::EntryInfoDto;
 pub use list::ListingDto;
@@ -60,6 +63,7 @@ pub struct FilesState {
     pub download: DownloadFile,
     pub thumbnail: GetThumbnail,
     pub upload: UploadFile,
+    pub save_text: SaveText,
     pub start_upload: StartUpload,
     pub upload_status: UploadStatus,
     pub append_upload: AppendUpload,
@@ -82,6 +86,8 @@ pub struct FilesState {
     pub list_trash: ListTrash,
     pub restore: RestoreFromTrash,
     pub delete_from_trash: DeleteFromTrash,
+    /// Members' home folders; `None` lets every user see the whole files root.
+    pub homes: Homes,
 }
 
 /// Routes under `/api/v1/files`.
@@ -100,6 +106,7 @@ pub fn routes(state: FilesState) -> Router {
                 .delete(resumable::cancel::handle)
                 .layer(DefaultBodyLimit::disable()),
         )
+        .route("/text", put(save_text::handle).layer(DefaultBodyLimit::disable()))
         .route("/mkdir", post(create_dir::handle))
         .route("/rename", post(rename::handle))
         .route("/move", post(move_entry::handle))

@@ -17,6 +17,7 @@ lar-api = { path = "crates/api" }
 lar-compose = { path = "libs/compose" }
 lar-mcp = { path = "libs/mcp" }
 lar-totp = { path = "libs/totp" }
+lar-webauthn = { path = "libs/webauthn" }
 
 async-trait = "0.1"
 thiserror = "2"
@@ -46,6 +47,7 @@ if-addrs = "0.16"
 instant-acme = { version = "0.8", default-features = false, features = ["hyper-rustls", "rcgen", "ring", "time"] }
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 kamadak-exif = "0.6"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "rustls-platform-verifier"] }
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
@@ -54,6 +56,7 @@ sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio",
 ts-rs = "12"
 portable-pty = "0.9"
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls-no-provider"] }
+ring = "0.17"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring", "x509-parser"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 tempfile = "3"
@@ -69,6 +72,7 @@ time = { version = "0.3", features = ["formatting"] }
 tokio-util = { version = "0.7", features = ["io"] }
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
+x25519-dalek = { version = "3", features = ["static_secrets"] }
 xattr = "1.7"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 zbus = { version = "6", default-features = false, features = ["tokio"] }

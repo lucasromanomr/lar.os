@@ -1,7 +1,9 @@
 import { SlidersHorizontal } from "@/design/icons";
 import { Popover } from "radix-ui";
 import { locale, t } from "@/i18n";
+import { NotificationBell } from "../common/notifications/NotificationBell";
 import { useNow } from "../common/useNow";
+import { isAdmin } from "@/auth/currentUser";
 import { ControlCenter } from "./ControlCenter";
 import styles from "./Desktop.module.css";
 
@@ -10,7 +12,7 @@ const day = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", 
 
 type Props = { username: string; onAbout: () => void; onSettings: () => void; onSignOut: () => void };
 
-/** Bottom-right glass pill: time and date, and the Control Center button. */
+/** Bottom-right glass pill: time and date, the notification bell (administrators) and the Control Center button. */
 export function ClockPill(props: Props) {
   const now = useNow();
   return (
@@ -20,6 +22,7 @@ export function ClockPill(props: Props) {
         <span className={styles.clockDate}>{day.format(now)}</span>
       </time>
       <span className={styles.pillDivider} aria-hidden="true" />
+      {isAdmin() && <NotificationBell className={styles.pillButton} side="top" />}
       <Popover.Root>
         <Popover.Trigger asChild>
           <button type="button" className={styles.pillButton} aria-label={t("shell.controlCenter")} title={t("shell.controlCenter")}>
