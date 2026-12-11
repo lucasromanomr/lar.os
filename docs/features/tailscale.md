@@ -16,7 +16,7 @@ Reach LarOS from anywhere through the devices on the owner's tailnet, without op
 | `needsLogin` | Service up, not signed in | Sign-in link and QR code |
 | `starting` | Signed in, connecting | Spinner |
 | `running` | Connected | Tailnet name, `100.x` IPs, `*.ts.net` name, devices on the tailnet |
-| `stopped` | Signed in but down (`tailscale down`) | Turn on button |
+| `stopped` | Signed in but turned off (`tailscale down`) | "Turned off" badge, one-tap Turn on with the kept options |
 
 State is read on demand (`tailscale status --json` answers in milliseconds, so there is no cache); no background task exists only for this. A sign-in link is only passed on when it is an `https://` link.
 
@@ -28,11 +28,20 @@ State is read on demand (`tailscale status --json` answers in milliseconds, so t
 ## Sign-in
 Two ways:
 1. **Link** (default): LarOS runs `tailscale up` without a key, in the background for up to 15 minutes, and reads the sign-in URL from the state (`AuthURL`). The UI shows the link and a QR code to open on the phone. When the state becomes `running`, the screen moves on by itself.
-2. **Auth key**: the owner pastes a `tskey-auth-…` key. LarOS writes it to a temporary `0600` file and passes `--auth-key=file:<file>`, so the key never shows in the process list; the file is deleted right after, on success or failure. The key is not kept.
+2. **Auth key**: the owner pastes a `tskey-auth-…` key. LarOS writes it to a temporary `0600` file and passes `--auth-key=file:<file>`, so the key never shows in the process list; the file is deleted right after, on success or failure. With "Keep the key on this server" (on by default) the key is kept, see below.
 
 Every `up` runs with `--reset`, so the options sent are the whole configuration and one left out is really off, and with `--accept-dns=false`, so the server keeps its own DNS setup. Options (all off by default): `--hostname` (default: server name), `--ssh` (Tailscale SSH), `--advertise-exit-node` (LarOS becomes an exit to the home internet) and `--advertise-routes=<home network>` (reach other home devices through the tailnet; the private IPv4 networks of the physical interfaces, never Docker bridges or VPNs). The last two still need approval in the Tailscale admin console; the UI says so.
 
-Sign out: `tailscale logout`, with confirmation.
+Sign out: `tailscale logout`.
+
+## Turning off and back on (kept options and key)
+The owner can turn Tailscale off without losing anything, and turn it back on with one tap.
+
+- After every successful `up`, LarOS keeps its options (name, SSH, exit node, home network) in `tailscale_settings` (one row). A key typed with "Keep the key" on is kept too; typed with it off, any kept key is dropped; with no key typed, the kept one stays. The key stays in the database (root-only, like the Cloudflare tokens), is never logged and never returned: the API only says `hasKey`. A reusable key is needed for it to work more than once; the key steps say so.
+- **Turn off** = `tailscale down`. The node stays signed in, the client keeps it off across reboots, and published apps stop answering (their serve entries stay, so they come back with Tailscale). Before it runs, the dialog warns when the page itself came through Tailscale (a `*.ts.net` name or a tailnet address) and how many published apps stop.
+- **Turn on** (`POST /resume`) runs `up` again with the kept options. When the server must sign in again (signed out, node key expired) the kept key is used, so even then no paste is needed. A node still signed in never gets the key. Before anything is kept (a server joined by an older LarOS), the options are read from the client's own settings (`tailscale debug prefs`, which has no private keys), so turning it back on never resets the name, SSH or the advertised network.
+- **Forget key** deletes only the kept key; Tailscale stays as it is.
+- **Never locked out**: while SSH only takes sign-ins from the tailnet (`docs/features/ssh.md`) and the SSH service is on, turning off and signing out are refused with 409 `tailscale_needed_by_ssh`, and the dialog says to allow other networks in Settings > Advanced first. The web UI itself keeps answering on the home network whatever Tailscale does.
 
 ## HTTPS on the tailnet
 - With HTTPS enabled on the tailnet (Tailscale admin console, MagicDNS + HTTPS), LarOS requests the certificate for the machine's `*.ts.net` name with `tailscale cert --cert-file … --key-file …` into `LAR_DATA_DIR/certificates/tailscale/` and hands it to the gateway. The address becomes `https://<machine>.<tailnet>.ts.net`.
@@ -65,8 +74,11 @@ Port 443 is never used for an exposure: on the tailnet it keeps reaching LarOS i
 | `GET /status` | State, name, IPs, `ts.net` name, tailnet HTTPS, devices, sign-in URL when there is one |
 | `POST /install` | Install (202; 409 when installed or installing) |
 | `POST /service` | Enable and start `tailscaled` (204) |
-| `POST /up` | `{ authKey?, hostname?, ssh, exitNode, advertiseLan }` (204; the key is used once, never stored) |
-| `POST /down`, `POST /logout` | Turn off / sign out (204; 503 when the service is down) |
+| `POST /up` | `{ authKey?, hostname?, ssh, exitNode, advertiseLan, rememberKey }` (204; the options are kept, the key only with `rememberKey`) |
+| `POST /down`, `POST /logout` | Turn off / sign out (204; 503 when the service is down; 409 `tailscale_needed_by_ssh` while SSH is tailnet-only) |
+| `POST /resume` | Turn back on with the kept options and key (204) |
+| `GET /settings` | `{ saved, hasKey, hostname, ssh, exitNode, advertiseLan, sshNeedsTailnet }` (never the key) |
+| `DELETE /saved-key` | Forget the kept key (204) |
 | `GET /exposures` | `[{ id, routeId, mode, port, active }]`; the app is at `https://<dnsName>:<port>` |
 | `POST /exposures` | `{ routeId, mode: "tailnet" \| "funnel", port, confirmFunnel? }` (201; 409 when the port is taken) |
 | `DELETE /exposures/{id}` | Stop publishing (204; 503 while `tailscaled` is down) |

@@ -11,6 +11,7 @@ import type { ExposureDto } from "./generated/ExposureDto";
 import type { PublicationDto } from "./generated/PublicationDto";
 import type { PublishBody } from "./generated/PublishBody";
 import type { RouteDto } from "./generated/RouteDto";
+import type { TailscaleSettingsDto } from "./generated/TailscaleSettingsDto";
 import type { TailscaleStatusDto } from "./generated/TailscaleStatusDto";
 import type { TunnelDto } from "./generated/TunnelDto";
 import type { UpRequest } from "./generated/UpRequest";
@@ -36,6 +37,11 @@ export const tailscaleApi = {
   startService: () => request<void>("POST", "/v1/tailscale/service"),
   up: (body: UpRequest) => request<void>("POST", "/v1/tailscale/up", body),
   down: () => request<void>("POST", "/v1/tailscale/down"),
+  /** Turns Tailscale back on with the kept options (and the kept key when it must sign in again). */
+  resume: () => request<void>("POST", "/v1/tailscale/resume"),
+  /** The kept options and whether a key is kept; the key itself never comes back. */
+  settings: () => request<TailscaleSettingsDto>("GET", "/v1/tailscale/settings"),
+  forgetKey: () => request<void>("DELETE", "/v1/tailscale/saved-key"),
   logout: () => request<void>("POST", "/v1/tailscale/logout"),
   exposures: () => request<ExposureDto[]>("GET", "/v1/tailscale/exposures"),
   expose: (body: CreateExposureRequest) => request<ExposureDto>("POST", "/v1/tailscale/exposures", body),

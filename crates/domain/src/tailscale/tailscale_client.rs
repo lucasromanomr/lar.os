@@ -18,6 +18,12 @@ pub trait TailscaleClient: Send + Sync {
     /// Brings the node up with exactly these options. Without an auth key it
     /// returns once the sign-in has started; the link then shows in [`Self::status`].
     async fn up(&self, options: &UpOptions) -> Result<(), DomainError>;
+    /// The options the client runs with now, read from its own settings (they
+    /// outlive `down`). The auth key is never part of them. `None` when the
+    /// client cannot tell.
+    async fn current_options(&self) -> Result<Option<UpOptions>, DomainError> {
+        Ok(None)
+    }
     /// Disconnects but stays signed in.
     async fn down(&self) -> Result<(), DomainError>;
     /// Signs out of the tailnet.

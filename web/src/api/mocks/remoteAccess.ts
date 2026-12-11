@@ -6,6 +6,7 @@ import type { CertificateDto } from "../generated/CertificateDto";
 import type { ExposureDto } from "../generated/ExposureDto";
 import type { PublicationDto } from "../generated/PublicationDto";
 import type { RouteDto } from "../generated/RouteDto";
+import type { TailscaleSettingsDto } from "../generated/TailscaleSettingsDto";
 import type { TailscaleStatusDto } from "../generated/TailscaleStatusDto";
 import type { TunnelDto } from "../generated/TunnelDto";
 import { type MockRoute, json, noContent } from "./respond";
@@ -28,6 +29,9 @@ let tailscale: TailscaleStatusDto = {
     { name: "iphone", dnsName: "iphone.tail1234.ts.net", os: "iOS", online: true, ips: ["100.64.0.2"] },
     { name: "macbook", dnsName: "macbook.tail1234.ts.net", os: "macOS", online: false, ips: ["100.64.0.3"] },
   ],
+};
+let tailscaleSettings: TailscaleSettingsDto = {
+  saved: true, hasKey: true, hostname: "laros", ssh: false, exitNode: false, advertiseLan: true, sshNeedsTailnet: false,
 };
 let exposures: ExposureDto[] = [{ id: 1, routeId: 1, mode: "tailnet", port: 8443, active: true }];
 let tunnel: TunnelDto = { configured: true, tunnelId: "6ff42ae2-765d-4adf-8112-31c55c1551ef", connector: "running", apiTokenConfigured: true, connections: 4 };
@@ -66,8 +70,15 @@ function tailscaleRoute(method: string, path: string, body: Body): Response | un
   }
   const exposure = /^\/api\/v1\/tailscale\/exposures\/(\d+)$/.exec(path);
   if (exposure) return (exposures = exposures.filter((e) => e.id !== Number(exposure[1]))), noContent();
+  if (path === "/api/v1/tailscale/settings") return json(200, tailscaleSettings);
+  if (path === "/api/v1/tailscale/saved-key") tailscaleSettings = { ...tailscaleSettings, hasKey: false };
   if (path === "/api/v1/tailscale/down") tailscale = { ...tailscale, state: "stopped" };
-  if (path === "/api/v1/tailscale/up") tailscale = { ...tailscale, state: "running" };
+  if (path === "/api/v1/tailscale/resume") tailscale = { ...tailscale, state: "running" };
+  if (path === "/api/v1/tailscale/up") {
+    tailscale = { ...tailscale, state: "running" };
+    const hasKey = body.authKey ? Boolean(body.rememberKey) : tailscaleSettings.hasKey;
+    tailscaleSettings = { ...tailscaleSettings, saved: true, hasKey, ssh: Boolean(body.ssh), advertiseLan: Boolean(body.advertiseLan) };
+  }
   if (path.startsWith("/api/v1/tailscale/")) return noContent();
   return undefined;
 }

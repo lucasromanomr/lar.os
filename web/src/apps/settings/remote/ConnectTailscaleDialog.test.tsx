@@ -24,6 +24,19 @@ describe("ConnectTailscaleDialog", () => {
 
     fireEvent.change(field, { target: { value: "tskey-auth-k123-abc" } });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-    await waitFor(() => expect(onConnect).toHaveBeenCalledWith(expect.objectContaining({ authKey: "tskey-auth-k123-abc" })));
+    await waitFor(() => expect(onConnect).toHaveBeenCalledWith(expect.objectContaining({ authKey: "tskey-auth-k123-abc", rememberKey: true })));
+  });
+
+  it("starts from the kept options and can leave the key out", async () => {
+    const onConnect = vi.fn(() => Promise.resolve(null));
+    const initial = { saved: true, hasKey: true, hostname: "lar-pi", ssh: true, exitNode: true, advertiseLan: false, sshNeedsTailnet: false };
+    render(<ConnectTailscaleDialog initial={initial} onCancel={() => {}} onConnect={onConnect} />);
+    expect(screen.getByText("A key is already kept: leave the field empty to use it.")).toBeTruthy();
+    expect((screen.getByLabelText("Device name (optional)") as HTMLInputElement).value).toBe("lar-pi");
+    fireEvent.click(screen.getByRole("switch", { name: "Keep the key on this server" }));
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(onConnect).toHaveBeenCalledWith(
+      { ssh: true, exitNode: true, advertiseLan: false, rememberKey: false, hostname: "lar-pi" },
+    ));
   });
 });

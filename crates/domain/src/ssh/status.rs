@@ -14,6 +14,12 @@ pub struct SshStatus {
 }
 
 impl SshStatus {
+    /// Turning Tailscale off now would leave nobody able to sign in over SSH:
+    /// the service is on (or comes back at boot) and only takes the tailnet.
+    pub fn needs_tailnet(&self) -> bool {
+        self.installed && self.tailnet_only && (self.running || self.enabled_at_boot)
+    }
+
     /// The two switches the owner sees: on (running and at boot) and tailnet only.
     pub fn settings(&self) -> SshSettings {
         SshSettings {
@@ -30,4 +36,40 @@ pub struct SshSettings {
     pub enabled: bool,
     /// Sign-ins only from tailnet addresses (and the server itself).
     pub tailnet_only: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_live_tailnet_only_server_needs_the_tailnet() {
+        let on = SshStatus {
+            installed: true,
+            running: true,
+            enabled_at_boot: true,
+            tailnet_only: true,
+        };
+        assert!(on.needs_tailnet());
+        assert!(
+            SshStatus { running: false, ..on }.needs_tailnet(),
+            "comes back at boot"
+        );
+        assert!(
+            !SshStatus {
+                tailnet_only: false,
+                ..on
+            }
+            .needs_tailnet()
+        );
+        assert!(
+            !SshStatus {
+                running: false,
+                enabled_at_boot: false,
+                ..on
+            }
+            .needs_tailnet()
+        );
+        assert!(!SshStatus::default().needs_tailnet());
+    }
 }
