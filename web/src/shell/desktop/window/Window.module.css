@@ -125,6 +125,16 @@
   gap: var(--space-2);
 }
 
+/* The app's control (sidebar toggle) beside the window's own, a little apart from them. */
+.accessory {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.accessory:not(:empty) {
+  margin-right: var(--space-2);
+}
+
 .body {
   position: relative;
   flex: 1;

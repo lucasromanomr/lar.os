@@ -1,6 +1,8 @@
 import { type CSSProperties, type MouseEvent, type ReactNode, useRef } from "react";
+import { createPortal } from "react-dom";
 import { IconButton } from "../../components/IconButton/IconButton";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import { useTitleSlot } from "../../hooks/titleSlot";
 import { PanelLeft } from "../../icons";
 import { cx } from "../../lib/cx";
 import styles from "./SplitView.module.css";
@@ -23,10 +25,12 @@ export type SplitViewProps = {
   /** Accessible name of the scrim that dismisses the floating sidebar. */
   dismissLabel?: string;
   /**
-   * A button at the top of the sidebar that collapses it (see `useSidebarOpen`). While the
-   * sidebar is collapsed the app shows its own button to bring it back, usually in its header.
+   * The button that collapses and brings back the sidebar (see `useSidebarOpen`). In a window
+   * it sits in the title bar, next to the window controls, in the same spot open or collapsed.
+   * Without a title bar (full screen) it sits at the top of the sidebar, and while the sidebar
+   * is collapsed the app shows its own button to bring it back, usually in its header.
    */
-  sidebarToggle?: { label: string; onToggle: () => void };
+  sidebarToggle?: { label: string; showLabel: string; onToggle: () => void };
   children: ReactNode;
   className?: string;
 };
@@ -39,6 +43,7 @@ export type SplitViewProps = {
 export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, onDismiss, dismissLabel, sidebarToggle, children, className }: SplitViewProps) {
   const root = useRef<HTMLDivElement>(null);
   const width = useElementWidth(root);
+  const slot = useTitleSlot();
   const floating = onDismiss !== undefined && sidebarVisible && width > 0 && width <= FLOATING_PX;
   // Clicks from the keyboard bubble too, so picking an entry with Enter or Space also dismisses.
   const dismissOnPick = (event: MouseEvent) => event.target instanceof Element && event.target.closest("button") && onDismiss?.();
@@ -46,7 +51,7 @@ export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, 
     <div ref={root} className={cx(styles.split, className)} style={{ "--sidebar-w": `${sidebarWidth}px` } as CSSProperties}>
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- listens to its buttons' clicks */}
       <div className={styles.sidebar} hidden={!sidebarVisible} onClick={floating ? dismissOnPick : undefined}>
-        {sidebarToggle && (
+        {sidebarToggle && !slot && (
           <div className={styles.sidebarBar}>
             <IconButton label={sidebarToggle.label} variant="ghost" pressed onClick={sidebarToggle.onToggle}>
               <PanelLeft aria-hidden="true" />
@@ -56,6 +61,12 @@ export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, 
         {sidebar}
       </div>
       <main className={cx(styles.panel, "sq")}>{children}</main>
+      {sidebarToggle && slot && createPortal(
+        <IconButton label={sidebarVisible ? sidebarToggle.label : sidebarToggle.showLabel} variant="ghost" size="md" pressed={sidebarVisible} onClick={sidebarToggle.onToggle}>
+          <PanelLeft aria-hidden="true" />
+        </IconButton>,
+        slot,
+      )}
       {floating && <button type="button" className={styles.scrim} aria-label={dismissLabel} onClick={onDismiss} />}
     </div>
   );

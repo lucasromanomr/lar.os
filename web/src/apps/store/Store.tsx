@@ -2,7 +2,7 @@ import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { useMemo, useState } from "react";
 import { appsApi, storeApi } from "@/api/apps";
 import { jobsApi } from "@/api/appJobs";
-import { IconButton, PageHeader, SearchField, SplitView, useMediaQuery, useSidebarOpen } from "@/design";
+import { IconButton, PageHeader, SearchField, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
 import { DEFAULT_OPTIONS, storeInstalledCount, updatesByStoreId, type ListOptions } from "./filters";
@@ -27,6 +27,8 @@ export function Store() {
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
   const [sidebarOpen, setSidebarOpen, toggleSidebar] = useSidebarOpen("store");
+  // In a window the toggle lives in the title bar; full screen, the header brings the sidebar back.
+  const titleSlot = useTitleSlot();
   const [picked, setPicked] = useState<StoreView>({ kind: "discover" });
   const [detail, setDetail] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -67,7 +69,7 @@ export function Store() {
     <IconButton label={t("common.back")} onClick={back}>
       <ChevronLeft aria-hidden="true" />
     </IconButton>
-  ) : stacked || sidebarOpen ? undefined : (
+  ) : stacked || sidebarOpen || titleSlot ? undefined : (
     <IconButton label={t("common.showSidebar")} pressed={false} onClick={toggleSidebar} variant="ghost">
       <PanelLeft aria-hidden="true" />
     </IconButton>
@@ -83,7 +85,7 @@ export function Store() {
     <UpdatesContext.Provider value={updateMap}>
     <SourcesContext.Provider value={sourceMap}>
       <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
-      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")} sidebarToggle={{ label: t("common.hideSidebar"), onToggle: toggleSidebar }}>
+      onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")} sidebarToggle={stacked ? undefined : { label: t("common.hideSidebar"), showLabel: t("common.showSidebar"), onToggle: toggleSidebar }}>
         <PageHeader
           leading={leading}
           title={detail ? "" : title}
