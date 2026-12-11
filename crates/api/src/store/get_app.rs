@@ -1,6 +1,7 @@
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use lar_domain::store::{AppId, Language, StoreApp};
+use lar_application::store::ListedApp;
+use lar_domain::store::{AppId, Language};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -30,12 +31,15 @@ pub struct StoreAppDto {
     pub web_path: String,
     pub version: String,
     pub updated_at: Option<String>,
+    /// Whether the app is made for this server's architecture (only those can be installed).
+    pub runs_here: bool,
     /// The catalog's original Compose file.
     pub compose: String,
 }
 
 impl StoreAppDto {
-    fn new(a: &StoreApp, lang: Language) -> Self {
+    fn new(listed: &ListedApp, lang: Language) -> Self {
+        let a = &listed.app;
         Self {
             id: a.id.to_string(),
             store_id: a.store_id.clone(),
@@ -55,6 +59,7 @@ impl StoreAppDto {
             web_path: a.web_path.clone(),
             version: a.version.clone(),
             updated_at: a.updated_at.clone(),
+            runs_here: listed.runs_here,
             compose: a.compose.clone(),
         }
     }
