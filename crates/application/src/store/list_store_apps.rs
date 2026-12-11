@@ -1,18 +1,39 @@
+use std::cmp::Reverse;
 use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::store::{CatalogCache, SearchText, StoreApp};
 
-/// Which apps to list. Empty filter: all of them.
+/// Order of a store listing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum StoreSort {
+    /// By name, ignoring case and accents (the catalog's own order).
+    #[default]
+    Name,
+    /// Most recently changed in the catalog first; apps without a date last, by name.
+    Updated,
+}
+
+/// Which apps to list. Empty filter: every app that runs here, by name.
 #[derive(Debug, Clone, Default)]
 pub struct StoreAppFilter {
     /// Category name, ignoring case.
     pub category: Option<String>,
     pub query: Option<SearchText>,
+    /// Also list apps made for other architectures (marked as not running here).
+    pub all_architectures: bool,
+    pub sort: StoreSort,
 }
 
-/// Use case: browse and search the store, sorted by name. Only apps that run
-/// on this server are listed when its architecture is known.
+/// One app of a listing and whether it runs on this server.
+#[derive(Debug, Clone)]
+pub struct ListedApp {
+    pub app: Arc<StoreApp>,
+    pub runs_here: bool,
+}
+
+/// Use case: browse and search the store. Only apps that run on this server
+/// are listed, unless the filter asks for every architecture.
 #[derive(Clone)]
 pub struct ListStoreApps {
     cache: Arc<dyn CatalogCache>,
@@ -28,29 +49,38 @@ impl std::fmt::Debug for ListStoreApps {
 }
 
 impl ListStoreApps {
-    /// `arch` is the server's Docker platform (`arm64` on the Pi); `None` lists everything.
+    /// `arch` is the server's Docker platform (`arm64` on the Pi); `None` means every app runs.
     pub fn new(cache: Arc<dyn CatalogCache>, arch: Option<String>) -> Self {
         Self { cache, arch }
     }
 
     /// No catalog yet (first start without network): an empty list.
-    pub async fn execute(&self, filter: &StoreAppFilter) -> Result<Vec<Arc<StoreApp>>, DomainError> {
+    pub async fn execute(&self, filter: &StoreAppFilter) -> Result<Vec<ListedApp>, DomainError> {
         let Some(catalog) = self.cache.current() else {
             return Ok(Vec::new());
         };
-        Ok(catalog
+        let mut listed: Vec<ListedApp> = catalog
             .apps()
             .iter()
-            .filter(|a| self.arch.as_deref().is_none_or(|arch| a.supports(arch)))
-            .filter(|a| {
+            .map(|a| ListedApp {
+                runs_here: self.arch.as_deref().is_none_or(|arch| a.supports(arch)),
+                app: a.clone(),
+            })
+            .filter(|l| l.runs_here || filter.all_architectures)
+            .filter(|l| {
                 filter
                     .category
                     .as_deref()
-                    .is_none_or(|c| a.category.eq_ignore_ascii_case(c.trim()))
+                    .is_none_or(|c| l.app.category.eq_ignore_ascii_case(c.trim()))
             })
-            .filter(|a| filter.query.as_ref().is_none_or(|q| a.matches(q)))
-            .cloned()
-            .collect())
+            .filter(|l| filter.query.as_ref().is_none_or(|q| l.app.matches(q)))
+            .collect();
+        if filter.sort == StoreSort::Updated {
+            // Stable sort: apps with the same date keep the catalog's name order.
+            // `YYYY-MM-DD` dates compare correctly as text.
+            listed.sort_by_key(|l| Reverse(l.app.updated_at.clone()));
+        }
+        Ok(listed)
     }
 }
 
@@ -59,17 +89,21 @@ mod tests {
     use super::super::fakes::{FakeCache, catalog};
     use super::*;
 
-    async fn ids(arch: Option<&str>, category: Option<&str>, q: Option<&str>) -> Vec<String> {
+    async fn listed(arch: Option<&str>, filter: StoreAppFilter) -> Vec<ListedApp> {
         let list = ListStoreApps::new(Arc::new(FakeCache::with(catalog("v1"))), arch.map(Into::into));
+        list.execute(&filter).await.unwrap()
+    }
+
+    async fn ids(arch: Option<&str>, category: Option<&str>, q: Option<&str>) -> Vec<String> {
         let filter = StoreAppFilter {
             category: category.map(Into::into),
             query: q.and_then(SearchText::new),
+            ..StoreAppFilter::default()
         };
-        list.execute(&filter)
+        listed(arch, filter)
             .await
-            .unwrap()
             .iter()
-            .map(|a| a.id.to_string())
+            .map(|l| l.app.id.to_string())
             .collect()
     }
 
@@ -84,6 +118,43 @@ mod tests {
     #[tokio::test]
     async fn hides_apps_for_other_architectures() {
         assert_eq!(ids(Some("arm64"), None, None).await, ["acao", "jellyfin", "plex"]);
+    }
+
+    #[tokio::test]
+    async fn lists_other_architectures_when_asked_and_marks_them() {
+        let filter = StoreAppFilter {
+            all_architectures: true,
+            ..StoreAppFilter::default()
+        };
+        let got: Vec<(String, bool)> = listed(Some("arm64"), filter)
+            .await
+            .into_iter()
+            .map(|l| (l.app.id.to_string(), l.runs_here))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("acao".into(), true),
+                ("jellyfin".into(), true),
+                ("pihole".into(), false),
+                ("plex".into(), true)
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn sorts_by_most_recent_update_then_name() {
+        let filter = StoreAppFilter {
+            sort: StoreSort::Updated,
+            ..StoreAppFilter::default()
+        };
+        let got: Vec<String> = listed(None, filter)
+            .await
+            .iter()
+            .map(|l| l.app.id.to_string())
+            .collect();
+        // plex 2026-12-01, pihole and jellyfin 2026-11-02 (by name), acao without a date.
+        assert_eq!(got, ["plex", "jellyfin", "pihole", "acao"]);
     }
 
     #[tokio::test]

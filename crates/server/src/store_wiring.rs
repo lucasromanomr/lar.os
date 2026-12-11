@@ -22,7 +22,7 @@ pub fn build(data_dir: &Path, store_url: &str) -> anyhow::Result<(StoreState, Ar
     let state = StoreState {
         home: GetStoreHome::new(catalog.clone(), arch.clone()),
         list_apps: ListStoreApps::new(catalog.clone(), arch.clone()),
-        get_app: GetStoreApp::new(catalog.clone()),
+        get_app: GetStoreApp::new(catalog.clone(), arch.clone()),
         list_categories: ListCategories::new(catalog.clone(), arch),
         refresh: RefreshCatalog::new(
             Arc::new(CasaosCatalogSource::new(

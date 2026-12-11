@@ -1,4 +1,4 @@
-import { Boxes, Globe } from "@/design/icons";
+import { Boxes } from "@/design/icons";
 import { type PointerEvent, useRef, useState } from "react";
 import type { AppDto } from "@/api/apps";
 import type { Link } from "@/api/links";
@@ -6,7 +6,7 @@ import { AppIcon, ContextMenuArea, cx } from "@/design";
 import { t } from "@/i18n";
 import { RemoveDialog } from "@/apps/installed/manage/RemoveDialog";
 import { LinkDialog } from "../../common/links/LinkDialog";
-import { toneFor } from "../../common/links/linkVisual";
+import { LinkPicture } from "../../common/links/LinkPicture";
 import { PresenceIcon } from "../../common/presence/PresenceIcon";
 import { iconFacts } from "../../common/presence/useAppIcons";
 import type { Bounds } from "../../wm/geometry";
@@ -97,7 +97,7 @@ export function DesktopIcons({ bounds, links }: Props) {
 const iconName = (icon: PlacedApp) => (icon.link ? icon.link.title : icon.system ? t(icon.system.titleKey) : iconFacts(icon.entry).name);
 
 function IconPicture({ icon }: { icon: PlacedApp }) {
-  if (icon.link) return <AppIcon icon={Globe} tone={toneFor(icon.link.url)} size={52} />;
+  if (icon.link) return <LinkPicture link={icon.link} size={52} />;
   if (icon.system) return <AppIcon icon={icon.system.icon} tone={icon.system.tone} size={52} />;
   const facts = iconFacts(icon.entry);
   return (
