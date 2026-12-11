@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod activity;
+pub mod api_tokens;
 pub mod apps;
 pub mod auth;
 pub mod backups;

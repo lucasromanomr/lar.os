@@ -18,6 +18,6 @@ describe("role-aware UI", () => {
     expect(isAdmin()).toBe(false);
     expect(findApp("terminal")).toBeUndefined();
     expect(visibleApps().map((a) => a.id)).toEqual(["files", "settings", "about"]);
-    expect(visiblePages().map((p) => p.id)).toEqual(["account", "files"]);
+    expect(visiblePages().map((p) => p.id)).toEqual(["account", "files", "api"]);
   });
 });

@@ -1,0 +1,37 @@
+.secretBox {
+  --sq-r: var(--radius-md);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  user-select: all;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.warning {
+  margin: 0;
+  color: var(--warning);
+  font-size: var(--text-footnote);
+}
+
+.line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.intro {
+  margin: 0;
+  padding-inline: var(--space-4);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}

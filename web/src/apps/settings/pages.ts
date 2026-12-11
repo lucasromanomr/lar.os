@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { Archive, BellRing, History, Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
+import { Archive, BellRing, Bot, History, Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import { isAdmin } from "@/auth/currentUser";
@@ -48,6 +48,8 @@ export const PAGES: readonly SettingsPage[] = [
     Component: lazy(() => import("./advanced/AdvancedPage").then((m) => ({ default: m.AdvancedPage }))) },
   { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal",
     Component: lazy(() => import("@/apps/files/settings/FilesSettingsPage").then((m) => ({ default: m.FilesSettingsPage }))) },
+  { id: "api", titleKey: "settings.api", icon: Bot, tone: "purple", section: "personal",
+    Component: lazy(() => import("./api/ApiPage").then((m) => ({ default: m.ApiPage }))) },
   { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal", adminOnly: true,
     Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },
 ];

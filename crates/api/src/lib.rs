@@ -5,6 +5,7 @@
 
 pub mod account;
 pub mod activity;
+pub mod api_tokens;
 pub mod apps;
 pub mod auth;
 pub mod backups;
@@ -59,6 +60,7 @@ pub fn router(state: AppState) -> Router {
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
     let routes = Router::new()
         .nest("/api/v1/account", account::routes(state.account.clone()))
+        .nest(api_tokens::PREFIX, api_tokens::routes(state.api_tokens.clone()))
         .nest("/api/v1/users", users::routes(state.users))
         .nest(
             two_factor::ACCOUNT_PREFIX,
@@ -125,7 +127,10 @@ pub fn router(state: AppState) -> Router {
     let routes = activity::record_changes(routes, state.activity);
     // Members reach only their account and what the desktop shows (`auth::member_may`).
     let routes = routes.route_layer(middleware::from_fn(auth::limit_members));
-    let protected = protect(routes, state.auth.clone());
+    // Requests made with an API token stay within its scope (`api_tokens::token_may`).
+    let routes = routes.route_layer(middleware::from_fn(api_tokens::limit_tokens));
+    // `Authorization: Bearer lar_…` stands in for the session cookie.
+    let protected = api_tokens::accept_tokens(protect(routes, state.auth.clone()), state.api_tokens);
 
     let app = Router::new()
         .route("/api/health", get(|| async { "ok" }))

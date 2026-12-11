@@ -2,8 +2,10 @@
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
 mod account_wiring;
+mod api_tokens_wiring;
 mod apps_wiring;
 mod backup_check;
+mod backups_schedule;
 mod backups_wiring;
 mod cloud_drives_wiring;
 mod config;
@@ -259,7 +261,6 @@ async fn main() -> anyhow::Result<()> {
         shutdown.clone(),
     ));
     let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
-    let backups = backups_wiring::build(&config, db.clone(), &apps.runtime, Arc::new(SystemClock)).await;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -377,6 +378,15 @@ async fn main() -> anyhow::Result<()> {
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
     let activity_store = Arc::new(lar_infrastructure::activity::SqliteActivityStore::new(db.clone()));
+    let backups = backups_wiring::build(
+        &config,
+        db.clone(),
+        &apps.runtime,
+        Arc::new(SystemClock),
+        notifier.clone(),
+        shutdown.child_token(),
+    )
+    .await;
     let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
     let settings = SettingsState {
         get: GetSettings::new(settings_store.clone()),
@@ -545,6 +555,7 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+    let api_tokens = api_tokens_wiring::build(db.clone(), tokens.clone(), clock.clone());
     let wireguard = wireguard_wiring::build(db.clone());
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
@@ -637,6 +648,7 @@ async fn main() -> anyhow::Result<()> {
             authenticate: authenticate.clone(),
         },
         account,
+        api_tokens,
         two_factor,
         passkeys,
         users: users_state,

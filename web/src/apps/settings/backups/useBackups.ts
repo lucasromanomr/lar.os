@@ -47,9 +47,10 @@ export function useBackups() {
   const save = (form: PlanForm, plan: PlanDto | null) =>
     attempt(() => (plan ? backupsApi.update(plan.id, planSettings(form)) : backupsApi.create(newPlan(form))), reload);
   const run = (plan: PlanDto) => attempt(() => backupsApi.run(plan.id), reload);
+  const test = (plan: PlanDto) => attempt(() => backupsApi.test(plan.id), reload);
   const remove = (plan: PlanDto) => attempt(() => backupsApi.remove(plan.id), reload);
   const restore = (plan: PlanDto, choice: RestoreChoice) =>
     attempt(() => backupsApi.restore(plan.id, choice.snapshot.id, choice.to), reload);
 
-  return { overview, apps: appList, appNames, save, run, remove, restore };
+  return { overview, apps: appList, appNames, save, run, test, remove, restore };
 }
