@@ -1967,7 +1967,7 @@
   "errors.accountAvatarFormat": "Use uma foto PNG, JPEG ou WebP.",
   "apps.store.filters": "Filtros",
   "apps.store.filters.on": "Filtros ({count})",
-  "apps.store.filters.origin.all": "Todas as lojas",
+  "apps.store.filters.origin.all": "Oficial e adicionadas",
   "apps.store.filters.origin.official": "Só a loja oficial",
   "apps.store.filters.origin.thirdParty": "Só lojas adicionadas",
   "apps.store.filters.noSystemAccess": "Esconder apps que pedem acesso ao sistema",

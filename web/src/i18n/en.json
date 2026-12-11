@@ -1967,7 +1967,7 @@
   "errors.accountAvatarFormat": "Use a PNG, JPEG or WebP photo.",
   "apps.store.filters": "Filters",
   "apps.store.filters.on": "Filters ({count})",
-  "apps.store.filters.origin.all": "Every store",
+  "apps.store.filters.origin.all": "Official and added stores",
   "apps.store.filters.origin.official": "Official store only",
   "apps.store.filters.origin.thirdParty": "Added stores only",
   "apps.store.filters.noSystemAccess": "Hide apps that ask for system access",
