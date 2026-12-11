@@ -1,33 +1,48 @@
-import { Sparkles } from "@/design/icons";
+import { Download, LayoutGrid, Package, Sparkles } from "@/design/icons";
+import type { IconComponent } from "@/design/icons";
 import type { StoreCategoryDto } from "@/api/apps";
-import { AppIcon, SearchField, Sidebar, SidebarItem, SidebarSection } from "@/design";
-import { t } from "@/i18n";
+import { AppIcon, SearchField, Sidebar, SidebarItem, SidebarSection, type Tone } from "@/design";
+import { t, type MessageKey } from "@/i18n";
 import { categoryGlyph, categoryName } from "./logic";
-import type { StoreView } from "./view";
+import { sameView, type StoreView } from "./view";
 import styles from "./Store.module.css";
 
 type Props = {
   view: StoreView;
   categories: readonly StoreCategoryDto[];
+  /** How many installed apps came from the store, and how many have an update waiting. */
+  counts: { installed: number; updates: number };
   search: string;
   onSearch: (text: string) => void;
   onNavigate: (view: StoreView) => void;
 };
 
-/** Search on top, then Discover and every category with its app count. */
-export function StoreSidebar({ view, categories, search, onSearch, onNavigate }: Props) {
+type Entry = { view: StoreView; label: MessageKey; icon: IconComponent; tone: Tone; count?: number };
+
+/** Search on top, then Discover, the store's own lists and every category with its app count. */
+export function StoreSidebar({ view, categories, counts, search, onSearch, onNavigate }: Props) {
+  const entries: Entry[] = [
+    { view: { kind: "discover" }, label: "apps.store.discover", icon: Sparkles, tone: "blue" },
+    { view: { kind: "all" }, label: "apps.store.all", icon: LayoutGrid, tone: "indigo" },
+    { view: { kind: "installed" }, label: "apps.store.installed", icon: Package, tone: "green", count: counts.installed },
+    { view: { kind: "updates" }, label: "apps.store.updates", icon: Download, tone: "orange", count: counts.updates },
+  ];
   return (
     <Sidebar label={t("apps.store")}>
       <div className={styles.sidebarSearch}>
         <SearchField value={search} onChange={onSearch} placeholder={t("apps.store.search")} clearLabel={t("common.clear")} />
       </div>
       <SidebarSection title={t("apps.store")}>
-        <SidebarItem
-          label={t("apps.store.discover")}
-          icon={<AppIcon icon={Sparkles} tone="blue" size={28} />}
-          selected={view.kind === "discover"}
-          onSelect={() => onNavigate({ kind: "discover" })}
-        />
+        {entries.map((e) => (
+          <SidebarItem
+            key={e.label}
+            label={t(e.label)}
+            icon={<AppIcon icon={e.icon} tone={e.tone} size={28} />}
+            trailing={e.count || undefined}
+            selected={sameView(view, e.view)}
+            onSelect={() => onNavigate(e.view)}
+          />
+        ))}
       </SidebarSection>
       <SidebarSection title={t("apps.store.categories")}>
         {categories.map((c) => {

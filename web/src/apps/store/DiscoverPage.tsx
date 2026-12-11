@@ -6,23 +6,26 @@ import { t } from "@/i18n";
 import { AppGrid } from "./AppTile";
 import { CategoryChips } from "./CategoryChips";
 import { FeaturedShelf } from "./FeaturedCard";
+import type { StoreView } from "./view";
 import styles from "./Store.module.css";
 
 type Props = {
   home: StoreHomeDto;
+  /** How many installed apps came from the store, and how many have an update waiting. */
+  counts: { installed: number; updates: number };
   onOpenApp: (id: string) => void;
-  onOpenCategory: (name: string) => void;
+  onNavigate: (view: StoreView) => void;
   onRefreshed: () => void;
   /** Shows the category list here, for layouts without the sidebar (iPhone). */
   showCategories: boolean;
 };
 
-/** Front page: on phones the categories as chips, then featured cards and recommended apps. */
-export function DiscoverPage({ home, onOpenApp, onOpenCategory, onRefreshed, showCategories }: Props) {
+/** Front page: on phones the lists and categories as chips, then featured cards and recommended apps. */
+export function DiscoverPage({ home, counts, onOpenApp, onNavigate, onRefreshed, showCategories }: Props) {
   if (home.fetchedAt === null) return <NeverFetched onRefreshed={onRefreshed} />;
   return (
     <div className={styles.page}>
-      {showCategories && <CategoryChips categories={home.categories} onOpen={onOpenCategory} />}
+      {showCategories && <CategoryChips categories={home.categories} counts={counts} onNavigate={onNavigate} />}
       {home.featured.length > 0 && <FeaturedShelf apps={home.featured} onOpen={onOpenApp} />}
       {home.recommended.length > 0 && (
         <Section inset={false} title={t("apps.store.recommended")}>
