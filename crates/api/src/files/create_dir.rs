@@ -1,11 +1,11 @@
 use axum::Json;
-use axum::extract::State;
+
 use axum::http::StatusCode;
 use lar_domain::files::RelativePath;
 use serde::Deserialize;
 use ts_rs::TS;
 
-use super::{EntryDto, FilesState};
+use super::{EntryDto, Files};
 use crate::error::ApiError;
 
 /// Body of `POST /api/v1/files/mkdir`.
@@ -17,7 +17,7 @@ pub struct CreateDirRequest {
 }
 
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Json(req): Json<CreateDirRequest>,
 ) -> Result<(StatusCode, Json<EntryDto>), ApiError> {
     let path = RelativePath::parse(&req.path)?;

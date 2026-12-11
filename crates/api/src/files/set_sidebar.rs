@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::State;
+
 use lar_domain::files::RelativePath;
 use serde::Deserialize;
 use ts_rs::TS;
 
-use super::{FilesState, SidebarDto};
+use super::{Files, SidebarDto};
 use crate::error::ApiError;
 
 /// Body of `PUT /api/v1/files/sidebar`: the whole new list, in order.
@@ -16,7 +16,7 @@ pub struct SetSidebarRequest {
 }
 
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Json(req): Json<SetSidebarRequest>,
 ) -> Result<Json<SidebarDto>, ApiError> {
     let places = req
