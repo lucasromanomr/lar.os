@@ -8,6 +8,7 @@ import { DEFAULT_WALLPAPER } from "@/shell/common/wallpapers";
 import { WallpaperPicker } from "./appearance/WallpaperPicker";
 import { DensityPicker } from "./appearance/DensityPicker";
 import { IconSizePicker } from "./appearance/IconSizePicker";
+import { IconPackPicker } from "./appearance/IconPackPicker";
 import { FontPicker } from "./appearance/FontPicker";
 import styles from "./Settings.module.css";
 
@@ -52,6 +53,7 @@ export function AppearancePage() {
       <FontPicker />
       <DensityPicker />
       <IconSizePicker />
+      <IconPackPicker />
       <ListGroup title={t("settings.appearance.desktop")}>
         <ListRow leading={<AppIcon icon={Layers} tone="teal" size={30} />} title={t("settings.appearance.reduceTransparency")}
           subtitle={t("settings.appearance.reduceTransparency.hint")}
