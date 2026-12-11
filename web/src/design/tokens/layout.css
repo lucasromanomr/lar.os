@@ -43,11 +43,13 @@
  * leaving an empty band at the bottom in the root background colour. `100%` (the layout
  * viewport) and `100dvh`/`100svh` all report the short height then; `100lvh` keeps the real one.
  * A negative bottom stretches each fixed layer down to the real edge. min() keeps it at zero
- * whenever the viewport is right. WebKit bugs 254868, 301108, 301994.
+ * whenever the viewport is right. After the background, iOS can get `100lvh` short too, so
+ * lib/screenGap.ts also measures the shortfall against the screen and sets --screen-gap; the
+ * larger of the two wins. WebKit bugs 254868, 301108, 301994.
  */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   :root {
-    --screen-bottom: min(0px, calc(100% - 100lvh));
+    --screen-bottom: min(0px, calc(100% - 100lvh), calc(0px - var(--screen-gap, 0px)));
   }
 }
 

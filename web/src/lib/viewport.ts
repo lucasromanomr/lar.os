@@ -9,6 +9,8 @@
 // restores an old scroll or visual-viewport offset without sending scroll or resize events,
 // and can keep fixed layers laid out for the old bars, which cuts off the top of the screen.
 
+import { applyScreenGap } from "./screenGap";
+
 /** Delays after a viewport change at which to check again: browsers report the final size late. */
 const SETTLE_DELAYS = [0, 120, 350, 700];
 
@@ -74,6 +76,7 @@ function settleSoon(win: Window, timers: Set<number>): void {
       timers.delete(timer);
       settleViewport(win);
       resetZoom(win);
+      applyScreenGap(win);
     }, delay);
     timers.add(timer);
   }
