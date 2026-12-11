@@ -5,6 +5,7 @@ import type { AppManifest } from "../types";
 export const installed: AppManifest = {
   id: "installed",
   titleKey: "apps.installed",
+  adminOnly: true,
   icon: Boxes,
   tone: "indigo",
   pinned: true,

@@ -1,3 +1,4 @@
+import { avatarUrl } from "@/api/account";
 import { t } from "@/i18n";
 import { useProfile } from "./profileStore";
 import { shownName } from "./profileText";
@@ -9,7 +10,7 @@ export function ProfileCard({ selected, onOpen }: { selected: boolean; onOpen: (
   const profile = useProfile();
   return (
     <button type="button" className={styles.card} aria-current={selected ? "page" : undefined} onClick={onOpen}>
-      <UserAvatar profile={profile} size={44} />
+      <UserAvatar name={profile ? shownName(profile) : null} url={profile ? avatarUrl(profile) : null} size={44} />
       <span className={styles.cardText}>
         <span className={styles.cardName}>{profile ? shownName(profile) : t("common.loading")}</span>
         <span className={styles.cardHint}>{t("settings.account.cardHint")}</span>

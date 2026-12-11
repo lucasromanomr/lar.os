@@ -14,7 +14,7 @@ const form = { name: "Media", path: "Media", readOnly: false, guestAccess: false
 beforeEach(() => {
   vi.spyOn(sharesApi, "overview").mockResolvedValue(overview);
   vi.spyOn(sharesApi, "timeMachine").mockResolvedValue(timeMachine);
-  vi.spyOn(api, "authStatus").mockResolvedValue({ setupRequired: false, user: { username: "lucas" } });
+  vi.spyOn(api, "authStatus").mockResolvedValue({ setupRequired: false, user: { username: "lucas", role: "admin" } });
 });
 afterEach(() => vi.restoreAllMocks());
 

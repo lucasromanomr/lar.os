@@ -1,0 +1,39 @@
+import type { UserDto } from "@/api/generated/UserDto";
+import { userAvatarUrl } from "@/api/users";
+import { IconButton, ListRow, Menu } from "@/design";
+import { Ellipsis } from "@/design/icons";
+import { t } from "@/i18n";
+import { shownName } from "../account/profileText";
+import { UserAvatar } from "../account/UserAvatar";
+import { otherRole, roleKey } from "./userText";
+
+type Props = {
+  user: UserDto;
+  /** The signed-in administrator's own row: no actions, it changes in Account. */
+  self: boolean;
+  busy: boolean;
+  onRole: () => void;
+  onReset: () => void;
+  onRemove: () => void;
+};
+
+/** One account: photo, name, login name and role, with a menu of what an administrator can do. */
+export function UserRow({ user, self, busy, onRole, onReset, onRemove }: Props) {
+  const name = shownName(user);
+  const roleText = t(roleKey(user.role));
+  const subtitle = self ? t("settings.users.you", { role: roleText }) : `${user.username} · ${roleText}`;
+  const items = [
+    { label: t(otherRole(user.role) === "admin" ? "settings.users.makeAdmin" : "settings.users.makeMember"), onSelect: onRole },
+    { label: t("settings.users.reset"), onSelect: onReset },
+    { kind: "separator" as const },
+    { label: t("settings.users.remove"), onSelect: onRemove, danger: true },
+  ];
+  return (
+    <ListRow leading={<UserAvatar name={name} url={userAvatarUrl(user)} size={30} />} title={name} subtitle={subtitle}
+      trailing={self ? undefined : (
+        <Menu align="end" items={items} trigger={
+          <IconButton label={t("settings.users.actions", { name })} variant="ghost" disabled={busy}><Ellipsis aria-hidden="true" /></IconButton>
+        } />
+      )} />
+  );
+}
