@@ -44,6 +44,8 @@ their other devices.
 - Tokens do not go through the session list or its activity tracking; they have their own
   *last used*.
 - Trial mode (`LAR_TRIAL`) still applies to token requests.
+- A token's sensitive changes wait for its owner's approval, and a token can be set to ask
+  before every change or to only simulate: see `approvals.md`.
 - Errors use the usual body; the codes above have `errors.*` strings in `en` and `pt-BR`.
 
 ## Where it lives

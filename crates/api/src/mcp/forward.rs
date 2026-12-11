@@ -10,6 +10,7 @@ use tower::ServiceExt;
 
 use super::args::Call;
 use super::{act_tools, read_tools};
+use crate::approvals::APPROVAL_HEADER;
 
 /// Biggest API answer handed to the model; more would flood its context anyway.
 const MAX_ANSWER: usize = 512 * 1024;
@@ -30,7 +31,7 @@ impl ToolHost for LarTools {
     async fn call(&self, name: &str, arguments: Value) -> ToolResult {
         let call = read_tools::request(name, &arguments).or_else(|| act_tools::request(name, &arguments));
         match call {
-            Some(Ok(call)) => self.run(call).await,
+            Some(Ok(call)) => self.run(call, approval_id(&arguments)).await,
             Some(Err(problem)) => ToolResult::error(problem),
             None => ToolResult::error(format!("unknown tool {name}")),
         }
@@ -38,8 +39,11 @@ impl ToolHost for LarTools {
 }
 
 impl LarTools {
-    async fn run(&self, call: Call) -> ToolResult {
+    async fn run(&self, call: Call, approval: Option<i64>) -> ToolResult {
         let mut request = Request::builder().method(call.method).uri(&call.uri);
+        if let Some(id) = approval {
+            request = request.header(APPROVAL_HEADER, id);
+        }
         // Only what signs the caller in travels on; the API checks it again.
         for name in [AUTHORIZATION, COOKIE, USER_AGENT] {
             if let Some(value) = self.headers.get(&name) {
@@ -69,6 +73,12 @@ impl LarTools {
     }
 }
 
+/// The `approval_id` argument, as a number or as text holding one.
+fn approval_id(arguments: &Value) -> Option<i64> {
+    let value = arguments.get("approval_id")?;
+    value.as_i64().or_else(|| value.as_str()?.trim().parse().ok())
+}
+
 /// The tool result of an API answer.
 fn outcome(status: StatusCode, answer: Value) -> ToolResult {
     if status.is_success() {
@@ -94,6 +104,14 @@ fn outcome(status: StatusCode, answer: Value) -> ToolResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_approval_id_as_number_or_text() {
+        assert_eq!(approval_id(&json!({ "approval_id": 4 })), Some(4));
+        assert_eq!(approval_id(&json!({ "approval_id": " 5" })), Some(5));
+        assert_eq!(approval_id(&json!({ "approval_id": "x" })), None);
+        assert_eq!(approval_id(&json!({})), None);
+    }
 
     #[test]
     fn wraps_answers_and_explains_refusals() {

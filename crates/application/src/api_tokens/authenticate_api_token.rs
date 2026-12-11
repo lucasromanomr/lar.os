@@ -52,6 +52,7 @@ mod tests {
                 NewTokenRequest {
                     name: ApiTokenName::parse("week").unwrap(),
                     scope: ApiTokenScope::Read,
+                    options: Default::default(),
                     lifetime: ApiTokenLifetime::days(Some(7)).unwrap(),
                 },
             )

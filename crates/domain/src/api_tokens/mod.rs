@@ -9,7 +9,7 @@ mod scope;
 mod secret;
 mod token_name;
 
-pub use api_token::{ApiToken, ApiTokenGrant, NewApiToken};
+pub use api_token::{ApiToken, ApiTokenGrant, ApiTokenOptions, NewApiToken};
 pub use api_token_store::ApiTokenStore;
 pub use lifetime::ApiTokenLifetime;
 pub use scope::ApiTokenScope;

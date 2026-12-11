@@ -35,3 +35,21 @@
   color: var(--label-2);
   font-size: var(--text-footnote);
 }
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.optionHint {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
