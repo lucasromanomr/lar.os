@@ -2439,5 +2439,10 @@
   "errors.apiTokenLifetime": "A token can last at most {max} days.",
   "errors.apiTokensLimit": "You already have {max} tokens. Revoke one you no longer use.",
   "errors.apiTokenReadOnly": "This token can only read.",
-  "errors.apiTokenAreaClosed": "Tokens can't reach this part of LarOS."
+  "errors.apiTokenAreaClosed": "Tokens can't reach this part of LarOS.",
+  "settings.api.secret.copyMcp": "Copy Claude Code command",
+  "settings.api.mcp": "AI agents (MCP)",
+  "settings.api.mcp.address": "Server address",
+  "settings.api.mcp.copy": "Copy",
+  "settings.api.mcp.hint": "Add this address to an MCP client (Claude Desktop, Claude Code and others) with a token in the Authorization header. The agent sees and does only what its token allows, and asks before removing anything."
 }
