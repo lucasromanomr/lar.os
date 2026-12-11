@@ -16,6 +16,7 @@ export { ContextMenuArea, Menu, type MenuItem, type MenuProps } from "./componen
 export { clampPercent, usageLevel, type UsageLevel } from "./components/Progress/level";
 export { ProgressBar, type ProgressBarProps } from "./components/Progress/ProgressBar";
 export { Ring, type RingProps } from "./components/Progress/Ring";
+export { QrCode, type QrCodeProps } from "./components/QrCode/QrCode";
 export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented/Segmented";
 export { Sheet, type SheetProps } from "./components/Sheet/Sheet";

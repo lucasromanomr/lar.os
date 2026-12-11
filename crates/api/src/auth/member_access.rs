@@ -67,6 +67,7 @@ mod tests {
         assert!(member_may(&Method::GET, "/api/v1/links/7/icon"));
         assert!(member_may(&Method::PATCH, "/api/v1/account/profile"));
         assert!(member_may(&Method::DELETE, "/api/v1/account/sessions/3"));
+        assert!(member_may(&Method::POST, "/api/v1/account/two-factor/setup"));
     }
 
     #[test]
@@ -80,5 +81,6 @@ mod tests {
         assert!(!member_may(&Method::GET, "/api/v1/files/list"));
         assert!(!member_may(&Method::GET, "/api/v1/links/7/icon/x"));
         assert!(!member_may(&Method::GET, "/api/v1/accounts"));
+        assert!(!member_may(&Method::DELETE, "/api/v1/two-factor/users/2"));
     }
 }

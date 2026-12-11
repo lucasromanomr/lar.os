@@ -7,6 +7,7 @@ use lar_domain::DomainError;
 use lar_domain::auth::{Clock, PasswordHasher, SessionStore, TokenSource, UserRepository, Username};
 
 use super::{SignedIn, start_session};
+use crate::two_factor::SecondFactorGate;
 
 /// Failed sign-ins allowed per client address inside [`WINDOW`].
 const MAX_FAILURES: usize = 5;
@@ -22,6 +23,19 @@ pub struct Login {
     tokens: Arc<dyn TokenSource>,
     // shortcut: in-memory and per process, so a restart forgets failures; persist if that matters.
     attempts: Arc<Mutex<HashMap<IpAddr, Vec<SystemTime>>>>,
+    second_factor: Option<SecondFactorGate>,
+}
+
+/// What a right password leads to.
+#[derive(Debug, Clone)]
+pub enum LoginOutcome {
+    /// Signed in: the session is open.
+    SignedIn(SignedIn),
+    /// The user turned two-factor on: no session yet, the code goes with this challenge.
+    SecondFactor {
+        /// Opaque, short-lived id of this half-finished sign-in.
+        challenge: String,
+    },
 }
 
 impl std::fmt::Debug for Login {
@@ -45,7 +59,17 @@ impl Login {
             clock,
             tokens,
             attempts: Arc::default(),
+            second_factor: None,
         }
+    }
+
+    /// Asks users who turned two-factor on for a code before any session opens.
+    // An add-on rather than a constructor argument: every route test builds a `Login` and
+    // none of them is about two-factor.
+    #[must_use]
+    pub fn with_second_factor(mut self, gate: SecondFactorGate) -> Self {
+        self.second_factor = Some(gate);
+        self
     }
 
     /// Unknown user and wrong password give the same `Unauthorized`.
@@ -54,7 +78,7 @@ impl Login {
         username: &str,
         password: &str,
         client: IpAddr,
-    ) -> Result<SignedIn, DomainError> {
+    ) -> Result<LoginOutcome, DomainError> {
         // Counted before checking, so parallel guesses cannot slip past the limit.
         self.begin_attempt(client)?;
         let credentials = match Username::parse(username) {
@@ -69,7 +93,13 @@ impl Login {
             return Err(DomainError::Unauthorized);
         };
         self.attempts().remove(&client);
-        start_session(&*self.sessions, &*self.clock, &*self.tokens, credentials.user).await
+        if let Some(gate) = &self.second_factor
+            && let Some(challenge) = gate.challenge(&credentials.user).await?
+        {
+            return Ok(LoginOutcome::SecondFactor { challenge });
+        }
+        let signed_in = start_session(&*self.sessions, &*self.clock, &*self.tokens, credentials.user).await?;
+        Ok(LoginOutcome::SignedIn(signed_in))
     }
 
     /// Records an attempt from `client`, or refuses if it already failed too often.
@@ -109,7 +139,10 @@ mod tests {
     #[tokio::test]
     async fn right_password_signs_in() {
         let f = Fakes::with_user("lucas", "secret-pass").await;
-        let signed_in = f.login().execute("LUCAS", "secret-pass", HOME).await.unwrap();
+        let outcome = f.login().execute("LUCAS", "secret-pass", HOME).await.unwrap();
+        let LoginOutcome::SignedIn(signed_in) = outcome else {
+            panic!("no second factor")
+        };
         assert_eq!(signed_in.user.username.as_str(), "lucas");
         assert!(f.authenticate().execute(&signed_in.token).await.is_ok());
     }
@@ -156,5 +189,16 @@ mod tests {
             let _ = login.execute("lucas", "wrong-pass", HOME).await;
         }
         assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn two_factor_users_get_a_challenge_instead_of_a_session() {
+        let f = crate::two_factor::fakes::TwoFactorFakes::enabled().await;
+        let login = f.auth.login().with_second_factor(f.gate());
+        let outcome = login.execute("lucas", "old-password", HOME).await.unwrap();
+        let LoginOutcome::SecondFactor { challenge } = outcome else {
+            panic!("signed in")
+        };
+        assert_eq!(challenge.len(), 64);
     }
 }

@@ -11,20 +11,25 @@ type Props = {
   user: UserDto;
   /** The signed-in administrator's own row: no actions, it changes in Account. */
   self: boolean;
+  /** Whether their sign-in asks for a code; administrators can turn it off for a lost phone. */
+  twoFactor: boolean;
   busy: boolean;
   onRole: () => void;
   onReset: () => void;
   onRemove: () => void;
+  onResetTwoFactor: () => void;
 };
 
 /** One account: photo, name, login name and role, with a menu of what an administrator can do. */
-export function UserRow({ user, self, busy, onRole, onReset, onRemove }: Props) {
+export function UserRow({ user, self, twoFactor, busy, onRole, onReset, onRemove, onResetTwoFactor }: Props) {
   const name = shownName(user);
   const roleText = t(roleKey(user.role));
-  const subtitle = self ? t("settings.users.you", { role: roleText }) : `${user.username} · ${roleText}`;
+  const base = self ? t("settings.users.you", { role: roleText }) : `${user.username} · ${roleText}`;
+  const subtitle = twoFactor ? `${base} · ${t("settings.users.twoFactor")}` : base;
   const items = [
     { label: t(otherRole(user.role) === "admin" ? "settings.users.makeAdmin" : "settings.users.makeMember"), onSelect: onRole },
     { label: t("settings.users.reset"), onSelect: onReset },
+    ...(twoFactor ? [{ label: t("settings.users.twoFactor.reset"), onSelect: onResetTwoFactor }] : []),
     { kind: "separator" as const },
     { label: t("settings.users.remove"), onSelect: onRemove, danger: true },
   ];
