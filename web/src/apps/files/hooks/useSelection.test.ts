@@ -38,4 +38,18 @@ describe("useSelection", () => {
     act(() => result.current.click("Photos/b", { metaKey: true, ctrlKey: false }));
     expect(selected(result.current.paths)).toEqual(["Photos/b"]);
   });
+
+  it("selects a revealed item, and again when the same item is revealed anew", () => {
+    const { result, rerender } = renderHook(({ dir, seq }) => useSelection(dir, seq ? { dir, path: `${dir}/x`, seq } : undefined), {
+      initialProps: { dir: "Docs", seq: 0 },
+    });
+    expect(result.current.paths.size).toBe(0);
+    rerender({ dir: "Media", seq: 1 });
+    expect(selected(result.current.paths)).toEqual(["Media/x"]);
+    act(() => result.current.click("Media/y"));
+    rerender({ dir: "Media", seq: 1 });
+    expect(selected(result.current.paths)).toEqual(["Media/y"]);
+    rerender({ dir: "Media", seq: 2 });
+    expect(selected(result.current.paths)).toEqual(["Media/x"]);
+  });
 });

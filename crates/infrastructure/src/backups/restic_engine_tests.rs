@@ -20,7 +20,12 @@ fn repo(folder: &str, password: &str) -> BackupRepo {
 }
 
 async fn engine(root: &Path) -> Option<ResticEngine> {
-    let engine = ResticEngine::new("restic".into(), root.to_path_buf(), root.join(".cache"));
+    let engine = ResticEngine::new(
+        "restic".into(),
+        root.to_path_buf(),
+        root.join(".cache"),
+        root.join(".scratch"),
+    );
     engine.available().await.then_some(engine)
 }
 
@@ -107,4 +112,49 @@ async fn copies_lists_thins_and_restores() {
         .await
         .unwrap();
     assert_eq!(engine.snapshots(&r).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn tests_restores_and_finds_damage() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let Some(engine) = engine(&root).await else {
+        return;
+    };
+    let r = repo("Backups", "a long secret phrase");
+    engine.open_or_init(&r).await.unwrap();
+    let docs = root.join("Docs");
+    std::fs::create_dir_all(&docs).unwrap();
+    std::fs::write(docs.join("a.txt"), "some text worth keeping").unwrap();
+    let copy = engine
+        .copy(&r, &Subject::System, std::slice::from_ref(&docs), &[])
+        .await
+        .unwrap();
+
+    engine.check(&r, 100).await.unwrap();
+    engine.test_restore(&r, &copy.snapshot).await.unwrap();
+    assert!(!root.join(".scratch").exists());
+
+    // Damage every data pack: the full read finds it.
+    for pack in walk(&root.join("Backups/data")) {
+        let mut bytes = std::fs::read(&pack).unwrap();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 0xff;
+        std::fs::write(&pack, bytes).unwrap();
+    }
+    let err = engine.check(&r, 100).await.unwrap_err();
+    assert_eq!(err.code(), Some("backup_repository_damaged"));
+}
+
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files.extend(walk(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
 }

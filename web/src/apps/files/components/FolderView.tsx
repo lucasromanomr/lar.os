@@ -7,6 +7,7 @@ import { useEntryHandlers } from "../hooks/useEntryHandlers";
 import { useEntryOps } from "../hooks/useEntryOps";
 import { useFileActions } from "../hooks/useFileActions";
 import { useFolder, type Collection } from "../hooks/useFolder";
+import type { Reveal } from "../hooks/useReveal";
 import { clearRecents } from "../hooks/useRecents";
 import { useLoadTags } from "../hooks/useTags";
 import { folderKeyHandler } from "../hooks/useFolderKeys";
@@ -51,11 +52,13 @@ export type FolderViewProps = {
   roomForColumns?: boolean;
   /** Shows Recents or a tag colour, gathered from many folders, instead of the folder at `path`. */
   collection?: Collection;
+  /** An item the global search found in this folder: selected and scrolled into view. */
+  reveal?: Reveal;
 };
 
 /** One open folder: toolbar, items, menus, dialogs and the photo and video viewers. */
-export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onPickFolder, onStartImport, notice, onNotice, drop, collection, roomForColumns = false }: FolderViewProps) {
-  const folder = useFolder(path, refreshKey, collection);
+export function FolderView({ path, title, nav, refreshKey, compact, leading, onPickFiles, onPickFolder, onStartImport, notice, onNotice, drop, collection, reveal, roomForColumns = false }: FolderViewProps) {
+  const folder = useFolder(path, refreshKey, collection, reveal);
   useLoadTags(folder.entries, folder.listing.items);
   // Search results come from the server too: changes made to them reload both.
   const reload = () => {

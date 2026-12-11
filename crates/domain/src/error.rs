@@ -53,6 +53,8 @@ pub enum RuleKind {
     Conflict,
     /// A service the action needs is off or cannot be reached (HTTP 503).
     Unavailable,
+    /// The caller may not do this, for a reason it can show (HTTP 403).
+    Forbidden,
 }
 
 impl DomainError {
@@ -70,6 +72,12 @@ impl DomainError {
     /// (an outside service down, a feature turned off by configuration).
     pub fn unavailable_rule(code: &'static str, message: impl Into<String>) -> Self {
         Self::rule(code, RuleKind::Unavailable, message.into())
+    }
+
+    /// The caller may not do this, by the rule `code` (a read-only token trying to change
+    /// something). Plain [`DomainError::Forbidden`] stays for "not yours, no details".
+    pub fn forbidden_rule(code: &'static str, message: impl Into<String>) -> Self {
+        Self::rule(code, RuleKind::Forbidden, message.into())
     }
 
     fn rule(code: &'static str, kind: RuleKind, message: String) -> Self {

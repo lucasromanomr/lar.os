@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
 mod support {
+    pub mod history;
     pub mod journal;
     pub mod server_addresses;
 }
@@ -92,6 +93,7 @@ fn app_with_shutdown(probe: Fixed, shutdown: CancellationToken) -> axum::Router 
         get_summary: GetSystemSummary::new(Arc::new(probe)),
         get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
+        get_history: support::history::get_history(),
         get_addresses: support::server_addresses::get_addresses(Ok(Vec::new())),
         read_journal: support::journal::read_journal(),
         restart_server: support::journal::restart_server(),
@@ -286,6 +288,7 @@ async fn restart_answers_accepted_then_restarts() {
         get_summary: GetSystemSummary::new(Arc::new(Fixed(Err("unused")))),
         get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
+        get_history: support::history::get_history(),
         get_addresses: support::server_addresses::get_addresses(Ok(Vec::new())),
         read_journal: support::journal::read_journal(),
         restart_server: lar_application::system::RestartServer::new(restarts.clone()),
@@ -310,4 +313,22 @@ async fn restart_answers_accepted_then_restarts() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("the restart never ran");
+}
+
+#[tokio::test]
+async fn history_answers_buckets_of_the_range() {
+    let (status, json) = get(app(Fixed(Err("unused"))), "/api/v1/system/history?range=day").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(json["range"], "day");
+    assert_eq!(json["bucketSeconds"], 300);
+    assert_eq!(json["points"][1]["cpuPercent"], 20.0);
+    assert_eq!(json["points"][0]["larMemoryBytes"], 30_000_000);
+    assert!(json["points"][0]["temperatureCelsius"].is_null());
+}
+
+#[tokio::test]
+async fn history_rejects_unknown_ranges() {
+    let (status, json) = get(app(Fixed(Err("unused"))), "/api/v1/system/history?range=year").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["code"], "history_range_invalid");
 }

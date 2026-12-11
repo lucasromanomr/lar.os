@@ -1,0 +1,74 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-body);
+}
+
+.note {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.warning {
+  margin: 0;
+  color: var(--label);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-footnote);
+}
+
+.retention {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.repeatRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-body);
+}
+
+.scheduleRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+
+.appList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 220px;
+  overflow-y: auto;
+  padding-left: var(--space-3);
+}
+
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (max-width: 520px) {
+  .retention {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
