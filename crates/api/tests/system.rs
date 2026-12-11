@@ -1,5 +1,9 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
+mod support {
+    pub mod server_addresses;
+}
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -87,6 +91,7 @@ fn app_with_shutdown(probe: Fixed, shutdown: CancellationToken) -> axum::Router 
         get_summary: GetSystemSummary::new(Arc::new(probe)),
         get_metrics: GetSystemMetrics::new(Arc::new(FakeMetrics)),
         list_processes: ListProcesses::new(Arc::new(FakeProcesses)),
+        get_addresses: support::server_addresses::get_addresses(Ok(Vec::new())),
         shutdown,
         trial: false,
     };

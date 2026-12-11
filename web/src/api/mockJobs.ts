@@ -117,6 +117,7 @@ export function jobsMockRoute(method: string, url: URL, body: unknown): unknown 
   // Imported apps have no earlier version to go back to: fall through to a 404.
   if (action?.[1] === "home-brain" && action[2] === "rollback") return undefined;
   if (method === "POST" && action) return startMockJob(action[1] ?? "", action[2] === "update" ? "update" : "rollback");
+  if (method === "POST" && /^\/api\/v1\/apps\/[^/]+\/repair-permissions$/.test(path)) return { created: 0, fixed: 3 };
   const removed = path.match(/^\/api\/v1\/apps\/([^/]+)$/);
   if (method === "DELETE" && removed) return startMockJob(removed[1] ?? "", "remove");
   return undefined;

@@ -1,0 +1,109 @@
+# Install, update and remove LarOS
+
+LarOS turns a Raspberry Pi or a small PC into a home server: apps from a Store, your files, shared folders, remote access and a system monitor, all from a web page that works on a computer, iPhone and iPad.
+
+## Minimum requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| Machine | Raspberry Pi 4, or any 64-bit x86 PC | Raspberry Pi 5 with 8 GB, or a mini PC |
+| CPU | 64-bit **arm64** (aarch64) or **x86_64** | |
+| Memory | 1 GB | 4 GB or more (apps use most of it; LarOS itself idles at about 10 MB) |
+| Storage | 2 GB free for LarOS and Docker | an SSD or external disk for your files and apps |
+| System | 64-bit Linux with **systemd** and glibc 2.31 or newer | Raspberry Pi OS (Bookworm or newer, 64-bit), Debian 12+, Ubuntu 22.04+ |
+| Network | wired or Wi-Fi on your home network | wired |
+| Browser | a current Safari, Chrome, Edge or Firefox | |
+
+32-bit systems (armv7, i386) are not supported. LarOS runs as a system service as `root`, because it manages disks, mounts, network and Docker.
+
+### Programs LarOS uses when they are present
+
+LarOS installs as one program. Some features call programs from your system; without them, those features say what is missing and the rest works.
+
+| Feature | Needs | Install on Debian, Ubuntu or Raspberry Pi OS |
+|---|---|---|
+| Apps and the Store | Docker Engine 24 or newer, with Compose | `curl -fsSL https://get.docker.com \| sudo sh` |
+| Shared folders (SMB, Time Machine) | Samba | `sudo apt install samba` |
+| Disk health | smartmontools | `sudo apt install smartmontools` |
+| Network and Wi-Fi settings | NetworkManager | preinstalled on Raspberry Pi OS Bookworm; `sudo apt install network-manager` |
+| Video and music playback, thumbnails | ffmpeg | `sudo apt install ffmpeg` |
+| Cloud drives | rclone | `sudo apt install rclone` |
+| Tailscale remote access | Tailscale | see tailscale.com/download |
+| — always | `curl` | `sudo apt install curl` |
+
+## Install
+
+Run this on the machine, signed in as a user that can use `sudo`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash
+```
+
+The script:
+
+1. checks that the machine is 64-bit Linux with systemd;
+2. downloads the newest **stable** release for your CPU from GitHub Releases, and checks its SHA-256;
+3. installs the program to `/opt/lar`, writes the settings file `/etc/lar/lar.env`, creates `/var/lib/lar` (LarOS's data) and `/DATA` (your files), and starts the `lar` service;
+4. prints the address to open, for example `http://192.168.1.20`.
+
+Open that address in a browser on the same network. The first visit asks you to create the owner account and walks through language, name, time zone and appearance.
+
+Options (put them after `sudo bash -s --`):
+
+| Option | What it does |
+|---|---|
+| `--beta` | install the newest version from the beta channel (newer features, less tested) |
+| `--version 0.2.0` | install one exact version |
+| `--dry-run` | print every step without changing anything |
+
+Example: `curl -fsSL .../get.sh | sudo bash -s -- --beta`
+
+LarOS listens on port **80** when it is free, otherwise on the first free port from 3100. HTTPS on port 443 is turned on when that port is free; Settings › Remote access explains certificates.
+
+### Manual install
+
+Download `lar-<version>-<arch>.tar.gz` and its `.sha256` from the [Releases page](https://github.com/lucasromanomr/lar.os/releases) (`aarch64` for Raspberry Pi and other arm64 machines, `x86_64` for PCs), then:
+
+```sh
+sha256sum -c lar-<version>-<arch>.tar.gz.sha256
+tar -xzf lar-<version>-<arch>.tar.gz && cd lar-<version>-<arch>
+sudo ./install.sh --no-homeio          # add --dry-run first to see the plan
+```
+
+### Next to Home io
+
+On a machine that runs Home io, LarOS installs in **trial mode** beside it, on its own port, with its own files, and does not touch Home io. A verified backup of Home io is required first; see [features/install.md](features/install.md) for the backup, the trial settings and how LarOS later takes over.
+
+## Update
+
+- **From the web**: Settings › General › Software update shows the current version and the newest one on your channel. Choose **Update now**, or turn on **Install automatically** to update between 3 and 5 a.m.
+- **Channel**: **Stable** gets only tested releases; **Beta** also gets pre-releases, such as `0.3.0-beta.1`. Switching back to Stable keeps the version you have until a newer stable one comes out.
+- **From the terminal**: run the install command again. On a machine with LarOS it upgrades in place.
+
+An update downloads the release, checks its SHA-256, replaces the program and the web page, and restarts LarOS. Your settings (`/etc/lar/lar.env`), data (`/var/lib/lar`) and files are kept. If the new version does not start within a minute, the previous one is put back automatically (`/opt/lar/bin/lar.previous`). Apps keep running during the update.
+
+## Remove
+
+```sh
+sudo /opt/lar/uninstall.sh            # removes the service and /opt/lar; keeps settings and data
+sudo /opt/lar/uninstall.sh --purge    # also deletes /etc/lar and /var/lib/lar
+```
+
+Neither touches `/DATA`, your Docker apps or their data; remove those yourself if you want them gone (`docker ps -a --filter name=lar-` lists them).
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `/opt/lar/` | the program, web page, `uninstall.sh`, `VERSION` |
+| `/etc/lar/lar.env` | settings (`LAR_*`, explained in the file); restart after editing: `sudo systemctl restart lar` |
+| `/var/lib/lar/` | database, certificates, trash, downloaded updates |
+| `/DATA/` | your files (the Files app's root) |
+| `journalctl -u lar -f` | logs |
+
+## Problems
+
+- **The page does not open**: `systemctl status lar` and `journalctl -u lar -n 50`. Check the port in `/etc/lar/lar.env` (`LAR_ADDR`).
+- **Forgot the address**: `hostname -I` on the machine gives its IP.
+- **Apps or the Store say Docker is missing**: install Docker (table above) and restart LarOS.
+- **Report a bug**: [open an issue](https://github.com/lucasromanomr/lar.os/issues/new/choose) with the version and `journalctl -u lar -n 100`.

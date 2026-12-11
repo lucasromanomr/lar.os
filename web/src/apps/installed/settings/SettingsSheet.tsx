@@ -6,6 +6,7 @@ import { useAsync } from "@/lib/useAsync";
 import { ComposeEditor } from "./advanced/ComposeEditor";
 import { GeneralSection } from "./advanced/GeneralSection";
 import { OverridesSection } from "./advanced/OverridesSection";
+import { RepairPermissions } from "./advanced/RepairPermissions";
 import { PAGE_ICONS } from "./pageIcons";
 import { pageTitle, SETTINGS_PAGES, type SettingsPage } from "./pages";
 import { SettingsForm } from "./SettingsForm";
@@ -24,7 +25,7 @@ type Props = {
 };
 
 /**
- * Every setting of one app in a large sheet, one page per part (name and icon, runtime, ports,
+ * Every setting of one app in a large sheet, one page per part (name, icon and folder permissions, runtime, ports,
  * variables, folders, labels, compose file). Pages stay mounted while the sheet is open, so a
  * draft on one survives a look at another; each page saves on its own.
  */
@@ -77,6 +78,7 @@ function Pages({ appId, initial, gpu, page, busy, refresh }: PagesProps) {
     <>
       <SheetPage active={page === "general"}>
         <GeneralSection appId={appId} settings={settings} onSaved={setSettings} />
+        <RepairPermissions appId={appId} busy={busy} />
       </SheetPage>
       <SheetPage active={page === "runtime"}>
         <SettingsForm appId={appId} initial={settings} gpu={gpu} busy={busy} onSaved={setSettings} />

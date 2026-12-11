@@ -207,6 +207,14 @@ impl AppFiles for World {
     async fn remove_data(&self, _: &AppId) -> Result<(), DomainError> {
         unimplemented!()
     }
+    async fn own_data_folders(
+        &self,
+        _: &AppId,
+        _: &[lar_domain::apps::DataFolder],
+        _: bool,
+    ) -> Result<lar_domain::apps::OwnershipReport, DomainError> {
+        unimplemented!()
+    }
 }
 
 /// The weekly cleanup's state in memory.

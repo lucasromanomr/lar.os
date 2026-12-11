@@ -6,7 +6,7 @@ members = ["crates/*", "libs/*"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
-license = "LicenseRef-Proprietary"
+license = "PolyForm-Strict-1.0.0"
 publish = false
 
 [workspace.dependencies]
