@@ -38,6 +38,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Select integration checks
+        id: areas
+        env:
+          LAR_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci-areas.sh "$LAR_CI_BASE" >> "$GITHUB_OUTPUT"
       # rustup is preinstalled; it reads rust-toolchain.toml on the first cargo call.
       - name: Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
@@ -54,6 +61,18 @@ jobs:
         run: cargo install cargo-deny --locked
       - name: Server checks
         run: scripts/ci.sh server
+      - name: Install restic
+        if: steps.areas.outputs.backups == 'true'
+        run: sudo apt-get update && sudo apt-get install -y restic
+      - name: Backup integration
+        if: steps.areas.outputs.backups == 'true'
+        run: scripts/ci.sh backups
+      - name: Docker integration
+        if: steps.areas.outputs.docker == 'true'
+        run: scripts/ci.sh docker
+      - name: HTTP uploads and Docker file access
+        if: steps.areas.outputs.uploads == 'true'
+        run: scripts/ci.sh uploads
 
   web:
     if: ${{ !github.event.repository.private }}
@@ -61,6 +80,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Select web checks
+        id: areas
+        env:
+          LAR_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci-areas.sh "$LAR_CI_BASE" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -68,3 +94,11 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Web checks
         run: scripts/ci.sh web
+      - name: Installer and site integration
+        if: steps.areas.outputs.installer == 'true'
+        run: scripts/ci.sh installer
+      - name: Design system check
+        if: steps.areas.outputs.design == 'true'
+        env:
+          LAR_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm --prefix web run lint:design -- "${LAR_CI_BASE:-HEAD}"

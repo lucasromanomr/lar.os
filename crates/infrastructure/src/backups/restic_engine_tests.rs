@@ -1,4 +1,4 @@
-//! The restic engine against the real program; skipped where restic is missing.
+//! Integration tests against real restic (`scripts/ci.sh backups`).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -20,35 +20,36 @@ fn repo(folder: &str, password: &str) -> BackupRepo {
     }
 }
 
-fn restic_program() -> Option<PathBuf> {
-    let search = std::env::var_os("PATH")?;
+fn restic_program() -> PathBuf {
+    let search = std::env::var_os("PATH").expect("the restic tests need PATH");
     std::env::split_paths(&search)
         .map(|dir| dir.join("restic"))
         .find(|candidate| {
             candidate
                 .metadata()
                 .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        })?
+        })
+        .expect("install restic before running the backup integration tests")
         .canonicalize()
-        .ok()
+        .expect("resolve the restic executable")
 }
 
-async fn engine(root: &Path) -> Option<ResticEngine> {
+async fn engine(root: &Path) -> ResticEngine {
     let engine = ResticEngine::new(
-        restic_program()?,
+        restic_program(),
         root.to_path_buf(),
         root.join(".cache"),
         root.join(".scratch"),
     );
-    engine.available().await.then_some(engine)
+    assert!(engine.available().await, "restic version must succeed");
+    engine
 }
 
 #[tokio::test]
+#[ignore = "requires restic"]
 async fn creates_opens_and_refuses_folders() {
     let dir = tempfile::tempdir().unwrap();
-    let Some(engine) = engine(dir.path()).await else {
-        return;
-    };
+    let engine = engine(dir.path()).await;
     let good = repo("Backups", "a long secret phrase");
     assert_eq!(engine.open_or_init(&good).await.unwrap(), RepoOpening::Created);
     assert_eq!(engine.open_or_init(&good).await.unwrap(), RepoOpening::Opened);
@@ -67,10 +68,9 @@ async fn creates_opens_and_refuses_folders() {
 }
 
 #[tokio::test]
+#[ignore = "requires restic"]
 async fn prepares_a_verified_settings_copy_outside_the_files_root() {
-    let Some(program) = restic_program() else {
-        return;
-    };
+    let program = restic_program();
     let dir = tempfile::tempdir().unwrap();
     let files = dir.path().join("files");
     let data = dir.path().join("old server");
@@ -85,9 +85,7 @@ async fn prepares_a_verified_settings_copy_outside_the_files_root() {
         cache.join("restic"),
         cache.join("restore-test"),
     );
-    if !engine.available().await {
-        return;
-    }
+    assert!(engine.available().await, "restic version must succeed");
     let mut secret = [0; 16];
     getrandom::fill(&mut secret).unwrap();
     let password = format!("{:032x}", u128::from_be_bytes(secret));
@@ -118,12 +116,11 @@ async fn prepares_a_verified_settings_copy_outside_the_files_root() {
 }
 
 #[tokio::test]
+#[ignore = "requires restic"]
 async fn copies_lists_thins_and_restores() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
-    let Some(engine) = engine(&root).await else {
-        return;
-    };
+    let engine = engine(&root).await;
     let r = repo("Backups", "a long secret phrase");
     engine.open_or_init(&r).await.unwrap();
     let app_dir: PathBuf = root.join("AppData/a");
@@ -180,12 +177,11 @@ async fn copies_lists_thins_and_restores() {
 }
 
 #[tokio::test]
+#[ignore = "requires restic"]
 async fn tests_restores_and_finds_damage() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
-    let Some(engine) = engine(&root).await else {
-        return;
-    };
+    let engine = engine(&root).await;
     let r = repo("Backups", "a long secret phrase");
     engine.open_or_init(&r).await.unwrap();
     let docs = root.join("Docs");

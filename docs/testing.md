@@ -1,7 +1,7 @@
 # Testing
 
-Every layer of LarOS has unit tests, and both suites run locally with one command before a PR.
-The web suite also has Chromium regressions against the built UI.
+Every layer of LarOS has unit tests. Run both suites locally before a PR. GitHub Actions
+runs the same `server` and `web` checks on every PR (see AGENTS.md section 9).
 
 ## How tests are organised
 
@@ -16,7 +16,7 @@ The web suite also has Chromium regressions against the built UI.
 | Web logic | `*.test.ts` next to the file | Pure functions and stores with Vitest. |
 | Web hooks | `*.test.ts` next to the hook | `renderHook` from Testing Library; the network is faked with `setTransport` (`web/src/api/client.ts`), `vi.spyOn(<feature>Api, ...)` or `vi.mock`. |
 | Web components | `*.test.tsx` next to the component | Testing Library: what the user sees and does (roles, labels, keyboard), with text looked up through `t(...)`. |
-| Web browser | `web/e2e/*.e2e.ts` | Playwright checks first-run keyboard use and layout at 390, 820 and 1440 px, language selection, and recovery after a failed language asset request. |
+| Web browser | `web/e2e/*.e2e.ts` | Chromium checks first-run keyboard use and layout at 390, 820 and 1440 px, language selection, and retry after a failed language asset request. |
 
 Tests that need a browser DOM start with `// @vitest-environment happy-dom`; the rest run in Node.
 happy-dom does no layout, so tests stub `getBoundingClientRect` or `ResizeObserver` when a
@@ -27,15 +27,14 @@ component measures itself.
 | Command | What it runs | When |
 |---|---|---|
 | `scripts/test.sh` | `cargo test --workspace`, then `npm test` in `web/` | While working: fast feedback, no fmt, clippy or build. Extra arguments go to `cargo test` (`scripts/test.sh files::`). |
-| `scripts/ci.sh` | fmt, clippy `-D warnings`, all Rust tests, architecture and migration checks, generated types, web typecheck, lint, tests with the coverage floor, build | Before every PR; the result goes in the PR description. |
+| `scripts/ci.sh` | fmt, clippy `-D warnings`, default Rust tests, architecture and migration checks, generated types, web typecheck, lint, coverage, build and installer fixtures | Before every PR; the result goes in the PR description. |
+| `scripts/ci.sh backups` | Real restic integration tests, including a verified settings copy | Backup, file storage or settings-transfer changes. |
+| `scripts/ci.sh docker` | App install, failed update, rollback and removal on real Docker | Apps, Store or Compose changes. Run against a disposable daemon. |
+| `scripts/ci.sh uploads` | Direct and resumed uploads over HTTP and file reads from a non-root Docker container | Files changes. Use a disposable daemon with access to the test's temporary directory. |
+| `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |
+| `npm --prefix web run lint:design -- origin/main` | CSS token references and new fixed spacing against `origin/main` | Stylesheet and design-system changes. |
 | `scripts/coverage.sh` | Both suites with coverage | When checking what a change leaves untested. Slow (the server is rebuilt with instrumentation). |
 | `cd web && npm run coverage` | Web tests with coverage and the floor | Web only. |
-| `cd web && npm run build && npm run test:browser` | Chromium tests using the production build and mocked HTTP responses | First-run, language, and responsive layout regressions. |
-
-From `web/`, run `npm ci` and `npx playwright install --with-deps chromium` before the first
-browser run. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if using an installed Chromium executable.
-The suite starts Vite preview on `127.0.0.1:4173`. Open `web/playwright-report/index.html` for the
-HTML report. Screenshots and traces for failing tests are in `web/test-results/`.
 
 `scripts/coverage.sh` needs `cargo-llvm-cov` once:
 
@@ -49,6 +48,28 @@ server (`<target>` is `CARGO_TARGET_DIR`, or `target`), and in `web/coverage/` f
 (git-ignored). Route tests, `tests/` folders and fake ports (`fake.rs`, `fakes*.rs`) are left out
 of the server numbers; the development fake backend (`web/src/api/mock*`) is left out of the web
 numbers.
+
+## Targeted checks in pull requests
+
+The required `server` and `web` jobs always run. They use `scripts/ci-areas.sh` to select
+additional steps from the net changes against the PR base. Shared Rust dependencies,
+migrations and server wiring select both real integrations. A partial checkout that cannot
+compare the base selects the extra checks. For the CSS spacing comparison, fetch the PR base
+if it is missing locally.
+
+- The backup step installs restic on the runner. The four real tests fail if it cannot run.
+- The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
+  Tests that install a mutable third-party catalog remain available separately.
+- The installer and site step uses local fixtures for package availability and the browser clipboard.
+- The design step checks space, radius and control token references across the app
+  stylesheets. For `margin`, `padding` and `gap`, it rejects new nonzero fixed lengths
+  outside the token definitions. It compares declarations with the base so existing fixed
+  spacing can migrate gradually. Zero and relative layout values such as percentages are allowed.
+- The browser step runs when the built app or its browser tests change. From `web/`, run
+  `npm ci`, `npx playwright install --with-deps chromium`, `npm run build` and `npm run test:browser`.
+  Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The suite starts Vite
+  preview on `127.0.0.1:4173`. HTML reports are in `web/playwright-report/`, and failed test
+  screenshots and traces are in `web/test-results/`.
 
 ## Coverage today
 
