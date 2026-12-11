@@ -69,8 +69,8 @@ use lar_application::disks::{
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SearchFiles, SetSidebar, SetTags,
-    StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetSidebar,
+    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -216,6 +216,7 @@ async fn main() -> anyhow::Result<()> {
             )?),
         ),
         upload: UploadFile::new(store.clone()),
+        save_text: SaveText::new(store.clone()),
         start_upload: StartUpload::new(store.clone(), upload_sessions.clone()),
         upload_status: UploadStatus::new(upload_sessions.clone()),
         append_upload: AppendUpload::new(store.clone(), upload_sessions.clone()),
