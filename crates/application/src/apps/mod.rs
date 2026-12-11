@@ -32,6 +32,7 @@ mod repair_app_permissions;
 mod reset_app_compose;
 mod rollback_app;
 mod runtime;
+mod runtime_failure;
 mod runtime_owner;
 mod runtime_pull;
 mod settings_check;

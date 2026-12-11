@@ -149,7 +149,11 @@ impl AppsRuntime {
         self.prepare_data(job, &file, repair).await;
         job.phase(JobPhase::Starting, "starting containers");
         let output = |line: ComposeLine| job.log(compose_level(&line.text), line.text.trim());
-        self.compose.up(&id.project(), &path, &output).await
+        let up = self.compose.up(&id.project(), &path, &output).await;
+        if up.is_err() {
+            self.log_container_output(job).await;
+        }
+        up
     }
 
     /// The name and icon jobs show `app` with: the user's own when set.
