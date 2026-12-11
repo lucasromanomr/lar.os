@@ -12,6 +12,7 @@ mod backups_wiring;
 mod cloud_drives_wiring;
 mod config;
 mod connection_ends;
+mod ddns_wiring;
 mod disks_monitor;
 mod docker_space_wiring;
 mod energy_sampler;
@@ -411,6 +412,7 @@ async fn main() -> anyhow::Result<()> {
         upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
         get_wallpaper: GetWallpaper::new(settings_store.clone(), wallpapers),
     };
+    let (ddns, ddns_loop) = ddns_wiring::build(db.clone(), notifier.clone(), shutdown.child_token())?;
     let (updates, updates_loop) = updates_wiring::build(
         config.update_repo.as_ref(),
         &config.data_dir,
@@ -775,6 +777,7 @@ async fn main() -> anyhow::Result<()> {
             get: GetDesktopLayout::new(desktop_layout.clone()),
             save: SaveDesktopLayout::new(desktop_layout),
         },
+        ddns,
         tailscale: TailscaleState {
             status: GetTailscaleStatus::new(tailscale.clone()),
             install: InstallTailscale::new(tailscale.clone()),
@@ -922,7 +925,8 @@ async fn main() -> anyhow::Result<()> {
             catalog_refresh,
             import_worker,
             docker_space_weekly,
-            updates_loop
+            updates_loop,
+            ddns_loop
         );
         for task in apps.background {
             let _ = task.await;

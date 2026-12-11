@@ -3,6 +3,7 @@ import { cloudflareApi, routesApi, tailscaleApi } from "@/api/remoteAccess";
 import { wireguardApi } from "@/api/wireguard";
 import pageStyles from "../Settings.module.css";
 import { useResource } from "../useResource";
+import { DdnsGroup } from "./ddns/DdnsGroup";
 import { DomainGroup } from "./DomainGroup";
 import { ExposuresGroup } from "./ExposuresGroup";
 import { LocalHttpsGroup } from "./LocalHttpsGroup";
@@ -12,7 +13,7 @@ import { TunnelGroup } from "./TunnelGroup";
 import { WireguardGroup } from "./wireguard/WireguardGroup";
 
 /**
- * Remote access and HTTPS: the home network certificate, the own domain, Tailscale with the apps
+ * Remote access and HTTPS: the home network certificate, the own domain, dynamic DNS, Tailscale with the apps
  * it serves, the Cloudflare tunnel with its public names, and LarOS's own WireGuard VPN. Each group loads its own data, so
  * one feature failing (Docker down, no Tailscale) never hides the others.
  */
@@ -29,6 +30,7 @@ export function RemoteAccessPage() {
     <div className={pageStyles.page}>
       <LocalHttpsGroup />
       <DomainGroup />
+      <DdnsGroup />
       <TailscaleGroup status={tailscale} />
       {tailscale.data?.state === "running" && tailscale.data.dnsName && (
         <ExposuresGroup dnsName={tailscale.data.dnsName} routes={appRoutes} />
