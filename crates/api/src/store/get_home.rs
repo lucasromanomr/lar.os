@@ -13,6 +13,8 @@ use crate::error::ApiError;
 pub struct StoreHomeDto {
     pub featured: Vec<StoreAppSummaryDto>,
     pub recommended: Vec<StoreAppSummaryDto>,
+    /// The apps the catalogs changed last, newest first.
+    pub recently_updated: Vec<StoreAppSummaryDto>,
     pub categories: Vec<StoreCategoryDto>,
     /// Apps this server can install.
     pub app_count: u32,
@@ -34,6 +36,11 @@ pub async fn handle(
             .collect(),
         recommended: home
             .recommended
+            .iter()
+            .map(|a| StoreAppSummaryDto::new(a, true, lang))
+            .collect(),
+        recently_updated: home
+            .recently_updated
             .iter()
             .map(|a| StoreAppSummaryDto::new(a, true, lang))
             .collect(),

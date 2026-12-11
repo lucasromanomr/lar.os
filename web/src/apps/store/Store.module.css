@@ -67,13 +67,24 @@
   }
 }
 
-/* Sorting and the processor filter, above a list; wraps under each other on narrow panels. */
+/* Sorting, the source and the processor filter, above a list; wraps under each other on narrow panels. */
 .options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.optionsStart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sourceSelect {
+  min-inline-size: 10rem;
 }
 
 .archToggle {
