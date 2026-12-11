@@ -1,7 +1,7 @@
 /* Full-screen wallpaper preview: the picture edge to edge, controls inside the safe areas. */
 .content {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--screen-bottom);
   z-index: 9001;
   color-scheme: dark;
   color: var(--label);
