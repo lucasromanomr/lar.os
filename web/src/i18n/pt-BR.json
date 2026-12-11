@@ -1660,5 +1660,21 @@
   "errors.updateDownloadFailed": "O download da atualização falhou. Tente de novo.",
   "errors.updateChecksumMismatch": "A atualização baixada veio corrompida e foi descartada. Tente de novo.",
   "errors.updatePackageInvalid": "O pacote da atualização não é válido, então não foi instalado.",
-  "errors.updateInstallFailed": "Não foi possível instalar a atualização. A versão atual continua rodando."
+  "errors.updateInstallFailed": "Não foi possível instalar a atualização. A versão atual continua rodando.",
+  "settings.advanced.dns": "DNS",
+  "settings.advanced.dns.servers": "Servidores DNS",
+  "settings.advanced.dns.router": "Do roteador",
+  "settings.advanced.dns.cloudflare": "Cloudflare (1.1.1.1)",
+  "settings.advanced.dns.google": "Google (8.8.8.8)",
+  "settings.advanced.dns.custom": "Personalizado",
+  "settings.advanced.dns.inUse": "Em uso: {servers}",
+  "settings.advanced.dns.none": "nenhum",
+  "settings.advanced.dns.customField": "Endereços dos servidores DNS",
+  "settings.advanced.dns.customPlaceholder": "ex.: 192.168.1.2, 9.9.9.9",
+  "settings.advanced.dns.save": "Salvar",
+  "settings.advanced.dns.hint": "Os servidores que este servidor consulta para achar nomes, usados por apps, atualizações e Loja. Cada um é testado antes de salvar; seus aparelhos mantêm a configuração deles.",
+  "settings.advanced.dns.loadFailed": "Não foi possível ler as configurações de DNS.",
+  "errors.dnsServerInvalid": "{server} não é um endereço de servidor DNS válido.",
+  "errors.dnsServerCount": "Informe de 1 a {max} endereços de servidor DNS.",
+  "errors.dnsServerNotAnswering": "{server} não respondeu a uma consulta DNS, então nada foi alterado."
 }

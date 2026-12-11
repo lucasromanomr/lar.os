@@ -10,6 +10,7 @@ import type { AuthStatus, Credentials, ProcessInfo, SystemMetrics } from "./cont
 import { mockLinks } from "./mockLinks";
 import { appComposeMock } from "./mocks/appCompose";
 import { disksMock } from "./mocks/disks";
+import { dnsMock } from "./mocks/dns";
 import { dockerSpaceMock } from "./mocks/dockerSpace";
 import { filesMock } from "./mocks/files";
 import { powerMock } from "./mocks/power";
@@ -20,7 +21,7 @@ import { settingsMock } from "./mocks/settings";
 import { updatesMock } from "./mocks/updates";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, dnsMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";

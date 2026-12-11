@@ -1660,5 +1660,21 @@
   "errors.updateDownloadFailed": "The update download failed. Try again.",
   "errors.updateChecksumMismatch": "The downloaded update was damaged and was discarded. Try again.",
   "errors.updatePackageInvalid": "The update package is not valid, so it was not installed.",
-  "errors.updateInstallFailed": "The update could not be installed. The current version keeps running."
+  "errors.updateInstallFailed": "The update could not be installed. The current version keeps running.",
+  "settings.advanced.dns": "DNS",
+  "settings.advanced.dns.servers": "DNS servers",
+  "settings.advanced.dns.router": "From the router",
+  "settings.advanced.dns.cloudflare": "Cloudflare (1.1.1.1)",
+  "settings.advanced.dns.google": "Google (8.8.8.8)",
+  "settings.advanced.dns.custom": "Custom",
+  "settings.advanced.dns.inUse": "In use: {servers}",
+  "settings.advanced.dns.none": "none",
+  "settings.advanced.dns.customField": "DNS server addresses",
+  "settings.advanced.dns.customPlaceholder": "e.g. 192.168.1.2, 9.9.9.9",
+  "settings.advanced.dns.save": "Save",
+  "settings.advanced.dns.hint": "The servers this server asks to find names, for apps, updates and the Store. Each one is tested before it is saved; your devices keep their own settings.",
+  "settings.advanced.dns.loadFailed": "Could not read the DNS settings.",
+  "errors.dnsServerInvalid": "{server} is not a valid DNS server address.",
+  "errors.dnsServerCount": "Enter 1 to {max} DNS server addresses.",
+  "errors.dnsServerNotAnswering": "{server} did not answer a DNS question, so nothing was changed."
 }

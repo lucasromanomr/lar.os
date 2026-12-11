@@ -14,13 +14,17 @@ mod confirm_change;
 mod connect_wifi;
 mod disconnect_wifi;
 mod forget_wifi;
+mod get_dns;
 mod get_network_status;
 mod list_wifi_networks;
 mod reapply_primary_link;
 mod scan_wifi;
+mod set_dns;
 mod set_primary_link;
 mod set_wifi_enabled;
 
+#[cfg(test)]
+mod dns_fakes;
 #[cfg(test)]
 mod fakes;
 
@@ -29,10 +33,12 @@ pub use confirm_change::ConfirmChange;
 pub use connect_wifi::ConnectWifi;
 pub use disconnect_wifi::DisconnectWifi;
 pub use forget_wifi::{ForgetWifi, Forgotten};
+pub use get_dns::{DnsStatus, GetDns};
 pub use get_network_status::{GetNetworkStatus, NetworkStatus};
 pub use list_wifi_networks::ListWifiNetworks;
 pub use reapply_primary_link::{Reapplied, ReapplyPrimaryLink};
 pub use scan_wifi::ScanWifi;
+pub use set_dns::SetDns;
 pub use set_primary_link::SetPrimaryLink;
 pub use set_wifi_enabled::SetWifiEnabled;
 

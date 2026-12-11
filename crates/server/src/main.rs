@@ -37,7 +37,7 @@ use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
 use lar_api::media::MediaState;
 use lar_api::migration::MigrationState;
-use lar_api::network::NetworkState;
+use lar_api::network::{DnsState, NetworkState};
 use lar_api::power::PowerState;
 use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
@@ -75,8 +75,8 @@ use lar_application::links::{AddLink, ListLinks, RemoveLink, UpdateLink};
 use lar_application::media::{GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
 use lar_application::network::{
-    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetNetworkStatus,
-    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetPrimaryLink, SetWifiEnabled,
+    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetDns, GetNetworkStatus,
+    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetDns, SetPrimaryLink, SetWifiEnabled,
 };
 use lar_application::power::{
     AddWolDevice, EnergyLedger, GetEnergySettings, GetEnergyUsage, GetPowerNow, GetPowerSchedule,
@@ -132,7 +132,8 @@ use lar_infrastructure::links::SqliteLinkStore;
 use lar_infrastructure::media::FfmpegTranscoder;
 use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
 use lar_infrastructure::network::{
-    NetworkManagerCheckpoints, NetworkManagerControl, NmBus, SqlitePrimaryLinkStore,
+    NetworkManagerCheckpoints, NetworkManagerControl, NetworkManagerDns, NmBus, SqlitePrimaryLinkStore,
+    UdpDnsProbe,
 };
 use lar_infrastructure::power::{
     DateOffset, PmicMeter, SqliteEnergySettingsStore, SqliteEnergyStore, SqlitePowerScheduleStore,
@@ -245,6 +246,11 @@ async fn main() -> anyhow::Result<()> {
         set_wifi_enabled: SetWifiEnabled::new(network_control.clone(), network_changes.clone()),
         set_primary: SetPrimaryLink::new(network_control.clone(), network_changes.clone()),
         confirm: ConfirmChange::new(network_changes.clone()),
+    };
+    let dns_settings = Arc::new(NetworkManagerDns::new(nm.clone()));
+    let dns = DnsState {
+        get: GetDns::new(dns_settings.clone()),
+        set: SetDns::new(dns_settings, Arc::new(UdpDnsProbe::default())),
     };
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, &config.store_url)?;
@@ -623,6 +629,7 @@ async fn main() -> anyhow::Result<()> {
         app_jobs: apps.jobs,
         migration,
         network,
+        dns,
         power,
         disks,
         remote_mounts,
