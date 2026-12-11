@@ -18,6 +18,9 @@ pub trait Hypervisor: Send + Sync {
     async fn create(&self, plan: &VmPlan) -> Result<(), DomainError>;
     /// Applies a power action. The caller has checked it fits the state.
     async fn power(&self, name: &VmName, action: PowerAction) -> Result<(), DomainError>;
+    /// The loopback port of the machine's VNC screen, or `None` when it has
+    /// none (it is off, or was made without graphics).
+    async fn vnc_port(&self, name: &VmName) -> Result<Option<u16>, DomainError>;
     /// Makes the machine start (or not) when the server starts.
     async fn set_autostart(&self, name: &VmName, on: bool) -> Result<(), DomainError>;
     /// Removes a stopped machine. Unless `keep_disks`, also deletes the disk

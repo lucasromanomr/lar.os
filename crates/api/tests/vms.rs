@@ -14,7 +14,8 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use lar_api::vms::{self, VmsState};
 use lar_application::vms::{
-    ChangeVmPower, CreateVm, CreationBoard, DeleteVm, DismissVmCreation, GetVms, SetVmAutostart,
+    ChangeVmPower, CreateVm, CreationBoard, DeleteVm, DismissVmCreation, GetVms, OpenVmConsole,
+    SetVmAutostart,
 };
 use lar_domain::DomainError;
 use std::path::PathBuf;
@@ -22,8 +23,8 @@ use std::path::PathBuf;
 use lar_domain::apps::{BackgroundTask, TaskRunner};
 use lar_domain::files::RelativePath;
 use lar_domain::vms::{
-    HostArch, HostFacts, Hypervisor, PowerAction, ProgressFn, ReadyImage, Vm, VmName, VmPlan, VmState,
-    VmStorage,
+    ConsoleDialer, ConsoleLink, HostArch, HostFacts, Hypervisor, PowerAction, ProgressFn, ReadyImage, Vm,
+    VmName, VmPlan, VmState, VmStorage,
 };
 use serde_json::{Value, json};
 use support::no_session::without_session;
@@ -80,6 +81,9 @@ impl Hypervisor for Hv {
         self.log.lock().unwrap().push(format!("{action:?} {name}"));
         Ok(())
     }
+    async fn vnc_port(&self, _: &VmName) -> Result<Option<u16>, DomainError> {
+        Ok(None)
+    }
     async fn set_autostart(&self, name: &VmName, on: bool) -> Result<(), DomainError> {
         self.log.lock().unwrap().push(format!("autostart {name} {on}"));
         Ok(())
@@ -121,6 +125,16 @@ impl VmStorage for Disks {
     async fn discard(&self, _: &VmName) {}
 }
 
+/// The console has its own tests (`vm_console.rs`); here it is never reached.
+struct NoScreen;
+
+#[async_trait]
+impl ConsoleDialer for NoScreen {
+    async fn dial(&self, _: u16) -> Result<Box<dyn ConsoleLink>, DomainError> {
+        Err(DomainError::external("vnc", "no screen"))
+    }
+}
+
 /// Keeps background work for the test to inspect; it never runs.
 struct Parked;
 
@@ -136,7 +150,8 @@ fn app(hv: Arc<Hv>) -> Router {
         dismiss: DismissVmCreation::new(board),
         power: ChangeVmPower::new(hv.clone()),
         autostart: SetVmAutostart::new(hv.clone()),
-        delete: DeleteVm::new(hv),
+        delete: DeleteVm::new(hv.clone()),
+        console: OpenVmConsole::new(hv, Arc::new(NoScreen)),
     };
     Router::new().nest("/api/v1/vms", vms::routes(state))
 }
