@@ -37,7 +37,7 @@ describe("WallpaperPicker", () => {
     fireEvent.keyDown(dialog, { key: "ArrowRight" });
     expect(within(screen.getByRole("dialog")).getByRole("heading").textContent).not.toBe("Prism");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowLeft" });
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Prism" })).getByRole("button", { name: "Use this wallpaper" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Prism" })).getByRole("button", { name: "Use this" }));
     expect(chosen.at(-1)).toEqual({ kind: "builtin", id: "prism" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });

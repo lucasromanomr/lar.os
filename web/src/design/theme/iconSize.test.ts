@@ -25,8 +25,8 @@ describe("icon size", () => {
     const scales = ICON_SIZE_ORDER.map((s) => ICON_SCALE[s]);
     expect(scales).toEqual([...scales].sort((a, b) => b - a));
     const css = readFileSync("src/design/tokens/layout.css", "utf8");
-    for (const size of ICON_SIZES) {
-      if (size !== "medium") expect(css).toContain(`[data-icon-size="${size}"] { --icon-scale: ${ICON_SCALE[size]}; }`);
+    for (const size of ICON_SIZES.filter((s) => s !== "medium")) {
+      expect(css).toContain(`[data-icon-size="${size}"] { --icon-scale: ${ICON_SCALE[size]}; }`);
     }
   });
 });

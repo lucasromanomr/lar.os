@@ -85,6 +85,7 @@
 .item {
   position: relative;
   min-width: 0;
+  container-type: inline-size;
   scroll-snap-align: start;
 }
 
@@ -162,10 +163,13 @@
   position: relative;
 }
 
-/* Full-screen preview, also reachable by a double tap; shown on hover and keyboard focus. */
+/*
+ * Full-screen preview, also reachable by a double tap; shown on hover and keyboard focus. It sits
+ * in the picture's bottom corner (the picture is 16:10 of the tile's width), clear of the badge.
+ */
 .expand {
   position: absolute;
-  top: 6px;
+  top: calc(62.5cqw - 34px);
   right: 6px;
   display: grid;
   place-items: center;

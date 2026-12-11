@@ -39,7 +39,13 @@ design/
 - Settings > Appearance > Density, listed largest to smallest: **Large**, **Default**, **Compact**, **Small** and **Smallest**, device-local (`lar.density`, `data-density` on `<html>`), like the font.
 - It sets `--density` (Large 1.125, Default 1, Compact 0.875, Small 0.78, Smallest 0.7), which multiplies every `--space-*` and `--control-*` token, the window title bar height and the Dock (with the room the desktop keeps for it), and `--density-text` (1.08, 1, 0.94, 0.9, 0.86), which scales the type more gently. Touch targets keep `--tap` (44 px) at every density. Handheld app icons follow it too.
 - Components get this for free by using the tokens; a new fixed size in px that should follow the density is written `calc(<px> * var(--density))`.
-- Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts and density).
+- Device-local choices share one helper, `design/lib/deviceChoice.ts` (fonts, density and icon size).
+
+## Icon size
+- Settings > Appearance > Icon size, listed largest to smallest: **Extra large**, **Large**, **Medium** (default), **Small** and **Extra small**, device-local (`lar.iconSize`, `data-icon-size` on `<html>`). Separate from Density: only app icons and what holds them change.
+- It sets `--icon-scale` (1.3, 1.15, 1, 0.88, 0.76; the same numbers as `ICON_SCALE` in `design/theme/iconSize.ts`), which multiplies on top of `--density`: the Dock's zoom and the room the desktop keeps for it, the desktop icon tiles, their grid cells and the add-link tile, and the handheld home screen icons and Dock.
+- Desktop icon positions are stored in unscaled pixels (`icons/grid.ts` `cellToPoint`); the screen position is `cellToScreen(cell, scale)` and a drop point goes back with `screenToPoint`, so every device keeps the same arrangement whatever its icon size. Bigger icons fit fewer cells; an icon past a full grid is left out, as on a small screen.
+- On the handheld home screen the cell size the grid aims for grows with the scale (`pages.ts` `gridFor(..., scale)`): fewer rows and, on a tablet, fewer columns; a phone keeps four columns.
 
 ## Glass
 - Glass surfaces (`.material`, `.material-thick`, window frames, the Dock, menus, widgets) blur and tint what is behind them and carry a soft highlight across the top (`--material-sheen`), like light catching a pane.
