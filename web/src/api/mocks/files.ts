@@ -2,6 +2,7 @@
 // audio player. Downloads and thumbnails are not mocked (an <audio> element does not go through fetch).
 import type { EntryDto } from "../generated/EntryDto";
 import { failure, json, type MockRoute } from "./respond";
+import { sharedFolderPath } from "./sharedFolders";
 
 const DAY = 86_400_000;
 
@@ -46,6 +47,10 @@ export const filesMock: MockRoute = (method, url, body) => {
   if (method === "GET" && url.pathname === "/api/v1/files/search") return json(200, { entries: search(url.searchParams.get("q") ?? ""), truncated: false });
   if (method !== "GET" || url.pathname !== "/api/v1/files/list") return undefined;
   const path = url.searchParams.get("path") ?? "";
-  const entries = TREE[path];
+  const space = url.searchParams.get("space");
+  const base = space === null ? "" : sharedFolderPath(Number(space));
+  if (base === null) return failure(404, "not_found", "shared folder not found");
+  const full = [base, path].filter(Boolean).join("/");
+  const entries = TREE[full]?.map((item) => ({ ...item, path: base ? item.path.slice(base.length + 1) : item.path }));
   return entries ? json(200, { path, entries }) : failure(404, "not_found", "folder not found");
 };

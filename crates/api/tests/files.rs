@@ -1066,10 +1066,17 @@ struct Homes(std::sync::atomic::AtomicUsize);
 
 #[async_trait]
 impl files::HomeFolders for Homes {
-    async fn files_for(&self, user: &User) -> Result<FilesState, DomainError> {
+    /// Space 7 is a read-only shared folder; any other space is not shared with Ana.
+    async fn files_for(&self, user: &User, space: Option<i64>) -> Result<files::MemberFiles, DomainError> {
         assert_eq!(user.username.as_str(), "ana");
         self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Ok(state())
+        match space {
+            None | Some(7) => Ok(files::MemberFiles {
+                state: state(),
+                writable: space.is_none(),
+            }),
+            Some(other) => Err(DomainError::NotFound(format!("shared folder {other}"))),
+        }
     }
 }
 
@@ -1165,4 +1172,40 @@ async fn index_reports_its_state_and_takes_the_switch() {
     assert_eq!(put.status, StatusCode::OK);
     let refresh = post_json("/api/v1/files/index/refresh", serde_json::json!({})).await;
     assert_eq!(refresh.status, StatusCode::ACCEPTED);
+}
+
+#[tokio::test]
+async fn shared_folders_answer_by_space_and_stay_read_only_when_asked() {
+    let mut with_homes = state();
+    with_homes.homes = Some(Arc::new(Homes::default()));
+    let app = axum::Router::new().nest("/api/v1/files", files::routes(with_homes));
+    let send = |method: &str, uri: &str| {
+        let mut req = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(r#"{"path":"new"}"#))
+            .unwrap();
+        req.extensions_mut().insert(User {
+            id: 2,
+            username: Username::parse("ana").unwrap(),
+            role: Role::Member,
+        });
+        let app = app.clone();
+        async move { app.oneshot(req).await.unwrap().status() }
+    };
+    assert_eq!(send("GET", "/api/v1/files/list?space=7").await, StatusCode::OK);
+    assert_eq!(
+        send("POST", "/api/v1/files/mkdir?space=7").await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(send("POST", "/api/v1/files/mkdir").await, StatusCode::CREATED);
+    assert_eq!(
+        send("GET", "/api/v1/files/list?space=9").await,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        send("GET", "/api/v1/files/list?space=x").await,
+        StatusCode::BAD_REQUEST
+    );
 }

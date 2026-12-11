@@ -35,6 +35,7 @@ pub mod remote_mounts;
 pub mod settings;
 pub mod settings_transfer;
 pub mod share_links;
+pub mod shared_folders;
 pub mod shares;
 pub mod ssh;
 pub mod store;
