@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
+    "lint:design": "node scripts/check-design-system.mjs",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "check": "npm run typecheck && npm run lint && npm run coverage",
@@ -62,6 +63,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "happy-dom": "^21.0.4",
     "oxlint": "^1.97.0",
+    "postcss": "^8.5.34",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
