@@ -1,9 +1,12 @@
-import { Boxes } from "@/design/icons";
+import { Boxes, Globe } from "@/design/icons";
 import { type PointerEvent, useRef, useState } from "react";
 import type { AppDto } from "@/api/apps";
+import type { Link } from "@/api/links";
 import { AppIcon, ContextMenuArea, cx } from "@/design";
 import { t } from "@/i18n";
 import { RemoveDialog } from "@/apps/installed/manage/RemoveDialog";
+import { LinkDialog } from "../../common/links/LinkDialog";
+import { toneFor } from "../../common/links/linkVisual";
 import { PresenceIcon } from "../../common/presence/PresenceIcon";
 import { iconFacts } from "../../common/presence/useAppIcons";
 import type { Bounds } from "../../wm/geometry";
@@ -16,26 +19,27 @@ import { iconMenu, openIcon } from "./iconMenu";
 import { type PlacedApp, useDesktopIcons } from "./useDesktopIcons";
 import styles from "./DesktopIcons.module.css";
 
-type Props = { bounds: Bounds | null; linkCount: number };
+type Props = { bounds: Bounds | null; links: readonly Link[] };
 
 /** Pixels the pointer must travel before a press becomes a drag. */
 const DRAG_THRESHOLD = 4;
 
 /**
- * App icons on the desktop (installed apps, and system apps put there). A click opens the app; dragging moves the icon to
+ * App icons and link shortcuts on the desktop (installed apps, system apps put there, links). A click opens the app; dragging moves the icon to
  * another cell of an invisible grid (the target cell shows only while dragging) and it settles
  * there from where it was let go, or, dropped on the Dock, stays put and goes into the Dock;
  * right-click or a long press opens its actions.
  */
-export function DesktopIcons({ bounds, linkCount }: Props) {
-  const { icons, target, drop } = useDesktopIcons(bounds, linkCount);
+export function DesktopIcons({ bounds, links }: Props) {
+  const { icons, target, drop } = useDesktopIcons(bounds, links);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; cell: Cell | null } | null>(null);
   const { layer, release } = useSettle<HTMLDivElement>();
   const [removing, setRemoving] = useState<AppDto | null>(null);
+  const [editing, setEditing] = useState<Link | null>(null);
   const dragged = useRef(false);
   const dock = useKept();
 
-  const begin = (id: string, dockId: string) => (event: PointerEvent<HTMLButtonElement>) => {
+  const begin = (id: string, dockId: string | null) => (event: PointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
     const el = event.currentTarget;
     const start = el.getBoundingClientRect();
@@ -45,7 +49,7 @@ export function DesktopIcons({ bounds, linkCount }: Props) {
         if (!dragged.current && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
         dragged.current = true;
         // Over the Dock the icon goes into it rather than to a cell: no cell outline then.
-        const overDock = hoverDock({ x: clientX, y: clientY });
+        const overDock = dockId !== null && hoverDock({ x: clientX, y: clientY });
         setDrag({ id, dx, dy, cell: overDock ? null : target(id, { x: start.left + dx, y: start.top + dy }) });
       },
       ({ dx, dy, clientX, clientY, cancelled }) => {
@@ -56,7 +60,7 @@ export function DesktopIcons({ bounds, linkCount }: Props) {
         }
         release(id, el);
         if (cancelled) hoverDock(null);
-        else if (!dropOnDock(dockId, clientX, clientY)) drop(id, { x: start.left + dx, y: start.top + dy });
+        else if (dockId === null || !dropOnDock(dockId, clientX, clientY)) drop(id, { x: start.left + dx, y: start.top + dy });
       },
     );
   };
@@ -68,13 +72,13 @@ export function DesktopIcons({ bounds, linkCount }: Props) {
         const moving = drag?.id === icon.id;
         const { x, y } = cellToPoint(icon.cell);
         return (
-          <ContextMenuArea key={icon.id} items={iconMenu(icon, dock, setRemoving)}>
+          <ContextMenuArea key={icon.id} items={iconMenu(icon, dock, setRemoving, setEditing)}>
             <button
               type="button"
               data-settle={icon.id}
               className={cx(styles.tile, moving && styles.dragging)}
               style={{ left: x, top: y, transform: moving ? `translate(${drag.dx}px, ${drag.dy}px)` : "" }}
-              onPointerDown={begin(icon.id, icon.deskId)}
+              onPointerDown={begin(icon.id, icon.link ? null : icon.deskId)}
               onClick={() => !dragged.current && openIcon(icon)}
               title={iconName(icon)}
             >
@@ -84,14 +88,16 @@ export function DesktopIcons({ bounds, linkCount }: Props) {
           </ContextMenuArea>
         );
       })}
+      {editing && <LinkDialog link={editing} onClose={() => setEditing(null)} />}
       {removing && <RemoveDialog app={removing} open onOpenChange={(open) => !open && setRemoving(null)} />}
     </div>
   );
 }
 
-const iconName = (icon: PlacedApp) => (icon.system ? t(icon.system.titleKey) : iconFacts(icon.entry).name);
+const iconName = (icon: PlacedApp) => (icon.link ? icon.link.title : icon.system ? t(icon.system.titleKey) : iconFacts(icon.entry).name);
 
 function IconPicture({ icon }: { icon: PlacedApp }) {
+  if (icon.link) return <AppIcon icon={Globe} tone={toneFor(icon.link.url)} size={52} />;
   if (icon.system) return <AppIcon icon={icon.system.icon} tone={icon.system.tone} size={52} />;
   const facts = iconFacts(icon.entry);
   return (
