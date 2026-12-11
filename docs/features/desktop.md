@@ -88,3 +88,10 @@ Desktop widgets use the same model and editors as the home screen's: kind, size 
 ## Editing the desktop Dock
 
 The Dock keeps the catalogue's pinned apps until it is edited; from then on its list is kept per device (`lar.desktop.dock`, `shell/desktop/dock/dockStore.ts`), up to 16 apps. Right-click or a long press on a Dock icon offers Open or Show, Keep in Dock or Remove from Dock, and Quit for a running app; an app that is only running shows after the kept ones and can be kept from there. The launcher's icons offer Keep in Dock or Remove from Dock too, so a built-in app taken out of the Dock comes back from there. Kept apps drag to a new place among themselves; the launcher and Mission Control buttons stay first.
+
+Ways to put an app in the Dock:
+- **Drag it there.** A desktop icon of an installed app dropped on the Dock goes in at that place and also stays on the desktop; an app dragged out of the launcher (mouse or trackpad) makes the launcher step aside, follows the pointer and goes in where it is dropped. The Dock lights up while something is over it (`shell/desktop/dock/dockDrop.ts`). On touch the launcher's grid scrolls instead, and its long-press menu has Keep in Dock.
+- **Its menu.** Desktop icons, launcher icons and running apps offer Keep in Dock (or Remove from Dock).
+- **Add apps to the Dock.** Right-click or a long press on the Dock's free space opens a sheet with every app not in the Dock, built-in and installed alike; a tap adds one at the end, and the sheet stays open for more.
+
+Installed apps kept in the Dock (ids `installed:<appId>`, as on the home screen) open their own page, show their state badge and progress like on the desktop, and are skipped while their app is gone or not loaded yet.

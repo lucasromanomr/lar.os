@@ -1,12 +1,12 @@
 import { CircleMinus, ExternalLink, PanelBottom, X } from "@/design/icons";
 import type { PointerEvent } from "react";
-import type { AppManifest } from "@/apps/types";
-import { AppIcon, ContextMenuArea, cx } from "@/design";
+import { ContextMenuArea, cx } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Dock.module.css";
+import type { DockEntry } from "./useDockEntries";
 
 type Props = {
-  app: AppManifest;
+  entry: DockEntry;
   running: boolean;
   active: boolean;
   onActivate: () => void;
@@ -25,14 +25,14 @@ type Props = {
  * right-click or long press (open or show, keep in or remove from the Dock, quit). A kept app
  * drags to a new place among the kept ones.
  */
-export function DockItem({ app, running, active, onActivate, onShow, onClose, kept, lifted, onPointerDown }: Props) {
-  const title = t(app.titleKey);
+export function DockItem({ entry, running, active, onActivate, onShow, onClose, kept, lifted, onPointerDown }: Props) {
+  const { title } = entry;
   const keepItem = { label: t(kept.on ? "home.removeFromDock" : "dock.keep"), icon: kept.on ? <CircleMinus /> : <PanelBottom />, onSelect: kept.toggle };
   const items = running
     ? [{ label: t("dock.show"), icon: <ExternalLink />, onSelect: onShow }, keepItem, { kind: "separator" as const }, { label: t("dock.quit"), icon: <X />, onSelect: onClose }]
     : [{ label: t("dock.open"), icon: <ExternalLink />, onSelect: onActivate }, keepItem];
   return (
-    <li className={cx(styles.item, lifted && styles.lifted)} onPointerDown={onPointerDown}>
+    <li className={cx(styles.item, lifted && styles.lifted)} onPointerDown={onPointerDown} data-dock-kept={kept.on || undefined}>
       <ContextMenuArea items={items}>
         <button
           type="button"
@@ -40,7 +40,7 @@ export function DockItem({ app, running, active, onActivate, onShow, onClose, ke
           aria-label={running ? t("dock.running", { app: title }) : title}
           onClick={onActivate}
         >
-          <AppIcon icon={app.icon} tone={app.tone} size={48} />
+          {entry.picture}
           <span className={styles.tooltip} aria-hidden="true">
             {title}
           </span>
