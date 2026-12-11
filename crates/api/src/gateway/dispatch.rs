@@ -98,8 +98,14 @@ async fn serve_route(
         if req.uri().path().starts_with(gate::PREFIX) {
             return gate::handle(state, client, req).await;
         }
-        if !gate::signed_in(state, req.headers()).await {
+        let Some(user) = gate::signed_in(state, req.headers()).await else {
             return gate::challenge(&req);
+        };
+        if !gate::may_use(state, &user, route).await {
+            return proxy::page(
+                StatusCode::FORBIDDEN,
+                "Your account cannot use this app. Ask an administrator.",
+            );
         }
     }
     let mut res = proxy::forward(&state.upstreams, &route.target, client, req).await;

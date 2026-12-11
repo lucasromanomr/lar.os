@@ -1,7 +1,9 @@
 //! Composition of the apps feature: its use cases, and the two background
 //! loops it needs (the daily update check and Docker's container events).
 
+use lar_application::app_access::GetAppAccess;
 use lar_domain::files::Trash;
+use lar_infrastructure::app_access::SqliteAppAccessStore;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -46,6 +48,7 @@ pub fn build(
     shutdown: &CancellationToken,
 ) -> anyhow::Result<Apps> {
     let repo = Arc::new(SqliteAppRepository::new(db.clone()));
+    let access = GetAppAccess::new(Arc::new(SqliteAppAccessStore::new(db.clone())));
     let engine = Arc::new(BollardEngine::connect());
     let events = Arc::new(BroadcastAppEvents::default());
     let files_root = std::fs::canonicalize(&config.files_root)
@@ -97,6 +100,7 @@ pub fn build(
             usage: ListAppsUsage::new(repo.clone(), engine),
             framing: CheckAppFraming::new(repo.clone(), Arc::new(HttpPageProbe::new()?)),
             frame: OpenAppFrame::new(repo, frames),
+            access,
         },
         jobs: AppJobsState {
             plan: PlanInstall::new(rt.clone()),

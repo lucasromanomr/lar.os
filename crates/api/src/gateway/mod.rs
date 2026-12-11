@@ -14,6 +14,7 @@ mod update;
 
 use axum::Router;
 use axum::routing::{get, patch};
+use lar_application::app_access::GetAppAccess;
 use lar_application::auth::{Authenticate, Login, Logout};
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::two_factor::FinishSignIn;
@@ -41,6 +42,8 @@ pub struct GatewayState {
     pub finish_sign_in: Option<FinishSignIn>,
     pub logout: Logout,
     pub authenticate: Authenticate,
+    /// Which apps a member may reach behind the gate.
+    pub app_access: GetAppAccess,
     pub upstreams: Upstreams,
     /// Which local proxies may tell the real client address.
     pub trust: ProxyTrust,

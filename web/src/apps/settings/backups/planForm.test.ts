@@ -28,15 +28,31 @@ describe("planForm", () => {
     expect(body.settings).toMatchObject({ name: "Daily", allApps: false, apps: ["jellyfin"], folders: ["Documents", "Photos"] });
     expect(body.settings.retention).toEqual({ last: 3, daily: 7, weekly: 4, monthly: 6 });
     expect(newPlan({ ...filled, apps: ["x"] }).settings.apps).toEqual([]);
+    expect(body.settings.schedule).toEqual({ enabled: true, repeat: "daily", time: "03:00" });
+    expect(body.settings.restoreTest).toBe(true);
+  });
+
+  it("checks and sends the timetable", () => {
+    expect(validatePlan({ ...filled, time: "25:00" }, true).time).toBe("settings.backups.form.timeInvalid");
+    expect(validatePlan({ ...filled, repeat: "off", time: "" }, true)).toEqual({});
+    expect(newPlan({ ...filled, repeat: "weekly", weekday: "monday", time: "01:30" }).settings.schedule)
+      .toEqual({ enabled: true, repeat: "weekly", weekday: "monday", time: "01:30" });
+    expect(newPlan({ ...filled, repeat: "off", time: "" }).settings.schedule).toEqual({ enabled: false, repeat: "daily", time: "03:00" });
   });
 
   it("splits folders and reads a saved plan back", () => {
     expect(folderList("a\n b/ \n")).toEqual(["a", "b"]);
     const plan: PlanDto = {
-      id: 1, folder: "B", createdAt: "", lastRun: null,
+      id: 1, folder: "B", createdAt: "", lastRun: null, nextRun: null, lastTest: null,
       settings: { name: "N", system: false, allApps: true, apps: [], folders: ["D"], stopApps: false,
-        retention: { last: 1, daily: 0, weekly: 0, monthly: 2 } },
+        retention: { last: 1, daily: 0, weekly: 0, monthly: 2 },
+        schedule: { enabled: true, repeat: "weekly", weekday: "friday", time: "22:15" }, restoreTest: false },
     };
-    expect(formFromPlan(plan)).toMatchObject({ name: "N", folder: "B", folders: "D", last: "1", monthly: "2", stopApps: false });
+    expect(formFromPlan(plan)).toMatchObject({
+      name: "N", folder: "B", folders: "D", last: "1", monthly: "2", stopApps: false,
+      repeat: "weekly", weekday: "friday", time: "22:15", restoreTest: false,
+    });
+    const off = { ...plan, settings: { ...plan.settings, schedule: { enabled: false, repeat: "daily" as const, time: "03:00" } } };
+    expect(formFromPlan(off).repeat).toBe("off");
   });
 });

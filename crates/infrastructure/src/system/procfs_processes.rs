@@ -158,7 +158,7 @@ fn read_process(dir: &Path) -> Option<RawProcess> {
 
 /// Name, utime+stime and start time from `/proc/<pid>/stat`. The name sits in parentheses
 /// and may itself contain spaces or parentheses, so fields count from the last `)`.
-fn parse_stat(raw: &str) -> Option<(String, u64, u64)> {
+pub(super) fn parse_stat(raw: &str) -> Option<(String, u64, u64)> {
     let open = raw.find('(')?;
     let close = raw.rfind(')')?;
     let name = raw.get(open + 1..close)?.to_owned();
@@ -171,7 +171,7 @@ fn parse_stat(raw: &str) -> Option<(String, u64, u64)> {
 }
 
 /// Real uid and resident memory from `/proc/<pid>/status`.
-fn parse_status(raw: &str) -> (Option<u32>, u64) {
+pub(super) fn parse_status(raw: &str) -> (Option<u32>, u64) {
     let field = |key: &str| raw.lines().find_map(|l| l.strip_prefix(key));
     let uid = field("Uid:").and_then(|v| v.split_whitespace().next()?.parse().ok());
     let rss = field("VmRSS:")

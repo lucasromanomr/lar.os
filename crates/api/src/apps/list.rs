@@ -1,6 +1,7 @@
-use axum::Json;
 use axum::extract::State;
+use axum::{Extension, Json};
 use lar_application::apps::AppsOverview;
+use lar_domain::auth::User;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -29,6 +30,17 @@ impl From<AppsOverview> for AppsOverviewDto {
     }
 }
 
-pub async fn handle(State(state): State<AppsState>) -> Result<Json<AppsOverviewDto>, ApiError> {
-    Ok(Json(state.list.execute().await?.into()))
+/// `GET /api/v1/apps`. A member only gets the apps granted to them, and no other containers.
+pub async fn handle(
+    State(state): State<AppsState>,
+    user: Option<Extension<User>>,
+) -> Result<Json<AppsOverviewDto>, ApiError> {
+    let mut overview = state.list.execute().await?;
+    if let Some(Extension(user)) = user
+        && let Some(granted) = state.access.execute(&user).await?
+    {
+        overview.apps.retain(|a| granted.allows(a.app.id.as_str()));
+        overview.other_containers.clear();
+    }
+    Ok(Json(overview.into()))
 }

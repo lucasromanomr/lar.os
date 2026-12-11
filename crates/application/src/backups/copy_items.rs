@@ -2,11 +2,12 @@
 
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, ContainerAction};
-use lar_domain::backups::{BackupPlan, BackupRun, ItemOutcome, ItemResult, Subject};
+use lar_domain::backups::{BackupPlan, BackupRun, ItemOutcome, ItemResult, RunState, Subject};
 
 use super::BackupDeps;
 use super::activity::failure_code;
 use super::deps::repo_of;
+use super::notices;
 
 /// Copies every item of `plan` into its repository, saving `run` after each.
 pub(super) async fn copy_plan(deps: &BackupDeps, plan: &BackupPlan, mut run: BackupRun) {
@@ -27,6 +28,9 @@ pub(super) async fn copy_plan(deps: &BackupDeps, plan: &BackupPlan, mut run: Bac
     }
     run.finish(deps.clock.now());
     save(deps, &run).await;
+    if run.state == RunState::Failed {
+        notices::run_failed(deps, plan, &run).await;
+    }
 }
 
 async fn save(deps: &BackupDeps, run: &BackupRun) {
@@ -36,7 +40,7 @@ async fn save(deps: &BackupDeps, run: &BackupRun) {
 }
 
 /// The plan's items in run order: settings, apps by name, folders.
-async fn subjects(deps: &BackupDeps, plan: &BackupPlan) -> Result<Vec<Subject>, DomainError> {
+pub(super) async fn subjects(deps: &BackupDeps, plan: &BackupPlan) -> Result<Vec<Subject>, DomainError> {
     let settings = &plan.settings;
     let mut subjects = Vec::new();
     if settings.system {

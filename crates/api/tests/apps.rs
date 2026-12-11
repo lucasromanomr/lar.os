@@ -13,20 +13,37 @@ use axum::http::{Request, StatusCode};
 use futures_util::stream;
 use http_body_util::BodyExt;
 use lar_api::apps::{self, AppsState};
+use lar_application::app_access::GetAppAccess;
 use lar_application::apps::{
     CheckAppFraming, ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, JobBoard, ListApps, ListAppsUsage,
     OpenAppFrame,
 };
 use lar_domain::DomainError;
+use lar_domain::app_access::{AppAccessStore, GrantedApps};
 use lar_domain::apps::{
     AppContainer, AppId, AppPageProbe, AppRepository, AppSource, ComposeProject, ContainerAction,
     ContainerEngine, ContainerState, ContainerStats, ContainerUsage, FrameListeners, FrameScheme,
     InstalledApp, LogLine, LogLines, LogQuery, LogSource, NetworkTotals, PageHeaders, PublishedPort,
     WebScheme,
 };
+use lar_domain::auth::{Role, User, Username};
 use tower::ServiceExt;
 
 /// Settings where only the first app has a name of the user's.
+/// Members are granted nothing.
+struct NoGrants;
+
+#[async_trait]
+impl AppAccessStore for NoGrants {
+    async fn granted(&self, _: i64) -> Result<GrantedApps, DomainError> {
+        Ok(GrantedApps::default())
+    }
+
+    async fn replace(&self, _: i64, _: &GrantedApps) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
 struct Settings;
 
 #[async_trait]
@@ -201,6 +218,7 @@ fn app_with(up: bool) -> (axum::Router, Arc<Engine>) {
         usage: ListAppsUsage::new(repo.clone(), engine.clone()),
         framing: CheckAppFraming::new(repo.clone(), Arc::new(Probe)),
         frame: OpenAppFrame::new(repo, Arc::new(Frames)),
+        access: GetAppAccess::new(Arc::new(NoGrants)),
     };
     (
         axum::Router::new().nest("/api/v1/apps", apps::routes(state)),
@@ -454,4 +472,27 @@ async fn every_route_needs_a_session() {
         engine.calls.lock().unwrap().is_empty(),
         "the engine was never reached"
     );
+}
+
+#[tokio::test]
+async fn members_only_see_the_apps_granted_to_them() {
+    let (app, _) = app_with(true);
+    let as_user = |role| {
+        let mut req = Request::get("/api/v1/apps").body(Body::empty()).unwrap();
+        req.extensions_mut().insert(User {
+            id: 2,
+            username: Username::parse("ana").unwrap(),
+            role,
+        });
+        app.clone().oneshot(req)
+    };
+    let body = |res: axum::response::Response| async {
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
+    };
+    let admin = body(as_user(Role::Admin).await.unwrap()).await;
+    assert_eq!(admin["apps"].as_array().unwrap().len(), 1);
+    let member = body(as_user(Role::Member).await.unwrap()).await;
+    assert_eq!(member["apps"].as_array().unwrap().len(), 0);
+    assert_eq!(member["otherContainers"].as_array().unwrap().len(), 0);
 }

@@ -32,6 +32,20 @@ describe("BackupsPage", () => {
     await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans/1/run"));
   });
 
+  it("shows the schedule and the last restore test, and tests now", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    expect(await screen.findByText(/next:/)).toBeTruthy();
+    openMenu(t("settings.backups.more", { name: "Diário" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("settings.backups.testNow") }));
+    await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans/1/test"));
+    fireEvent.click(screen.getByText("Diário"));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(t("settings.backups.test.title"))).toBeTruthy();
+    expect(within(sheet).getByText(/^Passed on/)).toBeTruthy();
+  });
+
   it("shows the last run and restores a copy into a folder after asking", async () => {
     const calls: string[] = [];
     serveMock(calls);
@@ -81,7 +95,7 @@ describe("BackupsPage", () => {
   });
 
   it("says when restic is missing", async () => {
-    setTransport(() => Promise.resolve(json(200, { available: false, busy: false, plans: [], restore: null })));
+    setTransport(() => Promise.resolve(json(200, { available: false, busy: false, plans: [], restore: null, testingPlanId: null })));
     render(<BackupsPage />);
     expect(await screen.findByText(t("settings.backups.engineTitle"))).toBeTruthy();
   });

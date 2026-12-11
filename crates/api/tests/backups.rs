@@ -54,11 +54,16 @@ impl PlanStore for World {
             folder: plan.folder.clone(),
             password: plan.password.clone(),
             created_at: at,
+            schedule_since: at,
+            last_test: None,
         };
         plans.push(saved.clone());
         Ok(saved)
     }
-    async fn update(&self, id: PlanId, s: &PlanSettings) -> Result<(), DomainError> {
+    async fn record_test(&self, _: PlanId, _: &RestoreTest) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn update(&self, id: PlanId, s: &PlanSettings, _: SystemTime) -> Result<(), DomainError> {
         let mut plans = self.plans.lock().unwrap();
         plans.iter_mut().find(|p| p.id == id).unwrap().settings = s.clone();
         Ok(())
@@ -132,6 +137,12 @@ impl BackupEngine for World {
     async fn restore_to(&self, _: &BackupRepo, _: &SnapshotId, _: &RelativePath) -> Result<(), DomainError> {
         Ok(())
     }
+    async fn check(&self, _: &BackupRepo, _: u8) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn test_restore(&self, _: &BackupRepo, _: &SnapshotId) -> Result<(), DomainError> {
+        Ok(())
+    }
     async fn restore_in_place(
         &self,
         _: &BackupRepo,
@@ -189,6 +200,18 @@ impl TaskRunner for World {
     }
 }
 
+#[async_trait]
+impl lar_domain::notifications::Notifier for World {
+    async fn notify(&self, _: lar_domain::notifications::NewNotification) {}
+}
+
+#[async_trait]
+impl lar_domain::power::LocalOffset for World {
+    async fn offset(&self) -> Result<time::UtcOffset, DomainError> {
+        Ok(time::UtcOffset::UTC)
+    }
+}
+
 fn app() -> Router {
     let w = Arc::new(World::default());
     let deps = BackupDeps {
@@ -198,9 +221,11 @@ fn app() -> Router {
         sources: w.clone(),
         apps: w.clone(),
         containers: w.clone(),
-        tasks: w,
+        tasks: w.clone(),
         clock: Arc::new(Fixed),
         activity: Arc::new(Activity::default()),
+        notifier: w.clone(),
+        offset: w.clone(),
     };
     let state = BackupsState {
         get: GetBackups::new(deps.clone()),
@@ -210,7 +235,8 @@ fn app() -> Router {
         start: StartBackup::new(deps.clone()),
         runs: ListRuns::new(deps.clone()),
         snapshots: ListSnapshots::new(deps.clone()),
-        restore: RestoreSnapshot::new(deps),
+        restore: RestoreSnapshot::new(deps.clone()),
+        test: StartRestoreTest::new(deps),
     };
     Router::new().nest("/api/v1/backups", backups::routes(state))
 }
@@ -233,7 +259,9 @@ async fn call(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (St
 fn settings() -> Value {
     json!({
         "name": "Daily", "system": true, "allApps": true, "apps": [], "folders": ["Documents"],
-        "retention": { "last": 3, "daily": 7, "weekly": 4, "monthly": 6 }, "stopApps": true
+        "retention": { "last": 3, "daily": 7, "weekly": 4, "monthly": 6 }, "stopApps": true,
+        "schedule": { "enabled": true, "repeat": "weekly", "weekday": "sunday", "time": "03:30" },
+        "restoreTest": true
     })
 }
 
@@ -251,6 +279,10 @@ async fn creates_a_plan_without_ever_returning_the_password() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(overview["available"], true);
     assert_eq!(overview["plans"][0]["folder"], "Old");
+    // 2025-12-10 is a Wednesday: next Sunday at 03:30 UTC.
+    assert_eq!(overview["plans"][0]["nextRun"], "2025-12-14T03:30:00Z");
+    assert_eq!(overview["plans"][0]["settings"]["schedule"]["weekday"], "sunday");
+    assert_eq!(overview["testingPlanId"], Value::Null);
     assert!(!overview.to_string().contains("secret"));
 }
 
@@ -271,6 +303,18 @@ async fn refuses_broken_rules_with_their_codes() {
 
     let (status, _) = call(&app, "POST", "/api/v1/backups/plans/9/run", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let mut no_day = settings();
+    no_day["schedule"] = json!({ "enabled": true, "repeat": "weekly", "time": "03:00" });
+    let body = json!({ "settings": no_day, "folder": "C", "password": "a long secret phrase" });
+    let (status, _) = call(&app, "POST", "/api/v1/backups/plans", Some(body)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let body = json!({ "settings": settings(), "folder": "D", "password": "a long secret phrase" });
+    call(&app, "POST", "/api/v1/backups/plans", Some(body)).await;
+    let (status, body) = call(&app, "POST", "/api/v1/backups/plans/1/test", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "backup_never_run");
 }
 
 #[tokio::test]
