@@ -11,7 +11,8 @@ Browse, upload, download and organise the server's files from the browser, on de
   - **Locations**: USB drives and network shares from `GET /api/v1/volumes` (see `volumes.md`), refreshed every 15 seconds so a drive that was just plugged in shows up. USB drives get an orange icon and SMB/NFS shares a teal one; a share that is not mounted is greyed out with "Not mounted" and cannot be opened. The group always ends with **Connect to Server…**.
   - **Trash**.
   - At the bottom, disk usage: the biggest disk the system metrics report, with a bar and "x free of y". Known shortcut: the client does not know which disk holds the files root, so it shows the biggest one.
-- **Toolbar**: sidebar toggle, back and forward, the folder name (its menu jumps to any enclosing folder), search in the folder, view mode (icons or list), sort, new folder and upload.
+- **Collapsing the sidebar**: in a wide window the button at the top of the sidebar hides it and a toolbar button brings it back; the choice is remembered per device (`useSidebarOpen("files")`). A narrow window shows the sidebar as a floating panel that always starts closed.
+- **Toolbar**: back and forward, the folder name (its menu jumps to any enclosing folder), search in the folder, view mode (icons or list), sort, new folder and upload.
 - **Content**: an icon grid (images show a thumbnail) or a list with Name, Date Modified, Size and Kind columns. Clicking a column header sorts by it; clicking again flips the direction. Folders always come before files, whatever the order.
 
 ## Navigation
