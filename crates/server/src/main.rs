@@ -2,6 +2,7 @@
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
 mod account_wiring;
+mod api_tokens_wiring;
 mod apps_wiring;
 mod backup_check;
 mod cloud_drives_wiring;
@@ -555,6 +556,7 @@ async fn main() -> anyhow::Result<()> {
         clock.clone(),
         tokens.clone(),
     );
+    let api_tokens = api_tokens_wiring::build(db.clone(), tokens.clone(), clock.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -644,6 +646,7 @@ async fn main() -> anyhow::Result<()> {
             authenticate: authenticate.clone(),
         },
         account,
+        api_tokens,
         two_factor,
         users: users_state,
         system: SystemState {

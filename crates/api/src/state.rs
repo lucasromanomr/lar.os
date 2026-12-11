@@ -4,6 +4,7 @@
 pub struct AppState {
     pub auth: crate::auth::AuthState,
     pub account: crate::account::AccountState,
+    pub api_tokens: crate::api_tokens::ApiTokensState,
     pub two_factor: crate::two_factor::TwoFactorState,
     pub users: crate::users::UsersState,
     pub system: crate::system::SystemState,
