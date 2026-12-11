@@ -3,6 +3,7 @@
 //! Handlers stay thin: parse, call one use case, map the result. DTOs here are
 //! the public contract and never leak domain types to the wire directly.
 
+pub mod account;
 pub mod apps;
 pub mod auth;
 pub mod certificates;
@@ -48,6 +49,7 @@ pub fn router(state: AppState) -> Router {
     let acme_challenges = certificates::challenge_routes(state.certificates.answer_challenge.clone());
     // Everything here needs a signed-in user. Features add their `.nest` lines to this group.
     let routes = Router::new()
+        .nest("/api/v1/account", account::routes(state.account.clone()))
         .nest("/api/v1/system", system::routes(state.system))
         .nest("/api/v1/files", files::routes(state.files))
         .nest("/api/v1/media", media::routes(state.media))
@@ -92,6 +94,7 @@ pub fn router(state: AppState) -> Router {
         );
     // Trial mode refuses what would change the machine Home io also runs on.
     let routes = if state.trial { trial::guard(routes) } else { routes };
+    let routes = account::track_sessions(routes, state.account);
     let protected = protect(routes, state.auth.clone());
 
     let app = Router::new()

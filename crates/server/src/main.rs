@@ -1,6 +1,7 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod account_wiring;
 mod apps_wiring;
 mod backup_check;
 mod cloud_drives_wiring;
@@ -11,6 +12,7 @@ mod docker_space_wiring;
 mod energy_sampler;
 mod exposure_listeners;
 mod factory_reset_wiring;
+mod frame_listeners;
 mod https;
 mod imports_worker;
 mod migrate;
@@ -261,7 +263,21 @@ async fn main() -> anyhow::Result<()> {
     };
     let shutdown = CancellationToken::new();
     let (store, catalog) = store_wiring::build(&config.data_dir, db.clone(), &config.store_url)?;
-    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, &shutdown)?;
+    // Certificates the HTTPS listeners serve; filled in by the certificates feature below.
+    let serving = Arc::new(RustlsCertificates::default());
+    let frames = Arc::new(frame_listeners::LanFrameListeners::new(
+        config.addr.ip(),
+        config
+            .https_addr
+            .map(|_| serving.clone().server_config())
+            .transpose()?,
+        lar_api::gateway::LarOrigin {
+            http_port: config.addr.port(),
+            https_port: config.https_addr.map(|a| a.port()),
+        },
+        shutdown.clone(),
+    ));
+    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -491,7 +507,6 @@ async fn main() -> anyhow::Result<()> {
     let acme_settings = Arc::new(SqliteAcmeSettings::new(db.clone()));
     let cloudflare = Arc::new(CloudflareDns::new()?);
     let http01 = Http01Tokens::default();
-    let serving = Arc::new(RustlsCertificates::default());
     let identity = Arc::new(SystemNetworkIdentity);
     let local_issuer = LocalIssuer::new(
         Arc::new(RcgenAuthority),
@@ -527,9 +542,10 @@ async fn main() -> anyhow::Result<()> {
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
     let db_for_tunnel = db.clone();
     let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
-    let sessions = Arc::new(SqliteSessionStore::new(db));
+    let sessions = Arc::new(SqliteSessionStore::new(db.clone()));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
+    let account = account_wiring::build(db, hasher.clone(), clock.clone());
     let tokens = Arc::new(OsTokenSource);
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -616,6 +632,7 @@ async fn main() -> anyhow::Result<()> {
             logout: Logout::new(sessions.clone()),
             authenticate: authenticate.clone(),
         },
+        account,
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),

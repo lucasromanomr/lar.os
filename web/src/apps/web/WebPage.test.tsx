@@ -6,7 +6,9 @@ import { openInWindow, resetWebWindows } from "./webWindows";
 import { WebPage } from "./WebPage";
 
 const framing = vi.fn();
-vi.mock("@/api/apps", () => ({ appsApi: { framing: (id: string) => framing(id) } }));
+vi.mock("@/api/apps", () => ({
+  appsApi: { framing: (id: string) => framing(id), frame: () => Promise.resolve({ port: null }) },
+}));
 
 describe("WebPage", () => {
   beforeEach(() => {

@@ -1,10 +1,10 @@
 // The body of a page window: the installed app's own page in a frame.
 import { useEffect, useState } from "react";
-import type { AppFramingDto } from "@/api/generated/AppFramingDto";
 import { Button, EmptyState, Spinner } from "@/design";
 import { ExternalLink } from "@/design/icons";
 import { t } from "@/i18n";
-import { checkFraming, knownFraming, openInTab, webTarget } from "./webWindows";
+import { knownSource, pageSource, type PageSource } from "./pageSource";
+import { openInTab, webTarget } from "./webWindows";
 import styles from "./WebPage.module.css";
 
 type Props = { windowId: string };
@@ -23,30 +23,31 @@ const SANDBOX = [
 ].join(" ");
 
 /**
- * The app's page in an iframe once the server says it may be framed. A page that refuses
- * frames gets a short note and a button that opens it in a new tab.
+ * The app's page in an iframe, from LarOS's frame listener or the app's own address. A page
+ * no window can show gets a short note and a button that opens it in a new tab.
  */
 export function WebPage({ windowId }: Props) {
   const target = webTarget(windowId);
   const appId = target?.appId ?? "";
-  const [framing, setFraming] = useState<AppFramingDto | undefined>(() => knownFraming(appId));
+  const url = target?.url ?? "";
+  const [source, setSource] = useState<PageSource | undefined>(() => knownSource(appId));
   useEffect(() => {
     let live = true;
-    if (appId) void checkFraming(appId).then((answer) => live && setFraming(answer));
+    if (appId) void pageSource(appId, url).then((answer) => live && setSource(answer));
     return () => {
       live = false;
     };
-  }, [appId]);
+  }, [appId, url]);
 
   if (!target) return null;
-  if (framing === undefined) {
+  if (source === undefined) {
     return (
       <div className={styles.center}>
         <Spinner label={t("webPage.loading")} />
       </div>
     );
   }
-  if (framing === "blocked" || framing === "noPage") {
+  if (source.kind === "tab") {
     return (
       <div className={styles.center}>
         <EmptyState
@@ -61,7 +62,7 @@ export function WebPage({ windowId }: Props) {
   return (
     <iframe
       className={styles.frame}
-      src={target.url}
+      src={source.src}
       title={target.name}
       allow="fullscreen; clipboard-read; clipboard-write; autoplay; picture-in-picture"
       referrerPolicy="no-referrer"

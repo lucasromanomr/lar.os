@@ -1,19 +1,19 @@
 import { CircleMinus, ExternalLink, EyeOff, LayoutGrid, PanelBottom } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import { type CSSProperties, useState } from "react";
-import { APPS } from "@/apps/registry";
-import { AppIcon, ContextMenuArea, SearchField } from "@/design";
+import { ContextMenuArea, type MenuItem, SearchField } from "@/design";
 import { t } from "@/i18n";
 import { useKept } from "../dock/dockStore";
 import { onDesk, setOnDesk, useDesk } from "../icons/deskStore";
 import { filterApps } from "./filterApps";
 import styles from "./Launcher.module.css";
 import { useCarryToDock } from "./useCarryToDock";
+import { type LauncherEntry, useLauncherEntries } from "./useLauncherEntries";
 
 type Props = { onOpen: (id: string) => void; onClose: () => void };
 
 /**
- * Full-screen grid of every app with a search field, over a blurred desktop. A modal dialog:
+ * Full-screen grid of every app (system, installed and links, on the desk or not) with a search field, over a blurred desktop. A modal dialog:
  * focus stays inside until it closes and then returns to what opened it. The dialog itself
  * focuses the search field (its first control) with a mouse or keyboard; `autoFocus` there would
  * hide the opener from it.
@@ -25,8 +25,28 @@ export function Launcher({ onOpen, onClose }: Props) {
   const dock = useKept();
   const desk = useDesk();
   const carry = useCarryToDock(onClose);
-  const carried = carry.carry ? APPS.find((app) => app.id === carry.carry?.id) : undefined;
-  const apps = filterApps(APPS, query, (app) => t(app.titleKey));
+  const entries = useLauncherEntries(72);
+  const carried = carry.carry ? entries.find((entry) => entry.id === carry.carry?.id) : undefined;
+  const apps = filterApps(entries, query, (entry) => entry.title);
+  // A system app opens through the shell; an installed app or a link opens its own page.
+  const launch = (entry: LauncherEntry) => {
+    if (!entry.open) return onOpen(entry.id);
+    entry.open();
+    onClose();
+  };
+  const menu = (entry: LauncherEntry): MenuItem[] => {
+    const openItem = { label: t("dock.open"), icon: <ExternalLink />, onSelect: () => launch(entry) };
+    if (entry.link) return [openItem];
+    return [
+      openItem,
+      dock.kept.includes(entry.id)
+        ? { label: t("home.removeFromDock"), icon: <CircleMinus />, onSelect: () => dock.toggle(entry.id) }
+        : { label: t("dock.keep"), icon: <PanelBottom />, onSelect: () => dock.toggle(entry.id) },
+      onDesk(desk, entry.id)
+        ? { label: t("desktop.removeIcon"), icon: <EyeOff />, onSelect: () => setOnDesk(entry.id, false) }
+        : { label: t("desktop.showOnDesk"), icon: <LayoutGrid />, onSelect: () => setOnDesk(entry.id, true) },
+    ];
+  };
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -50,7 +70,7 @@ export function Launcher({ onOpen, onClose }: Props) {
           onClick={(event) => event.target === event.currentTarget && onClose()}
           onKeyDown={(event) => {
             // Enter in the search field opens the first match; a focused app button opens its own.
-            if (event.key === "Enter" && event.target instanceof HTMLInputElement && apps[0]) onOpen(apps[0].id);
+            if (event.key === "Enter" && event.target instanceof HTMLInputElement && apps[0]) launch(apps[0]);
           }}
         >
           <Dialog.Title className="sr-only">{t("shell.launcher")}</Dialog.Title>
@@ -64,25 +84,15 @@ export function Launcher({ onOpen, onClose }: Props) {
           <ul className={styles.grid}>
             {apps.map((app, index) => (
               <li key={app.id} className="enter-stagger" style={{ "--i": index } as CSSProperties}>
-                <ContextMenuArea
-                  items={[
-                    { label: t("dock.open"), icon: <ExternalLink />, onSelect: () => onOpen(app.id) },
-                    dock.kept.includes(app.id)
-                      ? { label: t("home.removeFromDock"), icon: <CircleMinus />, onSelect: () => dock.toggle(app.id) }
-                      : { label: t("dock.keep"), icon: <PanelBottom />, onSelect: () => dock.toggle(app.id) },
-                    onDesk(desk, app.id)
-                      ? { label: t("desktop.removeIcon"), icon: <EyeOff />, onSelect: () => setOnDesk(app.id, false) }
-                      : { label: t("desktop.showOnDesk"), icon: <LayoutGrid />, onSelect: () => setOnDesk(app.id, true) },
-                  ]}
-                >
+                <ContextMenuArea items={menu(app)}>
                   <button
                     type="button"
                     className={styles.app}
-                    onPointerDown={carry.begin(app.id)}
-                    onClick={() => !carry.dragged() && onOpen(app.id)}
+                    onPointerDown={app.link ? undefined : carry.begin(app.id)}
+                    onClick={() => !carry.dragged() && launch(app)}
                   >
-                    <AppIcon icon={app.icon} tone={app.tone} size={72} />
-                    <span>{t(app.titleKey)}</span>
+                    {app.picture}
+                    <span>{app.title}</span>
                   </button>
                 </ContextMenuArea>
               </li>
@@ -91,7 +101,7 @@ export function Launcher({ onOpen, onClose }: Props) {
           {apps.length === 0 && <p className={styles.empty}>{t("shell.noApps")}</p>}
           {carry.carry && carried && (
             <div className={styles.carried} style={{ left: carry.carry.x, top: carry.carry.y }} aria-hidden="true">
-              <AppIcon icon={carried.icon} tone={carried.tone} size={64} />
+              {carried.picture}
             </div>
           )}
         </Dialog.Content>

@@ -18,12 +18,13 @@ impl SqliteSessionStore {
     }
 }
 
-fn token_hash(token: &SessionToken) -> Vec<u8> {
+/// The SHA-256 of a token: the only form sessions are stored in.
+pub(crate) fn token_hash(token: &SessionToken) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
 /// Unix seconds; times before 1970 read as 0.
-fn unix(t: SystemTime) -> i64 {
+pub(crate) fn unix(t: SystemTime) -> i64 {
     let secs = t
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or(Duration::ZERO)

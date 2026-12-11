@@ -5,7 +5,7 @@ use std::time::Duration;
 pub const SESSION_TTL: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 /// The secret a browser holds to prove its session: 32 random bytes. Never printed.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SessionToken([u8; 32]);
 
 impl SessionToken {

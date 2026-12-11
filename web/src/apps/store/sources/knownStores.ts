@@ -28,12 +28,6 @@ export type KnownStore = {
 
 export const KNOWN_STORES: readonly KnownStore[] = [
   {
-    id: "bigbear", name: "Big Bear", layout: "casaos", maintainer: "BigBearTechWorld", apps: "200+",
-    url: "https://github.com/bigbeartechworld/big-bear-casaos/archive/refs/heads/master.zip",
-    website: "https://github.com/bigbeartechworld/big-bear-casaos",
-    about: "apps.store.known.bigbear.about", details: "apps.store.known.bigbear.details",
-  },
-  {
     id: "linuxserver", name: "LinuxServer", layout: "casaos", maintainer: "WisdomSky", apps: "100+",
     url: "https://casaos-appstore.paodayag.dev/linuxserver.zip",
     website: "https://github.com/WisdomSky/CasaOS-LinuxServer-AppStore",

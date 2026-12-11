@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestOpenApp } from "../openRequests";
-import { checkFraming, knownFraming, mixedContent, openInWindow, resetWebWindows, webTarget, webWindowId } from "./webWindows";
+import { knownSource, pageSource } from "./pageSource";
+import { openInWindow, resetWebWindows, webTarget, webWindowId } from "./webWindows";
 
 const framing = vi.fn();
-vi.mock("@/api/apps", () => ({ appsApi: { framing: (id: string) => framing(id) } }));
+vi.mock("@/api/apps", () => ({
+  appsApi: { framing: (id: string) => framing(id), frame: () => Promise.resolve({ port: null }) },
+}));
 vi.mock("../openRequests", () => ({ requestOpenApp: vi.fn() }));
 
 const app = { id: "movies", name: "Movies", icon: null };
@@ -26,27 +29,12 @@ describe("page windows", () => {
     expect(webTarget("files")).toBeUndefined();
   });
 
-  it("goes straight to a new tab once the page is known to refuse frames", async () => {
+  it("goes straight to a new tab once no window can show the page", async () => {
     framing.mockResolvedValue({ framing: "blocked" });
-    await checkFraming("movies");
-    expect(knownFraming("movies")).toBe("blocked");
+    await pageSource("movies", "http://pi:8096/");
+    expect(knownSource("movies")).toEqual({ kind: "tab" });
     openInWindow(app, "http://pi:8096/");
     expect(window.open).toHaveBeenCalledWith("http://pi:8096/", "_blank", "noopener,noreferrer");
     expect(requestOpenApp).not.toHaveBeenCalled();
-  });
-
-  it("asks the server at most once a minute, and treats a failure as unreachable", async () => {
-    framing.mockRejectedValue(new Error("down"));
-    expect(await checkFraming("movies", 0)).toBe("unreachable");
-    await checkFraming("movies", 30_000);
-    expect(framing).toHaveBeenCalledTimes(1);
-    await checkFraming("movies", 61_000);
-    expect(framing).toHaveBeenCalledTimes(2);
-  });
-
-  it("knows an http page can't be framed by an https LarOS", () => {
-    expect(mixedContent("http://pi:8096/", "https:")).toBe(true);
-    expect(mixedContent("https://pi:8096/", "https:")).toBe(false);
-    expect(mixedContent("http://pi:8096/", "http:")).toBe(false);
   });
 });

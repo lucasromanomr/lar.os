@@ -5,6 +5,8 @@ mod body_sent;
 mod create;
 mod delete;
 mod dispatch;
+mod frame;
+mod frame_headers;
 mod gate;
 mod list;
 mod proxy;
@@ -20,6 +22,8 @@ use ts_rs::TS;
 
 pub use create::CreateRouteRequest;
 pub use dispatch::{ServedOverHttps, front, single_route};
+pub use frame::{CHECK_PATH as FRAME_CHECK_PATH, frame_route};
+pub use frame_headers::LarOrigin;
 pub use proxy::Upstreams;
 pub use update::UpdateRouteRequest;
 
