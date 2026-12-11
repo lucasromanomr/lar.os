@@ -1,0 +1,46 @@
+.error {
+  color: var(--danger);
+}
+
+.hint {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.addRow {
+  list-style: none;
+  padding: var(--space-3) 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.formRow {
+  list-style: none;
+  padding: var(--space-3) 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+.timeField {
+  width: 8rem;
+}
+
+@container (max-width: 520px) {
+  .grid { grid-template-columns: 1fr; }
+}
