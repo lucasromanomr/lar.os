@@ -25,13 +25,26 @@ body {
 }
 
 /*
+ * Installed app: the root is as tall as the whole screen (100lvh), never the layout viewport.
+ * When iOS starts or resumes the app one status bar short, a root taller than the viewport makes
+ * it grow the viewport back to the screen, and the wallpaper (the root background) reaches the
+ * bottom edge either way. Not in a browser tab, where 100lvh can run under the toolbars.
+ */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html {
+    height: 100vh;
+    height: 100lvh;
+  }
+}
+
+/*
  * The document never scrolls; panels inside it do. Pinning the body stops iOS from moving the
  * page on rotation, resize or keyboard, which would leave an empty band at the top or bottom
  * (lib/viewport.ts undoes any scroll that still slips through).
  */
 body {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--screen-bottom);
   width: 100%;
 }
 

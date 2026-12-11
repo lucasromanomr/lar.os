@@ -3,7 +3,7 @@
   --home-pad-left: calc(var(--safe-left) + 20px);
   --home-pad-right: calc(var(--safe-right) + 20px);
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--screen-bottom);
   z-index: 1;
   display: flex;
   flex-direction: column;
@@ -170,7 +170,7 @@ a.gridApp {
 
 .screen {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--screen-bottom);
   z-index: 100;
   display: flex;
   flex-direction: column;
