@@ -17,9 +17,10 @@ type Box = { left: number; top: number; right: number; bottom: number };
  * others step aside (CSS `translate`, so nothing moves in the DOM and the pointer stays on its
  * element); on release `onMove(from, to)` commits the new order and the shifts are cleared in
  * the same frame. `dragging` is the index being held, for styling; `dragged()` tells a click
- * handler that the press it ends was a drag.
+ * handler that the press it ends was a drag. `onLeave` may claim a drop made away from the
+ * list (returning true), in place of a move.
  */
-export function useReorder(onMove: (from: number, to: number) => void) {
+export function useReorder(onMove: (from: number, to: number) => void, onLeave?: (from: number, x: number, y: number) => boolean) {
   const [dragging, setDragging] = useState<number | null>(null);
   const wasDrag = useRef(false);
 
@@ -71,6 +72,8 @@ export function useReorder(onMove: (from: number, to: number) => void) {
       // Commit and drop the transition attribute first, then clear the shifts: the items are
       // already in their new places, so they must not animate back from the old offsets.
       flushSync(() => {
+        // Let go away from the list (the Dock's icon pulled up onto the pages): its owner decides.
+        if (dropped && onLeave?.(from, e.clientX, e.clientY)) return setDragging(null);
         if (dropped && to !== from) onMove(from, to);
         setDragging(null);
       });

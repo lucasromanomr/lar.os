@@ -1,6 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, type RefObject, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { settleInto } from "../../desktop/settle";
+import { homeDockIndex, hoverHomeDock } from "./homeDockDrop";
 import type { Pin, Pins } from "./homeLayout";
 import { type Spot, dropAt } from "./pages";
 
@@ -11,6 +12,9 @@ export type GridControl = {
   cellAt: (x: number, y: number, w: number, h: number) => Pin | null;
   spots: () => Spot[];
 };
+
+/** Items that can go into the Dock: `accepts` picks them, `drop` puts one in at `index`. */
+export type DockTarget = { accepts: (id: string) => boolean; drop: (id: string, index: number) => void };
 
 /** Pixels a finger travels before a press becomes a drag. */
 const THRESHOLD = 6;
@@ -25,9 +29,11 @@ const same = (a: Pin | null, b: Pin | null) => a?.page === b?.page && a?.col ===
  * Free placement on the home screen grid: the held item follows the finger, the cell it would
  * land in is outlined, and on release it lands exactly there (other items keep their cells; one
  * it lands on takes the cell it left). Holding it at a screen edge turns the page, again and
- * again while the finger stays. `dragged()` tells a click handler that the press was a drag.
+ * again while the finger stays. With `toDock`, an app held over the Dock outlines no cell and,
+ * dropped there, goes into the Dock instead.
+ * `dragged()` tells a click handler that the press was a drag.
  */
-export function useGridDrag(control: RefObject<GridControl | null>, onDrop: (pins: Pins) => void) {
+export function useGridDrag(control: RefObject<GridControl | null>, onDrop: (pins: Pins) => void, toDock?: DockTarget) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [target, setTarget] = useState<(Pin & { w: number; h: number }) | null>(null);
   const wasDrag = useRef(false);
@@ -46,6 +52,7 @@ export function useGridDrag(control: RefObject<GridControl | null>, onDrop: (pin
     let ended = false;
     let frame = 0;
     let edgeTimer = 0;
+    let ghost: HTMLElement | null = null;
     wasDrag.current = false;
 
     const paint = () => {
@@ -54,7 +61,9 @@ export function useGridDrag(control: RefObject<GridControl | null>, onDrop: (pin
       const top = (pointer[1] ?? 0) - grab[1];
       shift = [left - (r.left - (shift[0] ?? 0)), top - (r.top - (shift[1] ?? 0))];
       el.style.translate = `${shift[0]}px ${shift[1]}px`;
-      const next = control.current?.cellAt(left, top, size.w, size.h) ?? null;
+      const overDock = Boolean(toDock?.accepts(id)) && hoverHomeDock({ x: pointer[0] ?? 0, y: pointer[1] ?? 0 });
+      ghost = showGhost(ghost, overDock ? el : null, left, top);
+      const next = overDock ? null : (control.current?.cellAt(left, top, size.w, size.h) ?? null);
       if (!same(next, cell)) {
         cell = next;
         setTarget(next && { ...next, w: size.w, h: size.h });
@@ -94,13 +103,15 @@ export function useGridDrag(control: RefObject<GridControl | null>, onDrop: (pin
       ended = true;
       cancelAnimationFrame(frame);
       window.clearTimeout(edgeTimer);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
+      for (const type of ["pointermove", "pointerup", "pointercancel"] as const) window.removeEventListener(type, type === "pointermove" ? move : end);
       const released = el.getBoundingClientRect();
       const spots = control.current?.spots() ?? [];
+      const dockIndex = started && e.type === "pointerup" && toDock?.accepts(id) ? homeDockIndex(e.clientX, e.clientY) : null;
+      hoverHomeDock(null);
+      showGhost(ghost, null, 0, 0);
       flushSync(() => {
-        if (started && e.type === "pointerup" && cell) onDrop(dropAt(spots, id, cell));
+        if (dockIndex !== null) toDock?.drop(id, dockIndex);
+        else if (started && e.type === "pointerup" && cell) onDrop(dropAt(spots, id, cell));
         setDragging(null);
         setTarget(null);
       });
@@ -116,4 +127,32 @@ export function useGridDrag(control: RefObject<GridControl | null>, onDrop: (pin
   };
 
   return { dragging, target, begin, dragged: () => wasDrag.current };
+}
+
+/**
+ * The pages clip what leaves them, so over the Dock the held item shows as a copy floating
+ * above everything (the item itself turns invisible); `source` null takes the copy away.
+ */
+function showGhost(ghost: HTMLElement | null, source: HTMLElement | null, left: number, top: number): HTMLElement | null {
+  if (!source) {
+    ghost?.remove();
+    for (const held of document.querySelectorAll<HTMLElement>("[data-ghosted]")) {
+      held.style.opacity = "";
+      held.removeAttribute("data-ghosted");
+    }
+    return null;
+  }
+  let copy = ghost;
+  if (!copy) {
+    const { width, height } = source.getBoundingClientRect();
+    copy = source.cloneNode(true) as HTMLElement;
+    Object.assign(copy.style, { position: "fixed", zIndex: "9999", pointerEvents: "none", width: `${width}px`, height: `${height}px`, margin: "0", translate: "", animation: "none" });
+    copy.removeAttribute("data-home-item");
+    document.body.append(copy);
+    source.style.opacity = "0";
+    source.setAttribute("data-ghosted", "");
+  }
+  copy.style.left = `${left}px`;
+  copy.style.top = `${top}px`;
+  return copy;
 }
