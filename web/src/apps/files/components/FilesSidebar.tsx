@@ -5,6 +5,7 @@ import { t } from "@/i18n";
 import type { Location } from "../lib/history";
 import type { DropInto } from "../hooks/useDropInto";
 import { DiskUsage } from "./DiskUsage";
+import { MemberSharedSection } from "./MemberSharedSection";
 import { PlacesSection } from "./PlacesSection";
 import { SharedSection } from "./SharedSection";
 import { TagsSection } from "./TagsSection";
@@ -29,6 +30,7 @@ export function FilesSidebar({ location, onSelect, iconSize, onError, drop }: Fi
   return (
     <Sidebar label={t("files.sidebar.label")} footer={<DiskUsage />}>
       <PlacesSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} drop={drop} />
+      {!admin && <MemberSharedSection location={location} onSelect={onSelect} iconSize={iconSize} drop={drop} />}
       {admin && <SharedSection location={location} onSelect={onSelect} iconSize={iconSize} onError={onError} drop={drop} />}
       {admin && <VolumeItems location={location} onSelect={onSelect} iconSize={iconSize} />}
       <TagsSection location={location} onSelect={onSelect} />

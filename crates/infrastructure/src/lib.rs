@@ -28,6 +28,7 @@ pub mod power;
 pub mod remote_mounts;
 pub mod settings;
 pub mod share_links;
+pub mod shared_folders;
 pub mod shares;
 pub mod ssh;
 pub mod store;

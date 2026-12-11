@@ -12,7 +12,7 @@ password, and only administrators change the server. Plan item 5d, second slice 
 - **Member**: their own Account page (name, photo, password, sessions) and the desktop: the
   icons of the apps an administrator granted them (`app-access.md`), widgets of the server's
   state, the shortcuts and the wallpaper, and Files inside their own home folder
-  (`member-home.md`). They cannot change settings, apps, the desktop layout, network or
+  (`member-home.md`) plus the folders shared with them (`shared-folders.md`). They cannot change settings, apps, the desktop layout, network or
   anything else of the server.
 
 What members may call is one allow list on the server (`auth::member_may`): their account under
@@ -28,6 +28,7 @@ check is what protects, the UI only avoids buttons that would fail.
 Settings › **Users** lists every account (administrators first, then by name) with photo, name,
 user name and role. The signed-in administrator's own row says "You" and has no actions; it
 changes in Account. Each other row has a menu:
+- For members, **Apps…** (`app-access.md`) and **Folders…** (`shared-folders.md`).
 - **Make administrator / Make member**.
 - **Set a new password…** for someone who forgot theirs. Every browser signed in as them is
   signed out.

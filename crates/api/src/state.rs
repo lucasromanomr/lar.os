@@ -9,6 +9,7 @@ pub struct AppState {
     pub passkeys: crate::passkeys::PasskeysState,
     pub users: crate::users::UsersState,
     pub app_access: crate::app_access::AppAccessState,
+    pub shared_folders: crate::shared_folders::SharedFoldersState,
     pub system: crate::system::SystemState,
     pub files: crate::files::FilesState,
     pub media: crate::media::MediaState,
