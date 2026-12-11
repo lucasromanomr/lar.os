@@ -51,6 +51,7 @@ export const CONCEPTS = {
   File: ["file", "page", "draft", "document", "description", "file-blank"],
   FileArchive: ["file-archive", "file-zip", "zip", "folder-zip", "archive", "doc-archive", "file-zip-box"],
   FileText: ["file-text", "file-description", "page", "description", "document-text", "article"],
+  Fingerprint: ["fingerprint", "finger-print", "fingerprint-simple", "touch-id", "fingerprint-2", "key"],
   Film: ["film", "film-strip", "movie", "video", "media-video", "video-clip", "movie-2"],
   Folder: ["folder"],
   FolderOpen: ["folder-open"],

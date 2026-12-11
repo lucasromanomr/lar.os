@@ -2087,5 +2087,22 @@
   "errors.twoFactorOff": "Two-factor is off.",
   "errors.twoFactorResetOwn": "Turn your own two-factor off in Account.",
   "errors.twoFactorChallengeExpired": "The sign-in expired. Type your password again.",
-  "settings.account.twoFactor.row": "Two-factor"
+  "settings.account.twoFactor.row": "Two-factor",
+  "auth.passkey": "Sign in with a passkey",
+  "auth.error.passkeyUnknown": "This passkey is not registered on this server. Sign in with your password and add it in Account.",
+  "auth.error.passkeyRejected": "The passkey was not accepted. Try again.",
+  "settings.account.passkeys.title": "Passkeys",
+  "settings.account.passkeys.rowHint": "Sign in with Face ID, a fingerprint or the device PIN",
+  "settings.account.passkeys.hint": "A passkey signs you in without a password. It works only on the name it was made on; this page is {host}.",
+  "settings.account.passkeys.add": "Add passkey",
+  "settings.account.passkeys.remove": "Remove {name}",
+  "settings.account.passkeys.made": "Added {date}",
+  "settings.account.passkeys.worksOn": "works on {host}",
+  "settings.account.passkeys.unavailable": "Passkeys need HTTPS and a name such as lar.local or your Tailscale name, not an IP address. Open LarOS that way to add one.",
+  "errors.passkeysNeedName": "Passkeys need a name, not an IP address. Open LarOS by its name (Tailscale, .local or your domain).",
+  "errors.passkeysNeedHttps": "Passkeys need HTTPS. Open LarOS through https.",
+  "errors.passkeysExpired": "The passkey request expired. Try again.",
+  "errors.passkeysRejected": "The passkey was not accepted. Try again.",
+  "errors.passkeysUnknown": "This passkey is not registered on this server.",
+  "errors.passkeysExists": "This passkey is already added."
 }
