@@ -48,6 +48,8 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   everyone reaches the machine, Home io's owner included.
 /// - **WireGuard**: every write. LarOS's VPN adds an interface, firewall
 ///   rules and IP forwarding to the machine.
+/// - **Virtual machines**: every write. libvirt's system connection is shared
+///   with Home io, whose machines LarOS lists next to its own.
 /// - **Docker space**: the cleanup and the weekly cleanup switch. Docker is
 ///   shared with Home io, whose stopped containers and images LarOS cannot
 ///   tell apart from leftovers. The preview only reads, so it stays allowed.
@@ -69,6 +71,7 @@ pub fn is_machine_wide(method: &Method, path: &str) -> bool {
         "/api/v1/tailscale",
         "/api/v1/ssh",
         "/api/v1/wireguard",
+        "/api/v1/vms",
     ]
     .iter()
     .any(|prefix| under(path, prefix).is_some())
@@ -135,6 +138,13 @@ mod tests {
         ));
         assert!(is_machine_wide(&Method::PUT, "/api/v1/shares/time-machine"));
         assert!(is_machine_wide(&Method::POST, "/api/v1/shares/setup"));
+    }
+
+    #[test]
+    fn virtual_machine_changes_are_refused_but_not_the_list() {
+        assert!(is_machine_wide(&Method::POST, "/api/v1/vms/haos/power"));
+        assert!(is_machine_wide(&Method::DELETE, "/api/v1/vms/haos"));
+        assert!(!is_machine_wide(&Method::GET, "/api/v1/vms"));
     }
 
     #[test]

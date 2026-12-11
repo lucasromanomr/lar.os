@@ -1537,6 +1537,7 @@ dependencies = [
  "lar-compose",
  "lar-domain",
  "lar-totp",
+ "lar-webauthn",
  "portable-pty",
  "rcgen",
  "reqwest",
@@ -1598,6 +1599,17 @@ dependencies = [
  "hmac",
  "sha1 0.11.0",
  "subtle",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "lar-webauthn"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "ring",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
