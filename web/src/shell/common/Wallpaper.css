@@ -6,22 +6,24 @@
  * shifted) under the status bar, showing a bare band. Content still respects the safe areas.
  * The colour under the picture is the colour along its top (wallpaperTint.ts).
  */
-:root[data-wallpaper] {
+:root[data-wallpaper="default"] {
   background: url("/wallpapers/lar-day.svg") center / cover no-repeat, var(--wallpaper-tint, #e9b88f);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-wallpaper]:not([data-theme="light"]) {
+  :root[data-wallpaper="default"]:not([data-theme="light"]) {
     background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, #141a2e);
   }
 }
 
-:root[data-wallpaper][data-theme="dark"] {
+:root[data-wallpaper="default"][data-theme="dark"] {
   background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, #141a2e);
 }
 
-/* A chosen photo or upload: the same everywhere, whatever the theme. */
-:root[data-wallpaper="custom"],
-:root[data-wallpaper="custom"][data-theme] {
+/*
+ * A chosen photo or upload: the same everywhere, whatever the theme. The day/night rules above
+ * only match the default, so the system's dark mode under Auto can't win over the choice.
+ */
+:root[data-wallpaper="custom"] {
   background: var(--wallpaper-image) center / cover no-repeat, var(--wallpaper-tint, #1c2230);
 }
