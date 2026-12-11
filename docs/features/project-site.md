@@ -10,10 +10,10 @@ Beta install command while the project is in public beta.
 
 The requirements section has a copyable English and Brazilian Portuguese
 prompt for an AI assistant. It asks the assistant to confirm the target server,
-check the minimum requirements using read-only commands, and explain what is
-missing. It asks for approval before running the official installer and tells
-the assistant to verify the service and address afterward. The prompt is also
-available to read or copy manually.
+run the official read-only `get.sh --check --beta --json` command, and explain
+what is missing. It asks for approval before running the official installer and
+tells the assistant to verify the service and address afterward. The prompt is
+also available to read or copy manually.
 
 After installing the web dependencies, run
 `node --test scripts/check-site-install-prompt.mjs` to verify prompt copying in

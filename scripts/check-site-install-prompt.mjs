@@ -34,6 +34,7 @@ test("copies the active locale and reveals the prompt when the clipboard is unav
     await Promise.resolve();
     assert.equal(status.textContent, "Copied");
     assert.equal(clipboard.written, prompt.textContent);
+    assert.match(clipboard.written, /\| bash -s -- --check --beta --json/);
     assert.match(clipboard.written, /wait for my approval/);
     assert.equal(details.open, false);
 
@@ -43,6 +44,7 @@ test("copies the active locale and reveals the prompt when the clipboard is unav
     await Promise.resolve();
     assert.equal(status.textContent, "Copiado");
     assert.equal(clipboard.written, prompt.textContent);
+    assert.match(clipboard.written, /\| bash -s -- --check --beta --json/);
     assert.match(clipboard.written, /aguarde minha aprovação/);
 
     clipboard.writeText = async () => { throw new Error("Clipboard unavailable"); };
