@@ -38,9 +38,9 @@
         <p id="beta-install" class="install-label" data-i18n="installCommand">Install the beta on Linux</p>
         <div class="command" role="group" aria-labelledby="beta-install">
           <code id="cmd" translate="no">curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash -s -- --beta</code>
-          <button type="button" data-copy="cmd"><span data-i18n="copy">Copy</span><span data-i18n="copied" hidden>Copied</span></button>
+          <button class="copy-button" type="button" data-copy="cmd" hidden><span data-i18n="copy">Copy</span><span data-i18n="copied" hidden>Copied</span></button>
         </div>
-        <p class="hero-links"><a href="#requirements" data-i18n="requirements">Requirements</a><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="fullGuide">Install guide</a></p>
+        <p class="hero-links"><a href="#requirements" data-i18n="requirements">Requirements</a><a href="#check-install" data-i18n="checkMachine">Check your machine</a><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="fullGuide">Install guide</a></p>
       </div>
       <figure class="hero-shot shot">
         <img src="assets/desktop-files.webp" alt="LarOS desktop with the Files window, the Dock and system widgets" data-i18n-alt="desktopAlt" width="1600" height="1000" fetchpriority="high" decoding="async">
@@ -123,6 +123,30 @@
           </ul>
         </div>
       </div>
+      <div class="install-assistant" id="check-install">
+        <div class="assistant-header">
+          <div>
+            <h3 data-i18n="assistantHeading">Check your machine with AI</h3>
+            <p data-i18n="assistantDescription">Paste this prompt into an AI assistant to check whether your server meets the requirements and get help installing LarOS.</p>
+          </div>
+          <button class="copy-button" type="button" data-copy="install-prompt" data-copy-status="install-prompt-status" hidden><span data-i18n="copyPrompt">Copy AI prompt</span><span data-i18n="copied" hidden>Copied</span></button>
+        </div>
+        <p class="small" id="install-prompt-status" role="status"></p>
+        <details>
+          <summary data-i18n="viewPrompt">View prompt</summary>
+          <pre id="install-prompt" data-i18n="installPrompt">Help me check whether my server can run LarOS and install it if I approve.
+
+Confirm which computer should run LarOS. If your terminal is in the cloud, in a sandbox or on another computer, ask me to confirm the target before using it. If you cannot access the target, give me read-only commands to run there and ask for the relevant output. Do not ask for passwords or tokens.
+
+Use read-only checks. Report the operating system, CPU architecture, whether systemd is PID 1, glibc version, RAM, free disk space, and whether curl and trusted CA certificates are available. Compare the results with the official guide. The minimums are 64-bit Linux on arm64 or x86_64, systemd, glibc 2.31 or newer, 1 GB RAM and 2 GB free. Check Docker Engine 24 or newer and Compose if I want apps or the Store. Tell me what passes, what is missing and what you could not verify.
+
+Use the official install guide and releases:
+https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md
+https://github.com/lucasromanomr/lar.os/releases
+
+Check for an existing LarOS or Home io installation and follow the documented upgrade or trial steps, including a verified backup for Home io. Show me the exact plan and commands, including any use of sudo, and wait for my approval before making changes. Use the official installer and select Beta only if I agree. Check that the selected release has both the package for my CPU and its SHA-256 checksum. After installation, verify that the lar service is running and that the address it prints responds.</pre>
+        </details>
+      </div>
     </section>
 
     <section id="install">
@@ -169,6 +193,12 @@ sudo /opt/lar/uninstall.sh --purge</code></pre>
       "lead": "Transforme um Raspberry Pi ou um PC compacto em um servidor para seus apps, arquivos e backups. Gerencie tudo pelo navegador no computador, iPad ou iPhone.",
       "installCommand": "Instale a versão beta no Linux",
       "fullGuide": "Guia de instalação",
+      "checkMachine": "Verifique sua máquina",
+      "assistantHeading": "Verifique sua máquina com IA",
+      "assistantDescription": "Cole este prompt em uma IA para verificar se o servidor atende aos requisitos e receber ajuda para instalar o LarOS.",
+      "copyPrompt": "Copiar prompt para IA",
+      "viewPrompt": "Ver prompt",
+      "installPrompt": "Ajude-me a verificar se meu servidor pode rodar o LarOS e a instalá-lo se eu aprovar.\n\nConfirme em qual computador o LarOS deve rodar. Se seu terminal estiver na nuvem, em um ambiente isolado ou em outro computador, peça para eu confirmar a máquina de destino antes de usá-lo. Se você não tiver acesso a ela, passe comandos de somente leitura para eu executar nessa máquina e peça os resultados relevantes. Não peça senhas nem tokens.\n\nFaça verificações de somente leitura. Informe o sistema operacional, a arquitetura do processador, se o systemd é o processo PID 1, a versão da glibc, a memória RAM, o espaço livre em disco e se o curl e os certificados de CA confiáveis estão disponíveis. Compare os resultados com o guia oficial. Os requisitos mínimos são Linux de 64 bits em arm64 ou x86_64, systemd, glibc 2.31 ou posterior, 1 GB de RAM e 2 GB livres. Confira o Docker Engine 24 ou posterior e o Compose se eu quiser rodar apps ou usar a Loja. Informe o que atende aos requisitos, o que falta e o que ficou sem verificação.\n\nUse o guia de instalação e as versões oficiais:\nhttps://github.com/lucasromanomr/lar.os/blob/main/docs/install.md\nhttps://github.com/lucasromanomr/lar.os/releases\n\nVerifique se o LarOS ou o Home io já está instalado e siga os passos documentados de atualização ou instalação em modo de teste, incluindo um backup verificado do Home io. Mostre o plano e os comandos exatos, incluindo qualquer uso de sudo, e aguarde minha aprovação antes de fazer alterações. Use o instalador oficial e só escolha o canal Beta se eu concordar. Confira se a versão escolhida tem o pacote para meu processador e o checksum SHA-256 correspondente. Após a instalação, verifique se o serviço lar está em execução e se o endereço exibido responde.",
       "desktopAlt": "Área de trabalho do LarOS com a janela Arquivos, o Dock e widgets do sistema",
       "features": "O que você pode rodar em casa",
       "filesText": "Navegue, visualize e compartilhe arquivos em um app no estilo do Finder. Compartilhe pastas por SMB, faça backup do Mac com o Time Machine e agende cópias criptografadas dos dados do servidor.",
