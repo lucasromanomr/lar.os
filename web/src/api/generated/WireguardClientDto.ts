@@ -3,7 +3,7 @@
 /**
  * A device with its traffic since the interface last started.
  */
-export type WireguardClientDto = { id: bigint, name: string, address: string, enabled: boolean, createdAt: string, 
+export type WireguardClientDto = { id: number, name: string, address: string, enabled: boolean, createdAt: string, 
 /**
  * RFC 3339; `null` when it never connected since the interface started.
  */

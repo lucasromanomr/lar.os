@@ -51,6 +51,7 @@ pub struct WireguardServerDto {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct WireguardClientDto {
+    #[ts(type = "number")]
     pub id: i64,
     pub name: String,
     pub address: String,
