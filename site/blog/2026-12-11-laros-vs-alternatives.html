@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="title">LarOS vs. five home server alternatives</title>
+  <meta name="description" data-i18n-content="description" content="Keep the Linux you already use, or install an operating system built for your server? Compare the hardware, app stores and everyday trade-offs of six projects.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f4f8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141417">
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="expect" href="#language-ready" blocking="render">
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="../"><img src="../assets/icon.svg" alt="" width="28" height="28"> LarOS</a>
+      <nav aria-label="Main navigation" data-i18n-aria-label="navigation">
+        <a href="../" data-i18n="home">Home</a>
+        <a href="../#requirements" data-i18n="requirements">Requirements</a>
+        <a href="./" aria-current="location">Blog</a>
+        <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
+      </nav>
+      <div class="language" role="group" aria-label="Site language" data-i18n-aria-label="language" hidden>
+        <button type="button" value="en" lang="en" aria-pressed="true">EN</button>
+        <span aria-hidden="true">|</span>
+        <button type="button" value="pt" lang="pt-BR" aria-pressed="false">PT</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="reading" id="main">
+    <p class="back"><a href="./" data-i18n="allPosts">All posts</a></p>
+    <article class="prose comparison">
+      <div data-lang="en">
+        <time class="date small" datetime="2026-12-11">December 11, 2026</time>
+        <h1>LarOS vs. five home server alternatives</h1>
+        <p class="lead">Keep the Linux you already use, or install an operating system built for your server? Compare the hardware, app stores and everyday trade-offs of six projects.</p>
+        <p class="method">We make LarOS. We used public documentation, release notes and catalogs. Your device may show fewer apps than those catalogs list.</p>
+        <table class="comparison-table">
+          <caption>Installation and app catalogs</caption>
+          <thead><tr><th scope="col">Product</th><th scope="col">Install and hardware</th><th scope="col">App catalog</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="#laros">LarOS</a></th><td>Linux service · Pi 4/5, x86-64</td><td>CasaOS + custom Compose</td></tr>
+            <tr><th scope="row"><a href="#umbrel">umbrelOS</a></th><td>OS image · Pi 4/5, x86-64</td><td>400+ official apps</td></tr>
+            <tr><th scope="row"><a href="#zimaos">ZimaOS</a></th><td>USB installer · x86-64</td><td>A few hundred apps</td></tr>
+            <tr><th scope="row"><a href="#casaos">CasaOS</a></th><td>Linux installer · x86-64, arm64, armv7</td><td>183 app folders</td></tr>
+            <tr><th scope="row"><a href="#runtipi">Runtipi</a></th><td>Linux installer · Pi 4/5, x86-64</td><td>266 apps in its docs</td></tr>
+            <tr><th scope="row"><a href="#homeio">Homeio</a></th><td>Linux script or Compose · Pi 4/5, x86-64</td><td>64 app folders</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div data-lang="pt">
+        <time class="date small" datetime="2026-12-11">11 de dezembro de 2026</time>
+        <h1>LarOS e cinco alternativas para seu servidor doméstico</h1>
+        <p class="lead">Vale manter o Linux que você já usa ou instalar um sistema operacional dedicado ao servidor? Compare o hardware, as lojas de apps e as diferenças no dia a dia entre seis projetos.</p>
+        <p class="method">Somos a equipe do LarOS. Consultamos documentação pública, notas de versão e catálogos. A quantidade de apps disponíveis pode variar conforme o dispositivo.</p>
+        <table class="comparison-table">
+          <caption>Instalação e catálogos de apps</caption>
+          <thead><tr><th scope="col">Produto</th><th scope="col">Instalação e hardware</th><th scope="col">Catálogo de apps</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="#laros">LarOS</a></th><td>Serviço no Linux · Pi 4/5, x86-64</td><td>CasaOS e Compose próprio</td></tr>
+            <tr><th scope="row"><a href="#umbrel">umbrelOS</a></th><td>Imagem de sistema · Pi 4/5, x86-64</td><td>Mais de 400 apps oficiais</td></tr>
+            <tr><th scope="row"><a href="#zimaos">ZimaOS</a></th><td>Instalador USB · x86-64</td><td>Algumas centenas de apps</td></tr>
+            <tr><th scope="row"><a href="#casaos">CasaOS</a></th><td>Instalador no Linux · x86-64, arm64, armv7</td><td>183 pastas de apps</td></tr>
+            <tr><th scope="row"><a href="#runtipi">Runtipi</a></th><td>Instalador no Linux · Pi 4/5, x86-64</td><td>266 apps na documentação</td></tr>
+            <tr><th scope="row"><a href="#homeio">Homeio</a></th><td>Script no Linux ou Compose · Pi 4/5, x86-64</td><td>64 pastas de apps</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <section id="umbrel">
+        <h2>umbrelOS</h2>
+        <div data-lang="en">
+          <p class="standfirst">Full system with a curated app store</p>
+          <p>The official image supports Raspberry Pi 4 and 5 (arm64) and 64-bit Intel or AMD PCs. Flash the Pi image or use the PC image or USB installer. The system is based on Debian, with TypeScript the largest language in its public repo. The source is under PolyForm Noncommercial 1.0.0. Personal use and software updates are free. Umbrel sells preconfigured hardware separately and licenses to OEMs by inquiry.</p>
+          <p>Umbrel advertises over 400 vetted apps in its GitHub-backed official store and also supports community stores. The 2.1 docs describe a web file manager, owner and member accounts with optional 2FA, Tailscale and optional Tor, hourly encrypted backups with file-level recovery, and a Machines app for virtual machines. Signed updates use A/B system partitions with automatic rollback if a new version fails to boot.</p>
+          <p>Umbrel is particularly strong for families that want separate photo libraries and automatic phone backups. Its latest GitHub release is 2.1.0-beta.4 (<time datetime="2026-12-08">December 8, 2026</time>). The stable download is 2.0.1 (<time datetime="2026-11-01">November 1, 2026</time>). Idle memory usage is not published.</p>
+          <p class="small"><a href="#sources-umbrel">Sources for umbrelOS</a></p>
+        </div>
+        <div data-lang="pt">
+          <p class="standfirst">Sistema completo com loja de apps selecionados</p>
+          <p>A imagem oficial é compatível com Raspberry Pi 4 e 5 (arm64) e PCs Intel ou AMD de 64 bits. Grave a imagem para Pi ou use a imagem para PC ou o instalador USB. O sistema tem base Debian, e TypeScript é a linguagem mais usada no repositório público. O código segue a licença PolyForm Noncommercial 1.0.0. O uso pessoal e as atualizações são gratuitos. A Umbrel vende hardware pré-configurado à parte e oferece licenças OEM sob consulta.</p>
+          <p>A Umbrel anuncia mais de 400 apps revisados na loja oficial, mantida no GitHub, e também aceita lojas da comunidade. A documentação da versão 2.1 descreve um gerenciador de arquivos web, contas de administrador e membros com 2FA opcional, Tailscale e Tor opcional, backups criptografados a cada hora com restauração de arquivos individuais e um app de máquinas virtuais. As atualizações assinadas usam partições de sistema A/B e revertem automaticamente se a nova versão falhar na inicialização.</p>
+          <p>O Umbrel se destaca para famílias que querem bibliotecas de fotos separadas e backups automáticos do celular. A versão mais recente no GitHub é a 2.1.0-beta.4 (<time datetime="2026-12-08">8 de dezembro de 2026</time>). A versão estável disponível é a 2.0.1 (<time datetime="2026-11-01">1 de novembro de 2026</time>). O consumo de memória em repouso não foi informado.</p>
+          <p class="small"><a href="#sources-umbrel">Fontes sobre umbrelOS</a></p>
+        </div>
+      </section>
+      <section id="zimaos">
+        <h2>ZimaOS</h2>
+        <div data-lang="en">
+          <p class="standfirst">Storage first, with apps and virtual machines</p>
+          <p>ZimaOS is a Linux NAS distribution built on Buildroot. Its USB installer targets Zima hardware and generic x86-64 machines with UEFI. The public GitHub repo publishes images and release notes. A source license covering the full system and an idle memory figure are not published.</p>
+          <p>ZimaSpace describes a few hundred apps in its own catalog. An exact store count is not published. It supports community catalogs and custom Compose apps. The web Files app, SMB, local member accounts, ZimaClient remote access, and Tailscale or WireGuard Easy as store apps are documented. 2FA for ZimaOS accounts is not published.</p>
+          <p>ZimaOS is a stronger fit for a multi-drive NAS that needs RAID or ZFS management. It includes the Zima Backup app and ZVM for virtual machines. System updates use RAUC and recovery can boot the alternate A/B slot. The free tier allows four disks and three members. Plus costs US$29 for a lifetime device license and removes those limits. The latest release is 1.8.1 (<time datetime="2026-12-02">December 2, 2026</time>).</p>
+          <p class="small"><a href="#sources-zimaos">Sources for ZimaOS</a></p>
+        </div>
+        <div data-lang="pt">
+          <p class="standfirst">Armazenamento em primeiro lugar, com apps e máquinas virtuais</p>
+          <p>O ZimaOS é uma distribuição Linux para NAS baseada em Buildroot. O instalador USB é voltado a equipamentos Zima e PCs x86-64 com UEFI. O repositório público no GitHub publica imagens e notas de versão. A licença do código-fonte do sistema completo e o consumo de memória em repouso não foram informados.</p>
+          <p>A ZimaSpace descreve algumas centenas de apps no catálogo próprio. A contagem exata da loja não foi informada. O sistema aceita catálogos da comunidade e apps próprios do Compose. A documentação inclui o gerenciador de arquivos web, SMB, contas locais de membros, acesso remoto via ZimaClient, além de Tailscale e WireGuard Easy como apps da loja. O suporte a 2FA para contas do ZimaOS não foi informado.</p>
+          <p>O ZimaOS é mais indicado para um NAS com vários discos que precisa gerenciar RAID ou ZFS. Ele inclui o Zima Backup e o ZVM para máquinas virtuais. As atualizações do sistema usam RAUC, e a recuperação pode inicializar pela outra partição A/B. O plano gratuito permite quatro discos e três membros. O Plus custa US$ 29 por uma licença vitalícia por dispositivo e remove esses limites. A versão mais recente é a 1.8.1 (<time datetime="2026-12-02">2 de dezembro de 2026</time>).</p>
+          <p class="small"><a href="#sources-zimaos">Fontes sobre ZimaOS</a></p>
+        </div>
+      </section>
+      <section id="casaos">
+        <h2>CasaOS</h2>
+        <div data-lang="en">
+          <p class="standfirst">A Docker dashboard for older and newer boards</p>
+          <p>CasaOS is free and Apache-2.0 licensed, with Go services and a Vue frontend. Its script installs over Linux on x86-64, arm64 and armv7, including supported Raspberry Pi, Intel NUC and ZimaBoard setups. That 32-bit ARM support is useful for boards LarOS cannot run on.</p>
+          <p>CasaOS ships a web Files app and a local dashboard login. Tailscale is available as a store app. The official catalog has 183 app folders in its v2.0.25 snapshot, with third-party stores and custom Compose imports also supported. Multiple dashboard accounts, built-in 2FA, a built-in backup and restore workflow, built-in VMs and idle memory usage are not published in the project documentation we checked.</p>
+          <p>The project documents a terminal update script. Automatic system rollback is not published. The latest GitHub release is v0.4.17-alpha1 (<time datetime="2025-04-17">April 17, 2025</time>), and the latest stable release is v0.4.15 (<time datetime="2024-12-19">December 19, 2024</time>). The catalog is versioned separately and still receives updates.</p>
+          <p class="small"><a href="#sources-casaos">Sources for CasaOS</a></p>
+        </div>
+        <div data-lang="pt">
+          <p class="standfirst">Painel Docker para placas antigas e novas</p>
+          <p>O CasaOS é gratuito e usa a licença Apache-2.0, com serviços em Go e interface em Vue. O script de instalação roda sobre Linux em x86-64, arm64 e armv7, incluindo modelos compatíveis de Raspberry Pi, Intel NUC e ZimaBoard. O suporte a ARM de 32 bits atende placas que não rodam o LarOS.</p>
+          <p>O CasaOS oferece um gerenciador de arquivos web e login local no painel. O Tailscale está disponível como app da loja. O catálogo oficial tem 183 pastas de apps na versão v2.0.25 e aceita lojas de terceiros e a importação de arquivos Compose. A documentação consultada não informa suporte a várias contas no painel, 2FA integrado, backup e restauração integrados, máquinas virtuais integradas ou consumo de memória em repouso.</p>
+          <p>O projeto documenta um script de atualização pelo terminal. O retorno automático à versão anterior do sistema não foi informado. A versão mais recente no GitHub é a v0.4.17-alpha1 (<time datetime="2025-04-17">17 de abril de 2025</time>), e a estável mais recente é a v0.4.15 (<time datetime="2024-12-19">19 de dezembro de 2024</time>). O catálogo tem versões próprias e continua recebendo atualizações.</p>
+          <p class="small"><a href="#sources-casaos">Fontes sobre CasaOS</a></p>
+        </div>
+      </section>
+      <section id="runtipi">
+        <h2>Runtipi</h2>
+        <div data-lang="en">
+          <p class="standfirst">App deployment and HTTPS on an existing Linux host</p>
+          <p>Runtipi is free, licensed under GPL-3.0, and built mainly in TypeScript. Its setup script installs a Docker Compose stack on 64-bit Linux, including x86-64 and arm64 Raspberry Pi 4/5. It uses Traefik for routing. Its docs list 266 entries in the official GitHub store, and custom and community stores are supported.</p>
+          <p>The dashboard supports login with 2FA. Multiple named dashboard accounts, built-in VMs and idle memory usage are not published in the docs we checked. FileBrowser Quantum and Tailscale are available as separate store apps. Runtipi is a good fit when routing apps through your own domains with automatic HTTPS matters more than managing storage in the dashboard.</p>
+          <p>Runtipi backs up and restores individual apps, including before app updates. For a whole-instance move, the docs describe stopping Runtipi and archiving its directory. The CLI updates the platform or installs a specified version. Automatic platform rollback is not published. The latest stable version is v4.12.0 (<time datetime="2026-10-31">October 31, 2026</time>), with a newer branch build on GitHub (<time datetime="2026-11-14">November 14, 2026</time>).</p>
+          <p class="small"><a href="#sources-runtipi">Sources for Runtipi</a></p>
+        </div>
+        <div data-lang="pt">
+          <p class="standfirst">Apps e HTTPS no Linux que você já usa</p>
+          <p>O Runtipi é gratuito, usa a licença GPL-3.0 e é escrito principalmente em TypeScript. O script de instalação configura uma stack do Docker Compose no Linux de 64 bits, incluindo x86-64 e Raspberry Pi 4 e 5 com arm64. O Traefik faz o roteamento. A documentação lista 266 entradas na loja oficial do GitHub. O sistema também aceita lojas próprias e da comunidade.</p>
+          <p>O painel aceita login com 2FA. A documentação consultada não informa suporte a várias contas individuais no painel, máquinas virtuais integradas ou consumo de memória em repouso. O FileBrowser Quantum e o Tailscale estão disponíveis como apps separados na loja. O Runtipi é uma boa opção quando seu foco é oferecer apps em domínios próprios com HTTPS automático e você gerencia o armazenamento à parte.</p>
+          <p>O Runtipi faz backup e restauração de apps individuais, inclusive antes de atualizar um app. Para mover a instalação inteira, a documentação orienta a parar o Runtipi e compactar seu diretório. A CLI atualiza a plataforma ou instala uma versão específica. O retorno automático a uma versão anterior da plataforma não foi informado. A versão estável mais recente é a v4.12.0 (<time datetime="2026-10-31">31 de outubro de 2026</time>), e há uma compilação mais recente de branch no GitHub (<time datetime="2026-11-14">14 de novembro de 2026</time>).</p>
+          <p class="small"><a href="#sources-runtipi">Fontes sobre Runtipi</a></p>
+        </div>
+      </section>
+      <section id="homeio">
+        <h2>Homeio</h2>
+        <div data-lang="en">
+          <p class="standfirst">A Linux desktop with photos and a native Android client</p>
+          <p>Homeio uses TypeScript, Next.js and Node.js, and its Docker setup includes PostgreSQL. The server is free under AGPL-3.0. The host install script supports Debian, Ubuntu and Raspberry Pi OS on x86-64 and arm64, including Pi 4 and 5. Docker Compose is another option. Idle memory usage is not published.</p>
+          <p>Version 2.0 uses the Homeio Store by default. Its GitHub catalog snapshot contains 64 app folders. You can add the CasaOS catalog or install your own Compose app. Homeio has a web Files app, one account per installation and optional 2FA. Tailscale and Cloudflare Tunnel are supported, and the optional homeio.me remote-access service costs €4.99 a month or €39 a year after a 30-day trial.</p>
+          <p>The 2.0 release adds a Photos app with local face and place indexing, phone photo backup via the Android client, and VMs with USB passthrough. Those are useful advantages for an Android household. The nightly system backup covers settings and app data, with optional encryption and a network destination. The release has an in-app update for script installs and a Compose update path for Docker. Homeio recommends taking a backup before attempting a manual return to 1.12. The latest release is v2.0.0 (<time datetime="2026-12-10">December 10, 2026</time>).</p>
+          <p class="small"><a href="#sources-homeio">Sources for Homeio</a></p>
+        </div>
+        <div data-lang="pt">
+          <p class="standfirst">Área de trabalho no Linux com fotos e app nativo para Android</p>
+          <p>O Homeio usa TypeScript, Next.js e Node.js, e a instalação via Docker inclui PostgreSQL. O servidor é gratuito e usa a licença AGPL-3.0. O script de instalação é compatível com Debian, Ubuntu e Raspberry Pi OS em x86-64 e arm64, incluindo Pi 4 e 5. Docker Compose é outra opção. O consumo de memória em repouso não foi informado.</p>
+          <p>A versão 2.0 usa a loja do Homeio por padrão. O catálogo no GitHub contém 64 pastas de apps na versão consultada. Você pode adicionar o catálogo do CasaOS ou instalar seu próprio app Compose. O Homeio oferece um gerenciador de arquivos web, uma conta por instalação e 2FA opcional. Há suporte a Tailscale e Cloudflare Tunnel. O serviço opcional de acesso remoto homeio.me custa € 4,99 por mês ou € 39 por ano após 30 dias de teste.</p>
+          <p>A versão 2.0 adiciona um app de fotos com indexação local por rostos e locais, backup de fotos pelo app Android e máquinas virtuais com acesso a dispositivos USB. São vantagens para quem usa Android em casa. O backup noturno do sistema inclui configurações e dados dos apps, com criptografia opcional e destino na rede. A atualização pode ser feita pelo painel em instalações via script e via Compose em instalações Docker. O Homeio recomenda fazer backup antes de tentar voltar manualmente à versão 1.12. A versão mais recente é a v2.0.0 (<time datetime="2026-12-10">10 de dezembro de 2026</time>).</p>
+          <p class="small"><a href="#sources-homeio">Fontes sobre Homeio</a></p>
+        </div>
+      </section>
+      <section id="laros" class="choose">
+        <h2 data-i18n="chooseHeading">Why choose LarOS</h2>
+        <div data-lang="en">
+          <p>LarOS runs as one Rust binary with SQLite on your existing Linux installation. It supports Raspberry Pi 4 and 5 and x86-64 PCs. The installation guide reports about 10 MB of idle memory for the LarOS service itself. Docker, Linux and your apps have separate memory costs.</p>
+          <p>The Store reads CasaOS-compatible catalogs and can deploy your own Compose apps. The browser gives you a Finder-style file manager, a desktop with windows and touch layouts for iPad and iPhone. You can manage KVM virtual machines on supported hosts, including a Pi 5 or an x86-64 PC with virtualization enabled.</p>
+          <p>You can manage WireGuard peers in LarOS, schedule encrypted restic backups and give other people member accounts. Sign in with passkeys on a named HTTPS address or enable authenticator-based 2FA. Scoped API tokens also work with MCP, so a client can act only within the permissions you grant.</p>
+          <p>If the LarOS service fails to start after an update, the installer restores the previous version. App rollback can restore the previous Compose file and images. Keep a backup for app database migrations. LarOS is currently in public beta and uses PolyForm Strict 1.0.0, a source-available license for personal use with separate contribution terms.</p>
+          <p><a href="../#beta-install">Try the LarOS beta</a> · <a href="#sources-laros">LarOS documentation</a></p>
+        </div>
+        <div data-lang="pt">
+          <p>O LarOS roda como um único binário em Rust e usa SQLite, aproveitando a instalação de Linux que você já tem. É compatível com Raspberry Pi 4 e 5 e PCs x86-64. O guia de instalação indica cerca de 10 MB de memória em repouso para o serviço LarOS. Docker, Linux e os apps têm consumo próprio.</p>
+          <p>A Loja lê catálogos compatíveis com CasaOS e roda seus próprios apps do Compose. No navegador, você tem um gerenciador de arquivos no estilo do Finder, uma área de trabalho com janelas e interfaces por toque para iPad e iPhone. É possível gerenciar máquinas virtuais KVM em hosts compatíveis, incluindo um Pi 5 ou PC x86-64 com virtualização habilitada.</p>
+          <p>Você pode gerenciar dispositivos WireGuard no LarOS, agendar backups criptografados com restic e criar contas de membros. Entre com chaves de acesso usando um endereço HTTPS com nome de host ou ative a autenticação em dois fatores com um app autenticador. Tokens de API com escopo também funcionam com MCP, limitando o cliente às permissões que você concedeu.</p>
+          <p>Se o serviço LarOS falhar ao iniciar após uma atualização, o instalador restaura a versão anterior. A reversão de um app pode restaurar o arquivo Compose e as imagens anteriores. Mantenha um backup para migrações de banco de dados dos apps. O LarOS está em beta público e usa a PolyForm Strict 1.0.0, uma licença com código disponível para uso pessoal e termos próprios para contribuições.</p>
+          <p><a href="../#beta-install">Experimente o beta do LarOS</a> · <a href="#sources-laros">Documentação do LarOS</a></p>
+        </div>
+      </section>
+      <section class="sources">
+        <h2 data-i18n="sourcesHeading">Sources</h2>
+        <p data-lang="en">All sources accessed on <time datetime="2026-12-11">December 11, 2026</time>.</p>
+        <p data-lang="pt">Todas as fontes foram consultadas em <time datetime="2026-12-11">11 de dezembro de 2026</time>.</p>
+        <div class="sources-grid">
+          <div>
+            <h3 id="sources-umbrel">umbrelOS</h3>
+            <ul data-lang="en">
+              <li><a href="https://umbrel.com/umbrelos">Product and catalog size</a></li>
+              <li><a href="https://umbrel.com/downloads">Downloads, hardware and licensing</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel">System repository and stack</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel-apps">Official catalog repository</a></li>
+              <li><a href="https://umbrel.com/support/getting-started/umbrel-faq">Platform FAQ and capabilities</a></li>
+              <li><a href="https://umbrel.com/support/getting-started/security-and-privacy">Security, accounts, backups and update recovery</a></li>
+              <li><a href="https://umbrel.com/support/machines/using-machines">Machines documentation</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel/releases/tag/2.1.0-beta.4">Beta release</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel/releases/tag/2.0.1">Stable release</a></li>
+            </ul>
+            <ul data-lang="pt">
+              <li><a href="https://umbrel.com/umbrelos">Produto e tamanho do catálogo</a></li>
+              <li><a href="https://umbrel.com/downloads">Downloads, hardware e licença</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel">Repositório e tecnologias do sistema</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel-apps">Repositório do catálogo oficial</a></li>
+              <li><a href="https://umbrel.com/support/getting-started/umbrel-faq">Perguntas frequentes e recursos</a></li>
+              <li><a href="https://umbrel.com/support/getting-started/security-and-privacy">Segurança, contas, backups e recuperação após atualizações</a></li>
+              <li><a href="https://umbrel.com/support/machines/using-machines">Documentação de máquinas virtuais</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel/releases/tag/2.1.0-beta.4">Versão beta</a></li>
+              <li><a href="https://github.com/getumbrel/umbrel/releases/tag/2.0.1">Versão estável</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3 id="sources-zimaos">ZimaOS</h3>
+            <ul data-lang="en">
+              <li><a href="https://www.zimaspace.com/zimaos">Product, storage and ZVM</a></li>
+              <li><a href="https://www.zimaspace.com/docs/zimaos/how-to-install-zimaos">Installation and hardware</a></li>
+              <li><a href="https://community.zimaspace.com/t/community-conversation-may-2024-part-1-immutable-zimaos-technical-framework/1763">Buildroot and RAUC architecture</a></li>
+              <li><a href="https://www.zimaspace.com/docs/zimaos">Files, storage and backup guides</a></li>
+              <li><a href="https://www.zimaspace.com/docs/">Catalog size and storage capabilities</a></li>
+              <li><a href="https://www.zimaspace.com/docs/developer/app-store-faq">Official and community catalog formats</a></li>
+              <li><a href="https://www.zimaspace.com/docs/zimaos/remote-access">Remote access options</a></li>
+              <li><a href="https://www.zimaspace.com/zimaos/pricing">Plans and local accounts</a></li>
+              <li><a href="https://shop.zimaspace.com/pages/upgrade-zimaos-1-4-4-safely">A/B system recovery</a></li>
+              <li><a href="https://github.com/IceWhaleTech/ZimaOS">Public project repository</a></li>
+              <li><a href="https://github.com/IceWhaleTech/ZimaOS/releases/tag/1.8.1">Release 1.8.1</a></li>
+            </ul>
+            <ul data-lang="pt">
+              <li><a href="https://www.zimaspace.com/zimaos">Produto, armazenamento e ZVM</a></li>
+              <li><a href="https://www.zimaspace.com/docs/zimaos/how-to-install-zimaos">Instalação e hardware</a></li>
+              <li><a href="https://community.zimaspace.com/t/community-conversation-may-2024-part-1-immutable-zimaos-technical-framework/1763">Arquitetura com Buildroot e RAUC</a></li>
+              <li><a href="https://www.zimaspace.com/docs/zimaos">Guias de arquivos, armazenamento e backup</a></li>
+              <li><a href="https://www.zimaspace.com/docs/">Volume do catálogo e recursos de armazenamento</a></li>
+              <li><a href="https://www.zimaspace.com/docs/developer/app-store-faq">Formatos dos catálogos oficiais e comunitários</a></li>
+              <li><a href="https://www.zimaspace.com/docs/zimaos/remote-access">Opções de acesso remoto</a></li>
+              <li><a href="https://www.zimaspace.com/zimaos/pricing">Planos e contas locais</a></li>
+              <li><a href="https://shop.zimaspace.com/pages/upgrade-zimaos-1-4-4-safely">Recuperação em partições A/B</a></li>
+              <li><a href="https://github.com/IceWhaleTech/ZimaOS">Repositório público do projeto</a></li>
+              <li><a href="https://github.com/IceWhaleTech/ZimaOS/releases/tag/1.8.1">Versão 1.8.1</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3 id="sources-casaos">CasaOS</h3>
+            <ul data-lang="en">
+              <li><a href="https://casaos.zimaspace.com/">Product, Files and price</a></li>
+              <li><a href="https://wiki.casaos.io/en/get-started">Supported hardware and installer</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS">Go services, license and updates</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-UI">Vue frontend</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-UserService">Dashboard account service</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-AppManagement">App management and custom catalogs</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-AppStore/tree/v2.0.25/Apps">Catalog snapshot v2.0.25, including Tailscale</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-AppStore/releases/tag/v2.0.25">Catalog release</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS/releases">System releases</a></li>
+            </ul>
+            <ul data-lang="pt">
+              <li><a href="https://casaos.zimaspace.com/">Produto, arquivos e preço</a></li>
+              <li><a href="https://wiki.casaos.io/en/get-started">Hardware compatível e instalador</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS">Serviços em Go, licença e atualizações</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-UI">Interface em Vue</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-UserService">Serviço de contas do painel</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-AppManagement">Gerenciamento de apps e catálogos próprios</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-AppStore/tree/v2.0.25/Apps">Catálogo v2.0.25, incluindo Tailscale</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS-AppStore/releases/tag/v2.0.25">Versão do catálogo</a></li>
+              <li><a href="https://github.com/IceWhaleTech/CasaOS/releases">Versões do sistema</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3 id="sources-runtipi">Runtipi</h3>
+            <ul data-lang="en">
+              <li><a href="https://runtipi.io/">Product and pricing</a></li>
+              <li><a href="https://github.com/runtipi/runtipi">Repository, license and stack</a></li>
+              <li><a href="https://runtipi.io/docs/quick-start">Quick start</a></li>
+              <li><a href="https://runtipi.io/docs/learn/how-it-works">Docker stack and Traefik routing</a></li>
+              <li><a href="https://runtipi.io/docs/learn/troubleshooting">Supported hardware</a></li>
+              <li><a href="https://runtipi.io/docs/apps-available">Official catalog and app count</a></li>
+              <li><a href="https://github.com/runtipi/runtipi-appstore">Official catalog repository</a></li>
+              <li><a href="https://runtipi.io/docs/learn/apps-and-app-store">Store, app updates and restore</a></li>
+              <li><a href="https://runtipi.io/docs/guides/expose-your-apps">2FA and automatic HTTPS</a></li>
+              <li><a href="https://runtipi.io/docs/guides/backup-and-restore">Back up a whole instance</a></li>
+              <li><a href="https://runtipi.io/docs/reference/using-the-cli">Platform updates in the CLI</a></li>
+              <li><a href="https://github.com/runtipi/runtipi/releases">Release and branch-build dates</a></li>
+            </ul>
+            <ul data-lang="pt">
+              <li><a href="https://runtipi.io/">Produto e preço</a></li>
+              <li><a href="https://github.com/runtipi/runtipi">Repositório, licença e tecnologias</a></li>
+              <li><a href="https://runtipi.io/docs/quick-start">Guia de instalação</a></li>
+              <li><a href="https://runtipi.io/docs/learn/how-it-works">Stack do Docker e roteamento com Traefik</a></li>
+              <li><a href="https://runtipi.io/docs/learn/troubleshooting">Hardware compatível</a></li>
+              <li><a href="https://runtipi.io/docs/apps-available">Catálogo oficial e contagem de apps</a></li>
+              <li><a href="https://github.com/runtipi/runtipi-appstore">Repositório do catálogo oficial</a></li>
+              <li><a href="https://runtipi.io/docs/learn/apps-and-app-store">Loja, atualização e restauração de apps</a></li>
+              <li><a href="https://runtipi.io/docs/guides/expose-your-apps">2FA e HTTPS automático</a></li>
+              <li><a href="https://runtipi.io/docs/guides/backup-and-restore">Backup de uma instalação completa</a></li>
+              <li><a href="https://runtipi.io/docs/reference/using-the-cli">Atualizações da plataforma pela CLI</a></li>
+              <li><a href="https://github.com/runtipi/runtipi/releases">Datas da versão estável e da compilação de branch</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3 id="sources-homeio">Homeio</h3>
+            <ul data-lang="en">
+              <li><a href="https://homeio.app/">Product and Docker setup</a></li>
+              <li><a href="https://homeio.app/install">Installation and hardware</a></li>
+              <li><a href="https://github.com/doctor-io/homeio">Project repository and license</a></li>
+              <li><a href="https://github.com/doctor-io/homeio/blob/v2.0.0/package.json">Version 2.0 runtime and dependencies</a></li>
+              <li><a href="https://github.com/doctor-io/homeio-store/tree/84ada437c78a3c3b40a4e215dc3f93f505f16f5f/Apps">Homeio Store catalog snapshot</a></li>
+              <li><a href="https://homeio.app/docs">Files, accounts and 2FA</a></li>
+              <li><a href="https://homeio.app/homeio-2-0-release">2.0 features, pricing, backups and updates</a></li>
+              <li><a href="https://github.com/doctor-io/homeio/releases/tag/v2.0.0">GitHub release</a></li>
+            </ul>
+            <ul data-lang="pt">
+              <li><a href="https://homeio.app/">Produto e instalação via Docker</a></li>
+              <li><a href="https://homeio.app/install">Instalação e hardware</a></li>
+              <li><a href="https://github.com/doctor-io/homeio">Repositório e licença do projeto</a></li>
+              <li><a href="https://github.com/doctor-io/homeio/blob/v2.0.0/package.json">Ambiente de execução e dependências da versão 2.0</a></li>
+              <li><a href="https://github.com/doctor-io/homeio-store/tree/84ada437c78a3c3b40a4e215dc3f93f505f16f5f/Apps">Versão consultada do catálogo do Homeio</a></li>
+              <li><a href="https://homeio.app/docs">Arquivos, contas e 2FA</a></li>
+              <li><a href="https://homeio.app/homeio-2-0-release">Recursos da versão 2.0, preços, backups e atualizações</a></li>
+              <li><a href="https://github.com/doctor-io/homeio/releases/tag/v2.0.0">Versão no GitHub</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3 id="sources-laros">LarOS</h3>
+            <ul data-lang="en">
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/README.md">Project overview and memory</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md">Install requirements</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/apps.md">Store and Compose apps</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/desktop.md">Desktop and touch layouts</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/files.md">Files</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/virtual-machines.md">KVM and hardware requirements</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/wireguard.md">WireGuard</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/users.md">Users</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/passkeys.md">Passkeys</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/two-factor.md">Two-factor authentication</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/backups.md">Backups</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/updates.md">Update recovery</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/api-tokens.md">API tokens</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/mcp.md">MCP</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/LICENSING.md">License and contribution terms</a></li>
+            </ul>
+            <ul data-lang="pt">
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/README.md">Visão geral e consumo de memória</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md">Requisitos de instalação</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/apps.md">Loja e apps do Compose</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/desktop.md">Área de trabalho e interfaces por toque</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/files.md">Arquivos</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/virtual-machines.md">KVM e requisitos de hardware</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/wireguard.md">WireGuard</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/users.md">Contas de usuário</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/passkeys.md">Chaves de acesso</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/two-factor.md">Autenticação em dois fatores</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/backups.md">Backups</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/updates.md">Recuperação após atualização</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/api-tokens.md">Tokens de API</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/features/mcp.md">MCP</a></li>
+              <li><a href="https://github.com/lucasromanomr/lar.os/blob/main/LICENSING.md">Licença e termos de contribuição</a></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>© 2026 Lucas Romano</p>
+      <div class="footer-links">
+        <a href="https://github.com/lucasromanomr/lar.os">GitHub</a>
+        <a href="../releases.html" data-i18n="releaseNotes">Release notes</a>
+        <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="installGuide">Install guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="application/json" id="translations">
+    {
+      "title": "LarOS e cinco alternativas para seu servidor doméstico",
+      "chooseHeading": "Por que escolher o LarOS",
+      "sourcesHeading": "Fontes",
+      "description": "Vale manter o Linux que você já usa ou instalar um sistema operacional dedicado ao servidor? Compare o hardware, as lojas de apps e as diferenças no dia a dia entre seis projetos."
+    }
+  </script>
+  <script src="../i18n.js"></script>
+  <template id="language-ready"></template>
+</body>
+</html>

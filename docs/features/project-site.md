@@ -8,6 +8,9 @@ The site uses LarOS web design tokens for its light and dark themes and serves
 Nunito and the original product screenshots locally. The home page shows the
 Beta install command while the project is in public beta.
 
+The blog's alternatives comparison cites first-party documentation, app
+catalogs and release records. Its source access date identifies the snapshot.
+
 English is available without JavaScript. The site initially uses Brazilian
 Portuguese when a preferred browser language starts with `pt`, and English
 otherwise. The language switch applies across pages and remembers the explicit
