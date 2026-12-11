@@ -4,6 +4,7 @@
 //! the public contract and never leak domain types to the wire directly.
 
 pub mod account;
+pub mod app_access;
 pub mod apps;
 pub mod auth;
 pub mod certificates;
@@ -55,6 +56,7 @@ pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .nest("/api/v1/account", account::routes(state.account.clone()))
         .nest("/api/v1/users", users::routes(state.users))
+        .nest("/api/v1/app-access", app_access::routes(state.app_access))
         .nest(
             two_factor::ACCOUNT_PREFIX,
             two_factor::routes(state.two_factor.clone()),

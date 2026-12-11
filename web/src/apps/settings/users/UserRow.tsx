@@ -18,15 +18,18 @@ type Props = {
   onReset: () => void;
   onRemove: () => void;
   onResetTwoFactor: () => void;
+  /** Members only: choose the apps they may use. */
+  onApps: () => void;
 };
 
 /** One account: photo, name, login name and role, with a menu of what an administrator can do. */
-export function UserRow({ user, self, twoFactor, busy, onRole, onReset, onRemove, onResetTwoFactor }: Props) {
+export function UserRow({ user, self, twoFactor, busy, onRole, onReset, onRemove, onResetTwoFactor, onApps }: Props) {
   const name = shownName(user);
   const roleText = t(roleKey(user.role));
   const base = self ? t("settings.users.you", { role: roleText }) : `${user.username} · ${roleText}`;
   const subtitle = twoFactor ? `${base} · ${t("settings.users.twoFactor")}` : base;
   const items = [
+    ...(user.role === "member" ? [{ label: t("settings.users.apps"), onSelect: onApps }] : []),
     { label: t(otherRole(user.role) === "admin" ? "settings.users.makeAdmin" : "settings.users.makeMember"), onSelect: onRole },
     { label: t("settings.users.reset"), onSelect: onReset },
     ...(twoFactor ? [{ label: t("settings.users.twoFactor.reset"), onSelect: onResetTwoFactor }] : []),
