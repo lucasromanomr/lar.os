@@ -31,6 +31,7 @@ describe("ApiPage", () => {
     expect(screen.getByText("used 2 hours ago · …Q7xk")).toBeTruthy();
     expect(screen.getByText("Read only · never expires")).toBeTruthy();
     expect(screen.getByText("never used · …m2Pz")).toBeTruthy();
+    expect(screen.getByText("http://localhost:3000/api/v1/mcp")).toBeTruthy();
   });
 
   it("makes a token and shows its secret once", async () => {
