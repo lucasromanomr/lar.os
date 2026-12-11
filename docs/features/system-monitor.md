@@ -11,6 +11,7 @@ All live under `/api/v1/system` and, like the rest of `/api/v1`, require a sessi
 | `GET /summary` | The existing summary (name, uptime, load, memory). Unchanged. |
 | `GET /metrics` | One sample of the metrics (format below). |
 | `GET /processes?sort=cpu\|memory&limit=N` | Sorted list of processes. |
+| `GET /history?range=hour\|day\|week` | Usage recorded once a minute, averaged per bucket (see History below). |
 | `GET /stream` | Server-Sent Events with one metrics sample every 2 s. |
 | `GET /addresses` | `{ hostname, names, ips }`: the host name; lower-case names (`<hostname>`, `<hostname>.local`, the Tailscale MagicDNS name while connected); every interface IP (IPv4 and IPv6, `tailscale0` included) except loopback. Cached for 60 s. The UI uses it to open saved addresses of this server through the current one (see [`links.md`](links.md#opening-from-any-address)). Interfaces are read with the `if-addrs` crate (already used for certificates; no process, no text format to parse), the host name from `/proc/sys/kernel/hostname`. A Tailscale failure only drops the MagicDNS name. |
 
@@ -90,3 +91,17 @@ The Monitor's Apps tab lists every installed app with its CPU, memory and networ
 - Several clients at the same time share the same previous reading. Since rates use the real time between readings, the values stay correct, just with smaller windows.
 - Machines without swap answer 0 in the swap fields.
 - Machines without a sensor (containers, some VMs) answer `temperatureCelsius: null`.
+
+### History
+The Overview has a period switch: **Live** (the last samples of this session, as before), **1 hour**, **1 day** and **1 week**. With a period chosen, each card's chart and its "average · peak" line cover that period; the big numbers stay live. A fifth card, **LarOS itself**, shows how much CPU and memory the LarOS process uses, so the owner can see what the server software costs the Pi.
+- A background task records one point a minute in the `system_history` table: CPU share, memory used (as a share of the total), the highest temperature (or none), download and upload of all interfaces together (loopback excluded), and LarOS's own CPU share and resident memory.
+- The task has its own metrics probe, so each point is the average of the whole minute and not of the time since some screen last asked. The first tick only primes the probes; the first point is stored a minute later.
+- LarOS's own CPU share is its jiffies (`/proc/self/stat`) over the machine's (`/proc/stat`) since the previous reading, the same rule the Processes tab uses: one full core on a 4-core Pi is 25%. Memory is `VmRSS` from `/proc/self/status`.
+- Points older than a week are deleted after every insert. A week is 10 080 rows of eight numbers.
+- `GET /history` averages whole buckets in SQL: 1-minute buckets for an hour (60 points), 5-minute buckets for a day (288) and 1-hour buckets for a week (168). Buckets start on multiples of their length; minutes when the server was off have no row, so their buckets are missing (the chart joins its neighbours). Temperature averages only the readings that had a sensor.
+- `range` defaults to `hour`; anything other than `hour`, `day` or `week` answers 400 `history_range_invalid`.
+- The UI reads the chosen period again every minute. With **Live** chosen it still reads the hour, for the LarOS card.
+
+```json
+{ "range": "day", "bucketSeconds": 300, "points": [{ "at": 1796950800, "cpuPercent": 12.4, "memoryPercent": 41.0, "temperatureCelsius": 47.5, "rxBytesPerSec": 120000, "txBytesPerSec": 9000, "larCpuPercent": 0.6, "larMemoryBytes": 36000000 }] }
+```

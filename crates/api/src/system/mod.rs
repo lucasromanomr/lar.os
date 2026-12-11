@@ -1,4 +1,5 @@
 mod get_addresses;
+mod get_history;
 mod get_metrics;
 mod get_summary;
 mod list_processes;
@@ -11,7 +12,8 @@ use std::time::Duration;
 use axum::Router;
 use axum::routing::{get, post};
 use lar_application::system::{
-    GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal, RestartServer,
+    GetHistory, GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal,
+    RestartServer,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -21,6 +23,8 @@ pub struct SystemState {
     pub get_summary: GetSystemSummary,
     pub get_metrics: GetSystemMetrics,
     pub list_processes: ListProcesses,
+    /// Usage of the last hour, day or week, recorded once a minute.
+    pub get_history: GetHistory,
     /// Names and IPs of this server, for opening saved addresses through the current one.
     pub get_addresses: GetServerAddresses,
     /// Reads the LarOS service's, the kernel's or the machine's journal (Settings > Advanced).
@@ -43,6 +47,7 @@ pub fn routes(state: SystemState) -> Router {
         .route("/summary", get(get_summary::handle))
         .route("/metrics", get(get_metrics::handle))
         .route("/addresses", get(get_addresses::handle))
+        .route("/history", get(get_history::handle))
         .route("/processes", get(list_processes::handle))
         .route("/stream", get(stream_metrics::handle))
         .route("/logs", get(read_logs::handle))
