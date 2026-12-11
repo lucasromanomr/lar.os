@@ -1,0 +1,18 @@
+[package]
+name = "lar-mcp"
+description = "Model Context Protocol server side: JSON-RPC messages, initialize, tools/list and tools/call."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true

@@ -15,6 +15,7 @@ lar-application = { path = "crates/application" }
 lar-infrastructure = { path = "crates/infrastructure" }
 lar-api = { path = "crates/api" }
 lar-compose = { path = "libs/compose" }
+lar-mcp = { path = "libs/mcp" }
 lar-totp = { path = "libs/totp" }
 lar-webauthn = { path = "libs/webauthn" }
 
@@ -65,6 +66,7 @@ tokio-tungstenite = "0.30"
 bytes = "1"
 futures-core = "0.3"
 mime_guess = "2"
+percent-encoding = "2"
 infer = "0.22"
 time = { version = "0.3", features = ["formatting"] }
 tokio-util = { version = "0.7", features = ["io"] }
