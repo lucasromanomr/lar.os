@@ -223,6 +223,8 @@ scripts/ci.sh          # server (fmt, clippy -D warnings, tests, architecture, g
 scripts/ci.sh server   # only the Rust part; scripts/ci.sh web: only the web part
 ```
 
+`scripts/ci.sh server` also runs cargo-deny (advisories, licenses, bans, sources) using [`deny.toml`](deny.toml).
+
 A PR is opened only with `scripts/ci.sh` passing, and the result goes in the description.
 
 GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` and `web`, required by the branch protection of `main`) and `.github/workflows/release.yml` (release archives). The repository is public, so Actions minutes are free. Every workflow still keeps the guard `if: ${{ !github.event.repository.private }}`, so nothing runs (and nothing is billed to Lucas) if the repository ever goes private again; do not add workflows without it.
