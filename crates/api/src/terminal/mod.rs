@@ -1,5 +1,5 @@
 mod open_socket;
-mod same_origin;
+pub(crate) mod same_origin;
 
 use axum::Router;
 use axum::routing::get;

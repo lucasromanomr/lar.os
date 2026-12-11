@@ -1,7 +1,8 @@
 //! Routes under `/api/v1/vms`: the host's support for virtual machines, the
-//! machines and their power (`docs/features/virtual-machines.md`).
+//! machines, their power and their screen (`docs/features/virtual-machines.md`).
 
 mod autostart;
+mod console;
 mod create;
 mod delete;
 mod dismiss;
@@ -10,7 +11,9 @@ mod power;
 
 use axum::Router;
 use axum::routing::{delete as delete_route, get, post, put};
-use lar_application::vms::{ChangeVmPower, CreateVm, DeleteVm, DismissVmCreation, GetVms, SetVmAutostart};
+use lar_application::vms::{
+    ChangeVmPower, CreateVm, DeleteVm, DismissVmCreation, GetVms, OpenVmConsole, SetVmAutostart,
+};
 use lar_domain::DomainError;
 use lar_domain::vms::VmName;
 
@@ -28,6 +31,7 @@ pub struct VmsState {
     pub power: ChangeVmPower,
     pub autostart: SetVmAutostart,
     pub delete: DeleteVm,
+    pub console: OpenVmConsole,
 }
 
 /// Routes under `/api/v1/vms`.
@@ -38,6 +42,7 @@ pub fn routes(state: VmsState) -> Router {
         .route("/{name}", delete_route(delete::handle))
         .route("/{name}/power", post(power::handle))
         .route("/{name}/autostart", put(autostart::handle))
+        .route("/{name}/console", get(console::handle))
         .with_state(state)
 }
 

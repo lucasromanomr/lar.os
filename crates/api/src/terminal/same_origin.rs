@@ -13,7 +13,7 @@ use axum::http::header::{HOST, ORIGIN};
 /// A request without `Origin` passes: every browser sends it on a WebSocket
 /// upgrade, and a client that is not a browser cannot ride on a victim's cookie.
 /// Page scripts cannot set `Host` or `X-Forwarded-Host` on a WebSocket.
-pub(super) fn allowed(headers: &HeaderMap) -> bool {
+pub(crate) fn allowed(headers: &HeaderMap) -> bool {
     let Some(origin) = headers.get(ORIGIN) else {
         return true;
     };
