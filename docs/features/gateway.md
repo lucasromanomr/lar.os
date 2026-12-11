@@ -61,6 +61,11 @@ On every response from LarOS's own UI and API (never on an app's):
 - `Strict-Transport-Security: max-age=31536000` when the response went out over HTTPS with a public certificate (Let's Encrypt, Tailscale). Never with the local certificate, so a device is not locked out if the authority is replaced;
 - `Cache-Control: no-store` on everything under `/api/`.
 
+## Frame listeners
+Apps shown in a LarOS window are served by per-app listeners built on the same proxy (same
+cookie stripping, forwarded headers and WebSocket support), described in
+[app-page-windows.md](app-page-windows.md#frame-listener).
+
 ## Limits
 - Headers up to 64 KiB; beyond that, 431.
 - A connection that sends no headers for 30 s is closed.
