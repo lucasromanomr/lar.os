@@ -229,7 +229,7 @@ A PR is opened only with `scripts/ci.sh` passing, and the result goes in the des
 
 GitHub Actions runs the same script: `.github/workflows/ci.yml` (jobs `server` and `web`, required by the branch protection of `main`) and `.github/workflows/release.yml` (release archives). The repository is public, so Actions minutes are free. Every workflow still keeps the guard `if: ${{ !github.event.repository.private }}`, so nothing runs (and nothing is billed to Lucas) if the repository ever goes private again; do not add workflows without it.
 
-GitHub's security checks stay on by the owner's decision: CodeQL default setup (with Copilot Autofix suggestions on its alerts), Dependabot alerts and security updates, and secret scanning with push protection. Treat their alerts on a pull request as a failed check. Copilot code review and "Assign to Copilot" (agentic autofix) stay off, because they spend the account's paid Copilot credits.
+GitHub's security checks stay on by the owner's decision: CodeQL (advanced setup in `.github/workflows/codeql.yml`: on pull requests and weekly on main, not on every push to main; Copilot Autofix suggestions on its alerts), Dependabot alerts and security updates, and secret scanning with push protection. Treat their alerts on a pull request as a failed check. Copilot code review and "Assign to Copilot" (agentic autofix) stay off, because they spend the account's paid Copilot credits.
 
 ### Branches, worktrees and PRs
 - One plan task = one branch = one PR against `main`. Large tasks are cut into slices, each its own PR, merged as soon as it is green so `main` always shows progress.
