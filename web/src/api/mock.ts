@@ -20,6 +20,7 @@ import { appAccessMock } from "./mocks/appAccess";
 import { passkeysMock } from "./mocks/passkeys";
 import { secondFactorMock, twoFactorMock } from "./mocks/twoFactor";
 import { apiTokensMock } from "./mocks/apiTokens";
+import { approvalsMock } from "./mocks/approvals";
 import { usersMock } from "./mocks/users";
 import { filesMock } from "./mocks/files";
 import { factoryResetMock } from "./mocks/factoryReset";
@@ -39,7 +40,7 @@ import { backupsMock } from "./mocks/backups";
 import { historyMock } from "./mocks/history";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [appAccessMock, twoFactorMock, passkeysMock, apiTokensMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock, weatherMock, vmsMock, notificationsMock, backupsMock, wireguardMock, historyMock, automationsMock, activityMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [appAccessMock, twoFactorMock, passkeysMock, apiTokensMock, approvalsMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock, weatherMock, vmsMock, notificationsMock, backupsMock, wireguardMock, historyMock, automationsMock, activityMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";

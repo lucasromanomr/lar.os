@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::api_tokens::{
-    ApiToken, ApiTokenLifetime, ApiTokenName, ApiTokenScope, ApiTokenSecret, ApiTokenStore,
+    ApiToken, ApiTokenLifetime, ApiTokenName, ApiTokenOptions, ApiTokenScope, ApiTokenSecret, ApiTokenStore,
     MAX_TOKENS_PER_USER, NewApiToken,
 };
 use lar_domain::auth::{Clock, TokenSource};
@@ -12,6 +12,7 @@ use lar_domain::auth::{Clock, TokenSource};
 pub struct NewTokenRequest {
     pub name: ApiTokenName,
     pub scope: ApiTokenScope,
+    pub options: ApiTokenOptions,
     pub lifetime: ApiTokenLifetime,
 }
 
@@ -54,6 +55,7 @@ impl CreateApiToken {
             user_id,
             name: request.name,
             scope: request.scope,
+            options: request.options,
             secret: secret.clone(),
             created_at: now,
             expires_at: request.lifetime.expires_at(now),
@@ -73,6 +75,7 @@ mod tests {
         NewTokenRequest {
             name: ApiTokenName::parse("Claude").unwrap(),
             scope: ApiTokenScope::Read,
+            options: ApiTokenOptions::default(),
             lifetime: ApiTokenLifetime::days(days).unwrap(),
         }
     }

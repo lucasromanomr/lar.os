@@ -8,4 +8,12 @@ export type CreateApiTokenDto = { name: string, scope: ApiTokenScopeDto,
 /**
  * Days until it expires, 1 to 365; `null` for a token that lasts until revoked.
  */
-days: number | null, };
+days: number | null, 
+/**
+ * Dry run: changes are described, never made. Off when left out.
+ */
+simulate: boolean, 
+/**
+ * Every change waits for approval. Off when left out.
+ */
+confirmAll: boolean, };
