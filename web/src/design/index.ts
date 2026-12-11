@@ -39,6 +39,7 @@ export { SplitView, type SplitViewProps } from "./layouts/SplitView/SplitView";
 
 export { useElementWidth } from "./hooks/useElementWidth";
 export { useMediaQuery } from "./hooks/useMediaQuery";
+export { setSidebarOpen, useSidebarOpen } from "./hooks/useSidebarOpen";
 export { cx } from "./lib/cx";
 export { focusWithoutKeyboard, touchScreen } from "./lib/touchFocus";
 export { radioGroupItems, type RadioItemProps } from "./lib/radioGroup";

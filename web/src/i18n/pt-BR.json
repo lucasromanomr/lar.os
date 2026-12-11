@@ -144,6 +144,8 @@
   "auth.signin.title": "Que bom te ver",
   "auth.username": "Usuário",
   "common.back": "Voltar",
+  "common.hideSidebar": "Ocultar barra lateral",
+  "common.showSidebar": "Mostrar barra lateral",
   "common.cancel": "Cancelar",
   "common.clear": "Limpar",
   "common.close": "Fechar",
