@@ -38,13 +38,21 @@ pub fn id(s: &str) -> AppId {
     AppId::parse(s).unwrap()
 }
 
-/// Jellyfin and Plex (Media), Pi-hole (Networking, amd64 only), Ação (Tools).
+fn dated(mut app: StoreApp, updated_at: &str) -> StoreApp {
+    app.updated_at = Some(updated_at.into());
+    app
+}
+
+/// Jellyfin and Plex (Media), Pi-hole (Networking, amd64 only), Ação (Tools, no date).
 pub fn catalog(etag: &str) -> Catalog {
     Catalog::new(
         vec![
-            app("plex", "Plex", "Media", &["amd64", "arm64"]),
-            app("jellyfin", "Jellyfin", "Media", &["amd64", "arm64"]),
-            app("pihole", "Pi-hole", "Networking", &["amd64"]),
+            dated(app("plex", "Plex", "Media", &["amd64", "arm64"]), "2026-12-01"),
+            dated(
+                app("jellyfin", "Jellyfin", "Media", &["amd64", "arm64"]),
+                "2026-11-02",
+            ),
+            dated(app("pihole", "Pi-hole", "Networking", &["amd64"]), "2026-11-02"),
             app("acao", "Ação", "Tools", &[]),
         ],
         vec![

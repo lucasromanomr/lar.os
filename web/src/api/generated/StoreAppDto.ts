@@ -5,6 +5,10 @@
  */
 export type StoreAppDto = { id: string, storeId: string, name: string, tagline: string, description: string, releaseNotes: string, category: string, developer: string, author: string, icon: string, thumbnail: string | null, screenshots: Array<string>, architectures: Array<string>, mainService: string, webPort: number | null, webPath: string, version: string, updatedAt: string | null, 
 /**
+ * Whether the app is made for this server's architecture (only those can be installed).
+ */
+runsHere: boolean, 
+/**
  * The catalog's original Compose file.
  */
 compose: string, };

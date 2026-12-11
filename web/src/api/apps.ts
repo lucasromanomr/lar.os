@@ -20,13 +20,18 @@ export type AppAction = "start" | "stop" | "restart";
 
 const lang = () => `lang=${encodeURIComponent(locale)}`;
 
-/** Store listing filters; both optional. */
-export type StoreQuery = { category?: string; q?: string };
+/**
+ * Store listing filters, all optional. `arch: "all"` also lists apps made for other processors;
+ * `sort: "updated"` puts the most recently changed first.
+ */
+export type StoreQuery = { category?: string; q?: string; arch?: "all"; sort?: "updated" };
 
-export function storeAppsPath({ category, q }: StoreQuery): string {
+export function storeAppsPath({ category, q, arch, sort }: StoreQuery): string {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (q) params.set("q", q);
+  if (arch) params.set("arch", arch);
+  if (sort) params.set("sort", sort);
   params.set("lang", locale);
   return `/v1/store/apps?${params.toString()}`;
 }

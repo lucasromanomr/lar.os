@@ -24,8 +24,11 @@ const CATEGORY_ICONS: Record<string, string> = {
   Finance: "currency-usd",
 };
 
-function summary([id, name, category, tagline, webPort]: Seed): StoreAppSummaryDto {
-  return { id, name, tagline, category, developer: `${name} Team`, icon: "", thumbnail: null, architectures: ["amd64", "arm64"], version: "1.4.2", webPort };
+// "tunnel" is made for x86 only, so the "Other processors" filter has something to show.
+function summary([id, name, category, tagline, webPort]: Seed, index: number): StoreAppSummaryDto {
+  const x86Only = id === "tunnel";
+  const updatedAt = `2026-${String(12 - (index % 4)).padStart(2, "0")}-${String(1 + ((index * 7) % 28)).padStart(2, "0")}`;
+  return { id, name, tagline, category, developer: `${name} Team`, icon: "", thumbnail: null, architectures: x86Only ? ["amd64"] : ["amd64", "arm64"], version: "1.4.2", webPort, updatedAt, runsHere: !x86Only };
 }
 
 const APPS = SEEDS.map(summary);
@@ -58,7 +61,6 @@ function detail(app: StoreAppSummaryDto): StoreAppDto {
     screenshots: app.category === "Media" || app.category === "Home" ? SHOTS : [],
     mainService: app.id,
     webPath: "/",
-    updatedAt: "2026-11-30",
     compose: `services:\n  ${app.id}:\n    image: example/${app.id}:1.4.2\n`,
   };
 }
@@ -100,7 +102,7 @@ const logs = (): LogLineDto[] =>
 export function appsMockRoute(method: string, url: URL): unknown {
   const path = url.pathname;
   if (path === "/api/v1/store") {
-    const home: StoreHomeDto = { featured: APPS.filter((a) => FEATURED.includes(a.id)), recommended: APPS.slice(3, 9), categories: categories(), appCount: APPS.length, fetchedAt: "2026-12-10T08:00:00Z" };
+    const home: StoreHomeDto = { featured: APPS.filter((a) => FEATURED.includes(a.id)), recommended: APPS.slice(3, 9).filter((a) => a.runsHere), categories: categories(), appCount: APPS.length, fetchedAt: "2026-12-10T08:00:00Z" };
     return home;
   }
   if (path === "/api/v1/store/categories") return categories();
@@ -108,7 +110,9 @@ export function appsMockRoute(method: string, url: URL): unknown {
   if (path === "/api/v1/store/apps") {
     const category = url.searchParams.get("category")?.toLowerCase();
     const q = url.searchParams.get("q")?.toLowerCase() ?? "";
-    return APPS.filter((a) => (!category || a.category.toLowerCase() === category) && (a.name + a.tagline).toLowerCase().includes(q));
+    const everyArch = url.searchParams.get("arch") === "all";
+    const found = APPS.filter((a) => (everyArch || a.runsHere) && (!category || a.category.toLowerCase() === category) && (a.name + a.tagline).toLowerCase().includes(q));
+    return url.searchParams.get("sort") === "updated" ? [...found].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")) : found;
   }
   const storeApp = path.match(/^\/api\/v1\/store\/apps\/([^/]+)$/);
   if (storeApp) {
