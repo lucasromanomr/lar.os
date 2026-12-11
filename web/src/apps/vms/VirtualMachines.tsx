@@ -5,6 +5,7 @@ import { Button, EmptyState, ListGroup, LoadingView, PageHeader, Panel } from "@
 import { CircleAlert, Monitor, Plus } from "@/design/icons";
 import { locale, t } from "@/i18n";
 import { formatBytes } from "@/lib/format";
+import { VmConsole } from "./console/VmConsole";
 import { CreatingRow } from "./CreatingRow";
 import { DeleteVmDialog } from "./DeleteVmDialog";
 import { NewVmDialog } from "./NewVmDialog";
@@ -24,7 +25,9 @@ export function VirtualMachines() {
   const model = useVms();
   const [deleting, setDeleting] = useState<VmDto | null>(null);
   const [adding, setAdding] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const data = model.data;
+  if (viewing) return <VmConsole name={viewing} onBack={() => setViewing(null)} />;
   if (!data) {
     return (
       <Panel>
@@ -47,7 +50,7 @@ export function VirtualMachines() {
         {!empty && (
           <ListGroup>
             {creating.map((c) => <CreatingRow key={`new:${c.name}`} creation={c} model={model} />)}
-            {machines.map((vm) => <VmRow key={vm.uuid} vm={vm} model={model} onDelete={() => setDeleting(vm)} />)}
+            {machines.map((vm) => <VmRow key={vm.uuid} vm={vm} model={model} onDelete={() => setDeleting(vm)} onConsole={() => setViewing(vm.name)} />)}
           </ListGroup>
         )}
         {adding && <NewVmDialog support={support} model={model} onClose={() => setAdding(false)} />}

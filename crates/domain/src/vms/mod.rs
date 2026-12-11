@@ -2,6 +2,7 @@
 //! them, the machines themselves and the rules for acting on them
 //! (`docs/features/virtual-machines.md`).
 
+mod console;
 mod creation;
 mod hypervisor;
 mod plan;
@@ -11,6 +12,7 @@ mod vm;
 mod vm_name;
 mod vm_storage;
 
+pub use console::{ConsoleDialer, ConsoleLink};
 pub use creation::{CreationStage, VmCreation};
 pub use hypervisor::Hypervisor;
 pub use plan::VmPlan;
