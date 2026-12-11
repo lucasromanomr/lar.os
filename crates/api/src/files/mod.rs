@@ -30,9 +30,9 @@ use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post, put};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
-    ExtractArchive, FindTagged, GetEntryInfo, GetFileIndexStatus, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetFileIndex, SetSidebar,
-    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ExtractArchive, FindTagged, GetEntryInfo, GetFileIndexStatus, GetSidebar, GetThumbnail, IdentifyFile,
+    ListDirectory, ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText,
+    SearchFiles, SetFileIndex, SetSidebar, SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 
 pub use compress::CompressRequest;

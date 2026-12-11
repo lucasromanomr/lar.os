@@ -48,9 +48,14 @@ pub(super) async fn search(pool: &SqlitePool, query: &SearchQuery) -> Result<Sea
         .fetch_all(pool)
         .await
         .map_err(db)?;
-    let mut result = SearchResult { truncated: rows.len() as i64 >= MAX_CANDIDATES, ..SearchResult::default() };
+    let mut result = SearchResult {
+        truncated: rows.len() as i64 >= MAX_CANDIDATES,
+        ..SearchResult::default()
+    };
     for (path, kind, size, modified) in rows {
-        let Some(entry) = entry(&path, &kind, size, modified) else { continue };
+        let Some(entry) = entry(&path, &kind, size, modified) else {
+            continue;
+        };
         if !query.accepts(&entry) {
             continue;
         }

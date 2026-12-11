@@ -22,7 +22,9 @@ pub struct LocalFolderScanner {
 impl LocalFolderScanner {
     /// Creates `root` if missing. Blocking: call at start-up.
     pub fn open(root: &Path) -> Result<Self, DomainError> {
-        Ok(Self { jail: Jail::open(root)? })
+        Ok(Self {
+            jail: Jail::open(root)?,
+        })
     }
 }
 
@@ -30,18 +32,25 @@ impl LocalFolderScanner {
 fn stamp_of(real: &Path) -> std::io::Result<Option<i64>> {
     let meta = std::fs::symlink_metadata(real)?;
     let remote = rustix::fs::statfs(real).is_ok_and(|fs| REMOTE_FILESYSTEMS.contains(&i128::from(fs.f_type)));
-    Ok((!remote).then(|| meta.mtime().saturating_mul(1_000_000_000).saturating_add(meta.mtime_nsec())))
+    Ok((!remote).then(|| {
+        meta.mtime()
+            .saturating_mul(1_000_000_000)
+            .saturating_add(meta.mtime_nsec())
+    }))
 }
 
 fn read(real: &Path, dir: &RelativePath) -> std::io::Result<ScannedFolder> {
     let stamp = stamp_of(real)?.unwrap_or(0);
     let mut entries = Vec::new();
     for child in std::fs::read_dir(real)?.flatten() {
-        let Some(name) = child.file_name().to_str().map(str::to_owned) else { continue };
+        let Some(name) = child.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
         if name.starts_with('.') {
             continue;
         }
-        let (Ok(file_name), Ok(meta)) = (FileName::parse(&name), std::fs::symlink_metadata(child.path())) else {
+        let (Ok(file_name), Ok(meta)) = (FileName::parse(&name), std::fs::symlink_metadata(child.path()))
+        else {
             continue;
         };
         entries.push(entry_from(dir.child(&file_name), &meta));
@@ -63,7 +72,9 @@ impl LocalFolderScanner {
 #[async_trait]
 impl FolderScanner for LocalFolderScanner {
     async fn stamp(&self, dir: &RelativePath) -> Result<Option<i64>, DomainError> {
-        let Some(real) = self.real(dir).await? else { return Ok(None) };
+        let Some(real) = self.real(dir).await? else {
+            return Ok(None);
+        };
         tokio::task::spawn_blocking(move || stamp_of(&real))
             .await
             .map_err(|e| DomainError::external("file index", e))?
@@ -71,7 +82,10 @@ impl FolderScanner for LocalFolderScanner {
     }
 
     async fn scan(&self, dir: &RelativePath) -> Result<ScannedFolder, DomainError> {
-        let real = self.real(dir).await?.ok_or_else(|| DomainError::NotFound(dir.to_string()))?;
+        let real = self
+            .real(dir)
+            .await?
+            .ok_or_else(|| DomainError::NotFound(dir.to_string()))?;
         let owned = dir.clone();
         tokio::task::spawn_blocking(move || read(&real, &owned))
             .await
@@ -96,10 +110,29 @@ mod tests {
         let docs = RelativePath::parse("Docs").unwrap();
         let stamp = scanner.stamp(&docs).await.unwrap();
         assert!(stamp.is_some_and(|s| s > 0));
-        let mut names: Vec<String> = scanner.scan(&docs).await.unwrap().entries.into_iter().map(|e| e.path.to_string()).collect();
+        let mut names: Vec<String> = scanner
+            .scan(&docs)
+            .await
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|e| e.path.to_string())
+            .collect();
         names.sort();
         assert_eq!(names, ["Docs/Sub", "Docs/a.txt"]);
-        assert_eq!(scanner.stamp(&RelativePath::parse("Nope").unwrap()).await.unwrap(), None);
-        assert_eq!(scanner.stamp(&RelativePath::parse("Docs/a.txt").unwrap()).await.unwrap(), None);
+        assert_eq!(
+            scanner
+                .stamp(&RelativePath::parse("Nope").unwrap())
+                .await
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            scanner
+                .stamp(&RelativePath::parse("Docs/a.txt").unwrap())
+                .await
+                .unwrap(),
+            None
+        );
     }
 }

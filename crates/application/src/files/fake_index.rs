@@ -22,7 +22,12 @@ pub struct MemoryIndex {
 impl MemoryIndex {
     pub fn new(enabled: bool, ready: bool) -> Self {
         Self {
-            settings: Mutex::new(IndexSettings { enabled, ready, last_pass: None, last_full_pass: None }),
+            settings: Mutex::new(IndexSettings {
+                enabled,
+                ready,
+                last_pass: None,
+                last_full_pass: None,
+            }),
             folders: Mutex::new(BTreeMap::new()),
             searches: AtomicUsize::new(0),
         }
@@ -59,17 +64,30 @@ impl FileIndexStore for MemoryIndex {
 
     async fn child_folders(&self, dir: &RelativePath) -> Result<Vec<RelativePath>, DomainError> {
         let folders = self.folders.lock().unwrap();
-        let Some(folder) = folders.get(dir.as_str()) else { return Ok(Vec::new()) };
-        Ok(folder.entries.iter().filter(|e| e.kind == EntryKind::Dir).map(|e| e.path.clone()).collect())
+        let Some(folder) = folders.get(dir.as_str()) else {
+            return Ok(Vec::new());
+        };
+        Ok(folder
+            .entries
+            .iter()
+            .filter(|e| e.kind == EntryKind::Dir)
+            .map(|e| e.path.clone())
+            .collect())
     }
 
     async fn replace_folder(&self, dir: &RelativePath, folder: &ScannedFolder) -> Result<(), DomainError> {
-        self.folders.lock().unwrap().insert(dir.as_str().to_owned(), folder.clone());
+        self.folders
+            .lock()
+            .unwrap()
+            .insert(dir.as_str().to_owned(), folder.clone());
         Ok(())
     }
 
     async fn remove_folder(&self, dir: &RelativePath) -> Result<(), DomainError> {
-        self.folders.lock().unwrap().retain(|path, _| !below(path, dir.as_str()));
+        self.folders
+            .lock()
+            .unwrap()
+            .retain(|path, _| !below(path, dir.as_str()));
         Ok(())
     }
 
@@ -84,7 +102,13 @@ impl FileIndexStore for MemoryIndex {
     }
 
     async fn count(&self) -> Result<u64, DomainError> {
-        Ok(self.folders.lock().unwrap().values().map(|f| f.entries.len() as u64).sum())
+        Ok(self
+            .folders
+            .lock()
+            .unwrap()
+            .values()
+            .map(|f| f.entries.len() as u64)
+            .sum())
     }
 
     async fn search(&self, query: &SearchQuery) -> Result<SearchResult, DomainError> {
@@ -96,7 +120,10 @@ impl FileIndexStore for MemoryIndex {
             .filter(|e| below(e.path.as_str(), query.dir.as_str()) && query.matches_name(&e.name))
             .cloned()
             .collect();
-        Ok(SearchResult { entries, truncated: false })
+        Ok(SearchResult {
+            entries,
+            truncated: false,
+        })
     }
 }
 
@@ -115,7 +142,11 @@ impl FolderScanner for FakeScanner {
 
     async fn scan(&self, dir: &RelativePath) -> Result<ScannedFolder, DomainError> {
         self.scans.lock().unwrap().push(dir.as_str().to_owned());
-        self.folders.get(dir.as_str()).cloned().flatten().ok_or_else(|| DomainError::NotFound("folder".into()))
+        self.folders
+            .get(dir.as_str())
+            .cloned()
+            .flatten()
+            .ok_or_else(|| DomainError::NotFound("folder".into()))
     }
 }
 

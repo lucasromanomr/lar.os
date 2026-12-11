@@ -20,7 +20,10 @@ pub struct ProcBusyProbe {
 impl ProcBusyProbe {
     pub fn new(proc_root: impl Into<PathBuf>) -> Self {
         let cpus = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
-        Self { proc_root: proc_root.into(), cpus: f64::from(u32::try_from(cpus).unwrap_or(1)) }
+        Self {
+            proc_root: proc_root.into(),
+            cpus: f64::from(u32::try_from(cpus).unwrap_or(1)),
+        }
     }
 }
 
@@ -31,9 +34,15 @@ fn load_of(raw: &str) -> Option<f64> {
 
 /// Whether any process in `proc_root` is named `ffmpeg`.
 fn ffmpeg_running(proc_root: &Path) -> bool {
-    let Ok(dir) = std::fs::read_dir(proc_root) else { return false };
+    let Ok(dir) = std::fs::read_dir(proc_root) else {
+        return false;
+    };
     dir.flatten()
-        .filter(|e| e.file_name().to_str().is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())))
+        .filter(|e| {
+            e.file_name()
+                .to_str()
+                .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+        })
         .any(|e| std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim() == "ffmpeg"))
 }
 
@@ -43,7 +52,10 @@ impl BusyProbe for ProcBusyProbe {
         let root = self.proc_root.clone();
         let limit = self.cpus * LOAD_SHARE;
         tokio::task::spawn_blocking(move || {
-            let load = std::fs::read_to_string(root.join("loadavg")).ok().as_deref().and_then(load_of);
+            let load = std::fs::read_to_string(root.join("loadavg"))
+                .ok()
+                .as_deref()
+                .and_then(load_of);
             load.is_some_and(|l| l > limit) || ffmpeg_running(&root)
         })
         .await
@@ -63,7 +75,10 @@ mod tests {
         fs::write(tmp.path().join("loadavg"), "0.10 0.2 0.3 1/2 3\n").unwrap();
         fs::create_dir(tmp.path().join("42")).unwrap();
         fs::write(tmp.path().join("42/comm"), "bash\n").unwrap();
-        let probe = ProcBusyProbe { proc_root: tmp.path().into(), cpus: 4.0 };
+        let probe = ProcBusyProbe {
+            proc_root: tmp.path().into(),
+            cpus: 4.0,
+        };
         assert!(!probe.busy().await);
         fs::write(tmp.path().join("42/comm"), "ffmpeg\n").unwrap();
         assert!(probe.busy().await);

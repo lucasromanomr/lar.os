@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::files::{FileIndexStore, FileSearcher, IndexControl, MAX_SEARCH_RESULTS, SearchQuery, SearchResult};
+use lar_domain::files::{
+    FileIndexStore, FileSearcher, IndexControl, MAX_SEARCH_RESULTS, SearchQuery, SearchResult,
+};
 
 /// Use case: find items by name below a folder, for the Files search field and the global
 /// search. Uses the file index once it finished a pass (and asks it to catch up, so a file
@@ -21,8 +23,16 @@ impl std::fmt::Debug for SearchFiles {
 }
 
 impl SearchFiles {
-    pub fn new(searcher: Arc<dyn FileSearcher>, index: Arc<dyn FileIndexStore>, control: Arc<dyn IndexControl>) -> Self {
-        Self { searcher, index, control }
+    pub fn new(
+        searcher: Arc<dyn FileSearcher>,
+        index: Arc<dyn FileIndexStore>,
+        control: Arc<dyn IndexControl>,
+    ) -> Self {
+        Self {
+            searcher,
+            index,
+            control,
+        }
     }
 
     /// Runs the search; an adapter that returns too much is cut to [`MAX_SEARCH_RESULTS`].
@@ -98,7 +108,10 @@ mod tests {
         )
         .unwrap();
         let index = Arc::new(MemoryIndex::new(true, false));
-        let result = SearchFiles::new(Arc::new(Many), index, Arc::new(FakeControl::default())).execute(&query).await.unwrap();
+        let result = SearchFiles::new(Arc::new(Many), index, Arc::new(FakeControl::default()))
+            .execute(&query)
+            .await
+            .unwrap();
         assert_eq!(
             (result.entries.len(), result.truncated),
             (MAX_SEARCH_RESULTS, true)
@@ -106,16 +119,30 @@ mod tests {
     }
 
     fn query() -> SearchQuery {
-        SearchQuery::new(RelativePath::parse("").unwrap(), "ab", None, None, None, SystemTime::now()).unwrap()
+        SearchQuery::new(
+            RelativePath::parse("").unwrap(),
+            "ab",
+            None,
+            None,
+            None,
+            SystemTime::now(),
+        )
+        .unwrap()
     }
 
     #[tokio::test]
     async fn uses_a_ready_index_and_asks_it_to_catch_up() {
         let index = Arc::new(MemoryIndex::new(true, true));
-        let folder = ScannedFolder { stamp: 1, entries: vec![entry("ab.txt", EntryKind::File)] };
+        let folder = ScannedFolder {
+            stamp: 1,
+            entries: vec![entry("ab.txt", EntryKind::File)],
+        };
         index.folders.lock().unwrap().insert(String::new(), folder);
         let control = Arc::new(FakeControl::default());
-        let result = SearchFiles::new(Arc::new(Many), index.clone(), control.clone()).execute(&query()).await.unwrap();
+        let result = SearchFiles::new(Arc::new(Many), index.clone(), control.clone())
+            .execute(&query())
+            .await
+            .unwrap();
         assert_eq!(result.entries.len(), 1);
         assert_eq!(control.requests.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
@@ -124,7 +151,10 @@ mod tests {
     async fn walks_the_disk_while_the_index_is_off_or_not_ready() {
         for (enabled, ready) in [(false, true), (true, false)] {
             let index = Arc::new(MemoryIndex::new(enabled, ready));
-            let result = SearchFiles::new(Arc::new(Many), index.clone(), Arc::new(FakeControl::default())).execute(&query()).await.unwrap();
+            let result = SearchFiles::new(Arc::new(Many), index.clone(), Arc::new(FakeControl::default()))
+                .execute(&query())
+                .await
+                .unwrap();
             assert_eq!(result.entries.len(), MAX_SEARCH_RESULTS);
             assert_eq!(index.searches.load(std::sync::atomic::Ordering::SeqCst), 0);
         }

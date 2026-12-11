@@ -39,7 +39,10 @@ impl IndexFolder {
         };
         if !full && self.store.folder_stamp(dir).await? == Some(stamp) {
             let children = self.store.child_folders(dir).await?;
-            return Ok(FolderStep { children, read: false });
+            return Ok(FolderStep {
+                children,
+                read: false,
+            });
         }
         let folder = self.scanner.scan(dir).await?;
         self.store.replace_folder(dir, &folder).await?;
@@ -67,7 +70,10 @@ mod tests {
 
     fn disk(stamp: i64) -> FakeScanner {
         let mut scanner = FakeScanner::default();
-        let root = ScannedFolder { stamp, entries: vec![entry("Docs", EntryKind::Dir), entry("a.txt", EntryKind::File)] };
+        let root = ScannedFolder {
+            stamp,
+            entries: vec![entry("Docs", EntryKind::Dir), entry("a.txt", EntryKind::File)],
+        };
         scanner.folders.insert(String::new(), Some(root));
         scanner
     }
@@ -78,9 +84,21 @@ mod tests {
         let scanner = Arc::new(disk(1));
         let index = IndexFolder::new(store.clone(), scanner.clone());
         let first = index.execute(&path(""), false).await.unwrap();
-        assert_eq!(first, FolderStep { children: vec![path("Docs")], read: true });
+        assert_eq!(
+            first,
+            FolderStep {
+                children: vec![path("Docs")],
+                read: true
+            }
+        );
         let again = index.execute(&path(""), false).await.unwrap();
-        assert_eq!(again, FolderStep { children: vec![path("Docs")], read: false });
+        assert_eq!(
+            again,
+            FolderStep {
+                children: vec![path("Docs")],
+                read: false
+            }
+        );
         assert_eq!(scanner.scans.lock().unwrap().len(), 1);
         let full = index.execute(&path(""), true).await.unwrap();
         assert!(full.read);
@@ -92,7 +110,10 @@ mod tests {
         let index = IndexFolder::new(store.clone(), Arc::new(disk(1)));
         index.execute(&path(""), false).await.unwrap();
         let gone = Arc::new(FakeScanner::default());
-        let step = IndexFolder::new(store.clone(), gone).execute(&path(""), false).await.unwrap();
+        let step = IndexFolder::new(store.clone(), gone)
+            .execute(&path(""), false)
+            .await
+            .unwrap();
         assert_eq!(step, FolderStep::default());
         assert!(store.paths().is_empty());
     }

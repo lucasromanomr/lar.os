@@ -58,7 +58,9 @@ pub fn spawn(worker: Worker, every: Duration, cancel: CancellationToken) -> Join
                 () = tokio::time::sleep_until(due) => false,
                 () = worker.signals.requested() => true,
             };
-            let Ok(settings) = worker.store.settings().await else { continue };
+            let Ok(settings) = worker.store.settings().await else {
+                continue;
+            };
             if !settings.enabled {
                 worker.signals.set_activity(IndexActivity::Idle);
                 continue;
@@ -66,7 +68,9 @@ pub fn spawn(worker: Worker, every: Duration, cancel: CancellationToken) -> Join
             if requested && settings.ready && last_end.is_some_and(|end| end.elapsed() < QUIET) {
                 continue;
             }
-            let full = settings.last_full_pass.is_none_or(|at| at.elapsed().unwrap_or_default() >= FULL_EVERY);
+            let full = settings
+                .last_full_pass
+                .is_none_or(|at| at.elapsed().unwrap_or_default() >= FULL_EVERY);
             let outcome = worker.run(full, &cancel).await;
             worker.signals.set_activity(IndexActivity::Idle);
             if outcome == Pass::Done
@@ -171,12 +175,21 @@ mod tests {
         let (worker, store) = worker(tmp.path()).await;
         assert_eq!(worker.run(false, &CancellationToken::new()).await, Pass::Done);
         assert_eq!(worker.signals.activity(), IndexActivity::Scanning);
-        let query = |text: &str| SearchQuery::new(RelativePath::root(), text, None, None, None, SystemTime::now()).unwrap();
+        let query = |text: &str| {
+            SearchQuery::new(RelativePath::root(), text, None, None, None, SystemTime::now()).unwrap()
+        };
         assert_eq!(store.search(&query("trip")).await.unwrap().entries.len(), 1);
         fs::remove_dir_all(tmp.path().join("Media/Films")).unwrap();
         fs::write(tmp.path().join("Media/Trip notes.txt"), "x").unwrap();
         worker.run(false, &CancellationToken::new()).await;
-        let found: Vec<String> = store.search(&query("trip")).await.unwrap().entries.iter().map(|e| e.path.to_string()).collect();
+        let found: Vec<String> = store
+            .search(&query("trip"))
+            .await
+            .unwrap()
+            .entries
+            .iter()
+            .map(|e| e.path.to_string())
+            .collect();
         assert_eq!(found, ["Media/Trip notes.txt"]);
     }
 

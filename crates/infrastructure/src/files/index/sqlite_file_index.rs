@@ -4,7 +4,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::files::{FileIndexStore, IndexSettings, RelativePath, ScannedFolder, SearchQuery, SearchResult, fold};
+use lar_domain::files::{
+    FileIndexStore, IndexSettings, RelativePath, ScannedFolder, SearchQuery, SearchResult, fold,
+};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use super::search::search;
@@ -26,11 +28,13 @@ pub(super) fn db(e: sqlx::Error) -> DomainError {
 }
 
 fn seconds(at: SystemTime) -> i64 {
-    at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+    at.duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
 fn moment(secs: Option<i64>) -> Option<SystemTime> {
-    secs.and_then(|s| u64::try_from(s).ok()).map(|s| UNIX_EPOCH + Duration::from_secs(s))
+    secs.and_then(|s| u64::try_from(s).ok())
+        .map(|s| UNIX_EPOCH + Duration::from_secs(s))
 }
 
 /// The `[from, to)` range of paths strictly below `dir` (`None` for the root: everything).
@@ -42,15 +46,27 @@ pub(super) fn below(dir: &RelativePath) -> Option<(String, String)> {
 /// Deletes `dir`'s descendants and its folder row (items and folders).
 async fn forget_tree(tx: &mut Transaction<'_, Sqlite>, dir: &RelativePath) -> Result<(), DomainError> {
     let Some((from, to)) = below(dir) else {
-        sqlx::query("DELETE FROM files_index_items").execute(&mut **tx).await.map_err(db)?;
-        sqlx::query("DELETE FROM files_index_folders").execute(&mut **tx).await.map_err(db)?;
+        sqlx::query("DELETE FROM files_index_items")
+            .execute(&mut **tx)
+            .await
+            .map_err(db)?;
+        sqlx::query("DELETE FROM files_index_folders")
+            .execute(&mut **tx)
+            .await
+            .map_err(db)?;
         return Ok(());
     };
     for sql in [
         "DELETE FROM files_index_items WHERE path >= ?1 AND path < ?2",
         "DELETE FROM files_index_folders WHERE (path >= ?1 AND path < ?2) OR path = ?3",
     ] {
-        sqlx::query(sql).bind(&from).bind(&to).bind(dir.as_str()).execute(&mut **tx).await.map_err(db)?;
+        sqlx::query(sql)
+            .bind(&from)
+            .bind(&to)
+            .bind(dir.as_str())
+            .execute(&mut **tx)
+            .await
+            .map_err(db)?;
     }
     Ok(())
 }
@@ -64,7 +80,12 @@ impl FileIndexStore for SqliteFileIndex {
         .fetch_one(&self.pool)
         .await
         .map_err(db)?;
-        Ok(IndexSettings { enabled, ready, last_pass: moment(last), last_full_pass: moment(full) })
+        Ok(IndexSettings {
+            enabled,
+            ready,
+            last_pass: moment(last),
+            last_full_pass: moment(full),
+        })
     }
 
     async fn set_enabled(&self, enabled: bool) -> Result<(), DomainError> {
@@ -93,29 +114,35 @@ impl FileIndexStore for SqliteFileIndex {
     }
 
     async fn child_folders(&self, dir: &RelativePath) -> Result<Vec<RelativePath>, DomainError> {
-        let paths: Vec<String> =
-            sqlx::query_scalar("SELECT path FROM files_index_items WHERE parent = ? AND kind = 'dir' ORDER BY folded")
-                .bind(dir.as_str())
-                .fetch_all(&self.pool)
-                .await
-                .map_err(db)?;
+        let paths: Vec<String> = sqlx::query_scalar(
+            "SELECT path FROM files_index_items WHERE parent = ? AND kind = 'dir' ORDER BY folded",
+        )
+        .bind(dir.as_str())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db)?;
         paths.iter().map(|p| RelativePath::parse(p)).collect()
     }
 
     async fn replace_folder(&self, dir: &RelativePath, folder: &ScannedFolder) -> Result<(), DomainError> {
         let mut tx = self.pool.begin().await.map_err(db)?;
-        let old: Vec<(String, String)> = sqlx::query_as("SELECT path, kind FROM files_index_items WHERE parent = ?")
-            .bind(dir.as_str())
-            .fetch_all(&mut *tx)
-            .await
-            .map_err(db)?;
+        let old: Vec<(String, String)> =
+            sqlx::query_as("SELECT path, kind FROM files_index_items WHERE parent = ?")
+                .bind(dir.as_str())
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(db)?;
         for (path, kind) in &old {
             let kept = folder.entries.iter().find(|e| e.path.as_str() == path);
             if kind == "dir" && kept.is_none_or(|e| e.kind.as_str() != "dir") {
                 forget_tree(&mut tx, &RelativePath::parse(path)?).await?;
             }
             if kept.is_none() {
-                sqlx::query("DELETE FROM files_index_items WHERE path = ?").bind(path).execute(&mut *tx).await.map_err(db)?;
+                sqlx::query("DELETE FROM files_index_items WHERE path = ?")
+                    .bind(path)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(db)?;
             }
         }
         for entry in &folder.entries {
@@ -169,7 +196,10 @@ impl FileIndexStore for SqliteFileIndex {
     }
 
     async fn count(&self) -> Result<u64, DomainError> {
-        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM files_index_items").fetch_one(&self.pool).await.map_err(db)?;
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM files_index_items")
+            .fetch_one(&self.pool)
+            .await
+            .map_err(db)?;
         Ok(u64::try_from(n).unwrap_or(0))
     }
 

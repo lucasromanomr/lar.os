@@ -33,7 +33,15 @@ impl GetFileIndexStatus {
     pub async fn execute(&self) -> Result<FileIndexStatus, DomainError> {
         let settings = self.store.settings().await?;
         // While off, the pass does nothing: say idle whatever it last reported.
-        let activity = if settings.enabled { self.control.activity() } else { IndexActivity::Idle };
-        Ok(FileIndexStatus { items: self.store.count().await?, activity, settings })
+        let activity = if settings.enabled {
+            self.control.activity()
+        } else {
+            IndexActivity::Idle
+        };
+        Ok(FileIndexStatus {
+            items: self.store.count().await?,
+            activity,
+            settings,
+        })
     }
 }

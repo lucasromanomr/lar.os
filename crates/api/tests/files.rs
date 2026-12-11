@@ -12,18 +12,17 @@ use http_body_util::BodyExt;
 use lar_api::files::{self, FilesState};
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
-    ExtractArchive, FindTagged, GetEntryInfo, GetFileIndexStatus, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SearchFiles, SetFileIndex, SetSidebar,
-    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ExtractArchive, FindTagged, GetEntryInfo, GetFileIndexStatus, GetSidebar, GetThumbnail, IdentifyFile,
+    ListDirectory, ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText,
+    SearchFiles, SetFileIndex, SetSidebar, SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_domain::DomainError;
 use lar_domain::files::{
     ArchiveKind, Archiver, ByteRange, ByteStream, ContentKind, Download, Entry, EntryKind, FileCopier,
-    FileIdentifier, FileIdentity, FileIndexStore, FileName, FileSearcher, FileStore, IndexActivity, IndexControl,
-    IndexSettings, MediaThumbnailer, RelativePath, ScannedFolder,
-    SearchQuery, SearchResult, SidebarPlaces, SidebarStore, TagColor, TagStore, Tags, ThumbnailSource,
-    Thumbnailer, Trash, TrashItem, TreeInfo, TreeMeasurer, UploadId, UploadSession, UploadSessions,
-    UploadTarget,
+    FileIdentifier, FileIdentity, FileIndexStore, FileName, FileSearcher, FileStore, IndexActivity,
+    IndexControl, IndexSettings, MediaThumbnailer, RelativePath, ScannedFolder, SearchQuery, SearchResult,
+    SidebarPlaces, SidebarStore, TagColor, TagStore, Tags, ThumbnailSource, Thumbnailer, Trash, TrashItem,
+    TreeInfo, TreeMeasurer, UploadId, UploadSession, UploadSessions, UploadTarget,
 };
 use tower::ServiceExt;
 
@@ -354,7 +353,12 @@ impl SidebarStore for Fake {
 #[async_trait]
 impl FileIndexStore for Fake {
     async fn settings(&self) -> Result<IndexSettings, DomainError> {
-        Ok(IndexSettings { enabled: true, ready: false, last_pass: None, last_full_pass: None })
+        Ok(IndexSettings {
+            enabled: true,
+            ready: false,
+            last_pass: None,
+            last_full_pass: None,
+        })
     }
     async fn set_enabled(&self, _: bool) -> Result<(), DomainError> {
         Ok(())

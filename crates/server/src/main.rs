@@ -74,8 +74,8 @@ use lar_application::disks::{
 use lar_application::files::{
     AppendUpload, CancelUpload, CompressEntries, CopyEntry, CreateDirectory, DeleteFromTrash, DownloadFile,
     ExtractArchive, FindTagged, GetEntryInfo, GetSidebar, GetThumbnail, IdentifyFile, ListDirectory,
-    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SetSidebar,
-    SetTags, StartUpload, TrashEntry, UploadFile, UploadStatus,
+    ListFolderTags, ListTrash, MoveEntry, RenameEntry, RestoreFromTrash, SaveText, SetSidebar, SetTags,
+    StartUpload, TrashEntry, UploadFile, UploadStatus,
 };
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
 use lar_application::imports::{
@@ -133,9 +133,8 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{
-    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore,
-    LocalTrash, LocalTreeMeasurer, LocalUploadSessions, PdftoppmThumbnailer, SqliteSidebarStore,
-    XattrTagStore,
+    ContentIdentifier, FfmpegThumbnailer, LocalArchiver, LocalCopier, LocalFileStore, LocalTrash,
+    LocalTreeMeasurer, LocalUploadSessions, PdftoppmThumbnailer, SqliteSidebarStore, XattrTagStore,
 };
 use lar_infrastructure::gateway::SqliteRouteRepository;
 use lar_infrastructure::imports::{
@@ -830,7 +829,11 @@ async fn main() -> anyhow::Result<()> {
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(refresh_disks, disks_monitor::EVERY, shutdown.child_token());
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
-    let indexer = file_index_worker::spawn(file_index.worker, file_index_worker::EVERY, shutdown.child_token());
+    let indexer = file_index_worker::spawn(
+        file_index.worker,
+        file_index_worker::EVERY,
+        shutdown.child_token(),
+    );
     // Trial mode never powers the host off; a saved schedule waits for normal mode.
     let schedule = if config.trial {
         tokio::spawn(async {})

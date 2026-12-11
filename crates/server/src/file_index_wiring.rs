@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use lar_application::files::{GetFileIndexStatus, IndexFolder, SearchFiles, SetFileIndex};
 use lar_domain::DomainError;
-use lar_infrastructure::files::{IndexSignals, LocalFileSearcher, LocalFolderScanner, ProcBusyProbe, SqliteFileIndex};
 use lar_infrastructure::SqlitePool;
+use lar_infrastructure::files::{
+    IndexSignals, LocalFileSearcher, LocalFolderScanner, ProcBusyProbe, SqliteFileIndex,
+};
 
 use crate::file_index_worker::Worker;
 
@@ -25,7 +27,11 @@ pub fn build(db: SqlitePool, files_root: &Path) -> Result<FileIndex, DomainError
     let signals = IndexSignals::default();
     let control = Arc::new(signals.clone());
     Ok(FileIndex {
-        search: SearchFiles::new(Arc::new(LocalFileSearcher::open(files_root)?), store.clone(), control.clone()),
+        search: SearchFiles::new(
+            Arc::new(LocalFileSearcher::open(files_root)?),
+            store.clone(),
+            control.clone(),
+        ),
         status: GetFileIndexStatus::new(store.clone(), control.clone()),
         set: SetFileIndex::new(store.clone(), control),
         worker: Worker {
