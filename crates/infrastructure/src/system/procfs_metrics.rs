@@ -108,7 +108,7 @@ fn measure(
         memory,
         disks: mounts.into_iter().filter_map(disk_usage).collect(),
         network: net_rates(prev_net, &net, elapsed),
-        temperature_celsius: max_temperature(&sys_root.join("class/thermal")),
+        temperature_celsius: super::temperature::cpu_temperature(sys_root),
     };
     Ok((metrics, Sample { at, cpu, net }))
 }
@@ -291,17 +291,6 @@ fn disk_usage(m: Mount) -> Option<DiskUsage> {
 }
 
 /// Hottest `thermal_zone*/temp` (millidegrees), rounded to one decimal.
-fn max_temperature(thermal_dir: &Path) -> Option<f32> {
-    std::fs::read_dir(thermal_dir)
-        .ok()?
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with("thermal_zone"))
-        .filter_map(|e| std::fs::read_to_string(e.path().join("temp")).ok())
-        .filter_map(|raw| raw.trim().parse::<i64>().ok())
-        .max()
-        .map(|milli| ((milli as f64 / 100.0).round() / 10.0) as f32)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
