@@ -30,6 +30,7 @@ pub mod passkeys;
 pub mod power;
 pub mod remote_mounts;
 pub mod settings;
+pub mod settings_transfer;
 pub mod share_links;
 pub mod shares;
 pub mod ssh;
