@@ -18,6 +18,13 @@ export function lifetimeText(days: number | null): Text {
   return { key: "settings.api.lifetime.days", vars: { count: days } };
 }
 
+/** How the token's changes are handled, when not the usual way: simulation wins. */
+export function modeKey(token: Pick<ApiTokenDto, "scope" | "simulate" | "confirmAll">): MessageKey | null {
+  if (token.scope !== "act") return null;
+  if (token.simulate) return "settings.api.mode.simulate";
+  return token.confirmAll ? "settings.api.mode.confirmAll" : null;
+}
+
 /** Whether the token no longer works at `now`. */
 export function isExpired(token: ApiTokenDto, now: number): boolean {
   return token.expiresAt !== null && Date.parse(token.expiresAt) <= now;

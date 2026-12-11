@@ -1,0 +1,42 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setTransport } from "@/api/client";
+import { approvalsMock, resetApprovalsMock } from "@/api/mocks/approvals";
+import { ApprovalPrompt } from "./ApprovalPrompt";
+
+const sent: string[] = [];
+
+beforeEach(() => {
+  resetApprovalsMock();
+  setTransport((url, init) => {
+    const method = init?.method ?? "GET";
+    const parsed = new URL(url, "http://lar.test");
+    if (method !== "GET") sent.push(`${method} ${parsed.pathname}`);
+    return Promise.resolve(approvalsMock(method, parsed, undefined) ?? Response.error());
+  });
+});
+
+afterEach(() => {
+  sent.length = 0;
+  setTransport(() => Promise.reject(new Error("no network in tests")));
+});
+
+describe("ApprovalPrompt", () => {
+  it("asks about the waiting request and allows it", async () => {
+    render(<ApprovalPrompt />);
+    expect(await screen.findByText("Claude Desktop asks to")).toBeTruthy();
+    expect(screen.getByText("Uninstall jellyfin and delete its data")).toBeTruthy();
+    expect(screen.getByText("DELETE /api/v1/apps/jellyfin?deleteData=true")).toBeTruthy();
+    fireEvent.click(screen.getByText("Allow"));
+    await waitFor(() => expect(screen.queryByText("Claude Desktop asks to")).toBeNull());
+    expect(sent).toEqual(["POST /api/v1/account/approvals/3/approve"]);
+  });
+
+  it("puts a request off without answering it", async () => {
+    render(<ApprovalPrompt />);
+    fireEvent.click(await screen.findByText("Later"));
+    await waitFor(() => expect(screen.queryByText("Claude Desktop asks to")).toBeNull());
+    expect(sent).toEqual([]);
+  });
+});

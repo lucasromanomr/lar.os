@@ -43,7 +43,7 @@ describe("ApiPage", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: "Read and act" }));
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Expires" }), { target: { value: "30" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create token" }));
-    await waitFor(() => expect(sent).toContainEqual({ method: "POST", path: "/api/v1/account/api-tokens", body: { name: "n8n", scope: "act", days: 30 } }));
+    await waitFor(() => expect(sent).toContainEqual({ method: "POST", path: "/api/v1/account/api-tokens", body: { name: "n8n", scope: "act", days: 30, simulate: false, confirmAll: false } }));
     expect((await within(dialog).findByLabelText("Token")).textContent).toMatch(/^lar_mock003/);
     expect(screen.getByText("n8n")).toBeTruthy();
   });
