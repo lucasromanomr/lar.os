@@ -60,7 +60,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - Arrow keys move the highlight (wrapping around), Enter runs it, a click runs a row. The box is a combobox with a listbox, so screen readers follow the highlight.
 
 ## Link shortcuts
-A column of link tiles under the server pill opens web pages in a new tab; see `links.md`.
+Link tiles open web pages in a new tab; see `links.md`. They are desktop icons like the apps: they sit on the same invisible grid, drag to any free cell (positions saved in the shared desktop layout as `link:<id>`) and right-click or long-press to open, edit or remove. The first cell under the server pill keeps the tile that adds a link. Links can't go into the Dock.
 
 ## Later
 A first-run wizard is planned in `docs/plan.md`.
