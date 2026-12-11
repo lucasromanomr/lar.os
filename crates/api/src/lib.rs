@@ -21,6 +21,7 @@ pub mod files;
 pub mod gateway;
 pub mod imports;
 pub mod links;
+pub mod mcp;
 pub mod media;
 pub mod migration;
 pub mod network;
@@ -129,7 +130,14 @@ pub fn router(state: AppState) -> Router {
     // Requests made with an API token stay within its scope (`api_tokens::token_may`).
     let routes = routes.route_layer(middleware::from_fn(api_tokens::limit_tokens));
     // `Authorization: Bearer lar_…` stands in for the session cookie.
-    let protected = api_tokens::accept_tokens(protect(routes, state.auth.clone()), state.api_tokens);
+    let protected = api_tokens::accept_tokens(protect(routes, state.auth.clone()), state.api_tokens.clone());
+    // MCP forwards each tool to the routes above with the caller's credentials, so it needs
+    // only the sign-in check; every rule applies again on the forwarded call.
+    let mcp = mcp::routes(mcp::McpState {
+        api: protected.clone(),
+    });
+    let mcp = protect(Router::new().nest(mcp::PATH, mcp), state.auth.clone());
+    let mcp = api_tokens::accept_tokens(mcp, state.api_tokens);
 
     let app = Router::new()
         .route("/api/health", get(|| async { "ok" }))
@@ -144,7 +152,8 @@ pub fn router(state: AppState) -> Router {
             share_links::PUBLIC_PREFIX,
             share_links::public_routes(state.share_links),
         )
-        .merge(protected);
+        .merge(protected)
+        .merge(mcp);
     with_api_not_found(app).layer(TraceLayer::new_for_http())
 }
 

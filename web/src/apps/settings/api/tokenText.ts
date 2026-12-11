@@ -43,3 +43,13 @@ export function lastUseText(token: ApiTokenDto, now: number, locale: string): Te
 export function curlExample(origin: string, secret: string): string {
   return `curl -H "Authorization: Bearer ${secret}" ${origin}/api/v1/system/summary`;
 }
+
+/** Where MCP clients connect. */
+export function mcpUrl(origin: string): string {
+  return `${origin}/api/v1/mcp`;
+}
+
+/** The Claude Code command that adds LarOS as an MCP server with this token. */
+export function mcpCommand(origin: string, secret: string): string {
+  return `claude mcp add --transport http laros ${mcpUrl(origin)} --header "Authorization: Bearer ${secret}"`;
+}

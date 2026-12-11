@@ -2553,5 +2553,10 @@
   "errors.backupRepositoryDamaged": "The copies in the backup folder are damaged. Make a new backup to another folder.",
   "errors.backupTestRestoreFailed": "A copy could not be restored and checked.",
   "errors.backupTestStaleItems": "some items have no recent copy",
-  "errors.backupNeverRun": "Make a first backup before testing it."
+  "errors.backupNeverRun": "Make a first backup before testing it.",
+  "settings.api.secret.copyMcp": "Copy Claude Code command",
+  "settings.api.mcp": "AI agents (MCP)",
+  "settings.api.mcp.address": "Server address",
+  "settings.api.mcp.copy": "Copy",
+  "settings.api.mcp.hint": "Add this address to an MCP client (Claude Desktop, Claude Code and others) with a token in the Authorization header. The agent sees and does only what its token allows, and asks before removing anything."
 }
