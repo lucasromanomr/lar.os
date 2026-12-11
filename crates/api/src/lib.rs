@@ -5,6 +5,7 @@
 
 pub mod account;
 pub mod api_tokens;
+pub mod approvals;
 pub mod apps;
 pub mod auth;
 pub mod backups;
@@ -61,6 +62,7 @@ pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .nest("/api/v1/account", account::routes(state.account.clone()))
         .nest(api_tokens::PREFIX, api_tokens::routes(state.api_tokens.clone()))
+        .nest(approvals::PREFIX, approvals::routes(state.approvals.clone()))
         .nest("/api/v1/users", users::routes(state.users))
         .nest(
             two_factor::ACCOUNT_PREFIX,
@@ -123,6 +125,11 @@ pub fn router(state: AppState) -> Router {
     // Trial mode refuses what would change the machine Home io also runs on.
     let routes = if state.trial { trial::guard(routes) } else { routes };
     let routes = account::track_sessions(routes, state.account);
+    // A token's sensitive changes wait for its owner; simulated ones are only described.
+    let routes = routes.route_layer(middleware::from_fn_with_state(
+        state.approvals,
+        approvals::hold_sensitive,
+    ));
     // Members reach only their account and what the desktop shows (`auth::member_may`).
     let routes = routes.route_layer(middleware::from_fn(auth::limit_members));
     // Requests made with an API token stay within its scope (`api_tokens::token_may`).

@@ -99,7 +99,10 @@ mod tests {
         let approved = approval(ApprovalStatus::Approved, Some(1500));
         assert_eq!(approved.status_at(at(2099)), ApprovalStatus::Approved);
         assert_eq!(approved.status_at(at(2100)), ApprovalStatus::Expired);
-        assert_eq!(approval(ApprovalStatus::Denied, Some(1100)).status_at(at(9999)), ApprovalStatus::Denied);
+        assert_eq!(
+            approval(ApprovalStatus::Denied, Some(1100)).status_at(at(9999)),
+            ApprovalStatus::Denied
+        );
         assert_eq!(ApprovalStatus::parse("weird"), ApprovalStatus::Expired);
     }
 }

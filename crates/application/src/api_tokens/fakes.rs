@@ -6,7 +6,9 @@ use std::time::SystemTime;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::api_tokens::{ApiToken, ApiTokenGrant, ApiTokenOptions, ApiTokenSecret, ApiTokenStore, NewApiToken};
+use lar_domain::api_tokens::{
+    ApiToken, ApiTokenGrant, ApiTokenOptions, ApiTokenSecret, ApiTokenStore, NewApiToken,
+};
 use lar_domain::auth::{Role, User, Username};
 
 /// Tokens with their owner id and digest, in creation order.
@@ -42,7 +44,12 @@ impl ApiTokenStore for MemoryTokens {
             .map(|(.., t)| t.clone())
             .collect())
     }
-    async fn set_options(&self, user_id: i64, id: i64, options: ApiTokenOptions) -> Result<ApiToken, DomainError> {
+    async fn set_options(
+        &self,
+        user_id: i64,
+        id: i64,
+        options: ApiTokenOptions,
+    ) -> Result<ApiToken, DomainError> {
         let mut all = self.0.lock().unwrap();
         let (_, _, token) = all
             .iter_mut()

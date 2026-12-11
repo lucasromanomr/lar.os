@@ -3,6 +3,7 @@
 
 mod account_wiring;
 mod api_tokens_wiring;
+mod approvals_wiring;
 mod apps_wiring;
 mod backup_check;
 mod backups_wiring;
@@ -546,6 +547,7 @@ async fn main() -> anyhow::Result<()> {
         tokens.clone(),
     );
     let api_tokens = api_tokens_wiring::build(db.clone(), tokens.clone(), clock.clone());
+    let approvals = approvals_wiring::build(db.clone(), clock.clone(), notifier.clone());
     let wireguard = wireguard_wiring::build(db.clone());
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
@@ -639,6 +641,7 @@ async fn main() -> anyhow::Result<()> {
         },
         account,
         api_tokens,
+        approvals,
         two_factor,
         passkeys,
         users: users_state,

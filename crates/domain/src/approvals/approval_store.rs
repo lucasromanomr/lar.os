@@ -20,14 +20,15 @@ pub enum UseOutcome {
 /// Port: where requests for approval are kept.
 #[async_trait]
 pub trait ApprovalStore: Send + Sync {
-    /// Records a request, or answers the one already waiting for the same token and action.
+    /// Records a request, or answers the one already waiting for the same token and action;
+    /// the flag says whether it is new.
     async fn hold(
         &self,
         user_id: i64,
         token_id: i64,
         action: &HeldAction,
         now: SystemTime,
-    ) -> Result<Approval, DomainError>;
+    ) -> Result<(Approval, bool), DomainError>;
     /// Spends approval `id` for this token and action, if it fits (atomically, once).
     async fn use_approval(
         &self,

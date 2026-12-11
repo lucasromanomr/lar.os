@@ -15,9 +15,13 @@ use axum::routing::get;
 use axum::{Extension, Router, middleware};
 use http_body_util::BodyExt;
 use lar_api::api_tokens::{self, ApiTokensState};
-use lar_application::api_tokens::{AuthenticateApiToken, CreateApiToken, ListApiTokens, RevokeApiToken};
+use lar_application::api_tokens::{
+    AuthenticateApiToken, CreateApiToken, ListApiTokens, RevokeApiToken, SetApiTokenOptions,
+};
 use lar_domain::DomainError;
-use lar_domain::api_tokens::{ApiToken, ApiTokenGrant, ApiTokenSecret, ApiTokenStore, NewApiToken};
+use lar_domain::api_tokens::{
+    ApiToken, ApiTokenGrant, ApiTokenOptions, ApiTokenSecret, ApiTokenStore, NewApiToken,
+};
 use lar_domain::auth::{Clock, Role, SessionToken, TokenSource, User, Username};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -33,6 +37,7 @@ impl ApiTokenStore for Tokens {
             id: i64::try_from(all.len()).unwrap() + 1,
             name: new.name,
             scope: new.scope,
+            options: new.options,
             hint: new.secret.hint(),
             created_at: new.created_at,
             expires_at: new.expires_at,
@@ -58,6 +63,20 @@ impl ApiTokenStore for Tokens {
         }
         Ok(())
     }
+    async fn set_options(
+        &self,
+        user_id: i64,
+        id: i64,
+        options: ApiTokenOptions,
+    ) -> Result<ApiToken, DomainError> {
+        let mut all = self.0.lock().unwrap();
+        let (_, _, token) = all
+            .iter_mut()
+            .find(|(u, _, t)| *u == user_id && t.id == id)
+            .ok_or_else(|| DomainError::NotFound("token".into()))?;
+        token.options = options;
+        Ok(token.clone())
+    }
     async fn authenticate(
         &self,
         secret: &ApiTokenSecret,
@@ -73,6 +92,7 @@ impl ApiTokenStore for Tokens {
                     ApiTokenGrant {
                         token_id: t.id,
                         scope: t.scope,
+                        options: t.options,
                     },
                 )
             }))
@@ -112,6 +132,7 @@ fn state() -> ApiTokensState {
         list: ListApiTokens::new(store.clone()),
         create: CreateApiToken::new(store.clone(), Arc::new(Counting::default()), Arc::new(Fixed)),
         revoke: RevokeApiToken::new(store.clone()),
+        set_options: SetApiTokenOptions::new(store.clone()),
         authenticate: AuthenticateApiToken::new(store, Arc::new(Fixed)),
     }
 }
@@ -189,6 +210,35 @@ async fn makes_lists_and_revokes_tokens_without_showing_the_secret_again() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(send(signed_in(state), del()).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn turns_simulation_and_ask_before_every_change_on_and_off() {
+    let state = state();
+    let (id, _) = make(&state, "act").await;
+    let uri = format!("{}/{id}", api_tokens::PREFIX);
+    let patch = |body: Value| {
+        Request::patch(&uri)
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let (status, token) = send(
+        signed_in(state.clone()),
+        patch(json!({ "simulate": true, "confirmAll": false })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(token["simulate"], true);
+    assert_eq!(token["confirmAll"], false);
+    let other = format!("{}/99", api_tokens::PREFIX);
+    let missing = Request::patch(&other)
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({ "simulate": false, "confirmAll": true }).to_string(),
+        ))
+        .unwrap();
+    assert_eq!(send(signed_in(state), missing).await.0, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

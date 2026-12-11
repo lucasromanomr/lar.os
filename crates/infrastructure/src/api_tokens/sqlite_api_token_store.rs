@@ -126,7 +126,12 @@ impl ApiTokenStore for SqliteApiTokenStore {
         rows.into_iter().map(ApiToken::try_from).collect()
     }
 
-    async fn set_options(&self, user_id: i64, id: i64, options: ApiTokenOptions) -> Result<ApiToken, DomainError> {
+    async fn set_options(
+        &self,
+        user_id: i64,
+        id: i64,
+        options: ApiTokenOptions,
+    ) -> Result<ApiToken, DomainError> {
         let row: Option<Row> = sqlx::query_as(concat!(
             "UPDATE api_tokens SET simulate = ?, confirm_all = ? WHERE id = ? AND user_id = ? RETURNING ",
             columns!()
@@ -138,7 +143,8 @@ impl ApiTokenStore for SqliteApiTokenStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(db)?;
-        row.ok_or_else(|| DomainError::NotFound("API token".into()))?.try_into()
+        row.ok_or_else(|| DomainError::NotFound("API token".into()))?
+            .try_into()
     }
 
     async fn revoke(&self, user_id: i64, id: i64) -> Result<(), DomainError> {
@@ -190,7 +196,10 @@ impl ApiTokenStore for SqliteApiTokenStore {
         };
         let grant = ApiTokenGrant {
             token_id,
-            options: ApiTokenOptions { simulate, confirm_all },
+            options: ApiTokenOptions {
+                simulate,
+                confirm_all,
+            },
             scope: ApiTokenScope::parse(&scope)
                 .map_err(|e| DomainError::external("stored token scope", e))?,
         };
@@ -268,8 +277,14 @@ mod tests {
     async fn options_reach_the_grant() {
         let (store, user, _) = store().await;
         let made = store.create(new(user, 1, None), 5).await.unwrap();
-        let options = ApiTokenOptions { simulate: true, confirm_all: true };
-        assert_eq!(store.set_options(user, made.id, options).await.unwrap().options, options);
+        let options = ApiTokenOptions {
+            simulate: true,
+            confirm_all: true,
+        };
+        assert_eq!(
+            store.set_options(user, made.id, options).await.unwrap().options,
+            options
+        );
         assert!(store.set_options(user + 1, made.id, options).await.is_err());
         let secret = ApiTokenSecret::from_bytes([1; 32]);
         let (_, grant) = store.authenticate(&secret, now()).await.unwrap().unwrap();

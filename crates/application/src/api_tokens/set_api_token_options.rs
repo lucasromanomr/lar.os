@@ -21,7 +21,12 @@ impl SetApiTokenOptions {
     }
 
     /// `NotFound` for an unknown id or someone else's token.
-    pub async fn execute(&self, user_id: i64, id: i64, options: ApiTokenOptions) -> Result<ApiToken, DomainError> {
+    pub async fn execute(
+        &self,
+        user_id: i64,
+        id: i64,
+        options: ApiTokenOptions,
+    ) -> Result<ApiToken, DomainError> {
         self.store.set_options(user_id, id, options).await
     }
 }

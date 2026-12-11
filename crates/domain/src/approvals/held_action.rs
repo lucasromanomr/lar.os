@@ -24,8 +24,7 @@ impl HeldAction {
         hash.update(path.as_bytes());
         hash.update([0]);
         hash.update(body);
-        let text = (!body.is_empty())
-            .then(|| String::from_utf8_lossy(body).into_owned());
+        let text = (!body.is_empty()).then(|| String::from_utf8_lossy(body).into_owned());
         Self {
             method: method.to_owned(),
             path: path.to_owned(),
@@ -36,7 +35,12 @@ impl HeldAction {
 
     /// Rebuilds an action read back from storage.
     pub fn stored(method: String, path: String, body: Option<String>, digest: [u8; 32]) -> Self {
-        Self { method, path, body, digest }
+        Self {
+            method,
+            path,
+            body,
+            digest,
+        }
     }
 
     /// Fingerprint of method, path and body: an approval fits only the same request.
@@ -52,9 +56,18 @@ mod tests {
     #[test]
     fn any_change_makes_another_action() {
         let a = HeldAction::new("DELETE", "/api/v1/apps/jellyfin", b"");
-        assert_eq!(a.digest(), HeldAction::new("DELETE", "/api/v1/apps/jellyfin", b"").digest());
-        assert_ne!(a.digest(), HeldAction::new("DELETE", "/api/v1/apps/immich", b"").digest());
-        assert_ne!(a.digest(), HeldAction::new("POST", "/api/v1/apps/jellyfin", b"").digest());
+        assert_eq!(
+            a.digest(),
+            HeldAction::new("DELETE", "/api/v1/apps/jellyfin", b"").digest()
+        );
+        assert_ne!(
+            a.digest(),
+            HeldAction::new("DELETE", "/api/v1/apps/immich", b"").digest()
+        );
+        assert_ne!(
+            a.digest(),
+            HeldAction::new("POST", "/api/v1/apps/jellyfin", b"").digest()
+        );
         assert_ne!(
             HeldAction::new("POST", "/x", b"{\"a\":1}").digest(),
             HeldAction::new("POST", "/x", b"{\"a\":2}").digest()
