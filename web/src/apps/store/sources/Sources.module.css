@@ -19,3 +19,57 @@
 .spinner {
   margin: var(--space-8) auto;
 }
+
+/* A known store's detail sheet: paragraph, facts in label/value rows, notes. */
+.details {
+  display: grid;
+  gap: var(--space-3);
+  font-size: var(--text-callout);
+  color: var(--label-1);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) 1fr;
+  gap: var(--space-3);
+}
+
+.fact dt {
+  color: var(--label-2);
+}
+
+.fact dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.url {
+  font-size: var(--text-footnote);
+}
+
+.notes {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.error {
+  color: var(--red);
+  font-size: var(--text-footnote);
+}
+
+.added {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.fact a {
+  color: var(--accent);
+  text-decoration: none;
+}

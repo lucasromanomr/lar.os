@@ -18,17 +18,27 @@ afterEach(() => vi.clearAllMocks());
 describe("SourcesPage", () => {
   it("marks umbrelOS stores", () => {
     render(<SourcesPage sources={[casaos, sparkles]} onChanged={vi.fn()} />);
-    expect(screen.getByText("umbrelOS")).toBeTruthy();
+    const row = screen.getByText("Sparkles").closest("span");
+    expect(row?.textContent).toContain("umbrelOS");
   });
 
 
-  it("lists sources, hides Remove for the built-in one and suggests stores not added", () => {
+  it("lists sources, hides Remove for the built-in one and lists every known store", () => {
     render(<SourcesPage sources={[casaos, bear]} onChanged={vi.fn()} />);
     expect(screen.getByText("180 apps · example.com")).toBeTruthy();
     expect(screen.getByText("Off · github.com")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
     expect(screen.getByText("LinuxServer")).toBeTruthy();
-    expect(screen.queryByText("Over 200 apps, kept by the Big Bear community")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Runtipi/ })).toBeTruthy();
+    expect(screen.getAllByText("Added")).toHaveLength(1);
+  });
+
+  it("shows a known store's details without adding it", () => {
+    render(<SourcesPage sources={[casaos]} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /^umbrelOS/ }));
+    expect(screen.getByText("Umbrel")).toBeTruthy();
+    expect(screen.getByText(/cannot run outside umbrelOS/)).toBeTruthy();
+    expect(api.addSource).not.toHaveBeenCalled();
   });
 
   it("turns a source on and reports the change", async () => {
@@ -40,10 +50,11 @@ describe("SourcesPage", () => {
     expect(api.setSourceEnabled).toHaveBeenCalledWith("bigbear", true);
   });
 
-  it("adds a suggested store and words a refusal by its code", async () => {
+  it("adds a known store from its sheet and words a refusal by its code", async () => {
     api.addSource.mockRejectedValue(new ApiError(400, "store_source_unreachable", "x", {}));
     render(<SourcesPage sources={[casaos]} onChanged={vi.fn()} />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Add" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: /^Big Bear/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await screen.findByText(/No store was found at this address/);
     expect(api.addSource).toHaveBeenCalledWith("Big Bear", expect.stringContaining("big-bear-casaos"));
   });

@@ -28,6 +28,14 @@ pub(crate) fn is_umbrel(files: &[(String, String)]) -> bool {
         .any(|(path, _)| split(path).is_some_and(|(_, n)| n == MANIFEST))
 }
 
+/// Where umbrelOS's official store keeps its apps' icons and screenshots: its
+/// manifests name them relative to `<host><app-id>/`. Other stores give full links.
+fn gallery_host(source_url: &str) -> Option<&'static str> {
+    source_url
+        .starts_with("https://github.com/getumbrel/umbrel-apps/")
+        .then_some("https://getumbrel.github.io/umbrel-apps-gallery/")
+}
+
 /// `<...>/<dir>/<name>` as (`<...>/<dir>`, `<name>`).
 fn split(path: &str) -> Option<(&str, &str)> {
     path.trim_end_matches('/').rsplit_once('/')
@@ -38,6 +46,7 @@ fn split(path: &str) -> Option<(&str, &str)> {
 pub(crate) fn into_catalog(
     files: &[(String, String)],
     store_id: &str,
+    source_url: &str,
     etag: Option<String>,
     fetched_at: SystemTime,
 ) -> Result<Catalog, DomainError> {
@@ -57,7 +66,7 @@ pub(crate) fn into_catalog(
             tracing::warn!(app = dir, "umbrelOS app without docker-compose.yml skipped");
             continue;
         };
-        match umbrel_app::convert(manifest, compose, store_id) {
+        match umbrel_app::convert(manifest, compose, store_id, gallery_host(source_url)) {
             Ok(app) => apps.push(app),
             Err(reason) => tracing::info!(app = dir, %reason, "umbrelOS app skipped"),
         }
