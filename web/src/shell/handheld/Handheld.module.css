@@ -203,6 +203,11 @@ a.gridApp {
   zoom: calc(var(--density) * var(--icon-scale));
 }
 
+/* The Dock has its own icon size. */
+.dock .gridApp > :first-child {
+  zoom: calc(var(--density) * var(--dock-icon-scale));
+}
+
 /* A home icon dragged while editing is over the Dock: it will go in here. */
 .dock[data-drop] {
   box-shadow: 0 0 0 2px var(--accent);
