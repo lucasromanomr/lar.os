@@ -1,16 +1,17 @@
-import { ArrowUpDown, Eye, Film, FolderOpen, Image, LayoutGrid, Trash2 } from "@/design/icons";
+import { ArrowUpDown, Eye, FolderOpen, Image, LayoutGrid, Trash2 } from "@/design/icons";
 import { AppIcon, ListGroup, ListRow, Segmented, Select, Toggle } from "@/design";
 import { t } from "@/i18n";
 import styles from "@/apps/settings/Settings.module.css";
 import { setFilesPrefs, useFilesPrefs } from "../hooks/useFilesPrefs";
 import type { SortKey } from "../lib/sort";
 import { AccelerationGroup } from "./AccelerationGroup";
+import { PlayerGroup } from "./PlayerGroup";
 
 const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
 
 /**
  * Settings > Files: how folders open (view, order, hidden files, thumbnails) and how deleting
- * and videos behave, plus what the server converts videos on. Stored on this device only, like animations.
+ * and the video player behave, plus what the server converts videos on. Stored on this device only, like animations.
  */
 export function FilesSettingsPage() {
   const prefs = useFilesPrefs();
@@ -34,9 +35,8 @@ export function FilesSettingsPage() {
       <ListGroup title={t("files.prefs.behaviour")}>
         <ListRow leading={<AppIcon icon={Trash2} tone="red" size={30} />} title={t("files.prefs.confirmTrash")}
           trailing={toggle(t("files.prefs.confirmTrash"), prefs.confirmTrash, (confirmTrash) => setFilesPrefs({ confirmTrash }))} />
-        <ListRow leading={<AppIcon icon={Film} tone="pink" size={30} />} title={t("files.prefs.autoplayNext")}
-          trailing={toggle(t("files.prefs.autoplayNext"), prefs.autoplayNext, (autoplayNext) => setFilesPrefs({ autoplayNext }))} />
       </ListGroup>
+      <PlayerGroup />
       <AccelerationGroup />
     </div>
   );
