@@ -1,4 +1,4 @@
-/* Colour swatches and the clock's city list in a widget's settings. */
+/* Colour swatches, the clock's city list and the weather city search in a widget's settings. */
 
 .swatches {
   display: flex;
@@ -21,4 +21,8 @@
 
 .addCity {
   padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.search {
+  padding: var(--space-2) var(--space-3);
 }

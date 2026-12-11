@@ -36,6 +36,7 @@ pub struct AppState {
     pub tailscale: crate::tailscale::TailscaleState,
     pub updates: crate::updates::UpdatesState,
     pub factory_reset: crate::factory_reset::FactoryResetState,
+    pub weather: crate::weather::WeatherState,
     /// `LAR_TRIAL`: refuse machine-wide actions (see `crate::trial`).
     pub trial: bool,
 }
