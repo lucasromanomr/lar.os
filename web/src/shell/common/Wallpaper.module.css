@@ -1,6 +1,15 @@
+/*
+ * Overscan: the wallpaper reaches past every edge of the screen, by the safe areas plus a margin
+ * (the same on opposite sides, so the photo stays centred). iOS sometimes lays fixed layers out
+ * below the status bar (coming back to the home-screen app, after a rotation or a resize); with
+ * `inset: 0` that left a bare band at the top. Content still respects the safe areas; only the
+ * background runs under the bars.
+ */
 .wallpaper {
+  --overscan-y: calc(max(var(--safe-top), var(--safe-bottom)) + 80px);
+  --overscan-x: calc(max(var(--safe-left), var(--safe-right)) + 40px);
   position: fixed;
-  inset: 0;
+  inset: calc(-1 * var(--overscan-y)) calc(-1 * var(--overscan-x));
   z-index: 0;
   background: url("/wallpapers/lar-day.svg") center / cover no-repeat, #e9b88f;
 }
