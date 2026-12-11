@@ -65,7 +65,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | ⏳ |
 | 5c Encrypted, scheduled backup with restore | Core | ⏳ |
-| 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); next passkeys, members' Files home |
+| 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); passkeys (`docs/features/passkeys.md`); members' Files home folder (`docs/features/member-home.md`); next per-member permissions for apps and folders |
 | 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
 
 ## Stage 6: Parity with Home io 2.0 (local features) ⏳

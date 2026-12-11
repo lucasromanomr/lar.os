@@ -1,10 +1,10 @@
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::Query;
 use lar_domain::files::{RelativePath, TreeInfo};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::FilesState;
+use super::Files;
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -40,10 +40,7 @@ impl From<TreeInfo> for EntryInfoDto {
 }
 
 /// `GET /api/v1/files/info?path=<item>`.
-pub async fn handle(
-    State(state): State<FilesState>,
-    Query(q): Query<InfoQuery>,
-) -> Result<Json<EntryInfoDto>, ApiError> {
+pub async fn handle(Files(state): Files, Query(q): Query<InfoQuery>) -> Result<Json<EntryInfoDto>, ApiError> {
     let path = RelativePath::parse(&q.path)?;
     Ok(Json(state.info.execute(&path).await?.into()))
 }

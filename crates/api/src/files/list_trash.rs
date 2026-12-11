@@ -1,11 +1,11 @@
 use axum::Json;
-use axum::extract::State;
+
 use lar_domain::files::TrashItem;
 use serde::Serialize;
 use ts_rs::TS;
 
 use super::entry::rfc3339;
-use super::{EntryKindDto, FilesState};
+use super::{EntryKindDto, Files};
 use crate::error::ApiError;
 
 /// One item of `GET /api/v1/files/trash`, newest first.
@@ -37,7 +37,7 @@ impl From<TrashItem> for TrashItemDto {
     }
 }
 
-pub async fn handle(State(state): State<FilesState>) -> Result<Json<Vec<TrashItemDto>>, ApiError> {
+pub async fn handle(Files(state): Files) -> Result<Json<Vec<TrashItemDto>>, ApiError> {
     let items = state.list_trash.execute().await?;
     Ok(Json(items.into_iter().map(Into::into).collect()))
 }

@@ -1,5 +1,6 @@
 import { ArrowUpDown, Eye, Film, FolderOpen, Image, LayoutGrid, Trash2 } from "@/design/icons";
 import { AppIcon, ListGroup, ListRow, Segmented, Select, Toggle } from "@/design";
+import { isAdmin } from "@/auth/currentUser";
 import { t } from "@/i18n";
 import styles from "@/apps/settings/Settings.module.css";
 import { setFilesPrefs, useFilesPrefs } from "../hooks/useFilesPrefs";
@@ -37,7 +38,7 @@ export function FilesSettingsPage() {
         <ListRow leading={<AppIcon icon={Film} tone="pink" size={30} />} title={t("files.prefs.autoplayNext")}
           trailing={toggle(t("files.prefs.autoplayNext"), prefs.autoplayNext, (autoplayNext) => setFilesPrefs({ autoplayNext }))} />
       </ListGroup>
-      <AccelerationGroup />
+      {isAdmin() && <AccelerationGroup />}
     </div>
   );
 }

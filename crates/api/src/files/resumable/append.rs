@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::body::Body;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query};
 use futures_util::TryStreamExt;
 use lar_application::files::UploadProgress;
 use lar_domain::files::{ByteStream, UploadId};
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::error::ApiError;
-use crate::files::{EntryDto, FilesState};
+use crate::files::{EntryDto, Files};
 
 #[derive(Debug, Deserialize)]
 pub struct AppendQuery {
@@ -27,7 +27,7 @@ pub struct AppendUploadDto {
 
 /// `PATCH /api/v1/files/uploads/{id}?offset=<n>`; the body is the next bytes of the file.
 pub async fn handle(
-    State(state): State<FilesState>,
+    Files(state): Files,
     Path(id): Path<String>,
     Query(q): Query<AppendQuery>,
     body: Body,
