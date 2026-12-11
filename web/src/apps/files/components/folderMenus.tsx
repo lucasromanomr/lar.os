@@ -1,4 +1,4 @@
-import { ClipboardPaste, Columns, Eraser, FolderPlus, FolderUp, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
+import { ClipboardPaste, Columns, Eraser, FilePlus, FolderPlus, FolderUp, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
@@ -37,6 +37,7 @@ export function viewItems(folder: Folder, columnsFit: boolean): MenuItem[] {
 export type BackgroundHandlers = {
   /** Absent where nothing can be created (Recents). */
   onNewFolder?: () => void;
+  onNewText?: () => void;
   onUpload?: () => void;
   onUploadFolder?: () => void;
   onRefresh: () => void;
@@ -49,11 +50,12 @@ export type BackgroundHandlers = {
 };
 
 /** Menu for the empty space of a folder (and the "more" button on narrow windows). */
-export function backgroundItems({ onNewFolder, onUpload, onUploadFolder, onRefresh, onImport, onPaste, onClearRecents }: BackgroundHandlers): MenuItem[] {
+export function backgroundItems({ onNewFolder, onNewText, onUpload, onUploadFolder, onRefresh, onImport, onPaste, onClearRecents }: BackgroundHandlers): MenuItem[] {
   return [
     ...(onPaste ? [{ label: t("files.paste"), icon: <ClipboardPaste aria-hidden="true" />, shortcut: modKey("V"), onSelect: onPaste }, { kind: "separator" as const }] : []),
     ...(onImport ? [{ label: t("files.import.menu"), icon: <HardDriveDownload aria-hidden="true" />, onSelect: onImport }] : []),
     ...(onNewFolder ? [{ label: t("files.newFolder"), icon: <FolderPlus aria-hidden="true" />, onSelect: onNewFolder }] : []),
+    ...(onNewText ? [{ label: t("files.newTextFile"), icon: <FilePlus aria-hidden="true" />, onSelect: onNewText }] : []),
     ...(onUpload ? [{ label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload }] : []),
     ...(onUploadFolder ? [{ label: t("files.uploadFolder"), icon: <FolderUp aria-hidden="true" />, onSelect: onUploadFolder }] : []),
     ...(onUpload || onUploadFolder ? [{ kind: "separator" as const }] : []),

@@ -1,4 +1,4 @@
-import { LayoutGrid, Link2, Pencil, Plus } from "@/design/icons";
+import { LayoutGrid, Link2, Pencil, Plus, Search } from "@/design/icons";
 import { useEffect, useRef, useState } from "react";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import type { Link } from "@/api/links";
@@ -7,6 +7,7 @@ import { locale, t } from "@/i18n";
 import { LinkDialog } from "../common/links/LinkDialog";
 import { NotificationBell } from "../common/notifications/NotificationBell";
 import { isAdmin } from "@/auth/currentUser";
+import { openGlobalSearch } from "../common/search/GlobalSearch";
 import { useNow } from "../common/useNow";
 import { AddWidget } from "./home/AddWidget";
 import { HomeDock } from "./home/HomeDock";
@@ -16,6 +17,7 @@ import type { GridControl } from "./home/useGridDrag";
 import { useHomeItems } from "./home/useHomeItems";
 import { WidgetSettings } from "./home/WidgetSettings";
 import { HomeMenu } from "./HomeMenu";
+import { usePullDown } from "./usePullDown";
 import edit from "./home/HomeEdit.module.css";
 import styles from "./Handheld.module.css";
 
@@ -45,6 +47,9 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
   const [adding, setAdding] = useState(false);
   const editHome = () => setEditing(true);
   const pagerRef = useRef<GridControl | null>(null);
+  const homeRef = useRef<HTMLDivElement>(null);
+  // Swipe down anywhere on the home screen to search, like a phone; not while arranging it.
+  usePullDown(homeRef, () => !editing && !hidden, openGlobalSearch);
   // A phone Dock holds four apps, like iOS; a tablet's has room for more.
   const dockMax = useMediaQuery("(min-width: 700px)") ? 8 : 4;
   const layout = useHomeLayout();
@@ -67,7 +72,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
         { label: t("home.editHome"), icon: <Pencil />, onSelect: editHome },
       ]}
     >
-      <div className={styles.home} inert={hidden} data-editing={editing || undefined}>
+      <div ref={homeRef} className={styles.home} inert={hidden} data-editing={editing || undefined}>
         {editing ? (
           <header className={edit.bar}>
             <Button size="sm" icon={<Plus />} onClick={() => setAdding(true)}>{t("home.add")}</Button>
@@ -76,7 +81,10 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
         ) : (
           <header className={styles.homeHeader}>
             <p className={styles.homeDate}>{today.format(now)}</p>
-            <span className={styles.homeActions}>
+            <span className={styles.headerActions}>
+              <button type="button" className={`${styles.searchButton} material`} aria-label={t("palette.open")} onClick={openGlobalSearch}>
+                <Search aria-hidden="true" />
+              </button>
               {isAdmin() && <NotificationBell className={`${styles.homeBell} material`} />}
               <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditingLink("new")} onEditHome={editHome} />
             </span>

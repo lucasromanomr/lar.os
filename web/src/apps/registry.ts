@@ -10,10 +10,11 @@ import { monitor } from "./monitor/manifest";
 import { settings } from "./settings/manifest";
 import { store } from "./store/manifest";
 import { terminal } from "./terminal/manifest";
+import { vms } from "./vms/manifest";
 import type { AppManifest } from "./types";
 import { webManifest } from "./web/webManifest";
 
-export const APPS: readonly AppManifest[] = [store, installed, files, terminal, monitor, settings, about];
+export const APPS: readonly AppManifest[] = [store, installed, files, terminal, monitor, vms, settings, about];
 
 const byId = new Map(APPS.map((app) => [app.id, app]));
 

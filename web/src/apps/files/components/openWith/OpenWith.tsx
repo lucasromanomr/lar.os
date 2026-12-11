@@ -6,17 +6,19 @@ import { ImagePreview } from "../media/ImagePreview";
 import { VideoPlayer } from "../media/VideoPlayer";
 import { OpenWithSheet, type OpenWithActions } from "./OpenWithSheet";
 import { PdfViewer } from "../pdf/PdfViewer";
-import { TextPreview } from "./TextPreview";
+import { TextEditor } from "../editor/TextEditor";
 
 export type OpenWithProps = Omit<OpenWithActions, "onView"> & {
   entry: FileEntry;
-  /** Skip the sheet and open this viewer at once (text files open as text). */
+  /** Skip the sheet and open this viewer at once (text files open in the editor). */
   initial?: Viewer;
+  /** The editor saved the file (the folder shows the new size and date). */
+  onSaved?: () => void;
   onClose: () => void;
 };
 
 /** The "Open With" sheet and, once one is picked, the viewer for that file alone. */
-export function OpenWith({ entry, initial, onClose, onDownload, onShare, onInfo }: OpenWithProps) {
+export function OpenWith({ entry, initial, onClose, onSaved, onDownload, onShare, onInfo }: OpenWithProps) {
   const [viewer, setViewer] = useState<Viewer | null>(initial ?? null);
   const only = [entry];
   const noop = () => undefined;
@@ -28,7 +30,7 @@ export function OpenWith({ entry, initial, onClose, onDownload, onShare, onInfo 
     case "pdf":
       return <PdfViewer entry={entry} onClose={onClose} onDownload={onDownload} />;
     case "text":
-      return <TextPreview entry={entry} onClose={onClose} onDownload={onDownload} />;
+      return <TextEditor entry={entry} onClose={onClose} onDownload={onDownload} onSaved={onSaved} />;
     default:
       break;
   }
