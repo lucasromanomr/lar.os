@@ -4,10 +4,19 @@ import type { SharedFolderRequest } from "@/api/generated/SharedFolderRequest";
 /** The members' home folders live here; sharing one would hand a member another's files. */
 const HOMES = "Users";
 
-/** Folders of the root that can still be shared: not chosen yet and not the home folders. */
-export function candidates(rootFolders: readonly string[], chosen: readonly SharedFolderRequest[]): string[] {
-  const taken = new Set(chosen.map((f) => f.path));
-  return rootFolders.filter((name) => name !== HOMES && !taken.has(name));
+/** The child folders the picker offers: all but the members' home folders at the root. */
+export function browsable(childPaths: readonly string[]): string[] {
+  return childPaths.filter((path) => path !== HOMES);
+}
+
+/** Whether the folder open in the picker can be added: not the whole root, not chosen yet. */
+export function canShare(at: string, chosen: readonly SharedFolderRequest[]): boolean {
+  return at !== "" && !chosen.some((f) => f.path === at);
+}
+
+/** The folder above `path` ("" for the root). */
+export function parentOf(path: string): string {
+  return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 }
 
 /** Adds `path` read only, the safer start; adding it twice changes nothing. */

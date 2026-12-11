@@ -12,7 +12,9 @@ import { clearRecents } from "../hooks/useRecents";
 import { useLoadTags } from "../hooks/useTags";
 import { folderKeyHandler } from "../hooks/useFolderKeys";
 import type { HistoryNav } from "../hooks/useHistoryNav";
+import { isReadOnlyPath } from "@/api/spaces";
 import { canImportFrom } from "../lib/imports";
+import { readOnlyHandlers } from "../lib/readOnly";
 import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
 import { EntrySheets } from "./EntrySheets";
@@ -68,7 +70,10 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const actions = useFileActions(path, reload, onNotice);
   const ops = useEntryOps(path, reload, onNotice);
   const tapOpens = useMediaQuery("(pointer: coarse)");
-  const { handlers, sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste } = useEntryHandlers(folder.entries, nav, actions, ops, onNotice);
+  const entry = useEntryHandlers(folder.entries, nav, actions, ops, onNotice);
+  const readOnly = isReadOnlyPath(path);
+  const handlers = readOnly ? readOnlyHandlers(entry.handlers) : entry.handlers;
+  const { sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste } = entry;
   const [importing, setImporting] = useState(false);
 
   const recents = collection?.kind === "recents";
@@ -76,7 +81,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const columnsFit = roomForColumns && !collection;
   // The column strip stays mounted across folders so it can slide instead of fading in again.
   const columns = columnsFit && folder.view === "columns";
-  const background = collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
+  const background = readOnly ? { onRefresh: folder.listing.reload } : collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
