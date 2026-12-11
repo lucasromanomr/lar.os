@@ -42,6 +42,7 @@ pub mod tailscale;
 pub mod terminal;
 pub mod two_factor;
 pub mod updates;
+pub mod ups;
 pub mod users;
 pub mod vms;
 pub mod volumes;

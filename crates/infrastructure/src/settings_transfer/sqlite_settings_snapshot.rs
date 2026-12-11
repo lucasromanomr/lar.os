@@ -36,6 +36,7 @@ const TRANSFERABLE: &[&str] = &[
     "power_energy_settings",
     "power_schedule",
     "power_wol_devices",
+    "ups_settings",
     "shares_items",
     "shares_time_machine",
     "share_links_links",

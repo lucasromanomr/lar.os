@@ -37,6 +37,7 @@ mod shares_wiring;
 mod store_wiring;
 mod two_factor_wiring;
 mod updates_wiring;
+mod ups_wiring;
 mod vms_wiring;
 mod wireguard_wiring;
 
@@ -437,6 +438,13 @@ async fn main() -> anyhow::Result<()> {
     // One gate for the HTTP actions and the schedule: never two restarts at once.
     let request_power =
         RequestPowerAction::new(Arc::new(SystemctlPower::system()), PowerActionGate::default());
+    let (ups, ups_loop) = ups_wiring::build(
+        db.clone(),
+        notifier.clone(),
+        request_power.clone(),
+        config.trial,
+        shutdown.child_token(),
+    );
     let power_meter = probe_power_meter(
         PmicMeter::system(),
         Path::new("/sys/class/powercap"),
@@ -810,6 +818,7 @@ async fn main() -> anyhow::Result<()> {
             delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners, exposure_lock),
         },
         updates,
+        ups,
         factory_reset,
         settings_transfer,
         weather: weather_state()?,
@@ -941,6 +950,7 @@ async fn main() -> anyhow::Result<()> {
             import_worker,
             docker_space_weekly,
             updates_loop,
+            ups_loop,
             ddns_loop
         );
         for task in apps.background {
