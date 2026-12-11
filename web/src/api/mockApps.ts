@@ -96,11 +96,16 @@ const logs = (): LogLineDto[] =>
     return { service: "main", source: level === "ERROR" ? "stderr" : "stdout", text: `2026-12-10 10:${String(i).padStart(2, "0")}:00 ${level} ${text}` };
   });
 
+/** Most recently updated first. */
+const byUpdate = <T extends { updatedAt: string | null }>(apps: readonly T[]): T[] =>
+  [...apps].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+
 /** Answers Store and Apps paths, or `null` for anything else. */
 export function appsMockRoute(method: string, url: URL): unknown {
   const path = url.pathname;
   if (path === "/api/v1/store") {
-    const home: StoreHomeDto = { featured: APPS.filter((a) => FEATURED.includes(a.id)), recommended: APPS.slice(3, 9).filter((a) => a.runsHere), categories: categories(), appCount: APPS.length, fetchedAt: "2026-12-10T08:00:00Z" };
+    const recentlyUpdated = byUpdate(APPS.filter((a) => a.runsHere && a.updatedAt)).slice(0, 12);
+    const home: StoreHomeDto = { featured: APPS.filter((a) => FEATURED.includes(a.id)), recommended: APPS.slice(3, 9).filter((a) => a.runsHere), recentlyUpdated, categories: categories(), appCount: APPS.length, fetchedAt: "2026-12-10T08:00:00Z" };
     return home;
   }
   if (path === "/api/v1/store/categories") return categories();
@@ -109,8 +114,9 @@ export function appsMockRoute(method: string, url: URL): unknown {
     const category = url.searchParams.get("category")?.toLowerCase();
     const q = url.searchParams.get("q")?.toLowerCase() ?? "";
     const everyArch = url.searchParams.get("arch") === "all";
-    const found = APPS.filter((a) => (everyArch || a.runsHere) && (!category || a.category.toLowerCase() === category) && (a.name + a.tagline).toLowerCase().includes(q));
-    return url.searchParams.get("sort") === "updated" ? [...found].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")) : found;
+    const source = url.searchParams.get("source");
+    const found = APPS.filter((a) => (everyArch || a.runsHere) && (!category || a.category.toLowerCase() === category) && (!source || a.storeId === source) && (a.name + a.tagline).toLowerCase().includes(q));
+    return url.searchParams.get("sort") === "updated" ? byUpdate(found) : found;
   }
   const storeApp = path.match(/^\/api\/v1\/store\/apps\/([^/]+)$/);
   if (storeApp) {

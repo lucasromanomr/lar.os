@@ -23,7 +23,7 @@ type Props = {
 
 /** A list of store apps (a category, a search, every app or a subset) with its sort options. */
 export function AppListPage({ query, options, onOptions, only, emptyKey, onOpenApp }: Props) {
-  const full: StoreQuery = { ...query, ...(options.allArchitectures || only ? { arch: "all" } : {}), ...(options.sort === "updated" ? { sort: "updated" } : {}) };
+  const full: StoreQuery = { ...query, ...(options.allArchitectures || only ? { arch: "all" } : {}), ...(options.sort === "updated" ? { sort: "updated" } : {}), ...(options.source ? { source: options.source } : {}) };
   const list = useAsync(JSON.stringify(full), () => storeApi.apps(full));
   const apps = only ? list.data?.filter((a) => only.has(a.id)) : list.data;
   let body;

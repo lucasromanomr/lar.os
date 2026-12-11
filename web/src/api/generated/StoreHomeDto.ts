@@ -5,7 +5,11 @@ import type { StoreCategoryDto } from "./StoreCategoryDto";
 /**
  * Wire format of `GET /api/v1/store`: the store's front page.
  */
-export type StoreHomeDto = { featured: Array<StoreAppSummaryDto>, recommended: Array<StoreAppSummaryDto>, categories: Array<StoreCategoryDto>, 
+export type StoreHomeDto = { featured: Array<StoreAppSummaryDto>, recommended: Array<StoreAppSummaryDto>, 
+/**
+ * The apps the catalogs changed last, newest first.
+ */
+recentlyUpdated: Array<StoreAppSummaryDto>, categories: Array<StoreCategoryDto>, 
 /**
  * Apps this server can install.
  */

@@ -5,10 +5,10 @@ import type { AppUpdateDto } from "@/api/appJobs";
 /** How a list is ordered: by name, or most recently changed in the catalog first. */
 export type StoreSort = "name" | "updated";
 
-/** Options the user picks above a list; kept while moving between lists. */
-export type ListOptions = { sort: StoreSort; allArchitectures: boolean };
+/** Options the user picks above a list; kept while moving between lists. `source` is a source id, empty for all. */
+export type ListOptions = { sort: StoreSort; allArchitectures: boolean; source: string };
 
-export const DEFAULT_OPTIONS: ListOptions = { sort: "name", allArchitectures: false };
+export const DEFAULT_OPTIONS: ListOptions = { sort: "name", allArchitectures: false, source: "" };
 
 /**
  * Updates waiting for installed apps, by the store id the app came from (its own id for apps

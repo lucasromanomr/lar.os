@@ -20,7 +20,10 @@ type Props = {
   showCategories: boolean;
 };
 
-/** Front page: on phones the lists and categories as chips, then featured cards and recommended apps. */
+/** On a phone the shelf is one long column, so it shows fewer apps. */
+const PHONE_RECENT = 6;
+
+/** Front page: on phones the lists and categories as chips, then featured cards, recommended and recently updated apps. */
 export function DiscoverPage({ home, counts, onOpenApp, onNavigate, onRefreshed, showCategories }: Props) {
   if (home.fetchedAt === null) return <NeverFetched onRefreshed={onRefreshed} />;
   return (
@@ -30,6 +33,11 @@ export function DiscoverPage({ home, counts, onOpenApp, onNavigate, onRefreshed,
       {home.recommended.length > 0 && (
         <Section inset={false} title={t("apps.store.recommended")}>
           <AppGrid apps={home.recommended} onOpen={onOpenApp} />
+        </Section>
+      )}
+      {home.recentlyUpdated.length > 0 && (
+        <Section inset={false} title={t("apps.store.recentlyUpdated")}>
+          <AppGrid apps={showCategories ? home.recentlyUpdated.slice(0, PHONE_RECENT) : home.recentlyUpdated} onOpen={onOpenApp} />
         </Section>
       )}
     </div>

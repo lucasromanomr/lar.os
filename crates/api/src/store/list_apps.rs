@@ -10,13 +10,15 @@ use super::{LangQuery, StoreState};
 use crate::error::ApiError;
 
 /// Query of `GET /api/v1/store/apps`: all optional. `arch=all` also lists apps
-/// made for other architectures; `sort=updated` puts the most recently changed first.
+/// made for other architectures; `sort=updated` puts the most recently changed first;
+/// `source` keeps one source's apps.
 #[derive(Debug, Deserialize)]
 pub struct AppsQuery {
     category: Option<String>,
     q: Option<String>,
     arch: Option<String>,
     sort: Option<String>,
+    source: Option<String>,
     #[serde(flatten)]
     lang: LangQuery,
 }
@@ -36,6 +38,7 @@ impl AppsQuery {
         Ok(StoreAppFilter {
             category: self.category.clone().filter(|c| !c.trim().is_empty()),
             query: self.q.as_deref().and_then(SearchText::new),
+            source: self.source.clone().filter(|s| !s.trim().is_empty()),
             all_architectures,
             sort,
         })
