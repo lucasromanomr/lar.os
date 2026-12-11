@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import type { UserDto } from "@/api/generated/UserDto";
+import { twoFactorApi } from "@/api/twoFactor";
 import { usersApi } from "@/api/users";
 import { AppIcon, Button, Dialog, ListGroup, ListRow } from "@/design";
 import { UserPlus } from "@/design/icons";
@@ -14,11 +15,12 @@ import { ResetPasswordDialog } from "./ResetPasswordDialog";
 import { UserRow } from "./UserRow";
 import { otherRole, sortUsers } from "./userText";
 
-type Open = { kind: "add" } | { kind: "reset"; user: UserDto } | { kind: "remove"; user: UserDto } | null;
+type Open = { kind: "add" } | { kind: "reset" | "remove" | "twoFactor"; user: UserDto } | null;
 
 /** Users: the accounts of the server, for administrators to add, promote, reset and remove. */
 export function UsersPage() {
   const users = useResource(useCallback(() => usersApi.list(), []));
+  const twoFactor = useResource(useCallback(() => twoFactorApi.users(), []));
   const me = useProfile();
   const action = useAction();
   const [open, setOpen] = useState<Open>(null);
@@ -35,12 +37,20 @@ export function UsersPage() {
       users.set((list) => list?.filter((u) => u.id !== user.id) ?? null);
     });
   };
+  const resetTwoFactor = (user: UserDto) => {
+    close();
+    void action.run(`2fa:${user.id}`, async () => {
+      await twoFactorApi.reset(user.id);
+      await twoFactor.reload();
+    });
+  };
   const footer = action.error ?? (users.failed ? t("settings.users.loadFailed") : t("settings.users.hint"));
   return (
     <div className={shared.page}>
       <ListGroup title={t("settings.users")} footer={footer}>
         {sortUsers(users.data ?? [], locale).map((user) => (
           <UserRow key={user.id} user={user} self={user.username === me?.username} busy={action.busy !== null}
+            twoFactor={twoFactor.data?.userIds.includes(user.id) === true} onResetTwoFactor={() => setOpen({ kind: "twoFactor", user })}
             onRole={() => setRole(user)} onReset={() => setOpen({ kind: "reset", user })} onRemove={() => setOpen({ kind: "remove", user })} />
         ))}
         <ListRow leading={<AppIcon icon={UserPlus} tone="blue" size={30} />} title={t("settings.users.add")} onClick={() => setOpen({ kind: "add" })} />
@@ -50,6 +60,14 @@ export function UsersPage() {
         users.set((list) => [...(list ?? []), user]);
       }} />}
       {open?.kind === "reset" && <ResetPasswordDialog user={open.user} onClose={close} />}
+      {open?.kind === "twoFactor" && (
+        <Dialog open onOpenChange={(o) => !o && close()} title={t("settings.users.twoFactor.reset.title", { name: shownName(open.user) })}
+          description={t("settings.users.twoFactor.reset.hint")}
+          actions={<>
+            <Button onClick={close}>{t("common.cancel")}</Button>
+            <Button variant="danger" onClick={() => resetTwoFactor(open.user)}>{t("settings.account.twoFactor.turnOff")}</Button>
+          </>} />
+      )}
       {open?.kind === "remove" && (
         <Dialog open onOpenChange={(o) => !o && close()} title={t("settings.users.remove.title", { name: shownName(open.user) })}
           description={t("settings.users.remove.hint")}

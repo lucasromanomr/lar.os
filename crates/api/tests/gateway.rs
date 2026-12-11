@@ -212,6 +212,7 @@ fn harness() -> Harness {
         delete: DeleteRoute::new(routes.clone()),
         resolve: ResolveRoute::new(routes.clone()),
         login,
+        finish_sign_in: None,
         logout: Logout::new(accounts),
         authenticate,
         upstreams: Upstreams::default(),
@@ -256,8 +257,11 @@ impl Harness {
             .login
             .execute("lucas", "secret-pass", [10, 0, 0, 1].into())
             .await
-            .unwrap()
-            .token;
+            .unwrap();
+        let lar_application::auth::LoginOutcome::SignedIn(signed_in) = token else {
+            panic!("no second factor in this test")
+        };
+        let token = signed_in.token;
         use base64::Engine;
         format!(
             "lar_session={}",

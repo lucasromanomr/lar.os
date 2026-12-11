@@ -1,0 +1,18 @@
+[package]
+name = "lar-totp"
+description = "Time-based one-time passwords (RFC 6238) with base32 secrets and otpauth URIs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+data-encoding.workspace = true
+hmac.workspace = true
+sha1.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

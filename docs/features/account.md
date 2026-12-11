@@ -65,7 +65,7 @@ All of them need a session.
 
 ## Next (same plan item, separate pull requests)
 1. **Several users**: see [users.md](users.md).
-2. **Two-step verification (TOTP)** with one-time recovery codes, set up from this page.
+2. **Two-factor authentication (TOTP)**: see [two-factor.md](two-factor.md).
 3. **Passkeys (WebAuthn)**. A passkey is bound to the name in the address bar (the *relying party
    ID*). The same LarOS is reached as `192.168.x.y`, `lar.local`, a `*.ts.net` name or the
    owner's own domain, and a passkey made on one of them does not work on another; browsers also

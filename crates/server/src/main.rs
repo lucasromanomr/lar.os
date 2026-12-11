@@ -22,6 +22,7 @@ mod power_schedule;
 mod remote_mounts_boot;
 mod shares_wiring;
 mod store_wiring;
+mod two_factor_wiring;
 mod updates_wiring;
 
 use std::path::Path;
@@ -545,8 +546,15 @@ async fn main() -> anyhow::Result<()> {
     let sessions = Arc::new(SqliteSessionStore::new(db.clone()));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
-    let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let tokens = Arc::new(OsTokenSource);
+    let (two_factor, second_factor) = two_factor_wiring::build(
+        db.clone(),
+        hasher.clone(),
+        sessions.clone(),
+        clock.clone(),
+        tokens.clone(),
+    );
+    let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
     let authenticate = Authenticate::new(sessions.clone(), clock.clone());
@@ -556,7 +564,8 @@ async fn main() -> anyhow::Result<()> {
         sessions.clone(),
         clock.clone(),
         tokens.clone(),
-    );
+    )
+    .with_second_factor(second_factor);
 
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
@@ -581,6 +590,7 @@ async fn main() -> anyhow::Result<()> {
         resolve: ResolveRoute::new(routes.clone()),
         // Same limiter as the main sign-in: one budget per client address.
         login: login.clone(),
+        finish_sign_in: Some(two_factor.finish.clone()),
         logout: Logout::new(sessions.clone()),
         authenticate: authenticate.clone(),
         upstreams: Upstreams::default(),
@@ -633,6 +643,7 @@ async fn main() -> anyhow::Result<()> {
             authenticate: authenticate.clone(),
         },
         account,
+        two_factor,
         users: users_state,
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),

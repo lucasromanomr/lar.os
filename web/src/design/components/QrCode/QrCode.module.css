@@ -1,0 +1,9 @@
+.qr {
+  --sq-r: var(--radius-lg);
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 0.5px var(--border);
+}

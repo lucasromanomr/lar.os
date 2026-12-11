@@ -1,5 +1,6 @@
 import type { ServerAddressesDto } from "./generated/ServerAddressesDto";
 import type { SystemSummaryDto } from "./generated/SystemSummaryDto";
+import type { LoginReplyDto } from "./generated/LoginReplyDto";
 import type {
   AuthStatus,
   AuthUser,
@@ -106,7 +107,8 @@ function stringParams(raw: unknown): Record<string, string> {
 export const api = {
   authStatus: () => request<AuthStatus>("GET", "/v1/auth/status"),
   setup: (credentials: Credentials) => request<AuthUser>("POST", "/v1/auth/setup", credentials),
-  login: (credentials: Credentials) => request<AuthUser>("POST", "/v1/auth/login", credentials),
+  /** The user, or a challenge when the account asks for a two-factor code (see `twoFactorApi.signIn`). */
+  login: (credentials: Credentials) => request<LoginReplyDto>("POST", "/v1/auth/login", credentials),
   logout: () => request<void>("POST", "/v1/auth/logout"),
   summary: () => request<SystemSummaryDto>("GET", "/v1/system/summary"),
   /** Names and IPs of this server, to open saved addresses through the current one. */

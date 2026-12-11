@@ -9,7 +9,7 @@ pub(crate) mod fakes;
 
 pub use authenticate::Authenticate;
 pub use get_auth_status::{AuthStatus, GetAuthStatus};
-pub use login::Login;
+pub use login::{Login, LoginOutcome};
 pub use logout::Logout;
 pub use setup_admin::SetupAdmin;
 
@@ -24,7 +24,7 @@ pub struct SignedIn {
 }
 
 /// Opens a new session for `user`, valid for [`SESSION_TTL`].
-async fn start_session(
+pub(crate) async fn start_session(
     sessions: &dyn SessionStore,
     clock: &dyn Clock,
     tokens: &dyn TokenSource,
