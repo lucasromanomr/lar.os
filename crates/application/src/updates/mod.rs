@@ -5,7 +5,9 @@ mod auto_install_update;
 mod check_for_updates;
 #[cfg(test)]
 mod fakes;
+mod get_install_progress;
 mod get_update_status;
+mod install_run;
 mod install_update;
 mod status;
 mod tracker;
@@ -19,6 +21,7 @@ use lar_domain::updates::{PackageFetcher, PackageUnpacker, ReleaseFeed, UpdateEr
 
 pub use auto_install_update::AutoInstallUpdate;
 pub use check_for_updates::CheckForUpdates;
+pub use get_install_progress::GetInstallProgress;
 pub use get_update_status::GetUpdateStatus;
 pub use install_update::{InstallUpdate, PendingInstall};
 pub use status::UpdateStatus;
@@ -31,6 +34,8 @@ pub struct UpdatesDeps {
     pub feed: Option<Arc<dyn ReleaseFeed>>,
     pub fetcher: Arc<dyn PackageFetcher>,
     pub unpacker: Arc<dyn PackageUnpacker>,
+    /// The persisted install state and action log.
+    pub journal: Arc<dyn lar_domain::updates::InstallJournal>,
     pub installer: Arc<dyn lar_domain::updates::UpdateInstaller>,
     /// Channel and the automatic-install switch live with the settings.
     pub settings: Arc<dyn SettingsStore>,
