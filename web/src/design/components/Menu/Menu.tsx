@@ -1,9 +1,9 @@
 import { Check } from "../../icons";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { cx } from "../../lib/cx";
 import { holdToOpen } from "../../lib/holdToOpen";
-import { type MenuPlacement, placementOf, pointerPlacement } from "../../lib/menuPlacement";
+import { MENU_PADDING, type MenuPlacement, fitMenu, placementOf, pointerPlacement } from "../../lib/menuPlacement";
 import styles from "./Menu.module.css";
 
 /**
@@ -15,6 +15,19 @@ export type MenuItem =
   | { kind: "separator" };
 
 type Parts = typeof DropdownMenu | typeof ContextMenu;
+
+/** Size of the visible screen: the visual viewport leaves out browser bars and the keyboard. */
+function visibleView(): { width: number; height: number } {
+  const vv = window.visualViewport;
+  return { width: vv?.width ?? window.innerWidth, height: vv?.height ?? window.innerHeight };
+}
+
+/** Full height of an open menu's items, even while its CSS caps it and it scrolls. */
+function menuHeight(menu: HTMLElement): number {
+  const body = menu.firstElementChild;
+  const padding = 8;
+  return (body?.scrollHeight ?? menu.scrollHeight) + padding + menu.offsetHeight - menu.clientHeight;
+}
 
 function Items({ parts, items }: { parts: Parts; items: MenuItem[] }) {
   // The check column only takes room in menus that have checkable items.
@@ -57,11 +70,20 @@ export type MenuProps = {
 
 /** Click menu (toolbar "more", Dock icons). Keyboard and focus handling come from Radix. */
 export function Menu({ trigger, items, align = "start", side = "bottom" }: MenuProps) {
+  const [beside, setBeside] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  // Measured as the menu mounts. Too tall for the room above and below its button, it opens
+  // beside it instead, where it can slide over the whole height of the screen; only a menu
+  // taller than that scrolls.
+  const measure = (menu: HTMLDivElement | null) => {
+    const box = button.current?.getBoundingClientRect();
+    if (menu && box) setBeside(menuHeight(menu) > Math.max(box.top, visibleView().height - box.bottom) - MENU_PADDING);
+  };
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+      <DropdownMenu.Trigger asChild ref={button}>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className={cx(styles.menu, "material-thick")} align={align} side={side} sideOffset={6} collisionPadding={12}>
+        <DropdownMenu.Content ref={measure} className={cx(styles.menu, "material-thick")} align={beside ? "start" : align} side={beside ? "left" : side} sideOffset={6} collisionPadding={MENU_PADDING}>
           <div className={styles.body}>
             <Items parts={DropdownMenu} items={items} />
           </div>
@@ -98,6 +120,10 @@ function openFromKeyboard(event: KeyboardEvent<HTMLElement>): void {
 export function ContextMenuArea({ items, children, disabled = false }: ContextMenuAreaProps) {
   const [placement, setPlacement] = useState<MenuPlacement>(() => pointerPlacement(0, 0));
   const [open, setOpen] = useState(false);
+  // Fit before scrolling: as the menu mounts it is measured and may move to where it is whole.
+  const measure = (menu: HTMLDivElement | null) => {
+    if (menu) setPlacement((now) => fitMenu(now, { width: menu.offsetWidth, height: menuHeight(menu) }, visibleView()));
+  };
   return (
     <ContextMenu.Root onOpenChange={setOpen}>
       <ContextMenu.Trigger
@@ -112,7 +138,7 @@ export function ContextMenuArea({ items, children, disabled = false }: ContextMe
         {children}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className={cx(styles.menu, "material-thick")} side={placement.side} align={placement.align} sideOffset={2} collisionPadding={12} data-touch={placement.side !== "right" || undefined}>
+        <ContextMenu.Content ref={measure} className={cx(styles.menu, "material-thick")} side={placement.side} align={placement.align} sideOffset={2 + (placement.offset ?? 0)} collisionPadding={MENU_PADDING} data-touch={placement.side !== "right" || undefined}>
           <div className={styles.body}>
             <Items parts={ContextMenu} items={items} />
           </div>
