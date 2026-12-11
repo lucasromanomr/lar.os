@@ -202,7 +202,11 @@ async fn tests_restores_and_finds_damage() {
         let mut bytes = std::fs::read(&pack).unwrap();
         let middle = bytes.len() / 2;
         bytes[middle] ^= 0xff;
+        // Restic can write read-only packs. Make the test fixture writable before injecting damage.
+        let permissions = std::fs::metadata(&pack).unwrap().permissions();
+        std::fs::set_permissions(&pack, std::fs::Permissions::from_mode(permissions.mode() | 0o200)).unwrap();
         std::fs::write(&pack, bytes).unwrap();
+        std::fs::set_permissions(&pack, permissions).unwrap();
     }
     let err = engine.check(&r, 100).await.unwrap_err();
     assert_eq!(err.code(), Some("backup_repository_damaged"));
