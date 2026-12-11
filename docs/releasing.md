@@ -46,9 +46,41 @@ For a public repository, run **Actions › Release › Run workflow** with `tag`
 2. When a beta is good, `scripts/release.sh prepare 1.3.0` and `publish`: the same code as the last beta, now on Stable.
 3. Fixes for a stable version are `1.3.1`, released the same way.
 
+## Verify a candidate on real hardware
+
+Use one ARM64 Raspberry Pi and one x86_64 PC with supported Linux. Use test
+data and test accounts. Keep a verified backup and a way back before testing
+on a Pi that already runs Home io.
+
+Before installing, download the candidate archive and its `.sha256` file on
+each machine. Run the package smoke test as a regular user with Python 3.
+
+```sh
+python3 scripts/smoke-release.py "lar-0.2.0-beta.3-$(uname -m).tar.gz"
+```
+
+The smoke test checks the checksum, package contents and CPU, then starts a
+temporary loopback server in trial mode. It checks the web UI and creates an
+owner in a temporary database. Add `--check-only` to verify a package for a
+different CPU. The release workflow verifies both packages and starts the
+x86_64 build before publishing.
+
+Record the candidate version, machine, Linux version and outcome for each
+scenario in the release PR.
+
+| Scenario | Pass condition |
+|---|---|
+| Clean install | Install the candidate, open the address it prints, create the owner and finish the first-run flow. Reboot and sign in again. |
+| First app and shared data | Install a small Store app with a compatible image. Upload a test file through Files, make it available to the app intentionally and verify the app can read it. |
+| Update and rollback | Update from the previous release and check the new version, settings and test data. On the test machine, exercise a candidate that fails its health check and check that the previous version comes back and serves the same test data. |
+| Recovery on another machine | Make a backup to storage that survives loss of the source server. Open that repository on a clean LarOS installation, recover the settings, apps and chosen files, then sign in and open the app and files. |
+| Phone and tablet | Open the server in Safari, check the first-run flow and health screen, and verify zoom, the on-screen keyboard and resume from the Home Screen. |
+
 ## Checks before publishing
 
 - [ ] `scripts/ci.sh` green on `main`
 - [ ] Notes in `docs/releases/<version>.md` say what changed in plain words, with anything the user must do
+- [ ] Both candidate archives pass the checksum, contents and CPU checks
+- [ ] For a stable release: the real-hardware scenarios pass on ARM64 and x86_64
 - [ ] For a stable release: the last beta ran on a real Raspberry Pi for at least a day
 - [ ] After publishing: the four files are attached, and a server on the channel shows the update
