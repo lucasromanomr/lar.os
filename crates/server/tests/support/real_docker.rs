@@ -50,6 +50,7 @@ impl RealDocker {
             files: Arc::new(LocalAppFiles::new(&dir.path().join("apps"), &files_root).unwrap()),
             host_ports: Arc::new(ProcHostPorts::default()),
             tasks: Arc::new(TokioTaskRunner::new(shutdown.clone())),
+            secrets: Arc::new(lar_infrastructure::apps::OsSecretSource),
             catalog: cache.clone(),
             board: JobBoard::new(
                 Arc::new(BroadcastAppEvents::default()),

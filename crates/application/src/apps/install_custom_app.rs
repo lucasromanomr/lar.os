@@ -65,6 +65,7 @@ impl InstallCustomApp {
             web_scheme: WebScheme::Http,
             source: app.source,
             installed_at: SystemTime::now(),
+            notes: Default::default(),
         };
         install(&self.rt, record, file)
     }

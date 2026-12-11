@@ -77,6 +77,8 @@ impl ConvertCustomApp {
             moves: plan.moves,
             conflicts: plan.conflicts,
             web_port,
+            notes: Default::default(),
+            env: Vec::new(),
         };
         Ok(CustomDraft {
             compose: converted.compose,

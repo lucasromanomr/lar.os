@@ -4,6 +4,7 @@
 //! keys the LarOS does not know survive untouched when it is written back.
 
 mod data_mounts;
+mod env_vars;
 mod fill_empty;
 mod gpu;
 mod overrides;
@@ -19,6 +20,7 @@ mod substitute;
 use serde_json::{Map, Value};
 
 pub use data_mounts::DataMount;
+pub use env_vars::{EnvNeed, EnvVar, GENERATED_SECRETS};
 pub use ports::{PortProtocol, ServicePort};
 pub use render::RenderSettings;
 

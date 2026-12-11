@@ -14,6 +14,7 @@ mod docker_pull;
 mod host;
 mod host_gpu_probe;
 mod local_app_files;
+mod os_secret_source;
 mod proc_host_ports;
 mod public_https;
 mod settings_overrides_json;
@@ -30,6 +31,7 @@ pub(crate) use docker_convert::{COMPONENT_LABEL, PROJECT_LABEL, SERVICE_LABEL, m
 pub use host::{docker_arch, host_timezone};
 pub use host_gpu_probe::HostGpuProbe;
 pub use local_app_files::LocalAppFiles;
+pub use os_secret_source::OsSecretSource;
 pub use proc_host_ports::ProcHostPorts;
 pub use sqlite_app_repository::SqliteAppRepository;
 pub use sqlite_app_settings::SqliteAppSettings;

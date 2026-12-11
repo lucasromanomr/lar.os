@@ -24,6 +24,7 @@ pub use jobs::{
     PermissionsDto, PlannedPortDto, RepairPermissionsDto, RestartPolicyDto, ServiceImageDto, UpdateKindDto,
     UpdateRequest, job_routes,
 };
+pub use jobs::{EnvNeedDto, LocalizedTextDto, PlannedEnvDto}; // install notes and variables
 pub use list::AppsOverviewDto;
 pub use logs::{LogLineDto, LogSourceDto};
 pub use presence_dto::{AppPresenceDto, PresenceDto, PresenceEventDto, PresenceOverviewDto};

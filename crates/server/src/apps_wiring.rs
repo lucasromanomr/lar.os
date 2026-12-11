@@ -60,6 +60,7 @@ pub fn build(
         files: Arc::new(LocalAppFiles::new(&config.data_dir.join("apps"), &files_root)?.with_trash(trash)),
         host_ports: Arc::new(ProcHostPorts::default()),
         tasks: Arc::new(TokioTaskRunner::new(shutdown.child_token())),
+        secrets: Arc::new(lar_infrastructure::apps::OsSecretSource),
         catalog,
         board: JobBoard::new(events.clone(), Arc::new(BroadcastJobLogs::default())),
         defaults: Arc::new(InstallDefaults {

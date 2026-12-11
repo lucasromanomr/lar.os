@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::AppJobsState;
+use super::localized_dto::LocalizedTextDto;
 use super::permissions_dto::PermissionsDto;
+use super::plan_env_dto::PlannedEnvDto;
 use crate::error::ApiError;
 
 #[derive(Debug, Deserialize)]
@@ -50,6 +52,10 @@ pub struct InstallPreviewDto {
     pub permissions: PermissionsDto,
     pub ports: Vec<PlannedPortDto>,
     pub web_port: Option<u16>,
+    /// The catalog's notes (default sign-in, first steps), shown before installing.
+    pub notes: Option<LocalizedTextDto>,
+    /// The store file's environment variables.
+    pub env: Vec<PlannedEnvDto>,
 }
 
 impl From<InstallPreview> for InstallPreviewDto {
@@ -82,6 +88,8 @@ impl From<InstallPreview> for InstallPreviewDto {
             permissions: p.permissions.into(),
             ports,
             web_port: p.web_port,
+            notes: LocalizedTextDto::of(p.notes),
+            env: p.env.into_iter().map(Into::into).collect(),
         }
     }
 }

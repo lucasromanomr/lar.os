@@ -2,7 +2,7 @@
 //! into a [`StoreApp`]. Pure: no I/O.
 
 use lar_domain::apps::WebScheme;
-use lar_domain::store::{AppId, LocalizedText, StoreApp};
+use lar_domain::store::{AppId, StoreApp};
 use serde_json::{Map, Value};
 
 use super::casaos_meta::{field, list, localized, notes, text};
@@ -133,6 +133,8 @@ fn image_tag(service: &Value) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use lar_domain::store::LocalizedText;
+
     use super::*;
 
     const RDT: &str = include_str!("../../tests/fixtures/casaos/Apps/RDTClient/docker-compose.yml");

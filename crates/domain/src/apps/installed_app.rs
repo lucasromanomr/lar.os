@@ -2,6 +2,7 @@ use std::time::SystemTime;
 
 use super::{AppId, AppSource, WebScheme};
 use crate::DomainError;
+use crate::store::LocalizedText;
 
 /// An app the LarOS manages: its record, not its containers.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,6 +21,9 @@ pub struct InstalledApp {
     /// Version label shown to the user (the store version or the main image tag).
     pub version: Option<String>,
     pub installed_at: SystemTime,
+    /// The catalog's install notes (default sign-in, first steps), kept from
+    /// the store entry; empty for apps that did not come from the store.
+    pub notes: LocalizedText,
 }
 
 /// An app described by its own Compose file instead of a store entry: what the

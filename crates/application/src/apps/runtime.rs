@@ -8,7 +8,8 @@ use lar_domain::DomainError;
 use lar_domain::apps::{
     AppFiles, AppId, AppLabel, AppNetwork, AppNetworks, AppRepository, AppSettings, AppSettingsRepository,
     ComposeFile, ComposeLine, ComposeRunner, ContainerEngine, GpuDevices, GpuMode, GpuProbe, HostPorts,
-    ImageStore, InstallDefaults, InstalledApp, JobLogLevel, JobPhase, SHARED_NETWORK, TaskRunner,
+    ImageStore, InstallDefaults, InstalledApp, JobLogLevel, JobPhase, SHARED_NETWORK, SecretSource,
+    TaskRunner,
 };
 use lar_domain::store::{CatalogCache, StoreApp};
 
@@ -28,6 +29,8 @@ pub struct AppsRuntime {
     pub files: Arc<dyn AppFiles>,
     pub host_ports: Arc<dyn HostPorts>,
     pub tasks: Arc<dyn TaskRunner>,
+    /// Random values for the secrets an install fills in.
+    pub secrets: Arc<dyn SecretSource>,
     pub catalog: Arc<dyn CatalogCache>,
     pub board: Arc<JobBoard>,
     pub defaults: Arc<InstallDefaults>,
@@ -168,6 +171,8 @@ impl AppsRuntime {
         let steps = [
             self.compose.down(&id.project(), Some(&path), false).await,
             self.files.remove_app(id).await,
+            // Variables saved for the first start belong to an app that is not there.
+            self.settings.delete(id).await,
             if created_data {
                 self.files.remove_data(id).await
             } else {

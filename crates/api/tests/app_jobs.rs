@@ -53,6 +53,17 @@ async fn plans_a_store_install_with_port_conflicts() {
         (port["inUse"].as_bool(), port["suggestion"].as_u64()),
         (Some(true), Some(8081))
     );
+    assert_eq!(
+        body["notes"],
+        serde_json::json!({"en": "Password: `admin`", "ptBr": "Senha: `admin`"})
+    );
+    assert_eq!(
+        body["env"],
+        serde_json::json!([
+            {"services": ["web"], "name": "TOKEN", "value": "", "need": "missing", "description": null},
+            {"services": ["web"], "name": "MODE", "value": "fast", "need": "set", "description": null},
+        ])
+    );
 }
 
 #[tokio::test]
@@ -81,9 +92,23 @@ async fn installs_a_store_app_as_a_job() {
     .await;
     assert_eq!(status, StatusCode::CONFLICT, "{body}");
 
-    let moved = serde_json::json!({"storeId": "web", "ports": {"8080": 8090}});
+    let bad_env = serde_json::json!({"storeId": "web", "ports": {"8080": 8090},
+        "env": [{"service": "db", "name": "TOKEN", "value": "x"}]});
+    let (status, body) = send(&app, "POST", "/api/v1/apps/install", Some(bad_env)).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("app_service_unknown"))
+    );
+
+    let moved = serde_json::json!({"storeId": "web", "ports": {"8080": 8090},
+        "env": [{"service": "web", "name": "TOKEN", "value": "abc"}]});
     let (status, body) = send(&app, "POST", "/api/v1/apps/install", Some(moved)).await;
     assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let saved = world.settings.lock().unwrap().overrides.env.clone();
+    assert_eq!(
+        (saved[0].name.as_str(), saved[0].value.as_str()),
+        ("TOKEN", "abc")
+    );
     assert_eq!(body["appId"], "web");
     assert!(body["jobId"].is_u64());
 
