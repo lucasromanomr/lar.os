@@ -9,6 +9,7 @@ mod connection_ends;
 mod disks_monitor;
 mod docker_space_wiring;
 mod energy_sampler;
+mod factory_reset_wiring;
 mod exposure_listeners;
 mod https;
 mod imports_worker;
@@ -164,6 +165,7 @@ async fn main() -> anyhow::Result<()> {
 
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
+    factory_reset_wiring::apply_at_boot(&config)?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
 
     // `lar migrate <source> [--apply]` runs a migration instead of the server.
@@ -516,6 +518,8 @@ async fn main() -> anyhow::Result<()> {
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
     let tokens = Arc::new(OsTokenSource);
+    let (factory_reset, restart) =
+        factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
     let authenticate = Authenticate::new(sessions.clone(), clock.clone());
     let login = Login::new(
         users.clone(),
@@ -697,6 +701,7 @@ async fn main() -> anyhow::Result<()> {
             delete_exposure: DeleteExposure::new(exposures, tailscale, exposure_listeners, exposure_lock),
         },
         updates,
+        factory_reset,
         trial: config.trial,
     };
     let gateway = state.gateway.clone();
@@ -829,6 +834,10 @@ async fn main() -> anyhow::Result<()> {
     .await;
     if let Some(https) = https {
         https.await??;
+    }
+    if restart.requested() {
+        tracing::warn!("exiting so the service manager restarts LarOS");
+        std::process::exit(lar_infrastructure::factory_reset::RESTART_EXIT_CODE);
     }
     Ok(())
 }

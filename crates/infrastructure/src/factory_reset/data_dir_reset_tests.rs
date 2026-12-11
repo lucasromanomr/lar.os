@@ -1,0 +1,71 @@
+#![allow(clippy::unwrap_used)]
+
+use std::fs;
+
+use lar_domain::factory_reset::ResetStager;
+
+use super::*;
+
+/// A data folder with a database, an app folder, user files inside it (the
+/// development layout) and an earlier backup.
+fn data_dir() -> tempfile::TempDir {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    fs::write(d.join("lar.db"), "db").unwrap();
+    fs::write(d.join("lar.db-wal"), "wal").unwrap();
+    fs::create_dir_all(d.join("apps/web")).unwrap();
+    fs::write(d.join("apps/web/docker-compose.yml"), "services: {}").unwrap();
+    fs::create_dir_all(d.join("files/Photos")).unwrap();
+    fs::write(d.join("files/Photos/a.jpg"), "jpg").unwrap();
+    fs::create_dir_all(d.join("backups/factory-reset-old")).unwrap();
+    tmp
+}
+
+#[test]
+fn without_a_marker_nothing_moves() {
+    let tmp = data_dir();
+    assert_eq!(apply_pending(tmp.path(), &[]).unwrap(), None);
+    assert!(tmp.path().join("lar.db").exists());
+}
+
+#[tokio::test]
+async fn a_staged_reset_moves_the_state_and_keeps_user_files() {
+    let tmp = data_dir();
+    let d = tmp.path();
+    let name = DataDirReset::new(d).stage().await.unwrap();
+    assert!(name.as_str().starts_with("factory-reset-2"), "{name}");
+    assert!(d.join("lar.db").exists(), "staging alone erases nothing");
+
+    let files = d.join("files");
+    let backup = apply_pending(d, &[&files]).unwrap().unwrap();
+    assert_eq!(backup, d.join("backups").join(name.as_str()));
+    assert_eq!(fs::read_to_string(backup.join("lar.db")).unwrap(), "db");
+    assert_eq!(fs::read_to_string(backup.join("lar.db-wal")).unwrap(), "wal");
+    assert!(backup.join("apps/web/docker-compose.yml").exists());
+    assert!(!d.join("lar.db").exists() && !d.join("apps").exists());
+    assert_eq!(fs::read_to_string(d.join("files/Photos/a.jpg")).unwrap(), "jpg");
+    assert!(d.join("backups/factory-reset-old").exists(), "older backups stay");
+    assert!(!d.join(MARKER).exists());
+    assert_eq!(apply_pending(d, &[&files]).unwrap(), None, "runs once");
+}
+
+#[test]
+fn a_half_done_reset_finishes_on_the_next_start() {
+    let tmp = data_dir();
+    let d = tmp.path();
+    fs::write(d.join(MARKER), "factory-reset-x\n").unwrap();
+    fs::create_dir_all(d.join("backups/factory-reset-x")).unwrap();
+    fs::rename(d.join("lar.db"), d.join("backups/factory-reset-x/lar.db")).unwrap();
+    apply_pending(d, &[]).unwrap().unwrap();
+    let backup = d.join("backups/factory-reset-x");
+    assert!(backup.join("lar.db").exists() && backup.join("lar.db-wal").exists());
+    assert!(backup.join("files/Photos/a.jpg").exists(), "no keep list: moved too");
+}
+
+#[test]
+fn a_tampered_marker_is_refused() {
+    let tmp = data_dir();
+    fs::write(tmp.path().join(MARKER), "../../etc").unwrap();
+    assert!(apply_pending(tmp.path(), &[]).is_err());
+    assert!(tmp.path().join("lar.db").exists());
+}
