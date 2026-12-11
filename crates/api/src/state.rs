@@ -13,6 +13,7 @@ pub struct AppState {
     pub store: crate::store::StoreState,
     pub apps: crate::apps::AppsState,
     pub app_jobs: crate::apps::AppJobsState,
+    pub backups: crate::backups::BackupsState,
     pub migration: crate::migration::MigrationState,
     pub network: crate::network::NetworkState,
     pub dns: crate::network::DnsState,
