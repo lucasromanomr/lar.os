@@ -1,4 +1,5 @@
 import type en from "./en.json";
+import startupCatalogs from "./startup.json";
 
 export type MessageKey = keyof typeof en;
 export type Locale = "pt-BR" | "en";
@@ -44,8 +45,15 @@ export const locale: Locale =
 
 // Every screen reads its strings synchronously. Wait for just the chosen catalog before the
 // importing modules start. Production folds the English fallback into the Portuguese chunk.
-const catalog: Catalog = (await (locale === "pt-BR" ? import("./pt-BR.json") : import("./en.json"))).default;
-const fallback: Catalog = import.meta.env.DEV && locale === "pt-BR" ? (await import("./en.json")).default : {};
+const selectedCatalog = await (locale === "pt-BR" ? import("./pt-BR.json") : import("./en.json")).catch((error: unknown) => {
+  console.error("Could not load the language catalog", error);
+  return null;
+});
+export const catalogUnavailable = selectedCatalog === null;
+const catalog: Catalog = selectedCatalog?.default ?? startupCatalogs[locale];
+const fallback: Catalog = import.meta.env.DEV && selectedCatalog && locale === "pt-BR"
+  ? await import("./en.json").then((module) => module.default, () => ({}))
+  : {};
 
 /** Saves the preference for the next load; false when the browser refuses storage. */
 export function rememberLanguage(preference: LanguagePreference): boolean {

@@ -15,8 +15,8 @@ base=$(git rev-parse HEAD)
 
 check() {
   local expected actual
-  expected=$(printf '%s\n' "backups=$1" "docker=$2" "design=$3" "installer=$4" "uploads=$5")
-  actual=$(bash "$selector" "$6")
+  expected=$(printf '%s\n' "backups=$1" "docker=$2" "design=$3" "installer=$4" "uploads=$5" "browser=$6")
+  actual=$(bash "$selector" "$7")
   if [[ $actual != "$expected" ]]; then
     printf 'Expected:\n%s\nGot:\n%s\n' "$expected" "$actual" >&2
     exit 1
@@ -32,26 +32,28 @@ change() {
 }
 
 change 'docs/New guide.md'
-check false false false false false "$base"
+check false false false false false false "$base"
 change crates/infrastructure/src/backups/restore.rs
-check true false false false false "$base"
+check true false false false false false "$base"
 change crates/server/tests/apps_docker.rs
-check false true false false false "$base"
+check false true false false false false "$base"
 change crates/infrastructure/src/files/store.rs
-check true false false false true "$base"
+check true false false false true false "$base"
 change crates/infrastructure/migrations/example.sql
-check true true false false true "$base"
+check true true false false true false "$base"
 change web/src/design/tokens/layout.css
-check false false true false false "$base"
+check false false true false false true "$base"
+change web/src/main.tsx
+check false false false false false true "$base"
 change site/index.html
-check false false false true false "$base"
+check false false false true false false "$base"
 change .github/workflows/ci.yml
-check true true true true true "$base"
+check true true true true true true "$base"
 
 git reset --hard --quiet "$base"
 git mv web/src/existing.css moved.txt
 git commit --quiet -m 'Move a stylesheet out of the UI'
-check false false true false false "$base"
-check true true true true true ''
-check true true true true true 'missing-base'
+check false false true false false true "$base"
+check true true true true true true ''
+check true true true true true true 'missing-base'
 echo 'CI area selection checks passed.'

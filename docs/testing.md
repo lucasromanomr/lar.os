@@ -16,6 +16,7 @@ runs the same `server` and `web` checks on every PR (see AGENTS.md section 9).
 | Web logic | `*.test.ts` next to the file | Pure functions and stores with Vitest. |
 | Web hooks | `*.test.ts` next to the hook | `renderHook` from Testing Library; the network is faked with `setTransport` (`web/src/api/client.ts`), `vi.spyOn(<feature>Api, ...)` or `vi.mock`. |
 | Web components | `*.test.tsx` next to the component | Testing Library: what the user sees and does (roles, labels, keyboard), with text looked up through `t(...)`. |
+| Web browser | `web/e2e/*.e2e.ts` | Chromium checks first-run keyboard use and layout at 390, 820 and 1440 px, language selection, and retry after a failed language asset request. |
 
 Tests that need a browser DOM start with `// @vitest-environment happy-dom`; the rest run in Node.
 happy-dom does no layout, so tests stub `getBoundingClientRect` or `ResizeObserver` when a
@@ -64,6 +65,11 @@ if it is missing locally.
   stylesheets. For `margin`, `padding` and `gap`, it rejects new nonzero fixed lengths
   outside the token definitions. It compares declarations with the base so existing fixed
   spacing can migrate gradually. Zero and relative layout values such as percentages are allowed.
+- The browser step runs when the built app or its browser tests change. From `web/`, run
+  `npm ci`, `npx playwright install --with-deps chromium`, `npm run build` and `npm run test:browser`.
+  Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The suite starts Vite
+  preview on `127.0.0.1:4173`. HTML reports are in `web/playwright-report/`, and failed test
+  screenshots and traces are in `web/test-results/`.
 
 ## Coverage today
 
