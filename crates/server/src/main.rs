@@ -98,7 +98,7 @@ use lar_application::shares::{
     SyncShares, UpdateShare,
 };
 use lar_application::system::{
-    GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal,
+    GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal, RestartServer,
 };
 use lar_application::tailscale::{
     ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
@@ -617,6 +617,8 @@ async fn main() -> anyhow::Result<()> {
                 Arc::new(SystemClock),
             ),
             read_journal: ReadJournal::new(Arc::new(JournalctlJournal::system())),
+            restart_server: RestartServer::new(Arc::new(restart.clone())),
+            restart_delay: std::time::Duration::from_secs(1),
             shutdown: shutdown.child_token(),
             trial: config.trial,
         },

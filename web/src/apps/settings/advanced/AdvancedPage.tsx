@@ -1,5 +1,6 @@
 import shared from "../Settings.module.css";
 import { AppLogsGroup } from "./AppLogsGroup";
+import { DiagnosticsGroup } from "./DiagnosticsGroup";
 import { SystemLogsGroup } from "./SystemLogsGroup";
 import { FactoryResetGroup } from "./FactoryResetGroup";
 
@@ -12,6 +13,7 @@ export function AdvancedPage() {
     <div className={shared.page}>
       <AppLogsGroup />
       <SystemLogsGroup />
+      <DiagnosticsGroup />
       {/* Danger zone: always last. */}
       <FactoryResetGroup />
     </div>
