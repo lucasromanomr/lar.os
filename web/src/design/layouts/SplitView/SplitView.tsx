@@ -1,5 +1,7 @@
 import { type CSSProperties, type MouseEvent, type ReactNode, useRef } from "react";
+import { IconButton } from "../../components/IconButton/IconButton";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import { PanelLeft } from "../../icons";
 import { cx } from "../../lib/cx";
 import styles from "./SplitView.module.css";
 
@@ -20,6 +22,11 @@ export type SplitViewProps = {
   onDismiss?: () => void;
   /** Accessible name of the scrim that dismisses the floating sidebar. */
   dismissLabel?: string;
+  /**
+   * A button at the top of the sidebar that collapses it (see `useSidebarOpen`). While the
+   * sidebar is collapsed the app shows its own button to bring it back, usually in its header.
+   */
+  sidebarToggle?: { label: string; onToggle: () => void };
   children: ReactNode;
   className?: string;
 };
@@ -29,7 +36,7 @@ export type SplitViewProps = {
  * with the content. When the window is narrower than 640 px the sidebar overlays the panel
  * instead of pushing it (container query, so it follows the window, not the screen).
  */
-export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, onDismiss, dismissLabel, children, className }: SplitViewProps) {
+export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, onDismiss, dismissLabel, sidebarToggle, children, className }: SplitViewProps) {
   const root = useRef<HTMLDivElement>(null);
   const width = useElementWidth(root);
   const floating = onDismiss !== undefined && sidebarVisible && width > 0 && width <= FLOATING_PX;
@@ -39,6 +46,13 @@ export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, 
     <div ref={root} className={cx(styles.split, className)} style={{ "--sidebar-w": `${sidebarWidth}px` } as CSSProperties}>
       {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- listens to its buttons' clicks */}
       <div className={styles.sidebar} hidden={!sidebarVisible} onClick={floating ? dismissOnPick : undefined}>
+        {sidebarToggle && (
+          <div className={styles.sidebarBar}>
+            <IconButton label={sidebarToggle.label} variant="ghost" pressed onClick={sidebarToggle.onToggle}>
+              <PanelLeft aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
         {sidebar}
       </div>
       <main className={cx(styles.panel, "sq")}>{children}</main>

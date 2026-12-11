@@ -73,6 +73,8 @@ design/
 
 ## Macro components
 - `SplitView`: sidebar on the window's glass and a rounded content panel. Below 640 px of **window** width (container query) the sidebar floats over the panel and the app decides when to show it.
+  - Collapsing: every app with a sidebar keeps the choice with `useSidebarOpen(appId)`. The choice is device-local, stored in `lar.sidebar` as the list of collapsed ids, and shared by every window of the app.
+  - It passes `sidebarToggle` so a "Hide Sidebar" button sits at the top of the sidebar, and shows its own "Show Sidebar" button (in its header) only while the sidebar is collapsed.
 - `Panel`: the inset rounded content area of apps without a sidebar.
 - `PageHeader`: eyebrow, large title, subtitle and actions on the right. In a narrow window the title wraps and the actions stay beside it while they fit, moving to their own row only when they do not.
 - `Section`: a block with an optional title whose children stack or flow in a responsive card grid. `inset={false}` drops its padding, for a section inside a box that already has some.

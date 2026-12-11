@@ -60,4 +60,14 @@ describe("SplitView", () => {
     expect(container.querySelector("[hidden]")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Hide sidebar" })).toBeNull();
   });
+  it("puts a collapse button at the top of the sidebar", () => {
+    const onToggle = vi.fn();
+    render(
+      <SplitView sidebar={<p>entries</p>} sidebarToggle={{ label: "Hide sidebar", onToggle }}>
+        <p>content</p>
+      </SplitView>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    expect(onToggle).toHaveBeenCalledOnce();
+  });
 });
