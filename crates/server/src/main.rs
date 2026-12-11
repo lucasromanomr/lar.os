@@ -9,6 +9,7 @@ mod automations_wiring;
 mod backup_check;
 mod backups_schedule;
 mod backups_wiring;
+mod cli;
 mod cloud_drives_wiring;
 mod config;
 mod connection_ends;
@@ -177,8 +178,28 @@ use tokio_util::sync::CancellationToken;
 use tower_http::services::{ServeDir, ServeFile};
 use tracing_subscriber::EnvFilter;
 
+fn main() -> anyhow::Result<()> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let command = match cli::parse(&args) {
+        Ok(cli::Command::Version) => {
+            println!("lar {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        Ok(cli::Command::Help) => {
+            println!("{}", cli::USAGE);
+            return Ok(());
+        }
+        Ok(command) => command,
+        Err(error) => {
+            eprintln!("lar: {error}\nTry 'lar --help' for usage.");
+            std::process::exit(2);
+        }
+    };
+    run(command)
+}
+
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
@@ -192,10 +213,8 @@ async fn main() -> anyhow::Result<()> {
     factory_reset_wiring::apply_at_boot(&config)?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
 
-    // `lar migrate <source> [--apply]` runs a migration instead of the server.
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|a| a == "migrate") {
-        return migrate::run(&args[1..], &config, db).await;
+    if let cli::Command::Migrate { backup } = command {
+        return migrate::run(backup, &config, db).await;
     }
 
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
