@@ -1,7 +1,8 @@
-import { Layers, PanelBottom, Sparkles } from "@/design/icons";
+import { Layers, Maximize2, PanelBottom, Sparkles } from "@/design/icons";
 import type { CSSProperties } from "react";
-import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, radioGroupItems, useAnimations, useAppearance } from "@/design";
+import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, radioGroupItems, useAnimations, useAppearance, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
+import { useFullscreenMaximize } from "@/shell/common/fullscreenMaximize";
 import { changeAppearance } from "@/shell/common/serverSettings";
 import { useServerSettings } from "@/shell/common/useServerSettings";
 import { DEFAULT_WALLPAPER } from "@/shell/common/wallpapers";
@@ -13,13 +14,15 @@ import styles from "./Settings.module.css";
 
 /**
  * Theme, accent colour, wallpaper, reduced transparency and Dock magnification. Applies instantly and is
- * stored on the server, so every device follows. Animations are the exception: on or off for
- * this device only.
+ * stored on the server, so every device follows. Animations and, on touch devices, full screen
+ * when maximized are the exceptions: they apply to this device only.
  */
 export function AppearancePage() {
   const settings = useServerSettings();
   const [appearance] = useAppearance();
   const [animations, setAnimations] = useAnimations();
+  const [fullscreen, setFullscreen] = useFullscreenMaximize();
+  const touch = useMediaQuery("(any-pointer: coarse)");
   const setAppearance = changeAppearance;
   const themeItem = radioGroupItems(THEMES, appearance.theme, (theme) => setAppearance({ theme }));
   const accentItem = radioGroupItems(ACCENTS, appearance.accent, (accent) => setAppearance({ accent }));
@@ -58,6 +61,11 @@ export function AppearancePage() {
           trailing={<Toggle label={t("settings.appearance.reduceTransparency")} checked={appearance.reduceTransparency} onChange={(v) => setAppearance({ reduceTransparency: v })} />} />
         <ListRow leading={<AppIcon icon={PanelBottom} tone="blue" size={30} />} title={t("settings.appearance.dockMagnification")}
           trailing={<Toggle label={t("settings.appearance.dockMagnification")} checked={appearance.dockMagnification} onChange={(v) => setAppearance({ dockMagnification: v })} />} />
+        {touch && (
+          <ListRow leading={<AppIcon icon={Maximize2} tone="indigo" size={30} />} title={t("settings.appearance.fullscreenMaximize")}
+            subtitle={t("settings.appearance.fullscreenMaximize.hint")}
+            trailing={<Toggle label={t("settings.appearance.fullscreenMaximize")} checked={fullscreen} onChange={setFullscreen} />} />
+        )}
       </ListGroup>
       <ListGroup title={t("settings.appearance.motion")}>
         <ListRow leading={<AppIcon icon={Sparkles} tone="pink" size={30} />} title={t("settings.appearance.animations")}

@@ -2030,5 +2030,8 @@
   "apps.store.systemAccess": "Acesso ao sistema",
   "apps.store.systemAccess.yes": "Pede",
   "apps.store.systemAccess.no": "Não precisa",
-  "apps.store.systemAccess.badge": "Pede acesso ao sistema"
+  "apps.store.systemAccess.badge": "Pede acesso ao sistema",
+  "settings.appearance.fullscreenMaximize": "Tela cheia ao maximizar",
+  "settings.appearance.fullscreenMaximize.hint": "No celular ou tablet, uma janela maximizada cobre a tela inteira. Toque na barra embaixo para mostrar o Dock. Vale só neste aparelho.",
+  "shell.showDock": "Mostrar Dock"
 }

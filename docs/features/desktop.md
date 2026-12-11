@@ -104,3 +104,6 @@ Installed apps kept in the Dock (ids `installed:<appId>`, as on the home screen)
 - The **All apps** menu of a system app also offers **Show on desktop** / **Remove from desktop**.
 - System icons open their window; the menu also keeps or removes them from the Dock, like installed icons.
 - The choice is kept on this device (`lar.desktop.icons`: installed apps taken off, system apps put on). Positions stay in the shared desktop layout, system icons under `app:sys.<id>`.
+
+## Full screen when maximised (touch devices)
+Settings › Appearance has a device-local switch (`lar.fullscreenMaximize`), shown only on touch screens. When it is on and the top window is maximised, the window covers the whole display: no margins, no rounded corners, the title bar grows by the top safe area, and the Dock and clock pill slide away. A small bar at the bottom edge brings the Dock back (tap or swipe up). An app picked from that Dock opens maximised too, so the user stays in full screen while switching apps; tapping the window hides the Dock again. Minimising or restoring the window returns to the normal desktop. Mission Control and the launcher keep working as usual.
