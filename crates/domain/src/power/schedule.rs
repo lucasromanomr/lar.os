@@ -48,7 +48,15 @@ impl TimeOfDay {
         Self::new(hour, minute)
     }
 
-    fn as_time(self) -> Time {
+    /// A whole hour, for defaults; hours past 23 wrap around the day.
+    pub(crate) const fn on_the_hour(hour: u8) -> Self {
+        Self {
+            hour: hour % 24,
+            minute: 0,
+        }
+    }
+
+    pub(crate) fn as_time(self) -> Time {
         Time::from_hms(self.hour, self.minute, 0).unwrap_or(Time::MIDNIGHT)
     }
 }

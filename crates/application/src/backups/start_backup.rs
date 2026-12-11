@@ -1,5 +1,5 @@
 use lar_domain::DomainError;
-use lar_domain::backups::{BackupRun, PlanId};
+use lar_domain::backups::{BackupPlan, BackupRun, PlanId};
 
 use super::copy_items::copy_plan;
 use super::{Activity, BackupDeps};
@@ -19,17 +19,22 @@ impl StartBackup {
     /// The run as it starts, or `backup_already_running`.
     pub async fn execute(&self, id: PlanId) -> Result<BackupRun, DomainError> {
         let plan = self.deps.plan(id).await?;
-        if !self.deps.engine.available().await {
-            return Err(DomainError::Unavailable("restic"));
-        }
-        let busy = Activity::claim(&self.deps.activity)?;
-        let run = self.deps.runs.start(plan.id, self.deps.clock.now()).await?;
-        let deps = self.deps.clone();
-        let started = run.clone();
-        self.deps.tasks.spawn(Box::pin(async move {
-            let _busy = busy;
-            copy_plan(&deps, &plan, run).await;
-        }));
-        Ok(started)
+        begin_backup(&self.deps, plan).await
     }
+}
+
+/// Claims the feature and starts a run of `plan` in the background.
+pub(super) async fn begin_backup(deps: &BackupDeps, plan: BackupPlan) -> Result<BackupRun, DomainError> {
+    if !deps.engine.available().await {
+        return Err(DomainError::Unavailable("restic"));
+    }
+    let busy = Activity::claim(&deps.activity)?;
+    let run = deps.runs.start(plan.id, deps.clock.now()).await?;
+    let task_deps = deps.clone();
+    let started = run.clone();
+    deps.tasks.spawn(Box::pin(async move {
+        let _busy = busy;
+        copy_plan(&task_deps, &plan, run).await;
+    }));
+    Ok(started)
 }

@@ -29,7 +29,7 @@ pub struct SourceLayout {
     pub files_root: PathBuf,
     /// `<data>/apps`: one folder per app with its Compose file.
     pub apps_dir: PathBuf,
-    /// restic's cache, never copied.
+    /// The cache folder (restic's cache, the restore test's scratch), never copied.
     pub cache: PathBuf,
 }
 

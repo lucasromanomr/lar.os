@@ -8,9 +8,11 @@ mod password;
 mod plan;
 mod plan_store;
 mod restore;
+mod restore_test;
 mod retention;
 mod run;
 mod run_store;
+mod schedule;
 mod snapshot;
 mod sources;
 mod subject;
@@ -21,9 +23,13 @@ pub use password::BackupPassword;
 pub use plan::{AppSelection, BackupPlan, NewPlan, PlanId, PlanSettings};
 pub use plan_store::PlanStore;
 pub use restore::{restorable_paths, restore_folder_name};
+pub use restore_test::{
+    MAX_TEST_RESTORE_BYTES, RestoreTest, TEST_EVERY, TestOutcome, pick_test_snapshot, test_due,
+};
 pub use retention::Retention;
 pub use run::{BackupRun, ItemOutcome, ItemResult, RunId, RunState};
 pub use run_store::RunStore;
+pub use schedule::{BackupSchedule, stale_items};
 pub use snapshot::{Snapshot, SnapshotId};
 pub use sources::{BackupSources, SourcePaths};
 pub use subject::Subject;
