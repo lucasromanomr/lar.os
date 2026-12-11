@@ -13,7 +13,7 @@ import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
 import { useAsync } from "@/lib/useAsync";
 import { useDebounced } from "@/lib/useDebounced";
 import { pageKey, type StoreView } from "./view";
-import { sourcesById } from "./sources/suggestions";
+import { sourcesById } from "./sources/knownStores";
 import { StoreContent } from "./StoreContent";
 import styles from "./Store.module.css";
 

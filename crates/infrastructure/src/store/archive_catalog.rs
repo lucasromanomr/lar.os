@@ -24,7 +24,7 @@ pub(crate) fn read_catalog<R: Read + Seek>(
         casaos_archive::wants(p) || umbrel_archive::wants(p) || runtipi_archive::wants(p)
     })?;
     if umbrel_archive::is_umbrel(&found.files) {
-        let catalog = umbrel_archive::into_catalog(&found.files, store_id, etag, fetched_at)?;
+        let catalog = umbrel_archive::into_catalog(&found.files, store_id, source_url, etag, fetched_at)?;
         return Ok(FetchedCatalog {
             catalog,
             kind: SourceKind::Umbrel,
