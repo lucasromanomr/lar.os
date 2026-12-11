@@ -4,6 +4,7 @@
 //! the public contract and never leak domain types to the wire directly.
 
 pub mod account;
+pub mod activity;
 pub mod api_tokens;
 pub mod app_access;
 pub mod apps;
@@ -115,6 +116,7 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/notifications",
             notifications::routes(state.notifications),
         )
+        .nest("/api/v1/activity", activity::routes(state.activity.clone()))
         .nest("/api/v1/automations", automations::routes(state.automations))
         .nest("/api/v1/links", links::routes(state.links))
         .nest("/api/v1/desktop", desktop::routes(state.desktop))
@@ -136,6 +138,7 @@ pub fn router(state: AppState) -> Router {
     // Trial mode refuses what would change the machine Home io also runs on.
     let routes = if state.trial { trial::guard(routes) } else { routes };
     let routes = account::track_sessions(routes, state.account);
+    let routes = activity::record_changes(routes, state.activity);
     // Members reach only their account and what the desktop shows (`auth::member_may`).
     let routes = routes.route_layer(middleware::from_fn(auth::limit_members));
     // Requests made with an API token stay within its scope (`api_tokens::token_may`).

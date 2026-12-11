@@ -2,6 +2,7 @@
 //! outside systems. Each adapter implements one domain port, one per file.
 
 pub mod account;
+pub mod activity;
 pub mod api_tokens;
 pub mod app_access;
 pub mod apps;
