@@ -91,9 +91,15 @@ export function watchViewport(win: Window = window): () => void {
     relayout(win);
     settle();
   };
+  // A new window size (rotation, Split View, Stage Manager): lay out again too, since iOS can
+  // keep fixed layers sized for the old one.
+  const resized = () => {
+    relayout(win);
+    settle();
+  };
   const vv = win.visualViewport;
-  win.addEventListener("resize", settle);
-  win.addEventListener("orientationchange", settle);
+  win.addEventListener("resize", resized);
+  win.addEventListener("orientationchange", resized);
   win.addEventListener("scroll", settle, { passive: true });
   win.addEventListener("pageshow", resumed);
   win.addEventListener("focus", resumed);
@@ -104,8 +110,8 @@ export function watchViewport(win: Window = window): () => void {
   vv?.addEventListener("scroll", settle);
   settle();
   return () => {
-    win.removeEventListener("resize", settle);
-    win.removeEventListener("orientationchange", settle);
+    win.removeEventListener("resize", resized);
+    win.removeEventListener("orientationchange", resized);
     win.removeEventListener("scroll", settle);
     win.removeEventListener("pageshow", resumed);
     win.removeEventListener("focus", resumed);

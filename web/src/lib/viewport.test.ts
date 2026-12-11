@@ -77,6 +77,16 @@ describe("returning to the app", () => {
     stop();
   });
 
+  it("lays the page out again when the window changes size", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    const stop = watchViewport();
+    window.dispatchEvent(new Event("resize"));
+    expect(document.documentElement.style.minHeight).toBe("calc(100% + 1px)");
+    frames[0]?.(0);
+    stop();
+  });
+
   it("grows the root for one frame only", () => {
     const frames: FrameRequestCallback[] = [];
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
