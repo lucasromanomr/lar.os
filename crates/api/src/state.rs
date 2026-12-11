@@ -19,6 +19,7 @@ pub struct AppState {
     pub cloud_drives: crate::cloud_drives::CloudDrivesState,
     pub settings: crate::settings::SettingsState,
     pub shares: crate::shares::SharesState,
+    pub ssh: crate::ssh::SshState,
     pub share_links: crate::share_links::ShareLinksState,
     pub volumes: crate::volumes::VolumesState,
     pub docker_space: crate::docker_space::DockerSpaceState,

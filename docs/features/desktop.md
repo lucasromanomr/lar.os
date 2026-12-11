@@ -23,7 +23,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - A title bar with the app icon and name on the left and round minimise, maximise and close buttons on the right. The window in front has a stronger shadow.
 - Drag by the title bar, resize from all four edges and corners, with a minimum of 360 × 240 (apps can ask for more).
 - Double-clicking the title bar maximises or restores.
-- On phones and tablets (a touch screen with a home indicator) the screen has rounded corners. A maximised or snapped window, which reaches those corners, gets corners that run parallel to them: the screen's radius minus the 8 px gap, at least 10 px (`lib/displayCorners.ts`). The web has no API for the screen's radius, so it is estimated: about 50 px on a phone, 18 px on a tablet. Full-screen app screens on handheld take the screen's radius itself, so they rise and leave in its shape.
+- On phones and tablets (a touch screen with a home indicator) the screen has rounded corners. Windows keep their own corner radius everywhere. Where the screen's corners are rounder than a window's, the workspace keeps a small gap from the screen edge instead (`--display-gap`, (screen radius − window radius) × (1 − 1/√2), about 7 px on a phone, none on an iPad), so a maximised or snapped window's corners stay clear of the curve (`lib/displayCorners.ts`). The web has no API for the screen's radius, so it is estimated: about 50 px on a phone, 18 px on a tablet. Full-screen app screens on handheld stay square.
 - A window never leaves the screen: at least 120 px of the title bar stays reachable, and every window is moved back in when the browser is resized.
 - Geometry (position, size, snap zone) is saved in `localStorage` (`lar.windows.v2`), debounced by 400 ms, and reused the next time the app opens.
 
@@ -60,7 +60,7 @@ On a computer, LarOS should feel like a polished desktop: a wallpaper, a column 
 - Arrow keys move the highlight (wrapping around), Enter runs it, a click runs a row. The box is a combobox with a listbox, so screen readers follow the highlight.
 
 ## Link shortcuts
-A column of link tiles under the server pill opens web pages in a new tab; see `links.md`.
+Link tiles open web pages in a new tab; see `links.md`. They are desktop icons like the apps: they sit on the same invisible grid, drag to any free cell (positions saved in the shared desktop layout as `link:<id>`) and right-click or long-press to open, edit or remove. The first cell under the server pill keeps the tile that adds a link. Links can't go into the Dock.
 
 ## Later
 A first-run wizard is planned in `docs/plan.md`.
@@ -95,3 +95,12 @@ Ways to put an app in the Dock:
 - **Add apps to the Dock.** Right-click or a long press on the Dock's free space opens a sheet with every app not in the Dock, built-in and installed alike; a tap adds one at the end, and the sheet stays open for more.
 
 Installed apps kept in the Dock (ids `installed:<appId>`, as on the home screen) open their own page, show their state badge and progress like on the desktop, and are skipped while their app is gone or not loaded yet.
+
+## Choosing the desktop's app icons
+
+- Every installed app has an icon on the desktop by default; system apps (Store, Files, Terminal, Settings...) have none until the user puts them there.
+- Any app icon's menu has **Remove from desktop**: the icon goes away and the app stays installed. Its saved position is dropped, so it comes back at the first free cell.
+- To bring icons back, right-click or long-press the empty desktop and pick **Add apps to the desktop…**: a sheet lists every app without an icon (system and installed). A tap puts it on the desktop; the sheet stays open for more.
+- The **All apps** menu of a system app also offers **Show on desktop** / **Remove from desktop**.
+- System icons open their window; the menu also keeps or removes them from the Dock, like installed icons.
+- The choice is kept on this device (`lar.desktop.icons`: installed apps taken off, system apps put on). Positions stay in the shared desktop layout, system icons under `app:sys.<id>`.

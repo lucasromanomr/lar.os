@@ -23,6 +23,7 @@ pub mod remote_mounts;
 pub mod settings;
 pub mod share_links;
 pub mod shares;
+pub mod ssh;
 pub mod store;
 pub mod system;
 pub mod tailscale;

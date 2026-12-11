@@ -44,6 +44,7 @@ use lar_api::remote_mounts::RemoteMountsState;
 use lar_api::settings::SettingsState;
 use lar_api::share_links::ShareLinksState;
 use lar_api::shares::SharesState;
+use lar_api::ssh::SshState;
 use lar_api::system::SystemState;
 use lar_api::tailscale::TailscaleState;
 use lar_api::terminal::TerminalState;
@@ -97,7 +98,10 @@ use lar_application::shares::{
     CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
     SyncShares, UpdateShare,
 };
-use lar_application::system::{GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses};
+use lar_application::ssh::{GetSshAccess, UpdateSshAccess};
+use lar_application::system::{
+    GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal, RestartServer,
+};
 use lar_application::tailscale::{
     ConnectTailscale, CreateExposure, DeleteExposure, DisconnectTailscale, ExposureLock, GetTailscaleStatus,
     InstallTailscale, ListExposures, LogoutTailscale, RefreshTailscaleCertificate, RestoreExposures,
@@ -146,8 +150,9 @@ use lar_infrastructure::remote_mounts::{
 use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
 use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
 use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
+use lar_infrastructure::ssh::SystemSsh;
 use lar_infrastructure::system::{
-    InterfaceAddressProbe, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
+    InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSystemProbe,
 };
 use lar_infrastructure::tailscale::{SqliteExposureStore, TailscaleCli};
 use lar_infrastructure::terminal::PtyShellSpawner;
@@ -620,6 +625,9 @@ async fn main() -> anyhow::Result<()> {
                 tailscale.clone(),
                 Arc::new(SystemClock),
             ),
+            read_journal: ReadJournal::new(Arc::new(JournalctlJournal::system())),
+            restart_server: RestartServer::new(Arc::new(restart.clone())),
+            restart_delay: std::time::Duration::from_secs(1),
             shutdown: shutdown.child_token(),
             trial: config.trial,
         },
@@ -640,6 +648,14 @@ async fn main() -> anyhow::Result<()> {
         cloud_drives: cloud.state,
         settings,
         shares,
+        ssh: {
+            let ssh = Arc::new(SystemSsh::default());
+            let tailnet = GetTailscaleStatus::new(tailscale.clone());
+            SshState {
+                get: GetSshAccess::new(ssh.clone(), tailnet.clone()),
+                update: UpdateSshAccess::new(ssh, tailnet),
+            }
+        },
         share_links,
         volumes: volumes_state,
         docker_space,

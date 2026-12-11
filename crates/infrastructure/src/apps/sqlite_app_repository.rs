@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppRepository, AppSource, InstalledApp, WebScheme};
+use lar_domain::store::LocalizedText;
 use sqlx::SqlitePool;
 
 /// Installed apps in the `apps_installed` table.
@@ -29,6 +30,8 @@ struct AppRow {
     source_ref: Option<String>,
     version: Option<String>,
     installed_at: i64,
+    notes_en: Option<String>,
+    notes_pt_br: Option<String>,
 }
 
 impl AppRow {
@@ -55,6 +58,7 @@ impl AppRow {
             source,
             version: self.version,
             installed_at: UNIX_EPOCH + Duration::from_secs(self.installed_at.max(0).unsigned_abs()),
+            notes: LocalizedText::new(self.notes_en.unwrap_or_default(), self.notes_pt_br),
         })
     }
 }
@@ -79,7 +83,7 @@ fn db(e: sqlx::Error) -> DomainError {
 // A macro, not a const, so `concat!` keeps every query a static string.
 macro_rules! columns {
     () => {
-        "id, name, icon, web_port, web_path, web_scheme, source_kind, source_ref, version, installed_at"
+        "id, name, icon, web_port, web_path, web_scheme, source_kind, source_ref, version, installed_at, notes_en, notes_pt_br"
     };
 }
 
@@ -118,7 +122,7 @@ impl AppRepository for SqliteAppRepository {
         sqlx::query(concat!(
             "INSERT OR REPLACE INTO apps_installed (",
             columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ))
         .bind(app.id.as_str())
         .bind(&app.name)
@@ -130,6 +134,8 @@ impl AppRepository for SqliteAppRepository {
         .bind(reference)
         .bind(&app.version)
         .bind(unix_seconds(app.installed_at))
+        .bind(Some(&app.notes.en).filter(|n| !n.is_empty()))
+        .bind(&app.notes.pt_br)
         .execute(&self.pool)
         .await
         .map_err(db)?;
@@ -162,20 +168,25 @@ mod tests {
             source,
             version: Some("10.9".into()),
             installed_at: UNIX_EPOCH + Duration::from_secs(1_765_000_000),
+            notes: LocalizedText::default(),
         }
     }
 
     #[tokio::test]
     async fn round_trips_every_source() {
         let repo = SqliteAppRepository::new(db::memory().await.unwrap());
-        let apps = [
-            app(
+        let with_notes = InstalledApp {
+            notes: LocalizedText::new("Password: `casaos`", Some("Senha: `casaos`".into())),
+            ..app(
                 "jellyfin",
                 "Jellyfin",
                 AppSource::Store {
                     store_id: "jellyfin".into(),
                 },
-            ),
+            )
+        };
+        let apps = [
+            with_notes,
             app("blog", "blog", AppSource::Custom),
             app(
                 "immich",

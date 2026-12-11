@@ -30,6 +30,16 @@ async fn send(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) 
 }
 
 #[tokio::test]
+async fn shows_the_install_notes_kept_with_the_app() {
+    let world = World::new();
+    world.install("web");
+    world.apps.lock().unwrap()[0].notes = lar_domain::store::LocalizedText::new("User `admin`", None);
+    let (status, body) = send(&app(&world), "GET", "/api/v1/apps/web/settings", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["notes"], json!({"en": "User `admin`", "ptBr": null}));
+}
+
+#[tokio::test]
 async fn reads_default_settings() {
     let world = World::new();
     world.install("web");
@@ -39,7 +49,7 @@ async fn reads_default_settings() {
         body,
         json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "binds": [],
             "displayName": null, "iconUrl": null, "ports": [], "env": [], "volumes": [], "labels": [],
-            "services": ["web"], "filePorts": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8080}]})
+            "services": ["web"], "filePorts": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8080}], "notes": null})
     );
     let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);

@@ -1,6 +1,7 @@
 import { Dialog as Radix } from "radix-ui";
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { focusWithoutKeyboard } from "../../lib/touchFocus";
 import styles from "./Dialog.module.css";
 
 export type DialogProps = {
@@ -20,7 +21,7 @@ export function Dialog({ open, onOpenChange, title, description, children, actio
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
         <Radix.Overlay className={styles.overlay} />
-        <Radix.Content className={cx(styles.dialog, "sq")}>
+        <Radix.Content className={cx(styles.dialog, "sq")} onOpenAutoFocus={focusWithoutKeyboard}>
           <Radix.Title className={styles.title}>{title}</Radix.Title>
           {description ? (
             <Radix.Description className={styles.description}>{description}</Radix.Description>

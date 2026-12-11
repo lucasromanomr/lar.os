@@ -25,6 +25,7 @@ pub fn store_app(id: &str, compose: &str) -> StoreApp {
         tagline: LocalizedText::default(),
         description: LocalizedText::default(),
         release_notes: LocalizedText::default(),
+        notes: LocalizedText::default(),
         category: "Tools".into(),
         developer: String::new(),
         author: String::new(),
@@ -54,6 +55,7 @@ pub fn installed_store_app(id: &str) -> InstalledApp {
         source: AppSource::Store { store_id: id.into() },
         version: Some("1".into()),
         installed_at: SystemTime::UNIX_EPOCH,
+        notes: Default::default(),
     }
 }
 
@@ -113,6 +115,7 @@ impl World {
             compose: me.clone(),
             files: me.clone(),
             host_ports: me.clone(),
+            secrets: me.clone(),
             tasks: me,
             catalog: self.catalog.clone(),
             board: self.board.clone(),
@@ -400,5 +403,12 @@ impl HostPorts for World {
 impl TaskRunner for World {
     fn spawn(&self, task: BackgroundTask) {
         self.with(|m| m.tasks.push(task));
+    }
+}
+
+/// Secrets in tests are a known text, so a test can look for it.
+impl lar_domain::apps::SecretSource for World {
+    fn new_secret(&self) -> Result<String, DomainError> {
+        Ok("generated-secret".into())
     }
 }

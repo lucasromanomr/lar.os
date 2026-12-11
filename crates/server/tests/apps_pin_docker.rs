@@ -63,7 +63,7 @@ async fn pins_the_running_build_and_follows_the_tag_again() {
     let rt = &docker.rt;
     let id = AppId::parse("e2e-pin").unwrap();
     let ticket = InstallStoreApp::new(rt.clone())
-        .execute(&id, &Default::default(), None)
+        .execute(&id, &Default::default(), Vec::new(), None)
         .await
         .unwrap();
     assert_eq!(docker.finished(ticket.job_id).await.phase, JobPhase::Done);

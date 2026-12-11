@@ -1,35 +1,62 @@
 import { useMemo } from "react";
+import type { Link } from "@/api/links";
+import { APPS } from "@/apps/registry";
+import type { AppManifest } from "@/apps/types";
 import { type AppIconEntry, useAppIcons } from "../../common/presence/useAppIcons";
 import { type Bounds, desktopReserve } from "../../wm/geometry";
+import { INSTALLED } from "../dock/dockStore";
 import { setPart, useLayout } from "../layoutStore";
+import { onDesk, useDesk } from "./deskStore";
 import { type Cell, type Point, cellToPoint, dropIcon, firstCells, gridFor, placeIcons } from "./grid";
 
-export type PlacedApp = AppIconEntry & { id: string; cell: Cell };
+/**
+ * An icon on the desktop: an installed app (`entry`), a system app (`system`) or a link shortcut
+ * (`link`). `deskId` is its id in the Dock and desk stores (`link:<id>` for a link).
+ */
+export type PlacedApp = { id: string; deskId: string; cell: Cell } & (
+  | { entry: AppIconEntry; system?: never; link?: never }
+  | { system: AppManifest; entry?: never; link?: never }
+  | { link: Link; entry?: never; system?: never }
+);
 
-const iconId = (appId: string) => `app:${appId}`;
+/** Layout id of a link shortcut. */
+export const linkId = (link: Link) => `link:${link.id}`;
+
+/** Layout id of a desktop icon; system apps sit under `app:sys.` so the icons stay one layout part. */
+export const layoutId = (deskId: string) => (deskId.startsWith(INSTALLED) ? `app:${deskId.slice(INSTALLED.length)}` : `app:sys.${deskId}`);
 
 /**
- * Installed apps as desktop icons, plus a ghost for every app being installed (it keeps its
- * cell once installed): the list follows app events, positions come from the server and every
- * drop is saved back.
+ * The apps shown as desktop icons: every installed app (plus a ghost for each one being
+ * installed, which keeps its cell once installed) unless taken off the desk, and the system apps
+ * put on it, and the link shortcuts. Positions come from the server and every drop is saved back;
+ * the first cell stays free for the tile that adds a link.
  */
-export function useDesktopIcons(bounds: Bounds | null, linkCount: number) {
+export function useDesktopIcons(bounds: Bounds | null, links: readonly Link[]) {
   const entries = useAppIcons();
+  const desk = useDesk();
   const layout = useLayout();
+
+  const shown = useMemo(() => {
+    if (!entries) return null;
+    const installed = entries.map((entry) => ({ deskId: `${INSTALLED}${entry.appId}`, entry }));
+    const system = APPS.map((app) => ({ deskId: app.id, system: app }));
+    const apps = [...system, ...installed].filter((item) => onDesk(desk, item.deskId)).map((item) => ({ ...item, id: layoutId(item.deskId) }));
+    return [...links.map((link) => ({ id: linkId(link), deskId: linkId(link), link })), ...apps];
+  }, [entries, desk, links]);
 
   // The workspace ends above the Dock (84 px); the grid is measured on the whole desktop.
   const grid = useMemo(() => (bounds ? gridFor(bounds.width - desktopReserve(bounds).right, bounds.height + 84) : null), [bounds]);
-  const reserved = useMemo(() => (grid ? firstCells(linkCount + 1, grid) : []), [grid, linkCount]); // links + the add tile
+  const reserved = useMemo(() => (grid ? firstCells(1, grid) : []), [grid]); // the add-link tile
   const saved = useMemo(() => layout ?? new Map<string, Point>(), [layout]);
   const placed = useMemo(() => {
     // Wait for the saved layout too, or every icon would first jump to a default cell.
-    if (!grid || !entries || !layout) return new Map<string, Cell>();
-    return placeIcons(entries.map((entry) => iconId(entry.appId)), saved, reserved, grid);
-  }, [grid, entries, layout, saved, reserved]);
+    if (!grid || !shown || !layout) return new Map<string, Cell>();
+    return placeIcons(shown.map((item) => item.id), saved, reserved, grid);
+  }, [grid, shown, layout, saved, reserved]);
 
-  const icons: PlacedApp[] = (entries ?? []).flatMap((entry) => {
-    const cell = placed.get(iconId(entry.appId));
-    return cell ? [{ ...entry, id: iconId(entry.appId), cell }] : [];
+  const icons = (shown ?? []).flatMap((item) => {
+    const cell = placed.get(item.id);
+    return cell ? [{ ...item, cell } as PlacedApp] : [];
   });
 
   /** The cell `id` would land in if dropped at `point`. */
@@ -38,7 +65,9 @@ export function useDesktopIcons(bounds: Bounds | null, linkCount: number) {
   const drop = (id: string, point: Point) => {
     if (!grid) return;
     const next = dropIcon(id, point, placed, reserved, grid);
-    setPart("app:", [...next].map(([key, cell]) => [key, cellToPoint(cell)] as [string, Point]));
+    const points = [...next].map(([key, cell]) => [key, cellToPoint(cell)] as [string, Point]);
+    setPart("app:", points.filter(([key]) => key.startsWith("app:")));
+    setPart("link:", points.filter(([key]) => key.startsWith("link:")));
   };
 
   return { icons, target, drop };
