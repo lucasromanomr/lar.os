@@ -2,9 +2,10 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Wifi, Wrench, Zap } from "@/design/icons";
+import { Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
+import { isAdmin } from "@/auth/currentUser";
 import type { MessageKey } from "@/i18n";
 
 export type SettingsPage = {
@@ -14,32 +15,41 @@ export type SettingsPage = {
   tone: Tone;
   /** Sidebar group the page sits in; `account` is the profile card above the groups. */
   section: "account" | "system" | "personal";
+  /** Only administrators see it: these pages change the whole server. */
+  adminOnly?: boolean;
   Component: ComponentType;
 };
 
 export const PAGES: readonly SettingsPage[] = [
   { id: "account", titleKey: "settings.account", icon: UserCircle, tone: "blue", section: "account",
     Component: lazy(() => import("./account/AccountPage").then((m) => ({ default: m.AccountPage }))) },
-  { id: "general", titleKey: "settings.general", icon: Info, tone: "graphite", section: "system",
+  { id: "general", titleKey: "settings.general", icon: Info, tone: "graphite", section: "system", adminOnly: true,
     Component: lazy(() => import("./GeneralPage").then((m) => ({ default: m.GeneralPage }))) },
-  { id: "network", titleKey: "settings.network", icon: Wifi, tone: "blue", section: "system",
+  { id: "network", titleKey: "settings.network", icon: Wifi, tone: "blue", section: "system", adminOnly: true,
     Component: lazy(() => import("./network/NetworkPage").then((m) => ({ default: m.NetworkPage }))) },
-  { id: "remote", titleKey: "settings.remote", icon: Globe, tone: "blue", section: "system",
+  { id: "remote", titleKey: "settings.remote", icon: Globe, tone: "blue", section: "system", adminOnly: true,
     Component: lazy(() => import("./remote/RemoteAccessPage").then((m) => ({ default: m.RemoteAccessPage }))) },
-  { id: "sharing", titleKey: "settings.sharing", icon: FolderSync, tone: "cyan", section: "system",
+  { id: "sharing", titleKey: "settings.sharing", icon: FolderSync, tone: "cyan", section: "system", adminOnly: true,
     Component: lazy(() => import("./sharing/SharingPage").then((m) => ({ default: m.SharingPage }))) },
-  { id: "storage", titleKey: "settings.storage", icon: HardDrive, tone: "graphite", section: "system",
+  { id: "storage", titleKey: "settings.storage", icon: HardDrive, tone: "graphite", section: "system", adminOnly: true,
     Component: lazy(() => import("./storage/StoragePage").then((m) => ({ default: m.StoragePage }))) },
-  { id: "docker", titleKey: "settings.docker", icon: Container, tone: "blue", section: "system", Component: lazy(() => import("./docker/DockerPage").then((m) => ({ default: m.DockerPage }))) },
-  { id: "energy", titleKey: "settings.energy", icon: Zap, tone: "green", section: "system",
+  { id: "docker", titleKey: "settings.docker", icon: Container, tone: "blue", section: "system", adminOnly: true, Component: lazy(() => import("./docker/DockerPage").then((m) => ({ default: m.DockerPage }))) },
+  { id: "energy", titleKey: "settings.energy", icon: Zap, tone: "green", section: "system", adminOnly: true,
     Component: lazy(() => import("./energy/EnergyPage").then((m) => ({ default: m.EnergyPage }))) },
-  { id: "advanced", titleKey: "settings.advanced", icon: Wrench, tone: "graphite", section: "system",
+  { id: "users", titleKey: "settings.users", icon: Users, tone: "orange", section: "system", adminOnly: true,
+    Component: lazy(() => import("./users/UsersPage").then((m) => ({ default: m.UsersPage }))) },
+  { id: "advanced", titleKey: "settings.advanced", icon: Wrench, tone: "graphite", section: "system", adminOnly: true,
     Component: lazy(() => import("./advanced/AdvancedPage").then((m) => ({ default: m.AdvancedPage }))) },
-  { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal",
+  { id: "files", titleKey: "settings.files", icon: Folder, tone: "blue", section: "personal", adminOnly: true,
     Component: lazy(() => import("@/apps/files/settings/FilesSettingsPage").then((m) => ({ default: m.FilesSettingsPage }))) },
-  { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal",
+  { id: "appearance", titleKey: "settings.appearance", icon: Palette, tone: "purple", section: "personal", adminOnly: true,
     Component: lazy(() => import("./AppearancePage").then((m) => ({ default: m.AppearancePage }))) },
 ];
+
+/** The pages the signed-in user may open, in sidebar order. */
+export function visiblePages(): SettingsPage[] {
+  return PAGES.filter((p) => !p.adminOnly || isAdmin());
+}
 
 export const SECTIONS = [
   { id: "system", titleKey: "settings.section.system" },

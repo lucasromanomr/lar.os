@@ -5,6 +5,7 @@ import type { AppManifest } from "../types";
 export const terminal: AppManifest = {
   id: "terminal",
   titleKey: "apps.terminal",
+  adminOnly: true,
   icon: SquareTerminal,
   tone: "dark",
   pinned: true,

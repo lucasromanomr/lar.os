@@ -3,8 +3,8 @@
 
 import type { IconComponent } from "@/design/icons";
 import { LogOut, Moon, PanelsTopLeft, Sun, SunMoon } from "@/design/icons";
-import { APPS } from "@/apps/registry";
-import { PAGES } from "@/apps/settings/pages";
+import { visibleApps } from "@/apps/registry";
+import { visiblePages } from "@/apps/settings/pages";
 import type { Tone } from "@/design";
 import type { Theme } from "@/design/theme/appearance";
 import { t } from "@/i18n";
@@ -37,7 +37,7 @@ const THEME_ACTIONS: ReadonlyArray<{ theme: Theme; icon: IconComponent; tone: To
 
 /** Apps first, then Settings pages, then actions: the order shown for an empty query. */
 export function buildCommands(ctx: CommandContext): Command[] {
-  const apps: Command[] = APPS.map((app) => ({
+  const apps: Command[] = visibleApps().map((app) => ({
     id: `app:${app.id}`,
     kind: "app",
     title: t(app.titleKey),
@@ -46,7 +46,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     tone: app.tone,
     run: () => ctx.openApp(app.id),
   }));
-  const settings: Command[] = PAGES.map((page) => ({
+  const settings: Command[] = visiblePages().map((page) => ({
     id: `setting:${page.id}`,
     kind: "setting",
     title: t(page.titleKey),

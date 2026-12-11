@@ -1,7 +1,7 @@
 import { CircleMinus, ExternalLink, EyeOff, LayoutGrid, PanelBottom } from "@/design/icons";
 import { Dialog } from "radix-ui";
 import { type CSSProperties, useState } from "react";
-import { APPS } from "@/apps/registry";
+import { visibleApps } from "@/apps/registry";
 import { AppIcon, ContextMenuArea, SearchField } from "@/design";
 import { t } from "@/i18n";
 import { useKept } from "../dock/dockStore";
@@ -25,8 +25,8 @@ export function Launcher({ onOpen, onClose }: Props) {
   const dock = useKept();
   const desk = useDesk();
   const carry = useCarryToDock(onClose);
-  const carried = carry.carry ? APPS.find((app) => app.id === carry.carry?.id) : undefined;
-  const apps = filterApps(APPS, query, (app) => t(app.titleKey));
+  const carried = carry.carry ? visibleApps().find((app) => app.id === carry.carry?.id) : undefined;
+  const apps = filterApps(visibleApps(), query, (app) => t(app.titleKey));
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>

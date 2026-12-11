@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { accountApi } from "@/api/account";
+import { accountApi, avatarUrl } from "@/api/account";
 import type { ProfileDto } from "@/api/generated/ProfileDto";
 import { Menu } from "@/design";
 import { Camera } from "@/design/icons";
@@ -26,7 +26,7 @@ export function ProfileHero({ profile, action }: { profile: ProfileDto; action: 
   return (
     <div className={shared.hero}>
       <div className={styles.photo}>
-        <UserAvatar profile={profile} size={80} />
+        <UserAvatar name={shownName(profile)} url={avatarUrl(profile)} size={80} />
         <Menu items={items}
           trigger={<button type="button" className={styles.photoButton} aria-label={t("settings.account.photo")} disabled={action.busy === "avatar"}>
             <Camera aria-hidden="true" />

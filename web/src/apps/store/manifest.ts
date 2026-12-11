@@ -5,6 +5,7 @@ import type { AppManifest } from "../types";
 export const store: AppManifest = {
   id: "store",
   titleKey: "apps.store",
+  adminOnly: true,
   icon: ShoppingBag,
   tone: "blue",
   pinned: true,

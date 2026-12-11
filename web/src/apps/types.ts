@@ -17,6 +17,8 @@ export type AppManifest = {
   /** A picture (an installed app's logo) shown instead of `icon` where the app is pictured. */
   iconSrc?: string | null;
   tone: Tone;
+  /** Only administrators see and open it (the server refuses members anyway). */
+  adminOnly?: boolean;
   /** Kept in the Dock even when closed. */
   pinned?: boolean;
   /** Starting and minimum window size on the desktop, in px. */

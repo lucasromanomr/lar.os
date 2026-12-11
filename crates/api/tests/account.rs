@@ -154,6 +154,7 @@ fn app() -> Router {
     let lucas = User {
         id: 1,
         username: Username::parse("lucas").unwrap(),
+        role: lar_domain::auth::Role::Admin,
     };
     Router::new()
         .nest("/api/v1/account", account::routes(state))
