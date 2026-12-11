@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import styles from "../account/Account.module.css";
 import { useAction } from "../useAction";
 import { SecretView } from "./SecretView";
+import { TokenOptionsFields } from "./TokenOptionsFields";
 import { LIFETIMES, lifetimeText, scopeKey } from "./tokenText";
 
 const SCOPES: readonly ApiTokenScopeDto[] = ["read", "act"];
@@ -18,13 +19,14 @@ export function NewTokenDialog({ onClose, onMade }: { onClose: () => void; onMad
   const [name, setName] = useState("");
   const [scope, setScope] = useState<ApiTokenScopeDto>("read");
   const [lifetime, setLifetime] = useState("90");
+  const [options, setOptions] = useState({ simulate: false, confirmAll: false });
   const [made, setMade] = useState<CreatedApiTokenDto | null>(null);
   const action = useAction();
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     const days = lifetime === NEVER ? null : Number(lifetime);
     void action.run("make", async () => {
-      const created = await apiTokensApi.create({ name, scope, days });
+      const created = await apiTokensApi.create({ name, scope, days, ...(scope === "act" ? options : { simulate: false, confirmAll: false }) });
       setMade(created);
       onMade(created.token);
     });
@@ -47,6 +49,7 @@ export function NewTokenDialog({ onClose, onMade }: { onClose: () => void; onMad
           <Segmented label={t("settings.api.scope")} value={scope} onChange={setScope}
             options={SCOPES.map((s) => ({ value: s, label: t(scopeKey(s)) }))} />
           <p className={styles.hint}>{t(scope === "act" ? "settings.api.scope.act.hint" : "settings.api.scope.read.hint")}</p>
+          {scope === "act" && <TokenOptionsFields value={options} onChange={setOptions} />}
           <Select label={t("settings.api.lifetime")} value={lifetime} onChange={setLifetime} options={lifetimes} />
           {action.error && <p role="alert" className={styles.error}>{action.error}</p>}
           <button type="submit" aria-label={t("settings.api.new.confirm")} hidden />
