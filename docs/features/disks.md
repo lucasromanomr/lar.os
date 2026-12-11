@@ -44,7 +44,7 @@ All of them live under `/api/v1/disks` and require a session.
 - Names that are not only lowercase letters and digits (for example LVM or encrypted volumes) are ignored; such partitions cannot be mounted by LarOS.
 - A flash drive formatted without a partition table (the file system takes the whole disk) shows up with a partition named the same as the disk, so it can be mounted the same way.
 - Transport: `nvme`, `sata` (includes `ata`), `usb`, `sd` (`mmcblk*` names) or `other`.
-- Old versions of `lsblk` write numbers and booleans as strings; both forms are accepted.
+- Old versions of `lsblk` write numbers and booleans as strings; both forms are accepted. When `MOUNTPOINTS` is unavailable, LarOS uses the older columns and reads the other mount points with `findmnt`. Filesystem usage is unknown when the size and usage columns are unavailable.
 
 ### Health
 The state comes from SMART (`smartctl --json=c --all /dev/<disk>`) and is translated by pure domain rules:
@@ -85,7 +85,7 @@ For NVMe, the critical-warning bits decide: `smartctl` reports the overall test 
 ### Mount
 - The client sends only the partition name, never a path. The name must be lowercase letters and digits (`^[a-z0-9]+$`, up to 32 characters) and must exist in the current `lsblk` list.
 - Only partitions of removable or USB-attached disks. Any other disk responds 403.
-- Never partitions of the disk that holds `/`, `LAR_DATA_DIR` or `LAR_FILES_ROOT` (403), even if it is USB. Every mount point counts (`lsblk` `MOUNTPOINTS`, bind mounts, Btrfs subvolumes) and so do devices stacked on a partition (LVM, LUKS, RAID), so the system disk is recognised however `/` reaches it.
+- Never partitions of the disk that holds `/`, `LAR_DATA_DIR` or `LAR_FILES_ROOT` (403), even if it is USB. Every mount point counts (`lsblk` `MOUNTPOINTS` or the `findmnt` fallback, including bind mounts and Btrfs subvolumes) and so do devices stacked on a partition (LVM, LUKS, RAID), so the system disk is recognised however `/` reaches it.
 - The partition must have a known file system: ext2/3/4, btrfs, xfs, f2fs, vfat, exfat, ntfs, ntfs3 or hfsplus. Others (swap, LUKS, LVM) respond 400.
 - An already mounted partition responds 409.
 - Target: `<LAR_FILES_ROOT>/Volumes/<label or name>`. The label is sanitized: `/`, `\` and control characters become `_`, surrounding whitespace and leading dots are removed, at most 64 characters; if what is left is empty, `.` or `..`, the partition name is used. If the folder already exists, it tries `Photos 2`, `Photos 3`... up to 99.
