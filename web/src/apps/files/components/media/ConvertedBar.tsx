@@ -1,5 +1,6 @@
 import type { VideoInfo } from "@/api/media";
 import { t } from "@/i18n";
+import { accelerationLabels } from "../../lib/acceleration";
 import { formatClock } from "../../lib/videoPlayback";
 import styles from "./Converted.module.css";
 
@@ -12,13 +13,13 @@ export type ConvertedBarProps = {
   onSeek: (seconds: number) => void;
 };
 
-/** Seek bar under a converted video, with what is converting it (GPU or CPU). */
+/** Seek bar under a converted video, with what decodes and encodes it (GPU or processor). */
 export function ConvertedBar({ info, time, onSeek }: ConvertedBarProps) {
   const duration = info?.durationSeconds ?? 0;
-  const engine = info?.hardware ? t("files.video.gpu", { encoder: info.encoder.toUpperCase() }) : t("files.video.cpu");
+  const engines = info && accelerationLabels(info.acceleration);
   return (
     <div className={styles.bar}>
-      <p className={styles.note}>{info ? t("files.video.converting", { engine }) : t("files.video.preparing")}</p>
+      <p className={styles.note}>{engines ? t("files.video.converting", engines) : t("files.video.preparing")}</p>
       <div className={styles.seek}>
         <span>{formatClock(time)}</span>
         <input

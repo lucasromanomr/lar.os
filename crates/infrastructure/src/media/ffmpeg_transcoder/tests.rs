@@ -66,3 +66,16 @@ async fn refuses_paths_outside_the_root() {
         .await;
     assert!(matches!(missing, Err(DomainError::NotFound(_))));
 }
+
+#[tokio::test]
+async fn the_cpu_pipeline_passes_its_own_test_run() {
+    if !has_ffmpeg() {
+        return; // shortcut: see above.
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let transcoder = FfmpegTranscoder::open(dir.path()).unwrap();
+    assert!(transcoder.test_run(Acceleration::SOFTWARE).await);
+    if !Path::new("/dev/dri").exists() && !Path::new("/dev/nvidia0").exists() {
+        assert_eq!(transcoder.acceleration().await, Acceleration::SOFTWARE);
+    }
+}

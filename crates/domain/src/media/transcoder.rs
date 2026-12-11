@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 
-use super::VideoEncoder;
+use super::Acceleration;
 use crate::DomainError;
 use crate::files::{ByteStream, RelativePath, ThumbnailSource};
 
@@ -13,7 +13,7 @@ pub struct VideoInfo {
     /// Length in seconds, when the file says it.
     pub duration_seconds: Option<f64>,
     /// What a conversion would run on.
-    pub encoder: VideoEncoder,
+    pub acceleration: Acceleration,
 }
 
 /// Whether `name` is a video by its extension (the same list as video thumbnails).
@@ -25,8 +25,8 @@ pub fn is_video(name: &str) -> bool {
 /// fragmented MP4).
 #[async_trait]
 pub trait VideoTranscoder: Send + Sync {
-    /// The encoder conversions use on this machine.
-    async fn encoder(&self) -> VideoEncoder;
+    /// The decoder and encoder conversions use on this machine.
+    async fn acceleration(&self) -> Acceleration;
 
     /// The video's length in seconds, `None` when the file does not say.
     async fn duration(&self, path: &RelativePath) -> Result<Option<f64>, DomainError>;
