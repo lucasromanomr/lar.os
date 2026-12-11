@@ -32,7 +32,7 @@ design/
 - **Full-bleed layers**: backgrounds, scrims and blurs (wallpaper, Mission Control, launcher, dialog overlays) cover the whole screen; only their content is inset by the safe areas.
 - **Motion**: enter and leave animations use the duration and easing tokens; `.enter` and `.enter-stagger` for pages and lists; a device-local Animations toggle and the system reduce-motion setting stop them all. See [motion.md](motion.md).
 - **Touch**: under `pointer: coarse` controls grow (`--control-*`) and text moves to the iOS sizes.
-- **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus.
+- **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus. On touch screens, dialogs focus themselves and fields ignore `autoFocus`, so the virtual keyboard only comes up when the user taps a field.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
 ## Density

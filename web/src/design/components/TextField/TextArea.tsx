@@ -1,5 +1,6 @@
 import { type TextareaHTMLAttributes, useId } from "react";
 import { cx } from "../../lib/cx";
+import { touchScreen } from "../../lib/touchFocus";
 import styles from "./TextField.module.css";
 
 export type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
@@ -13,7 +14,7 @@ export type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
 };
 
 /** Labelled multi-line input that the person can resize vertically. */
-export function TextArea({ label, hideLabel, error, code, className, id, rows = 6, "aria-describedby": describedBy, ...rest }: TextAreaProps) {
+export function TextArea({ label, hideLabel, error, code, className, id, autoFocus, rows = 6, "aria-describedby": describedBy, ...rest }: TextAreaProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const errorId = `${inputId}-error`;
@@ -27,6 +28,7 @@ export function TextArea({ label, hideLabel, error, code, className, id, rows = 
         rows={rows}
         className={cx(styles.input, styles.area, code && styles.code, "sq")}
         {...rest}
+        autoFocus={autoFocus && !touchScreen()}
         // After the forwarded props, so an error always stays linked and marked.
         aria-invalid={error ? true : rest["aria-invalid"]}
         aria-describedby={[describedBy, error && errorId].filter(Boolean).join(" ") || undefined}
