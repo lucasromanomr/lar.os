@@ -1,11 +1,11 @@
 //! Factory reset: check the password, stage the backup-and-erase for the next
 //! start, take the apps' containers down and restart the server.
 
-mod factory_reset;
+mod start_factory_reset;
 
-#[cfg(test)]
-mod factory_reset_tests;
 #[cfg(test)]
 mod fakes;
+#[cfg(test)]
+mod start_factory_reset_tests;
 
-pub use factory_reset::{FactoryReset, FactoryResetPorts, PendingReset};
+pub use start_factory_reset::{FactoryReset, FactoryResetPorts, PendingReset};
