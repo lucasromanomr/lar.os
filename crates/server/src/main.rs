@@ -1,6 +1,7 @@
 //! Composition root. The only crate that knows every layer; it builds the
 //! concrete adapters, hands them to use cases and starts the HTTP server.
 
+mod account_wiring;
 mod apps_wiring;
 mod backup_check;
 mod cloud_drives_wiring;
@@ -527,9 +528,10 @@ async fn main() -> anyhow::Result<()> {
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
     let db_for_tunnel = db.clone();
     let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
-    let sessions = Arc::new(SqliteSessionStore::new(db));
+    let sessions = Arc::new(SqliteSessionStore::new(db.clone()));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
+    let account = account_wiring::build(db, hasher.clone(), clock.clone());
     let tokens = Arc::new(OsTokenSource);
     let (factory_reset, restart) =
         factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
@@ -616,6 +618,7 @@ async fn main() -> anyhow::Result<()> {
             logout: Logout::new(sessions.clone()),
             authenticate: authenticate.clone(),
         },
+        account,
         system: SystemState {
             get_summary: GetSystemSummary::new(Arc::new(ProcfsSystemProbe::default())),
             get_metrics: GetSystemMetrics::new(Arc::new(ProcfsMetricsProbe::default())),

@@ -3,6 +3,7 @@
 //! Rules: no I/O, no async runtime, no web or database crates. Ports (traits)
 //! live next to the entities they serve; adapters implement them elsewhere.
 
+pub mod account;
 pub mod apps;
 pub mod auth;
 pub mod certificates;

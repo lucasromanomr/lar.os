@@ -9,6 +9,13 @@
   padding-top: var(--space-4);
 }
 
+/* The account card on the iPhone list sits in a rounded group like the rows under it. */
+.profileCard {
+  padding: var(--space-1) var(--space-1) 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
 .hero {
   display: flex;
   align-items: center;
