@@ -5,6 +5,7 @@ use lar_domain::apps::{AppNetwork, AppOverrides, AppSettings, GpuMode, ImagePoli
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::localized_dto::LocalizedTextDto;
 use super::settings_advanced_dto::{
     Change, EnvOverrideDto, LabelOverrideDto, PortOverrideDto, VolumeOverrideDto, lists,
 };
@@ -85,6 +86,8 @@ pub struct AppSettingsDto {
     pub services: Vec<String>,
     /// Ports the app's file publishes, before the user's changes.
     pub file_ports: Vec<PortOverrideDto>,
+    /// The catalog's install notes (default sign-in, first steps).
+    pub notes: Option<LocalizedTextDto>,
 }
 
 /// Body of `PATCH /api/v1/apps/{id}/settings`: only the fields to change.
@@ -202,6 +205,7 @@ impl From<AppSettingsView> for AppSettingsDto {
             labels,
             services: v.services,
             file_ports: v.file_ports.into_iter().map(Into::into).collect(),
+            notes: LocalizedTextDto::of(v.notes),
         }
     }
 }

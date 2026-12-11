@@ -16,6 +16,7 @@ pub fn app(id: &str, name: &str, category: &str, archs: &[&str]) -> StoreApp {
         tagline: LocalizedText::new(format!("{name} tagline"), Some(format!("{name} em português"))),
         description: LocalizedText::default(),
         release_notes: LocalizedText::default(),
+        notes: LocalizedText::default(),
         category: category.into(),
         developer: format!("{name} devs"),
         author: String::new(),

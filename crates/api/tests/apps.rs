@@ -55,6 +55,7 @@ impl AppRepository for Repo {
             },
             version: Some("10.10".into()),
             installed_at: UNIX_EPOCH + Duration::from_secs(1_765_000_000),
+            notes: Default::default(),
         }])
     }
     async fn get(&self, id: &AppId) -> Result<Option<InstalledApp>, DomainError> {

@@ -50,6 +50,7 @@ impl RealDocker {
             files: Arc::new(LocalAppFiles::new(&dir.path().join("apps"), &files_root).unwrap()),
             host_ports: Arc::new(ProcHostPorts::default()),
             tasks: Arc::new(TokioTaskRunner::new(shutdown.clone())),
+            secrets: Arc::new(lar_infrastructure::apps::OsSecretSource),
             catalog: cache.clone(),
             board: JobBoard::new(
                 Arc::new(BroadcastAppEvents::default()),
@@ -96,6 +97,7 @@ pub fn one_app_catalog(id: &str, compose: String, port: u16, version: &str) -> C
         tagline: LocalizedText::default(),
         description: LocalizedText::default(),
         release_notes: LocalizedText::default(),
+        notes: LocalizedText::default(),
         category: "Tools".into(),
         developer: String::new(),
         author: String::new(),

@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 const WHAT: &str = "app catalog cache";
 /// Bump when the file layout changes; older files are then ignored and fetched again.
-/// 2: apps carry their web scheme.
-const FORMAT: u32 = 2;
+/// 2: apps carry their web scheme. 3: apps carry their install notes.
+const FORMAT: u32 = 3;
 
 /// Adapter: keeps the current catalog in memory and in `<dir>/catalog.json`,
 /// written atomically (temporary file, then rename).
@@ -132,6 +132,7 @@ struct FileApp {
     tagline: FileText,
     description: FileText,
     release_notes: FileText,
+    notes: FileText,
     category: String,
     developer: String,
     author: String,
@@ -186,6 +187,7 @@ impl From<&Catalog> for FileCatalog {
                     tagline: text(&a.tagline),
                     description: text(&a.description),
                     release_notes: text(&a.release_notes),
+                    notes: text(&a.notes),
                     category: a.category.clone(),
                     developer: a.developer.clone(),
                     author: a.author.clone(),
@@ -232,6 +234,7 @@ impl FileCatalog {
                     tagline: text(a.tagline),
                     description: text(a.description),
                     release_notes: text(a.release_notes),
+                    notes: text(a.notes),
                     category: a.category,
                     developer: a.developer,
                     author: a.author,

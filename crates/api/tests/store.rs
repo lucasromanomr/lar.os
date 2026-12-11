@@ -24,6 +24,7 @@ fn app(id: &str, name: &str, category: &str, archs: &[&str]) -> StoreApp {
         tagline: LocalizedText::new(format!("{name} in English"), Some(format!("{name} em português"))),
         description: LocalizedText::new("Long text", None),
         release_notes: LocalizedText::new("Fixes", Some("Correções".into())),
+        notes: LocalizedText::default(),
         category: category.into(),
         developer: "Acme".into(),
         author: "Packager".into(),

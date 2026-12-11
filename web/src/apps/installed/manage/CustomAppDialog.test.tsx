@@ -19,6 +19,8 @@ const converted: ConvertedAppDto = {
     webPort: 8080,
     permissions: { hostNetwork: false, privileged: true, hostProcesses: false, dockerSocket: false, devices: [], capabilities: [], sharedFolders: [], systemPaths: [], securityOptions: [], elevated: true },
     ports: [{ service: "web", port: 8080, target: 80, protocol: "tcp", hostPort: 8080, inUse: true, suggestion: 8081 }],
+    notes: null,
+    env: [],
   },
 };
 

@@ -185,6 +185,7 @@ async fn removes_only_what_the_rules_allow() {
             source: AppSource::Custom,
             version: None,
             installed_at: SystemTime::now(),
+            notes: Default::default(),
         })
         .await
         .unwrap();

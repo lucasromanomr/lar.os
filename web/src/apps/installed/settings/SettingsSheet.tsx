@@ -3,6 +3,7 @@ import { jobsApi, type AppSettingsDto, type GpuDto } from "@/api/appJobs";
 import { Sheet, SheetPage, Spinner } from "@/design";
 import { t } from "@/i18n";
 import { useAsync } from "@/lib/useAsync";
+import { AppNotes } from "@/apps/store/install/AppNotes";
 import { ComposeEditor } from "./advanced/ComposeEditor";
 import { GeneralSection } from "./advanced/GeneralSection";
 import { OverridesSection } from "./advanced/OverridesSection";
@@ -77,6 +78,7 @@ function Pages({ appId, initial, gpu, page, busy, refresh }: PagesProps) {
   return (
     <>
       <SheetPage active={page === "general"}>
+        {settings.notes && <AppNotes notes={settings.notes} />}
         <GeneralSection appId={appId} settings={settings} onSaved={setSettings} />
         <RepairPermissions appId={appId} busy={busy} />
       </SheetPage>

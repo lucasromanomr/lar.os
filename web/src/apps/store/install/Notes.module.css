@@ -1,0 +1,42 @@
+/* The catalog's sign-in details and first steps, in a tinted box so they are not missed. */
+.notes {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--fill);
+}
+
+.header {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.text {
+  margin: 0;
+  font-size: var(--text-footnote);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.text code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  background: var(--fill-2);
+}
+
+.failed {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--red);
+}
