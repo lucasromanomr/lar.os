@@ -2,7 +2,7 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { Archive, BellRing, Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
+import { Archive, BellRing, History, Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import { isAdmin } from "@/auth/currentUser";
@@ -40,6 +40,8 @@ export const PAGES: readonly SettingsPage[] = [
     Component: lazy(() => import("./energy/EnergyPage").then((m) => ({ default: m.EnergyPage }))) },
   { id: "notifications", titleKey: "settings.notifications", icon: BellRing, tone: "red", section: "system", adminOnly: true,
     Component: lazy(() => import("./notifications/NotificationsPage").then((m) => ({ default: m.NotificationsPage }))) },
+  { id: "activity", titleKey: "settings.activity", icon: History, tone: "graphite", section: "system", adminOnly: true,
+    Component: lazy(() => import("./activity/ActivityPage").then((m) => ({ default: m.ActivityPage }))) },
   { id: "users", titleKey: "settings.users", icon: Users, tone: "orange", section: "system", adminOnly: true,
     Component: lazy(() => import("./users/UsersPage").then((m) => ({ default: m.UsersPage }))) },
   { id: "advanced", titleKey: "settings.advanced", icon: Wrench, tone: "graphite", section: "system", adminOnly: true,

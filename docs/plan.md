@@ -116,7 +116,7 @@ After parity. Order follows value and effort in the benchmark.
 | Item | What | Front |
 |---|---|---|
 | D1 | Monitor card with LarOS's own resource usage ✅ | Core |
-| D2 | Timeline of every change with Undo | Core |
+| D2 | Timeline of every change with Undo — 🟡 timeline done (`docs/features/activity.md`); Undo to do | Core |
 | D3 | App update with automatic rollback | Apps and Store |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |
 | D6 | Automatic monthly restore test | Core |

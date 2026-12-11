@@ -4,6 +4,7 @@
 //! live next to the entities they serve; adapters implement them elsewhere.
 
 pub mod account;
+pub mod activity;
 pub mod apps;
 pub mod auth;
 pub mod backups;
