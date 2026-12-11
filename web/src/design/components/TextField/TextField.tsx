@@ -1,5 +1,6 @@
 import { type InputHTMLAttributes, useId } from "react";
 import { cx } from "../../lib/cx";
+import { touchScreen } from "../../lib/touchFocus";
 import styles from "./TextField.module.css";
 
 export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -10,8 +11,8 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string;
 };
 
-/** Labelled single-line input. */
-export function TextField({ label, hideLabel, error, className, id, "aria-describedby": describedBy, ...rest }: TextFieldProps) {
+/** Labelled single-line input. `autoFocus` applies only with a mouse or keyboard: on touch it would raise the keyboard unasked. */
+export function TextField({ label, hideLabel, error, className, id, autoFocus, "aria-describedby": describedBy, ...rest }: TextFieldProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const errorId = `${inputId}-error`;
@@ -24,6 +25,7 @@ export function TextField({ label, hideLabel, error, className, id, "aria-descri
         id={inputId}
         className={cx(styles.input, "sq")}
         {...rest}
+        autoFocus={autoFocus && !touchScreen()}
         // After the forwarded props, so an error always stays linked and marked.
         aria-invalid={error ? true : rest["aria-invalid"]}
         aria-describedby={[describedBy, error && errorId].filter(Boolean).join(" ") || undefined}
