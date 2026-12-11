@@ -26,19 +26,19 @@ These names are a contract: the in-app updater (`docs/features/updates.md`) and 
 
 ## Cutting a release
 
-Only the owner publishes releases, from his machine with the GitHub CLI signed in:
+The owner runs these commands from his machine with the GitHub CLI signed in.
 
 ```sh
 scripts/release.sh prepare 0.2.0-beta.1    # branch chore/release-0.2.0-beta.1: version bump + notes file
 # open the PR, wait for the checks, squash-merge it
 git switch main && git pull
-scripts/release.sh publish                 # tag v0.2.0-beta.1 + GitHub Release (pre-release)
+scripts/release.sh publish                 # start the packaged release for v0.2.0-beta.1
 ```
 
-- **Repository public**: `publish` only creates the release; `.github/workflows/release.yml` then builds both archives on GitHub and attaches them (a few minutes; `gh run watch`).
-- **Repository private** (Actions are skipped to save paid minutes): `publish` builds both archives on the machine and uploads them with the release.
+- In a **public repository**, `publish` creates `v<version>` from `origin/main` and pushes the tag. The Release workflow builds both archives and their checksum files, then publishes the GitHub Release with all four files. Use `gh run watch --exit-status` and select the Release run for the tag.
+- In a **private repository**, `publish` builds both archives and their checksum files locally, then publishes the GitHub Release with all four files. GitHub Actions jobs are skipped to save paid minutes.
 
-A release can also be created by hand on github.com (Releases › Draft a new release, tag `v<version>` on `main`, tick *Set as a pre-release* for a beta); once the repository is public the workflow attaches the archives the same way.
+For a public repository, run **Actions › Release › Run workflow** with `tag` set to an existing `v<version>` to rebuild its packages. The workflow replaces the files if the release exists, or publishes it with the files if it is missing.
 
 ## Beta to stable
 

@@ -8,7 +8,8 @@ LarOS updates itself from its own GitHub releases. The owner sees in Settings �
 - The server asks `GET https://api.github.com/repos/<repo>/releases?per_page=30` without a token, with `User-Agent: LarOS-updater` and `Accept: application/vnd.github+json`.
 - A `404` answer counts as "no releases": the screen shows LarOS as up to date and nothing is logged as an error. GitHub answers `404` both when the repository has no releases and when it is **private**, because the request carries no token. The updater therefore only finds versions in a public repository; a private one would need a token for the list and for the asset downloads, which LarOS does not support (the release repository is meant to be public).
 - Drafts are ignored, and so is any release whose tag is not `v<semver>` (`v0.2.0`, `v0.3.0-beta.1`).
-- **Stable** channel: releases with `prerelease == false`. **Beta** channel: every release, stable or pre-release. Either way the highest version wins, by semantic-version precedence: a pre-release is lower than its release (`0.3.0-beta.1` < `0.3.0`), numeric identifiers compare as numbers (`beta.2` < `beta.10`), build metadata is ignored.
+- The updater only considers releases that list both package files for this processor. If none qualify, the screen shows LarOS as up to date.
+- The **Stable** channel considers eligible releases with `prerelease == false`. The **Beta** channel considers all eligible releases. Both channels pick the highest version by semantic-version precedence. A pre-release is lower than its release (`0.3.0-beta.1` < `0.3.0`), numeric identifiers compare as numbers (`beta.2` < `beta.10`), and build metadata is ignored.
 - Only the newest stable release and the newest release overall are kept in memory, so switching channel needs no new check.
 - Notes are the release body (Markdown), cut to 20 000 characters.
 - The running version is the `lar-server` crate version (the workspace version). An update is available when the channel's newest version is strictly higher.
@@ -19,7 +20,7 @@ Each release carries, per processor (`aarch64` or `x86_64`, from the machine Lar
 - `lar-<version>-<arch>.tar.gz`, with a single top folder `lar-<version>-<arch>/` holding `bin/lar`, `web/`, `install.sh`, `lar.service`, `VERSION` and the other files of the install.
 - `lar-<version>-<arch>.tar.gz.sha256`, one line: `<64 hex digits>  <file name>`.
 
-A release without both files for this processor cannot be installed (`update_package_missing`).
+Both files must have HTTPS download URLs.
 
 ## Installing
 1. Only one install at a time: a second one answers 409 `update_in_progress`. A check while an install runs answers the same.
@@ -74,7 +75,7 @@ Status body:
 | `update_in_progress` | 409 | an install is already running |
 | `update_not_available` | 409 | install asked with no newer version on the channel |
 | `update_not_installable` | 409 | not running from `/opt/lar`, or no `systemd-run` |
-| `update_package_missing` | — (status) | the release lacks this processor's files |
+| `update_package_missing` | 409 | package metadata fails the final check before installation |
 | `update_download_failed` | — (status) | the download broke or was too large |
 | `update_checksum_mismatch` | — (status) | the archive's hash differs from its checksum file |
 | `update_package_invalid` | — (status) | the archive has entries outside its top folder or no `install.sh` |

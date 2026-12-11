@@ -4,8 +4,8 @@
 #
 #   scripts/release.sh prepare 0.2.0-beta.1   new branch chore/release-0.2.0-beta.1 with the
 #                                             version bump and a notes file; open its PR and merge it
-#   scripts/release.sh publish                on an up-to-date main: tag v<version> and publish the
-#                                             GitHub Release (a pre-release when the version has "-")
+#   scripts/release.sh publish                on an up-to-date main: push v<version> to trigger a
+#                                             packaged release, or build and publish locally if private
 #
 # Stable versions look like 1.2.3, betas like 1.3.0-beta.1. Beta users get both;
 # stable users only versions without "-".
@@ -43,28 +43,28 @@ prepare() {
 publish() {
   git fetch -q origin main --tags
   [[ $(git rev-parse HEAD) == $(git rev-parse origin/main) ]] || fail "check out an up-to-date main first (git switch main && git pull)"
-  local v tag notes pre=()
+  local v tag notes
   v=$(current_version)
   tag="v$v"
   ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || fail "$tag already exists"
   notes="docs/releases/$v.md"
   [[ -f $notes ]] || fail "$notes is missing (scripts/release.sh prepare $v writes it)"
-  [[ $v == *-* ]] && pre=(--prerelease)
-
   local private
   private=$(gh api "repos/$REPO" --jq .private)
   if [[ $private == true ]]; then
     # Actions are skipped on a private repository: build here.
     say "private repository: building the archives on this machine"
     scripts/build-release.sh all
-    gh release create "$tag" --repo "$REPO" --target main --title "LarOS $v" --notes-file "$notes" "${pre[@]}" \
+    local args=(--repo "$REPO" --target main --title "LarOS $v" --notes-file "$notes")
+    if [[ $v == *-* ]]; then args+=(--prerelease); fi
+    gh release create "$tag" "${args[@]}" \
       dist/lar-"$v"-*.tar.gz dist/lar-"$v"-*.tar.gz.sha256
+    echo "Published $tag: https://github.com/$REPO/releases/tag/$tag"
   else
-    # .github/workflows/release.yml builds and attaches the archives.
-    gh release create "$tag" --repo "$REPO" --target main --title "LarOS $v" --notes-file "$notes" "${pre[@]}"
-    echo "The Release workflow is building the archives: gh run watch --repo $REPO"
+    git tag "$tag" origin/main
+    git push origin "$tag"
+    echo "Pushed $tag. Use gh run watch --repo $REPO --exit-status to select its Release workflow run."
   fi
-  echo "Published $tag: https://github.com/$REPO/releases/tag/$tag"
 }
 
 case ${1:-} in

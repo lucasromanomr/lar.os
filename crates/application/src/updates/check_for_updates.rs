@@ -22,7 +22,10 @@ impl CheckForUpdates {
         let tracker = &self.deps.tracker;
         tracker.begin_check(self.deps.clock.now())?;
         match feed.releases().await {
-            Ok(releases) => tracker.finish_check(Ok(LatestReleases::pick(releases)), self.deps.clock.now()),
+            Ok(releases) => tracker.finish_check(
+                Ok(LatestReleases::pick(releases, &self.deps.arch)),
+                self.deps.clock.now(),
+            ),
             Err(e) => {
                 tracing::warn!(error = %e, "update check failed");
                 tracker.finish_check(Err("update_check_failed"), self.deps.clock.now());

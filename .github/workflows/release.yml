@@ -1,5 +1,5 @@
-# Builds the release archives when Lucas publishes a GitHub Release (directly,
-# or with scripts/release.sh publish) and attaches them to it:
+# Builds both release packages when a version tag is pushed, then publishes
+# the GitHub Release with all four files. Manual runs can replace these files.
 #   lar-<version>-aarch64.tar.gz(.sha256), lar-<version>-x86_64.tar.gz(.sha256)
 # Those names are what the in-app updater and deploy/get.sh download.
 #
@@ -8,8 +8,8 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -25,12 +25,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ env.TAG }}
+          ref: refs/tags/${{ env.TAG }}
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -47,5 +47,14 @@ jobs:
           cargo install cargo-zigbuild --locked
       - name: Build both CPUs
         run: scripts/build-release.sh all
-      - name: Attach to the release
-        run: gh release upload "$TAG" dist/lar-*.tar.gz dist/lar-*.tar.gz.sha256 --clobber
+      - name: Publish release with packages
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] && gh release view "$TAG" >/dev/null; then
+            gh release upload "$TAG" --clobber dist/lar-*.tar.gz dist/lar-*.tar.gz.sha256
+          else
+            version=${TAG#v}
+            pre=()
+            if [[ "$version" == *-* ]]; then pre=(--prerelease); fi
+            gh release create "$TAG" --verify-tag --title "LarOS $version" --notes-file "docs/releases/$version.md" \
+              "${pre[@]}" dist/lar-*.tar.gz dist/lar-*.tar.gz.sha256
+          fi
