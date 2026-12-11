@@ -145,6 +145,8 @@ pub struct AppDto {
     pub custom_name: bool,
     /// Whether `icon` is the user's choice.
     pub custom_icon: bool,
+    /// The app's page opens in a LarOS window instead of a browser tab.
+    pub open_in_window: bool,
     pub web_port: Option<u16>,
     pub web_path: String,
     /// How the web page is opened: `http` (most apps) or `https`.
@@ -171,6 +173,7 @@ impl From<AppView> for AppDto {
             icon: a.icon,
             custom_name: v.custom_name,
             custom_icon: v.custom_icon,
+            open_in_window: v.open_in_window,
             web_port: a.web_port,
             web_path: a.web_path,
             web_scheme: a.web_scheme.as_str(),

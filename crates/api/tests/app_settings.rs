@@ -48,7 +48,7 @@ async fn reads_default_settings() {
     assert_eq!(
         body,
         json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "binds": [],
-            "displayName": null, "iconUrl": null, "ports": [], "env": [], "volumes": [], "labels": [],
+            "displayName": null, "iconUrl": null, "openInWindow": false, "ports": [], "env": [], "volumes": [], "labels": [],
             "services": ["web"], "filePorts": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8080}], "notes": null})
     );
     let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
@@ -169,12 +169,16 @@ async fn names_apps_without_a_job_and_adds_ports_and_variables_with_one() {
     let world = World::new();
     world.install("web");
     let app = app(&world);
-    let name = json!({"displayName": "  Blog  ", "iconUrl": "/icons/blog.png"});
+    let name = json!({"displayName": "  Blog  ", "iconUrl": "/icons/blog.png", "openInWindow": true});
     let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(name)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        (&body["settings"]["displayName"], &body["job"]),
-        (&json!("Blog"), &Value::Null)
+        (
+            &body["settings"]["displayName"],
+            &body["settings"]["openInWindow"],
+            &body["job"]
+        ),
+        (&json!("Blog"), &json!(true), &Value::Null)
     );
     let extra = json!({
         "ports": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8081}],

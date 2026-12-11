@@ -28,6 +28,7 @@ const MOVIE_ENV: readonly [string, string][] = [
 
 const initial = (id: string): AppSettingsDto => ({
   autoUpdate: false,
+  openInWindow: false,
   restart: "file",
   memoryMib: null,
   readOnly: [],

@@ -36,6 +36,7 @@ struct Row {
     image_pins: String,
     display_name: Option<String>,
     icon_url: Option<String>,
+    open_in_window: bool,
     overrides: String,
 }
 
@@ -78,6 +79,7 @@ impl Row {
             },
             display_name: self.display_name,
             icon_url: self.icon_url,
+            open_in_window: self.open_in_window,
             overrides: overrides_json::from_json(&self.overrides)?,
         })
     }
@@ -110,7 +112,7 @@ impl AppSettingsRepository for SqliteAppSettings {
     async fn get(&self, id: &AppId) -> Result<AppSettings, DomainError> {
         sqlx::query_as::<_, Row>(
             "SELECT auto_update, restart, memory_mib, read_only, network, gpu, image_policy, image_pins, \
-             display_name, icon_url, overrides \
+             display_name, icon_url, open_in_window, overrides \
              FROM apps_settings WHERE app_id = ?",
         )
         .bind(id.as_str())
@@ -127,8 +129,8 @@ impl AppSettingsRepository for SqliteAppSettings {
         sqlx::query(
             "INSERT OR REPLACE INTO apps_settings \
              (app_id, auto_update, restart, memory_mib, read_only, network, gpu, image_policy, image_pins, \
-             display_name, icon_url, overrides) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             display_name, icon_url, open_in_window, overrides) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(id.as_str())
         .bind(s.auto_update)
@@ -144,6 +146,7 @@ impl AppSettingsRepository for SqliteAppSettings {
         .bind(pins)
         .bind(&s.display_name)
         .bind(&s.icon_url)
+        .bind(s.open_in_window)
         .bind(overrides_json::to_json(&s.overrides)?)
         .execute(&self.pool)
         .await
@@ -188,6 +191,7 @@ mod tests {
             )])),
             display_name: Some("Site".into()),
             icon_url: Some("/icons/site.png".into()),
+            open_in_window: true,
             overrides: AppOverrides {
                 ports: vec![PortOverride {
                     service: "web".into(),
