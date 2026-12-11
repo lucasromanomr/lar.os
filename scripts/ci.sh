@@ -8,6 +8,7 @@
 #   scripts/ci.sh backups  integration tests against real restic
 #   scripts/ci.sh docker   install, failed update, rollback and removal on real Docker
 #   scripts/ci.sh installer  installer and site fixtures (after installing web dependencies)
+#   scripts/ci.sh uploads  HTTP uploads and a non-root reader on real Docker
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -48,11 +49,17 @@ installer() {
   node --test scripts/check-site-install-prompt.mjs
 }
 
+http_integration() {
+  cargo build --locked -p lar-server
+  python3 -B "scripts/$1" "${CARGO_TARGET_DIR:-target}/debug/lar"
+}
+
 case $part in
   all) server; web; installer ;;
   server) server ;;
   web) web ;;
   installer) installer ;;
+  uploads) http_integration smoke-http-uploads.py ;;
   backups)
     restic version
     umask 077
@@ -63,6 +70,6 @@ case $part in
     docker compose version
     cargo test --locked -p lar-server --test apps_docker -- --ignored
     ;;
-  *) echo "usage: $0 [all|server|web|backups|docker|installer]" >&2; exit 2 ;;
+  *) echo "usage: $0 [all|server|web|backups|docker|installer|uploads]" >&2; exit 2 ;;
 esac
 echo "✓ all checks passed ($part)"

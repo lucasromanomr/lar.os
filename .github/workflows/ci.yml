@@ -70,6 +70,9 @@ jobs:
       - name: Docker integration
         if: steps.areas.outputs.docker == 'true'
         run: scripts/ci.sh docker
+      - name: HTTP uploads and Docker file access
+        if: steps.areas.outputs.uploads == 'true'
+        run: scripts/ci.sh uploads
 
   web:
     if: ${{ !github.event.repository.private }}
