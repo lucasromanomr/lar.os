@@ -63,6 +63,8 @@
 
 .image {
   cursor: zoom-in;
+  /* Double tap toggles the image zoom. Native pinch still zooms the page. */
+  touch-action: manipulation;
   transition: transform var(--duration-base) var(--ease-out);
 }
 

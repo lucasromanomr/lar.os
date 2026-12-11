@@ -1,12 +1,11 @@
-import { CloudOff } from "@/design/icons";
+import { lazy } from "react";
 import { AuthScreen } from "./auth/AuthScreen";
 import { useAuthPhase } from "./auth/useAuthPhase";
-import { Button, EmptyState } from "./design";
-import { t } from "./i18n";
+import { PageUnavailable } from "./PageUnavailable";
 import { Wallpaper } from "./shell/common/Wallpaper";
-import { Shell } from "./shell/Shell";
-import { Welcome } from "./welcome/Welcome";
-import styles from "./App.module.css";
+
+const Shell = lazy(() => import("./shell/Shell").then((module) => ({ default: module.Shell })));
+const Welcome = lazy(() => import("./welcome/Welcome").then((module) => ({ default: module.Welcome })));
 
 /** Root: sign-in or setup until there is a session, then the shell. */
 export function App() {
@@ -15,17 +14,7 @@ export function App() {
     case "loading":
       return <Wallpaper />;
     case "error":
-      return (
-        <>
-          <Wallpaper />
-          {/* Above the fixed wallpaper, which would otherwise cover the message and the button. */}
-          <main className={styles.overWallpaper}>
-            <div className={`${styles.card} material-thick sq`}>
-              <EmptyState icon={CloudOff} title={t("app.unreachable")} actions={<Button variant="primary" onClick={retry}>{t("common.retry")}</Button>} />
-            </div>
-          </main>
-        </>
-      );
+      return <PageUnavailable onRetry={retry} />;
     case "setup":
       return <AuthScreen mode="setup" onDone={created} />;
     case "signin":
