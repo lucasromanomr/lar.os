@@ -45,7 +45,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 ## Stage 4: System 🔄
 | Track | Front | Status |
 |---|---|---|
-| 4a Disks: usage, SMART, alerts, USB mount | Disk, network and settings | ✅ #17 |
+| 4a Disks: usage, SMART, alerts, USB mount | Disk, network and settings | ✅ #17, legacy `lsblk` support |
 | 4b Network shares (Samba), Time Machine over SMB (L22) | Disk, network and settings | ✅ #26 |
 | 4c Network and Wi-Fi via NetworkManager with automatic rollback | Disk, network and settings | ✅ #20 |
 | 4d Power: restart, shut down, schedule, Wake-on-LAN | Disk, network and settings | ⏳ |
