@@ -6,9 +6,12 @@ import { holdToOpen } from "../../lib/holdToOpen";
 import { type MenuPlacement, placementOf, pointerPlacement } from "../../lib/menuPlacement";
 import styles from "./Menu.module.css";
 
-/** One entry of a menu. A `separator` draws a line; `danger` paints the item red. */
+/**
+ * One entry of a menu. A `separator` draws a line; `danger` paints the item red; `keepOpen`
+ * leaves the menu open after the item is chosen (ticking several checkboxes in a row).
+ */
 export type MenuItem =
-  | { kind?: "item"; label: string; icon?: ReactNode; shortcut?: string; danger?: boolean; disabled?: boolean; checked?: boolean; onSelect: () => void }
+  | { kind?: "item"; label: string; icon?: ReactNode; shortcut?: string; danger?: boolean; disabled?: boolean; checked?: boolean; keepOpen?: boolean; onSelect: () => void }
   | { kind: "separator" };
 
 type Parts = typeof DropdownMenu | typeof ContextMenu;
@@ -30,7 +33,11 @@ function Items({ parts, items }: { parts: Parts; items: MenuItem[] }) {
       </>
     );
     // `--i` staggers the items in as the menu opens.
-    const common = { className: cx(styles.item, item.danger && styles.danger), disabled: item.disabled, onSelect: item.onSelect, style: { "--i": index } as CSSProperties };
+    const onSelect = (event: Event) => {
+      if (item.keepOpen) event.preventDefault();
+      item.onSelect();
+    };
+    const common = { className: cx(styles.item, item.danger && styles.danger), disabled: item.disabled, onSelect, style: { "--i": index } as CSSProperties };
     // An item with `checked` set is a checkbox item, so screen readers announce its state.
     return item.checked === undefined ? (
       <parts.Item key={item.label} {...common}>{body}</parts.Item>
