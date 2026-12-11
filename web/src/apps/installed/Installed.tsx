@@ -2,7 +2,7 @@ import { ChevronLeft, CircleAlert, PanelLeft, Plus } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi } from "@/api/appJobs";
 import { appsApi, type AppDto, type AppsOverviewDto } from "@/api/apps";
-import { Button, EmptyState, IconButton, PageHeader, Spinner, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
+import { Button, EmptyState, IconButton, LoadingView, PageHeader, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { JobLogSheet } from "@/lib/appJobs/JobLogSheet";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
@@ -54,7 +54,7 @@ export function Installed() {
   if (overview.failed && !data) {
     return <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={overview.reload}>{t("common.retry")}</Button>} />;
   }
-  if (!data) return <Spinner label={t("common.loading")} className={styles.spinner} />;
+  if (!data) return <LoadingView label={t("common.loading")} />;
 
   const menu: AppMenuContext = { updates, jobs, dockerAvailable: data.dockerAvailable, onChanged: overview.reload, onFailed: () => setFailed(true) };
   const selected = pick(data, selection, stacked);

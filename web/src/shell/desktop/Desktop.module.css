@@ -252,3 +252,30 @@
     padding-left: 14px;
   }
 }
+
+/*
+ * Full screen when maximized (Settings > Appearance, touch devices): the workspace takes the
+ * whole screen, so a maximized window covers everything, and the Dock and clock slide away
+ * until the grabber brings the Dock back. The window keeps its content inside the safe areas
+ * (window/Window.module.css).
+ */
+.desktop[data-immersive] .workspace {
+  inset: 0;
+  --gap: 0px;
+}
+
+.desktop[data-immersive] :is([data-dock], .clockPill) {
+  transition: translate var(--duration-base) var(--ease-spring), opacity var(--duration-base) var(--ease-out);
+}
+
+.desktop[data-immersive]:not([data-dock-shown]) [data-dock] {
+  translate: -50% calc(100% + 24px + var(--safe-bottom));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.desktop[data-immersive] .clockPill {
+  translate: 0 calc(100% + 24px + var(--safe-bottom));
+  opacity: 0;
+  pointer-events: none;
+}

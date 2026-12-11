@@ -2,7 +2,7 @@ import { CircleAlert, Unplug } from "@/design/icons";
 import { useCallback, useState } from "react";
 import type { WifiNetworkDto } from "@/api/generated/WifiNetworkDto";
 import { networkApi } from "@/api/network";
-import { Button, Card, EmptyState, Spinner } from "@/design";
+import { Button, Card, EmptyState, LoadingView } from "@/design";
 import { t } from "@/i18n";
 import pageStyles from "../Settings.module.css";
 import { ChangeBanner } from "./ChangeBanner";
@@ -29,7 +29,7 @@ export function NetworkPage() {
   const [joining, setJoining] = useState<Joining>(undefined);
   const [forgetting, setForgetting] = useState<WifiNetworkDto | null>(null);
 
-  if (data.kind === "loading") return <Spinner label={t("common.loading")} />;
+  if (data.kind === "loading") return <LoadingView label={t("common.loading")} />;
   if (data.kind === "unavailable") {
     return <EmptyState icon={Unplug} title={t("settings.network.unavailable")} description={t("settings.network.unavailableHint")} />;
   }

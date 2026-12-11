@@ -4,6 +4,7 @@ import type { AuthUser } from "@/api/contracts";
 import { resetLinks } from "@/shell/common/links/linksStore";
 import { stopPlayer } from "@/shell/common/player";
 import { storeStep, storedStep } from "@/welcome/steps";
+import { setCurrentUser } from "./currentUser";
 
 export type Phase =
   | { kind: "loading" }
@@ -15,7 +16,11 @@ export type Phase =
 
 /** Where the app is in the sign-in flow, from the server's auth status. */
 export function useAuthPhase() {
-  const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  const [phase, setPhaseState] = useState<Phase>({ kind: "loading" });
+  const setPhase = useCallback((next: Phase) => {
+    setCurrentUser("user" in next ? next.user : null);
+    setPhaseState(next);
+  }, []);
 
   const load = useCallback(() => {
     api.authStatus().then(
@@ -30,7 +35,7 @@ export function useAuthPhase() {
         ),
       () => setPhase({ kind: "error" }),
     );
-  }, []);
+  }, [setPhase]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -39,7 +44,7 @@ export function useAuthPhase() {
       setPhase({ kind: "signin" });
     });
     load();
-  }, [load]);
+  }, [load, setPhase]);
 
   return {
     phase,

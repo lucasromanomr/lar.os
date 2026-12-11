@@ -139,6 +139,8 @@ export const CONCEPTS = {
   Upload: ["upload", "upload-simple"],
   Usb: ["usb", "usb-stick", "plug"],
   UserCircle: ["user-circle", "circle-user", "account-circle", "person-circle", "profile-circle", "user"],
+  UserPlus: ["user-plus", "user-add", "person-add", "add-user", "user-follow"],
+  Users: ["users", "users-group", "group", "people", "user-group", "users-three"],
   Wifi: ["wifi", "wifi-high", "wifi-1", "network-wifi"],
   WifiHigh: ["wifi-high", "wifi-medium", "wifi-2", "network-wifi-3-bar", "wifi"],
   WifiLow: ["wifi-low", "wifi-1", "network-wifi-1-bar", "wifi-3", "wifi"],

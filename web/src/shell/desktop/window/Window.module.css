@@ -176,3 +176,20 @@
   .handle[data-edge="sw"] { bottom: -14px; left: -14px; }
 
 }
+
+/* Full screen when maximized (Desktop.module.css): edge to edge, content inside the safe areas. */
+:global([data-immersive]) .window[data-zone="maximize"] {
+  /* The maximize zone keeps a margin for the desktop; here the window meets the screen edges.
+     !important beats the geometry the window manager writes inline. */
+  transform: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  --sq-r: 0px;
+  border-radius: 0;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+:global([data-immersive]) .window[data-zone="maximize"] .titleBar {
+  height: calc(60px * var(--density) + var(--safe-top));
+  padding-top: var(--safe-top);
+}

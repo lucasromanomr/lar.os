@@ -69,6 +69,7 @@ impl UserRepository for MemoryUsers {
         let user = User {
             id: 1,
             username: username.clone(),
+            role: lar_domain::auth::Role::Admin,
         };
         users.push(Credentials {
             user: user.clone(),

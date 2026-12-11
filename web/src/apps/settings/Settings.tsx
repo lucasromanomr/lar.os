@@ -1,12 +1,12 @@
 import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { Suspense, useState } from "react";
-import { AppIcon, IconButton, PageHeader, Sidebar, SidebarItem, SidebarSection, Spinner, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
+import { AppIcon, IconButton, LoadingView, PageHeader, Sidebar, SidebarItem, SidebarSection, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
 import { useSettingsRequest } from "./navigation";
 import { ProfileCard } from "./account/ProfileCard";
 import { PageList } from "./PageList";
-import { PAGES, SECTIONS } from "./pages";
+import { SECTIONS, visiblePages } from "./pages";
 
 /**
  * System Settings: a sidebar of pages and the selected page. Full screen on a phone, the
@@ -17,7 +17,10 @@ export function Settings() {
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
   const requested = useSettingsRequest();
-  const [pageId, setPageId] = useState<string | null>(requested.pageId ?? (stacked ? null : "general"));
+  const pages = visiblePages();
+  // Members have only their account; administrators start on General.
+  const home = pages.some((p) => p.id === "general") ? "general" : "account";
+  const [pageId, setPageId] = useState<string | null>(requested.pageId ?? (stacked ? null : home));
   // A page asked for while Settings is already open (adjusting state during render, no effect).
   const [seenRequest, setSeenRequest] = useState(requested.seq);
   if (requested.seq !== seenRequest) {
@@ -27,14 +30,14 @@ export function Settings() {
   const [sidebarOpen, setSidebarOpen, toggleSidebar] = useSidebarOpen("settings");
   // In a window the toggle lives in the title bar; full screen, the header brings the sidebar back.
   const titleSlot = useTitleSlot();
-  const page = PAGES.find((p) => p.id === pageId) ?? (stacked ? undefined : PAGES.find((p) => p.id === "general"));
+  const page = pages.find((p) => p.id === pageId) ?? (stacked ? undefined : pages.find((p) => p.id === home));
 
   const sidebar = (
     <Sidebar label={t("apps.settings")}>
       <ProfileCard selected={!stacked && page?.id === "account"} onOpen={() => setPageId("account")} />
-      {SECTIONS.map((section) => (
+      {SECTIONS.filter((section) => pages.some((p) => p.section === section.id)).map((section) => (
         <SidebarSection key={section.id} title={t(section.titleKey)}>
-          {PAGES.filter((p) => p.section === section.id).map((p) => (
+          {pages.filter((p) => p.section === section.id).map((p) => (
             <SidebarItem
               key={p.id}
               label={t(p.titleKey)}
@@ -68,7 +71,7 @@ export function Settings() {
           <PageHeader leading={leading} eyebrow={t(SECTIONS.find((s) => s.id === page.section)?.titleKey ?? "apps.settings")} title={t(page.titleKey)} />
           {/* Keyed by page so each page settles in when it replaces the last one. */}
           <div key={page.id} className="enter">
-            <Suspense fallback={<Spinner label={t("common.loading")} />}>
+            <Suspense fallback={<LoadingView label={t("common.loading")} />}>
               <page.Component />
             </Suspense>
           </div>

@@ -66,7 +66,8 @@ fn current_session(headers: &HeaderMap) -> Result<SessionToken, DomainError> {
     crate::auth::read_token(headers).ok_or(DomainError::Unauthorized)
 }
 
-fn rfc3339(t: SystemTime) -> String {
+/// RFC 3339 UTC, the API's date format.
+pub(crate) fn rfc3339(t: SystemTime) -> String {
     let secs = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     OffsetDateTime::from_unix_timestamp(i64::try_from(secs).unwrap_or(i64::MAX))
         .ok()

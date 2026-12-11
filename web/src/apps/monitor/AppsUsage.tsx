@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AppIcon, Card, EmptyState, Segmented, Spinner } from "@/design";
+import { AppIcon, Card, EmptyState, LoadingView, Segmented } from "@/design";
 import { Boxes, CircleAlert, Container } from "@/design/icons";
 import { t } from "@/i18n";
 import { usePresence } from "@/lib/appJobs/usePresence";
@@ -41,7 +41,7 @@ export function AppsUsage() {
       </div>
       <Card padding="none" className={styles.tableCard}>
         {!sorted ? (
-          <Spinner label={t("common.loading")} className={styles.spinner} />
+          <LoadingView label={t("common.loading")} />
         ) : (
           <table className={styles.table}>
             <thead>

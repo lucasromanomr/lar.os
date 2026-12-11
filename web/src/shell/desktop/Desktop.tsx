@@ -26,6 +26,8 @@ import { StatusPill } from "./StatusPill";
 import { useDesktopShortcuts } from "./useDesktopShortcuts";
 import { useWindowManager } from "./useWindowManager";
 import { useWorkspaceBounds } from "./useWorkspaceBounds";
+import { Grabber } from "./immersive/Grabber";
+import { useImmersive } from "./immersive/useImmersive";
 import { DesktopBackdrop } from "./widgets/DesktopBackdrop";
 import { Widgets } from "./widgets/Widgets";
 import { Window } from "./window/Window";
@@ -42,38 +44,35 @@ export function Desktop({ user, onSignOut }: ShellProps) {
   const [launcher, setLauncher] = useState(false);
   const [palette, setPalette] = useState(false);
   const mission = useMissionControl();
-  // Mission Control and the launcher never show together: entering it (shortcut, Dock or
-  // palette) closes the launcher. Adjusting state during render, no effect needed.
+  // Mission Control closes the launcher (adjusting state during render, no effect needed).
   if (mission.active && launcher) setLauncher(false);
   const { links } = useLinks();
+  const { snap } = wm;
+  const immersive = useImmersive(wm.top, mission.active, useCallback((id: string) => snap(id, "maximize"), [snap]));
   useDesktopShortcuts(wm);
   usePaletteShortcut(useCallback(() => setPalette((v) => !v), []));
 
   // Tiles only for windows on screen, in opening order so they keep their places.
   const windows = wm.state.windows;
-  const tiles = useMemo(
-    () => (mission.active && bounds ? overviewLayout(windows.filter((w) => !w.minimized), bounds) : []),
-    [mission.active, bounds, windows],
-  );
+  const tiles = useMemo(() => (mission.active && bounds ? overviewLayout(windows.filter((w) => !w.minimized), bounds) : []), [mission.active, bounds, windows]);
 
   // Opening an app from anywhere (launcher, menu, palette) dismisses the launcher and leaves
   // Mission Control, so the window shows in front instead of under them or as a tile.
   const { open: openWindow } = wm;
   const { active: missionActive, hide: hideMission } = mission;
-  const open = useCallback(
-    (id: string) => {
-      setLauncher(false);
-      if (missionActive) hideMission();
-      openWindow(id);
-    },
-    [missionActive, hideMission, openWindow],
-  );
+  const { closeDock } = immersive;
+  const open = useCallback((id: string) => {
+    setLauncher(false);
+    closeDock();
+    if (missionActive) hideMission();
+    openWindow(id);
+  }, [missionActive, hideMission, openWindow, closeDock]);
 
   useOpenAppRequests(open);
   const commands = usePaletteCommands({ openApp: open, showMissionControl: mission.show, signOut: onSignOut });
 
   return (
-    <div className={styles.desktop}>
+    <div className={styles.desktop} data-immersive={immersive.active ? "" : undefined} data-dock-shown={immersive.dockShown ? "" : undefined}>
       <Wallpaper />
       <DesktopBackdrop />
       <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
@@ -86,7 +85,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       <Isolate name="widgets">
         <Widgets summary={summary} />
       </Isolate>
-      <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")}>
+      <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")} onPointerDownCapture={immersive.dockShown ? immersive.hideDock : undefined}>
         {bounds && <SnapPreview zone={preview?.zone ?? null} bounds={bounds} />}
         {bounds && <SnapBar bounds={bounds} visible={preview?.bar ?? false} active={preview?.cell ?? null} />}
         {mission.active && <MissionControl tiles={tiles} onClose={mission.hide} />}
@@ -125,6 +124,7 @@ export function Desktop({ user, onSignOut }: ShellProps) {
       <Isolate name="clock">
         <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
       </Isolate>
+      {immersive.active && !immersive.dockShown && !launcher && <Grabber onShow={immersive.showDock} />}
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
       {/* Mounted only while open, so every session starts with an empty search. */}
       {palette && <CommandPalette open onOpenChange={setPalette} commands={commands} />}

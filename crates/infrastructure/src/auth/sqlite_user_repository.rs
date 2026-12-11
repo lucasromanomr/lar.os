@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::auth::{Credentials, User, UserRepository, Username};
+use lar_domain::auth::{Credentials, Role, User, UserRepository, Username};
 use sqlx::SqlitePool;
 
 /// Accounts in the `auth_users` table.
@@ -20,16 +20,19 @@ struct UserRow {
     id: i64,
     username: String,
     password_hash: String,
+    role: String,
 }
 
 impl UserRow {
     fn into_credentials(self) -> Result<Credentials, DomainError> {
         let username =
             Username::parse(&self.username).map_err(|e| DomainError::external("stored username", e))?;
+        let role = Role::parse(&self.role).map_err(|e| DomainError::external("stored role", e))?;
         Ok(Credentials {
             user: User {
                 id: self.id,
                 username,
+                role,
             },
             password_hash: self.password_hash,
         })
@@ -65,17 +68,21 @@ impl UserRepository for SqliteUserRepository {
         Ok(User {
             id,
             username: username.clone(),
+            // The first account always runs the server.
+            role: Role::Admin,
         })
     }
 
     async fn find_credentials(&self, username: &Username) -> Result<Option<Credentials>, DomainError> {
-        sqlx::query_as::<_, UserRow>("SELECT id, username, password_hash FROM auth_users WHERE username = ?")
-            .bind(username.as_str())
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(db)?
-            .map(UserRow::into_credentials)
-            .transpose()
+        sqlx::query_as::<_, UserRow>(
+            "SELECT id, username, password_hash, role FROM auth_users WHERE username = ?",
+        )
+        .bind(username.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(db)?
+        .map(UserRow::into_credentials)
+        .transpose()
     }
 }
 

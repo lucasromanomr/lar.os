@@ -2,7 +2,7 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::auth::{SessionStore, SessionToken, User, Username};
+use lar_domain::auth::{Role, SessionStore, SessionToken, User, Username};
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 
@@ -66,8 +66,8 @@ impl SessionStore for SqliteSessionStore {
     }
 
     async fn find_user(&self, token: &SessionToken, now: SystemTime) -> Result<Option<User>, DomainError> {
-        let row: Option<(i64, String)> = sqlx::query_as(
-            "SELECT u.id, u.username FROM auth_sessions s
+        let row: Option<(i64, String, String)> = sqlx::query_as(
+            "SELECT u.id, u.username, u.role FROM auth_sessions s
              JOIN auth_users u ON u.id = s.user_id
              WHERE s.token_hash = ? AND s.expires_at > ?",
         )
@@ -76,10 +76,11 @@ impl SessionStore for SqliteSessionStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(db)?;
-        row.map(|(id, username)| {
+        row.map(|(id, username, role)| {
             let username =
                 Username::parse(&username).map_err(|e| DomainError::external("stored username", e))?;
-            Ok(User { id, username })
+            let role = Role::parse(&role).map_err(|e| DomainError::external("stored role", e))?;
+            Ok(User { id, username, role })
         })
         .transpose()
     }

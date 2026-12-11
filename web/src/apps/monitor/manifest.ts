@@ -5,6 +5,7 @@ import type { AppManifest } from "../types";
 export const monitor: AppManifest = {
   id: "monitor",
   titleKey: "apps.monitor",
+  adminOnly: true,
   icon: Activity,
   tone: "teal",
   pinned: true,
