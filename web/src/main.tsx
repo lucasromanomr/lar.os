@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { SharePage } from "./apps/files/public/SharePage";
 import { shareTokenFrom } from "./apps/files/public/shareToken";
-import { initAppearance, initDensity, initFont, initIconSize, initMotion, setAppearanceChooser } from "./design";
+import { initAppearance, initDensity, initFont, initIconPack, initIconSize, initMotion, setAppearanceChooser } from "./design";
 import { locale } from "./i18n";
 import { blockZoom } from "./pwa/noZoom";
 import { initPwaState } from "./pwa/pwaStore";
@@ -31,9 +31,11 @@ watchDisplayCorners();
 
 const shareToken = shareTokenFrom(window.location.pathname);
 const root = document.getElementById("root");
-if (root) {
+// The first paint waits for a chosen icon pack (one small chunk) so icons don't swap after it.
+void initIconPack().then(() => {
+  if (!root) return;
   createRoot(root).render(
     // `/s/<token>` is a public share page for visitors without an account: no sign-in, no shell.
     <StrictMode>{shareToken ? <SharePage token={shareToken} /> : <App />}</StrictMode>,
   );
-}
+});
