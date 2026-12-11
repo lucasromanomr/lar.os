@@ -14,6 +14,7 @@ import { dnsMock } from "./mocks/dns";
 import { dockerSpaceMock } from "./mocks/dockerSpace";
 import { sshMock } from "./mocks/ssh";
 import { accountMock } from "./mocks/account";
+import { secondFactorMock, twoFactorMock } from "./mocks/twoFactor";
 import { usersMock } from "./mocks/users";
 import { filesMock } from "./mocks/files";
 import { factoryResetMock } from "./mocks/factoryReset";
@@ -27,7 +28,7 @@ import { updatesMock } from "./mocks/updates";
 import { storeSourcesMock } from "./mocks/storeSources";
 
 /** Per-feature mocks, asked in order once the request is signed in. */
-const FEATURE_MOCKS: readonly MockRoute[] = [accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock];
+const FEATURE_MOCKS: readonly MockRoute[] = [twoFactorMock, accountMock, usersMock, desktopMock, settingsMock, appComposeMock, disksMock, filesMock, remoteMountsMock, powerMock, remoteAccessMock, dockerSpaceMock, updatesMock, storeSourcesMock, factoryResetMock, journalMock, sshMock, dnsMock];
 import { networkMock } from "./mockNetwork";
 import { sharesMock } from "./mockShares";
 import { appsMockRoute } from "./mockApps";
@@ -123,9 +124,11 @@ function route(method: string, url: URL, body: unknown): Response {
     const { username, password } = body as Credentials;
     if (password === "wrong") return json(401, { error: "invalid credentials", code: "unauthorized" });
     if (password === "toomany") return json(429, { error: "too many attempts", code: "rate_limited" });
+    if (password === "twofactor") return json(200, { challenge: "mock-challenge" });
     setUser(username);
     return json(path.endsWith("setup") ? 201 : 200, { username, role: mockRole() });
   }
+  if (method === "POST" && path === "/api/v1/auth/two-factor") return secondFactorMock(body, () => setUser("lucas"));
   if (method === "POST" && path === "/api/v1/auth/logout") {
     setUser(null);
     return new Response(null, { status: 204 });

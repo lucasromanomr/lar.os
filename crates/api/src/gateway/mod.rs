@@ -16,6 +16,7 @@ use axum::Router;
 use axum::routing::{get, patch};
 use lar_application::auth::{Authenticate, Login, Logout};
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
+use lar_application::two_factor::FinishSignIn;
 use lar_domain::gateway::Route;
 use serde::Serialize;
 use ts_rs::TS;
@@ -36,6 +37,8 @@ pub struct GatewayState {
     pub delete: DeleteRoute,
     pub resolve: ResolveRoute,
     pub login: Login,
+    /// The code step for two-factor users; `None` leaves them unable to pass the gate.
+    pub finish_sign_in: Option<FinishSignIn>,
     pub logout: Logout,
     pub authenticate: Authenticate,
     pub upstreams: Upstreams,

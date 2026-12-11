@@ -56,6 +56,9 @@ changes in Account. Each other row has a menu:
 
 `GET /api/v1/auth/status` and the sign-in answers carry the user's `role` (`admin` or `member`).
 
+An administrator can also turn off another user's two-factor authentication when they lost
+their phone and recovery codes (see [two-factor.md](two-factor.md)).
+
 ## Storage
 `auth_users.role` (`admin` or `member`, default `admin` for the accounts made before it).
 

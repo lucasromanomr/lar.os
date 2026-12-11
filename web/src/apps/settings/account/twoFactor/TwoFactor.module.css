@@ -1,0 +1,55 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.scan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.secret {
+  font-family: var(--font-mono);
+  font-size: var(--text-footnote);
+  color: var(--label-2);
+  text-align: center;
+  user-select: all;
+  word-break: break-all;
+}
+
+.codesBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.codes {
+  --sq-r: var(--radius-md);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  font-family: var(--font-mono);
+  font-size: var(--text-callout);
+  list-style: none;
+  text-align: center;
+  user-select: all;
+}
+
+.codeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.error {
+  color: var(--red);
+  font-size: var(--text-footnote);
+}

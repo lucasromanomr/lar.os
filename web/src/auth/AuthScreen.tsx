@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { Logo } from "@/shell/common/Logo";
 import { Wallpaper } from "@/shell/common/Wallpaper";
 import { authErrorKey } from "./authError";
+import { CodeStep } from "./CodeStep";
 import { type SetupProblem, setupProblem } from "./setupRules";
 import styles from "./AuthScreen.module.css";
 
@@ -20,6 +21,8 @@ export function AuthScreen({ mode, onDone }: Props) {
   // The message and the field it is shown under.
   const [error, setError] = useState<{ field: SetupProblem["field"]; text: string } | undefined>();
   const [busy, setBusy] = useState(false);
+  // Set when the password was right and the account asks for a two-factor code.
+  const [challenge, setChallenge] = useState<string | null>(null);
   const setup = mode === "setup";
 
   const submit = async (event: FormEvent) => {
@@ -30,13 +33,32 @@ export function AuthScreen({ mode, onDone }: Props) {
     setError(undefined);
     try {
       const credentials = { username: username.trim(), password };
-      onDone(setup ? await api.setup(credentials) : await api.login(credentials));
+      const reply = setup ? await api.setup(credentials) : await api.login(credentials);
+      if ("challenge" in reply) {
+        setChallenge(reply.challenge);
+        setBusy(false);
+        return;
+      }
+      onDone(reply);
     } catch (e) {
       setError({ field: setup ? "confirm" : "password", text: t(authErrorKey(e)) });
       setBusy(false);
     }
   };
 
+  const restart = (message?: string) => {
+    setChallenge(null);
+    setPassword("");
+    setError(message ? { field: "password", text: message } : undefined);
+  };
+  if (challenge) {
+    return (
+      <main className={styles.screen}>
+        <Wallpaper />
+        <CodeStep challenge={challenge} onDone={onDone} onRestart={restart} />
+      </main>
+    );
+  }
   return (
     <main className={styles.screen}>
       <Wallpaper />

@@ -33,10 +33,11 @@ Lucas asked whether parts of LarOS should become separate, reusable modules, whi
 | `lar-docker` | Docker Engine client wrapper (containers, stats, logs, events) | apps, migration (adopting containers) |
 | `lar-importers` | Readers for Home io, CasaOS, umbrelOS and ZimaOS data | migration |
 | `lar-proxy` | Host-based reverse proxy core and forward-auth hook | gateway |
+| `lar-totp` | RFC 6238 one-time codes, base32 keys, `otpauth://` URIs | two-factor sign-in |
 
 Each is extracted by the thread that owns the feature, when the criteria hold.
 
-**Extracted so far:** `lar-compose` started with the `docker run` and form converters for custom apps. The compose renderer stays in `lar-domain` for now, because its port moves, data paths and permission rules are Lar's own. The i18n catalogs stay in `web/` (they are TypeScript and UI-only).
+**Extracted so far:** `lar-totp` (two-factor sign-in) is complete. `lar-compose` started with the `docker run` and form converters for custom apps. The compose renderer stays in `lar-domain` for now, because its port moves, data paths and permission rules are Lar's own. The i18n catalogs stay in `web/` (they are TypeScript and UI-only).
 
 ## Consequences
 - Faster incremental builds and smaller blast radius when a library changes.

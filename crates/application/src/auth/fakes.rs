@@ -54,7 +54,7 @@ impl PasswordHasher for PlainHasher {
 }
 
 #[derive(Debug, Default)]
-pub struct MemoryUsers(Mutex<Vec<Credentials>>);
+pub struct MemoryUsers(pub(crate) Mutex<Vec<Credentials>>);
 
 #[async_trait]
 impl UserRepository for MemoryUsers {

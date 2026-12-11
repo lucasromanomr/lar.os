@@ -33,6 +33,7 @@ pub mod system;
 pub mod tailscale;
 pub mod terminal;
 pub mod trial;
+pub mod two_factor;
 pub mod updates;
 pub mod users;
 pub mod volumes;
@@ -52,6 +53,14 @@ pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .nest("/api/v1/account", account::routes(state.account.clone()))
         .nest("/api/v1/users", users::routes(state.users))
+        .nest(
+            two_factor::ACCOUNT_PREFIX,
+            two_factor::routes(state.two_factor.clone()),
+        )
+        .nest(
+            two_factor::ADMIN_PREFIX,
+            two_factor::admin_routes(state.two_factor.clone()),
+        )
         .nest("/api/v1/system", system::routes(state.system))
         .nest("/api/v1/files", files::routes(state.files))
         .nest("/api/v1/media", media::routes(state.media))
@@ -105,6 +114,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(|| async { "ok" }))
         .merge(acme_challenges)
         .nest("/api/v1/auth", auth::routes(state.auth))
+        .nest(
+            two_factor::PUBLIC_PREFIX,
+            two_factor::public_routes(state.two_factor),
+        )
         // Public: visitors of share links have no session (docs/features/share-links.md).
         .nest(
             share_links::PUBLIC_PREFIX,
