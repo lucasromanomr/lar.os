@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use lar_domain::DomainError;
 use lar_domain::auth::{Clock, PasswordHasher, SessionStore, TokenSource, UserRepository, Username};
+use lar_domain::notifications::{Category, Level, NewNotification, Notifier};
 
 use super::{SignedIn, start_session};
 use crate::two_factor::SecondFactorGate;
@@ -24,6 +25,7 @@ pub struct Login {
     // shortcut: in-memory and per process, so a restart forgets failures; persist if that matters.
     attempts: Arc<Mutex<HashMap<IpAddr, Vec<SystemTime>>>>,
     second_factor: Option<SecondFactorGate>,
+    notifier: Option<Arc<dyn Notifier>>,
 }
 
 /// What a right password leads to.
@@ -60,6 +62,7 @@ impl Login {
             tokens,
             attempts: Arc::default(),
             second_factor: None,
+            notifier: None,
         }
     }
 
@@ -72,6 +75,13 @@ impl Login {
         self
     }
 
+    /// Reports addresses that hit the failure limit (`sign_in_blocked`).
+    #[must_use]
+    pub fn with_notifier(mut self, notifier: Arc<dyn Notifier>) -> Self {
+        self.notifier = Some(notifier);
+        self
+    }
+
     /// Unknown user and wrong password give the same `Unauthorized`.
     pub async fn execute(
         &self,
@@ -80,13 +90,16 @@ impl Login {
         client: IpAddr,
     ) -> Result<LoginOutcome, DomainError> {
         // Counted before checking, so parallel guesses cannot slip past the limit.
-        self.begin_attempt(client)?;
+        let attempt = self.begin_attempt(client)?;
         let credentials = match Username::parse(username) {
             Ok(name) => self.users.find_credentials(&name).await?,
             Err(_) => None,
         };
         let hash = credentials.as_ref().map(|c| c.password_hash.as_str());
         if !self.hasher.verify(password, hash).await? {
+            if attempt == MAX_FAILURES {
+                self.report_blocked(client, username).await;
+            }
             return Err(DomainError::Unauthorized);
         }
         let Some(credentials) = credentials else {
@@ -102,8 +115,24 @@ impl Login {
         Ok(LoginOutcome::SignedIn(signed_in))
     }
 
-    /// Records an attempt from `client`, or refuses if it already failed too often.
-    fn begin_attempt(&self, client: IpAddr) -> Result<(), DomainError> {
+    /// Tells the administrators once per block, at the failure that starts it.
+    async fn report_blocked(&self, client: IpAddr, username: &str) {
+        let Some(notifier) = &self.notifier else { return };
+        let username: String = username.chars().take(64).collect();
+        let n = NewNotification::new(
+            Category::Security,
+            Level::Warning,
+            "sign_in_blocked",
+            format!("{MAX_FAILURES} failed sign-ins from {client}; blocked for 15 minutes"),
+        )
+        .with("address", client)
+        .with("username", username);
+        notifier.notify(n).await;
+    }
+
+    /// Records an attempt from `client`, or refuses if it already failed too
+    /// often. Gives the attempt's number inside the window.
+    fn begin_attempt(&self, client: IpAddr) -> Result<usize, DomainError> {
         let now = self.clock.now();
         let mut attempts = self.attempts();
         // A clock that went backwards counts the attempt as recent.
@@ -117,7 +146,7 @@ impl Login {
             return Err(DomainError::RateLimited);
         }
         times.push(now);
-        Ok(())
+        Ok(times.len())
     }
 
     fn attempts(&self) -> std::sync::MutexGuard<'_, HashMap<IpAddr, Vec<SystemTime>>> {
@@ -175,6 +204,32 @@ mod tests {
         // The window passes and the client may try again.
         f.clock.advance(WINDOW);
         assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+    }
+
+    /// Keeps every notification.
+    #[derive(Default)]
+    struct Inbox(Mutex<Vec<NewNotification>>);
+
+    #[async_trait::async_trait]
+    impl Notifier for Inbox {
+        async fn notify(&self, n: NewNotification) {
+            self.0.lock().unwrap().push(n);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_failure_that_starts_a_block_is_reported_once() {
+        let f = Fakes::with_user("lucas", "secret-pass").await;
+        let inbox = Arc::new(Inbox::default());
+        let login = f.login().with_notifier(inbox.clone());
+        for _ in 0..MAX_FAILURES + 2 {
+            let _ = login.execute("lucas", "wrong-pass", HOME).await;
+        }
+        let sent = inbox.0.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].code, "sign_in_blocked");
+        assert_eq!(sent[0].param("address"), Some("192.168.0.10"));
+        assert_eq!(sent[0].param("username"), Some("lucas"));
     }
 
     #[tokio::test]
