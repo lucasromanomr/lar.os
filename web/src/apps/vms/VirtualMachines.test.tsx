@@ -32,6 +32,32 @@ describe("VirtualMachines", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Start" })).toBeNull());
   });
 
+  it("makes Home Assistant and shows its download", async () => {
+    useMock();
+    render(<VirtualMachines />);
+    fireEvent.click(await screen.findByRole("button", { name: "New Machine" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create" }));
+    // The mock already runs a machine with the suggested name.
+    expect(await screen.findByText("There is already a machine called home-assistant.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "ha2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(sent[1]).toContain('POST /api/v1/vms {"name":"ha2"'));
+    expect((await screen.findAllByText(/Downloading \d+%/)).length).toBeGreaterThan(0);
+  });
+
+  it("shows a failed creation with its reason and clears it", async () => {
+    useMock();
+    render(<VirtualMachines />);
+    fireEvent.click(await screen.findByRole("button", { name: "New Machine" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Installer (ISO)" }));
+    fireEvent.change(screen.getByLabelText("ISO path in Files"), { target: { value: "isos/x.iso" } });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "fail" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText(/could not be downloaded/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(screen.queryByText("fail")).toBeNull());
+  });
+
   it("shows what is missing on a host without the packages", async () => {
     useMock();
     sessionStorage.setItem("lar.mock.vms", "missing");

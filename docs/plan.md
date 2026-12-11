@@ -84,13 +84,13 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 | L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) ✅ | Apps and Store |
 | L17 | File share links with expiry and password | Files app |
 | L19 | Cloud drive as a location in Files (via rclone) | Files app |
-| L21 | Scheduled tasks | Core |
+| L21 | Scheduled tasks ✅ (daily and periodic automations, `docs/features/automations.md`) | Core |
 | L23 | Music that keeps playing, PDF thumbnails ✅ | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
 | — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info, sidebar, compress and extract API ⏳) | Files app |
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
-| — | Virtual machines (libvirt) 🔄: support check, list, power, delete; next: create, console | Apps and Store |
+| — | Virtual machines (libvirt) 🔄: support check, list, power, delete, create (ISO, Home Assistant OS); next: console | Apps and Store |
 | — | MCP with per-agent keys and action approval (API tokens, MCP, approvals 🔄) | Core |
 
 ## Stage 7: Migration 🔄
@@ -116,11 +116,11 @@ After parity. Order follows value and effort in the benchmark.
 | Item | What | Front |
 |---|---|---|
 | D1 | Monitor card with LarOS's own resource usage ✅ | Core |
-| D2 | Timeline of every change with Undo | Core |
+| D2 | Timeline of every change with Undo — 🟡 timeline done (`docs/features/activity.md`); Undo to do | Core |
 | D3 | App update with automatic rollback | Apps and Store |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |
 | D6 | Automatic monthly restore test | Core |
-| D8 | "When, then" automations | Core |
+| D8 | "When, then" automations ✅ (`docs/features/automations.md`) | Core |
 | D10 | Passkeys and single sign-on for apps | Core + Remote access |
 | D11 | MCP scoped per app with dry-run mode | Core |
 | D12 | Health in plain language | Interface |

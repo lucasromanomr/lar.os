@@ -1,0 +1,21 @@
+.lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail {
+  color: var(--label);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  list-style: none;
+  padding: var(--space-3) 0;
+  color: var(--label-2);
+}
+
+.moreRow {
+  list-style: none;
+  padding: var(--space-3) 0;
+  border-top: 0.5px solid var(--separator);
+}
