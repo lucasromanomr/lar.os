@@ -2,12 +2,13 @@ import { useEffect, useId, useState } from "react";
 import { api } from "@/api/client";
 import type { SettingsDto as Settings } from "@/api/generated/SettingsDto";
 import { settingsApi } from "@/api/settings";
+import { openSettingsPage } from "@/apps/settings/navigation";
 import { Button, Spinner, cx, getAppearance } from "@/design";
 import { t } from "@/i18n";
 import { Logo } from "@/shell/common/Logo";
 import { Wallpaper } from "@/shell/common/Wallpaper";
 import { AppearanceStep } from "./AppearanceStep";
-import { DoneStep } from "./DoneStep";
+import { DoneStep, type WelcomeDestination } from "./DoneStep";
 import { LanguageStep } from "./LanguageStep";
 import { ServerStep } from "./ServerStep";
 import { STEPS, type Step, nextStep, previousStep, storeStep, storedStep } from "./steps";
@@ -42,10 +43,17 @@ export function Welcome({ onDone }: Props) {
     setServerSaved(true);
     go("appearance");
   };
-  const finish = () => {
+  const finish = (destination?: WelcomeDestination) => {
     const { theme, accent } = getAppearance();
     // The look chosen here becomes the default for other devices too; best effort.
     void settingsApi.patch({ theme, accent }).catch(() => undefined);
+    if (destination) {
+      // The shell is not mounted yet. Its existing launch request opens the app when it is ready.
+      const url = new URL(location.href);
+      if (destination === "backups") openSettingsPage("backups");
+      url.searchParams.set("open", destination === "backups" ? "settings" : destination);
+      history.replaceState(history.state, "", url);
+    }
     storeStep(null);
     onDone();
   };
@@ -77,7 +85,7 @@ export function Welcome({ onDone }: Props) {
                 ) : (
                   <Spinner label={t("welcome.loading")} />
                 ))}
-              {step === "done" && <DoneStep />}
+              {step === "done" && <DoneStep onChoose={finish} />}
             </div>
           )}
         </div>
@@ -89,7 +97,7 @@ export function Welcome({ onDone }: Props) {
           )}
           {step === "server" && <Button variant="primary" type="submit" form={formId} disabled={busy || !loaded}>{t("welcome.continue")}</Button>}
           {step === "appearance" && <Button variant="primary" onClick={() => go("done")}>{t("welcome.continue")}</Button>}
-          {step === "done" && <Button variant="primary" onClick={finish}>{t("welcome.start")}</Button>}
+          {step === "done" && <Button variant="primary" onClick={() => finish()}>{t("welcome.start")}</Button>}
         </footer>
       </section>
     </div>

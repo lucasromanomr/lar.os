@@ -49,6 +49,16 @@
   padding: 0 var(--space-6) var(--space-6);
 }
 
+.attention {
+  margin: 0 var(--space-6) var(--space-4);
+}
+
+.attentionMessage {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .tableBar {
   display: flex;
   align-items: center;

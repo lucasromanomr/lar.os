@@ -74,7 +74,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 
 | Item | What | Front |
 |---|---|---|
-| L8 | First-run wizard (time zone, disk, remote access, 2FA, first app, restore) — 🟡 language, name, time zone and appearance done | Interface + Core |
+| L8 | First-run wizard — language, name, time zone, appearance and shortcuts to Files, the Store and Backups ✅. Disk, remote access and 2FA setup remain open. | Interface + Core |
 | L9 | Export and import settings with a password ✅ (Settings › Advanced, `docs/features/settings-transfer.md`) | Core |
 | L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 — ✅ search on desktop and handheld (`docs/features/global-search.md`), FTS5 file index with background pass (`docs/features/file-index.md`) | Core + Interface |
@@ -134,7 +134,7 @@ After parity. Order follows value and effort in the benchmark.
 | D8 | "When, then" automations ✅ (`docs/features/automations.md`) | Core |
 | D10 | Passkeys and single sign-on for apps | Core + Remote access |
 | D11 | MCP scoped per app with dry-run mode | Core |
-| D12 | Health in plain language | Interface |
+| D12 | Monitor overview shows storage, backup and configured public access checks with links to act ✅ | Interface |
 | D13 | Power and cost | Disk, network and settings |
 | D15 | Backup between friends over the tailnet | Core |
 | D16 | Brazilian catalog section | Apps and Store |

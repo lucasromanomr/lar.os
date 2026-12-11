@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setTransport } from "@/api/client";
 import { settingsMock } from "@/api/mocks/settings";
+import * as settingsNavigation from "@/apps/settings/navigation";
 import { getServerSettings, resetServerSettings } from "@/shell/common/serverSettings";
 import { storeStep, storedStep } from "./steps";
 import { Welcome } from "./Welcome";
@@ -33,6 +34,7 @@ describe("Welcome", () => {
     vi.restoreAllMocks();
     resetServerSettings();
     storeStep(null);
+    history.replaceState(null, "", "/");
     patches.length = 0;
     trial = false;
   });
@@ -78,6 +80,27 @@ describe("Welcome", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(screen.getByText("LarOS is ready")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+  it.each([
+    ["Open Files", "files"],
+    ["Find your first app", "store"],
+    ["Recover from backup", "settings"],
+  ])("closes the wizard and launches the right destination for %s", (label, app) => {
+    const onDone = vi.fn();
+    const settings = vi.spyOn(settingsNavigation, "openSettingsPage");
+    history.replaceState(null, "", "/?debug=viewport");
+    storeStep("done");
+    render(<Welcome onDone={onDone} />);
+
+    fireEvent.click(screen.getByRole("button", { name: label }));
+
+    const params = new URLSearchParams(location.search);
+    expect(params.get("open")).toBe(app);
+    expect(params.get("debug")).toBe("viewport");
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(storedStep()).toBeNull();
+    expect(settings.mock.calls).toEqual(app === "settings" ? [["backups"]] : []);
   });
 
   it("keeps saved server settings when going back", async () => {
