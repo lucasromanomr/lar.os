@@ -1,8 +1,7 @@
 # Testing
 
-Every layer of LarOS has unit tests, and both suites run locally with one command before a PR
-(the repository has no CI service; see AGENTS.md section 9). This page says where tests live,
-how to run them, what coverage looks like today and the rules for new code.
+Every layer of LarOS has unit tests. Run both suites locally before a PR. GitHub Actions
+runs the same `server` and `web` checks on every PR (see AGENTS.md section 9).
 
 ## How tests are organised
 
@@ -27,7 +26,11 @@ component measures itself.
 | Command | What it runs | When |
 |---|---|---|
 | `scripts/test.sh` | `cargo test --workspace`, then `npm test` in `web/` | While working: fast feedback, no fmt, clippy or build. Extra arguments go to `cargo test` (`scripts/test.sh files::`). |
-| `scripts/ci.sh` | fmt, clippy `-D warnings`, all Rust tests, architecture and migration checks, generated types, web typecheck, lint, tests with the coverage floor, build | Before every PR; the result goes in the PR description. |
+| `scripts/ci.sh` | fmt, clippy `-D warnings`, default Rust tests, architecture and migration checks, generated types, web typecheck, lint, coverage, build and installer fixtures | Before every PR; the result goes in the PR description. |
+| `scripts/ci.sh backups` | Real restic integration tests, including a verified settings copy | Backup, file storage or settings-transfer changes. |
+| `scripts/ci.sh docker` | App install, failed update, rollback and removal on real Docker | Apps, Store or Compose changes. Run against a disposable daemon. |
+| `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |
+| `npm --prefix web run lint:design -- origin/main` | CSS token references and new fixed spacing against `origin/main` | Stylesheet and design-system changes. |
 | `scripts/coverage.sh` | Both suites with coverage | When checking what a change leaves untested. Slow (the server is rebuilt with instrumentation). |
 | `cd web && npm run coverage` | Web tests with coverage and the floor | Web only. |
 
@@ -43,6 +46,23 @@ server (`<target>` is `CARGO_TARGET_DIR`, or `target`), and in `web/coverage/` f
 (git-ignored). Route tests, `tests/` folders and fake ports (`fake.rs`, `fakes*.rs`) are left out
 of the server numbers; the development fake backend (`web/src/api/mock*`) is left out of the web
 numbers.
+
+## Targeted checks in pull requests
+
+The required `server` and `web` jobs always run. They use `scripts/ci-areas.sh` to select
+additional steps from the net changes against the PR base. Shared Rust dependencies,
+migrations and server wiring select both real integrations. A partial checkout that cannot
+compare the base selects the extra checks. For the CSS spacing comparison, fetch the PR base
+if it is missing locally.
+
+- The backup step installs restic on the runner. The four real tests fail if it cannot run.
+- The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
+  Tests that install a mutable third-party catalog remain available separately.
+- The installer and site step uses local fixtures for package availability and the browser clipboard.
+- The design step checks space, radius and control token references across the app
+  stylesheets. For `margin`, `padding` and `gap`, it rejects new nonzero fixed lengths
+  outside the token definitions. It compares declarations with the base so existing fixed
+  spacing can migrate gradually. Zero and relative layout values such as percentages are allowed.
 
 ## Coverage today
 

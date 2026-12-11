@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+selector=$(cd "$(dirname "$0")" && pwd)/ci-areas.sh
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+cd "$scratch"
+git init --quiet --initial-branch=main
+git config user.name 'CI fixture'
+git config user.email 'ci-fixture@example.invalid'
+mkdir -p web/src
+touch web/src/existing.css
+git add .
+git commit --quiet -m 'Create fixture base'
+base=$(git rev-parse HEAD)
+
+check() {
+  local expected actual
+  expected=$(printf '%s\n' "backups=$1" "docker=$2" "design=$3" "installer=$4")
+  actual=$(bash "$selector" "$5")
+  if [[ $actual != "$expected" ]]; then
+    printf 'Expected:\n%s\nGot:\n%s\n' "$expected" "$actual" >&2
+    exit 1
+  fi
+}
+
+change() {
+  git reset --hard --quiet "$base"
+  mkdir -p "$(dirname "$1")"
+  touch "$1"
+  git add "$1"
+  git commit --quiet -m 'Add a fixture path'
+}
+
+change 'docs/New guide.md'
+check false false false false "$base"
+change crates/infrastructure/src/backups/restore.rs
+check true false false false "$base"
+change crates/server/tests/apps_docker.rs
+check false true false false "$base"
+change crates/infrastructure/migrations/example.sql
+check true true false false "$base"
+change web/src/design/tokens/layout.css
+check false false true false "$base"
+change site/index.html
+check false false false true "$base"
+change .github/workflows/ci.yml
+check true true true true "$base"
+
+git reset --hard --quiet "$base"
+git mv web/src/existing.css moved.txt
+git commit --quiet -m 'Move a stylesheet out of the UI'
+check false false true false "$base"
+check true true true true ''
+check true true true true 'missing-base'
+echo 'CI area selection checks passed.'
