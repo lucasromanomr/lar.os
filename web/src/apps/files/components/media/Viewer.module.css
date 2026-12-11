@@ -198,6 +198,7 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, black 60%, transparent);
+  backdrop-filter: blur(12px);
   color: white;
   font-size: var(--text-title3);
   font-weight: var(--weight-semibold);
