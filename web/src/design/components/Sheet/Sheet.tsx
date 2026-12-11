@@ -11,6 +11,8 @@ import styles from "./Sheet.module.css";
 export type SheetProps<T extends string = string> = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Restores the opener when the sheet is controlled outside its subtree. */
+  onCloseAutoFocus?: (event: Event) => void;
   title: string;
   description?: string;
   /** Name of the close button in the header. */
@@ -29,14 +31,14 @@ export type SheetProps<T extends string = string> = {
  * section list and a footer that stays at the bottom (filled by `SheetFooter`). Centred on wide
  * screens, nearly full width on tablets and full screen, inside the safe areas, on phones.
  */
-export function Sheet<T extends string>({ open, onOpenChange, title, description, closeLabel, size = "md", nav, accessory, children }: SheetProps<T>) {
+export function Sheet<T extends string>({ open, onOpenChange, onCloseAutoFocus, title, description, closeLabel, size = "md", nav, accessory, children }: SheetProps<T>) {
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const close = () => onOpenChange(false);
   return (
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
         <Radix.Overlay className={styles.overlay} />
-        <Radix.Content className={cx(styles.sheet, styles[size], nav && styles.withNav, "sq")} onOpenAutoFocus={focusWithoutKeyboard}>
+        <Radix.Content className={cx(styles.sheet, styles[size], nav && styles.withNav, "sq")} onOpenAutoFocus={focusWithoutKeyboard} onCloseAutoFocus={onCloseAutoFocus}>
           <header className={styles.header}>
             <div className={styles.heading}>
               <Radix.Title className={styles.title}>{title}</Radix.Title>

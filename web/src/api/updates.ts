@@ -1,5 +1,6 @@
 // LarOS's own updates (`/api/v1/updates`): status, check now and install.
 import { request } from "./client";
+import type { UpdateProgressDto } from "./generated/UpdateProgressDto";
 import type { UpdateStatusDto } from "./generated/UpdateStatusDto";
 
 const BASE = "/v1/updates";
@@ -8,6 +9,8 @@ const BASE = "/v1/updates";
 export const updatesApi = {
   /** What runs, what is newest on the channel and what the updater is doing. */
   status: () => request<UpdateStatusDto>("GET", BASE),
+  /** The last attempt and its log, even after the server restarts. */
+  progress: (signal?: AbortSignal) => request<UpdateProgressDto | null>("GET", `${BASE}/progress`, undefined, signal),
   /** Asks GitHub now; fails with `update_check_failed` when it cannot. */
   check: () => request<UpdateStatusDto>("POST", `${BASE}/check`),
   /** Starts download, checks and install in the background (202). */

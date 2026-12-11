@@ -44,7 +44,7 @@ impl HttpPackageFetcher {
             .get(url)
             .send()
             .await
-            .map_err(UpdateError::download_failed)?;
+            .map_err(|e| UpdateError::download_failed(e.without_url()))?;
         if !res.status().is_success() {
             return Err(UpdateError::download_failed(format!(
                 "the server answered {}",
@@ -59,7 +59,7 @@ impl HttpPackageFetcher {
         &self,
         mut res: reqwest::Response,
         to: &Path,
-        progress: &Progress,
+        progress: &mut dyn Progress,
     ) -> Result<String, DomainError> {
         let too_big = || UpdateError::download_failed(format!("larger than {} bytes", self.max_bytes));
         let total = res.content_length();
@@ -70,7 +70,12 @@ impl HttpPackageFetcher {
         let mut out = tokio::fs::File::create(to).await.map_err(io)?;
         let mut hash = Sha256::new();
         let mut written: u64 = 0;
-        while let Some(chunk) = res.chunk().await.map_err(UpdateError::download_failed)? {
+        let mut percent = 0;
+        while let Some(chunk) = res
+            .chunk()
+            .await
+            .map_err(|e| UpdateError::download_failed(e.without_url()))?
+        {
             written += chunk.len() as u64;
             if written > self.max_bytes {
                 return Err(too_big());
@@ -78,18 +83,21 @@ impl HttpPackageFetcher {
             hash.update(&chunk);
             out.write_all(&chunk).await.map_err(io)?;
             if let Some(total) = total.filter(|t| *t > 0) {
-                progress(written as f64 / total as f64);
+                let share = (written * 100 / total).min(99) as u8;
+                if share > percent {
+                    progress.downloaded(share).await?;
+                    percent = share;
+                }
             }
         }
         out.sync_all().await.map_err(io)?;
-        progress(1.0);
         Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
     }
 }
 
 #[async_trait]
 impl PackageFetcher for HttpPackageFetcher {
-    async fn fetch(&self, package: &PackageRef, progress: &Progress) -> Result<PathBuf, DomainError> {
+    async fn fetch(&self, package: &PackageRef, progress: &mut dyn Progress) -> Result<PathBuf, DomainError> {
         let checksum = self.get(&package.checksum_url).await?;
         let checksum = read_limited(checksum, MAX_CHECKSUM_BYTES)
             .await
@@ -109,6 +117,10 @@ impl PackageFetcher for HttpPackageFetcher {
                 return Err(e);
             }
         };
+        if let Err(e) = progress.verifying().await {
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(e);
+        }
         if actual != expected {
             let _ = tokio::fs::remove_file(&part).await;
             return Err(UpdateError::checksum_mismatch());
@@ -122,13 +134,30 @@ impl PackageFetcher for HttpPackageFetcher {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
-
     use axum::Router;
     use axum::routing::get;
     use lar_domain::updates::Version;
 
     use super::*;
+
+    #[derive(Default)]
+    struct Recorded {
+        percent: u8,
+        verifying: bool,
+    }
+
+    #[async_trait]
+    impl Progress for Recorded {
+        async fn downloaded(&mut self, percent: u8) -> Result<(), DomainError> {
+            self.percent = percent;
+            Ok(())
+        }
+
+        async fn verifying(&mut self) -> Result<(), DomainError> {
+            self.verifying = true;
+            Ok(())
+        }
+    }
 
     const BODY: &[u8] = b"pretend this is a gzip archive";
     const NAME: &str = "lar-0.2.0-aarch64.tar.gz";
@@ -162,14 +191,13 @@ mod tests {
     async fn downloads_and_verifies() {
         let base = serve(format!("{}  {NAME}\n", sha(BODY))).await;
         let dir = tempfile::tempdir().unwrap();
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let record = seen.clone();
-        let progress = move |share: f64| record.lock().unwrap().push(share);
+        let mut progress = Recorded::default();
         let fetcher = HttpPackageFetcher::new(dir.path().join("updates")).unwrap();
-        let path = fetcher.fetch(&package(&base), &progress).await.unwrap();
+        let path = fetcher.fetch(&package(&base), &mut progress).await.unwrap();
         assert_eq!(path, dir.path().join("updates").join(NAME));
         assert_eq!(std::fs::read(&path).unwrap(), BODY);
-        assert_eq!(seen.lock().unwrap().last(), Some(&1.0));
+        assert_eq!(progress.percent, 99);
+        assert!(progress.verifying);
     }
 
     #[tokio::test]
@@ -177,7 +205,10 @@ mod tests {
         let base = serve(format!("{}  {NAME}\n", sha(b"something else"))).await;
         let dir = tempfile::tempdir().unwrap();
         let fetcher = HttpPackageFetcher::new(dir.path()).unwrap();
-        let err = fetcher.fetch(&package(&base), &|_| {}).await.unwrap_err();
+        let err = fetcher
+            .fetch(&package(&base), &mut Recorded::default())
+            .await
+            .unwrap_err();
         assert_eq!(err.code(), Some("update_checksum_mismatch"));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
@@ -187,13 +218,16 @@ mod tests {
         let base = serve(format!("{}  {NAME}\n", sha(BODY))).await;
         let dir = tempfile::tempdir().unwrap();
         let small = HttpPackageFetcher::with_limit(dir.path(), 4).unwrap();
-        let err = small.fetch(&package(&base), &|_| {}).await.unwrap_err();
+        let err = small
+            .fetch(&package(&base), &mut Recorded::default())
+            .await
+            .unwrap_err();
         assert_eq!(err.code(), Some("update_download_failed"));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 
         let gone = HttpPackageFetcher::new(dir.path()).unwrap();
         let err = gone
-            .fetch(&package("http://127.0.0.1:1"), &|_| {})
+            .fetch(&package("http://127.0.0.1:1"), &mut Recorded::default())
             .await
             .unwrap_err();
         assert_eq!(err.code(), Some("update_download_failed"));
@@ -205,7 +239,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let err = HttpPackageFetcher::new(dir.path())
             .unwrap()
-            .fetch(&package(&base), &|_| {})
+            .fetch(&package(&base), &mut Recorded::default())
             .await
             .unwrap_err();
         assert_eq!(err.code(), Some("update_package_invalid"));

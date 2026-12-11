@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::updates::{UpdateError, UpdateInstaller};
+use lar_domain::updates::{InstallProgress, UpdateError, UpdateInstaller};
+
+use super::file_install_journal::stamp;
 use tokio::process::Command;
 
 /// How long `systemd-run` may take to hand the unit over.
@@ -36,14 +38,30 @@ impl SystemdInstaller {
     }
 
     /// `systemd-run`'s arguments for the package unpacked in `dir`.
-    fn args(dir: &Path) -> Vec<OsString> {
-        vec![
+    fn args(dir: &Path, progress: &InstallProgress) -> Result<Vec<OsString>, DomainError> {
+        let mut journal = OsString::from("--setenv=LAR_UPDATE_PROGRESS_DIR=");
+        journal.push(
+            dir.parent()
+                .ok_or_else(|| UpdateError::install_failed("missing updates directory"))?,
+        );
+        let from = progress
+            .from
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let to = progress.to.as_ref().map(ToString::to_string).unwrap_or_default();
+        Ok(vec![
             "--unit=lar-update".into(),
             "--collect".into(),
             "--quiet".into(),
+            "--property=Type=exec".into(),
+            journal,
+            format!("--setenv=LAR_UPDATE_STARTED_AT={}", stamp(progress.started_at)?).into(),
+            format!("--setenv=LAR_UPDATE_FROM={from}").into(),
+            format!("--setenv=LAR_UPDATE_TO={to}").into(),
             dir.join("install.sh").into_os_string(),
             "--upgrade".into(),
-        ]
+        ])
     }
 }
 
@@ -75,9 +93,17 @@ impl UpdateInstaller for SystemdInstaller {
         Ok(())
     }
 
-    async fn start(&self, dir: &Path) -> Result<(), DomainError> {
+    async fn start(&self, dir: &Path, progress: &InstallProgress) -> Result<(), DomainError> {
+        let dir = tokio::fs::canonicalize(dir)
+            .await
+            .map_err(UpdateError::install_failed)?;
+        if dir.starts_with(&self.prefix) {
+            return Err(UpdateError::install_failed(
+                "the update directory must live outside the installation",
+            ));
+        }
         let run = Command::new(&self.systemd_run)
-            .args(Self::args(dir))
+            .args(Self::args(&dir, progress)?)
             .kill_on_drop(true)
             .output();
         let out = tokio::time::timeout(START_LIMIT, run)
@@ -100,15 +126,35 @@ impl UpdateInstaller for SystemdInstaller {
 mod tests {
     use super::*;
 
+    fn progress() -> InstallProgress {
+        InstallProgress {
+            started_at: std::time::SystemTime::UNIX_EPOCH,
+            updated_at: std::time::SystemTime::UNIX_EPOCH,
+            step: lar_domain::updates::InstallStep::Launch,
+            outcome: lar_domain::updates::InstallOutcome::Running,
+            from: Some(lar_domain::updates::Version::parse("0.1.0").unwrap()),
+            to: Some(lar_domain::updates::Version::parse("0.2.0").unwrap()),
+            download_percent: 100,
+            finished_at: None,
+            rollback_from: None,
+        }
+    }
+
     #[test]
     fn passes_each_argument_on_its_own() {
-        let args = SystemdInstaller::args(Path::new("/var/lib/lar/updates/lar-0.2.0-aarch64"));
+        let args =
+            SystemdInstaller::args(Path::new("/var/lib/lar/updates/lar-0.2.0-aarch64"), &progress()).unwrap();
         assert_eq!(
             args,
             [
                 "--unit=lar-update",
                 "--collect",
                 "--quiet",
+                "--property=Type=exec",
+                "--setenv=LAR_UPDATE_PROGRESS_DIR=/var/lib/lar/updates",
+                "--setenv=LAR_UPDATE_STARTED_AT=1970-01-01T00:00:00Z",
+                "--setenv=LAR_UPDATE_FROM=0.1.0",
+                "--setenv=LAR_UPDATE_TO=0.2.0",
                 "/var/lib/lar/updates/lar-0.2.0-aarch64/install.sh",
                 "--upgrade"
             ]
@@ -139,18 +185,18 @@ mod tests {
     // Never the real systemd-run: `true` and `false` stand in.
     #[tokio::test]
     async fn reports_a_failed_start() {
-        let dir = Path::new("/tmp/lar-update");
+        let dir = tempfile::tempdir().unwrap();
         SystemdInstaller::new("/opt/lar", "true")
-            .start(dir)
+            .start(dir.path(), &progress())
             .await
             .unwrap();
         let err = SystemdInstaller::new("/opt/lar", "false")
-            .start(dir)
+            .start(dir.path(), &progress())
             .await
             .unwrap_err();
         assert_eq!(err.code(), Some("update_install_failed"));
         let err = SystemdInstaller::new("/opt/lar", "lar-no-systemd-run")
-            .start(dir)
+            .start(dir.path(), &progress())
             .await
             .unwrap_err();
         assert_eq!(err.code(), Some("update_install_failed"));

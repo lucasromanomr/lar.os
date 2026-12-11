@@ -4,7 +4,7 @@ import type { UpdateChannelDto } from "./UpdateChannelDto";
 import type { UpdateStateDto } from "./UpdateStateDto";
 
 /**
- * Every updates route answers this.
+ * Summary returned by status, check and install.
  */
 export type UpdateStatusDto = { 
 /**
