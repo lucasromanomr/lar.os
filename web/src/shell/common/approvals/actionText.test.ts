@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { describeAction } from "./actionText";
+
+const act = (method: string, path: string, body: string | null = null) => describeAction({ method, path, body });
+
+describe("describeAction", () => {
+  it("names the known changes", () => {
+    expect(act("DELETE", "/api/v1/apps/jellyfin?deleteData=true")).toEqual({ key: "approvals.action.uninstallWithData", vars: { app: "jellyfin" } });
+    expect(act("DELETE", "/api/v1/apps/jellyfin?deleteData=false")).toEqual({ key: "approvals.action.uninstall", vars: { app: "jellyfin" } });
+    expect(act("POST", "/api/v1/power/restart")).toEqual({ key: "approvals.action.reboot" });
+    expect(act("POST", "/api/v1/apps/install", "{\"storeId\":\"immich\"}")).toEqual({ key: "approvals.action.install", vars: { app: "immich" } });
+    expect(act("POST", "/api/v1/apps/immich/stop")).toEqual({ key: "approvals.action.app.stop", vars: { app: "immich" } });
+    expect(act("POST", "/api/v1/files/trash", "{\"path\":\"Old/a b\"}")).toEqual({ key: "approvals.action.trash", vars: { path: "Old/a b" } });
+    expect(act("DELETE", "/api/v1/vms/win%2011")).toEqual({ key: "approvals.action.deleteVm", vars: { vm: "win 11" } });
+  });
+
+  it("falls back to the area and survives odd bodies", () => {
+    expect(act("PUT", "/api/v1/network/dns", "{broken")).toEqual({ key: "approvals.action.change", vars: { area: "network" } });
+    expect(act("DELETE", "/api/v1/power/wol/devices/3")).toEqual({ key: "approvals.action.deleteIn", vars: { area: "power" } });
+    expect(act("POST", "/api/v1/files/mkdir", "[1]")).toEqual({ key: "approvals.action.mkdir", vars: { path: "" } });
+  });
+});

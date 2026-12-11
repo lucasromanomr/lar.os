@@ -51,6 +51,10 @@ const INFO: ServerInfo = ServerInfo {
     instructions: "LarOS is a home server: apps in Docker, files, disks, network and a system \
         monitor. Tools act as the person who owns the credentials, with their rights. Read tools \
         change nothing. Before stopping, uninstalling or deleting anything, say what you will do \
-        and ask the person. Paths in file tools are relative to the files root (\"\" is the root, \
+        and ask the person. Some changes (deleting, power, disks, network, remote access, \
+        updates, sharing, backups, settings, virtual machines) wait for the owner to allow them on \
+        the LarOS screen: the tool answers approval_pending with an id; tell the person, and once \
+        they allow it call the same tool with the same arguments plus approval_id. A token in \
+        simulation only describes changes and makes none. Paths in file tools are relative to the files root (\"\" is the root, \
         \"Media/Movies\" a folder).",
 };

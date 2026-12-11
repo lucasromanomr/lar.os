@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionKey, installCommand, powerActions, problemKeys, stateLook } from "./vmText";
+import { actionKey, creationText, installCommand, powerActions, problemKeys, stateLook } from "./vmText";
 
 describe("vmText", () => {
   it("offers only the actions that fit the state", () => {
@@ -8,6 +8,12 @@ describe("vmText", () => {
     expect(powerActions("busy")).toEqual(["forceOff"]);
     expect(actionKey("start", "paused")).toBe("vms.action.resume");
     expect(actionKey("start", "shutOff")).toBe("vms.action.start");
+  });
+
+  it("words creation stages", () => {
+    expect(creationText({ name: "h", stage: "downloading", percent: 40, errorCode: null })).toBe("Downloading 40%");
+    expect(creationText({ name: "h", stage: "downloading", percent: null, errorCode: null })).toBe("Downloading…");
+    expect(creationText({ name: "h", stage: "failed", percent: null, errorCode: "x" })).toBe("Failed");
   });
 
   it("colours states", () => {

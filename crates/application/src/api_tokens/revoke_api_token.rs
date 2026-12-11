@@ -46,6 +46,7 @@ mod tests {
                 NewTokenRequest {
                     name: ApiTokenName::parse("script").unwrap(),
                     scope: ApiTokenScope::Act,
+                    options: Default::default(),
                     lifetime: ApiTokenLifetime::days(None).unwrap(),
                 },
             )

@@ -3,10 +3,17 @@
 //! usual package paths.
 
 mod command;
+mod domain_xml;
 mod host_probe;
+mod http;
+mod local_vm_storage;
+#[cfg(test)]
+mod local_vm_storage_tests;
 mod parse;
+mod ready_images;
 mod virsh_hypervisor;
 #[cfg(test)]
 mod virsh_hypervisor_tests;
 
+pub use local_vm_storage::LocalVmStorage;
 pub use virsh_hypervisor::VirshHypervisor;

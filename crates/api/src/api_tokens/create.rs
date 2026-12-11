@@ -2,7 +2,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use lar_application::api_tokens::NewTokenRequest;
-use lar_domain::api_tokens::{ApiTokenLifetime, ApiTokenName};
+use lar_domain::api_tokens::{ApiTokenLifetime, ApiTokenName, ApiTokenOptions};
 use lar_domain::auth::User;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -19,6 +19,12 @@ pub struct CreateApiTokenDto {
     pub scope: ApiTokenScopeDto,
     /// Days until it expires, 1 to 365; `null` for a token that lasts until revoked.
     pub days: Option<u16>,
+    /// Dry run: changes are described, never made. Off when left out.
+    #[serde(default)]
+    pub simulate: bool,
+    /// Every change waits for approval. Off when left out.
+    #[serde(default)]
+    pub confirm_all: bool,
 }
 
 /// A token just made. `secret` is shown this once and cannot be read again.
@@ -48,6 +54,10 @@ pub async fn handle(
         name: ApiTokenName::parse(&body.name)?,
         scope: body.scope.into(),
         lifetime: ApiTokenLifetime::days(body.days)?,
+        options: ApiTokenOptions {
+            simulate: body.simulate,
+            confirm_all: body.confirm_all,
+        },
     };
     let made = state.create.execute(user.id, request).await?;
     let reply = CreatedApiTokenDto {

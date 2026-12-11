@@ -7,8 +7,30 @@ use super::args::{Call, enc, text, with_query};
 
 const APP: &str = "The app id, as list_apps shows it";
 
-/// The tools that act.
+/// Schema of the argument a held change is repeated with.
+const APPROVAL: &str = "Only when repeating a change that LarOS held for the owner's approval \
+    (refusal code approval_pending): the id it gave, once the owner has allowed it";
+
+/// The tools that act; each takes an optional `approval_id`.
 pub fn tools() -> Vec<Tool> {
+    acting().into_iter().map(with_approval).collect()
+}
+
+fn with_approval(mut tool: Tool) -> Tool {
+    if let Some(props) = tool
+        .input_schema
+        .get_mut("properties")
+        .and_then(Value::as_object_mut)
+    {
+        props.insert(
+            "approval_id".into(),
+            json!({ "type": "integer", "description": APPROVAL }),
+        );
+    }
+    tool
+}
+
+fn acting() -> Vec<Tool> {
     vec![
         Tool::new(
             "control_app",

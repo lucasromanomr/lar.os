@@ -2,7 +2,9 @@
 
 use std::os::unix::fs::PermissionsExt;
 
-use lar_domain::vms::{Hypervisor, PowerAction, VmName, VmState};
+use std::path::PathBuf;
+
+use lar_domain::vms::{HostArch, Hypervisor, PowerAction, VmName, VmNetwork, VmPlan, VmState};
 
 use super::VirshHypervisor;
 
@@ -29,6 +31,8 @@ case "$1" in
   list) printf 'haos\nbad name\n\n' ;;
   domstate) echo "{state}" ;;
   dominfo) printf 'Name: haos\nUUID: u-1\nState: {state}\nCPU(s): 2\nMax memory: 2097152 KiB\nAutostart: disable\n' ;;
+  net-info) echo "Active:         no" ;;
+  define) cp "$2" "{d}/defined.xml" ;;
   domblklist) printf ' file disk vda {d}/vms/haos/disk.qcow2\n file disk vdb {d}/other.qcow2\n file cdrom sda /x.iso\n' ;;
 esac
 "#,
@@ -120,4 +124,26 @@ async fn delete_can_keep_the_disks() {
     fake.hv.delete(&haos(), true).await.unwrap();
     assert!(fake.dir.path().join("vms/haos/disk.qcow2").exists());
     assert_eq!(fake.args(), ["undefine --nvram --managed-save haos"]);
+}
+
+#[tokio::test]
+async fn create_starts_the_private_network_then_defines_and_boots() {
+    let fake = Fake::new("shut off");
+    let plan = VmPlan {
+        name: haos(),
+        arch: HostArch::Aarch64,
+        vcpus: 2,
+        memory_mib: 2048,
+        disk: PathBuf::from("/vms/haos/disk.qcow2"),
+        cdrom: None,
+        network: VmNetwork::Private,
+        home_interface: None,
+    };
+    fake.hv.create(&plan).await.unwrap();
+    let args = fake.args();
+    assert_eq!(args[..2], ["net-info default", "net-start default"]);
+    assert!(args[2].starts_with("define "));
+    assert_eq!(args[3], "start haos");
+    let xml = std::fs::read_to_string(fake.dir.path().join("defined.xml")).unwrap();
+    assert!(xml.contains("<name>haos</name>"));
 }

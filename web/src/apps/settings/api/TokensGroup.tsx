@@ -8,6 +8,7 @@ import { useNow } from "@/shell/common/useNow";
 import { useAction } from "../useAction";
 import { useResource } from "../useResource";
 import { NewTokenDialog } from "./NewTokenDialog";
+import { TokenOptionsDialog } from "./TokenOptionsDialog";
 import { TokenRow } from "./TokenRow";
 
 /** One's own API tokens, a button to make one, and revoking with a confirmation. */
@@ -17,6 +18,7 @@ export function TokensGroup() {
   const now = useNow(60_000).getTime();
   const [making, setMaking] = useState(false);
   const [revoking, setRevoking] = useState<ApiTokenDto | null>(null);
+  const [editing, setEditing] = useState<ApiTokenDto | null>(null);
   const revoke = (token: ApiTokenDto) => {
     setRevoking(null);
     void action.run(`revoke:${token.id}`, async () => {
@@ -28,12 +30,15 @@ export function TokensGroup() {
   return (
     <ListGroup title={t("settings.api.tokens")} footer={footer}>
       {tokens.data?.map((token) => (
-        <TokenRow key={token.id} token={token} now={now} busy={action.busy !== null} onRevoke={() => setRevoking(token)} />
+        <TokenRow key={token.id} token={token} now={now} busy={action.busy !== null} onRevoke={() => setRevoking(token)}
+          onEdit={token.scope === "act" ? () => setEditing(token) : undefined} />
       ))}
       {tokens.data?.length === 0 && <ListRow title={t("settings.api.empty")} />}
       <ListRow leading={<AppIcon icon={Plus} tone="green" size={30} />} title={t("settings.api.new")} onClick={() => setMaking(true)} />
       {making && <NewTokenDialog onClose={() => setMaking(false)}
         onMade={(token) => tokens.set((list) => [token, ...(list ?? [])])} />}
+      {editing && <TokenOptionsDialog token={editing} onClose={() => setEditing(null)}
+        onChanged={(changed) => tokens.set((list) => list?.map((x) => (x.id === changed.id ? changed : x)) ?? null)} />}
       {revoking && (
         <Dialog open onOpenChange={(open) => !open && setRevoking(null)} title={t("settings.api.revoke.title", { name: revoking.name })}
           description={t("settings.api.revoke.hint")}

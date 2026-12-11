@@ -11,4 +11,8 @@ arch: string,
 /**
  * Codes such as `vms_libvirt_missing`, in the order to fix them.
  */
-problems: Array<string>, cpus: number, memoryMib: number, };
+problems: Array<string>, cpus: number, memoryMib: number, 
+/**
+ * The wired interface machines on the home network use; `null` on Wi-Fi.
+ */
+homeInterface: string | null, };

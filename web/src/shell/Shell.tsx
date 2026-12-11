@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { requestOpenApp } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { PwaPrompts } from "@/pwa/PwaPrompts";
+import { ApprovalPrompt } from "./common/approvals/ApprovalPrompt";
 import { useServerSettings } from "./common/useServerSettings";
 import { Desktop } from "./desktop/Desktop";
 import { Handheld } from "./handheld/Handheld";
@@ -18,6 +19,7 @@ export function Shell(props: ShellProps) {
     <>
       {desktop ? <Desktop {...props} /> : <Handheld {...props} />}
       <PwaPrompts />
+      <ApprovalPrompt />
     </>
   );
 }

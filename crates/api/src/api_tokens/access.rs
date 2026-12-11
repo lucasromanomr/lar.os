@@ -57,7 +57,11 @@ mod tests {
     use super::*;
 
     fn grant(scope: ApiTokenScope) -> ApiTokenGrant {
-        ApiTokenGrant { token_id: 1, scope }
+        ApiTokenGrant {
+            token_id: 1,
+            scope,
+            options: Default::default(),
+        }
     }
 
     #[test]

@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { ApiTokenDto } from "@/api/generated/ApiTokenDto";
-import { curlExample, mcpCommand, mcpUrl, expiryText, isExpired, lastUseText, lifetimeText } from "./tokenText";
+import { curlExample, mcpCommand, mcpUrl, expiryText, isExpired, lastUseText, lifetimeText, modeKey } from "./tokenText";
 
 const NOW = Date.parse("2026-12-11T12:00:00Z");
 const token = (over: Partial<ApiTokenDto>): ApiTokenDto => ({
-  id: 1, name: "Claude", scope: "read", hint: "abcd", createdAt: "2026-12-01T00:00:00Z", expiresAt: null, lastUsedAt: null, ...over,
+  id: 1, name: "Claude", scope: "read", simulate: false, confirmAll: false, hint: "abcd", createdAt: "2026-12-01T00:00:00Z", expiresAt: null, lastUsedAt: null, ...over,
 });
 
 describe("tokenText", () => {
+  it("names the mode of tokens that act", () => {
+    expect(modeKey(token({ simulate: true }))).toBeNull();
+    expect(modeKey(token({ scope: "act" }))).toBeNull();
+    expect(modeKey(token({ scope: "act", confirmAll: true }))).toBe("settings.api.mode.confirmAll");
+    expect(modeKey(token({ scope: "act", confirmAll: true, simulate: true }))).toBe("settings.api.mode.simulate");
+  });
+
   it("words the expiry", () => {
     expect(expiryText(token({}), NOW, "en")).toEqual({ key: "settings.api.expiry.never" });
     expect(expiryText(token({ expiresAt: "2026-12-14T11:00:00Z" }), NOW, "en")).toEqual({ key: "settings.api.expiry.in", vars: { when: "in 3 days" } });
