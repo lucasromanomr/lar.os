@@ -1,31 +1,36 @@
-// Where a log viewer gets its lines: an app's containers or, in Settings > Advanced, the system
-// journal. The viewer itself does not care which.
-import { appsApi, canFollowLogs, followLogs, logsDownloadUrl, type LogLineDto } from "@/api/apps";
+// The shared viewer reads either container output or the system journal.
+import { appsApi, canFollowLogs, followLogs, type LogLineDto } from "@/api/apps";
+import type { LogFieldDto } from "@/api/generated/LogFieldDto";
 import type { LogLevel } from "./logLevel";
+import { stripAnsi } from "./stripAnsi";
 
-/** A line on screen: an output line, with its level when the source knows it (else it is guessed). */
-export type ViewLine = LogLineDto & { level?: LogLevel };
-
-/** A source of log lines. Keep one per source stable (memoize it): a new one starts over. */
-export type LogFeed = {
-  /** Name of the file saved when the lines on screen are downloaded. */
-  fileName: string;
-  /** The last `tail` lines. */
-  load: (tail: number) => Promise<ViewLine[]>;
-  /** The last `tail` lines, then live ones; absent where the source cannot stream. Returns a stop function. */
-  follow?: (tail: number, onLine: (line: ViewLine) => void, onError: () => void) => () => void;
-  /** Address of a server-made download of one service or all; without it the lines on screen are saved. */
-  downloadUrl?: (service: string | null) => string;
+/** An output line with optional metadata supplied by its source. */
+export type ViewLine = LogLineDto & {
+  at?: string;
+  level?: LogLevel;
+  target?: string;
+  fields?: readonly LogFieldDto[];
+  origin?: "app" | "system";
 };
 
-/** The output of app `appId`'s containers. */
+/** A source of log lines. A new source starts the viewer over. */
+export type LogFeed = {
+  fileName: string;
+  journal?: boolean;
+  load: (tail: number) => Promise<ViewLine[]>;
+  /** Starts at the requested tail, then streams new lines until the returned cleanup runs. */
+  follow?: (tail: number, onLine: (line: ViewLine) => void, onError: () => void) => () => void;
+};
+
+function clean(line: LogLineDto): ViewLine {
+  return { ...line, text: stripAnsi(line.text), service: stripAnsi(line.service) };
+}
+
+/** The output of an app's containers. */
 export function appLogFeed(appId: string): LogFeed {
   return {
-    fileName: `${appId}-logs.txt`,
-    load: (tail) => appsApi.logs(appId, tail),
-    ...(canFollowLogs && {
-      follow: (tail, onLine, onError) => followLogs(appId, tail, onLine, onError),
-      downloadUrl: (service) => logsDownloadUrl(appId, service),
-    }),
+    fileName: appId + "-logs.txt",
+    load: async (tail) => (await appsApi.logs(appId, tail)).map(clean),
+    ...(canFollowLogs && { follow: (tail, onLine, onError) => followLogs(appId, tail, (line) => onLine(clean(line)), onError) }),
   };
 }

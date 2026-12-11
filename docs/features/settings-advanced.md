@@ -19,9 +19,13 @@ component in the same folder with no props, rendered in this order:
    app's logs (`openAppSettings(id, "logs")`), which already reads, follows, filters and
    downloads them. Nothing is duplicated here.
 2. **System logs** (`SystemLogsGroup`): a switch between **LarOS** (the `lar.service` unit),
-   **Kernel** and **Whole system**, over the same viewer the app logs use (live, search, filter by
-   program, pause, download of the lines on screen). Each line shows the local time, and its
-   colour comes from the journal's priority instead of being guessed from the text.
+   **Kernel** and **Whole system**, over the same viewer the app logs use. It shows a local
+   timestamp, severity, target and structured fields. Date markers divide local days.
+   Consecutive identical entries from the same origin on the same day share a row with a count
+   and a time range. Entries from systemd and the kernel carry a System label.
+   The viewer follows new entries, can pause, and searches with next and previous controls.
+   Severity and origin filters determine the lines available to copy or download. Copy is
+   available for individual rows too. Text exports include every visible occurrence.
 3. **Diagnostics** (`DiagnosticsGroup`):
    - **Support report**: one text file (`laros-report-<host>-<UTC time>.txt`) built in the browser
      from the APIs that already exist: version, system summary, resources and disks, each app's
@@ -41,7 +45,7 @@ component in the same folder with no props, rendered in this order:
 ## System logs API
 `GET /api/v1/system/logs?source=lar|kernel|system&tail=500[&follow=true]`
 - `source` defaults to `lar`; `tail` is 1 to 5000 (default 500); anything else is 400 `invalid`.
-- Without `follow`: a JSON array, oldest first, of `{ at, priority, identifier, message }`;
+- Without `follow`: a JSON array, oldest first, of `{ at, priority, identifier, message, target, fields }`;
   `at` is RFC 3339 UTC, `priority` one of `error` (syslog 0 to 3), `warning`, `notice`, `info`,
   `debug`; `identifier` is the program (`SYSLOG_IDENTIFIER`, else `_COMM`).
 - With `follow=true`: server-sent events, one `entry` event per entry, live; the stream ends when
@@ -49,7 +53,11 @@ component in the same folder with no props, rendered in this order:
 - Read by running `journalctl --output=json --lines=N` with separate arguments (`--unit=lar.service`
   for LarOS, `--dmesg` for the kernel). No journalctl answers 503 `unavailable`; a journalctl that
   fails reads as an empty log. Lines that are not journal entries are skipped; messages journald
-  stores as bytes are decoded leniently.
+  stores as bytes are decoded leniently. ANSI control sequences are stripped from every source.
+  For tracing lines from LarOS, the tracing level sets the priority, the journal supplies the
+  timestamp, and the target and ordered key/value fields are separate from the message.
+  Other entries have a null target and an empty field list. LarOS writes colour only to a
+  terminal and leaves the timestamp to systemd when it runs with `JOURNAL_STREAM`.
 - Needs a session, like everything under `/api/v1`. The whole-system journal can hold other
   services' details, which is fine for LarOS's single administrator.
 

@@ -52,7 +52,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 4e.1 Mount SMB/NFS from other machines (L20) | Disk, network and settings | ✅ #27 |
 | 4e.2 Import photos and copy a USB stick (L18) | Disk, network and settings | ⏳ |
 | 4f Screens for disks, network, shares and power | Interface | ⏳ |
-| 4g Settings › Advanced: app logs, system logs, diagnostics, SSH and DNS, factory reset (`docs/features/settings-advanced.md`) | Advanced settings | 🔄 page + app logs #184, factory reset #187, system logs #189, diagnostics |
+| 4g Settings › Advanced: app logs, system logs, diagnostics, SSH and DNS, factory reset (`docs/features/settings-advanced.md`) | Advanced settings | 🔄 page + app logs #184, factory reset #187, system logs #189, readable logs ✅, diagnostics |
 
 ## Stage 5: Access and data 🔄
 Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-in-gateway.md`.
@@ -107,6 +107,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 - Installer and systemd service ✅: `scripts/build-release.sh` (arm64 and x86_64 tarballs), `deploy/install.sh` (normal setup, trial next to Home io with a verified backup, `--upgrade` with rollback), one-line `deploy/get.sh`, `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/install.md` and `docs/features/install.md`.
 - Binary version, help and argument validation ✅.
 - Update by prebuilt binary with atomic swap and automatic rollback ✅: in-app check, download, SHA-256 check and detached `install.sh --upgrade` (`docs/features/updates.md`); the swap and rollback live in `install.sh`.
+- Conditional release checks and GitHub rate-limit handling in Settings ✅.
 - Public release ✅ in the repository, settings pending: PolyForm Strict license + CLA, CONTRIBUTING, SECURITY, issue forms, CI and release workflows (skipped while private), `scripts/release.sh`, `docs/releasing.md`; last steps in `docs/going-public.md`.
 - Persistent self-update progress and rollback outcome in Settings and the dashboard ✅.
 - Bilingual public project site with requirements, a blog and live GitHub release notes ✅; see `docs/features/project-site.md`.

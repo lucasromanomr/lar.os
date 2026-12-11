@@ -1,0 +1,64 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--separator);
+}
+
+.state, .tools, .search, .filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.state {
+  gap: var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.light {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--label-3);
+}
+
+.state[data-state="live"] .light { background: var(--success); }
+.state[data-state="failed"] { color: var(--danger); }
+.state[data-state="failed"] .light { background: var(--danger); }
+
+.search {
+  flex: 1 1 100%;
+  order: 3;
+  min-width: 0;
+}
+.searchField { flex: 1; min-width: 0; }
+.count {
+  flex: none;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tools { margin-inline-start: auto; }
+.filterButton { white-space: nowrap; }
+
+@container (min-width: 680px) {
+  .search { order: 0; flex-basis: 180px; }
+}
+
+@container (max-width: 355px) {
+  .bar { padding-inline: var(--space-2); }
+}
+
+@media (pointer: coarse) {
+  .bar .control { width: var(--tap); height: var(--tap); flex: none; }
+  .bar .filterButton, .searchField { min-height: var(--tap); }
+  .searchField button { min-width: var(--tap); min-height: var(--tap); }
+  .filters select { min-height: var(--tap); }
+}

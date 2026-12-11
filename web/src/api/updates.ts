@@ -11,7 +11,7 @@ export const updatesApi = {
   status: () => request<UpdateStatusDto>("GET", BASE),
   /** The last attempt and its log, even after the server restarts. */
   progress: (signal?: AbortSignal) => request<UpdateProgressDto | null>("GET", `${BASE}/progress`, undefined, signal),
-  /** Asks GitHub now; fails with `update_check_failed` when it cannot. */
+  /** Asks GitHub now; reports network and rate-limit failures by code. */
   check: () => request<UpdateStatusDto>("POST", `${BASE}/check`),
   /** Starts download, checks and install in the background (202). */
   install: () => request<UpdateStatusDto>("POST", `${BASE}/install`),

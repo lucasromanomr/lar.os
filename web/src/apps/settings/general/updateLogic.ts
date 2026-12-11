@@ -1,8 +1,9 @@
 // Pure rules of the Software update group: what the latest-version row says, when to look
 // again and how a failure code is worded.
-import { apiErrorKey, ruleError } from "@/api/errorKey";
+import { ruleError } from "@/api/errorKey";
+import { ApiError } from "@/api/client";
 import type { UpdateStatusDto } from "@/api/generated/UpdateStatusDto";
-import type { MessageKey } from "@/i18n";
+import { locale, t, type MessageKey, type Vars } from "@/i18n";
 import { errorMessageKey } from "../errorMessage";
 
 /** How soon to read the status again: often while something runs, never when idle. */
@@ -32,12 +33,28 @@ export function headline(status: UpdateStatusDto): { key: MessageKey; version?: 
   return { key: "settings.update.upToDate" };
 }
 
-/** Translation key for a failed update call. */
+const retryClock = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+
+/** Key for a failed update call or a failure stored on the server. */
 export function updateErrorKey(error: unknown): MessageKey {
+  if (error instanceof ApiError && error.code === "update_rate_limited" && !retryTime(error.params.retryAt)) {
+    return "errors.updateCheckFailed";
+  }
   return errorMessageKey(error);
 }
 
-/** Translation key for the code a failed check or install left in the status. */
-export function statusErrorKey(code: string): MessageKey {
-  return apiErrorKey(ruleError(code, {}), {}, "settings.error.generic");
+function retryTime(retryAt: string | undefined): string | undefined {
+  const at = new Date(retryAt ?? "");
+  return Number.isFinite(at.getTime()) ? retryClock.format(at) : undefined;
+}
+
+/** Converts the retry timestamp to the user's local time before translation. */
+export function updateErrorParams(error: ApiError): Vars {
+  return error.code === "update_rate_limited" ? { time: retryTime(error.params.retryAt) ?? "" } : error.params;
+}
+
+/** Translated failure left in the status by a check or install. */
+export function statusErrorText(code: string, retryAt: string | null): string {
+  const error = ruleError(code, retryAt ? { retryAt } : {});
+  return t(updateErrorKey(error), updateErrorParams(error));
 }

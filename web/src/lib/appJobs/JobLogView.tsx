@@ -4,6 +4,7 @@ import type { JobLogLineDto } from "@/api/appJobs";
 import { apiErrorText, ruleError } from "@/api/errorKey";
 import { Button, IconButton } from "@/design";
 import { locale, t } from "@/i18n";
+import { copyText } from "@/lib/copyText";
 import { logText } from "./jobLog";
 import type { JobLogState } from "./useJobLog";
 import { useStickToBottom } from "./useStickToBottom";
@@ -15,31 +16,6 @@ const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digi
 function time(line: JobLogLineDto): string {
   const at = new Date(line.at);
   return Number.isNaN(at.getTime()) ? "" : clock.format(at);
-}
-
-async function copyLog(text: string, box: HTMLPreElement | null): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // The Clipboard API needs HTTPS. LarOS also runs on local HTTP.
-    if (!box?.parentElement) return false;
-    const active = document.activeElement;
-    const field = document.createElement("textarea");
-    field.className = styles.clipboard ?? "";
-    field.value = text;
-    field.readOnly = true;
-    box.parentElement.append(field);
-    field.select();
-    try {
-      return document.execCommand("copy");
-    } catch {
-      return false;
-    } finally {
-      field.remove();
-      if (active instanceof HTMLElement) active.focus({ preventScroll: true });
-    }
-  }
 }
 
 /**
@@ -64,7 +40,7 @@ export function LogConsole({ lines, state, status }: { lines: readonly JobLogLin
   const [copied, setCopied] = useState(false);
 
   const copy = () => {
-    void copyLog(logText(lines), ref.current).then((ok) => {
+    void copyText(logText(lines), ref.current?.parentElement ?? document.body).then((ok) => {
       if (!ok) {
         if (ref.current) window.getSelection()?.selectAllChildren(ref.current);
         return;

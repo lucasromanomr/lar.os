@@ -171,7 +171,11 @@ One word per app says what its icon shows, so the desktop, the Dock, the home sc
 - Live lines go through their own broadcast feed, so a chatty compose never pushes job events out of the event stream. A follower that falls behind catches up from the kept log by sequence number; the stream ends with a `done` event once the job is final. Known limit: a follower that lagged past the job's end notices it at the next line or keep-alive.
 
 ### Container logs
-The Apps window shows each app's container logs live, with search (matches highlighted, next and previous), a service filter when the app has several services, pause and resume, and a download of the last 10,000 lines (at most 100,000) as a text file.
+The Apps window shows each app's container logs live, with severity and service filters, search
+with highlighted matches and next and previous controls, and pause and resume. ANSI control
+sequences are removed in the viewer. Consecutive identical lines from the same service share a
+row with a count. Copy and download use plain text and include each occurrence in the current
+filtered view. Individual rows can be copied too. The bulk download API is documented below.
 
 ### Opening from any address
 "Open" (the app's page, its context menu, the store's Open button) never uses a stored server address. The host is always the one the browser is using now (`location.hostname`), so an app opens on the LAN IP, `<hostname>.local`, the Tailscale IP, the MagicDNS name or any other name the UI was reached through. Same decision and reasoning as for link shortcuts ([`links.md`](links.md#opening-from-any-address)): IP or name both work; over Tailscale the MagicDNS name is the stable one.

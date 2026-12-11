@@ -9,7 +9,7 @@ import { errorMessageKey } from "../errorMessage";
 import styles from "./General.module.css";
 import { LatestVersionRow } from "./LatestVersionRow";
 import { UpdateChannelRow } from "./UpdateChannelRow";
-import { statusErrorKey } from "./updateLogic";
+import { statusErrorText } from "./updateLogic";
 import { useUpdates } from "./useUpdates";
 
 /**
@@ -24,7 +24,7 @@ export function SoftwareUpdateGroup({ settings }: { settings: SettingsDto | null
     setSaveError(null);
     patchServerSettings(change).then(updates.reload, (cause: unknown) => setSaveError(t(errorMessageKey(cause))));
   };
-  const statusError = status?.state === "failed" && status.errorCode ? t(statusErrorKey(status.errorCode)) : null;
+  const statusError = status?.state === "failed" && status.errorCode ? statusErrorText(status.errorCode, status.retryAt) : null;
   const error = saveError ?? updates.error ?? statusError;
   const autoTitle = t("settings.update.auto");
   return (

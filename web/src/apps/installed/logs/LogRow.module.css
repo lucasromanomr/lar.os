@@ -1,0 +1,70 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--separator);
+  color: var(--label);
+}
+.row[data-origin="system"] { color: var(--label-2); background: var(--fill-2); }
+.row:hover, .row:focus-within { background: var(--fill-2); }
+.row[data-current] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+.meta, .actions, .fields {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.meta { min-height: var(--control-sm); }
+.content { min-width: 0; grid-area: 2 / 1 / auto / -1; }
+.actions { grid-area: 1 / 2; justify-content: end; }
+.time, .target {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--label-2);
+}
+.time { flex: none; font-variant-numeric: tabular-nums; }
+.target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.level { flex: none; }
+.level svg { width: var(--space-3); height: var(--space-3); }
+
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fields { flex-wrap: wrap; margin-top: var(--space-1); }
+.field {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-radius: var(--radius-xs);
+  background: var(--fill);
+  color: var(--label-2);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+.field strong { color: var(--label); font-weight: var(--weight-medium); }
+.hit { border-radius: var(--radius-xs); background: color-mix(in srgb, var(--warning) 38%, transparent); color: inherit; }
+
+.copy { opacity: 0; }
+.row:hover .copy, .row:focus-within .copy { opacity: 1; }
+.actions .touchCopy { height: var(--tap); width: var(--tap); }
+
+@container (max-width: 559px) {
+  .row { align-items: center; }
+  .levelText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (min-width: 560px) {
+  .row { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) auto; }
+  .content { grid-area: 1 / 2; padding-block: var(--space-1); }
+  .actions { grid-area: 1 / 3; }
+}

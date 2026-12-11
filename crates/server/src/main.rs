@@ -200,9 +200,20 @@ fn main() -> anyhow::Result<()> {
 
 #[tokio::main]
 async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .init();
+    use std::io::IsTerminal;
+
+    let tracing = tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()));
+    let tracing = if std::io::stdout().is_terminal() {
+        tracing
+    } else {
+        tracing.with_ansi(false)
+    };
+    if std::env::var_os("JOURNAL_STREAM").is_some() {
+        tracing.without_time().init();
+    } else {
+        tracing.init();
+    }
     let config = config::Config::from_env()?;
     if config.trial {
         tracing::info!("trial mode: network, power, Samba and time-zone changes are refused");

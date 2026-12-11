@@ -16,7 +16,7 @@ impl CheckForUpdates {
         Self { deps }
     }
 
-    /// `update_check_failed` when the feed fails; the failure also shows in the status.
+    /// Refreshes the release status or records the feed failure and any retry time.
     pub async fn execute(&self) -> Result<UpdateStatus, DomainError> {
         let feed = self.deps.feed()?;
         let tracker = &self.deps.tracker;
@@ -33,9 +33,19 @@ impl CheckForUpdates {
                 self.deps.clock.now(),
             ),
             Err(e) => {
-                tracing::warn!(error = %e, "update check failed");
-                tracker.finish_check(Err("update_check_failed"), self.deps.clock.now());
-                return Err(UpdateError::check_failed(e));
+                let err = if e.code() == Some("update_rate_limited") {
+                    if let Some(retry_at) = e.param("retryAt") {
+                        tracing::warn!(%retry_at, "update check rate limited");
+                    }
+                    e
+                } else {
+                    tracing::warn!(error = %e, "update check failed");
+                    UpdateError::check_failed(e)
+                };
+                let code = err.code().unwrap_or("update_check_failed");
+                let retry_at = err.param("retryAt").map(str::to_owned);
+                tracker.finish_check(Err((code, retry_at)), self.deps.clock.now());
+                return Err(err);
             }
         }
         status::read(&self.deps).await
@@ -77,6 +87,31 @@ mod tests {
             .unwrap();
         assert_eq!(s.state, UpdateState::Failed);
         assert_eq!(s.error_code, Some("update_check_failed"));
+    }
+
+    #[tokio::test]
+    async fn the_status_keeps_a_rate_limit_and_the_last_good_release() {
+        let world = World::new("0.1.0");
+        world.feed.set(&[("v0.2.0", false)]);
+        let check = CheckForUpdates::new(world.deps());
+        let good = check.execute().await.unwrap();
+        let retry_at = "2026-12-11T13:00:00Z";
+        world.feed.limit(retry_at);
+        let error = check.execute().await.unwrap_err();
+        assert_eq!(error.code(), Some("update_rate_limited"));
+        assert_eq!(error.param("retryAt"), Some(retry_at));
+        let status = super::super::GetUpdateStatus::new(world.deps())
+            .execute()
+            .await
+            .unwrap();
+        assert_eq!(status.error_code, error.code());
+        assert_eq!(status.retry_at.as_deref(), Some(retry_at));
+        assert_eq!(status.latest, good.latest);
+        assert_eq!(status.last_checked, good.last_checked);
+
+        world.feed.set(&[]);
+        let status = check.execute().await.unwrap();
+        assert_eq!((status.error_code, status.retry_at), (None, None));
     }
 
     #[tokio::test]

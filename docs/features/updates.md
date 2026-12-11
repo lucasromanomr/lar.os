@@ -6,11 +6,19 @@ LarOS updates itself from its own GitHub releases. The owner sees in Settings â€
 ## Where releases come from
 - The repository is `LAR_UPDATE_REPO` (`owner/name`, default `lucasromanomr/lar.os`). An empty value turns updates off: the status still answers (with `enabled: false`), while checking and installing answer 503 `updates_disabled`, and the screen says updates are off.
 - The server asks `GET https://api.github.com/repos/<repo>/releases?per_page=30` without a token, with `User-Agent: LarOS-updater` and `Accept: application/vnd.github+json`.
+- The feed keeps its last successful list and ETag in memory. Later requests send
+  `If-None-Match`, and a `304` reuses that list. GitHub's anonymous quota is shared by clients
+  using the same public IP address. GitHub guarantees quota exemption for a `304` on an
+  authenticated request.
+- GitHub responses `403` or `429` with an exhausted quota or a `Retry-After` header return
+  `update_rate_limited`. LarOS waits until the reported reset or retry time before contacting
+  GitHub again, and Settings displays that time in the browser's time zone. If GitHub gives
+  no usable time, the feed waits one minute.
 - A `404` answer counts as "no releases": the screen shows LarOS as up to date and nothing is logged as an error. GitHub answers `404` both when the repository has no releases and when it is **private**, because the request carries no token. The updater therefore only finds versions in a public repository; a private one would need a token for the list and for the asset downloads, which LarOS does not support (the release repository is meant to be public).
 - Drafts are ignored, and so is any release whose tag is not `v<semver>` (`v0.2.0`, `v0.3.0-beta.1`).
 - The updater only considers releases that list both package files for this processor. If none qualify, the screen shows LarOS as up to date.
 - The **Stable** channel considers eligible releases with `prerelease == false`. The **Beta** channel considers all eligible releases. Both channels pick the highest version by semantic-version precedence. A pre-release is lower than its release (`0.3.0-beta.1` < `0.3.0`), numeric identifiers compare as numbers (`beta.2` < `beta.10`), and build metadata is ignored.
-- Only the newest stable release and the newest release overall are kept in memory, so switching channel needs no new check.
+- The updater status keeps the newest stable release and the newest release overall, so switching channel needs no new check.
 - Notes are the release body (Markdown), cut to 20 000 characters.
 - The running version is the `lar-server` crate version (the workspace version). An update is available when the channel's newest version is strictly higher.
 
@@ -34,7 +42,7 @@ Both files must have HTTPS download URLs.
 Download or unpack failures leave the state `failed` with their code; the running version is never touched before step 6.
 
 ## Checking on its own and installing at night
-- A background task checks 2 minutes after start and then every 6 hours. Failures are logged and shown as `update_check_failed`.
+- A background task checks 2 minutes after start and then every 6 hours. Other check failures are logged and shown as `update_check_failed`.
 - **Install automatically** (`autoInstallUpdates` in the settings, default off) lives with `updateChannel` in `/api/v1/settings`. When it is on and the channel has a newer version, the task installs it between 03:00 and 05:00 local time (the machine's time zone). The task looks every 10 minutes, using what the last check found, so the night window is never missed between two checks.
 - The task ends with the server (cancellation token).
 
@@ -62,16 +70,18 @@ Status body:
   "lastCheckedAt": "2026-12-10T12:00:00Z",
   "state": "idle",
   "progress": null,
-  "errorCode": null
+  "errorCode": null,
+  "retryAt": null
 }
 ```
 
-`state` is `idle`, `checking`, `downloading`, `installing` or `failed`; `progress` is a number from 0 to 1 only while downloading; `errorCode` explains `failed`.
+`state` is `idle`, `checking`, `downloading`, `installing` or `failed`; `progress` is a number from 0 to 1 only while downloading; `errorCode` explains `failed`, and `retryAt` is RFC 3339 UTC when the release feed is rate limited.
 
 ## Error codes
 | Code | Status | When |
 |---|---|---|
 | `updates_disabled` | 503 | `LAR_UPDATE_REPO` is empty |
+| `update_rate_limited` | 429 | GitHub is limiting the network; `params.retryAt` gives the retry time |
 | `update_check_failed` | 503 | GitHub could not be reached or answered something unreadable |
 | `update_in_progress` | 409 | an install is already running |
 | `update_not_available` | 409 | install asked with no newer version on the channel |

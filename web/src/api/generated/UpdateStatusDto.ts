@@ -22,4 +22,8 @@ progress: number | null,
 /**
  * Why `state` is `failed` (`update_checksum_mismatch`…).
  */
-errorCode: string | null, };
+errorCode: string | null, 
+/**
+ * RFC 3339 UTC when checks are rate limited.
+ */
+retryAt: string | null, };

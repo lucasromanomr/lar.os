@@ -95,7 +95,7 @@ function status(current: UpdateProgressDto | null): UpdateStatusDto {
     lastCheckedAt: checkedAt,
     state: downloading ? "downloading" : running ? "installing" : "idle",
     progress: downloading ? current.downloadPercent / 100 : null,
-    errorCode: null,
+    errorCode: null, retryAt: null,
   };
 }
 

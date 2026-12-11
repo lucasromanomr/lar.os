@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LogLineDto } from "@/api/apps";
-import { downloadText, highlight, matchingLines, services, stepMatch } from "./logSearch";
+import { highlight, matchingLines, services, stepMatch } from "./logSearch";
 
 const line = (text: string, service = "web"): LogLineDto => ({ service, source: "stdout", text });
 
@@ -27,8 +27,7 @@ describe("log search", () => {
     expect(stepMatch(5, 0, 1)).toBe(0);
   });
 
-  it("lists services and writes the download text", () => {
+  it("lists distinct services in name order", () => {
     expect(services([line("a", "web"), line("b", "db"), line("c", "web")])).toEqual(["db", "web"]);
-    expect(downloadText([line("hi", "db")])).toBe("db | hi\n");
   });
 });

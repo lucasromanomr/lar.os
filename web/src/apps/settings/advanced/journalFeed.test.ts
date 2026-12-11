@@ -1,19 +1,24 @@
 import { describe, expect, it } from "vitest";
+import type { JournalEntryDto } from "@/api/journal";
 import { journalLine } from "./journalFeed";
 
-const time = new Intl.DateTimeFormat("en", { timeZone: "UTC", timeStyle: "short" });
+const entry: JournalEntryDto = {
+  at: "2026-12-11T00:05:00Z", priority: "info", identifier: "lar", message: "listening",
+  target: "lar::serve", fields: [{ key: "port", value: "3000" }],
+};
 
 describe("journalLine", () => {
-  it("puts the local time before the message and keeps the program as the service", () => {
-    const line = journalLine({ at: "2026-12-11T00:05:00Z", priority: "info", identifier: "lar", message: "listening" }, time);
-    expect(line).toEqual({ service: "lar", source: "stdout", text: "12:05 AM listening", level: "info" });
+  it("preserves the timestamp and metadata alongside the message", () => {
+    expect(journalLine(entry)).toEqual({
+      service: "lar", source: "stdout", origin: "app", text: "listening", level: "info",
+      at: entry.at, target: entry.target, fields: entry.fields,
+    });
   });
 
-  it("colours by the journal's priority, not by guessing", () => {
-    const at = "2026-12-11T00:00:00Z";
-    expect(journalLine({ at, priority: "error", identifier: "", message: "info" }, time)).toMatchObject({ level: "error", source: "stderr" });
-    expect(journalLine({ at, priority: "warning", identifier: "", message: "x" }, time)).toMatchObject({ level: "warn", source: "stderr" });
-    expect(journalLine({ at, priority: "notice", identifier: "", message: "x" }, time).level).toBe("info");
-    expect(journalLine({ at, priority: "debug", identifier: "", message: "x" }, time).level).toBe("debug");
+  it("uses the supplied priority and classifies systemd and the kernel", () => {
+    expect(journalLine({ ...entry, priority: "error", identifier: "systemd" })).toMatchObject({ level: "error", source: "stderr", origin: "system" });
+    expect(journalLine({ ...entry, priority: "warning", identifier: "kernel" })).toMatchObject({ level: "warn", source: "stderr", origin: "system" });
+    expect(journalLine({ ...entry, priority: "notice", identifier: "smbd" })).toMatchObject({ level: "info", origin: "app" });
+    expect(journalLine({ ...entry, priority: "debug" }).level).toBe("debug");
   });
 });

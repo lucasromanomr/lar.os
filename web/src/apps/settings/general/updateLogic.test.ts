@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/client";
 import type { UpdateStatusDto } from "@/api/generated/UpdateStatusDto";
-import { headline, pollDelay, progressPercent, statusErrorKey, updateErrorKey } from "./updateLogic";
+import { headline, pollDelay, progressPercent, statusErrorText, updateErrorKey } from "./updateLogic";
 
 const BASE: UpdateStatusDto = {
   enabled: true,
@@ -13,7 +13,7 @@ const BASE: UpdateStatusDto = {
   lastCheckedAt: null,
   state: "idle",
   progress: null,
-  errorCode: null,
+  errorCode: null, retryAt: null,
 };
 const LATEST = { version: "0.2.0", publishedAt: null, notesUrl: "https://github.test", notes: "" };
 
@@ -46,8 +46,8 @@ describe("headline", () => {
 
 describe("error keys", () => {
   it("words the update codes and falls back for unknown ones", () => {
-    expect(statusErrorKey("update_checksum_mismatch")).toBe("errors.updateChecksumMismatch");
-    expect(statusErrorKey("something_new")).toBe("settings.error.generic");
+    expect(statusErrorText("update_checksum_mismatch", null)).toBe("The downloaded update was damaged and was discarded. Try again.");
+    expect(statusErrorText("something_new", null)).toBe("Something went wrong. Try again.");
     expect(updateErrorKey(new ApiError(503, "updates_disabled", "off"))).toBe("errors.updatesDisabled");
     expect(updateErrorKey(new ApiError(0, "network", "down"))).toBe("settings.error.network");
   });

@@ -15,12 +15,12 @@ describe("SystemLogsGroup", () => {
       return Promise.resolve(journalMock(init?.method ?? "GET", new URL(url, "http://lar.test"), undefined) ?? new Response(null, { status: 404 }));
     });
     render(<SystemLogsGroup />);
-    expect(await screen.findByText(/store catalog refreshed/)).toBeTruthy();
+    expect(await screen.findByText(/app catalog refreshed/)).toBeTruthy();
     expect(calls[0]).toContain("source=lar");
 
     fireEvent.click(screen.getByRole("radio", { name: "Kernel" }));
     expect(await screen.findByText(/new SuperSpeed USB device/)).toBeTruthy();
-    expect(screen.queryByText(/store catalog refreshed/)).toBeNull();
+    expect(screen.queryByText(/app catalog refreshed/)).toBeNull();
   });
 
   it("says the log could not be read", async () => {

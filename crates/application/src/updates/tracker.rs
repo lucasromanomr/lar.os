@@ -13,6 +13,8 @@ pub struct Activity {
     pub state: UpdateState,
     /// Why the state is `Failed`.
     pub error_code: Option<&'static str>,
+    /// RFC 3339 UTC for a check blocked by GitHub's rate limit.
+    pub retry_at: Option<String>,
     pub latest: LatestReleases,
     pub last_checked: Option<SystemTime>,
 }
@@ -40,24 +42,33 @@ impl UpdateTracker {
         }
         a.state = UpdateState::Checking;
         a.error_code = None;
+        a.retry_at = None;
         Ok(())
     }
 
     /// Records a check's outcome. An install started meanwhile keeps its state.
-    pub(super) fn finish_check(&self, found: Result<LatestReleases, &'static str>, now: SystemTime) {
+    pub(super) fn finish_check(
+        &self,
+        found: Result<LatestReleases, (&'static str, Option<String>)>,
+        now: SystemTime,
+    ) {
         let mut a = self.lock();
-        let failed = found.as_ref().err().copied();
-        if let Ok(latest) = found {
-            a.latest = latest;
-            a.last_checked = Some(now);
-        }
+        let (code, retry_at) = match found {
+            Ok(latest) => {
+                a.latest = latest;
+                a.last_checked = Some(now);
+                (None, None)
+            }
+            Err((code, retry_at)) => (Some(code), retry_at),
+        };
         if a.state == UpdateState::Checking {
-            a.state = if failed.is_some() {
+            a.state = if code.is_some() {
                 UpdateState::Failed
             } else {
                 UpdateState::Idle
             };
-            a.error_code = failed;
+            a.error_code = code;
+            a.retry_at = retry_at;
         }
     }
 
@@ -69,6 +80,7 @@ impl UpdateTracker {
         }
         a.state = UpdateState::Downloading;
         a.error_code = None;
+        a.retry_at = None;
         Ok(())
     }
 
@@ -85,6 +97,7 @@ impl UpdateTracker {
         let mut a = self.lock();
         a.state = UpdateState::Failed;
         a.error_code = Some(code);
+        a.retry_at = None;
     }
 }
 
@@ -135,7 +148,7 @@ mod tests {
         tracker.finish_check(Ok(LatestReleases::default()), t(5));
         assert_eq!(tracker.snapshot().last_checked, Some(t(5)));
         tracker.begin_check().unwrap();
-        tracker.finish_check(Err("update_check_failed"), t(7));
+        tracker.finish_check(Err(("update_check_failed", None)), t(7));
         let a = tracker.snapshot();
         assert_eq!(a.last_checked, Some(t(5)));
         assert_eq!(
@@ -149,7 +162,7 @@ mod tests {
         let tracker = UpdateTracker::default();
         tracker.begin_check().unwrap();
         tracker.begin_install().unwrap();
-        tracker.finish_check(Err("update_check_failed"), t(2));
+        tracker.finish_check(Err(("update_check_failed", None)), t(2));
         assert_eq!(tracker.snapshot().state, UpdateState::Downloading);
     }
 }

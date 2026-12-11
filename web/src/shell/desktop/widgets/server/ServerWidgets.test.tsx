@@ -62,7 +62,7 @@ describe("server widgets", () => {
   it("updates: says when a new version is out", async () => {
     vi.spyOn(updatesApi, "status").mockResolvedValue({
       enabled: true, currentVersion: "0.1.0", channel: "stable", latest: { version: "0.2.0", publishedAt: null, notesUrl: "https://x", notes: "" },
-      updateAvailable: true, autoInstall: false, lastCheckedAt: null, state: "idle", progress: null, errorCode: null,
+      updateAvailable: true, autoInstall: false, lastCheckedAt: null, state: "idle", progress: null, errorCode: null, retryAt: null,
     });
     draw("updates");
     expect(await screen.findByText("LarOS 0.2.0 is available")).toBeTruthy();

@@ -73,6 +73,19 @@ pub struct JournalEntry {
     pub identifier: String,
     /// The text, without a trailing newline.
     pub message: String,
+    /// Full tracing target, when the message is a LarOS event.
+    pub target: Option<String>,
+    /// Ordered key/value pairs from the tracing event.
+    pub fields: Vec<LogField>,
+}
+
+/// A field written with a tracing event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogField {
+    /// The tracing field name.
+    pub key: String,
+    /// The field's rendered value.
+    pub value: String,
 }
 
 /// How many past entries to send before (optionally) following new ones.

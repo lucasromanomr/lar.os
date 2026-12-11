@@ -5,6 +5,8 @@ use std::time::{Duration, UNIX_EPOCH};
 use lar_domain::system::{JournalEntry, JournalPriority};
 use serde_json::Value;
 
+use super::{journal_ansi, tracing_line};
+
 /// The entry on one JSON line, or `None` when the line is not a journal entry.
 pub fn parse_entry(line: &str) -> Option<JournalEntry> {
     let value: Value = serde_json::from_str(line).ok()?;
@@ -15,12 +17,29 @@ pub fn parse_entry(line: &str) -> Option<JournalEntry> {
     let identifier = text(&value, "SYSLOG_IDENTIFIER")
         .or_else(|| text(&value, "_COMM"))
         .unwrap_or_default();
-    let message = message(value.get("MESSAGE")?)?;
+    let raw = message(value.get("MESSAGE")?)?;
+    let (mut message, marked_keys) = journal_ansi::strip(&raw);
+    message.truncate(message.trim_end_matches(['\n', '\r']).len());
+    let styled = !marked_keys.is_empty() || raw.trim_start().starts_with("\\x1b[");
+    let parsed = (identifier == "lar")
+        .then(|| tracing_line::parse(&message, styled.then_some(marked_keys.as_slice())))
+        .flatten();
+    let (priority, target, message, fields) = match parsed {
+        Some(event) => (
+            event.priority,
+            Some(event.target.to_owned()),
+            event.message.to_owned(),
+            event.fields,
+        ),
+        None => (priority, None, message, Vec::new()),
+    };
     Some(JournalEntry {
         at: UNIX_EPOCH + Duration::from_micros(micros),
         priority,
         identifier,
-        message: message.trim_end_matches(['\n', '\r']).to_owned(),
+        message,
+        target,
+        fields,
     })
 }
 

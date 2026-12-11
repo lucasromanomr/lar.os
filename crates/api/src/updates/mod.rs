@@ -93,6 +93,8 @@ pub struct UpdateStatusDto {
     pub progress: Option<f64>,
     /// Why `state` is `failed` (`update_checksum_mismatch`…).
     pub error_code: Option<String>,
+    /// RFC 3339 UTC when checks are rate limited.
+    pub retry_at: Option<String>,
 }
 
 impl From<UpdateStatus> for UpdateStatusDto {
@@ -110,6 +112,7 @@ impl From<UpdateStatus> for UpdateStatusDto {
             state: s.state.as_str().to_owned(),
             progress: s.progress,
             error_code: s.error_code.map(str::to_owned),
+            retry_at: s.retry_at,
         }
     }
 }

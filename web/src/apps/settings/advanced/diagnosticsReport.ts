@@ -4,6 +4,7 @@ import type { AppDto } from "@/api/apps";
 import type { SystemMetricsDto } from "@/api/generated/SystemMetricsDto";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
 import type { JournalEntryDto } from "@/api/journal";
+import { logFieldsText } from "@/apps/installed/logs/logRows";
 
 /** What the report is made of; `null` marks a part that could not be read. */
 export type ReportParts = {
@@ -40,7 +41,12 @@ function appLines(apps: readonly AppDto[]): string[] {
   return apps.map((a) => `${a.id} ${a.version ?? "-"} ${a.status}: ${a.containers.map((c) => `${c.name}=${c.state}`).join(", ")}`);
 }
 
-const logLines = (entries: readonly JournalEntryDto[]) => entries.map((e) => `${e.at} ${e.priority} ${e.identifier}: ${e.message}`);
+function logLines(entries: readonly JournalEntryDto[]): string[] {
+  return entries.map((e) => {
+    const fields = logFieldsText(e.fields);
+    return e.at + " " + e.priority + " " + (e.target ?? e.identifier) + ": " + e.message + (fields ? " " + fields : "");
+  });
+}
 
 /** The report text. Holds no passwords or keys: only states, sizes and the service and kernel logs. */
 export function buildReport(p: ReportParts): string {
