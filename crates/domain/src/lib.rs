@@ -9,6 +9,7 @@ pub mod api_tokens;
 pub mod app_access;
 pub mod apps;
 pub mod auth;
+pub mod automations;
 pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;

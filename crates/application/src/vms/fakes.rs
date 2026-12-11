@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::vms::{HostArch, HostFacts, Hypervisor, PowerAction, Vm, VmName, VmState};
+use lar_domain::vms::{HostArch, HostFacts, Hypervisor, PowerAction, Vm, VmName, VmPlan, VmState};
 
 /// Answers fixed facts and machines and records every change asked of it.
 pub(super) struct FakeHypervisor {
@@ -27,6 +27,7 @@ impl FakeHypervisor {
                 uefi_firmware: true,
                 cpus: 4,
                 memory_mib: 8192,
+                home_interface: Some("eth0".into()),
             }),
             vms: Mutex::new(vec![Vm {
                 name: VmName::parse(name).expect("valid test name"),
@@ -53,6 +54,16 @@ impl Hypervisor for FakeHypervisor {
 
     async fn list(&self) -> Result<Vec<Vm>, DomainError> {
         Ok(self.vms.lock().expect("vms lock").clone())
+    }
+
+    async fn create(&self, plan: &VmPlan) -> Result<(), DomainError> {
+        self.record(format!(
+            "create {} {:?} cdrom={}",
+            plan.name,
+            plan.network,
+            plan.cdrom.is_some()
+        ));
+        Ok(())
     }
 
     async fn power(&self, name: &VmName, action: PowerAction) -> Result<(), DomainError> {

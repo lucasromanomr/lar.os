@@ -4,6 +4,7 @@
 mod account_wiring;
 mod api_tokens_wiring;
 mod apps_wiring;
+mod automations_wiring;
 mod backup_check;
 mod backups_schedule;
 mod backups_wiring;
@@ -380,6 +381,8 @@ async fn main() -> anyhow::Result<()> {
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
     let activity_store = Arc::new(lar_infrastructure::activity::SqliteActivityStore::new(db.clone()));
+    let (automations, check_automations) =
+        automations_wiring::build(db.clone(), &apps.state, notifier.clone());
     let backups = backups_wiring::build(
         &config,
         db.clone(),
@@ -694,6 +697,7 @@ async fn main() -> anyhow::Result<()> {
             list: lar_application::activity::ListActivity::new(activity_store.clone()),
             record: lar_application::activity::RecordChange::new(activity_store, Arc::new(SystemClock)),
         },
+        automations,
         disks,
         remote_mounts,
         cloud_drives: cloud.state,
@@ -710,7 +714,7 @@ async fn main() -> anyhow::Result<()> {
         share_links,
         volumes: volumes_state,
         wireguard,
-        vms: vms_wiring::build(&config.data_dir),
+        vms: vms_wiring::build(&config, &shutdown)?,
         docker_space,
         backups,
         imports,
@@ -838,6 +842,7 @@ async fn main() -> anyhow::Result<()> {
     };
     // Background tasks stop when `shutdown` fires, right after the shutdown signal.
     let catalog_refresh = store_wiring::spawn_daily_refresh(state_store_refresh, shutdown.child_token());
+    let automations_loop = automations_wiring::spawn(check_automations, shutdown.child_token());
     let disk_monitor = disks_monitor::spawn(
         refresh_disks,
         notifier,
@@ -906,6 +911,7 @@ async fn main() -> anyhow::Result<()> {
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), async {
         let _ = tokio::join!(
             disk_monitor,
+            automations_loop,
             sampler,
             history,
             indexer,

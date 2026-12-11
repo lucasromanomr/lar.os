@@ -179,6 +179,7 @@ Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`
 | `LAR_TRIAL` | off (`1` or `true` turns it on) | Trial mode next to Home io: network, power, Samba and time-zone changes answer 403 `trial_mode` (see `docs/features/install.md`) |
 | `LAR_HOMEIO_ENV` | `/opt/home-server/.env` | Home io settings file read by the migration preview and `lar migrate homeio`; change it when Home io is installed elsewhere |
 | `LAR_UPDATE_REPO` | `lucasromanomr/lar.os` | GitHub repository (`owner/name`) LarOS updates itself from; empty turns updates off (see `docs/features/updates.md`) |
+| `LAR_VMS_DIR` | `/var/lib/libvirt/images/lar` | Disks of the virtual machines LarOS makes; only disks in it are ever deleted (see `docs/features/virtual-machines.md`) |
 | `RUST_LOG` | `info` | Log level (`tracing`) |
 
 A new variable: add the field to `Config`, a row to this table and a default that works in development.

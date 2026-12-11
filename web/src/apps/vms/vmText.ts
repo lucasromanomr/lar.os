@@ -1,8 +1,9 @@
 // Pure wording rules of the Virtual Machines app: states, actions and support problems.
+import type { VmCreationDto } from "@/api/generated/VmCreationDto";
 import type { VmPowerActionDto } from "@/api/generated/VmPowerActionDto";
 import type { VmStateDto } from "@/api/generated/VmStateDto";
 import type { BadgeTone } from "@/design";
-import { isMessageKey, type MessageKey } from "@/i18n";
+import { isMessageKey, type MessageKey, t } from "@/i18n";
 
 const STATE: Record<VmStateDto, { key: MessageKey; tone: BadgeTone }> = {
   running: { key: "vms.state.running", tone: "success" },
@@ -62,4 +63,12 @@ export function installCommand(arch: string, problems: readonly string[]): strin
   const packages = PACKAGES[arch];
   if (!packages || !problems.some((p) => NEEDS_PACKAGES.has(p))) return null;
   return `sudo apt install --no-install-recommends ${packages}`;
+}
+
+/** What a creation is doing, in words ("Downloading 40%"). */
+export function creationText(creation: VmCreationDto): string {
+  if (creation.stage === "downloading" && creation.percent !== null) {
+    return t("vms.create.downloadingPercent", { percent: creation.percent });
+  }
+  return t(`vms.create.${creation.stage}` as const);
 }
