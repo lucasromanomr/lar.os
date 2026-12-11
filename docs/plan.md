@@ -27,6 +27,7 @@ Five-crate workspace, dependency rule enforced, first slice (`GET /api/v1/system
 
 ## Stage 2: Core ✅
 Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, system monitor with SSE, files with ranges and trash, terminal over WebSocket, first web shell. Full server: 10 MB RSS, 28 MB peak, 6.7 MB binary.
+- Terminal cleanup tests account for asynchronous process exit ✅.
 
 ## Stage 3: macOS-style UI, apps and Store 🔄
 | Track | Branch | Front | Status |
