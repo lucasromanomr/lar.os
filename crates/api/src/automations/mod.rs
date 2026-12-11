@@ -13,7 +13,9 @@ use lar_application::automations::{
     AddAutomation, ListAutomations, RemoveAutomation, RunAutomation, UpdateAutomation,
 };
 
-pub use dto::{ActionDto, AutomationDto, NewAutomationDto, OutcomeDto, TriggerDto};
+pub use dto::{
+    AutomationActionDto, AutomationDto, AutomationOutcomeDto, AutomationTriggerDto, NewAutomationDto,
+};
 pub use update::AutomationPatchDto;
 
 /// Use cases of the automations feature.

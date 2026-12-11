@@ -96,7 +96,7 @@ impl AppControl for Apps {
     }
     async fn control(&self, app: &AppId, action: ContainerAction) -> Result<(), DomainError> {
         if self.fail.load(Ordering::SeqCst) {
-            return Err(DomainError::Unavailable("docker".into()));
+            return Err(DomainError::Unavailable("docker"));
         }
         self.controlled.lock().unwrap().push((app.clone(), action));
         Ok(())

@@ -34,7 +34,13 @@ impl AutomationStore for Store {
         Ok(self.0.lock().unwrap().clone())
     }
     async fn get(&self, id: i64) -> Result<Automation, DomainError> {
-        self.0.lock().unwrap().iter().find(|a| a.id == id).cloned().ok_or_else(|| missing(id))
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|a| a.id == id)
+            .cloned()
+            .ok_or_else(|| missing(id))
     }
     async fn add(&self, new: &NewAutomation) -> Result<Automation, DomainError> {
         let mut all = self.0.lock().unwrap();
@@ -63,7 +69,10 @@ impl AutomationStore for Store {
     }
     async fn record(&self, id: i64, outcome: &Outcome) -> Result<(), DomainError> {
         let mut all = self.0.lock().unwrap();
-        all.iter_mut().find(|a| a.id == id).ok_or_else(|| missing(id))?.last = Some(outcome.clone());
+        all.iter_mut()
+            .find(|a| a.id == id)
+            .ok_or_else(|| missing(id))?
+            .last = Some(outcome.clone());
         Ok(())
     }
 }
@@ -76,7 +85,7 @@ impl AppControl for Apps {
         Ok(vec![(AppId::parse("immich").unwrap(), AppStatus::Running)])
     }
     async fn control(&self, _: &AppId, _: ContainerAction) -> Result<(), DomainError> {
-        Err(DomainError::Unavailable("docker".into()))
+        Err(DomainError::Unavailable("docker"))
     }
 }
 
@@ -110,7 +119,10 @@ fn app() -> axum::Router {
 }
 
 async fn call(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-    let req = Request::builder().method(method).uri(uri).header(header::CONTENT_TYPE, "application/json");
+    let req = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/json");
     let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
     let res = app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
     let status = res.status();
@@ -130,7 +142,13 @@ async fn creates_lists_switches_and_runs() {
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(made["trigger"]["minute"], 240);
     assert_eq!(made["action"]["kind"], "restart");
-    let (_, off) = call(&app, "PATCH", "/api/v1/automations/1", Some(json!({ "enabled": false }))).await;
+    let (_, off) = call(
+        &app,
+        "PATCH",
+        "/api/v1/automations/1",
+        Some(json!({ "enabled": false })),
+    )
+    .await;
     assert_eq!(off["enabled"], false);
     let (status, run) = call(&app, "POST", "/api/v1/automations/1/run", None).await;
     assert_eq!(status, StatusCode::OK);
@@ -145,9 +163,21 @@ async fn creates_lists_switches_and_runs() {
 async fn broken_rules_come_back_with_their_codes() {
     let app = app();
     for (trigger, action, code) in [
-        (json!({ "kind": "every", "hours": 0 }), json!({ "kind": "notify" }), "automation_period_invalid"),
-        (json!({ "kind": "above", "metric": "cpu", "limit": 150, "minutes": 5 }), json!({ "kind": "notify" }), "automation_limit_invalid"),
-        (json!({ "kind": "appDown", "app": "jellyfin" }), json!({ "kind": "notify" }), "automation_app_unknown"),
+        (
+            json!({ "kind": "every", "hours": 0 }),
+            json!({ "kind": "notify" }),
+            "automation_period_invalid",
+        ),
+        (
+            json!({ "kind": "above", "metric": "cpu", "limit": 150, "minutes": 5 }),
+            json!({ "kind": "notify" }),
+            "automation_limit_invalid",
+        ),
+        (
+            json!({ "kind": "appDown", "app": "jellyfin" }),
+            json!({ "kind": "notify" }),
+            "automation_app_unknown",
+        ),
     ] {
         let body = json!({ "name": "x", "trigger": trigger, "action": action });
         let (status, err) = call(&app, "POST", "/api/v1/automations", Some(body)).await;

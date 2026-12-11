@@ -61,7 +61,7 @@ impl CheckAutomations {
             let mut watch = self
                 .watch
                 .lock()
-                .map_err(|_| DomainError::Unavailable("automation watch".into()))?;
+                .map_err(|_| DomainError::Unavailable("automation watch"))?;
             watch.keep_only(&all.iter().map(|a| a.id).collect::<Vec<_>>());
             all.into_iter().filter(|a| watch.due(a, &moment)).collect()
         };

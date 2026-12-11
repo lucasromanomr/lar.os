@@ -15,7 +15,7 @@ use ts_rs::TS;
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct TriggerDto {
+pub struct AutomationTriggerDto {
     pub kind: String,
     /// Local minutes since midnight.
     #[ts(optional)]
@@ -40,7 +40,7 @@ pub struct TriggerDto {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct ActionDto {
+pub struct AutomationActionDto {
     pub kind: String,
     #[ts(optional)]
     pub app: Option<String>,
@@ -50,7 +50,7 @@ pub struct ActionDto {
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct OutcomeDto {
+pub struct AutomationOutcomeDto {
     pub at: String,
     /// English reason when it failed.
     pub error: Option<String>,
@@ -64,10 +64,10 @@ pub struct AutomationDto {
     #[ts(type = "number")]
     pub id: i64,
     pub name: String,
-    pub trigger: TriggerDto,
-    pub action: ActionDto,
+    pub trigger: AutomationTriggerDto,
+    pub action: AutomationActionDto,
     pub enabled: bool,
-    pub last: Option<OutcomeDto>,
+    pub last: Option<AutomationOutcomeDto>,
 }
 
 /// Body of `POST /api/v1/automations`.
@@ -76,15 +76,15 @@ pub struct AutomationDto {
 #[ts(export)]
 pub struct NewAutomationDto {
     pub name: String,
-    pub trigger: TriggerDto,
-    pub action: ActionDto,
+    pub trigger: AutomationTriggerDto,
+    pub action: AutomationActionDto,
 }
 
 fn missing(field: &str) -> DomainError {
     DomainError::Invalid(format!("{field} is required for this kind"))
 }
 
-impl TriggerDto {
+impl AutomationTriggerDto {
     fn into_domain(self) -> Result<Trigger, DomainError> {
         match self.kind.as_str() {
             "daily" => Trigger::daily(
@@ -105,7 +105,7 @@ impl TriggerDto {
     }
 }
 
-impl From<Trigger> for TriggerDto {
+impl From<Trigger> for AutomationTriggerDto {
     fn from(t: Trigger) -> Self {
         match t {
             Trigger::Daily { minute, days } => Self {
@@ -139,7 +139,7 @@ impl From<Trigger> for TriggerDto {
     }
 }
 
-impl ActionDto {
+impl AutomationActionDto {
     fn into_domain(self) -> Result<Action, DomainError> {
         if self.kind == "notify" {
             return Ok(Action::Notify);
@@ -152,7 +152,7 @@ impl ActionDto {
     }
 }
 
-impl From<Action> for ActionDto {
+impl From<Action> for AutomationActionDto {
     fn from(a: Action) -> Self {
         match a {
             Action::Notify => Self {
@@ -184,7 +184,7 @@ impl NewAutomationDto {
     }
 }
 
-impl From<Outcome> for OutcomeDto {
+impl From<Outcome> for AutomationOutcomeDto {
     fn from(o: Outcome) -> Self {
         let t: SystemTime = UNIX_EPOCH + Duration::from_secs(u64::try_from(o.at).unwrap_or(0));
         Self {
