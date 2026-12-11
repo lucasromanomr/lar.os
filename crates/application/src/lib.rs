@@ -5,6 +5,7 @@
 pub mod account;
 pub mod apps;
 pub mod auth;
+pub mod automations;
 pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
