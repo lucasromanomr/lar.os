@@ -22,7 +22,7 @@ On this device:
 
 From the server, from two characters on:
 - **In the Store**: up to 5 catalog apps not installed yet, with their tagline; each opens its Store page.
-- **Files**: up to 5 files or folders whose names match, anywhere under the files root (the same search as the Files app, `GET /api/v1/files/search`), with the folder that holds them. A folder opens in Files; a file opens the folder that holds it.
+- **Files**: up to 5 files or folders whose names match, anywhere under the files root (the same search as the Files app, `GET /api/v1/files/search`), with the folder that holds them. A folder opens in Files; a file opens the folder that holds it, with the file selected and scrolled into view. The server answers from its file index once it is built (`docs/features/file-index.md`).
 
 Each group is asked only when the user may open its app. A failed or slow answer leaves its group empty; on-device results keep working while the server is busy or offline. A spinner shows while an answer is on its way, and "Nothing found" waits until it arrives.
 
@@ -38,5 +38,4 @@ Each group is asked only when the user may open its app. A failed or slow answer
 The search asks the Store to show an app and Files to show a folder through one-shot requests (`web/src/lib/requestChannel.ts`), then asks the shell to open the app. A request left before the app's window mounts is taken when it mounts, and only once, so reopening the app later starts where it normally does.
 
 ## Later
-- A file index in SQLite FTS5 (plan L11), so file results come back instantly on large disks and can match words inside names.
-- Selecting the found file in its folder, and searching inside text files.
+- Searching inside text files.

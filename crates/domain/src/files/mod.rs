@@ -4,6 +4,7 @@ mod byte_stream;
 mod copier;
 mod copy_name;
 mod entry;
+mod file_index;
 mod file_store;
 mod home;
 mod identity;
@@ -22,6 +23,9 @@ pub use byte_stream::ByteStream;
 pub use copier::FileCopier;
 pub use copy_name::free_copy_name;
 pub use entry::{Download, Entry, EntryKind};
+pub use file_index::{
+    BusyProbe, FileIndexStore, FolderScanner, IndexActivity, IndexControl, IndexSettings, ScannedFolder,
+};
 pub use file_store::FileStore;
 pub use home::{HOMES_FOLDER, home_folder};
 pub use identity::{ContentKind, FileIdentifier, FileIdentity, IDENTIFY_BYTES, looks_like_text};

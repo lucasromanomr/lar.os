@@ -13,6 +13,8 @@ mod docker_space_wiring;
 mod energy_sampler;
 mod exposure_listeners;
 mod factory_reset_wiring;
+mod file_index_wiring;
+mod file_index_worker;
 mod files_wiring;
 mod frame_listeners;
 mod history_recorder;
@@ -196,17 +198,21 @@ async fn main() -> anyhow::Result<()> {
         video_info: GetVideoInfo::new(transcoder.clone()),
         stream_video: StreamVideo::new(transcoder),
     };
+    let file_index = file_index_wiring::build(db.clone(), &config.files_root)?;
     let files_shared = files_wiring::Shared {
         db: db.clone(),
         trash: trash.clone(),
         uploads: Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?),
         thumbnails: config.data_dir.join("thumbnails"),
+        index_status: file_index.status,
+        set_index: file_index.set,
     };
     let mut files = files_wiring::files_state(
         &config.files_root,
         Arc::new(SqliteSidebarStore::new(db.clone())),
         trash.clone(),
         &files_shared,
+        Some(file_index.search),
     )?;
     files.homes = Some(Arc::new(files_wiring::MemberHomes::new(
         config.files_root.clone(),
@@ -814,6 +820,11 @@ async fn main() -> anyhow::Result<()> {
     );
     let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
     let history = history_recorder::spawn(record_history, history_recorder::EVERY, shutdown.child_token());
+    let indexer = file_index_worker::spawn(
+        file_index.worker,
+        file_index_worker::EVERY,
+        shutdown.child_token(),
+    );
     // Trial mode never powers the host off; a saved schedule waits for normal mode.
     let schedule = if config.trial {
         tokio::spawn(async {})
@@ -871,6 +882,7 @@ async fn main() -> anyhow::Result<()> {
             disk_monitor,
             sampler,
             history,
+            indexer,
             schedule,
             catalog_refresh,
             import_worker,

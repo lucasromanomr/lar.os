@@ -13,7 +13,7 @@ import { UploadPanel } from "./components/UploadPanel";
 import { DropZone } from "./components/DropZone";
 
 import { useHistoryNav } from "./hooks/useHistoryNav";
-import { filesRequests } from "./openFilesAt";
+import { useFilesRequests } from "./hooks/useReveal";
 import { useNotice } from "./hooks/useNotice";
 import { useImports } from "./hooks/useImports";
 import { useUploads } from "./hooks/useUploads";
@@ -78,7 +78,7 @@ export function Files() {
     }
   };
 
-  filesRequests.useRequests((path) => select({ kind: "dir", path }));
+  const reveal = useFilesRequests((path) => select({ kind: "dir", path }));
   const title = locationTitle(location);
   const leading = <NavButtons nav={nav} compact={compact} sidebarVisible={sidebarVisible} sidebarButton={narrow || (!wideOpen && !titleSlot)} onToggleSidebar={toggleSidebar} />;
   return (
@@ -92,7 +92,7 @@ export function Files() {
             <FolderView key={title} collection={location.kind === "tag" ? { kind: "tag", color: location.color } : { kind: "recents" }} path="" title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => undefined} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
           )}
           {dir !== null && (
-            <FolderView path={dir} roomForColumns={!narrow} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onPickFolder={() => folderPicker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
+            <FolderView path={dir} reveal={reveal?.dir === dir ? reveal : undefined} roomForColumns={!narrow} title={title} nav={nav} refreshKey={refreshKey} compact={compact} leading={leading} onPickFiles={() => picker.current?.click()} onPickFolder={() => folderPicker.current?.click()} onStartImport={imports.start} notice={notice} onNotice={setNotice} drop={drop} />
           )}
         </DropZone>
       </SplitView>
