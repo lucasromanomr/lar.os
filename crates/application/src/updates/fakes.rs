@@ -17,12 +17,14 @@ use time::UtcOffset;
 
 use super::{UpdateTracker, UpdatesDeps};
 
+const ARCH: &str = "aarch64";
+
 fn release(tag: &str, prerelease: bool) -> Option<Release> {
     let version = Version::parse(tag).ok()?;
     let assets = ["", ".sha256"]
         .iter()
         .map(|ext| {
-            let name = format!("lar-{version}-aarch64.tar.gz{ext}");
+            let name = format!("lar-{version}-{ARCH}.tar.gz{ext}");
             ReleaseAsset {
                 url: format!("https://dl.test/{name}"),
                 name,
@@ -196,7 +198,7 @@ impl World {
         let releases = tags.iter().filter_map(|(t, p)| release(t, *p));
         self.tracker.begin_check(self.now()).unwrap();
         self.tracker
-            .finish_check(Ok(LatestReleases::pick(releases)), self.now());
+            .finish_check(Ok(LatestReleases::pick(releases, ARCH)), self.now());
     }
 
     pub fn deps(&self) -> UpdatesDeps {
@@ -210,7 +212,7 @@ impl World {
             offset: Arc::new(Brazil),
             tracker: self.tracker.clone(),
             current: self.current.clone(),
-            arch: "aarch64".into(),
+            arch: ARCH.into(),
         }
     }
 
