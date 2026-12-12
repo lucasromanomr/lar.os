@@ -6,19 +6,19 @@ base=${1:-}
 if [[ -z $base ]] || ! base=$(git rev-parse --verify --end-of-options "$base^{commit}" 2>/dev/null) ||
   ! git merge-base --is-ancestor "$base" HEAD; then
   # Manual runs and incomplete checkouts run every extra check when the PR diff is unavailable.
-  printf '%s\n' backups=true docker=true design=true installer=true uploads=true browser=true
+  printf '%s\n' backups=true docker=true design=true installer=true uploads=true browser=true web_ota=true
   exit
 fi
 
 paths=$(mktemp)
 trap 'rm -f "$paths"' EXIT
 git diff --name-only --no-renames -z "$base" HEAD > "$paths"
-backups=false docker=false design=false installer=false uploads=false browser=false
+backups=false docker=false design=false installer=false uploads=false browser=false web_ota=false
 
 while IFS= read -r -d '' path; do
   case $path in
     .github/workflows/ci.yml | scripts/ci*.sh | scripts/check-ci-areas.sh)
-      backups=true docker=true design=true installer=true uploads=true browser=true ;;
+      backups=true docker=true design=true installer=true uploads=true browser=true web_ota=true ;;
     Cargo.* | rust-toolchain.toml | crates/*/Cargo.toml | libs/*/Cargo.toml | \
     crates/*/src/lib.rs | crates/server/src/* | crates/infrastructure/migrations/* | \
     crates/infrastructure/src/db.rs | crates/infrastructure/src/db/*)
@@ -49,10 +49,16 @@ while IFS= read -r -d '' path; do
       browser=true ;;
   esac
   case $path in
+    crates/*/src/updates/* | crates/api/tests/updates.rs | crates/server/src/updates_wiring.rs | \
+    scripts/build-web-ota.sh | scripts/build-release.sh | web/index.html | web/vite.config.ts | \
+    web/sw/* | web/public/* | web/package*.json)
+      web_ota=true ;;
+  esac
+  case $path in
     deploy/* | site/* | README.md | docs/install.md | docs/features/install.md | docs/features/project-site.md | \
     scripts/check-install-readiness.sh | scripts/check-site-*.mjs | web/package.json | web/package-lock.json)
       installer=true ;;
   esac
 done < "$paths"
 
-printf '%s\n' "backups=$backups" "docker=$docker" "design=$design" "installer=$installer" "uploads=$uploads" "browser=$browser"
+printf '%s\n' "backups=$backups" "docker=$docker" "design=$design" "installer=$installer" "uploads=$uploads" "browser=$browser" "web_ota=$web_ota"

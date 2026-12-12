@@ -40,3 +40,8 @@
 .noteItem::before {
   content: "• ";
 }
+
+.webMessage {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

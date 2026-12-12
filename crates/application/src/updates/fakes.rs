@@ -224,6 +224,7 @@ impl World {
     pub fn deps(&self) -> UpdatesDeps {
         UpdatesDeps {
             feed: Some(self.feed.clone()),
+            web: None,
             fetcher: self.packages.clone(),
             unpacker: self.packages.clone(),
             installer: self.installer.clone(),

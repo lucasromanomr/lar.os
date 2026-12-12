@@ -5,6 +5,7 @@ mod check;
 mod get;
 mod install;
 mod progress;
+mod web;
 
 use axum::Router;
 use axum::routing::{get, post};
@@ -27,6 +28,8 @@ pub struct UpdatesState {
     /// Last attempt and its persisted log.
     pub progress: GetInstallProgress,
     pub install: InstallUpdate,
+    /// Manual web-only switch.
+    pub web: lar_application::updates::InstallWeb,
 }
 
 /// Routes under `/api/v1/updates`.
@@ -36,6 +39,7 @@ pub fn routes(state: UpdatesState) -> Router {
         .route("/progress", get(progress::handle))
         .route("/check", post(check::handle))
         .route("/install", post(install::handle))
+        .route("/web/{revision}", post(web::handle))
         .with_state(state)
 }
 
@@ -72,6 +76,16 @@ impl From<Release> for LatestReleaseDto {
     }
 }
 
+/// The bundled web interface is revision zero.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct WebRevisionDto {
+    /// Revision currently served.
+    pub current: u32,
+    /// Newest compatible revision, if any.
+    pub available: Option<u32>,
+}
+
 /// Summary returned by status, check and install.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -84,6 +98,10 @@ pub struct UpdateStatusDto {
     pub channel: String,
     pub latest: Option<LatestReleaseDto>,
     pub update_available: bool,
+    /// Only present when there is a revision to install or restore.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub web: Option<WebRevisionDto>,
     pub auto_install: bool,
     /// RFC 3339 UTC of the last successful check.
     pub last_checked_at: Option<String>,
@@ -103,6 +121,10 @@ impl From<UpdateStatus> for UpdateStatusDto {
             channel: s.channel.as_str().to_owned(),
             latest: s.latest.map(Into::into),
             update_available: s.update_available,
+            web: s.web.map(|w| WebRevisionDto {
+                current: w.current,
+                available: w.available,
+            }),
             auto_install: s.auto_install,
             last_checked_at: s
                 .last_checked

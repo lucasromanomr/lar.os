@@ -8,6 +8,15 @@ use lar_domain::updates::{InstallOutcome, InstallStep, Release, UpdateState, Ver
 
 use super::UpdatesDeps;
 
+/// Interface revisions compatible with this server.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WebStatus {
+    /// Zero denotes the bundled interface.
+    pub current: u32,
+    /// Highest newer revision on this channel.
+    pub available: Option<u32>,
+}
+
 /// What the Software update screen shows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UpdateStatus {
@@ -19,6 +28,8 @@ pub struct UpdateStatus {
     pub latest: Option<Release>,
     /// `latest` is newer than `current`.
     pub update_available: bool,
+    /// Present if an interface can be installed or restored.
+    pub web: Option<WebStatus>,
     pub auto_install: bool,
     pub last_checked: Option<SystemTime>,
     pub state: UpdateState,
@@ -45,7 +56,22 @@ pub(super) async fn read(deps: &UpdatesDeps) -> Result<UpdateStatus, DomainError
     };
     let latest = activity.latest.for_channel(settings.update_channel).cloned();
     let update_available = latest.as_ref().is_some_and(|r| r.version > deps.current);
+    // A missing marker must never block normal server upgrades.
+    let mut web = None;
+    if deps.feed.is_some()
+        && let Some(installer) = &deps.web
+        && let Ok(current) = installer.revision().await
+    {
+        let available = latest
+            .as_ref()
+            .and_then(|r| lar_domain::updates::web_offer(r, &deps.current, current))
+            .map(|(number, _)| number);
+        if current > 0 || available.is_some() {
+            web = Some(WebStatus { current, available });
+        }
+    }
     Ok(UpdateStatus {
+        web,
         enabled: deps.feed.is_some(),
         current: deps.current.clone(),
         channel: settings.update_channel,

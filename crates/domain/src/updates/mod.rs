@@ -13,6 +13,7 @@ mod repo;
 mod state;
 mod update_installer;
 mod version;
+mod web;
 mod window;
 
 pub use codes::UpdateError;
@@ -26,4 +27,5 @@ pub use repo::UpdateRepo;
 pub use state::{INSTALL_TIMEOUT, UpdateState, install_timed_out};
 pub use update_installer::UpdateInstaller;
 pub use version::Version;
+pub use web::{WebInstaller, web_offer};
 pub use window::{auto_install_due, in_install_window};

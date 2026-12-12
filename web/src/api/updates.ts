@@ -13,6 +13,8 @@ export const updatesApi = {
   progress: (signal?: AbortSignal) => request<UpdateProgressDto | null>("GET", `${BASE}/progress`, undefined, signal),
   /** Asks GitHub now; fails with `update_check_failed` when it cannot. */
   check: () => request<UpdateStatusDto>("POST", `${BASE}/check`),
+  /** Install the offered interface, or restore the bundled UI with revision zero. */
+  switchWeb: (revision: number) => request<number>("POST", `${BASE}/web/${revision}`),
   /** Starts download, checks and install in the background (202). */
   install: () => request<UpdateStatusDto>("POST", `${BASE}/install`),
 };

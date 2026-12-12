@@ -83,6 +83,7 @@ pack() {
   mkdir -p "$stage/bin"
   install -m 755 "$bin" "$stage/bin/lar"
   cp -R web/dist "$stage/web"
+  printf '%s 0\n' "$VERSION" >"$stage/web/lar-web-version.txt"
   install -m 644 deploy/lar.service deploy/lar.env.example "$stage/"
   install -m 755 deploy/install.sh deploy/uninstall.sh scripts/backup-homeio.sh "$stage/"
   install -m 644 docs/install.md "$stage/INSTALL.md"
