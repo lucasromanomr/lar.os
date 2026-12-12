@@ -43,6 +43,10 @@ const initial = (id: string): AppSettingsDto => ({
   volumes: id === "movie-night" ? [{ service: id, hostPath: "/DATA/Media/Shows", containerPath: "/media/shows", readOnly: true }] : [],
   labels: id === "movie-night" ? [{ service: id, key: "traefik.http.routers.movies.rule", value: "Host(`movies.home.lan`)" }] : [],
   services: id === "home-brain" ? [id, `${id}-db`] : [id],
+  fileServices: [
+    { service: id, restart: "unless-stopped", memory: "512m", network: "default", env: ["TZ", "PUID", "PGID"], labels: ["app.title"], binds: [{ index: 0, readOnly: false }] },
+    ...(id === "home-brain" ? [{ service: `${id}-db`, restart: "always" as const, memory: null, network: "default" as const, env: [], labels: [], binds: [] }] : []),
+  ],
   filePorts: [{ service: id, containerPort: 8096, protocol: "tcp", hostPort: 8096 }],
   notes: id === "movie-night" ? { en: "Default username: `admin`\nDefault password: `changeme`", ptBr: "Usuário padrão: `admin`\nSenha padrão: `changeme`" } : null,
 });
@@ -62,7 +66,7 @@ function patch(id: string, body: AppSettingsPatch): AppSettingsSaved {
     binds: old.binds,
   };
   saved.set(id, next);
-  const restarts = Object.keys(body).some((key) => !["autoUpdate", "displayName", "iconUrl"].includes(key));
+  const restarts = Object.keys(body).some((key) => !["autoUpdate", "displayName", "iconUrl", "openInWindow"].includes(key));
   return { settings: next, job: restarts ? startMockJob(id, "reconfigure") : null };
 }
 

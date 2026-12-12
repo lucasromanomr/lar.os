@@ -10,6 +10,7 @@
 }
 
 .hint {
+  white-space: normal;
   font-size: var(--text-footnote);
   color: var(--label-2);
 }

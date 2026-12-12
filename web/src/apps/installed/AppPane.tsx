@@ -105,7 +105,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
       <Usage appId={app.id} />
 
       <SettingsLinks onOpen={showPage} />
-      <SettingsSheet appId={app.id} appName={app.name} page={page} onPage={showPage} busy={running !== undefined} refresh={refresh} />
+      <SettingsSheet app={app} page={page} onPage={showPage} busy={running !== undefined} refresh={refresh} />
 
       <Section inset={false} title={t("installed.containers")}>
         <ListGroup>

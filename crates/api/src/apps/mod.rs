@@ -34,6 +34,7 @@ pub use jobs::{
     UpdateRequest, job_routes,
 };
 pub use jobs::{EnvNeedDto, LocalizedTextDto, PlannedEnvDto}; // install notes and variables
+pub use jobs::{ServiceBindDto, ServiceDefaultsDto, ServiceNetworkDto};
 pub use list::AppsOverviewDto;
 pub use logs::{LogLineDto, LogSourceDto};
 pub use presence_dto::{AppPresenceDto, PresenceDto, PresenceEventDto, PresenceOverviewDto};

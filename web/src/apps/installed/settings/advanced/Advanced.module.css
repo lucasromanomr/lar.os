@@ -3,6 +3,11 @@
   color: var(--label-2);
 }
 
+.entry {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .error {
   font-size: var(--text-footnote);
   color: var(--danger);

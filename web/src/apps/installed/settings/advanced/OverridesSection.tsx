@@ -1,8 +1,9 @@
 import { Plus, Trash2 } from "@/design/icons";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 import type { AppSettingsDto } from "@/api/appJobs";
 import { Button, IconButton, Section, SheetFooter, Toggle } from "@/design";
 import { t } from "@/i18n";
+import { ComposeEntries } from "./ComposeEntries";
 import { RowFields } from "./RowFields";
 import { emptyRow, listPatch, listValid, MAX_ROWS, removeAt, replaceAt, rowError, rowsOf, type ListKind, type RowsOf } from "./rows";
 import { useSaveSettings } from "./useSaveSettings";
@@ -37,8 +38,21 @@ export function OverridesSection<K extends ListKind>({ appId, kind, settings, bu
   const setRows = (list: RowsOf[K][]) => setItems(list.map((row, i) => ({ key: items[i]?.key ?? newKey(), row })));
   const [reveal, setReveal] = useState(false);
   const { sending, error, save } = useSaveSettings(appId);
-  const changed = JSON.stringify(rows) !== JSON.stringify(saved);
+  const incoming = JSON.stringify(saved);
+  const draft = JSON.stringify(rows);
+  const changed = draft !== incoming;
+  const added = useRef<number | null>(null);
+  const customize = (row: RowsOf[K]) => {
+    const key = newKey();
+    added.current = key;
+    setItems([...items, { key, row }]);
+  };
   const services = settings.services;
+  const [previous, setPrevious] = useState(incoming);
+  if (previous !== incoming) {
+    setPrevious(incoming);
+    if (draft === previous) setItems(keyed(saved));
+  }
 
   const submit = () =>
     void save(listPatch(kind, rows)).then((next) => {
@@ -52,17 +66,20 @@ export function OverridesSection<K extends ListKind>({ appId, kind, settings, bu
   return (
     <Section inset={false} title={t(`installed.advanced.${kind}`)}>
       <span className={styles.hint}>{t(`installed.advanced.${kind}Hint`)}</span>
-      {kind === "ports" && settings.filePorts.length > 0 && (
-        <span className={styles.hint}>
-          {t("installed.advanced.filePorts", { ports: settings.filePorts.map((p) => `${p.hostPort} → ${p.containerPort}/${p.protocol}`).join(", ") })}
-        </span>
-      )}
+      {kind === "ports" && settings.network === "host" && <span className={styles.hint}>{t("installed.networkHint.host")}</span>}
+      <ComposeEntries kind={kind} settings={settings} rows={rows} onAdd={customize} />
+      <h4>{t("installed.defaults.overrides")}</h4>
       <div className={styles.table} style={{ "--cols": columns } as CSSProperties}>
         {items.length === 0 && <p className={styles.empty}>{t("installed.advanced.none")}</p>}
         {items.map(({ key, row }, i) => {
           const problem = rowError(kind, rows, i);
           return (
-            <div key={key} className={styles.item}>
+            <div key={key} className={styles.item} tabIndex={-1} ref={(node) => {
+              if (!node || key !== added.current) return;
+              added.current = null;
+              node.focus({ preventScroll: true });
+              node.scrollIntoView?.({ block: "nearest" });
+            }}>
               <div className={styles.row}>
                 <RowFields kind={kind} row={row} services={services} reveal={reveal} onChange={(next) => setRows(replaceAt(rows, i, next))} />
                 <IconButton className={styles.remove} label={t("installed.advanced.remove")} variant="ghost" onClick={() => setItems(removeAt(items, i))}>

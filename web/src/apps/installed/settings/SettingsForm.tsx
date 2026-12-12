@@ -23,8 +23,8 @@ const RESTARTS: readonly RestartPolicyDto[] = ["file", "no", "always", "unless-s
 const NETWORKS: readonly AppNetworkDto[] = ["default", "host", "shared"];
 const IMAGE_POLICIES: readonly ImagePolicyDto[] = ["follow", "pinned"];
 
-/** The settings form of one app, starting from `initial`. */
-export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
+function useRuntimeForm({ appId, initial, onSaved }: Props) {
+  const [source, setSource] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
   const [sending, setSending] = useState(false);
@@ -32,6 +32,12 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
 
   const patch = patchOf(saved, draft);
   const changed = patch !== "memory" && Object.keys(patch).length > 0;
+  // After a rollback restore clean inputs, keeping an unsaved draft on this page.
+  if (source !== initial) {
+    setSource(initial);
+    setSaved(initial);
+    if (!changed && patch !== "memory") setDraft(draftOf(initial));
+  }
   const set = <K extends keyof SettingsDraft>(key: K, value: SettingsDraft[K]) => setDraft({ ...draft, [key]: value });
   const save = () => {
     if (patch === "memory") return;
@@ -49,17 +55,24 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
     );
   };
 
+  return { saved, draft, patch, changed, sending, error, set, save };
+}
+
+/** The settings form of one app, starting from the latest saved settings. */
+export function SettingsForm(props: Props) {
+  const { gpu, busy } = props;
+  const { saved, draft, patch, changed, sending, error, set, save } = useRuntimeForm(props);
   return (
     <Section inset={false} title={t("installed.settings.runtime")}>
       <ListGroup>
         <ListRow
           title={t("installed.settings.autoUpdate")}
-          subtitle={t("installed.settings.autoUpdateHint")}
+          subtitle={<span className={styles.hint}>{t("installed.settings.autoUpdateHint")}</span>}
           trailing={<Toggle label={t("installed.settings.autoUpdate")} checked={draft.autoUpdate} onChange={(on) => set("autoUpdate", on)} />}
         />
         <ListRow
           title={t("installed.settings.openInWindow")}
-          subtitle={t("installed.settings.openInWindowHint")}
+          subtitle={<span className={styles.hint}>{t("installed.settings.openInWindowHint")}</span>}
           trailing={<Toggle label={t("installed.settings.openInWindow")} checked={draft.openInWindow} onChange={(on) => set("openInWindow", on)} />}
         />
         <ListRow
@@ -72,7 +85,7 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
               inputMode="numeric"
               className={styles.memory}
               value={draft.memoryMib}
-              placeholder="MiB"
+              placeholder={t("installed.defaults.compose")}
               error={patch === "memory" ? t("installed.settings.memoryError") : undefined}
               onChange={(e) => set("memoryMib", e.currentTarget.value)}
             />
@@ -96,12 +109,12 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
         <Choice label={t("installed.settings.network")} hint={t(`installed.networkHint.${draft.network}`)} options={NETWORKS.map((value) => ({ value, label: t(`installed.network.${value}`) }))} value={draft.network} onChange={(v) => set("network", v)} />
         <Choice label={t("installed.settings.imageUpdates")} hint={t(`installed.imagePolicyHint.${draft.imagePolicy}`)} options={IMAGE_POLICIES.map((value) => ({ value, label: t(`installed.imagePolicy.${value}`) }))} value={draft.imagePolicy} onChange={(v) => set("imagePolicy", v)} />
       </div>
-      <ReadOnlyFolders binds={saved.binds} readOnly={draft.readOnly} onChange={(readOnly) => set("readOnly", readOnly)} />
+      <ReadOnlyFolders files={saved.fileServices ?? []} binds={saved.binds} readOnly={draft.readOnly} onChange={(readOnly) => set("readOnly", readOnly)} />
       <SheetFooter
         cancel={t("common.close")}
         start={
           <>
-            {changed && restartsApp(patch) && <span>{t("installed.settings.restartNote")}</span>}
+            {patch !== "memory" && restartsApp(patch) && <span>{t("installed.settings.restartNote")}</span>}
             {error && <span className={styles.error} role="alert">{error}</span>}
           </>
         }

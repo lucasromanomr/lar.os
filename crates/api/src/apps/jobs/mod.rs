@@ -26,6 +26,7 @@ mod repair_permissions;
 mod rollback;
 mod settings;
 mod settings_advanced_dto;
+mod settings_defaults_dto;
 mod settings_dto;
 mod settings_patch;
 mod update;
@@ -61,6 +62,7 @@ pub use repair_permissions::RepairPermissionsDto;
 pub use settings_advanced_dto::{
     EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto,
 };
+pub use settings_defaults_dto::{ServiceBindDto, ServiceDefaultsDto, ServiceNetworkDto};
 pub use settings_dto::{
     AppNetworkDto, AppSettingsDto, AppSettingsPatch, GpuModeDto, ImagePolicyDto, RestartPolicyDto,
 };

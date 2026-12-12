@@ -2,7 +2,7 @@
 //! so the user can pick what to change.
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppSettings, ServicePort};
+use lar_domain::apps::{AppId, AppSettings, ServiceDefaults, ServicePort};
 use lar_domain::store::LocalizedText;
 
 use super::AppsRuntime;
@@ -17,6 +17,8 @@ pub struct AppSettingsView {
     pub binds: Vec<String>,
     /// Service names of the original file, the targets of added entries.
     pub services: Vec<String>,
+    /// Read-only Compose settings before any overrides.
+    pub file_services: Vec<ServiceDefaults>,
     /// Host ports the original file publishes, before the user's changes.
     pub file_ports: Vec<ServicePort>,
     /// The catalog's install notes kept with the app; empty when none.
@@ -39,9 +41,11 @@ impl GetAppSettings {
     pub async fn execute(&self, id: &AppId) -> Result<AppSettingsView, DomainError> {
         let record = super::require(self.rt.repo.as_ref(), id).await?;
         let file = current_file(&self.rt, id).await?;
+        let binds = file.bind_sources();
         Ok(AppSettingsView {
             settings: self.rt.settings.get(id).await?,
-            binds: file.bind_sources(),
+            file_services: file.service_defaults(&binds),
+            binds,
             services: file.services().map(|(name, _)| name.to_owned()).collect(),
             file_ports: file.published_ports(),
             notes: record.notes,

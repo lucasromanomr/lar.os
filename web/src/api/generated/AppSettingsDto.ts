@@ -7,6 +7,7 @@ import type { LabelOverrideDto } from "./LabelOverrideDto";
 import type { LocalizedTextDto } from "./LocalizedTextDto";
 import type { PortOverrideDto } from "./PortOverrideDto";
 import type { RestartPolicyDto } from "./RestartPolicyDto";
+import type { ServiceDefaultsDto } from "./ServiceDefaultsDto";
 import type { VolumeOverrideDto } from "./VolumeOverrideDto";
 
 /**
@@ -57,6 +58,10 @@ labels: Array<LabelOverrideDto>,
  * Services of the app's file, the targets of the lists above.
  */
 services: Array<string>, 
+/**
+ * Defaults in the installed Compose file, before applying overrides.
+ */
+fileServices: Array<ServiceDefaultsDto>, 
 /**
  * Ports the app's file publishes, before the user's changes.
  */

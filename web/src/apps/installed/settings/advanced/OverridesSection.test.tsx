@@ -9,7 +9,7 @@ vi.mock("@/api/appJobs", () => ({ jobsApi: api }));
 
 const settings: AppSettingsDto = {
   autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", binds: [],
-  displayName: null, iconUrl: null, ports: [], env: [{ service: "web", name: "TOKEN", value: "s3cret" }], volumes: [], labels: [], services: ["web"], filePorts: [], notes: null,
+  displayName: null, iconUrl: null, ports: [], env: [{ service: "web", name: "TOKEN", value: "s3cret" }], volumes: [], labels: [], services: ["web"], filePorts: [], fileServices: [], notes: null,
 };
 
 const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
@@ -48,5 +48,42 @@ describe("OverridesSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(screen.queryByLabelText("Name")).toBeNull();
     expect(save().disabled).toBe(false);
+  });
+});
+
+describe("Compose entries", () => {
+  const file = { service: "web", restart: null, memory: null, network: "default" as const, env: ["TOKEN", "TZ"], labels: ["lar.id", "title"], binds: [{ index: 0, readOnly: true }] };
+  const port = { service: "web", hostPort: 8080, containerPort: 80, protocol: "tcp" as const };
+  const initial = { ...settings, fileServices: [file], filePorts: [port], binds: ["/private"] };
+
+  it("adds a single port override without persisting other Compose entries", () => {
+    api.saveSettings.mockResolvedValue({ settings: initial, job: null });
+    render(<OverridesSection appId="web" kind="ports" settings={initial} busy={false} onSaved={() => {}} />);
+    expect(save().disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Customize 8080/ }));
+    fireEvent.change(screen.getByLabelText("Server port"), { target: { value: "9090" } });
+    fireEvent.click(save());
+    expect(api.saveSettings).toHaveBeenCalledWith("web", { ports: [{ ...port, hostPort: 9090 }] });
+  });
+
+  it("removes an override to restore inheritance and never fills a new variable with a secret", () => {
+    render(<OverridesSection appId="web" kind="env" settings={initial} busy={false} onSaved={() => {}} />);
+    expect(screen.getByText("Customized")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.getByText("TOKEN")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Customize TOKEN for web" }));
+    expect((screen.getByLabelText("Value") as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows reserved labels as read-only", () => {
+    render(<OverridesSection appId="web" kind="labels" settings={initial} busy={false} onSaved={() => {}} />);
+    expect(screen.queryByRole("button", { name: /Customize lar.id/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Customize title/ })).toBeTruthy();
+  });
+
+  it("shows bind permissions without exposing host paths", () => {
+    render(<OverridesSection appId="web" kind="volumes" settings={initial} busy={false} onSaved={() => {}} />);
+    expect(screen.getByText("Folder 1 · Read only")).toBeTruthy();
+    expect(screen.queryByText(/private/)).toBeNull();
   });
 });
