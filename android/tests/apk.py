@@ -19,12 +19,21 @@ def verify(apk):
             if not archive.read(prefix + name):
                 raise ValueError(f'Empty notice {name}')
         runtime = 'assets/runtime-notices/'
+        if not archive.read(runtime + 'THIRD_PARTY.md'):
+            raise ValueError('Missing notice guide')
         expected = {}
         for row in archive.read(runtime + 'runtime.sha256').decode().splitlines():
             digest, name = row.split()
             expected[name] = digest
         if 'libloader.so' not in expected:
             inventory = json.loads(archive.read(runtime + 'inventory.json'))
+            server = json.loads(archive.read(runtime + 'laros/inventory.json'))
+            if not server or any(not item['source'] or not item['license'] for item in server.values()):
+                raise ValueError('Incomplete LarOS notices')
+            for dependency in server:
+                if not any(path.startswith(runtime + 'laros/' + dependency + '/') and not path.endswith('/')
+                           for path in paths):
+                    raise ValueError(f'Missing notices for {dependency}')
             refs = json.loads(archive.read(runtime + 'source-packages.json'))
             if {k: v['version'] for k, v in refs.items()} != {e['package']: e['version'] for e in inventory}:
                 raise ValueError('Native package source versions differ')

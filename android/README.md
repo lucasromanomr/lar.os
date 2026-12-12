@@ -2,7 +2,7 @@
 
 One evaluation APK for phones and tablets that run Android 9 or newer and
 support `arm64-v8a`. The launcher prepares a private Linux VM with LarOS
-0.3.3, Docker and Compose and opens the original Store on the device.
+0.3.4, Docker and Compose and opens the original Store on the device.
 No Android root, additional terminal app or remote server is required by
 the design. This is a prototype. Android device validation is pending.
 
@@ -10,7 +10,7 @@ the design. This is a prototype. Android device validation is pending.
 
 Use a fresh directory outside the repository. The build uses Debian 13
 with Docker, git, bash, apt, binutils, coreutils, curl, dpkg, cpio, kmod, e2fsprogs with
-tar input, gzip, xz-utils, Python 3, zip, JDK 17 or 21 and the Android SDK
+tar input, gzip, xz-utils, Python 3, zip, rustup, Node 22 with npm, JDK 17 or 21 and the Android SDK
 (platform 36 and build-tools 36.0.0). Set ANDROID_HOME or supply ANDROID_JAR
 and BUILD_TOOLS. The Linux integration test needs qemu-system-arm.
 
@@ -72,6 +72,11 @@ The package download list is larger than the set of ELF objects shipped.
 `runtime-notices/inventory.json` records each included ELF, its checksum,
 the owning package and version, archive checksum and direct dependencies.
 The build emits the same inventory for inspection without posting binaries.
+`guest/lar_notices.py` matches the packaged server revision and version
+to its source commit. It collects license texts and source links for the
+normal ARM64 Cargo dependency tree and non-optional web dependencies.
+The resulting list is conservative and can include build-time macros and
+types. Update the pinned revision whenever changing the server archive.
 
 For the guest, regenerate the source list from the authenticated Debian 13.8
 ARM64 binary and source indexes with
