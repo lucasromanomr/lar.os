@@ -18,6 +18,19 @@ a page requires its own browsing context, login, cookies or a certificate prompt
 - Save no URLs, titles or credentials in the preference. If storage is unavailable the choice
   lasts for this visit. Forget open page targets on sign-out. Removing a link forgets its mode.
 
+## Address bar
+
+Keep the address bar visible by default. The title bar button hides or restores the
+whole row of page controls without reloading the frame. It remains reachable on the
+phone and tablet. A hidden bar gives its space back to the page. Keep a way out to
+the browser on a known refusal, even with the bar hidden.
+
+Remember visibility independently per account, browser and shortcut or installed app.
+Store only the internal window identifier and visibility. Apply a shortcut's choice
+only on successful save. The device preference in installed app settings takes effect
+immediately, including in an open window, and never restarts a container.
+Browser windows and tabs keep their native controls.
+
 ## Boundaries
 Resolve saved server aliases as for existing links. Only accept HTTP(S) without credentials.
 Never embed the LarOS origin. A link to the exact protocol, host and port of one running local

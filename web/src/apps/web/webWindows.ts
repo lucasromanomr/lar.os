@@ -1,6 +1,8 @@
 // Live web windows. Only an installed app has an appId. A shortcut keeps its own window
 // and URL even when it points at the same service as an app or another shortcut.
 import { requestOpenApp } from "../openRequests";
+import { shortcutWindowId, webWindowId } from "./windowIds";
+import { resetAddressBars } from "./addressBar";
 import { webAddress } from "./destinations";
 import { resetFramings } from "./framing";
 import { pageSource, resetPageSources } from "./pageSource";
@@ -10,8 +12,7 @@ export type WebTarget = { appId?: string; name: string; url: string; icon: strin
 const targets = new Map<string, WebTarget>();
 const listeners = new Set<() => void>();
 
-export const webWindowId = (appId: string) => `web:${appId}`;
-export const shortcutWindowId = (id: number) => `web:link:${id}`;
+export { shortcutWindowId, webWindowId } from "./windowIds";
 
 export function webTarget(id: string): WebTarget | undefined {
   return targets.get(id);
@@ -50,6 +51,7 @@ export function openShortcutWindow(id: number, name: string, url: string, icon: 
 /** A retry should not revive a URL from the previous account. */
 export function resetWebWindows(): void {
   targets.clear();
+  resetAddressBars();
   resetPageSources();
   resetFramings();
   for (const notify of listeners) notify();

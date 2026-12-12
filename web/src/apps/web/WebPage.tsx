@@ -3,6 +3,7 @@ import { Button, EmptyState, IconButton, LinkButton, Spinner } from "@/design";
 import { AppWindow, ExternalLink, RotateCw } from "@/design/icons";
 import { t } from "@/i18n";
 import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
+import { useAddressBar } from "./addressBar";
 import { matchingApp, openBrowserWindow, webAddress } from "./destinations";
 import { mixedContent } from "./framing";
 import { knownSource, pageSource, retryPageSource, type PageSource } from "./pageSource";
@@ -54,6 +55,7 @@ function PageContent({ target, url, appId }: Props) {
  * Offer external navigation even when a browser reports a successful iframe load. */
 export function WebPage({ windowId }: { windowId: string }) {
   const target = useSyncExternalStore(subscribeWindows, () => webTarget(windowId));
+  const barVisible = useAddressBar(windowId);
   const overview = useAppsOverview();
   const [attempt, setAttempt] = useState(0);
   const url = target && webAddress(target.url);
@@ -67,8 +69,8 @@ export function WebPage({ windowId }: { windowId: string }) {
     setAttempt((n) => n + 1);
   };
   return (
-    <div className={styles.page}>
-      <div className={styles.bar} role="group" aria-label={t("webPage.controls")}>
+    <div className={styles.page} data-bar={barVisible}>
+      {barVisible && <div className={styles.bar} role="group" aria-label={t("webPage.controls")}>
         <IconButton variant="ghost" size="sm" label={t("webPage.reload")} onClick={reload}><RotateCw aria-hidden="true" /></IconButton>
         <bdi className={styles.host} title={url.host}>{url.host}</bdi>
         <Button size="sm" icon={<AppWindow aria-hidden="true" />} aria-label={t("webPage.openInBrowser")}
@@ -76,7 +78,7 @@ export function WebPage({ windowId }: { windowId: string }) {
         <IconButton size="sm" variant="ghost" label={t("webPage.openInTab")} onClick={() => openInTab(target.url)}>
           <ExternalLink aria-hidden="true" />
         </IconButton>
-      </div>
+      </div>}
       {pending ? <div className={styles.center}><Spinner label={t("webPage.loading")} /></div>
         : <PageContent key={JSON.stringify([appId, target.url, attempt])} appId={appId} target={target} url={url} />}
     </div>

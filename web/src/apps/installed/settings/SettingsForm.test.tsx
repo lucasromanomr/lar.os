@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { addressBarVisible } from "@/apps/web/addressBar";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppSettingsDto } from "@/api/appJobs";
@@ -15,6 +16,16 @@ const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonEle
 afterEach(() => vi.clearAllMocks());
 
 describe("SettingsForm", () => {
+  it("changes the address bar locally without saving server settings", () => {
+    render(<SettingsForm appId="web" initial={{ ...initial, openInWindow: true }} gpu={null} busy={false} />);
+    const toggle = screen.getByRole("switch", { name: "Show address bar" });
+    fireEvent.click(toggle);
+    expect(addressBarVisible("web:web")).toBe(false);
+    expect(save().disabled).toBe(true);
+    expect(api.saveSettings).not.toHaveBeenCalled();
+    fireEvent.click(toggle);
+  });
+
   it("saves only what changed and warns about the restart", async () => {
     api.saveSettings.mockResolvedValue({ settings: { ...initial, readOnly: ["/DATA/Media"], network: "shared" }, job: { jobId: 4, appId: "web" } });
     render(<SettingsForm appId="web" initial={initial} gpu={null} busy={false} />);

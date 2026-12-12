@@ -53,7 +53,7 @@ export function AppScreen({ app, leaving, onLeave, onClose }: Props) {
       {...swipe}
     >
       <header className={styles.screenBar}>
-        <span className={styles.screenSpacer} aria-hidden="true" />
+        {app.TitleAction ? <app.TitleAction /> : <span className={styles.screenSpacer} aria-hidden="true" />}
         <h1 className={styles.screenTitle}>{appTitle(app)}</h1>
         <IconButton key={leaving} label={t("window.close")} size="window" onClick={close} autoFocus={!leaving}>
           <X aria-hidden="true" />

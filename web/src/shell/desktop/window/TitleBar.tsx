@@ -37,7 +37,9 @@ export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimiz
       <h2 id={titleId} className={styles.title}>
         {appTitle(app)}
       </h2>
-      <div ref={onSlot} className={styles.accessory} />
+      <div ref={onSlot} className={styles.accessory}>
+        {app.TitleAction && <app.TitleAction />}
+      </div>
       <div className={styles.controls}>
         <PositionMenu zone={zone} onSnap={onSnap} onRestore={onRestore} />
         <IconButton label={t("window.minimize")} size="window" onClick={onMinimize}>
