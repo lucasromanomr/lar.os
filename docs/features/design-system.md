@@ -91,7 +91,7 @@ design/
 - `Panel`: the inset rounded content area of apps without a sidebar.
 - `PageHeader`: eyebrow, large title, subtitle and actions on the right. In a narrow window the title wraps and the actions stay beside it while they fit, moving to their own row only when they do not.
 - `Section`: a block with an optional title whose children stack or flow in a responsive card grid. `inset={false}` drops its padding, for a section inside a box that already has some.
-- `ListGroup` + `ListRow`: a card of rows separated by hairlines, as in Settings. In app views up to 520 px wide, row subtitles wrap so long descriptions or folder paths remain readable.
+- `ListGroup` + `ListRow`: a card of rows separated by hairlines, as in Settings. At row widths up to 520 px, subtitles wrap so long descriptions or folder paths remain readable, even when a sidebar narrows the content area.
 
 ## Tooling
 - TypeScript 7 (native `tsc`) for type checking.

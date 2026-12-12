@@ -15,6 +15,20 @@ async function expectTouchTarget(control: Locator) {
   expect(size?.width).toBeGreaterThanOrEqual(44);
 }
 
+async function expectReadableBackupDestination(page: Page) {
+  await openApp(page, "settings");
+  await page.getByRole("button", { name: "Backups", exact: true }).press("Enter");
+  const subtitle = page.getByText(backupFolder, { exact: false });
+  await expect(subtitle).toBeVisible();
+  const { available, actual, lines } = await subtitle.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return { available: element.clientWidth, actual: element.scrollWidth, lines: text.getClientRects().length };
+  });
+  expect(actual).toBeLessThanOrEqual(available + 1);
+  expect(lines).toBeGreaterThan(1);
+}
+
 const viewports = [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }];
 
 for (const viewport of viewports) {
@@ -74,21 +88,18 @@ test.describe("app controls on a touch phone", () => {
   });
 
   test("reads the full backup destination with the plan menu in reach", async ({ page }) => {
-    await openApp(page, "settings");
-    await page.getByRole("button", { name: "Backups", exact: true }).press("Enter");
-    const subtitle = page.getByText(backupFolder, { exact: false });
-    await expect(subtitle).toBeVisible();
-    const { available, actual, lines } = await subtitle.evaluate((element) => {
-      const text = document.createRange();
-      text.selectNodeContents(element);
-      return { available: element.clientWidth, actual: element.scrollWidth, lines: text.getClientRects().length };
-    });
-    expect(actual).toBeLessThanOrEqual(available + 1);
-    expect(lines).toBeGreaterThan(1);
-
+    await expectReadableBackupDestination(page);
     const more = page.getByRole("button", { name: "More for Household" });
     await expectTouchTarget(more);
     await more.press("Enter");
     await expect(page.getByRole("menuitem", { name: "Back up now" })).toBeVisible();
+  });
+});
+
+test.describe("Settings at 820px", () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, reducedMotion: "reduce" });
+
+  test("keeps the full backup destination readable beside the sidebar", async ({ page }) => {
+    await expectReadableBackupDestination(page);
   });
 });
