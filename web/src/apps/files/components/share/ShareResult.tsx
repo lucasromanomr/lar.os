@@ -1,4 +1,4 @@
-import { Check, Copy } from "@/design/icons";
+import { Check, Copy, ShareIos } from "@/design/icons";
 import { useState } from "react";
 import { Button, TextField } from "@/design";
 import { t } from "@/i18n";
@@ -7,10 +7,21 @@ import styles from "./Share.module.css";
 /** The new link's address with a Copy button. It is shown only now: the server keeps a hash. */
 export function ShareResult({ url }: { url: string }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const [sharing, setSharing] = useState<"idle" | "pending" | "failed">("idle");
+  const onShare = async () => {
+    setSharing("pending");
+    try {
+      await navigator.share({ url });
+      setSharing("idle");
+    } catch (error) {
+      setSharing(error instanceof DOMException && error.name === "AbortError" ? "idle" : "failed");
+    }
+  };
   const copied = copy === "copied";
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(url);
+      setSharing("idle");
       setCopy("copied");
     } catch {
       // No clipboard over plain HTTP on some browsers: ask to copy from the field by hand.
@@ -25,7 +36,21 @@ export function ShareResult({ url }: { url: string }) {
           {copied ? t("files.share.copied") : t("files.share.copy")}
         </Button>
       </div>
+      {supportsSharing(url) && (
+        <Button icon={<ShareIos aria-hidden="true" />} disabled={sharing === "pending"} onClick={() => void onShare()}>
+          {t("files.share.withDevice")}
+        </Button>
+      )}
+      {sharing === "failed" && <p role="alert" className={styles.note}>{t("files.share.deviceFailed")}</p>}
       <p className={styles.note}>{copy === "failed" ? t("files.share.copyFailed") : t("files.share.onlyNow")}</p>
     </div>
   );
+}
+
+function supportsSharing(url: string) {
+  try {
+    return typeof navigator.share === "function" && (navigator.canShare?.({ url }) ?? true);
+  } catch {
+    return false;
+  }
 }

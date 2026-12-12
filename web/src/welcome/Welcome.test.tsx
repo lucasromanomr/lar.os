@@ -83,10 +83,11 @@ describe("Welcome", () => {
   });
 
   it.each([
-    ["Open Files", "files"],
-    ["Find your first app", "store"],
-    ["Recover from backup", "settings"],
-  ])("closes the wizard and launches the right destination for %s", (label, app) => {
+    ["Open Files", "files", null],
+    ["Find your first app", "store", null],
+    ["Recover from backup", "settings", "backups"],
+    ["Explore tutorials", "settings", "tutorials"],
+  ] as const)("closes the wizard and launches the right destination for %s", (label, app, page) => {
     const onDone = vi.fn();
     const settings = vi.spyOn(settingsNavigation, "openSettingsPage");
     history.replaceState(null, "", "/?debug=viewport");
@@ -100,7 +101,7 @@ describe("Welcome", () => {
     expect(params.get("debug")).toBe("viewport");
     expect(onDone).toHaveBeenCalledOnce();
     expect(storedStep()).toBeNull();
-    expect(settings.mock.calls).toEqual(app === "settings" ? [["backups"]] : []);
+    expect(settings.mock.calls).toEqual(page ? [[page]] : []);
   });
 
   it("keeps saved server settings when going back", async () => {

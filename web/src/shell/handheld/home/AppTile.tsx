@@ -7,7 +7,7 @@ import styles from "../Handheld.module.css";
 
 type Props = {
   app: AppManifest;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, from?: HTMLElement) => void;
   /** The Dock: no name under the icon. */
   compact?: boolean;
   /** Editing the home screen: a tap does nothing (the icon is being moved) and `remove` shows as a badge. */
@@ -23,7 +23,7 @@ type Props = {
 export function AppTile({ app, onOpen, compact = false, editing = false, onEditHome, actions = [], remove }: Props) {
   const name = t(app.titleKey);
   const button = (
-    <button type="button" className={styles.gridApp} onClick={() => !editing && onOpen(app.id)} aria-label={name}>
+    <button type="button" className={styles.gridApp} onClick={(event) => !editing && onOpen(app.id, event.currentTarget)} aria-label={name}>
       <AppIcon icon={app.icon} tone={app.tone} size="var(--tile-size)" />
       {!compact && <span className={styles.gridLabel}>{name}</span>}
     </button>

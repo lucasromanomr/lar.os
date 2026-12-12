@@ -26,10 +26,9 @@
   height: 48px;
   border-radius: var(--corner-lg);
   corner-shape: squircle;
-  transition: background-color var(--duration-fast);
+  transition: transform var(--duration-base) var(--ease-spring), background-color var(--duration-fast);
 }
 
-.launcher:hover,
 .launcher[aria-expanded="true"],
 .launcher[aria-pressed="true"] {
   background: var(--fill);
@@ -75,18 +74,24 @@
 
 /* Only with a real hover: on touch, :hover sticks after a tap and would leave an icon raised. */
 @media (hover: hover) {
+  .launcher:hover {
+    background: var(--fill);
+  }
+
   .button:hover {
-    transform: translateY(-4px) scale(1.08);
+    transform: translateY(calc(-1 * var(--space-1))) scale(1.08);
   }
 
   /* Settings > Appearance > Dock magnification off: icons stay put under the pointer. */
-  :global(html[data-dock-magnification="off"]) .button:hover {
+  :global(html[data-dock-magnification="off"]) .button:hover:not(:active) {
     transform: none;
   }
 }
 
+.launcher:active,
 .button:active {
-  transform: scale(0.94);
+  transform: scale(var(--app-press-scale));
+  transition-duration: var(--duration-fast);
 }
 
 .active {
@@ -103,11 +108,18 @@
   border-radius: var(--corner-hairline);
   corner-shape: squircle;
   background: var(--label-2);
+  animation: appear var(--duration-base) var(--ease-out);
+  transition: scale var(--duration-base) var(--ease-spring), background-color var(--duration-fast);
+}
+
+@keyframes appear {
+  from { scale: 0 1; opacity: 0; }
 }
 
 .active + .indicator,
 .item:has(.active) .indicator {
   background: var(--accent);
+  scale: 1.45 1;
 }
 
 @media (max-width: 759px) {

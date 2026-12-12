@@ -37,6 +37,7 @@ export function DockItem({ entry, running, active, onActivate, onShow, onClose, 
         <button
           type="button"
           className={cx(styles.button, active && styles.active)}
+          data-dock-app={entry.id}
           aria-label={running ? t("dock.running", { app: title }) : title}
           onClick={onActivate}
         >

@@ -1,6 +1,6 @@
 import { X } from "@/design/icons";
 import { appTitle } from "@/apps/registry";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";
 import { IconButton, Spinner } from "@/design";
@@ -14,21 +14,29 @@ import styles from "./Handheld.module.css";
 /** Longest closing animation plus margin: the screen goes even if no end event came. */
 const CLOSE_FALLBACK_MS = 500;
 
+export type ScreenExit = "close" | "back";
+
+type Props = {
+  app: AppManifest;
+  leaving?: ScreenExit;
+  onLeave: (kind: ScreenExit) => void;
+  onClose: () => void;
+};
+
 /**
  * An app in full screen with a title bar and a close button; swipe from the left edge closes.
  * Closing slides the screen away first and calls `onClose` when that ends.
  */
-export function AppScreen({ app, onClose }: { app: AppManifest; onClose: () => void }) {
-  const [leaving, setLeaving] = useState(false);
+export function AppScreen({ app, leaving, onLeave, onClose }: Props) {
   useEffect(() => noteOpening(app.id), [app.id]);
-  const close = useMemo(() => () => setLeaving(true), []);
+  const close = useCallback(() => onLeave("close"), [onLeave]);
   useEffect(() => {
     if (!leaving) return;
     const timer = setTimeout(onClose, CLOSE_FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [leaving, onClose]);
   const host = useMemo(() => ({ layout: "screen" as const, close }), [close]);
-  const swipe = useEdgeSwipe(close);
+  const swipe = useEdgeSwipe(() => onLeave("back"));
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape/backdrop close a modal dialog
     <section
@@ -36,15 +44,18 @@ export function AppScreen({ app, onClose }: { app: AppManifest; onClose: () => v
       role="dialog"
       aria-modal="true"
       aria-label={appTitle(app)}
-      data-leaving={leaving || undefined}
-      onAnimationEnd={(event) => leaving && event.target === event.currentTarget && onClose()}
+      inert={Boolean(leaving)}
+      data-leaving={leaving}
+      onAnimationEnd={(event) => {
+        if (leaving && event.target === event.currentTarget && event.animationName === styles[leaving]) onClose();
+      }}
       onKeyDown={(event) => event.key === "Escape" && close()}
       {...swipe}
     >
       <header className={styles.screenBar}>
         <span className={styles.screenSpacer} aria-hidden="true" />
         <h1 className={styles.screenTitle}>{appTitle(app)}</h1>
-        <IconButton label={t("window.close")} size="window" onClick={close} autoFocus>
+        <IconButton key={leaving} label={t("window.close")} size="window" onClick={close} autoFocus={!leaving}>
           <X aria-hidden="true" />
         </IconButton>
       </header>

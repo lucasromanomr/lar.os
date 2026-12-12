@@ -85,7 +85,7 @@ Functions the server can provide locally.
 
 | Item | What | Front |
 |---|---|---|
-| L8 | First-run wizard — language, name, time zone, appearance and shortcuts to Files, the Store and Backups ✅. Disk, remote access and 2FA setup remain open. | Interface + Core |
+| L8 | First-run wizard — language, name, time zone, appearance and shortcuts to Files, the Store, Backups and searchable tutorials ✅. Disk, remote access and 2FA setup remain open. | Interface + Core |
 | L9 | Export and import settings with a password ✅ (Settings › Advanced, `docs/features/settings-transfer.md`) | Core |
 | L10 | Beta update channel ✅ (stable/beta from GitHub Releases, `docs/features/updates.md`) | Disk, network and settings (with stage 8) |
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 — ✅ search on desktop and handheld (`docs/features/global-search.md`), FTS5 file index with background pass (`docs/features/file-index.md`) | Core + Interface |

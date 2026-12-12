@@ -1,9 +1,10 @@
-import { Archive, ChevronRight, Folder, ShoppingBag } from "@/design/icons";
+import { Archive, ChevronRight, Folder, NotebookPen, ShoppingBag } from "@/design/icons";
 import { cx } from "@/design";
 import { t } from "@/i18n";
 import styles from "./Welcome.module.css";
 
 const CHOICES = [
+  { id: "tutorials", icon: NotebookPen },
   { id: "files", icon: Folder },
   { id: "store", icon: ShoppingBag },
   { id: "backups", icon: Archive },

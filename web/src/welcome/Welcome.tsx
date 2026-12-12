@@ -50,8 +50,9 @@ export function Welcome({ onDone }: Props) {
     if (destination) {
       // The shell is not mounted yet. Its existing launch request opens the app when it is ready.
       const url = new URL(location.href);
-      if (destination === "backups") openSettingsPage("backups");
-      url.searchParams.set("open", destination === "backups" ? "settings" : destination);
+      const settingsPage = destination === "backups" || destination === "tutorials";
+      if (settingsPage) openSettingsPage(destination);
+      url.searchParams.set("open", settingsPage ? "settings" : destination);
       history.replaceState(history.state, "", url);
     }
     storeStep(null);

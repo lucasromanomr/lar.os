@@ -63,7 +63,7 @@ export function useWindowManager(bounds: Bounds | null) {
   }, [state]);
 
   // Close and minimize animate first; the state changes when the animation ends.
-  const { leaving, start, settle } = useLeaving((id, kind) => {
+  const { leaving, start, cancel, settle } = useLeaving((id, kind) => {
     if (kind === "close") saveGeometry(stateRef.current);
     dispatch({ type: kind, id });
   });
@@ -71,8 +71,14 @@ export function useWindowManager(bounds: Bounds | null) {
   const actions = useMemo(() => {
     const b = () => bounds ?? { width: window.innerWidth, height: window.innerHeight };
     return {
-      open: (id: string) => dispatch({ type: "open", id, bounds: b() }),
-      focus: (id: string) => dispatch({ type: "focus", id }),
+      open: (id: string) => {
+        cancel(id);
+        dispatch({ type: "open", id, bounds: b() });
+      },
+      focus: (id: string) => {
+        cancel(id);
+        dispatch({ type: "focus", id });
+      },
       close: (id: string) => start(id, "close"),
       minimize: (id: string) => start(id, "minimize"),
       /** Called by a window when its closing or minimizing animation ends. */
@@ -82,7 +88,9 @@ export function useWindowManager(bounds: Bounds | null) {
       unsnap: (id: string, rect?: Rect) => dispatch({ type: "unsnap", id, bounds: b(), rect }),
       toggleMaximize: (id: string) => dispatch({ type: "maximize", id, bounds: b() }),
     };
-  }, [bounds, start, settle]);
+  }, [bounds, start, cancel, settle]);
 
-  return { state, top: wm.topWindow(state), leaving, ...actions };
+  // Release focus and the Dock button immediately, while the outgoing frame is still visible.
+  const interactive = leaving.size ? { ...state, windows: state.windows.filter((win) => !leaving.has(win.id)) } : state;
+  return { state, top: wm.topWindow(interactive), leaving, ...actions };
 }
