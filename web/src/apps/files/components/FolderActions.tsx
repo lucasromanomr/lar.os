@@ -1,20 +1,35 @@
-import { ArrowUpDown, Columns, Ellipsis, FolderPlus, HardDriveDownload, LayoutGrid, List, Tag, Upload } from "@/design/icons";
+import { ArrowUpDown, Check, CircleCheck, Columns, Ellipsis, FolderPlus, HardDriveDownload, LayoutGrid, List, Tag, Upload } from "@/design/icons";
 import { IconButton, Menu, SearchField } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";
+import { type EntryHandlers, entryItems } from "./entryMenu";
 import { backgroundItems, sortItems, viewItems, type BackgroundHandlers } from "./folderMenus";
 
-export type FolderActionsProps = BackgroundHandlers & { folder: Folder; narrow: boolean; columnsFit: boolean };
+export type FolderActionsProps = BackgroundHandlers & { folder: Folder; entries: EntryHandlers; narrow: boolean; columnsFit: boolean };
 
 /** Right side of the folder toolbar. Narrow windows fold everything but Upload into "more". */
-export function FolderActions({ folder, narrow, columnsFit, ...handlers }: FolderActionsProps) {
+export function FolderActions({ folder, entries, narrow, columnsFit, ...handlers }: FolderActionsProps) {
+  const { selection, selected } = folder;
+  if (selection.selecting) {
+    const first = selected[0];
+    return (
+      <>
+        {first && (
+          <Menu align="end" items={entryItems(first, selected, entries)}
+            trigger={<IconButton label={t("files.selection.actions")} variant="ghost"><Ellipsis aria-hidden="true" /></IconButton>} />
+        )}
+        <IconButton label={t("files.selection.done")} variant="accent" onClick={selection.done}><Check aria-hidden="true" /></IconButton>
+      </>
+    );
+  }
   const upload = handlers.onUpload && (
     <IconButton label={t("files.upload")} variant="accent" onClick={handlers.onUpload}>
       <Upload aria-hidden="true" />
     </IconButton>
   );
   if (narrow) {
-    const more = [...backgroundItems(handlers), { kind: "separator" as const }, ...viewItems(folder, columnsFit), { kind: "separator" as const }, ...sortItems(folder)];
+    const select = { label: t("files.selection.start"), icon: <CircleCheck aria-hidden="true" />, disabled: !folder.entries.length, onSelect: selection.begin };
+    const more = [select, ...backgroundItems(handlers), { kind: "separator" as const }, ...viewItems(folder, columnsFit), { kind: "separator" as const }, ...sortItems(folder)];
     return (
       <>
         <Menu align="end" items={more} trigger={<IconButton label={t("files.more")} variant="ghost"><Ellipsis aria-hidden="true" /></IconButton>} />

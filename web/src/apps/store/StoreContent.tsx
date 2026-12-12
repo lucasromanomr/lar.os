@@ -9,6 +9,7 @@ import { AppDetail } from "./AppDetail";
 import { DiscoverPage } from "./DiscoverPage";
 import type { ListOptions } from "./filters";
 import { ListPage } from "./ListPage";
+import { SavedPage } from "./SavedPage";
 import { Skeleton } from "./Skeleton";
 import { SourcesPage } from "./sources/SourcesPage";
 import type { StoreView } from "./view";
@@ -37,6 +38,7 @@ type Props = {
 /** The Store's content panel: an app's page, Discover, Sources or a list. */
 export function StoreContent(p: Props) {
   if (p.detail) return <AppDetail id={p.detail} onOpenApp={p.onOpenApp} />;
+  if (p.view.kind === "saved") return <SavedPage onOpenApp={p.onOpenApp} onNavigate={p.onNavigate} />;
   if (p.view.kind === "directory") {
     return (
       <Suspense fallback={<LoadingView label={t("common.loading")} />}>

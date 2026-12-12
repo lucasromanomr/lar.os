@@ -1,10 +1,9 @@
 import { LayoutGrid, Link2, Pencil, Plus, Search } from "@/design/icons";
 import { useEffect, useRef, useState } from "react";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
-import type { Link } from "@/api/links";
 import { Button, ContextMenuArea, useMediaQuery } from "@/design";
 import { locale, t } from "@/i18n";
-import { LinkDialog } from "../common/links/LinkDialog";
+import { useLinkActions } from "../common/links/useLinkActions";
 import { NotificationBell } from "../common/notifications/NotificationBell";
 import { isAdmin } from "@/auth/currentUser";
 import { openGlobalSearch } from "../common/search/GlobalSearch";
@@ -41,7 +40,7 @@ type Props = {
  */
 export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Props) {
   const now = useNow();
-  const [editingLink, setEditingLink] = useState<null | "new" | Link>(null);
+  const links = useLinkActions();
   const [editing, setEditing] = useState(false);
   const [customizing, setCustomizing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -54,7 +53,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
   const dockMax = useMediaQuery("(min-width: 700px)") ? 8 : 4;
   const layout = useHomeLayout();
   const { pins } = layout;
-  const { items, target, dock } = useHomeItems({ summary, editing, onOpen, onEditHome: editHome, onCustomize: setCustomizing, onEditLink: setEditingLink, pager: pagerRef, dockMax });
+  const { items, target, dock } = useHomeItems({ summary, editing, onOpen, onEditHome: editHome, onCustomize: setCustomizing, onLinkAction: links.run, pager: pagerRef, dockMax });
 
   useEffect(() => {
     if (!editing) return;
@@ -68,7 +67,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
       disabled={editing}
       items={[
         { label: t("home.addWidget"), icon: <LayoutGrid />, onSelect: () => setAdding(true) },
-        { label: t("links.add"), icon: <Link2 />, onSelect: () => setEditingLink("new") },
+        { label: t("links.add"), icon: <Link2 />, onSelect: links.add },
         { label: t("home.editHome"), icon: <Pencil />, onSelect: editHome },
       ]}
     >
@@ -86,13 +85,13 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
                 <Search aria-hidden="true" />
               </button>
               {isAdmin() && <NotificationBell className={`${styles.homeBell} material`} />}
-              <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={() => setEditingLink("new")} onEditHome={editHome} />
+              <HomeMenu username={username} onOpen={onOpen} onSignOut={onSignOut} onAddLink={links.add} onEditHome={editHome} />
             </span>
           </header>
         )}
         <HomePager items={items} editing={editing} pins={pins} target={target} onBackground={() => setEditing(false)} label={t("shell.apps")} controlRef={pagerRef} />
         <HomeDock apps={dock} onOpen={onOpen} editing={editing} onEditHome={editHome} />
-        {editingLink && <LinkDialog link={editingLink === "new" ? undefined : editingLink} onClose={() => setEditingLink(null)} />}
+        {links.dialog}
         {customizing && <WidgetSettings id={customizing} widgets={layout.widgets} update={updateHomeWidgets} onClose={() => setCustomizing(null)} />}
         {adding && <AddWidget onClose={() => setAdding(false)} />}
       </div>

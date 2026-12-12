@@ -1,6 +1,6 @@
 import { CircleMinus, ExternalLink, EyeOff, FileText, PanelBottom } from "@/design/icons";
 import type { AppDto } from "@/api/apps";
-import type { Link } from "@/api/links";
+import type { LinkAction } from "../../common/links/useLinkActions";
 import { requestOpenApp } from "@/apps/openRequests";
 import { openAppSettings } from "@/apps/installed/openAppSettings";
 import type { MenuItem } from "@/design";
@@ -28,8 +28,8 @@ type Dock = { kept: readonly string[]; toggle: (id: string) => void };
  * A desktop icon's actions (a link has its own: open, edit, remove): the app's own (an installed app's full menu, or Open), then keep it
  * in or take it out of the Dock, and take it off the desk (the app itself stays).
  */
-export function iconMenu(icon: PlacedApp, dock: Dock, onRemove: (app: AppDto) => void, onEditLink: (link: Link) => void): MenuItem[] {
-  if (icon.link) return linkMenuItems(icon.link, onEditLink);
+export function iconMenu(icon: PlacedApp, dock: Dock, onRemove: (app: AppDto) => void, onLinkAction: LinkAction): MenuItem[] {
+  if (icon.link) return linkMenuItems(icon.link, onLinkAction);
   const { deskId, system, entry } = icon;
   const own: MenuItem[] = system
     ? [{ label: t("dock.open"), icon: <ExternalLink />, onSelect: () => openIcon(icon) }]
