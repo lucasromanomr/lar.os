@@ -130,6 +130,10 @@
   gap: var(--space-2);
 }
 
+@media (pointer: coarse) {
+  .chip { min-block-size: var(--tap); }
+}
+
 @media (hover: hover) {
   .tile:has(.main:hover) {
     background: var(--fill-2);

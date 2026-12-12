@@ -1,0 +1,92 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { backupFolder, mockAppLayoutApi } from "./appLayoutApi";
+
+async function openApp(page: Page, id: string) {
+  await mockAppLayoutApi(page);
+  await page.goto(`/?open=${id}`);
+}
+
+async function expectTouchTarget(control: Locator) {
+  await expect(control).toBeVisible();
+  const size = await control.boundingBox();
+  expect(size?.height).toBeGreaterThanOrEqual(44);
+  expect(size?.width).toBeGreaterThanOrEqual(44);
+}
+
+const viewports = [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }];
+
+for (const viewport of viewports) {
+  const phone = viewport.width === 390;
+  const hasTouch = viewport.width < 1000;
+  test.describe(`Monitor at ${viewport.width}px`, () => {
+    test.use({ viewport, hasTouch, isMobile: phone, locale: "pt-BR", reducedMotion: "reduce" });
+
+    test("keeps every section visible and changes sections by keyboard", async ({ page }) => {
+      await openApp(page, "monitor");
+      await expect(page.getByRole("heading", { name: "Saúde do servidor" })).toBeVisible();
+      const sections = page.getByRole("radiogroup", { name: "Monitor", exact: true });
+      for (const name of ["Visão geral", "Apps", "Processos", "Discos"]) {
+        const section = sections.getByRole("radio", { name, exact: true });
+        await expect(section).toBeInViewport({ ratio: 1 });
+        if (hasTouch) await expectTouchTarget(section);
+      }
+
+      const diskTab = sections.getByRole("radio", { name: "Discos" });
+      await sections.getByRole("radio", { name: "Visão geral" }).press("End");
+      await expect(diskTab).toBeChecked();
+      await expect(diskTab).toBeFocused();
+      await expect(page.getByText("/mnt/archive", { exact: true })).toBeVisible();
+    });
+  });
+}
+
+test.describe("app controls on a touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("lar.density", "smallest"));
+  });
+
+  test("keeps the Files toolbar usable at the smallest density", async ({ page }) => {
+    await openApp(page, "files");
+    const files = page.getByRole("dialog", { name: "Files" });
+    await expect(files.getByRole("button", { name: "Documents", exact: true })).toBeVisible();
+    const more = files.getByRole("button", { name: "More", exact: true });
+    const upload = files.getByRole("button", { name: "Upload", exact: true });
+    await expectTouchTarget(more);
+    await expect(more).toBeInViewport({ ratio: 1 });
+    await expectTouchTarget(upload);
+    await expect(upload).toBeInViewport({ ratio: 1 });
+    await more.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+  });
+
+  test("keeps Store category and install actions large enough to tap", async ({ page }) => {
+    await openApp(page, "store");
+    await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
+    const allApps = page.getByRole("button", { name: "All apps", exact: true });
+    const install = page.getByRole("button", { name: "Get", exact: true });
+    await expectTouchTarget(allApps);
+    await expectTouchTarget(install);
+    await expect(install).toBeInViewport({ ratio: 1 });
+  });
+
+  test("reads the full backup destination with the plan menu in reach", async ({ page }) => {
+    await openApp(page, "settings");
+    await page.getByRole("button", { name: "Backups", exact: true }).press("Enter");
+    const subtitle = page.getByText(backupFolder, { exact: false });
+    await expect(subtitle).toBeVisible();
+    const { available, actual, lines } = await subtitle.evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      return { available: element.clientWidth, actual: element.scrollWidth, lines: text.getClientRects().length };
+    });
+    expect(actual).toBeLessThanOrEqual(available + 1);
+    expect(lines).toBeGreaterThan(1);
+
+    const more = page.getByRole("button", { name: "More for Household" });
+    await expectTouchTarget(more);
+    await more.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Back up now" })).toBeVisible();
+  });
+});

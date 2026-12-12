@@ -9,6 +9,7 @@ import { healthOf } from "./health";
 import { Overview } from "./Overview";
 import { Processes } from "./Processes";
 import { ServerHealth } from "./ServerHealth";
+import styles from "./Monitor.module.css";
 
 type Tab = "overview" | "apps" | "processes" | "disks";
 
@@ -34,6 +35,7 @@ export function Monitor() {
         }
         actions={
           <Segmented
+            className={styles.tabs}
             label={t("apps.monitor")}
             value={tab}
             onChange={setTab}

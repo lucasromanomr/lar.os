@@ -19,6 +19,10 @@
 .md { width: var(--control-md); height: var(--control-md); }
 .lg { width: var(--control-lg); height: var(--control-lg); }
 
+@media (pointer: coarse) {
+  .button { min-inline-size: var(--tap); min-block-size: var(--tap); }
+}
+
 .sm svg { width: 14px; height: 14px; }
 .md svg { width: 17px; height: 17px; }
 .lg svg { width: 20px; height: 20px; }

@@ -123,6 +123,10 @@
   white-space: nowrap;
 }
 
+@container (max-width: 520px) {
+  .subtitle { white-space: normal; overflow-wrap: anywhere; }
+}
+
 .trailing {
   position: relative;
   z-index: 1;

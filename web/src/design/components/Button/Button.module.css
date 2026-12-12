@@ -35,6 +35,10 @@
 .md { font-size: var(--text-body); }
 .lg { height: var(--control-lg); padding: 0 var(--space-5); font-size: var(--text-callout); }
 
+@media (pointer: coarse) {
+  .button { min-inline-size: var(--tap); min-block-size: var(--tap); }
+}
+
 /* A light top edge and a soft shadow of its own colour: the main action reads as raised.
    Built on --accent-fill, which keeps white text readable on any accent. */
 .primary {

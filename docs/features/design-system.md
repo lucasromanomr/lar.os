@@ -31,7 +31,7 @@ design/
 - **Scrollbars** (`base/scrollbars.css`): thin rounded thumb on a transparent track that stops short of the corners, so a scrolling rounded panel never shows a square tip at its bottom-right corner (Safari with "always show scrollbars").
 - **Full-bleed layers**: backgrounds, scrims and blurs (wallpaper, Mission Control, launcher, dialog overlays) cover the whole screen; only their content is inset by the safe areas.
 - **Motion**: enter and leave animations use the duration and easing tokens; `.enter` and `.enter-stagger` for pages and lists; a device-local Animations toggle and the system reduce-motion setting stop them all. See [motion.md](motion.md).
-- **Touch**: under `pointer: coarse` controls grow (`--control-*`) and text moves to the iOS sizes.
+- **Touch**: under `pointer: coarse` controls grow (`--control-*`) and text moves to the iOS sizes. Buttons, icon buttons and segmented options keep a 44 px minimum in both dimensions (`--tap`), including at the smallest density.
 - **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus. On touch screens, dialogs focus themselves and fields ignore `autoFocus`, so the virtual keyboard only comes up when the user taps a field.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
@@ -91,7 +91,7 @@ design/
 - `Panel`: the inset rounded content area of apps without a sidebar.
 - `PageHeader`: eyebrow, large title, subtitle and actions on the right. In a narrow window the title wraps and the actions stay beside it while they fit, moving to their own row only when they do not.
 - `Section`: a block with an optional title whose children stack or flow in a responsive card grid. `inset={false}` drops its padding, for a section inside a box that already has some.
-- `ListGroup` + `ListRow`: a card of rows separated by hairlines, as in Settings.
+- `ListGroup` + `ListRow`: a card of rows separated by hairlines, as in Settings. In app views up to 520 px wide, row subtitles wrap so long descriptions or folder paths remain readable.
 
 ## Tooling
 - TypeScript 7 (native `tsc`) for type checking.
