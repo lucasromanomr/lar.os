@@ -5,7 +5,7 @@ use lar_domain::store::{AppId, Language};
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::{LangQuery, StoreState};
+use super::{LangQuery, StoreState, StoreVerificationDto};
 use crate::error::ApiError;
 
 /// Wire format of `GET /api/v1/store/apps/{id}`: everything about one app.
@@ -37,10 +37,14 @@ pub struct StoreAppDto {
     pub system_access: bool,
     /// The catalog's original Compose file.
     pub compose: String,
+    // Present only for the exact reviewed release from the LarOS selection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub verification: Option<StoreVerificationDto>,
 }
 
 impl StoreAppDto {
-    fn new(listed: &ListedApp, lang: Language) -> Self {
+    fn new(listed: &ListedApp, lang: Language, verification: Option<StoreVerificationDto>) -> Self {
         let a = &listed.app;
         Self {
             id: a.id.to_string(),
@@ -64,6 +68,7 @@ impl StoreAppDto {
             runs_here: listed.runs_here,
             system_access: listed.system_access,
             compose: a.compose.clone(),
+            verification,
         }
     }
 }
@@ -76,5 +81,6 @@ pub async fn handle(
     let lang = q.language()?;
     let id = AppId::parse(&id)?;
     let app = state.get_app.execute(&id).await?;
-    Ok(Json(StoreAppDto::new(&app, lang)))
+    let verification = state.get_app.verification(&app).map(Into::into);
+    Ok(Json(StoreAppDto::new(&app, lang, verification)))
 }

@@ -112,6 +112,9 @@ function jobLog(id: number): JobLogDto | undefined {
 /** Answers job paths, or `undefined` for anything else. */
 export function jobsMockRoute(method: string, url: URL, body: unknown): unknown {
   const path = url.pathname;
+  if (/^\/api\/v1\/apps\/[^/]+\/install-cost$/.test(path)) {
+    return { arch: "amd64", freeBytes: null, downloadBytes: null, cachedBytes: null };
+  }
   if (path === "/api/v1/apps/plan") return plan(url.searchParams.get("storeId") ?? "");
   if (path === "/api/v1/apps/jobs") return started.map((s) => snapshot(s));
   const log = path.match(/^\/api\/v1\/apps\/jobs\/(\d+)\/log$/);

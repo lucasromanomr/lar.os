@@ -134,7 +134,7 @@ fn ghost(job: Job) -> PresenceEntry {
     PresenceEntry {
         app_id: job.app_id.clone(),
         label: job.label.clone(),
-        presence: AppPresence::Installing,
+        presence: AppPresence::active(&job),
         job: Some(job),
         ghost: true,
     }

@@ -37,6 +37,7 @@ pub struct Activity {
     busy: AtomicBool,
     restore: Mutex<Option<RestoreStatus>>,
     testing: Mutex<Option<PlanId>>,
+    sending: Mutex<Option<PlanId>>,
 }
 
 /// Holds the feature busy until dropped; owned, so a background task can keep it.
@@ -45,13 +46,16 @@ pub struct BusyGuard(Arc<Activity>);
 
 impl Drop for BusyGuard {
     fn drop(&mut self) {
+        if let Ok(mut slot) = self.0.sending.lock() {
+            *slot = None;
+        }
         self.0.busy.store(false, Ordering::Release);
     }
 }
 
 impl Activity {
     /// Claims the feature, or `backup_already_running`.
-    pub(super) fn claim(this: &Arc<Self>) -> Result<BusyGuard, DomainError> {
+    pub(crate) fn claim(this: &Arc<Self>) -> Result<BusyGuard, DomainError> {
         if this.busy.swap(true, Ordering::AcqRel) {
             return Err(DomainError::conflict(
                 "backup_already_running",
@@ -73,6 +77,16 @@ impl Activity {
     /// The plan whose restore test is running, if any.
     pub fn testing(&self) -> Option<PlanId> {
         self.testing.lock().map(|t| *t).unwrap_or_default()
+    }
+
+    pub(super) fn sending(&self, id: PlanId) -> bool {
+        self.sending.lock().is_ok_and(|slot| *slot == Some(id))
+    }
+
+    pub(super) fn set_sending(&self, id: PlanId) {
+        if let Ok(mut slot) = self.sending.lock() {
+            *slot = Some(id);
+        }
     }
 
     pub(super) fn set_testing(&self, plan: Option<PlanId>) {

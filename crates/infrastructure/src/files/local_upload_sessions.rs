@@ -1,5 +1,5 @@
-//! Unfinished resumable uploads on disk, under `<data dir>/uploads`: `<id>.json` says where the
-//! file goes and how big it is, `<id>.part` holds the bytes so far (its length is the offset).
+//! Unfinished resumable uploads on disk, under `<data dir>/uploads`: `<scope>-<id>.json` says where the
+//! file goes and how big it is, `<scope>-<id>.part` holds the bytes so far (its length is the offset).
 //! Keeping them outside the files root means half-sent files never show up in folders or shares.
 
 use std::collections::HashSet;
@@ -15,6 +15,7 @@ use lar_domain::files::{
     ByteStream, FileName, RelativePath, UploadId, UploadSession, UploadSessions, UploadTarget,
 };
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 use tokio_util::io::ReaderStream;
 
@@ -33,6 +34,7 @@ struct Meta {
 #[derive(Debug, Clone)]
 pub struct LocalUploadSessions {
     dir: PathBuf,
+    scope: String,
     /// Uploads receiving a part right now: a second part at the same time would interleave bytes.
     busy: Arc<Mutex<HashSet<String>>>,
 }
@@ -60,27 +62,46 @@ impl LocalUploadSessions {
         std::fs::create_dir_all(dir).map_err(|e| DomainError::external("uploads", e))?;
         Ok(Self {
             dir: dir.to_path_buf(),
+            scope: "owner".to_owned(),
             busy: Arc::default(),
         })
     }
 
+    /// A member's resumable data stays with its original root and grant. The flat
+    /// storage directory lets the same expiry pass clean up revoked views too.
+    pub fn for_member(&self, user: i64, grant: Option<i64>, root: &RelativePath) -> Self {
+        let view = format!("{user}:{grant:?}:{}", root.as_str());
+        Self {
+            scope: Sha256::digest(view.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect(),
+            ..self.clone()
+        }
+    }
+
+    fn key(&self, id: &UploadId) -> String {
+        format!("{}-{}", self.scope, id.as_str())
+    }
+
     fn meta_path(&self, id: &UploadId) -> PathBuf {
-        self.dir.join(format!("{}.json", id.as_str()))
+        self.dir.join(format!("{}.json", self.key(id)))
     }
 
     fn part_path(&self, id: &UploadId) -> PathBuf {
-        self.dir.join(format!("{}.part", id.as_str()))
+        self.dir.join(format!("{}.part", self.key(id)))
     }
 
     fn claim(&self, id: &UploadId) -> Result<BusyGuard, DomainError> {
         let mut busy = self.busy.lock().unwrap_or_else(|e| e.into_inner());
-        if !busy.insert(id.as_str().to_owned()) {
+        let key = self.key(id);
+        if !busy.insert(key.clone()) {
             return Err(DomainError::conflict(
                 "upload_busy",
                 "a part of this upload is still arriving",
             ));
         }
-        Ok(BusyGuard(self.busy.clone(), id.as_str().to_owned()))
+        Ok(BusyGuard(self.busy.clone(), key))
     }
 
     /// Deletes files of uploads nobody touched for a day.
@@ -212,6 +233,10 @@ impl UploadSessions for LocalUploadSessions {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "upload_scope_tests.rs"]
+mod scope_tests;
 
 #[cfg(test)]
 mod tests {

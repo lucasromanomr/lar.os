@@ -2,13 +2,20 @@ use std::sync::{Arc, Mutex};
 
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
-use lar_domain::automations::{AppControl, AutomationStore, Moment, Readings, Watch};
+use lar_domain::automations::{Action, AppControl, AutomationStore, Moment, Readings, Watch};
 use lar_domain::power::LocalOffset;
 use lar_domain::system::{MetricsProbe, SystemMetrics};
 use time::{OffsetDateTime, UtcOffset};
 
 use super::Runner;
 use super::runner::unix;
+
+#[derive(Debug, Clone, Copy)]
+enum Group {
+    All,
+    Routine,
+    Archive,
+}
 
 /// Use case: the once-a-minute check. Reads the clock, the machine and the apps, asks the
 /// watch which automations are due and runs them one after another.
@@ -21,6 +28,7 @@ pub struct CheckAutomations {
     offset: Arc<dyn LocalOffset>,
     clock: Arc<dyn Clock>,
     watch: Arc<Mutex<Watch>>,
+    group: Group,
 }
 
 impl std::fmt::Debug for CheckAutomations {
@@ -47,12 +55,29 @@ impl CheckAutomations {
             offset,
             clock,
             watch: Arc::default(),
+            group: Group::All,
         }
+    }
+
+    /// Give potentially long archive jobs their own watch and minute loop.
+    pub fn split_archives(mut self) -> (Self, Self) {
+        let archive = Self {
+            group: Group::Archive,
+            watch: Arc::default(),
+            ..self.clone()
+        };
+        self.group = Group::Routine;
+        (self, archive)
     }
 
     /// Runs what is due now; returns how many ran.
     pub async fn execute(&self) -> Result<usize, DomainError> {
-        let all = self.store.list().await?;
+        let mut all = self.store.list().await?;
+        all.retain(|a| match self.group {
+            Group::All => true,
+            Group::Routine => !matches!(a.action, Action::Archive(_)),
+            Group::Archive => matches!(a.action, Action::Archive(_)),
+        });
         if all.is_empty() {
             return Ok(0);
         }
@@ -79,13 +104,18 @@ impl CheckAutomations {
         let offset = self.offset.offset().await.unwrap_or(UtcOffset::UTC);
         let local = OffsetDateTime::from(self.clock.now()).to_offset(offset);
         // A failed read counts as "nothing known": readings at 0 and no app statuses never fire.
-        let readings = self
-            .metrics
-            .metrics()
-            .await
-            .map(|m| readings(&m))
-            .unwrap_or_default();
-        let apps = self.apps.statuses().await.unwrap_or_default();
+        // Archives are time-based. Sampling shared CPU counters twice would skew routine checks.
+        let (readings, apps) = if matches!(self.group, Group::Archive) {
+            (Readings::default(), Vec::new())
+        } else {
+            let sample = self
+                .metrics
+                .metrics()
+                .await
+                .map(|m| readings(&m))
+                .unwrap_or_default();
+            (sample, self.apps.statuses().await.unwrap_or_default())
+        };
         Moment {
             now,
             local_minute: u16::from(local.hour()) * 60 + u16::from(local.minute()),
@@ -129,6 +159,24 @@ mod tests {
             trigger,
             action,
         }
+    }
+
+    #[tokio::test]
+    async fn archive_and_routine_watches_only_execute_their_own_actions() {
+        let w = World::new();
+        let time = Trigger::daily(0, lar_domain::automations::Weekdays::ALL).unwrap();
+        let rule = lar_domain::automations::ArchiveRule::new("Media/Events", "USB", "ad-12", 7).unwrap();
+        w.add(named("Copy", time.clone(), Action::Archive(rule))).await;
+        w.add(named("Reminder", time, Action::Notify)).await;
+        let (routine, archive) = w.check().split_archives();
+        assert_eq!(routine.execute().await.unwrap(), 1);
+        assert_eq!(w.sent()[0].code, "automation_reminder");
+        assert!(w.store_last(1).is_none());
+        assert_eq!(archive.execute().await.unwrap(), 1);
+        // No drive adapter in this fixture: this reports failure, never a verified copy.
+        assert_eq!(w.sent()[1].code, "archive_incomplete");
+        assert_eq!(archive.execute().await.unwrap(), 0);
+        assert_eq!(routine.execute().await.unwrap(), 0);
     }
 
     #[tokio::test]

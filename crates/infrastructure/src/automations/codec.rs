@@ -3,7 +3,7 @@
 
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, ContainerAction};
-use lar_domain::automations::{Action, Metric, Trigger, Weekdays};
+use lar_domain::automations::{Action, ArchiveRule, Metric, Trigger, Weekdays};
 
 fn bad(what: &str) -> DomainError {
     DomainError::external("stored automation", format!("unreadable {what}"))
@@ -51,6 +51,7 @@ pub fn trigger_of(s: &str) -> Result<Trigger, DomainError> {
 pub fn action_text(a: &Action) -> String {
     match a {
         Action::Notify => "notify".into(),
+        Action::Archive(r) => format!("archive:{}:{}:{}:{}", r.days(), r.uuid(), r.volume(), r.source()),
         Action::App { app, action } => {
             let verb = match action {
                 ContainerAction::Start => "start",
@@ -66,6 +67,13 @@ pub fn action_text(a: &Action) -> String {
 pub fn action_of(s: &str) -> Result<Action, DomainError> {
     if s == "notify" {
         return Ok(Action::Notify);
+    }
+    if let Some(args) = s.strip_prefix("archive:") {
+        let mut parts = args.splitn(4, ':');
+        let days = num(parts.next(), "days")?;
+        let uuid = parts.next().unwrap_or_default();
+        let volume = parts.next().unwrap_or_default();
+        return ArchiveRule::new(parts.next().unwrap_or_default(), volume, uuid, days).map(Action::Archive);
     }
     let (verb, app) = s.split_once(':').ok_or_else(|| bad("action"))?;
     Ok(Action::App {
@@ -91,6 +99,7 @@ mod tests {
         }
         for a in [
             Action::Notify,
+            Action::Archive(ArchiveRule::new("Media/Summer", "My Drive", "aa-ef", 30).unwrap()),
             Action::App {
                 app,
                 action: ContainerAction::Stop,

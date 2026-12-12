@@ -42,7 +42,7 @@ export function PresenceIcon({ presence, progress, ghost, compact, children }: P
 export function JobIcon({ job, children }: { job?: JobDto; children: ReactNode }) {
   if (!job || isFinished(job.phase)) return children;
   return (
-    <PresenceIcon compact ghost={job.kind === "install"} presence={jobPresence(job.kind)} progress={job.progress}>
+    <PresenceIcon compact ghost={job.kind === "install"} presence={jobPresence(job.kind, job.phase)} progress={job.progress}>
       {children}
     </PresenceIcon>
   );

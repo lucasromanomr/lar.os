@@ -32,6 +32,11 @@ export function InfoDialog({ entry, onClose }: InfoDialogProps) {
         <ListRow title={t("files.info.modified")} trailing={dateText(entry.modified)} />
         <ListRow title={t("files.info.sharing")} trailing={sharingText(mark)} />
       </ListGroup>
+      {info.data?.mountedBy?.length ? (
+        <ListGroup title={t("files.info.mountedBy")} footer={t("files.info.mountedHint")}>
+          {Array.from(new Set(info.data.mountedBy), (name) => <ListRow key={name} title={name} />)}
+        </ListGroup>
+      ) : null}
     </Dialog>
   );
 }

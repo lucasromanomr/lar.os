@@ -7,6 +7,7 @@ mod list_sources;
 mod refresh;
 mod remove_source;
 mod update_source;
+mod verification;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -30,6 +31,7 @@ pub use list_categories::StoreCategoryDto;
 pub use list_sources::StoreSourceDto;
 pub use refresh::RefreshDto;
 pub use update_source::UpdateStoreSourceRequest;
+pub use verification::{PlatformCheckDto, StoreVerificationDto};
 
 /// Use cases of the store feature.
 #[derive(Debug, Clone)]

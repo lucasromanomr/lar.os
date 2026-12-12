@@ -3,7 +3,9 @@ use std::time::UNIX_EPOCH;
 
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
-use lar_domain::automations::{Action, AppControl, Automation, AutomationStore, Metric, Outcome, Trigger};
+use lar_domain::automations::{
+    Action, AppControl, Archiver, Automation, AutomationStore, Metric, Outcome, Trigger,
+};
 use lar_domain::notifications::{Category, Level, NewNotification, Notifier};
 
 /// Carries out an automation's action, records how it went and tells the owner when it was
@@ -14,6 +16,7 @@ pub struct Runner {
     apps: Arc<dyn AppControl>,
     notifier: Arc<dyn Notifier>,
     clock: Arc<dyn Clock>,
+    archive: Option<Arc<dyn Archiver>>,
 }
 
 impl std::fmt::Debug for Runner {
@@ -34,7 +37,13 @@ impl Runner {
             apps,
             notifier,
             clock,
+            archive: None,
         }
+    }
+
+    pub fn with_archiver(mut self, archive: Arc<dyn Archiver>) -> Self {
+        self.archive = Some(archive);
+        self
     }
 
     /// Runs `a` once and returns what was recorded.
@@ -44,6 +53,33 @@ impl Runner {
                 self.notifier.notify(alert(a)).await;
                 None
             }
+            Action::Archive(rule) => {
+                let result = match &self.archive {
+                    Some(archiver) => archiver.archive(rule).await,
+                    None => Err(DomainError::Unavailable("volume archive")),
+                };
+                match result {
+                    Ok(counts) => {
+                        let n = NewNotification::new(
+                            Category::Tasks,
+                            Level::Info,
+                            "archive_verified",
+                            format!(
+                                "archive verified: {} new copies, {} matching",
+                                counts.copied, counts.existing
+                            ),
+                        )
+                        .with("name", a.name.as_str())
+                        .with("copied", counts.copied)
+                        .with("existing", counts.existing);
+                        self.notifier.notify(n).await;
+                        None
+                    }
+                    Err(_) => Some(
+                        "Archive incomplete. Check disk, folder and file conflicts. Originals kept.".into(),
+                    ),
+                }
+            }
             Action::App { app, action } => self.apps.control(app, *action).await.err().map(|e| e.to_string()),
         };
         if let Some(reason) = &error {
@@ -51,7 +87,11 @@ impl Runner {
             let n = NewNotification::new(
                 Category::Tasks,
                 Level::Warning,
-                "automation_failed",
+                if matches!(a.action, Action::Archive(_)) {
+                    "archive_incomplete"
+                } else {
+                    "automation_failed"
+                },
                 format!("automation failed: {reason}"),
             )
             .with("name", a.name.as_str())

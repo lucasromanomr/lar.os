@@ -67,6 +67,21 @@ async fn plans_a_store_install_with_port_conflicts() {
 }
 
 #[tokio::test]
+async fn install_cost_reports_unknown_values_without_inventing_a_download() {
+    let app = app(&World::new());
+    let (status, body) = send(&app, "GET", "/api/v1/apps/web/install-cost", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "arch": "arm64", "downloadBytes": null, "cachedBytes": null, "freeBytes": null
+        })
+    );
+    let (status, _) = send(&app, "GET", "/api/v1/apps/unknown/install-cost", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn plan_rejects_missing_or_unknown_apps() {
     let app = app(&World::new());
     let (status, body) = send(&app, "GET", "/api/v1/apps/plan", None).await;
@@ -263,4 +278,24 @@ async fn repairs_the_permissions_of_installed_apps() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _) = send(&app, "POST", "/api/v1/apps/Bad!/repair-permissions", None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn library_install_uses_planned_service_and_requires_explicit_write_access() {
+    let world = World::new();
+    let app = app(&world);
+    let (_, body) = send(&app, "GET", "/api/v1/apps/plan?storeId=web", None).await;
+    assert_eq!(body["libraryService"], "web");
+    for folder in ["", "AppData/other", "../media", "/media"] {
+        let request = serde_json::json!({"storeId": "web", "library": {"service": "web", "folder": folder}});
+        let (status, _) = send(&app, "POST", "/api/v1/apps/install", Some(request)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    assert!(world.tasks.lock().unwrap().is_empty());
+    let request = serde_json::json!({"storeId":"web", "library": {"service":"web","folder":"Media"}});
+    let (status, _) = send(&app, "POST", "/api/v1/apps/install", Some(request)).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let folders = world.settings.lock().unwrap().overrides.volumes.clone();
+    assert_eq!(folders[0].host_path, "/files/Media");
+    assert!(folders[0].read_only);
 }

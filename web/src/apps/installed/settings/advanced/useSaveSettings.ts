@@ -37,5 +37,6 @@ export function useSaveSettings(appId: string) {
     () => yaml === null ? jobsApi.resetCompose(appId) : jobsApi.saveCompose(appId, yaml),
     (job) => job,
   );
-  return { sending: state === "sending", state, save, saveCompose };
+  const moveData = (uuid: string) => run(() => jobsApi.moveData(appId, uuid), (job) => job);
+  return { sending: state === "sending", state, save, saveCompose, moveData };
 }

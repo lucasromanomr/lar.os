@@ -38,7 +38,9 @@ check true false false false false false "$base"
 change crates/server/tests/apps_docker.rs
 check false true false false false false "$base"
 change scripts/smoke-app-activity.py
-check false true false false false false "$base"
+check true true false false false false "$base"
+change crates/application/src/apps/app_protection/recover.rs
+check true true false false false false "$base"
 change scripts/integration_server.py
 check true true false false true false "$base"
 change crates/infrastructure/src/files/store.rs
@@ -47,6 +49,10 @@ change crates/infrastructure/migrations/example.sql
 check true true false false true false "$base"
 change web/src/design/tokens/layout.css
 check false false true false false true "$base"
+change crates/api/src/file_requests/create.rs
+check false false false false true false "$base"
+change crates/application/src/app_access/groups.rs
+check false false false false true false "$base"
 change web/src/main.tsx
 check false false true false false true "$base"
 change scripts/check-trial-installer.sh

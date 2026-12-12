@@ -49,6 +49,31 @@ fn platform_name(os: Option<&str>, arch: Option<&str>) -> Option<String> {
 
 #[async_trait]
 impl ImageStore for BollardEngine {
+    async fn container_digest(
+        &self,
+        container: &str,
+        repository: &str,
+    ) -> Result<Option<String>, DomainError> {
+        let docker = self.docker()?;
+        let Some(image) = docker
+            .inspect_container(container, None)
+            .await
+            .map_err(map_err)?
+            .image
+        else {
+            return Ok(None);
+        };
+        let found = docker
+            .inspect_image(&image, None::<bollard::query_parameters::InspectImageOptions>)
+            .await
+            .map_err(map_err)?;
+        Ok(local_image(found).digest(repository))
+    }
+
+    async fn storage(&self, reviewed: Option<&ImageRef>) -> lar_domain::apps::ImageStorage {
+        super::docker_storage::inspect(self, reviewed).await
+    }
+
     async fn pull(
         &self,
         image: &ImageRef,

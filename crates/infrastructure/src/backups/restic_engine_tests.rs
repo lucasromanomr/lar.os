@@ -9,6 +9,12 @@ use lar_domain::files::RelativePath;
 
 use super::ResticEngine;
 
+#[path = "restic_single_file_tests.rs"]
+mod single_file;
+
+#[path = "restic_protection_tests.rs"]
+mod protection;
+
 fn rel(p: &str) -> RelativePath {
     RelativePath::parse(p).unwrap()
 }
@@ -234,3 +240,6 @@ fn exclude_patterns_quote_glob_characters() {
         r"/DATA/backup\[1\]\*\?"
     );
 }
+
+#[path = "replica_integration.rs"]
+mod replica_integration;

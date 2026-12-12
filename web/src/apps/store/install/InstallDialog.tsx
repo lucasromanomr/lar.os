@@ -1,6 +1,7 @@
 import { ShieldAlert, TriangleAlert } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type InstallPreviewDto } from "@/api/appJobs";
+import type { InstallLibraryDto } from "@/api/generated/InstallLibraryDto";
 import { apiErrorText } from "@/api/errorKey";
 import { Button, Sheet, SheetFooter, Skeleton, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
@@ -8,8 +9,10 @@ import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { useAsync } from "@/lib/useAsync";
 import { AppNotes } from "./AppNotes";
+import { InstallResources } from "./InstallResources";
 import { changedEnv, initialEnv, type EnvChoices } from "./env";
 import { EnvFields } from "./EnvFields";
+import { LibraryField } from "./LibraryField";
 import { PermissionConsent } from "./PermissionConsent";
 import { PermissionList } from "./PermissionList";
 import { PortFields } from "./PortFields";
@@ -57,6 +60,7 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   const [env, setEnv] = useState<EnvChoices>(() => initialEnv(plan.env));
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [library, setLibrary] = useState<InstallLibraryDto>();
   const [allowed, setAllowed] = useState(false);
   const problem = choicesProblem(plan.ports, choices);
   // Host-level power is installed only with the user's approval of exactly these permissions.
@@ -68,7 +72,10 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
     setSending(true);
     setError(null);
     const approval = elevated ? { approved: plan.permissions } : {};
-    const request = { storeId: plan.appId, ports: changedChoices(plan.ports, choices), env: changedEnv(plan.env, env), ...approval };
+    const request = {
+      storeId: plan.appId, ports: changedChoices(plan.ports, choices), env: changedEnv(plan.env, env), ...approval,
+      ...(library && plan.libraryService === library.service && { library }),
+    };
     jobsApi.install(request).then(
       (ticket) => {
         noteStarted(queuedJob(ticket, "install", { name, icon }));
@@ -93,6 +100,7 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
             <ShieldAlert aria-hidden="true" /> {t("apps.store.install.elevated")}
           </p>
         )}
+        <InstallResources id={plan.appId} />
         {plan.notes && <AppNotes notes={plan.notes} />}
         <div className={styles.columns}>
           <section>
@@ -107,6 +115,9 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
             </section>
           )}
         </div>
+        {plan.libraryService && plan.supported && !plan.installed && (
+          <LibraryField service={plan.libraryService} selected={library} onChange={setLibrary} />
+        )}
         {plan.env.length > 0 && (
           <section className={styles.envSection}>
             <h3 className={styles.heading}>{t("apps.store.env.title")}</h3>

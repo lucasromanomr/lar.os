@@ -2,6 +2,9 @@ import { apiErrorKey } from "@/api/errorKey";
 import type { MessageKey } from "@/i18n";
 
 const BY_CODE: Partial<Record<string, MessageKey>> = {
+  app_group_invalid: "groups.invalid",
+  app_group_changed: "groups.changed",
+  app_group_exists: "groups.exists",
   invalid: "settings.error.invalid",
   conflict: "settings.error.conflict",
   forbidden: "settings.error.forbidden",

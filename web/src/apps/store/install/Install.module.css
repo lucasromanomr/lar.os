@@ -133,3 +133,8 @@
   display: grid;
   gap: var(--space-2);
 }
+
+.libraryPath {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

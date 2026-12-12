@@ -31,7 +31,7 @@ component measures itself.
 | `scripts/ci.sh backups` | Real restic integration tests, including a verified settings copy | Backup, file storage or settings-transfer changes. |
 | `scripts/ci.sh backup-recovery` | Recovery across two trial servers, retry after a failed restore and an offline settings import | Run with restic installed in the system executable path. |
 | `scripts/ci.sh docker` | App install, settings and Compose edits, failed tag and update, rollback and removal on real Docker. An HTTP trial verifies active image tags, reset and notification history without an open browser. | Apps, Store or Compose changes. Run against a disposable daemon. |
-| `scripts/ci.sh uploads` | Direct and resumed uploads over HTTP and file reads from a non-root Docker container | Files changes. Use a disposable daemon with access to the test's temporary directory. |
+| `scripts/ci.sh uploads` | Member isolation, group revisions, send-only links, direct and resumed HTTP uploads and a non-root Docker reader | Files, request or app access changes. Use a disposable daemon with access to the test's temporary directory. |
 | `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |
 | `npm --prefix web run lint:design -- origin/main` | Design tokens, colors, continuous corners, fields and spacing | Web source, design check and package changes. |
 | `scripts/coverage.sh` | Both suites with coverage | When checking what a change leaves untested. Slow (the server is rebuilt with instrumentation). |
@@ -59,6 +59,11 @@ compare the base selects the extra checks. Design checks always scan the whole w
 
 - The backup step installs restic and rclone. It exercises encrypted downloads and uses a local rclone alias for uploads without cloud credentials.
 - The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
+  When restic is available on the server path, the HTTP test also disconnects a backup
+  destination before a tag change, retries the change, recovers a document and checks
+  that the newer version survived. Changes to protected update handling select both
+  the Docker and backup jobs. The Store plan check reports recorded install and restore
+  dates by architecture in the job summary.
   Tests that install a mutable third-party catalog remain available separately.
 - Changes to the updater, package scripts or Vite entry files and static resources run a web OTA integration.
   Run `bash scripts/test-package-delta.sh` with zstd, gzip and Python 3.11+ to test the differential

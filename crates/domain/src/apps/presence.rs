@@ -1,7 +1,7 @@
 //! One word for what an app's icon should show, folded from the state of its
 //! containers and the job working on it.
 
-use super::{AppStatus, Job, JobKind};
+use super::{AppStatus, Job, JobKind, JobPhase};
 
 /// What an app is doing, as its icon and badge show it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,6 +14,10 @@ pub enum AppPresence {
     Reconfiguring,
     Removing,
     Running,
+    /// Waiting for the newly installed interface.
+    Preparing,
+    /// Docker reports running but the app page did not respond as expected.
+    Unavailable,
     Stopped,
     Restarting,
     Partial,
@@ -34,13 +38,22 @@ impl AppPresence {
         }
     }
 
+    /// The specific phase takes precedence over a generic job badge.
+    pub fn active(job: &Job) -> Self {
+        if job.phase == JobPhase::Preparing {
+            Self::Preparing
+        } else {
+            Self::of_job(job.kind)
+        }
+    }
+
     /// The presence of an installed app. A running job wins; without one,
     /// the containers' state, except that a failed last job reads as an
     /// error until the app runs again (a failed update that rolled back
     /// runs, so it reads `Running`).
     pub fn of(status: AppStatus, active: Option<&Job>, last_failed: bool) -> Self {
         if let Some(job) = active {
-            return Self::of_job(job.kind);
+            return Self::active(job);
         }
         match status {
             AppStatus::Unknown => Self::Unknown,
@@ -56,7 +69,7 @@ impl AppPresence {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{AppId, AppLabel, JobId, JobPhase};
+    use super::super::{AppId, AppLabel, JobId};
     use super::*;
 
     fn job(kind: JobKind) -> Job {

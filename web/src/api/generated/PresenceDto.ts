@@ -3,4 +3,4 @@
 /**
  * One word for what an app is doing; see `docs/features/apps.md`.
  */
-export type PresenceDto = "installing" | "updating" | "reconfiguring" | "removing" | "running" | "stopped" | "restarting" | "partial" | "error" | "unknown";
+export type PresenceDto = "installing" | "updating" | "reconfiguring" | "removing" | "running" | "preparing" | "unavailable" | "stopped" | "restarting" | "partial" | "error" | "unknown";

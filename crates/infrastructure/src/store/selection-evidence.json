@@ -1,0 +1,226 @@
+{
+  "memos": {
+    "image": "neosmemo/memos:26.11.3",
+    "index": "sha256:544d36b5f2a0747addb16e320bd601fddf626e29d71ddcbd371c3443c2636274",
+    "version": "26.11.3",
+    "port": 5230,
+    "recipe": "sha256:75358e9562384de4a3037759e598c70fbb6bc8a58909f06c3db7581a02310048",
+    "checked": "2026-12-12",
+    "platforms": {
+      "amd64": {
+        "manifest": "sha256:5466b9cc0b652b7f93bba3a3e5f4d77fd8552420c6e98ea07508a04d4bcef86a",
+        "config": "sha256:a950c1e80f4f9df9baf7f65a21590b076bab594045b588e2b92aea8e155a3eb3",
+        "layers": {
+          "sha256:871d48e9bf6b789a439a4a19c1e152009924d818e60f7c51e498573223cd7cda": 3625402,
+          "sha256:b0a26e82fc9c645c0b843f9cd28f8a6612144bca2ff2e40ccb29fa04d858056d": 414832,
+          "sha256:346346137a261dc1892c5d5f6aaa3e81ed434fbd0b27f7406ec36584f38334bc": 26585075,
+          "sha256:a219a520b0c1978af8b4991d05bef401851606b5af2f1a8b037bda0dc826b95d": 964,
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1": 32
+        },
+        "installed": "2026-12-12",
+        "restored": null
+      },
+      "arm64": {
+        "manifest": "sha256:6edbfe9cdaf8c9e5cfc5f090c6c8b971443867ee429b8fd066adfe353932c9ba",
+        "config": "sha256:007f645d237e69f52bb0b398c836b65c5f6e042060ad0135a79c0c16895fb889",
+        "layers": {
+          "sha256:26089ff12bb135aa8812e1bf486b799444fdf6cac9f60bf694ac523fbb8ad19a": 3974423,
+          "sha256:ec801198833529d871c0aaa05d7c6ac626aa50d72d6f65500ada576aa88e5696": 419432,
+          "sha256:3fc9d453a9ce4676f8aaf115bd4faa445311573f9e39a3c5576312a9f9dbdfaa": 24609985,
+          "sha256:507d63b657c747cda0abad4269dd0297d18ada559c95e143e8a8dc3e06d330d7": 961,
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1": 32
+        },
+        "installed": null,
+        "restored": null
+      }
+    }
+  },
+  "kuma": {
+    "image": "louislam/uptime-kuma:2.5.13-slim",
+    "index": "sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa",
+    "version": "2.5.13",
+    "port": 3001,
+    "recipe": "sha256:1d8a5facb9c4b951e8fdaeacff7673e38121b06207c5efd042d07b81ab223af8",
+    "checked": "2026-12-12",
+    "platforms": {
+      "amd64": {
+        "manifest": "sha256:2ac79c1501d5c083fb173101dddc78786f4e8eb5b4e326fef94ff35d5431774b",
+        "config": "sha256:75c7166a0d32c7438d6e4f5cc199fe3366be501418f18c4ea3729596846dc8ec",
+        "layers": {
+          "sha256:dd051e1b8c92ff101fa3071ab97ea4924885942f15644e01c3dc095764e863e3": 28247982,
+          "sha256:076cba098ace87d6950e8fa4cc530bfe59834eba28f30061e8526d6f00bf52c8": 3311,
+          "sha256:0c4023204e5b4bcd551170279c40ff58285cc8ea87ddf9ff25cb3713e6ecda79": 49903774,
+          "sha256:aa4e8910862263c3bad50c754fb555bbbb7661c41e35ba703ae082ec6749c175": 1713055,
+          "sha256:cce880541c96dc730321857781d113e3c75c0cb383f9510300922762006d734e": 448,
+          "sha256:c9a78f3bb6b3198f591f88c6ee6d2ab3345ca28a69bd1fe85c15b8bb687e32df": 8027564,
+          "sha256:72f3c2dd1b0c873f2a0634fe3817190dfcd2c2de013a2630eae2e754a4323fd4": 1337324,
+          "sha256:e82bdafc81fbe84994f8c1483f04590093c788dfeb2c45b739e5eb8feeeba92c": 19899888,
+          "sha256:10137e1bd11b49fe3aa0d6b6d6a8bb0178ded4a7d75ead7c25d443c0d945217a": 20348868,
+          "sha256:9154acfb7f6b7db0c5d2f5b21a77117abb9c136e4481c2d33f79695d520d4d1f": 995,
+          "sha256:5dd16e95d31eeec1511e3fa56b5cc60d6b7f0599490895ab954b4c24a90a2d35": 561,
+          "sha256:96b2c12db39585f50988120f8456c1594f0eb1d51612764f4bc52812d45d63c4": 130288,
+          "sha256:372cabd6b9fffac676fcda5a3f08678ab2f89ad6d2776f51cddcbe88441044b8": 93,
+          "sha256:aa8340eb347a6df70e2432de24796312ed5a1ed01609351c6097dcbb31b68aa5": 56008619
+        },
+        "installed": "2026-12-12",
+        "restored": null
+      },
+      "arm64": {
+        "manifest": "sha256:575876c339423071614950dc7d3d7b5b3c4da3a61ea16700264a12fb17c5cee5",
+        "config": "sha256:4cb0e504c5aa5776b47c8487dc9518271c9012f60fa6038b714f6b01382edc5d",
+        "layers": {
+          "sha256:2d66c782e4847b8495b17a4b86be1159aa13d140fe4fd17cb1d536953d5114c6": 28144358,
+          "sha256:f5d21ada3c7e75a9f414655c748cf3ac9a08a2864408d4d4160436974ddbeac2": 3311,
+          "sha256:4b9ff286f3188651cec5acfe909dd6d36ba3deba52815d38e5b74bf205f7fb4c": 50044397,
+          "sha256:85d8253b4d528a92358f74b39b0810d9b6a05f435ab1af1aa5319a5dc6877e77": 1713018,
+          "sha256:97752f0f4999370a77b7fbca190f4cf2d270a68e3af6042e319683153fbfa75a": 449,
+          "sha256:031b4ca3208e55abec024e114deeb5f9d479a49e16bf2a0a2fc9b974f11d1f2e": 7859133,
+          "sha256:e0c8f25bba1e111a3f262b6f99cac77e9c6fdd8b5317dc3a2be6ec63d09eceea": 1337324,
+          "sha256:45f62aa5fedab9ef080f37b88439086204a1f11f5072a16acd09a7f9721cdb15": 19733165,
+          "sha256:5a77634d9bad49938807a00776b7d794c88e0442f55a042bbdd73b887dc059a8": 18766100,
+          "sha256:91eb1cbad60fcf2f90c61fb90472ff7f3f48aeb194986b23b50ed16f6e046d67": 995,
+          "sha256:7602b2c69f2defa0eb6227e6ac7e98496a90f4d6bda93086d33dacc3c4a47bf6": 562,
+          "sha256:edc715ea19c8bf4adb8cd051c3b9a6c54d43151a0733be16e6ac2066698f726a": 130298,
+          "sha256:734875cf58e7e059429db0636178f9f338cfb8ae74097c2d9b4cec0124554732": 93,
+          "sha256:fe7cc6e4635b485cf49cfe47450c962aa33956aee9fbcacd2ffc43067197b37f": 55722378
+        },
+        "installed": null,
+        "restored": null
+      }
+    }
+  },
+  "excalidraw": {
+    "image": "excalidraw/excalidraw@sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9",
+    "index": "sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9",
+    "version": "f7ee194addd6",
+    "port": 8181,
+    "recipe": "sha256:89711c9332a604d054d35583fbc7d14ec47afb7d589ecef293a6dbdcf9795ae0",
+    "checked": "2026-12-12",
+    "platforms": {
+      "amd64": {
+        "manifest": "sha256:4542f30bea392b833822d0e7db4fa2220e6706ca962c082add2665159fa91758",
+        "config": "sha256:5c520cb1dfcc982b16c490c0c0f2a666f1baafce8ea3b5de6085e03ec26744dc",
+        "layers": {
+          "sha256:f18232174bc91741fdf3da96d85011092101a032a93a388b79e99e69c2d5c870": 3642247,
+          "sha256:61ca4f733c802afd9e05a32f0de0361b6d713b8b53292dc15fb093229f648674": 1791436,
+          "sha256:b464cfdf2a6319875aeb27359ec549790ce14d8214fcb16ef915e4530e5ed235": 629,
+          "sha256:d7e5070240863957ebb0b5a44a5729963c3462666baa2947d00628cb5f2d5773": 955,
+          "sha256:81bd8ed7ec6789b0cb7f1b47ee731c522f6dba83201ec73cd6bca1350f582948": 402,
+          "sha256:197eb75867ef4fcecd4724f17b0972ab0489436860a594a9445f8eaff8155053": 1209,
+          "sha256:34a64644b756511a2e217f0508e11d1a572085d66cd6dc9a555a082ad49a3102": 1397,
+          "sha256:39c2ddfd6010082a4a646e7ca44e95aca9bf3eaebc00f17f7ccc2954004f2a7d": 15522356,
+          "sha256:8a4eeabc2c25585b772281b723d6f3d6b65ccdcb4090bbc8a64e275772fe5ed2": 22275232
+        },
+        "installed": "2026-12-12",
+        "restored": null
+      },
+      "arm64": {
+        "manifest": "sha256:0faa2324e70d2331952550c0f29ea20af63ffcfd146fbb2ffd5bacdc7f8d8a6b",
+        "config": "sha256:e78793c96bb282cc1d170daeaa40a2ae595dc36ae94fbb73330906075cf35f9a",
+        "layers": {
+          "sha256:6e771e15690e2fabf2332d3a3b744495411d6e0b00b2aea64419b58b0066cf81": 3993029,
+          "sha256:c60e446e49a0b607fd79968afdc54cedce67644990a3930925add6caf577779d": 1785759,
+          "sha256:e6557c42ebeaea010d8a8883fdacdc5a17dea1221416d0d980e206dd42dc7e29": 627,
+          "sha256:d3282d7e6b7633cf153dce0ca1c72b6ea574edb0b34351f848fb16b7d13c851f": 957,
+          "sha256:a4ce1202d74643d4e4ce15787afc2402a18802e3d7bfd0f6bf60c912b57eec1f": 405,
+          "sha256:1ab010a063387e697fc32bb43022532c0e275d2e51fb65c2ac541e082e610a33": 1210,
+          "sha256:37aca2470cdaf48d251d9308c09dc8735b45ebcbefada46537c9989991b3fe6d": 1400,
+          "sha256:9994ea1088e3f1d0eb3dea855f32e7e63742b2644c8611c124ba81bc3453047e": 16025223,
+          "sha256:92e560314cbbf780808300f296bd824cb3065f2e95e26094e3bd7bb720431f9b": 22275245
+        },
+        "installed": null,
+        "restored": null
+      }
+    }
+  },
+  "omni": {
+    "image": "iib0011/omni-tools:0.7.0",
+    "index": "sha256:85f0e052a97326396c753e39de0ef74631c0783999ccca81ebc36262903ec9fa",
+    "version": "0.7.0",
+    "port": 8182,
+    "recipe": "sha256:20d6c774c23a02281d631456ccdc2522d3ec80c31dd0e235d598b9e1888174e3",
+    "checked": "2026-12-12",
+    "platforms": {
+      "amd64": {
+        "manifest": "sha256:1f7901d10f96a7244f9ace03c0d42e0eef38e5299b33c42118b62a377ce73016",
+        "config": "sha256:45316e2d61ed9f3354bb4925b76a1f0584b251ef1c11108b01e808336a4914a3",
+        "layers": {
+          "sha256:e2de96513ba9eb53b431787ec8a65cdde380ac4772a3e4c4b714dcfde2a102b5": 3849738,
+          "sha256:6711e0c4f5a79e8db637a3412394f29da647e54476d67c5b211a11527568ddc5": 4416420,
+          "sha256:3bf3671a4e6a18510ca49e3a4a226c2ef734a646e01e34e1ad0eff5faa01e3a0": 629,
+          "sha256:b44956913298a55652fa97af34d296339c089250911e46e1a1c0eab8a88538c7": 966,
+          "sha256:710ec83ca6cd71fa5636d861343b5660636728f71992fd1b68914e03c7af3ad4": 405,
+          "sha256:70683d58fa5c20b5b31c9998a16f6634720d3393dc62934a608754abe449fe3b": 1212,
+          "sha256:6638b436592c96dd194db76a6b786b60b344d80ebe160e646c871d4e7eff25b5": 1400,
+          "sha256:1fdd0614a47ec2896aea36fb280a7b5e8655614dfb56ec1a64002131791de601": 20530756,
+          "sha256:0c6258823ab944042774c5b6201d3a1c007c6271bf2accf75f62e066f18b71fb": 10312093,
+          "sha256:09bd86e6078750f3387cddd08fab62994f51f58c62bca4eb6e62e6c4043e5186": 1184,
+          "sha256:67b1c9ba90e1150c8b86438fca8041840547d017d7d600dfc8a23811b86e8c6b": 627
+        },
+        "installed": "2026-12-12",
+        "restored": null
+      },
+      "arm64": {
+        "manifest": "sha256:739ceba06c0ce49d92f08cf02c0b0898be65cba638ba89770ad4c9182fe76eb1",
+        "config": "sha256:71e780188bb8485c464258177f0a09fffef5b17f8128941455697625e85ace4c",
+        "layers": {
+          "sha256:a9986cd6f37dbddae7862a6d4be71683472e7c2ea708e87db14f8a6393c00f00": 4187659,
+          "sha256:f5bdf65b706951c0d65a0e0ab8045021b55e9930dc294c7712b9008122fb8c02": 4733621,
+          "sha256:85f32b96e514def6ee9ee9a026d2a52a4b1156452b561ea4a3948f664e3d8e33": 627,
+          "sha256:23f02fcd8bd95846e60a6b160c821c4323abf08c41c6d4af06f32034c7434af9": 966,
+          "sha256:b7e361d793e4539dc44c2f085c6309965e5c507195ee50e4745b055e1b44b1c6": 404,
+          "sha256:797b5b160c63f3a8f269479fe68a285952c6c7cbccc5c34650cd978c1f650bdd": 1210,
+          "sha256:ee29503805b0e55163e7bc6e41a49bf423e4b6c64550180f16fb27a81a71df79": 1400,
+          "sha256:e6d3b58473ab2d8ca085c36f4271fcd07a2ef1dbab86e36cc46b3b5e6896dc91": 20109946,
+          "sha256:8bb48cfb054848861a8c09201ddf5720e77885f17f4f19ff75bbb720a0d77bb4": 10312252,
+          "sha256:4a78ed48d8ce9e88405082e126a6a47a821b7724c8fe02fd4866b9581ac621ed": 1184,
+          "sha256:16b5188158cbb6aecb99a40c775c8dbb0f2caaae3fa4fc08b1a73552c5f294d6": 627
+        },
+        "installed": null,
+        "restored": null
+      }
+    }
+  },
+  "gitea": {
+    "image": "gitea/gitea:28.4.0-rootless",
+    "index": "sha256:15ab7fadb44981a2b781f40c712cad07066197f395100ea1c6326e14e5bb073a",
+    "version": "28.4.0",
+    "port": 3030,
+    "recipe": "sha256:72640423e277453763fa44cedd265ee5f08418f148f346f4deff5a8058dee5da",
+    "checked": "2026-12-12",
+    "platforms": {
+      "amd64": {
+        "manifest": "sha256:0a28ed70ce0509217a48ce8da8d1ed1c8fcabdb54918b5d55540cfc6352a2d12",
+        "config": "sha256:6a73d8380b7ad08d781b671c3a1c4e489d37a45268f794c6e1c88de904219bc4",
+        "layers": {
+          "sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17": 3853673,
+          "sha256:35ae4aca1b10baa11e270c2d92bc69743a5b24c4441425e1b2d18ce1c8d82a9e": 17807816,
+          "sha256:623937a63542d183be398f27999d14e16da557d2c4d7fab211fce42a1f2574b2": 905,
+          "sha256:87886c69ceefc19380c5b108cda729f78681d8e11ec4720f13490ee31731a4f7": 160,
+          "sha256:cca033165e5f250cb95e98d69b7ac5cf95be80aeff319a16d952aa3144f46664": 166,
+          "sha256:bc3e6808c9e81f71ad470aab33c72b0232958ab28b7b0dc19b5225b53bb2b420": 2047,
+          "sha256:7d7b24d63ec43e40fcfe216daa58757278efb00cfc71f280afce879efd382243": 46598788,
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1": 32
+        },
+        "installed": "2026-12-12",
+        "restored": null
+      },
+      "arm64": {
+        "manifest": "sha256:49d23f30d87bda56381cd6d37798764c5fced57b9ae004f1f231b00e6b4fb185",
+        "config": "sha256:d3aae31436e138be99a42fd0b84d398cdf76fecfddf99c560309d16d88f22028",
+        "layers": {
+          "sha256:b90627b8f4292fd3cb63f0f27f0b11c37f04ba88ef3b78d4948ea0ace18c85e9": 4190595,
+          "sha256:81859f20e1d7bc584a71610b07f5b566cf476421c912e6fc51cd2b4a8114cb0c": 17888960,
+          "sha256:a0d02461822c7d81634eeb138b359f2ccfa3a03d65af2a73ca6d5d0a0759d861": 906,
+          "sha256:86e1f1ea40c8f95d4c191eba80fcbb36fc36adb8f6ccc68283864488e3b5bc50": 160,
+          "sha256:872eace3e1377e1ac16e0cee162d4618a96067453e215d49786a68f69fc08f97": 167,
+          "sha256:bc3e6808c9e81f71ad470aab33c72b0232958ab28b7b0dc19b5225b53bb2b420": 2047,
+          "sha256:2ade80dabe8c5060e443984e5ce7dd1612fe7a0f3250d784dd70334a0e0c4aac": 43284726,
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1": 32
+        },
+        "installed": null,
+        "restored": null
+      }
+    }
+  }
+}

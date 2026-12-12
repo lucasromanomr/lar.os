@@ -3,6 +3,7 @@ import { Ring, Spinner } from "@/design";
 import { ChevronRight, CircleAlert, CircleCheck, Info, TriangleAlert } from "@/design/icons";
 import { locale, t } from "@/i18n";
 import { isFinished, percent, phaseKey } from "@/lib/appJobs/jobs";
+import { usePresence } from "@/lib/appJobs/usePresence";
 import { jobPresence, presenceBadge } from "@/lib/appJobs/presence";
 import styles from "./Activity.module.css";
 
@@ -52,6 +53,10 @@ export function ActivityRow(props: Row) {
 
 export function JobRow({ job, onView }: { job: JobDto; onView: () => void }) {
   const { kind, phase } = job;
+  const presence = usePresence();
+  if (kind === "install" && phase === "done" && presence.apps.some((a) => a.appId === job.appId && a.presence === "unavailable")) {
+    return <ActivityRow title={job.appName || job.appId} subtitle={t("apps.store.readiness.late")} state="warning" onView={onView} />;
+  }
   const running = !isFinished(phase);
   const subtitle = phase === "done" || phase === "failed" ? t(`activity.${phase}.${kind}`)
     : phase === "queued" ? t(presenceBadge(jobPresence(kind)).labelKey) : t(phaseKey(phase));

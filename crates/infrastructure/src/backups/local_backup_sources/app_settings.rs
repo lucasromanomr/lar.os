@@ -19,7 +19,9 @@ impl LocalBackupSources {
         id: &AppId,
         include_missing: bool,
     ) -> Result<SourcePaths, DomainError> {
-        let dir = absolute(&self.layout.apps_dir).await?.join(id.as_str());
+        let apps = absolute(&self.layout.apps_dir).await?;
+        let dir = apps.join(id.as_str());
+        let moved = crate::apps::data_location::has_record(&apps, id).await?;
         let info = tokio::fs::symlink_metadata(&dir)
             .await
             .map_err(|e| DomainError::external("backup app settings", e))?;
@@ -35,6 +37,11 @@ impl LocalBackupSources {
         }
         let mut paths = Vec::new();
         for name in APP_SETTINGS {
+            // The rendered file embeds this machine's physical disk path.
+            // Keep the logical Compose definitions portable in either direction.
+            if moved && *name == "docker-compose.yml" {
+                continue;
+            }
             let path = dir.join(name);
             match tokio::fs::symlink_metadata(&path).await {
                 Ok(info) if info.is_file() && !mounts.contains(&path) => paths.push(path),

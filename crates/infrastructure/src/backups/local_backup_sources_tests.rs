@@ -99,3 +99,62 @@ async fn profiles_exclude_apps_from_system_and_repositories_from_files() {
         .unwrap();
     assert!(system.excludes.contains(&files.join("backups")));
 }
+
+#[test]
+fn moved_data_is_covered_once_and_the_shared_library_is_reported_separately() {
+    let apps = Path::new("/srv/apps");
+    let files = Path::new("/DATA");
+    let id = AppId::parse("music").unwrap();
+    let moved = PathBuf::from("/DATA/Volumes/USB/LarOS-music-abcd/data");
+    let library = PathBuf::from("/DATA/Media");
+    let mounts = [
+        AppMount::Bind {
+            source: moved.join("db"),
+        },
+        AppMount::Bind {
+            source: library.clone(),
+        },
+        AppMount::Volume {
+            name: "cache".into(),
+            mountpoint: "/docker/cache".into(),
+        },
+    ];
+    let source = app_sources(apps, files, &id, &mounts, Some(moved.clone())).unwrap();
+    assert_eq!(
+        source.paths,
+        [
+            apps.join("music"),
+            moved.clone(),
+            apps.join(".locations/music"),
+            PathBuf::from("/docker/cache")
+        ]
+    );
+    assert_eq!(source.skipped, [library]);
+    let stale = [AppMount::Bind {
+        source: files.join("AppData/music/db"),
+    }];
+    assert!(app_sources(apps, files, &id, &stale, Some(moved)).is_err());
+}
+
+#[test]
+fn a_restore_cannot_cross_storage_locations_or_replace_the_server_record() {
+    use lar_domain::backups::SnapshotId;
+    let current = vec![
+        PathBuf::from("/apps/web"),
+        PathBuf::from("/DATA/Volumes/USB/LarOS-web-abcd/data"),
+        PathBuf::from("/apps/.locations/web"),
+    ];
+    let mut snapshot = Snapshot {
+        id: SnapshotId::parse("abcdef01").unwrap(),
+        subject: Subject::App(AppId::parse("web").unwrap()),
+        time: std::time::SystemTime::UNIX_EPOCH,
+        paths: current.iter().map(|p| p.display().to_string()).collect(),
+        size_bytes: None,
+    };
+    assert_eq!(app_targets(&snapshot, &current).unwrap(), current[..2]);
+    assert!(app_targets(&snapshot, &current[..1]).is_err());
+    snapshot.paths[1] = "/DATA/AppData/web".to_owned();
+    assert!(app_targets(&snapshot, &current).is_err());
+    snapshot.paths.pop();
+    assert!(app_targets(&snapshot, &current).is_err());
+}

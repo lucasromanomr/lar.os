@@ -18,6 +18,14 @@ const update = (approvalRequired: boolean) => ({ appId: "hub", approvalRequired 
 afterEach(() => vi.clearAllMocks());
 
 describe("InstalledButton", () => {
+  it("offers diagnostics instead of opening a running app with an unavailable page", () => {
+    const waiting = { ...app, status: "running" as const, presence: "unavailable" as const, webPort: 5230 };
+    render(<InstalledButton app={waiting} update={undefined} size="sm" onStarted={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(open).toHaveBeenCalledWith("hub");
+  });
+
   it("starts an update and reports its job", async () => {
     api.update.mockResolvedValue({ jobId: 7, appId: "hub" });
     const onStarted = vi.fn();

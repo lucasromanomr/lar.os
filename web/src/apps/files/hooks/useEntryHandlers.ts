@@ -16,7 +16,7 @@ import { refreshShared, shareMarkOf } from "./useShared";
 import { savePlaces, useSidebarPlaces } from "./useSidebarPlaces";
 
 /** A sheet about one item: public link, network share or Get Info. */
-export type EntrySheet = { kind: "share" | "network" | "info" | "openWith" | "text" | "pdf"; entry: FileEntry } | null;
+export type EntrySheet = { kind: "share" | "network" | "info" | "versions" | "openWith" | "text" | "pdf"; entry: FileEntry } | null;
 
 /** What every item menu, double click and shortcut does in one folder, and the sheet it opened. */
 export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav, actions: FileActions, ops: EntryOps, onError: (text: string) => void) {
@@ -40,6 +40,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     onTrash: actions.trash,
     onShare: (entry) => setSheet({ kind: "share", entry }),
     onShareNetwork: (entry) => setSheet({ kind: "network", entry }),
+    onVersions: (entry) => setSheet({ kind: "versions", entry }),
     onInfo: (entry) => setSheet({ kind: "info", entry }),
     onOpenWith: (entry) => setSheet({ kind: "openWith", entry }),
     onTags: setTagging,

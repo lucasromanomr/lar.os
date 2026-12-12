@@ -6,7 +6,7 @@ import { requestOpenApp } from "../openRequests";
  * Parts of an app's page that can be opened directly: a settings page, the container logs, or
  * `joblog`, the live log of the job running on it (also for an app still being installed).
  */
-export type AppSettingsSection = "general" | "runtime" | "imageTags" | "ports" | "env" | "volumes" | "labels" | "compose" | "logs" | "joblog";
+export type AppSettingsSection = "general" | "runtime" | "protection" | "dependencies" | "imageTags" | "ports" | "env" | "volumes" | "labels" | "compose" | "logs" | "joblog";
 
 /** The latest request; `seq` tells two requests for the same place apart. */
 export type AppSettingsTarget = { appId: string; section: AppSettingsSection | undefined; seq: number };

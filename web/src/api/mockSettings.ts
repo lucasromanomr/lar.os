@@ -1,5 +1,6 @@
 // Fake app settings for `VITE_MOCK=1`: kept in memory, with a fake `reconfigure` job when
 // a change would restart the app.
+import type { AppDependencyDto } from "./generated/AppDependencyDto";
 import type { AppSettingsDto } from "./generated/AppSettingsDto";
 import type { AppSettingsPatch } from "./generated/AppSettingsPatch";
 import type { AppSettingsSaved } from "./generated/AppSettingsSaved";
@@ -7,6 +8,7 @@ import type { GpuDto } from "./generated/GpuDto";
 import { mockUpdated, startMockJob } from "./mockJobs";
 import { mockUpdates, mockVersions } from "./mockVersions";
 
+const dependencies = new Map<string, AppDependencyDto[]>();
 const saved = new Map<string, AppSettingsDto>();
 
 /** A Raspberry Pi 5: its render node and hardware codec nodes. */
@@ -73,6 +75,11 @@ function patch(id: string, body: AppSettingsPatch): AppSettingsSaved {
 
 /** Answers `/api/v1/apps/{id}/settings`, `/versions` and `/updates`, or `undefined` for anything else. */
 export function settingsMockRoute(method: string, url: URL, body: unknown): unknown {
+  const owner = url.pathname.match(/^\/api\/v1\/apps\/([^/]+)\/dependencies$/)?.[1];
+  if (owner) {
+    if (method === "PUT") dependencies.set(owner, body as AppDependencyDto[]);
+    return { links: dependencies.get(owner) ?? [], waitingFor: null };
+  }
   if (url.pathname === "/api/v1/apps/gpu") return GPU;
   const tags = (app: string) => saved.get(app)?.imageTags ?? [];
   const pinned = (app: string) => saved.get(app)?.imagePolicy === "pinned";

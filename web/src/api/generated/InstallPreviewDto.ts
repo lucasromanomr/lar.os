@@ -19,4 +19,4 @@ notes: LocalizedTextDto | null,
 /**
  * The store file's environment variables.
  */
-env: Array<PlannedEnvDto>, };
+env: Array<PlannedEnvDto>, libraryService?: string, };

@@ -31,7 +31,7 @@ impl GetAppAccess {
         if user.role.is_admin() {
             return Ok(None);
         }
-        self.store.granted(user.id).await.map(Some)
+        self.store.effective(user.id).await.map(Some)
     }
 }
 

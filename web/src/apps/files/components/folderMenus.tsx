@@ -1,4 +1,4 @@
-import { ClipboardPaste, Columns, Eraser, FilePlus, FolderPlus, FolderUp, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
+import { ClipboardPaste, Columns, Eraser, FilePlus, FolderPlus, FolderUp, HardDriveDownload, LayoutGrid, List, RefreshCw, Tag, Upload } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
@@ -47,6 +47,7 @@ export type BackgroundHandlers = {
   onNewText?: () => void;
   onUpload?: () => void;
   onUploadFolder?: () => void;
+  onUploadTags?: () => void;
   onRefresh: () => void;
   /** Present only in folders an import can start from (a volume or a folder in one). */
   onImport?: () => void;
@@ -57,7 +58,7 @@ export type BackgroundHandlers = {
 };
 
 /** Menu for the empty space of a folder (and the "more" button on narrow windows). */
-export function backgroundItems({ onNewFolder, onNewText, onUpload, onUploadFolder, onRefresh, onImport, onPaste, onClearRecents }: BackgroundHandlers): MenuItem[] {
+export function backgroundItems({ onNewFolder, onNewText, onUpload, onUploadFolder, onUploadTags, onRefresh, onImport, onPaste, onClearRecents }: BackgroundHandlers): MenuItem[] {
   return [
     ...(onPaste ? [{ label: t("files.paste"), icon: <ClipboardPaste aria-hidden="true" />, shortcut: modKey("V"), onSelect: onPaste }, { kind: "separator" as const }] : []),
     ...(onImport ? [{ label: t("files.import.menu"), icon: <HardDriveDownload aria-hidden="true" />, onSelect: onImport }] : []),
@@ -65,6 +66,7 @@ export function backgroundItems({ onNewFolder, onNewText, onUpload, onUploadFold
     ...(onNewText ? [{ label: t("files.newTextFile"), icon: <FilePlus aria-hidden="true" />, onSelect: onNewText }] : []),
     ...(onUpload ? [{ label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload }] : []),
     ...(onUploadFolder ? [{ label: t("files.uploadFolder"), icon: <FolderUp aria-hidden="true" />, onSelect: onUploadFolder }] : []),
+    ...(onUploadTags ? [{ label: t("files.autoTags.menu"), icon: <Tag aria-hidden="true" />, onSelect: onUploadTags }] : []),
     ...(onUpload || onUploadFolder ? [{ kind: "separator" as const }] : []),
     { label: t("files.refresh"), icon: <RefreshCw aria-hidden="true" />, onSelect: onRefresh },
     ...(onClearRecents ? [{ label: t("files.recents.clear"), icon: <Eraser aria-hidden="true" />, onSelect: onClearRecents }] : []),

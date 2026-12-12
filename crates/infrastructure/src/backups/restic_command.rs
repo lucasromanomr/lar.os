@@ -57,7 +57,7 @@ impl Restic<'_> {
     /// Runs `restic <args>`; `limit` kills it after that long (long copies and
     /// restores pass `None`).
     pub async fn run(&self, args: &[&str], limit: Option<Duration>) -> Result<Output, DomainError> {
-        self.invoke(args, limit, None).await
+        self.invoke(args, limit, None, None).await
     }
 
     /// Copy a single snapshot into this fresh repository with the same password.
@@ -66,16 +66,14 @@ impl Restic<'_> {
         source: &Path,
         id: &lar_domain::backups::SnapshotId,
     ) -> Result<(), DomainError> {
-        let out = self.invoke(&["copy", id.as_str()], None, Some(source)).await?;
+        let out = self
+            .invoke(&["copy", id.as_str()], None, Some(source), None)
+            .await?;
         if out.ok() { Ok(()) } else { Err(out.error()) }
     }
 
-    async fn invoke(
-        &self,
-        args: &[&str],
-        limit: Option<Duration>,
-        source: Option<&Path>,
-    ) -> Result<Output, DomainError> {
+    /// Build a process with the same private repository settings for streaming commands.
+    pub(super) fn command(&self, args: &[&str]) -> Command {
         let mut command = Command::new(self.program);
         command
             .args(args)
@@ -93,6 +91,22 @@ impl Restic<'_> {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
+        command
+    }
+
+    pub(super) async fn invoke(
+        &self,
+        args: &[&str],
+        limit: Option<Duration>,
+        source: Option<&Path>,
+        rclone: Option<&Path>,
+    ) -> Result<Output, DomainError> {
+        let mut command = self.command(args);
+        if let Some(config) = rclone {
+            command
+                .env("RCLONE_CONFIG", config)
+                .args(["--no-cache", "--quiet"]);
+        }
         if let Some(path) = source {
             command
                 .env("RESTIC_FROM_REPOSITORY", path)

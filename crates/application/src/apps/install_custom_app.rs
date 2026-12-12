@@ -67,7 +67,7 @@ impl InstallCustomApp {
             installed_at: SystemTime::now(),
             notes: Default::default(),
         };
-        install(&self.rt, record, file)
+        install(&self.rt, record, file, Vec::new(), None).await
     }
 }
 

@@ -1,4 +1,4 @@
-import { ArrowUpDown, Columns, Ellipsis, FolderPlus, HardDriveDownload, LayoutGrid, List, Upload } from "@/design/icons";
+import { ArrowUpDown, Columns, Ellipsis, FolderPlus, HardDriveDownload, LayoutGrid, List, Tag, Upload } from "@/design/icons";
 import { IconButton, Menu, SearchField } from "@/design";
 import { t } from "@/i18n";
 import type { Folder } from "../hooks/useFolder";
@@ -40,6 +40,11 @@ export function FolderActions({ folder, narrow, columnsFit, ...handlers }: Folde
       {handlers.onImport && (
         <IconButton label={t("files.import.menu")} variant="ghost" onClick={handlers.onImport}>
           <HardDriveDownload aria-hidden="true" />
+        </IconButton>
+      )}
+      {handlers.onUploadTags && (
+        <IconButton label={t("files.autoTags.menu")} variant="ghost" onClick={handlers.onUploadTags}>
+          <Tag aria-hidden="true" />
         </IconButton>
       )}
       {handlers.onNewFolder && (

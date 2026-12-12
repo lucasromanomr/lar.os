@@ -1,8 +1,11 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::sqlite_dependencies;
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppRepository, AppSource, InstalledApp, WebScheme};
+use lar_domain::apps::{
+    AppDependency, AppId, AppRepository, AppSource, DependencyGraph, InstalledApp, WebScheme,
+};
 use lar_domain::store::LocalizedText;
 use sqlx::SqlitePool;
 
@@ -143,12 +146,15 @@ impl AppRepository for SqliteAppRepository {
     }
 
     async fn delete(&self, id: &AppId) -> Result<bool, DomainError> {
-        let done = sqlx::query("DELETE FROM apps_installed WHERE id = ?")
-            .bind(id.as_str())
-            .execute(&self.pool)
-            .await
-            .map_err(db)?;
-        Ok(done.rows_affected() > 0)
+        sqlite_dependencies::delete_app(&self.pool, id).await
+    }
+
+    async fn dependencies(&self) -> Result<DependencyGraph, DomainError> {
+        sqlite_dependencies::snapshot(&self.pool).await
+    }
+
+    async fn set_dependencies(&self, owner: &AppId, links: &[AppDependency]) -> Result<(), DomainError> {
+        sqlite_dependencies::replace(&self.pool, owner, links).await
     }
 }
 
@@ -220,5 +226,40 @@ mod tests {
         assert!(repo.delete(&a.id).await.unwrap());
         assert!(!repo.delete(&a.id).await.unwrap());
         assert_eq!(repo.get(&a.id).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn links_are_atomic_and_uninstall_revokes_consent() {
+        let repo = SqliteAppRepository::new(db::memory().await.unwrap());
+        let owner = app("web", "Web", AppSource::Custom);
+        let db = app("db", "Database", AppSource::Custom);
+        repo.save(&owner).await.unwrap();
+        let edge = AppDependency {
+            id: db.id.clone(),
+            required: true,
+            approved: true,
+        };
+        assert!(
+            repo.set_dependencies(&owner.id, std::slice::from_ref(&edge))
+                .await
+                .is_err()
+        );
+        repo.save(&db).await.unwrap();
+        repo.set_dependencies(&owner.id, &[edge]).await.unwrap();
+        repo.save(&db).await.unwrap();
+        let cycle = AppDependency {
+            id: owner.id.clone(),
+            required: false,
+            approved: false,
+        };
+        assert!(repo.set_dependencies(&db.id, &[cycle]).await.is_err());
+        let graph = repo.dependencies().await.unwrap();
+        assert!(!graph.0.contains_key(&db.id));
+        assert_eq!(graph.startup(&owner.id).unwrap(), std::slice::from_ref(&db.id));
+        repo.delete(&db.id).await.unwrap();
+        repo.save(&db).await.unwrap();
+        assert!(repo.dependencies().await.unwrap().startup(&owner.id).is_err());
+        repo.delete(&owner.id).await.unwrap();
+        assert!(repo.dependencies().await.unwrap().0.is_empty());
     }
 }

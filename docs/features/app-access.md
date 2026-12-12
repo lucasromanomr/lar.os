@@ -31,3 +31,21 @@ member sees and opens only those; everything else stays hidden from them.
 
 ## Storage
 `app_access_grants (user_id, app_id)`, one row per granted app.
+
+## Access groups
+
+An administrator can create, rename and remove groups in Users. Each group grants a
+set of installed apps to selected members. The member's app listing, usage and gated
+routes check the union of direct and group permissions on each request. Removing one
+source leaves other grants intact. Existing open connections are not forcibly closed.
+Direct LAN ports remain outside the gateway.
+
+The individual switches edit only direct grants. The subtitle shows inherited sources.
+Group edits replace members and apps together in one transaction. Deleted users lose
+their memberships. New apps have no group assignments. A stale editor must reload
+before overwriting a later change. Accounts, grants and groups travel together when
+exporting settings.
+
+Under /api/v1/app-access, GET /groups lists groups. POST /groups creates a group with
+a null id and revision 0, or updates one by id and current revision. DELETE
+/groups/{id}/{revision} removes just that revision. All require administrator access.

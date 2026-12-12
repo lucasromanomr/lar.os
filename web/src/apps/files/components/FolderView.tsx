@@ -18,6 +18,8 @@ import { readOnlyHandlers } from "../lib/readOnly";
 import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
 import { EntrySheets } from "./EntrySheets";
+import { canConfigureRules } from "./uploadTags/rules";
+import { UploadTagsSheet } from "./uploadTags/UploadTagsSheet";
 import { FolderActions } from "./FolderActions";
 import type { DropInto } from "../hooks/useDropInto";
 import { FolderBody } from "./FolderBody";
@@ -74,6 +76,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const readOnly = isReadOnlyPath(path);
   const handlers = readOnly ? readOnlyHandlers(entry.handlers) : entry.handlers;
   const { sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste } = entry;
+  const [editingRules, setEditingRules] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
   const recents = collection?.kind === "recents";
@@ -82,6 +85,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   // The column strip stays mounted across folders so it can slide instead of fading in again.
   const columns = columnsFit && folder.view === "columns";
   const background = readOnly ? { onRefresh: folder.listing.reload } : collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? clearRecents : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
+    onUploadTags: canConfigureRules(path) ? () => setEditingRules(path) : undefined,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
@@ -116,6 +120,8 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
       {tagging && <TagsDialog entries={tagging} onClose={() => setTagging(null)} onError={onNotice} />}
       <EntrySheets sheet={sheet ?? (actions.created && { kind: "text", entry: actions.created })} handlers={handlers}
         onClose={() => { setSheet(null); actions.clearCreated(); }} onSaved={folder.listing.reload} />
+      {editingRules !== null && <UploadTagsSheet path={editingRules} onClose={() => setEditingRules(null)}
+        onSaved={() => { setEditingRules(null); onNotice(t("files.autoTags.saved")); }} />}
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
       <MediaViewer entries={folder.entries} path={preview} onPath={setPreview} onDownload={(e) => actions.download([e])} />
     </>

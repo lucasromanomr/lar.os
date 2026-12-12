@@ -70,6 +70,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn upload_tags_only_reach_the_final_store_on_the_tenth_part() {
+        let store = Arc::new(Fake::default());
+        let sessions = Arc::new(FakeSessions::default());
+        let id = sessions
+            .create(UploadTarget {
+                dir: RelativePath::parse("Docs").unwrap(),
+                name: FileName::parse("bill.pdf").unwrap(),
+                size: 10,
+                overwrite: false,
+            })
+            .await
+            .unwrap()
+            .id;
+        let append = AppendUpload::new(store.clone(), sessions);
+        for offset in 0..9 {
+            assert!(matches!(
+                append.execute(&id, offset, part("a")).await.unwrap(),
+                UploadProgress::Partial(_)
+            ));
+            assert!(store.calls().is_empty());
+        }
+        assert!(matches!(
+            append.execute(&id, 9, part("a")).await.unwrap(),
+            UploadProgress::Done(_)
+        ));
+        assert!(append.execute(&id, 10, part("")).await.is_err());
+        assert_eq!(store.calls(), ["upload Docs/bill.pdf 10"]);
+    }
+
+    #[tokio::test]
     async fn saves_the_file_when_the_last_part_arrives() {
         let store = Arc::new(Fake::default());
         let sessions = Arc::new(FakeSessions::default());

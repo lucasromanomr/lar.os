@@ -40,10 +40,24 @@ pub struct ContainerUsage {
 /// the daemon cannot be reached.
 #[async_trait]
 pub trait ContainerEngine: Send + Sync {
+    /// Probe the published local interface. Wait briefly during installation,
+    /// and sample once for a live status request.
+    async fn page_ready(&self, _endpoint: &super::SelectionEndpoint, _wait: bool) -> bool {
+        false
+    }
     /// Every container on the host, running or not.
     async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError>;
     /// Applies `action` to every container of `project`.
     async fn control(&self, project: &ComposeProject, action: ContainerAction) -> Result<(), DomainError>;
+    /// Start stopped prerequisites only once and await Docker's health checks.
+    /// Return false when the shared startup budget expires.
+    async fn prepare_dependency(
+        &self,
+        _project: &ComposeProject,
+        _remaining: std::time::Duration,
+    ) -> Result<bool, DomainError> {
+        Err(DomainError::Unavailable("dependency checks"))
+    }
     /// Output of all containers of `project`, merged as it arrives.
     async fn logs(&self, project: &ComposeProject, query: LogQuery) -> Result<LogLines, DomainError>;
     /// Current CPU and memory of each running container of `project`.

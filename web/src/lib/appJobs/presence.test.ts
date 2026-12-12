@@ -12,7 +12,7 @@ const entry = (appId: string, presence: PresenceDto = "running", progress: numbe
 
 const glyphs = new Map(Object.entries(icons));
 const labels = new Map(Object.entries(en));
-const ALL: PresenceDto[] = ["installing", "updating", "reconfiguring", "removing", "running", "stopped", "restarting", "partial", "error", "unknown"];
+const ALL: PresenceDto[] = ["installing", "updating", "reconfiguring", "removing", "preparing", "unavailable", "running", "stopped", "restarting", "partial", "error", "unknown"];
 
 describe("presenceBadge", () => {
   it("gives every presence a real glyph and a translated label", () => {
@@ -59,6 +59,13 @@ describe("presence list", () => {
 describe("pending installations", () => {
   const job = queuedJob({ jobId: 1, appId: "a" }, "install", { name: "Notes" });
   const jobs = new Map([["a", job]]);
+
+  it("keeps the preparation phase on an icon while the page starts", () => {
+    const preparing = new Map([["a", { ...job, phase: "preparing" as const }]]);
+    expect(activePresence([], preparing, true).get("a")?.presence).toBe("preparing");
+    expect(presenceBadge("preparing").busy).toBe(true);
+    expect(presenceBadge("unavailable")).toMatchObject({ tone: "warning", busy: false });
+  });
 
   it("adds a ticket immediately, without duplicating a committed app or hiding real progress", () => {
     expect(activePresence([], jobs, false).get("a")).toMatchObject({ appName: "Notes", ghost: true, progress: 0 });

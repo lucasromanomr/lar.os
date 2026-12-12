@@ -1,3 +1,4 @@
+import { MemberSpace } from "@/apps/settings/users/MemberSpace";
 import { ArrowDown, ArrowUpDown, Clock, Eraser, Eye, FolderOpen, Image, LayoutGrid, Trash2 } from "@/design/icons";
 import { AppIcon, Button, ListGroup, ListRow, Segmented, Select, Toggle } from "@/design";
 import { isAdmin } from "@/auth/currentUser";
@@ -48,6 +49,7 @@ export function FilesSettingsPage() {
         <ListRow leading={<AppIcon icon={Trash2} tone="red" size={30} />} title={t("files.prefs.confirmTrash")}
           trailing={toggle(t("files.prefs.confirmTrash"), prefs.confirmTrash, (confirmTrash) => setFilesPrefs({ confirmTrash }))} />
       </ListGroup>
+      {!isAdmin() && <MemberSpace />}
       <IndexGroup />
       <PlayerGroup />
       {isAdmin() && <AccelerationGroup />}

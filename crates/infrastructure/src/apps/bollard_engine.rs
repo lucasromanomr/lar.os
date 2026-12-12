@@ -60,7 +60,7 @@ impl BollardEngine {
     }
 
     /// Containers of one Compose project, oldest first (Compose creates dependencies first).
-    async fn project_containers(
+    pub(super) async fn project_containers(
         &self,
         project: &ComposeProject,
     ) -> Result<Vec<ContainerSummary>, DomainError> {
@@ -81,6 +81,10 @@ impl BollardEngine {
 
 #[async_trait]
 impl ContainerEngine for BollardEngine {
+    async fn page_ready(&self, endpoint: &lar_domain::apps::SelectionEndpoint, wait: bool) -> bool {
+        super::readiness::check(self, endpoint, wait).await
+    }
+
     async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError> {
         let options = ListContainersOptionsBuilder::new().all(true).build();
         let list = self
@@ -126,6 +130,14 @@ impl ContainerEngine for BollardEngine {
             result.map_err(map_err)?;
         }
         Ok(())
+    }
+
+    async fn prepare_dependency(
+        &self,
+        project: &ComposeProject,
+        remaining: std::time::Duration,
+    ) -> Result<bool, DomainError> {
+        super::docker_dependency::prepare(self, project, remaining).await
     }
 
     async fn logs(&self, project: &ComposeProject, query: LogQuery) -> Result<LogLines, DomainError> {

@@ -21,6 +21,7 @@ const READABLE: &[&str] = &[
     "/api/v1/links",
     "/api/v1/apps",
     "/api/v1/apps/usage",
+    "/api/v1/app-access/usage/mine",
 ];
 
 /// Whether a member may make this request.
@@ -86,6 +87,10 @@ mod tests {
         assert!(!member_may(&Method::GET, "/api/v1/apps/jellyfin/logs"));
         assert!(!member_may(&Method::GET, "/api/v1/users"));
         assert!(!member_may(&Method::GET, "/api/v1/terminal/ws"));
+        assert!(member_may(&Method::GET, "/api/v1/app-access/usage/mine"));
+        assert!(!member_may(&Method::GET, "/api/v1/app-access/usage"));
+        assert!(!member_may(&Method::GET, "/api/v1/app-access/groups"));
+        assert!(!member_may(&Method::PUT, "/api/v1/app-access/usage/2"));
         assert!(!member_may(&Method::GET, "/api/v1/filesystem"));
         assert!(!member_may(&Method::GET, "/api/v1/media/video"));
         assert!(!member_may(&Method::GET, "/api/v1/links/7/icon/x"));

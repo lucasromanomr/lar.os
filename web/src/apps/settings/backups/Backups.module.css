@@ -98,3 +98,8 @@
   .repeatRow .scheduleModes,
   .retention { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.replicaPath {
+  overflow-wrap: anywhere;
+  user-select: text;
+}

@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::files::{RelativePath, Trash, TrashItem};
+use lar_domain::files::{FolderBindings, RelativePath, Trash, TrashItem};
 
 /// Use case: delete an item, keeping it in the trash until purged.
 #[derive(Clone)]
 pub struct TrashEntry {
+    bindings: Option<Arc<dyn FolderBindings>>,
     trash: Arc<dyn Trash>,
 }
 
@@ -17,12 +18,24 @@ impl std::fmt::Debug for TrashEntry {
 
 impl TrashEntry {
     pub fn new(trash: Arc<dyn Trash>) -> Self {
-        Self { trash }
+        Self {
+            trash,
+            bindings: None,
+        }
+    }
+
+    /// Include installed apps in path checks for this Files view.
+    pub fn with_bindings(mut self, bindings: Arc<dyn FolderBindings>) -> Self {
+        self.bindings = Some(bindings);
+        self
     }
 
     pub async fn execute(&self, path: &RelativePath) -> Result<TrashItem, DomainError> {
         if path.is_root() {
             return Err(DomainError::Invalid("the files root cannot be deleted".into()));
+        }
+        if let Some(bindings) = &self.bindings {
+            bindings.require_unbound(path).await?;
         }
         self.trash.put(path).await
     }

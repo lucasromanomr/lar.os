@@ -2,11 +2,12 @@ import type { AutomationActionDto } from "@/api/generated/AutomationActionDto";
 import type { AutomationDto } from "@/api/generated/AutomationDto";
 import type { NewAutomationDto } from "@/api/generated/NewAutomationDto";
 import type { AutomationTriggerDto } from "@/api/generated/AutomationTriggerDto";
+import { type ArchiveDisk, archiveSource } from "./archive";
 import { t } from "@/i18n";
 import { minutesToTime, timeToMinutes } from "../notifications/form";
 
 export const WHEN = ["daily", "every", "above", "appDown"] as const;
-export const THEN = ["notify", "restart", "start", "stop"] as const;
+export const THEN = ["notify", "restart", "start", "stop", "archive"] as const;
 export const METRICS = ["cpu", "memory", "temperature", "disk"] as const;
 /** Day sets offered: bit 0 = Monday ... bit 6 = Sunday. */
 export const DAY_SETS = { all: 127, weekdays: 31, weekend: 96 } as const;
@@ -28,9 +29,13 @@ export type AutomationForm = {
   watched: string;
   then: Then;
   target: string;
+  age: string;
+  source: string;
+  destination: ArchiveDisk | null;
 };
 
 export const EMPTY_AUTOMATION: AutomationForm = {
+  age: "30", source: "", destination: null,
   name: "", when: "daily", time: "04:00", days: "all", hours: "6", metric: "cpu", limit: "90", minutes: "5", watched: "", then: "notify", target: "",
 };
 
@@ -60,6 +65,12 @@ function trigger(f: AutomationForm): AutomationTriggerDto | null {
 export function automationInput(f: AutomationForm): NewAutomationDto | null {
   const when = trigger(f);
   if (!f.name.trim() || !when) return null;
+  if (f.then === "archive") {
+    const days = whole(f.age);
+    if (!["daily", "every"].includes(f.when) || !days || days > 3650 || !archiveSource(f.source) || !f.destination) return null;
+    const archive = { ...f.destination, source: f.source, days };
+    return { name: f.name.trim(), trigger: when, action: { kind: "archive", archive } };
+  }
   if (f.then !== "notify" && !f.target) return null;
   const action: AutomationActionDto = f.then === "notify" ? { kind: "notify" } : { kind: f.then, app: f.target };
   return { name: f.name.trim(), trigger: when, action };
@@ -77,6 +88,7 @@ export function describeAutomation(a: AutomationDto, appName: (id: string) => st
         metric: t(`settings.automations.metric.${(tr.metric ?? "cpu") as "cpu"}`),
         limit: tr.metric === "temperature" ? `${tr.limit} °C` : `${tr.limit}%`, minutes: tr.minutes ?? 0 })
     : t("settings.automations.desc.appDown", { app: appName(tr.app ?? "") });
-  const then = t(`settings.automations.desc.${a.action.kind as Then}`, { app: appName(a.action.app ?? "") });
+  const archive = a.action.archive;
+  const then = archive ? t("settings.automations.desc.archive", { ...archive }) : t(`settings.automations.desc.${a.action.kind as Then}`, { app: appName(a.action.app ?? "") });
   return `${when} → ${then}`;
 }

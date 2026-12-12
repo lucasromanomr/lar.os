@@ -1,3 +1,5 @@
+import { MemberSpace } from "./MemberSpace";
+import { AccessGroups } from "./AccessGroups";
 import { useCallback, useState } from "react";
 import type { UserDto } from "@/api/generated/UserDto";
 import { twoFactorApi } from "@/api/twoFactor";
@@ -58,6 +60,8 @@ export function UsersPage() {
         ))}
         <ListRow leading={<AppIcon icon={UserPlus} tone="blue" size={30} />} title={t("settings.users.add")} onClick={() => setOpen({ kind: "add" })} />
       </ListGroup>
+      <MemberSpace />
+      {users.data && !users.failed && <AccessGroups users={users.data} />}
       {open?.kind === "add" && <NewUserDialog onClose={close} onAdded={(user) => {
         close();
         users.set((list) => [...(list ?? []), user]);

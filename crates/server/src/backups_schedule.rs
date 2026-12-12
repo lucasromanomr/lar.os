@@ -27,6 +27,7 @@ pub fn spawn(scheduled: RunScheduled, grace: Duration, cancel: CancellationToken
             match scheduled.execute().await {
                 Ok(Some(Started::Backup(plan))) => tracing::info!(plan = plan.0, "scheduled backup started"),
                 Ok(Some(Started::RestoreTest(plan))) => tracing::info!(plan = plan.0, "restore test started"),
+                Ok(Some(Started::Replica(plan))) => tracing::info!(plan = plan.0, "Drive backup resumed"),
                 Ok(None) => last_error = None,
                 Err(e) => {
                     let text = e.to_string();

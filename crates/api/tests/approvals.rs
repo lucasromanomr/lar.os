@@ -137,7 +137,7 @@ fn lucas() -> User {
 
 /// Stand-in routes behind the gate; `runs` counts the changes that really ran.
 fn api(state: &ApprovalsState, options: Option<ApiTokenOptions>, runs: Arc<AtomicUsize>) -> Router {
-    let (a, b) = (runs.clone(), runs);
+    let (a, b) = (runs.clone(), runs.clone());
     let routes = Router::new()
         .route(
             "/api/v1/apps/{id}",
@@ -151,6 +151,13 @@ fn api(state: &ApprovalsState, options: Option<ApiTokenOptions>, runs: Arc<Atomi
             post(move || async move {
                 b.fetch_add(1, Ordering::SeqCst);
                 "restarted"
+            }),
+        )
+        .route(
+            "/api/v1/apps/{id}/protection/recover",
+            post(move || async move {
+                runs.fetch_add(1, Ordering::SeqCst);
+                "restored"
             }),
         )
         .route_layer(middleware::from_fn_with_state(
@@ -305,4 +312,28 @@ async fn a_token_that_asks_first_waits_for_every_change() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "approval_pending");
     assert_eq!(runs.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn app_recovery_confirmation_does_not_replace_the_owners_approval() {
+    let (state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
+    let token = || api(&state, Some(ApiTokenOptions::default()), runs.clone());
+    let request = |approval: Option<&str>| {
+        let mut builder = Request::post("/api/v1/apps/photos/protection/recover");
+        if let Some(id) = approval {
+            builder = builder.header(approvals::APPROVAL_HEADER, id);
+        }
+        builder
+            .body(Body::from(r#"{"planId":1,"snapshot":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","confirmed":true}"#))
+            .unwrap()
+    };
+    let (status, body) = send(token(), request(None)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "approval_pending");
+    assert_eq!(runs.load(Ordering::SeqCst), 0);
+    let id = body["params"]["id"].as_str().unwrap();
+    assert_eq!(answer(&state, id, "approve").await, StatusCode::OK);
+    assert_eq!(send(token(), request(Some(id))).await.0, StatusCode::OK);
+    assert_eq!(send(token(), request(Some(id))).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
 }

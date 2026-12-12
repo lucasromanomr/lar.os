@@ -23,7 +23,7 @@ use super::{AppsRuntime, JobTicket};
 /// host-level power, or for more than the user accepted, needs their approval.
 #[derive(Clone, Debug)]
 pub struct UpdateApp {
-    rt: AppsRuntime,
+    pub(super) rt: AppsRuntime,
 }
 
 impl UpdateApp {
@@ -54,6 +54,8 @@ impl UpdateApp {
             app_id: id.clone(),
         };
         self.rt.run(job, move |rt, job| async move {
+            let plan = rt.protection_plan(job.app()).await?;
+            let _protected = rt.protect(&job, plan).await?;
             let running = current.with_image_tags(&settings.overrides.image_tags);
             keep_current_images(&rt, &record.id, &running).await?;
             let backup = current.rollback_yaml(&settings.overrides.image_tags)?;

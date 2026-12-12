@@ -21,6 +21,12 @@ use lar_domain::files::RelativePath;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+#[path = "backups/file_versions.rs"]
+mod file_versions;
+
+#[path = "backups/app_trial.rs"]
+mod app_trial;
+
 const T: Duration = Duration::from_secs(1_765_400_000);
 
 struct Fixed;
@@ -123,13 +129,25 @@ impl BackupEngine for World {
         unimplemented!()
     }
     async fn snapshots(&self, _: &BackupRepo) -> Result<Vec<Snapshot>, DomainError> {
-        Ok(vec![Snapshot {
-            id: SnapshotId::parse("abcdef0123456789").unwrap(),
-            subject: Subject::System,
-            time: SystemTime::UNIX_EPOCH + T,
-            paths: vec!["/var/lib/lar".into()],
-            size_bytes: Some(42),
-        }])
+        Ok(vec![
+            Snapshot {
+                id: SnapshotId::parse("abcdef0123456789").unwrap(),
+                subject: Subject::System,
+                time: SystemTime::UNIX_EPOCH + T,
+                paths: vec!["/var/lib/lar".into()],
+                size_bytes: Some(42),
+            },
+            Snapshot {
+                id: SnapshotId::parse("aabbccddeeff0011")?,
+                subject: Subject::App(AppId::parse("laros--memos")?),
+                time: SystemTime::UNIX_EPOCH + T,
+                paths: vec!["/DATA/AppData/laros--memos/data".into()],
+                size_bytes: None,
+            },
+        ])
+    }
+    async fn test_memos(&self, _: &BackupRepo, _: &MemosCopy<'_>) -> Result<(), TrialFailure> {
+        Ok(())
     }
     async fn thin(&self, _: &BackupRepo, _: &Retention) -> Result<(), DomainError> {
         Ok(())
@@ -233,9 +251,17 @@ impl SnapshotExporter for Export {
     }
 }
 
+#[path = "backups/replica.rs"]
+mod replica;
+
 fn app() -> Router {
+    let drive = Arc::new(replica::Drive::default());
     let w = Arc::new(World::default());
     let deps = BackupDeps {
+        replica: Some(ReplicaPorts {
+            store: drive.clone(),
+            target: drive,
+        }),
         plans: w.clone(),
         runs: w.clone(),
         engine: w.clone(),
@@ -249,6 +275,7 @@ fn app() -> Router {
         offset: w.clone(),
     };
     let state = BackupsState {
+        replica: ManageReplica(deps.clone()),
         export: ExportSnapshot::new(deps.clone(), Arc::new(Export)),
         get: GetBackups::new(deps.clone()),
         create: CreatePlan::new(deps.clone()),
@@ -257,7 +284,9 @@ fn app() -> Router {
         start: StartBackup::new(deps.clone()),
         runs: ListRuns::new(deps.clone()),
         snapshots: ListSnapshots::new(deps.clone()),
+        trial: lar_application::backups::TestBackupApp::new(deps.clone()),
         restore: RestoreSnapshot::new(deps.clone()),
+        versions: FileVersions::new(deps.clone(), w),
         test: StartRestoreTest::new(deps),
     };
     Router::new().nest("/api/v1/backups", backups::routes(state))

@@ -43,6 +43,8 @@ pub enum JobPhase {
     Pulling,
     /// Creating and starting containers, waiting for them to be healthy.
     Starting,
+    /// Compose started. The app is preparing its web page.
+    Preparing,
     /// Going back to the previous version after a failed update.
     RollingBack,
     /// Stopping containers and deleting files.

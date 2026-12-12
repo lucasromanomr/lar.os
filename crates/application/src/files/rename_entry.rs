@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::files::{Entry, FileName, FileStore, RelativePath};
+use lar_domain::files::{Entry, FileName, FileStore, FolderBindings, RelativePath};
 
 /// Use case: give an item a new name in the same folder.
 #[derive(Clone)]
 pub struct RenameEntry {
+    bindings: Option<Arc<dyn FolderBindings>>,
     store: Arc<dyn FileStore>,
 }
 
@@ -17,12 +18,24 @@ impl std::fmt::Debug for RenameEntry {
 
 impl RenameEntry {
     pub fn new(store: Arc<dyn FileStore>) -> Self {
-        Self { store }
+        Self {
+            store,
+            bindings: None,
+        }
+    }
+
+    /// Include installed apps in path checks for this Files view.
+    pub fn with_bindings(mut self, bindings: Arc<dyn FolderBindings>) -> Self {
+        self.bindings = Some(bindings);
+        self
     }
 
     pub async fn execute(&self, path: &RelativePath, new_name: &FileName) -> Result<Entry, DomainError> {
         if path.is_root() {
             return Err(DomainError::Invalid("the files root cannot be renamed".into()));
+        }
+        if let Some(bindings) = &self.bindings {
+            bindings.require_unbound(path).await?;
         }
         self.store.rename(path, new_name).await
     }

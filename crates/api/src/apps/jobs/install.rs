@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use lar_domain::apps::AppId;
+use lar_domain::apps::{AppId, AppLibrary};
+use lar_domain::files::RelativePath;
 use serde::Deserialize;
 use ts_rs::TS;
 
@@ -12,6 +13,17 @@ use super::dto::JobTicketDto;
 use super::permissions_dto::PermissionsDto;
 use super::settings_advanced_dto::EnvOverrideDto;
 use crate::error::ApiError;
+
+/// Additional access to an existing folder. Write access is an explicit opt-in.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InstallLibraryDto {
+    pub service: String,
+    pub folder: String,
+    #[serde(default)]
+    pub writable: bool,
+}
 
 /// Body of `POST /api/v1/apps/install`.
 #[derive(Debug, Deserialize, TS)]
@@ -34,6 +46,8 @@ pub struct InstallRequest {
     #[serde(default)]
     #[ts(optional)]
     pub env: Option<Vec<EnvOverrideDto>>,
+    #[ts(optional)]
+    pub library: Option<InstallLibraryDto>,
 }
 
 /// `POST /api/v1/apps/install`: starts installing a store app.
@@ -45,6 +59,17 @@ pub async fn handle(
     let approved = req.approved.map(Into::into);
     let ports = req.ports.unwrap_or_default();
     let env = req.env.unwrap_or_default().into_iter().map(Into::into).collect();
-    let ticket = state.install.execute(&id, &ports, env, approved.as_ref()).await?;
+    let library = match req.library {
+        Some(library) => Some(AppLibrary {
+            service: library.service,
+            folder: RelativePath::parse(&library.folder)?,
+            writable: library.writable,
+        }),
+        None => None,
+    };
+    let ticket = state
+        .install
+        .execute_with_library(&id, &ports, env, approved.as_ref(), library)
+        .await?;
     Ok(JobTicketDto::accepted(ticket))
 }

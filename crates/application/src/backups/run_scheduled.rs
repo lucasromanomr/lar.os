@@ -10,6 +10,7 @@ use super::start_restore_test::begin_test;
 pub enum Started {
     Backup(PlanId),
     RestoreTest(PlanId),
+    Replica(PlanId),
 }
 
 /// Use case: start the first scheduled run that is owed, or else the first
@@ -50,6 +51,12 @@ impl RunScheduled {
                 begin_test(&self.deps, plan).await?;
                 return Ok(Some(Started::RestoreTest(id)));
             }
+        }
+        if let Some(ports) = &self.deps.replica
+            && let Some(id) = ports.store.due(now).await?
+        {
+            super::replica_delivery::dispatch(&self.deps, id, false).await?;
+            return Ok(Some(Started::Replica(id)));
         }
         Ok(None)
     }

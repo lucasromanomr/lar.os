@@ -8,12 +8,15 @@ import { useAsync } from "@/lib/useAsync";
 import { AppNotes } from "@/apps/store/install/AppNotes";
 import { ComposeEditor } from "./advanced/ComposeEditor";
 import { GeneralSection } from "./advanced/GeneralSection";
+import { MoveData } from "./advanced/MoveData";
 import { OverridesSection } from "./advanced/OverridesSection";
 import { RepairPermissions } from "./advanced/RepairPermissions";
 import { PAGE_ICONS } from "./pageIcons";
 import { pageTitle, SETTINGS_PAGES, type SettingsPage } from "./pages";
 import { WebAccess } from "./WebAccess";
 import { ServiceSummary } from "./ServiceSummary";
+import { ProtectionPage } from "./ProtectionPage";
+import { Dependencies } from "./dependencies/Dependencies";
 import { ImageTagsSection } from "./ImageTagsSection";
 import { SettingsForm } from "./SettingsForm";
 import styles from "./AppSettings.module.css";
@@ -61,14 +64,14 @@ export function SettingsSheet({ app, page, onPage, busy, refresh }: Props) {
         onChange: onPage,
       }}
     >
-      <Pages key={opens} app={app} page={current} busy={busy} refresh={refresh} onRuntime={() => onPage("runtime")} />
+      <Pages key={opens} app={app} page={current} busy={busy} refresh={refresh} onClose={() => onPage(null)} onRuntime={() => onPage("runtime")} />
     </Sheet>
   );
 }
 
-type PagesProps = { app: AppDto; page: SettingsPage; busy: boolean; refresh: string; onRuntime: () => void };
+type PagesProps = { app: AppDto; page: SettingsPage; busy: boolean; refresh: string; onClose: () => void; onRuntime: () => void };
 
-function Pages({ app, page, busy, refresh, onRuntime }: PagesProps) {
+function Pages({ app, page, busy, refresh, onRuntime, onClose }: PagesProps) {
   const appId = app.id;
   const loaded = useAsync(`settings:${appId}`, () => jobsApi.settings(appId));
   const gpu = useAsync("gpu", () => jobsApi.gpu());
@@ -104,11 +107,18 @@ function Pages({ app, page, busy, refresh, onRuntime }: PagesProps) {
         <ServiceSummary settings={settings} />
         <SettingsForm appId={appId} initial={settings} gpu={gpu.data ?? null} busy={busy} onSaved={setSettings} />
       </VisitedPage>
+      <VisitedPage active={page === "protection"}>
+        <ProtectionPage appId={appId} busy={busy} refresh={refresh} onClose={onClose} />
+      </VisitedPage>
+      <VisitedPage active={page === "dependencies"}>
+        <Dependencies appId={appId} busy={busy} />
+      </VisitedPage>
       <VisitedPage active={page === "imageTags"}>
         <ImageTagsSection appId={appId} settings={settings} busy={busy} onSaved={setSettings} onRuntime={onRuntime} />
       </VisitedPage>
       {(["ports", "env", "volumes", "labels"] as const).map((kind) => (
         <VisitedPage key={kind} active={page === kind}>
+          {kind === "volumes" && <MoveData appId={appId} running={app.status === "running"} busy={busy} refresh={refresh} />}
           <OverridesSection appId={appId} kind={kind} settings={settings} busy={busy} onSaved={setSettings} />
         </VisitedPage>
       ))}

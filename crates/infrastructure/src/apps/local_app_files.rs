@@ -71,7 +71,7 @@ fn io(e: std::io::Error) -> DomainError {
     DomainError::external("apps folder", e)
 }
 
-async fn read_optional(path: &Path) -> Result<Option<String>, DomainError> {
+pub(super) async fn read_optional(path: &Path) -> Result<Option<String>, DomainError> {
     match tokio::fs::read_to_string(path).await {
         Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -80,7 +80,7 @@ async fn read_optional(path: &Path) -> Result<Option<String>, DomainError> {
 }
 
 /// Writes `name` in `dir` through a temporary file, so a crash never leaves half a file.
-async fn write_atomic(dir: &Path, name: &str, text: &str) -> Result<PathBuf, DomainError> {
+pub(super) async fn write_atomic(dir: &Path, name: &str, text: &str) -> Result<PathBuf, DomainError> {
     tokio::fs::create_dir_all(dir).await.map_err(io)?;
     let (file, temp) = (dir.join(name), dir.join(format!("{name}.tmp")));
     tokio::fs::write(&temp, text).await.map_err(io)?;
@@ -97,6 +97,25 @@ async fn remove_dir(path: &Path) -> Result<(), DomainError> {
 
 #[async_trait]
 impl AppFiles for LocalAppFiles {
+    async fn verify_library(&self, folder: &RelativePath) -> Result<(), DomainError> {
+        use lar_domain::apps::{AppLibrary, library_error};
+
+        AppLibrary::check_folder(folder)?;
+        let path = self.files_root.join(folder.as_str());
+        let real = tokio::fs::canonicalize(&path)
+            .await
+            .map_err(|_| library_error())?;
+        if real != path
+            || !tokio::fs::metadata(&real)
+                .await
+                .map_err(|_| library_error())?
+                .is_dir()
+        {
+            return Err(library_error());
+        }
+        Ok(())
+    }
+
     async fn write_compose(&self, id: &AppId, yaml: &str) -> Result<PathBuf, DomainError> {
         write_atomic(&self.dir(id), COMPOSE, yaml).await
     }
@@ -149,7 +168,28 @@ impl AppFiles for LocalAppFiles {
         read_optional(&self.dir(id).join(PREVIOUS)).await
     }
 
+    async fn active_data(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(super::data_location::active(&self.apps_dir, &self.files_root, id)
+            .await?
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
+    async fn check_data_move(&self, id: &AppId, uuid: &str) -> Result<(), DomainError> {
+        super::data_location::transfer(&self.apps_dir, &self.files_root, id, uuid, false).await
+    }
+
+    async fn move_data(&self, id: &AppId, uuid: &str) -> Result<(), DomainError> {
+        super::data_location::transfer(&self.apps_dir, &self.files_root, id, uuid, true).await
+    }
+
+    async fn restore_location(&self, id: &AppId) -> Result<(), DomainError> {
+        super::data_location::restore(&self.apps_dir, id).await
+    }
+
     async fn ensure_data_dir(&self, id: &AppId) -> Result<bool, DomainError> {
+        if self.active_data(id).await?.is_some() {
+            return Ok(true);
+        }
         let data = self.data(id);
         let existed = tokio::fs::try_exists(&data).await.map_err(io)?;
         tokio::fs::create_dir_all(&data).await.map_err(io)?;
@@ -158,6 +198,17 @@ impl AppFiles for LocalAppFiles {
 
     fn data_dir(&self, id: &AppId) -> String {
         self.data(id).to_string_lossy().into_owned()
+    }
+
+    async fn private_data_folder(&self, id: &AppId, path: &Path) -> bool {
+        let data = match self.active_data(id).await {
+            Ok(Some(data)) => PathBuf::from(data),
+            Ok(None) => self.data(id),
+            Err(_) => return false,
+        };
+        path.starts_with(&data)
+            && tokio::fs::canonicalize(path).await.is_ok_and(|p| p == path)
+            && tokio::fs::metadata(path).await.is_ok_and(|m| m.is_dir())
     }
 
     async fn remove_app(&self, id: &AppId) -> Result<(), DomainError> {
@@ -192,7 +243,12 @@ impl AppFiles for LocalAppFiles {
         folders: &[DataFolder],
         repair: bool,
     ) -> Result<OwnershipReport, DomainError> {
-        let (data, folders) = (self.data(id), folders.to_vec());
+        let data = self
+            .active_data(id)
+            .await?
+            .map(PathBuf::from)
+            .unwrap_or_else(|| self.data(id));
+        let folders = folders.to_vec();
         tokio::task::spawn_blocking(move || super::data_ownership::own_folders(&data, &folders, repair, ROOT))
             .await
             .map_err(|e| DomainError::external("apps folder", e))?

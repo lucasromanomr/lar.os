@@ -1,7 +1,8 @@
 import {
-  AppWindow, ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, Info, Link2, Link2Off, Pencil, Scissors, Tag, Trash2,
+  AppWindow, ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, History, Info, Link2, Link2Off, Pencil, Scissors, Tag, Trash2,
 } from "@/design/icons";
 import type { MenuItem } from "@/design";
+import { splitSpace } from "@/api/spaces";
 import { isAdmin } from "@/auth/currentUser";
 import type { FileEntry } from "@/api/files";
 import { t } from "@/i18n";
@@ -13,6 +14,7 @@ export type EntryHandlers = {
   onRename: (entry: FileEntry) => void;
   onTrash: (entries: FileEntry[]) => void;
   onShare: (entry: FileEntry) => void;
+  onVersions: (entry: FileEntry) => void;
   onInfo: (entry: FileEntry) => void;
   onOpenWith: (entry: FileEntry) => void;
   onTags: (entries: FileEntry[]) => void;
@@ -48,6 +50,9 @@ function openItems(entry: FileEntry, single: boolean, files: FileEntry[], h: Ent
   if (files.length > 0) items.push({ label: t("files.download"), icon: icon(Download), onSelect: () => h.onDownload(files) });
   if (single) {
     items.push({ label: t("files.info.menu"), icon: icon(Info), shortcut: modKey("I"), onSelect: () => h.onInfo(entry) });
+    if (entry.kind === "file" && !h.readOnly && isAdmin() && splitSpace(entry.path).space === null) {
+      items.push({ label: t("files.versions.menu"), icon: icon(History), onSelect: () => h.onVersions(entry) });
+    }
     if (!h.readOnly) items.push({ label: t("files.rename"), icon: icon(Pencil), onSelect: () => h.onRename(entry) });
   }
   return items;

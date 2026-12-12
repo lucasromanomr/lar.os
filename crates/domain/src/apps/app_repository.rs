@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 
-use super::{AppId, InstalledApp};
+use super::{AppDependency, AppId, DependencyGraph, InstalledApp};
 use crate::DomainError;
 
 /// Port: the record of apps the LarOS installed.
@@ -13,4 +13,13 @@ pub trait AppRepository: Send + Sync {
     async fn save(&self, app: &InstalledApp) -> Result<(), DomainError>;
     /// Removes the record; `false` when there was none.
     async fn delete(&self, id: &AppId) -> Result<bool, DomainError>;
+
+    /// Snapshot of manually configured prerequisites.
+    async fn dependencies(&self) -> Result<DependencyGraph, DomainError> {
+        Ok(DependencyGraph::default())
+    }
+    /// Save and validate the whole graph in a single write transaction.
+    async fn set_dependencies(&self, _owner: &AppId, _links: &[AppDependency]) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app dependencies"))
+    }
 }

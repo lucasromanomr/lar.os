@@ -24,6 +24,7 @@ pub fn app(world: &Arc<World>) -> axum::Router {
         update: UpdateApp::new(rt.clone()),
         rollback: RollbackApp::new(rt.clone()),
         remove: RemoveApp::new(rt.clone()),
+        move_data: lar_application::apps::MoveAppData::new(rt.clone(), Arc::default()),
         repair_permissions: RepairAppPermissions::new(rt.clone()),
         settings: GetAppSettings::new(rt.clone()),
         update_settings: UpdateAppSettings::new(rt.clone()),
