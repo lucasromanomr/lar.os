@@ -41,8 +41,12 @@ export function ListRow({ leading, title, subtitle, trailing, onClick, selected 
         ) : (
           label
         )}
-        {trailing !== undefined && <span className={styles.trailing}>{trailing}</span>}
-        {onClick && <ChevronRight className={styles.chevron} aria-hidden="true" />}
+        {(trailing !== undefined || onClick) && (
+          <span className={styles.end}>
+            {trailing !== undefined && <span className={styles.trailing}>{trailing}</span>}
+            {onClick && <ChevronRight className={styles.chevron} aria-hidden="true" />}
+          </span>
+        )}
       </div>
     </li>
   );

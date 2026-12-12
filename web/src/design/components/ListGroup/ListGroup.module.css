@@ -128,20 +128,31 @@
   .subtitle { white-space: normal; overflow-wrap: anywhere; }
 }
 
-.trailing {
+.end {
   position: relative;
   z-index: 1;
   display: inline-flex;
   margin-inline-start: auto;
   max-width: 100%;
   align-items: center;
+  gap: var(--space-3);
+  /* The chevron and empty space still click through to the stretched row button. */
+  pointer-events: none;
+}
+
+.trailing {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
   gap: var(--space-2);
   color: var(--label-2);
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
+  pointer-events: auto;
 }
 
 .chevron {
+  flex: none;
   width: 16px;
   height: 16px;
   color: var(--label-3);

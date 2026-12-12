@@ -30,6 +30,24 @@ async function expectReadableBackupDestination(page: Page) {
   expect(lines).toBeGreaterThan(1);
 }
 
+async function expectAttentionRow(page: Page) {
+  const storage = page.getByRole("listitem").filter({ hasText: "/mnt/archive" });
+  const badge = storage.getByText(ptBR["monitor.level.warning"], { exact: true });
+  const chevron = storage.locator("svg");
+  await expect(badge).toBeVisible();
+  await chevron.scrollIntoViewIfNeeded();
+  const statusBounds = await badge.boundingBox();
+  const arrowBounds = await chevron.boundingBox();
+  if (!statusBounds || !arrowBounds) throw new Error("Expected a visible status badge and chevron");
+  const arrowCenterY = arrowBounds.y + arrowBounds.height / 2;
+  expect(arrowBounds.x).toBeGreaterThanOrEqual(statusBounds.x + statusBounds.width);
+  expect(Math.abs(arrowCenterY - (statusBounds.y + statusBounds.height / 2))).toBeLessThanOrEqual(1);
+
+  await page.mouse.click(arrowBounds.x + arrowBounds.width / 2, arrowCenterY);
+  const settings = page.getByRole("dialog", { name: ptBR["apps.settings"] });
+  await expect(settings.getByRole("heading", { name: ptBR["settings.storage"], exact: true })).toBeVisible();
+}
+
 const viewports = [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }];
 const monitorSections = ["monitor.tab.overview", "monitor.tab.apps", "monitor.processes", "monitor.disks"] as const;
 
@@ -54,6 +72,10 @@ for (const viewport of viewports) {
       await expect(diskTab).toBeChecked();
       await expect(diskTab).toBeFocused();
       await expect(page.getByText("/mnt/archive", { exact: true })).toBeVisible();
+      if (phone) {
+        await diskTab.press("Home");
+        await expectAttentionRow(page);
+      }
     });
   });
 }
@@ -93,7 +115,7 @@ test.describe("app controls on a touch phone", () => {
     await expectReadableBackupDestination(page);
     const more = page.getByRole("button", { name: "More for Household" });
     await expectTouchTarget(more);
-    await more.press("Enter");
+    await more.click();
     await expect(page.getByRole("menuitem", { name: "Back up now" })).toBeVisible();
   });
 });
