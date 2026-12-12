@@ -8,6 +8,18 @@ Use a trial to preview migration on a supported server. LarOS listens on a separ
 
 For a fresh installation, `install.sh --standalone` selects the standard settings described in the [installation guide](../install.md). The installer refuses this mode if it detects a previous installation.
 
+## Checking app support
+
+The one-line installer reports the Docker client, the local Engine and the Compose plugin separately. Both client and Engine must report version 24 or later. The Engine must answer on the local Unix socket. Compose must support the pull policy and health-check wait options used when starting apps. A working remote context does not establish local readiness.
+
+These are optional checks. A missing client, old Engine, permission error or unreachable daemon produces a warning. LarOS can serve files and settings without Docker. The check and the install preview do not start services or change permissions. They avoid waking an idle Docker socket. An unprivileged user may lack socket access even when the system service can reach it.
+
+## Preparing apps on a new server
+
+Before selecting ports, a first standalone installation can prepare Docker Engine and Compose on amd64 or arm64 running Debian 12 or 13, a corresponding release of Raspberry Pi OS, or Ubuntu LTS 22.04, 24.04 or 26.04. The helper uses signed packages from official distribution and Docker sources, removes no packages, and checks the local socket and Compose afterwards. A failure is reported and LarOS installation continues.
+
+Skip preparation on upgrades, migrations, trials or machines with an existing LarOS installation, service, settings or state. Existing container software, data, configuration and managed firewalls are also left alone. Use `--skip-docker` to opt out on a new machine. With `--dry-run`, the preparation helper only describes its plan. It makes no changes or network requests. The one-line installer still downloads and verifies the LarOS package for its preview.
+
 ## What gets installed
 
 | Path | What | On upgrade | On uninstall |
@@ -62,13 +74,13 @@ sudo ./install.sh --backup-dir /media/usb/legacy-backup-20261210T120000Z
 Order of work; nothing is changed until every check passes:
 
 1. Root, Linux, arm64 or x86_64, `systemd` and `curl` present, and `bin/lar` built for this CPU (read from the ELF header).
-2. **Existing installation.** Check the installation directory, service and running containers. If detected, require `--backup-dir` and refuse `--standalone`. Verify the manifest header, required database dump, configuration archive, volume list and checksums. The installer skips `files.tar` because of its size. Verify the full backup separately.
-3. **Port.** On a first install, the first free port from 3100 to 3199 (the previous installation holds 80, 443 and 3000). On an upgrade, the port already in `lar.env`.
+2. **Existing installation.** Check the installation directory, service unit and local containers, including stopped ones. Keep this decision through the install. If the container list is unavailable, report the uncertainty and still honor any other evidence of a previous installation. If detected, require `--backup-dir` and refuse `--standalone`. Verify the manifest header, required database dump, configuration archive, volume list and checksums. The installer skips `files.tar` because of its size. Verify the full backup separately.
+3. **Apps and port.** Prepare Docker only on an eligible new server, then choose port 80 if available for a standalone server or the first free port from 3100 to 3199. A trial always starts looking at 3100. On an upgrade, keep the port already in `lar.env`.
 4. Program and web UI copied to `/opt/lar` (binary written next to the old one and renamed over it).
 5. `/etc/lar/lar.env` written from `lar.env.example` **only if missing**, with the chosen port.
 6. `/var/lib/lar`, `/var/lib/lar/files` and `/var/lib/lar/samba` created (mode 700).
 7. Unit installed, `systemctl enable lar` and `systemctl restart lar`.
-8. Waits up to 30 s for `GET /api/health`, then prints the address.
+8. Waits up to 30 s for `GET /api/health`, then prints the IPv4 address and port. Prefer the server address used by the SSH session when available, then the default network interface. Skip container bridges. If a LAN address cannot be determined, give a local URL and instructions for remote access.
 
 `--dry-run` prints every action instead of doing it (and allows running without root), so the plan can be read first:
 

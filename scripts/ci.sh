@@ -46,6 +46,7 @@ web() {
 }
 
 installer() {
+  bash scripts/check-docker-preparation.sh
   bash scripts/check-trial-installer.sh
   bash scripts/check-install-readiness.sh
   node scripts/check-site-markdown.mjs

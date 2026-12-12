@@ -2,6 +2,7 @@
 # Installs (or upgrades) LarOS from an unpacked release folder.
 #
 #   sudo ./install.sh --standalone          # new server
+#   sudo ./install.sh --standalone --skip-docker   # leave container setup to the owner
 #   sudo ./install.sh --backup-dir <dir>   # migration requires a verified backup,
 #                                          # and LarOS starts in trial mode next to it
 #   sudo ./install.sh --upgrade            # replace an installed LarOS, roll back if it
@@ -39,16 +40,17 @@ PREVIOUS_HEADER="lar-backup homeio 1"
 # Required files in a migration backup (same list as `lar migrate`).
 BACKUP_REQUIRED=(./database.dump ./config.tar.gz ./system/volumes.txt)
 
-usage() { echo "usage: sudo $0 (--standalone | --backup-dir <dir> | --upgrade) [--dry-run]" >&2; exit 2; }
+usage() { echo "usage: sudo $0 (--standalone | --backup-dir <dir> | --upgrade) [--dry-run] [--skip-docker]" >&2; exit 2; }
 say() { printf '== %s\n' "$*"; }
 fail() { echo "error: $*" >&2; exit 1; }
 
-BACKUP_DIR="" STANDALONE=0 DRY_RUN=0 UPGRADE=0
+BACKUP_DIR="" STANDALONE=0 DRY_RUN=0 UPGRADE=0 SKIP_DOCKER=0
 while [[ $# -gt 0 ]]; do
   case $1 in
     --backup-dir) [[ $# -ge 2 ]] || usage; BACKUP_DIR=$2; shift ;;
     --standalone|--no-homeio) STANDALONE=1 ;;
     --dry-run) DRY_RUN=1 ;;
+    --skip-docker) SKIP_DOCKER=1 ;;
     --upgrade) UPGRADE=1 ;;
     -h | --help) usage ;;
     *) usage ;;
@@ -85,12 +87,22 @@ check_root() {
   echo "warning: not root; continuing only because of --dry-run" >&2
 }
 
-# the previous installation: native install folder, its systemd unit, or its containers.
+# Check local evidence first. A stopped container still owns its data.
 legacy_present() {
-  [[ -e $LEGACY_DIR ]] && return 0
+  [[ -e $LEGACY_DIR || -d /var/lib/home-server/stacks ]] && return 0
   systemctl is-active --quiet home-server 2>/dev/null && return 0
-  command -v docker >/dev/null &&
-    docker ps --format '{{.Names}}' 2>/dev/null | grep -i homeio >/dev/null
+  systemctl cat home-server.service >/dev/null 2>&1 && return 0
+  command -v docker >/dev/null || return 1
+  local names
+  if { systemctl is-active --quiet docker.socket 2>/dev/null && ! systemctl is-active --quiet docker.service 2>/dev/null; } ||
+    ! names=$(env -u DOCKER_CONTEXT -u DOCKER_HOST -u DOCKER_TLS -u DOCKER_TLS_VERIFY -u DOCKER_API_VERSION \
+      timeout -k 2 5 docker --host unix:///var/run/docker.sock ps -a --format '{{.Names}}' </dev/null 2>/dev/null); then
+    echo "warning: could not check local Docker containers for a previous installation" >&2
+    # An explicit migration should stay isolated if we cannot inspect containers.
+    [[ -n $BACKUP_DIR ]]
+  else
+    grep -qi homeio <<< "$names"
+  fi
 }
 
 # A backup written by backup-legacy.sh: MANIFEST present (written last), the
@@ -120,6 +132,7 @@ check_legacy() {
     [[ -n $BACKUP_DIR ]] ||
       fail "An existing installation was detected: back it up first (sudo ./backup-legacy.sh <dest>) and pass --backup-dir <dest>/legacy-backup-<time>"
     verify_backup "$(realpath "$BACKUP_DIR")"
+    TRIAL=1
     say "Migration backup verified"
   elif [[ -n $BACKUP_DIR ]]; then
     verify_backup "$(realpath "$BACKUP_DIR")"
@@ -127,6 +140,21 @@ check_legacy() {
     [[ $STANDALONE -eq 1 ]] ||
       fail "No existing installation was detected; pass --standalone to confirm there is nothing to back up"
   fi
+}
+
+# Decide before creating any LarOS files. The helper checks container software
+# and host compatibility separately. A failed optional setup must not stop LarOS.
+prepare_apps() {
+  [[ $STANDALONE -eq 1 && $TRIAL -eq 0 && -z $BACKUP_DIR && $SKIP_DOCKER -eq 0 ]] || return 0
+  local path
+  for path in "$PREFIX" "$CONF_DIR" "$DATA_DIR" "$UNIT"; do
+    [[ ! -e $path && ! -L $path ]] || return 0
+  done
+  systemctl cat lar.service >/dev/null 2>&1 && return 0
+  local args=()
+  if [[ $DRY_RUN -eq 1 ]]; then args+=(--dry-run); fi
+  bash "$SRC/prepare-docker.sh" "${args[@]}" ||
+    echo "warning: Docker setup did not finish. Continuing with LarOS. Apps may be unavailable." >&2
 }
 
 # --- ports ------------------------------------------------------------------
@@ -390,13 +418,29 @@ upgrade() {
   echo "LarOS upgraded to $(read_version "$SRC/VERSION")"
 }
 
+# The server listens on IPv4. The first hostname address might belong to a container.
+access_address() {
+  local ssh_ip default_dev
+  read -r _ _ ssh_ip _ <<< "${SSH_CONNECTION:-}"
+  default_dev=$(ip -4 route show default 2>/dev/null |
+    awk '{for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}' || true)
+  { ip -o -4 address show up scope global 2>/dev/null || true; } |
+    awk -v ssh_ip="$ssh_ip" -v preferred="$default_dev" '
+      $3 == "inet" && $2 !~ /^(docker|br-|veth|virbr|cni|podman)/ {
+        split($4, addr, "/")
+        if (addr[1] == ssh_ip) { print addr[1]; found=1; exit }
+        if ($2 == preferred && !route) route=addr[1]
+        if (!first && $2 !~ /^(tailscale|tun|wg|zt)/) first=addr[1]
+      }
+      END { if (!found) print route ? route : first }'
+}
+
 main() {
   check_root
   if [[ $UPGRADE -eq 1 ]]; then upgrade; return; fi
   check_platform
   check_legacy
-  # Next to the previous installation LarOS starts in trial mode; on its own, the normal setup.
-  legacy_present && TRIAL=1
+  prepare_apps
   local port
   port=$(choose_port)
   [[ -n $port ]] || fail "could not read the port from $CONF_DIR/lar.env (LAR_ADDR)"
@@ -405,11 +449,15 @@ main() {
   install_data_dirs
   start_service
   wait_healthy "$port"
-  local ip
-  ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+  local address
+  address=$(access_address)
   echo
+  if [[ -n $address ]]; then
+    echo "Open LarOS on the same network: http://$address:$port"
+  else
+    echo "Open http://127.0.0.1:$port on the server. On another device, replace 127.0.0.1 with the server's LAN IPv4 address."
+  fi
   [[ $DRY_RUN -eq 1 ]] && { echo "dry run finished: nothing was changed"; return; }
-  echo "LarOS is running: http://${ip:-<this machine>}:$port"
   echo "Settings: $CONF_DIR/lar.env   Logs: journalctl -u lar -f"
   echo "Remove: sudo $PREFIX/uninstall.sh [--purge]"
 }

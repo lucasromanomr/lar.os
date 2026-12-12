@@ -47,6 +47,8 @@ change web/src/main.tsx
 check false false true false false true "$base"
 change scripts/check-trial-installer.sh
 check false false false true false false "$base"
+change scripts/check-docker-preparation.sh
+check false false false true false false "$base"
 change scripts/backup-legacy.sh
 check false false false true false false "$base"
 change site/index.html
