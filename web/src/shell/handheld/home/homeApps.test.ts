@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AppEntry, addToDock, addToDockAt, dockIds, hideApp, homeEntries, removeFromDock, showApp } from "./homeApps";
+import { type AppEntry, addToDock, addToDockAt, dockIds, hideApp, homeEntries, removeFromDock, reorderDock, showApp } from "./homeApps";
 import { DEFAULT_LAYOUT, PAGE_BREAK, parseLayout } from "./homeLayout";
 
 const known = ["a", "b", "c", "d", "e"];
@@ -30,6 +30,14 @@ describe("hiding and the Dock", () => {
     expect(added.dock).toEqual(["b", "c", "a"]);
     expect(addToDock(added, ["b", "c", "a"], "d", 3)).toBe(added);
     expect(removeFromDock(added, ["b", "c", "a"], "b")).toMatchObject({ dock: ["c", "a"], apps: ["a", "b"] });
+  });
+  it("temporarily puts overflow Dock apps on the home screen and preserves them while editing", () => {
+    const base = layout([], { dock: ["missing", "a", "b", "c", "d"] });
+    const current = dockIds(base, known, [], 2);
+    expect(current).toEqual(["a", "b"]);
+    expect(ids(homeEntries(base, known, current))).toBe("cde");
+    expect(dockIds(reorderDock(base, current, 0, 1), known, [], 4)).toEqual(["b", "a", "c", "d"]);
+    expect(dockIds(removeFromDock(base, current, "b"), known, [], 4)).toEqual(["a", "c", "d"]);
   });
   it("parses the new fields and drops repeats", () => {
     expect(parseLayout({ widgets: [], apps: ["a", "|", "a", "|"], hidden: ["x", "x"], dock: ["d", "|"] })).toMatchObject({ apps: ["a", "|", "|"], hidden: ["x"], dock: ["d"] });

@@ -9,6 +9,7 @@
   overflow-y: hidden;
   overscroll-behavior: contain;
   scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
   scrollbar-width: none;
 }
 
@@ -20,11 +21,18 @@
   flex: 0 0 100%;
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(var(--row-min), 1fr));
   gap: var(--gap);
   padding-inline: var(--home-pad-left) var(--home-pad-right);
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+}
+
+.page:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
 }
 
 .cell {
@@ -41,17 +49,20 @@
 
 .dots {
   display: flex;
-  justify-content: center;
-  gap: 2px;
+  justify-content: safe center;
   margin-block: calc(-1 * var(--space-2)) 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 /* A large hit area around a small dot. */
 .dot {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  flex: 0 0 var(--tap);
+  height: var(--tap);
+
+  &:focus-visible { outline-offset: calc(-1 * var(--space-1)); }
 
   &::after {
     content: "";
@@ -63,8 +74,16 @@
     transition: background-color var(--duration-base) var(--ease-out), scale var(--duration-base) var(--ease-spring);
   }
 
-  &[aria-selected="true"]::after {
+  &[aria-current="true"]::after {
     background: #fff;
     scale: 1.15;
   }
+}
+
+:root[data-motion="off"] .scroller {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroller { scroll-behavior: auto; }
 }

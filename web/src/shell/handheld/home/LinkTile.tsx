@@ -11,7 +11,7 @@ export function LinkTile({ link, onEdit }: { link: Link; onEdit: (link: Link) =>
   return (
     <ContextMenuArea items={linkMenuItems(link, onEdit)}>
       <a className={styles.gridApp} href={serverUrl(link.url)} target="_blank" rel="noopener noreferrer">
-        <LinkPicture link={link} size={62} />
+        <LinkPicture link={link} size="var(--tile-size)" />
         <span className={styles.gridLabel}>{link.title}</span>
       </a>
     </ContextMenuArea>

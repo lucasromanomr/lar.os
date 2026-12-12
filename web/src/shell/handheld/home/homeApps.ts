@@ -1,13 +1,13 @@
 // The apps of the home screen and its Dock: which show where, in which order, and the page
 // breaks started by hand. Pure functions over HomeLayout; ids are app ids.
-import { type HomeLayout, PAGE_BREAK } from "./homeLayout";
+import { type HomeLayout, move, PAGE_BREAK } from "./homeLayout";
 
 /** One entry of the home screen app sequence: an app, or the start of a new page. */
 export type AppEntry = { kind: "app"; id: string } | { kind: "break" };
 
 /** The Dock's apps: the saved ones that still exist, or the first `max` pinned apps. */
 export function dockIds(layout: HomeLayout, known: readonly string[], pinned: readonly string[], max = Infinity): string[] {
-  return (layout.dock ?? pinned.filter((id) => known.includes(id)).slice(0, max)).filter((id) => known.includes(id));
+  return (layout.dock ?? pinned).filter((id) => known.includes(id)).slice(0, max);
 }
 
 /**
@@ -53,10 +53,21 @@ export function addToDockAt(layout: HomeLayout, current: readonly string[], id: 
   if (current.includes(id) || current.length >= max) return layout;
   const dock = [...current];
   dock.splice(Math.max(0, Math.min(index, dock.length)), 0, id);
-  return { ...layout, dock, hidden: layout.hidden.filter((h) => h !== id) };
+  return { ...withDock(layout, current, dock), hidden: layout.hidden.filter((h) => h !== id) };
+}
+
+/** Orders the visible part of the Dock and keeps the apps that fit only on wider screens. */
+export function reorderDock(layout: HomeLayout, current: readonly string[], from: number, to: number): HomeLayout {
+  return withDock(layout, current, move(current, from, to));
 }
 
 /** Takes an app out of the Dock; it goes back to the end of the home pages. */
 export function removeFromDock(layout: HomeLayout, current: readonly string[], id: string): HomeLayout {
-  return { ...layout, dock: current.filter((d) => d !== id), apps: [...layout.apps.filter((a) => a !== id), id] };
+  return { ...withDock(layout, current, current.filter((d) => d !== id)), apps: [...layout.apps.filter((a) => a !== id), id] };
+}
+
+function withDock(layout: HomeLayout, current: readonly string[], next: readonly string[]): HomeLayout {
+  const edited = new Set([...current, ...next]);
+  const rest = layout.dock?.filter((id) => !edited.has(id)) ?? [];
+  return { ...layout, dock: [...next, ...rest] };
 }
