@@ -40,16 +40,15 @@
   box-shadow: var(--shadow-window);
 }
 
-/* Snapping animates into place; free dragging must follow the pointer with no lag. */
-.snapped {
-  transition: transform var(--duration-slow) var(--ease-spring), width var(--duration-slow) var(--ease-spring),
-    height var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
+.window[data-adjusting] {
+  will-change: translate;
+  transition: none;
 }
 
 /* Entering and leaving Mission Control: every window glides between its place and its tile. */
 .gliding {
   transform-origin: 0 0;
-  transition: transform var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
+  transition: translate var(--duration-slow) var(--ease-spring), transform var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
 }
 
 /* Covers the shrunk window so a click anywhere on it picks it. */
@@ -83,21 +82,12 @@
   animation: close var(--duration-fast) var(--ease-out) forwards;
 }
 
-.window[data-leaving="minimize"] {
-  transform-origin: 50% 100%;
-  animation: minimize var(--duration-slow) var(--ease-in-out) forwards;
-}
-
-@keyframes minimize {
-  to { opacity: 0; scale: 0.2; translate: 0 60vh; }
-}
-
 @keyframes open {
-  from { opacity: 0; scale: 0.94; translate: 0 var(--window-lift, 0); }
+  from { opacity: 0; transform: translateY(var(--window-lift, 0)) scale(0.94); }
 }
 
 @keyframes close {
-  to { opacity: 0; scale: 0.96; translate: 0 var(--window-lift, 0); }
+  to { opacity: 0; transform: translateY(var(--window-lift, 0)) scale(0.96); }
 }
 
 .titleBar {
@@ -195,9 +185,9 @@
 :global([data-immersive]) .window[data-zone="maximize"] {
   /* The maximize zone keeps a margin for the desktop; here the window meets the screen edges.
      !important beats the geometry the window manager writes inline. */
-  transform: none !important;
-  width: 100% !important;
-  height: 100% !important;
+  translate: 0 0 !important;
+  width: auto !important;
+  height: auto !important;
   --sq-r: 0px;
   border-radius: 0;
   padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);

@@ -6,10 +6,21 @@
 }
 
 .page[data-bar="false"] {
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: 0 minmax(0, 1fr);
+}
+
+/* Resize the web content once per toggle, never once per animation frame. */
+.page[data-bar="false"] .bar {
+  opacity: 0;
+  translate: 0 calc(-1 * var(--space-2));
+  visibility: hidden;
 }
 
 .bar {
+  z-index: 1;
+  align-self: start;
+  transition: opacity var(--duration-fast) var(--ease-out), translate var(--duration-fast) var(--ease-out),
+    visibility var(--duration-fast);
   display: flex;
   align-items: center;
   gap: var(--space-2);

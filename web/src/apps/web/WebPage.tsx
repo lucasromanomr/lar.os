@@ -70,7 +70,7 @@ export function WebPage({ windowId }: { windowId: string }) {
   };
   return (
     <div className={styles.page} data-bar={barVisible}>
-      {barVisible && <div className={styles.bar} role="group" aria-label={t("webPage.controls")}>
+      <div className={styles.bar} inert={!barVisible} aria-hidden={!barVisible} role="group" aria-label={t("webPage.controls")}>
         <IconButton variant="ghost" size="sm" label={t("webPage.reload")} onClick={reload}><RotateCw aria-hidden="true" /></IconButton>
         <bdi className={styles.host} title={url.host}>{url.host}</bdi>
         <Button size="sm" icon={<AppWindow aria-hidden="true" />} aria-label={t("webPage.openInBrowser")}
@@ -78,7 +78,7 @@ export function WebPage({ windowId }: { windowId: string }) {
         <IconButton size="sm" variant="ghost" label={t("webPage.openInTab")} onClick={() => openInTab(target.url)}>
           <ExternalLink aria-hidden="true" />
         </IconButton>
-      </div>}
+      </div>
       {pending ? <div className={styles.center}><Spinner label={t("webPage.loading")} /></div>
         : <PageContent key={JSON.stringify([appId, target.url, attempt])} appId={appId} target={target} url={url} />}
     </div>

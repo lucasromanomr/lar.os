@@ -9,6 +9,7 @@ type Props = {
   entry: DockEntry;
   running: boolean;
   active: boolean;
+  minimized?: boolean;
   onActivate: () => void;
   /** The menu's Show: brings the window up, never minimises it (unlike a click on the active app). */
   onShow: () => void;
@@ -25,7 +26,7 @@ type Props = {
  * right-click or long press (open or show, keep in or remove from the Dock, quit). A kept app
  * drags to a new place among the kept ones.
  */
-export function DockItem({ entry, running, active, onActivate, onShow, onClose, kept, lifted, onPointerDown }: Props) {
+export function DockItem({ entry, running, active, minimized, onActivate, onShow, onClose, kept, lifted, onPointerDown }: Props) {
   const { title } = entry;
   const keepItem = { label: t(kept.on ? "home.removeFromDock" : "dock.keep"), icon: kept.on ? <CircleMinus /> : <PanelBottom />, onSelect: kept.toggle };
   const items = running
@@ -44,7 +45,7 @@ export function DockItem({ entry, running, active, onActivate, onShow, onClose, 
           {entry.picture}
         </button>
       </ContextMenuArea>
-      {running && <span className={styles.indicator} aria-hidden="true" />}
+      {running && <span className={styles.indicator} aria-hidden="true" data-minimized={minimized || undefined} />}
     </li>
   );
 }

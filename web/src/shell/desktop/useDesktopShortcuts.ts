@@ -6,7 +6,7 @@ const ARROWS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDow
 
 /**
  * Keyboard control of the front window: Ctrl+Option/Alt+arrows snap it (halves, quarters,
- * maximize; down from a full or half zone restores), Ctrl+Option+W closes it.
+ * maximize; down from a full or quarter zone restores), Ctrl+Option+W closes it.
  */
 export function useDesktopShortcuts(wm: WindowManager) {
   useEffect(() => {

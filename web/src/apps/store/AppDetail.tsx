@@ -54,7 +54,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
             <div className={styles.heroActions}>
               <GetButton app={app} size="md" />
               <Button aria-pressed={saved} title={t(saved ? "apps.store.saved.removeNamed" : "apps.store.saved.addHint", { name: app.name })}
-                variant={saved ? "plain" : "secondary"} icon={saved ? <Check aria-hidden="true" /> : <FolderPin aria-hidden="true" />}
+                variant={saved ? "plain" : "secondary"} icon={saved ? <Check className={styles.saved} aria-hidden="true" /> : <FolderPin aria-hidden="true" />}
                 onClick={() => toggle(app)}>
                 {t(saved ? "apps.store.saved.on" : "apps.store.saved.add")}
               </Button>

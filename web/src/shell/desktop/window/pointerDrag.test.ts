@@ -12,7 +12,7 @@ function start(button = 0) {
   const onEnd = vi.fn();
   startPointerDrag(event as unknown as ReactPointerEvent<HTMLElement>, onMove, onEnd);
   const fire = (type: string, x: number, y: number, altKey = false) =>
-    target.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, altKey }));
+    target.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, altKey }));
   return { target, preventDefault, onMove, onEnd, fire };
 }
 
