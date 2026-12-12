@@ -29,6 +29,23 @@ describe("WebPage", () => {
     expect(frame.getAttribute("sandbox")).toContain("allow-scripts");
   });
 
+  it("keeps the frame mounted and remembers a hidden bar when the app reopens", async () => {
+    framing.mockResolvedValue({ framing: "allowed" });
+    openInWindow({ id: "reader", name: "Reader", icon: null }, "https://reader.test/");
+    const Action = findApp("web:reader")?.TitleAction;
+    if (!Action) throw new Error("Missing address bar action");
+    const content = <><Action /><WebPage windowId="web:reader" /></>;
+    const view = render(content);
+    const frame = await screen.findByTitle("Reader");
+    fireEvent.click(screen.getByRole("button", { name: "Hide address bar" }));
+    expect(screen.getByTitle("Reader")).toBe(frame);
+    expect(screen.queryByRole("button", { name: "Open in New Tab" })).toBeNull();
+    view.unmount();
+    render(content);
+    fireEvent.click(screen.getByRole("button", { name: "Show address bar" }));
+    expect(screen.getByRole("button", { name: "Open in New Tab" })).toBeTruthy();
+  });
+
   it("offers a new tab when the page refuses frames", async () => {
     framing.mockResolvedValue({ framing: "blocked" });
     const open = vi.spyOn(window, "open").mockReturnValue(null);

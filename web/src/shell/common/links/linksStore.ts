@@ -3,6 +3,8 @@
 
 import { useSyncExternalStore } from "react";
 import { type Link, type LinkInput, linksApi } from "@/api/links";
+import { setAddressBar } from "@/apps/web/addressBar";
+import { shortcutWindowId } from "@/apps/web/windowIds";
 import { type Opening, rememberOpening, resetOpenings } from "./linkOpening";
 
 export type LinksSnapshot = { links: readonly Link[]; loaded: boolean };
@@ -49,21 +51,23 @@ async function change<T>(request: () => Promise<T>, apply: (result: T) => readon
   return result;
 }
 
-export function addLink(input: LinkInput, opening: Opening = "tab"): Promise<Link> {
+export function addLink(input: LinkInput, opening: Opening = "tab", bar?: boolean): Promise<Link> {
   return change(
     () => linksApi.add(input),
     (link) => {
       rememberOpening(link, opening);
+      setAddressBar(shortcutWindowId(link.id), bar ?? true);
       return [...snapshot.links, link];
     },
   );
 }
 
-export function updateLink(id: number, input: LinkInput, opening?: Opening): Promise<Link> {
+export function updateLink(id: number, input: LinkInput, opening?: Opening, bar?: boolean): Promise<Link> {
   return change(
     () => linksApi.update(id, input),
     (link) => {
       if (opening) rememberOpening(link, opening);
+      if (bar !== undefined) setAddressBar(shortcutWindowId(link.id), bar);
       return snapshot.links.map((l) => (l.id === id ? link : l));
     },
   );
@@ -75,6 +79,7 @@ export async function removeLink(id: number): Promise<void> {
     () => {
       const removed = snapshot.links.find((l) => l.id === id);
       if (removed) rememberOpening(removed, "tab");
+      setAddressBar(shortcutWindowId(id), true);
       return snapshot.links.filter((l) => l.id !== id);
     },
   );

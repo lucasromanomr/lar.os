@@ -5,6 +5,10 @@
   block-size: 100%;
 }
 
+.page[data-bar="false"] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .bar {
   display: flex;
   align-items: center;

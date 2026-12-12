@@ -1,6 +1,7 @@
 // The manifest of a page window, made on demand for `web:<appId>` ids.
 import { Globe } from "@/design/icons";
 import type { AppManifest } from "../types";
+import { AddressBarButton } from "./AddressBarButton";
 import { WebPage } from "./WebPage";
 import { type WebTarget, webTarget } from "./webWindows";
 
@@ -21,6 +22,7 @@ export function webManifest(id: string): AppManifest | undefined {
     tone: "graphite",
     iconSrc: target.icon,
     window: { width: 1100, height: 720, minWidth: 420, minHeight: 300 },
+    TitleAction: () => <AddressBarButton windowId={id} />,
     Component: () => <WebPage windowId={id} />,
   };
   made.set(target, manifest);

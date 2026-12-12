@@ -23,6 +23,8 @@ export type AppManifest = {
   pinned?: boolean;
   /** Starting and minimum window size on the desktop, in px. */
   window: { width: number; height: number; minWidth?: number; minHeight?: number };
+  /** Optional control in the title bar on desktop and handheld screens. */
+  TitleAction?: ComponentType;
   /** The app's root. Use `lazy()` so each app is its own chunk. */
   Component: ComponentType;
 };

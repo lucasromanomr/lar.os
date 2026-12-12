@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { AppNetworkDto, AppSettingsDto, GpuDto, ImagePolicyDto, RestartPolicyDto } from "@/api/appJobs";
 import { Button, ChoiceField, ListGroup, ListRow, Section, type SegmentedOption, SheetFooter, TextField, Toggle } from "@/design";
+import { setAddressBar, useAddressBar } from "@/apps/web/addressBar";
+import { webWindowId } from "@/apps/web/windowIds";
 import { t } from "@/i18n";
 import { useSaveSettings } from "./advanced/useSaveSettings";
 import { SaveFeedback } from "./SaveFeedback";
@@ -52,6 +54,8 @@ function useRuntimeForm({ appId, initial, onSaved }: Props) {
 /** The settings form of one app, starting from the latest saved settings. */
 export function SettingsForm(props: Props) {
   const { gpu, busy } = props;
+  const windowId = webWindowId(props.appId);
+  const barVisible = useAddressBar(windowId);
   const { saved, draft, patch, changed, sending, state, set, submit } = useRuntimeForm(props);
   return (
     <Section inset={false} title={t("installed.settings.runtime")}>
@@ -66,6 +70,13 @@ export function SettingsForm(props: Props) {
           subtitle={<span className={styles.hint}>{t("installed.settings.openInWindowHint")}</span>}
           trailing={<Toggle label={t("installed.settings.openInWindow")} checked={draft.openInWindow} onChange={(on) => set("openInWindow", on)} />}
         />
+        {draft.openInWindow && (
+          <ListRow
+            title={t("webPage.addressBar")}
+            subtitle={t("webPage.addressBarHint")}
+            trailing={<Toggle label={t("webPage.addressBar")} checked={barVisible} onChange={(on) => setAddressBar(windowId, on)} />}
+          />
+        )}
         <ListRow
           title={t("installed.settings.memory")}
           subtitle={t("installed.settings.memoryHint")}
