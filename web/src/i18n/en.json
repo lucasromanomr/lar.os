@@ -2449,7 +2449,7 @@
   "apps.store.directory.resources": "Setup and releases",
   "apps.store.directory.docs": "Setup guide",
   "apps.store.directory.latest": "Latest release",
-  "apps.store.directory.search": "Search by name or purpose",
+  "apps.store.directory.search": "Name or purpose",
   "apps.store.directory.categories": "All categories",
   "apps.store.cat.reading": "Reading",
   "apps.store.cat.communication": "Communication",
