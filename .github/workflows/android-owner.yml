@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  TAG: android-0.3.4-alpha.1
+  TAG: untagged-5ce3164b8ef7a17cf9d0
   DRAFT: '479927467'
   APK: laros-android-0.3.4-alpha.1-arm64.apk
 jobs:
@@ -22,13 +22,7 @@ jobs:
       - name: Check unpublished Android draft and stage installation instructions
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" | jq -e --arg tag "$TAG" '.draft and .prerelease and .tag_name==$tag'
-          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx INSTALL.md; then
-            gh release upload "$TAG" android/INSTALL.md
-          fi
-          gh release download "$TAG" -p INSTALL.md -D "$RUNNER_TEMP"
-          cmp android/INSTALL.md "$RUNNER_TEMP/INSTALL.md"
+        run: android/stage-draft.sh android/INSTALL.md
       - name: Check launcher, disk handling and port validation
         run: android/test.sh
       - name: Compile the minimal ARM64 system emulator
@@ -82,11 +76,4 @@ jobs:
       - name: Attach and download the signed APK in the existing draft only
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" | jq -e --arg tag "$TAG" '.draft and .prerelease and .tag_name==$tag'
-          gh release upload "$TAG" "$RUNNER_TEMP/$APK" "$RUNNER_TEMP/$APK.sha256"
-          gh release download "$TAG" -p "$APK*" -D "$RUNNER_TEMP/verify"
-          cd "$RUNNER_TEMP/verify"
-          sha256sum -c "$APK.sha256"
-          cmp "$APK" "../$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+        run: android/stage-draft.sh "$RUNNER_TEMP/$APK" "$RUNNER_TEMP/$APK.sha256"
