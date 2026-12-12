@@ -32,6 +32,16 @@ describe("BackupsPage", () => {
     await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans/1/run"));
   });
 
+  it("offers a direct run action in the plan sheet", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    fireEvent.click(await screen.findByText("Diário"));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: t("settings.backups.runNow") }));
+    await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans/1/run"));
+  });
+
   it("shows the schedule and the last restore test, and tests now", async () => {
     const calls: string[] = [];
     serveMock(calls);
@@ -76,10 +86,28 @@ describe("BackupsPage", () => {
     fill("settings.backups.form.folder", "Volumes/Drive/LarOS");
     fill("settings.backups.form.password", "a long secret phrase");
     fill("settings.backups.form.confirm", "a long secret phrase");
+    fireEvent.change(screen.getByLabelText(t("settings.backups.form.profile")), { target: { value: "custom" } });
     fireEvent.click(screen.getByRole("switch", { name: t("settings.backups.form.allApps") }));
     await save();
     await waitFor(() => expect(calls).toContain("POST /api/v1/backups/plans"));
     expect(await screen.findByText("Nuvem")).toBeTruthy();
+  });
+
+  it("explains profiles and supports monthly and manual schedules", async () => {
+    const calls: string[] = [];
+    serveMock(calls);
+    render(<BackupsPage />);
+    fireEvent.click(await screen.findByText(t("settings.backups.add")));
+    const profile = screen.getByLabelText(t("settings.backups.form.profile"));
+    expect(screen.getByText(t("settings.backups.form.profileHint.system"))).toBeTruthy();
+    fireEvent.change(profile, { target: { value: "appSettings" } });
+    expect(screen.getByText(t("settings.backups.form.profileHint.appSettings"))).toBeTruthy();
+    fireEvent.change(profile, { target: { value: "full" } });
+    expect(screen.getByText(t("settings.backups.form.profileHint.full"))).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: t("settings.backups.form.repeat.monthly") }));
+    expect(screen.getByLabelText(t("settings.backups.form.dayOfMonth"))).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: t("settings.backups.form.repeat.off") }));
+    expect(screen.queryByLabelText(t("settings.backups.form.dayOfMonth"))).toBeNull();
   });
 
   it("asks before removing a plan", async () => {

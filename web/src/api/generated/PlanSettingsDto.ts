@@ -5,7 +5,11 @@ import type { RetentionDto } from "./RetentionDto";
 /**
  * What a plan copies and keeps (all of a plan but its folder and password).
  */
-export type PlanSettingsDto = { name: string, 
+export type PlanSettingsDto = { 
+/**
+ * Optional for clients that use the original selection fields.
+ */
+profile?: string, name: string, 
 /**
  * Copy the LarOS settings.
  */

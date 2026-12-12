@@ -3,11 +3,14 @@
 
 import argparse
 from contextlib import contextmanager
+import io
+import json
 import os
 from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import tarfile
 import tempfile
 from urllib.parse import urlencode
 
@@ -18,13 +21,14 @@ BACKUPS = "/api/v1/backups"
 RECOVERY = BACKUPS + "/recovery/snapshots"
 
 
-def backup(source, password):
+def backup(source, password, full=False):
     assert source.api(BACKUPS)["available"], "install restic on LarOS's system PATH"
     plan = source.api(BACKUPS + "/plans", "POST", {
-        "folder": "Copies", "password": password,
+        "folder": "Full[1]" if full else "Copies", "password": password,
         "settings": {
-            "name": "Recovery smoke", "system": True, "allApps": False, "apps": [],
-            "folders": ["Sample"], "stopApps": True, "restoreTest": False,
+            **({"profile": "full"} if full else {}),
+            "name": "Full smoke" if full else "Recovery smoke", "system": True, "allApps": full, "apps": [],
+            "folders": [] if full else ["Sample"], "stopApps": True, "restoreTest": False,
             "retention": {"last": 3, "daily": 7, "weekly": 4, "monthly": 6},
             "schedule": {"enabled": False, "repeat": "daily", "time": "03:30"},
         },
@@ -32,12 +36,56 @@ def backup(source, password):
     source.api(f"{BACKUPS}/plans/{plan}/run", "POST")
 
     def completed():
-        current = source.api(BACKUPS)["plans"][0]["lastRun"]
+        current = next(p for p in source.api(BACKUPS)["plans"] if p["id"] == plan)["lastRun"]
         if current and current["state"] in ("failed", "interrupted"):
             raise AssertionError(f"backup failed: {current}")
         return current and current["state"] == "done"
 
     poll(completed, "the system and folder backup")
+    return plan
+
+
+def verify_download(source, plan, scratch, proof, password):
+    snapshots = f"{BACKUPS}/plans/{plan}/snapshots"
+    folder = next(s for s in source.api(snapshots) if s["subject"]["kind"] == "folder")
+    archive = source.request(f"{snapshots}/{folder['id']}/download", timeout=60)
+    assert proof.read_bytes() not in archive and password.encode() not in archive
+    destination = scratch / "export"
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(destination, filter="data")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RESTIC_")}
+    env["RESTIC_PASSWORD"] = password
+    restic = ["restic", "--no-cache", "--repo", destination / "repository"]
+    copies = subprocess.check_output([*restic, "snapshots", "--json"], env=env, timeout=40)
+    assert len(json.loads(copies)) == 1
+    restored = subprocess.check_output([*restic, "dump", "latest", proof], env=env, timeout=40)
+    assert restored == proof.read_bytes()
+    print("Downloaded one encrypted snapshot and restored its file with the original password.", flush=True)
+
+
+def verify_full(source, password, proof):
+    # Keep the original plan around. Neither repository may occur in the Files snapshot.
+    app = source.directory / "data" / "apps" / "example"
+    for folder in [app, source.files / "AppData", source.files / "Volumes"]:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "excluded.txt").write_bytes(b"should be excluded")
+    plan = backup(source, password, full=True)
+    snapshots = source.api(f"{BACKUPS}/plans/{plan}/snapshots")
+    assert sorted(s["subject"]["kind"] for s in snapshots) == ["files", "system"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("RESTIC_")}
+    env["RESTIC_PASSWORD"] = password
+    paths = set()
+    for snapshot in snapshots:
+        listing = subprocess.check_output(
+            ["restic", "--no-cache", "--repo", source.files / "Full[1]", "ls", "--json", snapshot["id"]],
+            env=env, timeout=40,
+        )
+        paths.update(Path(row["path"]) for row in map(json.loads, listing.splitlines()) if "path" in row)
+    assert proof in paths
+    assert all(path.name != "excluded.txt" for path in paths)
+    for repository in ["Copies", "Full[1]"]:
+        assert all(not path.is_relative_to(source.files / repository) for path in paths)
+    print("Full backup included local files and excluded app folders, Volumes and both repositories.", flush=True)
 
 
 def restic_copy(repository, password, subject, path, *args):
@@ -109,7 +157,9 @@ def smoke(binary, scratch):
     proof.write_bytes(b"Ordinary folder backup")
     with source.started():
         source.setup(source_user, source_password)
-        backup(source, password)
+        plan = backup(source, password)
+        verify_download(source, plan, scratch, proof, password)
+        verify_full(source, password, proof)
 
     same_minute = proof.parent / "Versions" / "draft.txt"
     same_minute.parent.mkdir()

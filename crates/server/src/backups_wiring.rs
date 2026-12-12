@@ -47,15 +47,21 @@ pub async fn build(
         // restic's cache and the restore test's scratch folder live here.
         cache: config.data_dir.join("cache"),
     };
+    let engine = Arc::new(ResticEngine::new(
+        "restic".into(),
+        config.files_root.clone(),
+        cache,
+        config.data_dir.join("cache").join("restore-test"),
+    ));
+    let exporter = lar_infrastructure::backups::PortableSnapshots::new(
+        engine.clone(),
+        lar_infrastructure::cloud_drives::RcloneConfigDir::new(config.data_dir.join("cloud-drives")),
+        lar_infrastructure::cloud_drives::SqliteCloudDriveRepository::new(db.clone()),
+    );
     let deps = BackupDeps {
         plans: Arc::new(SqlitePlanStore::new(db.clone())),
         runs,
-        engine: Arc::new(ResticEngine::new(
-            "restic".into(),
-            config.files_root.clone(),
-            cache,
-            config.data_dir.join("cache").join("restore-test"),
-        )),
+        engine,
         sources: Arc::new(LocalBackupSources::new(layout, db)),
         apps: apps.repo.clone(),
         containers: apps.engine.clone(),
@@ -71,6 +77,7 @@ pub async fn build(
         cancel,
     );
     BackupsState {
+        export: lar_application::backups::ExportSnapshot::new(deps.clone(), Arc::new(exporter)),
         get: GetBackups::new(deps.clone()),
         create: CreatePlan::new(deps.clone()),
         update: UpdatePlan::new(deps.clone()),

@@ -23,7 +23,7 @@ describe("planForm", () => {
   });
 
   it("builds the request", () => {
-    const body = newPlan({ ...filled, allApps: false, apps: ["jellyfin"], folders: "Documents\n\n /Photos/ " });
+    const body = newPlan({ ...filled, profile: "custom", allApps: false, apps: ["jellyfin"], folders: "Documents\n\n /Photos/ " });
     expect(body.folder).toBe("Volumes/Disk/Backups");
     expect(body.settings).toMatchObject({ name: "Daily", allApps: false, apps: ["jellyfin"], folders: ["Documents", "Photos"] });
     expect(body.settings.retention).toEqual({ last: 3, daily: 7, weekly: 4, monthly: 6 });
@@ -32,11 +32,26 @@ describe("planForm", () => {
     expect(body.settings.restoreTest).toBe(true);
   });
 
+  it("omits hidden choices after switching from a custom plan", () => {
+    const selection = { ...filled, system: false, allApps: false, apps: ["media"], folders: "Documents", stopApps: true };
+    expect(newPlan({ ...selection, profile: "system" }).settings).toMatchObject({
+      system: true, allApps: false, apps: [], folders: [], stopApps: false,
+    });
+    expect(newPlan({ ...selection, profile: "appSettings" }).settings).toMatchObject({
+      system: true, allApps: true, apps: [], folders: [], stopApps: false,
+    });
+    expect(newPlan({ ...selection, profile: "full" }).settings).toMatchObject({
+      system: true, allApps: true, apps: [], folders: [], stopApps: true,
+    });
+  });
+
   it("checks and sends the timetable", () => {
     expect(validatePlan({ ...filled, time: "25:00" }, true).time).toBe("settings.backups.form.timeInvalid");
     expect(validatePlan({ ...filled, repeat: "off", time: "" }, true)).toEqual({});
     expect(newPlan({ ...filled, repeat: "weekly", weekday: "monday", time: "01:30" }).settings.schedule)
       .toEqual({ enabled: true, repeat: "weekly", weekday: "monday", time: "01:30" });
+    expect(newPlan({ ...filled, repeat: "monthly", dayOfMonth: "31" }).settings.schedule).toEqual({ enabled: true, repeat: "monthly", dayOfMonth: 31, time: "03:00" });
+    expect(validatePlan({ ...filled, repeat: "monthly", dayOfMonth: "32" }, false).dayOfMonth).toBe("settings.backups.form.dayInvalid");
     expect(newPlan({ ...filled, repeat: "off", time: "" }).settings.schedule).toEqual({ enabled: false, repeat: "daily", time: "03:00" });
   });
 

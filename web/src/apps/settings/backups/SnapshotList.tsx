@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { backupsApi } from "@/api/backups";
+import { ExportDriveDialog } from "./ExportDriveDialog";
 import type { SnapshotDto } from "@/api/generated/SnapshotDto";
 import { IconButton, ListGroup, ListRow, Menu } from "@/design";
 import { Ellipsis } from "@/design/icons";
@@ -9,6 +12,7 @@ import { formatWhen, subjectLabel } from "./backupText";
 export type RestoreChoice = { snapshot: SnapshotDto; to: "folder" | "app" };
 
 type Props = {
+  planId: number;
   snapshots: readonly SnapshotDto[] | null;
   failed: boolean;
   busy: boolean;
@@ -17,25 +21,33 @@ type Props = {
 };
 
 /** The copies in the plan's folder, newest first, each with its restore choices. */
-export function SnapshotList({ snapshots, failed, busy, appNames, onRestore }: Props) {
+export function SnapshotList({ planId, snapshots, failed, busy, appNames, onRestore }: Props) {
+  const [exportId, setExportId] = useState<string | null>(null);
   const footer = failed ? t("settings.backups.copiesFailed") : t("settings.backups.copiesHint");
   return (
-    <ListGroup title={t("settings.backups.copies")} footer={footer}>
-      {snapshots === null && !failed && <ListRow title={t("common.loading")} />}
-      {snapshots?.length === 0 && <ListRow title={t("settings.backups.noCopies")} />}
-      {snapshots?.map((s) => {
-        const name = subjectLabel(s.subject, appNames);
-        const size = s.sizeBytes === null ? "" : ` · ${formatBytes(s.sizeBytes, locale)}`;
-        const items = [{ label: t("settings.backups.restore.folderAction"), disabled: busy, onSelect: () => onRestore({ snapshot: s, to: "folder" }) }];
-        if (s.subject.kind === "app") {
-          items.push({ label: t("settings.backups.restore.appAction", { name }), disabled: busy, onSelect: () => onRestore({ snapshot: s, to: "app" }) });
-        }
-        return (
-          <ListRow key={s.id} title={name} subtitle={formatWhen(s.time, locale) + size}
-            trailing={<Menu align="end" items={items}
-              trigger={<IconButton label={t("settings.backups.restore.menu", { name })} size="sm" variant="ghost"><Ellipsis /></IconButton>} />} />
-        );
-      })}
-    </ListGroup>
+    <>
+      <ListGroup title={t("settings.backups.copies")} footer={footer}>
+        {snapshots === null && !failed && <ListRow title={t("common.loading")} />}
+        {snapshots?.length === 0 && <ListRow title={t("settings.backups.noCopies")} />}
+        {snapshots?.map((s) => {
+          const name = subjectLabel(s.subject, appNames);
+          const size = s.sizeBytes === null ? "" : ` · ${formatBytes(s.sizeBytes, locale)}`;
+          const items = [{ label: t("settings.backups.restore.folderAction"), disabled: busy, onSelect: () => onRestore({ snapshot: s, to: "folder" }) }];
+          if (s.subject.kind === "app" || s.subject.kind === "appSettings") {
+            items.push({ label: t("settings.backups.restore.appAction", { name }), disabled: busy, onSelect: () => onRestore({ snapshot: s, to: "app" }) });
+          }
+          items.push(
+            { label: t("settings.backups.export.download"), disabled: busy, onSelect: () => backupsApi.downloadCopy(planId, s.id) },
+            { label: t("settings.backups.export.drive"), disabled: busy, onSelect: () => setExportId(s.id) },
+          );
+          return (
+            <ListRow key={s.id} title={name} subtitle={formatWhen(s.time, locale) + size}
+              trailing={<Menu align="end" items={items}
+                trigger={<IconButton label={t("settings.backups.restore.menu", { name })} size="sm" variant="ghost"><Ellipsis /></IconButton>} />} />
+          );
+        })}
+      </ListGroup>
+      {exportId && <ExportDriveDialog planId={planId} snapshot={exportId} onClose={() => setExportId(null)} />}
+    </>
   );
 }

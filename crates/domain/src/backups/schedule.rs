@@ -5,13 +5,22 @@ use std::time::{Duration, SystemTime};
 use time::{OffsetDateTime, PrimitiveDateTime, UtcOffset};
 
 use super::{Snapshot, Subject};
-use crate::power::{Repeat, TimeOfDay};
+use crate::power::TimeOfDay;
+
+/// Backup frequency in local time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackupRepeat {
+    Daily,
+    Weekly(time::Weekday),
+    /// Day 1 through 31; short months use their final day.
+    Monthly(u8),
+}
 
 /// When a plan runs by itself, in the server's local time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackupSchedule {
     pub enabled: bool,
-    pub repeat: Repeat,
+    pub repeat: BackupRepeat,
     pub time: TimeOfDay,
 }
 
@@ -20,7 +29,7 @@ impl Default for BackupSchedule {
     fn default() -> Self {
         Self {
             enabled: false,
-            repeat: Repeat::Daily,
+            repeat: BackupRepeat::Daily,
             time: TimeOfDay::on_the_hour(3),
         }
     }
@@ -37,18 +46,19 @@ impl BackupSchedule {
         self.occurrence(now, offset, true)
     }
 
-    /// Walks day by day from today, forwards or backwards; eight days always
-    /// hold a match for daily and weekly repeats.
+    /// Walks day by day from today, forwards or backwards; 32 days always
+    /// hold a match, including the last day of a short month.
     fn occurrence(&self, now: OffsetDateTime, offset: UtcOffset, forward: bool) -> Option<OffsetDateTime> {
         if !self.enabled {
             return None;
         }
         let mut date = now.to_offset(offset).date();
-        for _ in 0..8 {
+        for _ in 0..32 {
             let candidate = PrimitiveDateTime::new(date, self.time.as_time()).assume_offset(offset);
             let day_matches = match self.repeat {
-                Repeat::Daily => true,
-                Repeat::Weekly(day) => date.weekday() == day,
+                BackupRepeat::Daily => true,
+                BackupRepeat::Weekly(day) => date.weekday() == day,
+                BackupRepeat::Monthly(day) => date.day() == day.min(date.month().length(date.year())),
             };
             let side = if forward {
                 candidate > now
@@ -89,8 +99,9 @@ impl BackupSchedule {
     pub fn max_age(&self) -> Option<Duration> {
         let days = match (self.enabled, self.repeat) {
             (false, _) => return None,
-            (true, Repeat::Daily) => 2,
-            (true, Repeat::Weekly(_)) => 8,
+            (true, BackupRepeat::Daily) => 2,
+            (true, BackupRepeat::Weekly(_)) => 8,
+            (true, BackupRepeat::Monthly(_)) => 32,
         };
         Some(Duration::from_secs(days * 24 * 60 * 60))
     }

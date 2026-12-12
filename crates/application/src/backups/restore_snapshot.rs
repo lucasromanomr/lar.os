@@ -110,7 +110,7 @@ impl RestoreSnapshot {
 
     /// The paths an app snapshot may write back, after checking the app is here.
     async fn app_paths(&self, snapshot: &Snapshot) -> Result<Vec<std::path::PathBuf>, DomainError> {
-        let Subject::App(id) = &snapshot.subject else {
+        let (Subject::App(id) | Subject::AppSettings(id)) = &snapshot.subject else {
             return Err(DomainError::invalid(
                 "backup_restore_not_app",
                 "only an app's copy goes back in place",
@@ -162,7 +162,7 @@ async fn run(
             .await
             .map(|path| Some(path.to_string_lossy().into_owned())),
         Job::App(paths) => {
-            let Subject::App(id) = &snapshot.subject else {
+            let (Subject::App(id) | Subject::AppSettings(id)) = &snapshot.subject else {
                 return Ok(None);
             };
             let stopped = stop_if_running(deps, id).await?;

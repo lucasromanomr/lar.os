@@ -3,18 +3,14 @@
 use std::time::SystemTime;
 
 use lar_application::backups::{BackupsOverview, PlanOverview, RestoreState, RestoreStatus};
-use lar_domain::DomainError;
-use lar_domain::apps::AppId;
-use lar_domain::backups::{
-    AppSelection, BackupRun, ItemOutcome, ItemResult, PlanSettings, Retention, RunState, Snapshot, Subject,
-};
-use lar_domain::files::RelativePath;
-use serde::{Deserialize, Serialize};
+use lar_domain::backups::{BackupRun, ItemOutcome, ItemResult, RunState, Snapshot, Subject};
+use serde::Serialize;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use ts_rs::TS;
 
-use super::schedule_dto::{BackupScheduleDto, RestoreTestDto};
+pub use super::plan_settings_dto::{PlanSettingsDto, RetentionDto};
+use super::schedule_dto::RestoreTestDto;
 
 pub(super) fn rfc3339(t: SystemTime) -> String {
     OffsetDateTime::from(t).format(&Rfc3339).unwrap_or_default()
@@ -45,93 +41,6 @@ impl From<BackupsOverview> for BackupsDto {
             plans: o.plans.into_iter().map(PlanDto::from).collect(),
             restore: o.restore.map(RestoreDto::from),
             testing_plan_id: o.testing.map(|p| p.0),
-        }
-    }
-}
-
-/// How many copies of each item are kept.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct RetentionDto {
-    pub last: u16,
-    pub daily: u16,
-    pub weekly: u16,
-    pub monthly: u16,
-}
-
-/// What a plan copies and keeps (all of a plan but its folder and password).
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct PlanSettingsDto {
-    pub name: String,
-    /// Copy the LarOS settings.
-    pub system: bool,
-    /// Copy every installed app; `apps` is ignored then.
-    pub all_apps: bool,
-    pub apps: Vec<String>,
-    /// Folders of Files copied as items of their own.
-    pub folders: Vec<String>,
-    pub retention: RetentionDto,
-    /// Stop a running app while its data is copied.
-    pub stop_apps: bool,
-    pub schedule: BackupScheduleDto,
-    /// Test once a month that the copies can be restored.
-    pub restore_test: bool,
-}
-
-impl PlanSettingsDto {
-    pub(super) fn parse(self) -> Result<PlanSettings, DomainError> {
-        let r = self.retention;
-        Ok(PlanSettings {
-            name: self.name,
-            system: self.system,
-            apps: if self.all_apps {
-                AppSelection::All
-            } else {
-                AppSelection::Only(
-                    self.apps
-                        .iter()
-                        .map(|a| AppId::parse(a))
-                        .collect::<Result<_, _>>()?,
-                )
-            },
-            folders: self
-                .folders
-                .iter()
-                .map(|f| RelativePath::parse(f))
-                .collect::<Result<_, _>>()?,
-            retention: Retention::new(r.last, r.daily, r.weekly, r.monthly)?,
-            stop_apps: self.stop_apps,
-            schedule: self.schedule.parse()?,
-            restore_test: self.restore_test,
-        })
-    }
-}
-
-impl From<PlanSettings> for PlanSettingsDto {
-    fn from(s: PlanSettings) -> Self {
-        let (all_apps, apps) = match s.apps {
-            AppSelection::All => (true, Vec::new()),
-            AppSelection::Only(ids) => (false, ids.iter().map(|i| i.as_str().to_owned()).collect()),
-        };
-        let r = s.retention;
-        Self {
-            name: s.name,
-            system: s.system,
-            all_apps,
-            apps,
-            folders: s.folders.iter().map(ToString::to_string).collect(),
-            retention: RetentionDto {
-                last: r.last,
-                daily: r.daily,
-                weekly: r.weekly,
-                monthly: r.monthly,
-            },
-            stop_apps: s.stop_apps,
-            schedule: s.schedule.into(),
-            restore_test: s.restore_test,
         }
     }
 }
@@ -175,6 +84,9 @@ impl From<PlanOverview> for PlanDto {
 pub enum SubjectKindDto {
     System,
     App,
+    AppSettings,
+    AppList,
+    Files,
     Folder,
 }
 
@@ -192,7 +104,10 @@ impl From<&Subject> for SubjectDto {
     fn from(s: &Subject) -> Self {
         let (kind, name) = match s {
             Subject::System => (SubjectKindDto::System, String::new()),
+            Subject::AppList => (SubjectKindDto::AppList, String::new()),
+            Subject::Files => (SubjectKindDto::Files, String::new()),
             Subject::App(id) => (SubjectKindDto::App, id.as_str().to_owned()),
+            Subject::AppSettings(id) => (SubjectKindDto::AppSettings, id.as_str().to_owned()),
             Subject::Folder(p) => (SubjectKindDto::Folder, p.to_string()),
         };
         Self { kind, name }

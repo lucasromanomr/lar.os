@@ -1,6 +1,7 @@
 //! Backups adapters: restic, the plan and run tables, and the sources of
 //! each item (`docs/features/backups.md`).
 
+mod export;
 mod local_backup_sources;
 mod plan_row;
 mod restic_command;
@@ -13,6 +14,7 @@ mod sqlite_plan_store;
 mod sqlite_run_store;
 mod swap;
 
+pub use export::PortableSnapshots;
 pub use local_backup_sources::{LocalBackupSources, STAGING, SourceLayout};
 pub use restic_engine::ResticEngine;
 pub use sqlite_plan_store::SqlitePlanStore;

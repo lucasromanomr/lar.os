@@ -54,7 +54,7 @@ class Server:
             RUST_LOG="info",
         )
 
-    def request(self, path, method="GET", body=None, *, headers=None):
+    def request(self, path, method="GET", body=None, *, headers=None, timeout=10):
         headers = dict(headers or {})
         payload = body
         if body is not None and not isinstance(body, bytes):
@@ -62,7 +62,7 @@ class Server:
             headers.setdefault("Content-Type", "application/json")
         request = Request(self.url + path, data=payload, method=method, headers=headers)
         try:
-            with self.http.open(request, timeout=10) as response:
+            with self.http.open(request, timeout=timeout) as response:
                 return response.read()
         except HTTPError as error:
             detail = error.read().decode(errors="replace")

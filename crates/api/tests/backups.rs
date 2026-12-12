@@ -215,6 +215,24 @@ impl lar_domain::power::LocalOffset for World {
     }
 }
 
+#[derive(Debug)]
+struct Export;
+
+#[async_trait]
+impl SnapshotExporter for Export {
+    async fn download(&self, _: &BackupRepo, _: &SnapshotId) -> Result<ExportFile, DomainError> {
+        let stream = futures_util::stream::once(async { Ok(bytes::Bytes::from_static(b"archive")) });
+        Ok(ExportFile {
+            size: 7,
+            body: lar_domain::files::ByteStream::new(stream),
+        })
+    }
+    async fn upload(&self, _: &BackupRepo, id: &SnapshotId, drive: i64) -> Result<String, DomainError> {
+        assert_eq!(drive, 3);
+        Ok(format!("LarOS Backups/{id}.tar"))
+    }
+}
+
 fn app() -> Router {
     let w = Arc::new(World::default());
     let deps = BackupDeps {
@@ -231,6 +249,7 @@ fn app() -> Router {
         offset: w.clone(),
     };
     let state = BackupsState {
+        export: ExportSnapshot::new(deps.clone(), Arc::new(Export)),
         get: GetBackups::new(deps.clone()),
         create: CreatePlan::new(deps.clone()),
         update: UpdatePlan::new(deps.clone()),
@@ -445,4 +464,36 @@ async fn deletes_a_plan() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (status, _) = call(&app, "DELETE", "/api/v1/backups/plans/1", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn exports_only_existing_copies_and_releases_the_plan() {
+    let app = app();
+    let body = json!({ "settings": settings(), "folder": "Old", "password": "a long secret phrase" });
+    let (status, _) = call(&app, "POST", "/api/v1/backups/plans", Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let snapshots = "/api/v1/backups/plans/1/snapshots";
+    let (status, _) = call(&app, "GET", &format!("{snapshots}/deadbeef/download"), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let copy = format!("{snapshots}/abcdef0123456789");
+    let request = Request::get(format!("{copy}/download"))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()[header::CACHE_CONTROL], "private, no-store");
+    assert_eq!(res.headers()[header::CONTENT_LENGTH], "7");
+    assert_eq!(
+        res.headers()[header::CONTENT_DISPOSITION],
+        "attachment; filename=\"lar-backup-abcdef0123456789.tar\""
+    );
+    assert_eq!(res.into_body().collect().await.unwrap().to_bytes(), "archive");
+
+    let (status, name) = call(&app, "POST", &format!("{copy}/drive/3"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(name, "LarOS Backups/abcdef0123456789.tar");
+    let (status, _) = call(&app, "POST", "/api/v1/backups/plans/1/run", None).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let (status, _) = call(&app, "POST", &format!("{copy}/drive/3"), None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
 }

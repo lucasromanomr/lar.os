@@ -4,9 +4,12 @@
 mod create_plan;
 mod delete_plan;
 mod dto;
+mod export_download;
+mod export_drive;
 mod get;
 mod list_runs;
 mod list_snapshots;
+mod plan_settings_dto;
 mod recovery_repository;
 mod recovery_restore;
 mod recovery_snapshots;
@@ -36,6 +39,8 @@ pub use schedule_dto::{BackupScheduleDto, RestoreTestDto};
 /// Use cases of the backups feature.
 #[derive(Debug, Clone)]
 pub struct BackupsState {
+    /// Portable encrypted downloads and cloud transfers.
+    pub export: lar_application::backups::ExportSnapshot,
     pub get: GetBackups,
     pub create: CreatePlan,
     pub update: UpdatePlan,
@@ -65,6 +70,14 @@ pub fn routes(state: BackupsState) -> Router {
         .route("/plans/{id}/test", post(test::handle))
         .route("/plans/{id}/runs", get(list_runs::handle))
         .route("/plans/{id}/snapshots", get(list_snapshots::handle))
+        .route(
+            "/plans/{id}/snapshots/{snapshot}/download",
+            get(export_download::handle),
+        )
+        .route(
+            "/plans/{id}/snapshots/{snapshot}/drive/{drive}",
+            post(export_drive::handle),
+        )
         .route("/plans/{id}/snapshots/{snapshot}/restore", post(restore::handle))
         .with_state(state)
 }

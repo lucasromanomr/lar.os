@@ -11,7 +11,7 @@ use bollard::Docker;
 use bollard::query_parameters::ListContainersOptionsBuilder;
 use lar_domain::DomainError;
 use lar_domain::apps::AppId;
-use lar_domain::backups::{AppMount, BackupSources, SourcePaths, Subject, select_mounts};
+use lar_domain::backups::{AppMount, BackupProfile, BackupSources, SourcePaths, Subject, select_mounts};
 use lar_domain::files::RelativePath;
 use sqlx::SqlitePool;
 
@@ -19,6 +19,7 @@ use super::db;
 
 /// The database file inside the data folder; copied through `VACUUM INTO`.
 const DATABASE: &str = "lar.db";
+mod app_settings;
 /// Folder of the data folder holding the database copy of the last run.
 pub const STAGING: &str = "backup-staging";
 
@@ -168,55 +169,92 @@ async fn absolute(path: &Path) -> Result<PathBuf, DomainError> {
         .map_err(|e| DomainError::external("backup source", format!("{}: {e}", path.display())))
 }
 
+/// Linux mountinfo escapes spaces, tabs, newlines and backslashes as octal.
+fn mount_points(info: &str) -> Vec<PathBuf> {
+    info.lines()
+        .filter_map(|line| {
+            let field = line.split_whitespace().nth(4)?;
+            let decoded = field
+                .replace("\\040", " ")
+                .replace("\\011", "\t")
+                .replace("\\012", "\n")
+                .replace("\\134", "\\");
+            Some(PathBuf::from(decoded))
+        })
+        .collect()
+}
+
 #[async_trait]
 impl BackupSources for LocalBackupSources {
     async fn paths(&self, subject: &Subject) -> Result<SourcePaths, DomainError> {
         match subject {
+            Subject::AppList => Err(DomainError::Invalid(
+                "app inventory is not a backup source".into(),
+            )),
             Subject::System => self.system().await,
+            Subject::Files => Ok(SourcePaths {
+                paths: vec![absolute(&self.layout.files_root).await?],
+                ..Default::default()
+            }),
             Subject::App(id) => self.app(id).await,
+            Subject::AppSettings(id) => self.app_settings(id, true).await,
             Subject::Folder(path) => self.folder(path).await,
         }
+    }
+
+    async fn paths_for_backup(
+        &self,
+        subject: &Subject,
+        profile: BackupProfile,
+        destinations: &[RelativePath],
+    ) -> Result<SourcePaths, DomainError> {
+        let mut source = match subject {
+            Subject::AppSettings(id) => self.app_settings(id, false).await?,
+            _ => self.paths(subject).await?,
+        };
+        if matches!(subject, Subject::System) && profile != BackupProfile::Legacy {
+            // The app definitions live below the data directory on standard installs.
+            source.excludes.push(self.layout.apps_dir.clone());
+            match tokio::fs::canonicalize(&self.layout.apps_dir).await {
+                Ok(apps) => source.excludes.push(apps),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(DomainError::external("backup app settings", error)),
+            }
+        }
+        if matches!(subject, Subject::Files) {
+            let first = source
+                .paths
+                .first()
+                .ok_or_else(|| DomainError::Invalid("missing backup source".into()))?;
+            let root = absolute(first).await?;
+            source
+                .excludes
+                .extend([root.join("AppData"), root.join("Volumes")]);
+            // Bind mounts can share the root filesystem, so --one-file-system is not enough.
+            let mounts = tokio::fs::read_to_string("/proc/self/mountinfo")
+                .await
+                .map_err(|e| DomainError::external("backup mounts", e))?;
+            let mounts = mount_points(&mounts);
+            source
+                .excludes
+                .extend(mounts.into_iter().filter(|p| p != &root && p.starts_with(&root)));
+        }
+        if matches!(profile, BackupProfile::Full | BackupProfile::Custom) {
+            let root = absolute(&self.layout.files_root).await?;
+            for destination in destinations {
+                let path = root.join(destination.as_str());
+                let real = absolute(&path).await?;
+                if real == root || !real.starts_with(&root) {
+                    return Err(DomainError::Forbidden);
+                }
+                source.excludes.push(path);
+                source.excludes.push(real);
+            }
+        }
+        Ok(source)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn settings_copy_the_data_folder_with_a_database_copy() {
-        let dir = tempfile::tempdir().unwrap();
-        let data = dir.path().join("data");
-        let files = data.join("files");
-        std::fs::create_dir_all(files.join("Docs")).unwrap();
-        std::fs::create_dir_all(data.join("cache")).unwrap();
-        let pool = crate::db::open(&data.join("lar.db")).await.unwrap();
-        let sources = LocalBackupSources::new(
-            SourceLayout {
-                data_dir: data.clone(),
-                files_root: files.clone(),
-                apps_dir: data.join("apps"),
-                cache: data.join("cache"),
-            },
-            pool,
-        );
-        let data = data.canonicalize().unwrap();
-        let s = sources.paths(&Subject::System).await.unwrap();
-        assert_eq!(s.paths, vec![data.clone()]);
-        assert!(data.join("backup-staging/lar.db").exists());
-        assert!(s.excludes.contains(&data.join("lar.db")));
-        assert!(s.excludes.contains(&data.join("files")));
-        assert!(s.excludes.contains(&data.join("cache")));
-
-        let doc = Subject::Folder(RelativePath::parse("Docs").unwrap());
-        assert_eq!(
-            sources.paths(&doc).await.unwrap().paths,
-            vec![data.join("files/Docs")]
-        );
-        let missing = Subject::Folder(RelativePath::parse("Nope").unwrap());
-        assert_eq!(
-            sources.paths(&missing).await.unwrap_err().code(),
-            Some("backup_folder_missing")
-        );
-    }
-}
+#[path = "local_backup_sources_tests.rs"]
+mod tests;

@@ -226,3 +226,11 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     }
     files
 }
+
+#[test]
+fn exclude_patterns_quote_glob_characters() {
+    assert_eq!(
+        super::literal_pattern(std::path::Path::new("/DATA/backup[1]*?")),
+        r"/DATA/backup\[1\]\*\?"
+    );
+}

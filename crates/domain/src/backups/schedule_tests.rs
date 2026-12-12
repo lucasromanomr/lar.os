@@ -16,7 +16,7 @@ const BRT: UtcOffset = match UtcOffset::from_hms(-3, 0, 0) {
 fn daily(h: u8) -> BackupSchedule {
     BackupSchedule {
         enabled: true,
-        repeat: Repeat::Daily,
+        repeat: BackupRepeat::Daily,
         time: TimeOfDay::new(h, 0).unwrap(),
     }
 }
@@ -38,7 +38,7 @@ fn finds_the_last_scheduled_moment_in_local_time() {
         Some(datetime!(2026-12-10 13:00 UTC))
     );
     let weekly = BackupSchedule {
-        repeat: Repeat::Weekly(Weekday::Sunday),
+        repeat: BackupRepeat::Weekly(Weekday::Sunday),
         ..daily(3)
     };
     assert_eq!(
@@ -93,4 +93,25 @@ fn flags_missing_and_old_copies() {
     assert_eq!(stale.len(), 2);
     assert_eq!(stale[0], app);
     assert_eq!(stale_items(&subjects[..2], &snaps, now, None), vec![]);
+}
+
+#[test]
+fn monthly_uses_the_last_day_of_short_months() {
+    let schedule = BackupSchedule {
+        repeat: BackupRepeat::Monthly(31),
+        ..daily(3)
+    };
+    assert_eq!(
+        schedule.next_occurrence(datetime!(2027-02-01 00:00 UTC), UtcOffset::UTC),
+        Some(datetime!(2027-02-28 03:00 UTC))
+    );
+    assert_eq!(
+        schedule.next_occurrence(datetime!(2028-02-01 00:00 UTC), UtcOffset::UTC),
+        Some(datetime!(2028-02-29 03:00 UTC))
+    );
+    assert_eq!(
+        schedule.last_occurrence(datetime!(2027-03-01 00:00 UTC), UtcOffset::UTC),
+        Some(datetime!(2027-02-28 03:00 UTC))
+    );
+    assert_eq!(schedule.max_age(), Some(Duration::from_secs(32 * 86_400)));
 }

@@ -2,8 +2,9 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 
-use super::Subject;
+use super::{BackupProfile, Subject};
 use crate::DomainError;
+use crate::files::RelativePath;
 
 /// The host paths one item is copied from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -20,4 +21,13 @@ pub struct SourcePaths {
 #[async_trait]
 pub trait BackupSources: Send + Sync {
     async fn paths(&self, subject: &Subject) -> Result<SourcePaths, DomainError>;
+    /// Source paths for a run, applying its profile and excluding all repositories.
+    async fn paths_for_backup(
+        &self,
+        subject: &Subject,
+        _profile: BackupProfile,
+        _destinations: &[RelativePath],
+    ) -> Result<SourcePaths, DomainError> {
+        self.paths(subject).await
+    }
 }

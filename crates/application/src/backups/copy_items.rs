@@ -2,7 +2,7 @@
 
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, ContainerAction};
-use lar_domain::backups::{BackupPlan, BackupRun, ItemOutcome, ItemResult, RunState, Subject};
+use lar_domain::backups::{BackupPlan, BackupProfile, BackupRun, ItemOutcome, ItemResult, RunState, Subject};
 
 use super::BackupDeps;
 use super::activity::failure_code;
@@ -15,7 +15,33 @@ pub(super) async fn copy_plan(deps: &BackupDeps, plan: &BackupPlan, mut run: Bac
         Ok(subjects) => subjects,
         Err(e) => {
             tracing::warn!(error = %e, "backup: could not list the apps");
-            vec![Subject::System]
+            // Fail the run explicitly; never silently replace the requested selection.
+            run.items.push(ItemResult {
+                subject: Subject::AppList,
+                outcome: ItemOutcome::Failed {
+                    code: failure_code(&e),
+                },
+                skipped: Vec::new(),
+            });
+            let mut remaining = Vec::new();
+            if plan.settings.system
+                || !matches!(
+                    plan.settings.profile,
+                    BackupProfile::Legacy | BackupProfile::Custom
+                )
+            {
+                remaining.push(Subject::System);
+            }
+            if matches!(
+                plan.settings.profile,
+                BackupProfile::Legacy | BackupProfile::Custom
+            ) {
+                remaining.extend(plan.settings.folders.iter().cloned().map(Subject::Folder));
+            }
+            if plan.settings.profile == BackupProfile::Full {
+                remaining.push(Subject::Files);
+            }
+            remaining
         }
     };
     for subject in subjects {
@@ -43,15 +69,33 @@ async fn save(deps: &BackupDeps, run: &BackupRun) {
 pub(super) async fn subjects(deps: &BackupDeps, plan: &BackupPlan) -> Result<Vec<Subject>, DomainError> {
     let settings = &plan.settings;
     let mut subjects = Vec::new();
-    if settings.system {
+    if settings.system || !matches!(settings.profile, BackupProfile::Legacy | BackupProfile::Custom) {
         subjects.push(Subject::System);
     }
-    for app in deps.apps.list().await? {
-        if settings.apps.includes(&app.id) {
-            subjects.push(Subject::App(app.id));
+    let include_apps = match settings.profile {
+        BackupProfile::System => false,
+        BackupProfile::AppSettings | BackupProfile::Full => true,
+        _ => settings.apps != lar_domain::backups::AppSelection::Only(Vec::new()),
+    };
+    if include_apps {
+        for app in deps.apps.list().await? {
+            if matches!(settings.profile, BackupProfile::AppSettings | BackupProfile::Full)
+                || settings.apps.includes(&app.id)
+            {
+                subjects.push(if settings.profile == BackupProfile::AppSettings {
+                    Subject::AppSettings(app.id)
+                } else {
+                    Subject::App(app.id)
+                });
+            }
         }
     }
-    subjects.extend(settings.folders.iter().cloned().map(Subject::Folder));
+    if matches!(settings.profile, BackupProfile::Legacy | BackupProfile::Custom) {
+        subjects.extend(settings.folders.iter().cloned().map(Subject::Folder));
+    }
+    if settings.profile == BackupProfile::Full {
+        subjects.push(Subject::Files);
+    }
     Ok(subjects)
 }
 
@@ -79,10 +123,22 @@ async fn copy_subject(
     subject: &Subject,
     skipped: &mut Vec<String>,
 ) -> Result<ItemOutcome, DomainError> {
-    let sources = deps.sources.paths(subject).await?;
+    let destinations = if matches!(plan.settings.profile, BackupProfile::Full | BackupProfile::Custom) {
+        deps.plans.list().await?.into_iter().map(|p| p.folder).collect()
+    } else {
+        Vec::new()
+    };
+    let sources = deps
+        .sources
+        .paths_for_backup(subject, plan.settings.profile, &destinations)
+        .await?;
     skipped.extend(sources.skipped.iter().map(|p| p.display().to_string()));
     let stopped = match subject {
-        Subject::App(id) if plan.settings.stop_apps => stop_if_running(deps, id).await?,
+        Subject::App(id)
+            if plan.settings.stop_apps && plan.settings.profile != BackupProfile::AppSettings =>
+        {
+            stop_if_running(deps, id).await?
+        }
         _ => None,
     };
     let copied = deps

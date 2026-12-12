@@ -261,7 +261,10 @@ pub struct Sources;
 impl BackupSources for Sources {
     async fn paths(&self, subject: &Subject) -> Result<SourcePaths, DomainError> {
         let paths = match subject {
+            Subject::AppList => vec![],
             Subject::System => vec![PathBuf::from("/data")],
+            Subject::Files => vec![PathBuf::from("/DATA")],
+            Subject::AppSettings(id) => vec![PathBuf::from(format!("/data/apps/{id}/docker-compose.yml"))],
             Subject::App(id) => vec![PathBuf::from(format!("/DATA/AppData/{id}"))],
             Subject::Folder(p) => vec![PathBuf::from(format!("/DATA/{p}"))],
         };

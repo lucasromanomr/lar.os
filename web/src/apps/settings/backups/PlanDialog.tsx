@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import type { AppDto } from "@/api/generated/AppDto";
 import type { PlanDto } from "@/api/generated/PlanDto";
-import { Button, Dialog, TextField } from "@/design";
+import { Button, Sheet, SheetFooter, TextField } from "@/design";
 import { type MessageKey, t } from "@/i18n";
 import { PlanContentFields } from "./PlanContentFields";
 import { type PlanErrors, type PlanForm, emptyPlanForm, formFromPlan, validatePlan } from "./planForm";
@@ -30,6 +30,7 @@ export function PlanDialog({ plan, apps, onCancel, onSave }: Props) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     const found = validatePlan(form, creating);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -39,12 +40,8 @@ export function PlanDialog({ plan, apps, onCancel, onSave }: Props) {
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onCancel()}
-      title={creating ? t("settings.backups.form.addTitle") : t("settings.backups.form.editTitle", { name: plan.settings.name })}
-      actions={<>
-        <Button onClick={onCancel}>{t("common.cancel")}</Button>
-        <Button variant="primary" type="submit" form="lar-backup-form" disabled={saving}>{t("settings.backups.form.save")}</Button>
-      </>}>
+    <Sheet open closeLabel={t("common.close")} onOpenChange={(open) => !open && !saving && onCancel()}
+      title={creating ? t("settings.backups.form.addTitle") : t("settings.backups.form.editTitle", { name: plan.settings.name })}>
       <form id="lar-backup-form" className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
         <TextField label={t("settings.backups.form.name")} value={form.name} autoComplete="off" autoFocus
           placeholder={t("settings.backups.form.namePlaceholder")}
@@ -60,10 +57,13 @@ export function PlanDialog({ plan, apps, onCancel, onSave }: Props) {
           <p className={styles.warning}>{t("settings.backups.form.passwordWarning")}</p>
         </>}
         <PlanContentFields form={form} apps={apps} set={set} />
-        <ScheduleFields form={form} error={errors.time} set={set} />
+        <ScheduleFields form={form} error={errors.time} dayError={errors.dayOfMonth} set={set} />
         <RetentionFields form={form} error={errors.retention} set={set} />
-        {serverError && <p className={styles.error} role="alert">{serverError}</p>}
       </form>
-    </Dialog>
+      <SheetFooter start={serverError && <p className={styles.error} role="alert">{serverError}</p>}>
+        <Button variant="plain" onClick={onCancel} disabled={saving}>{t("common.cancel")}</Button>
+        <Button variant="primary" type="submit" form="lar-backup-form" disabled={saving}>{t("settings.backups.form.save")}</Button>
+      </SheetFooter>
+    </Sheet>
   );
 }

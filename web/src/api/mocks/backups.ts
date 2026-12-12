@@ -11,7 +11,7 @@ const MiB = 1024 ** 2;
 const day = (n: number) => new Date(Date.UTC(2026, 11, 11 - n, 3, 0)).toISOString();
 
 const settings: PlanSettingsDto = {
-  name: "Diário", system: true, allApps: true, apps: [], folders: ["Documents"], stopApps: true,
+  profile: "legacy", name: "Diário", system: true, allApps: true, apps: [], folders: ["Documents"], stopApps: true,
   retention: { last: 3, daily: 7, weekly: 4, monthly: 6 },
   schedule: { enabled: true, repeat: "daily", time: "03:00" }, restoreTest: true,
 };

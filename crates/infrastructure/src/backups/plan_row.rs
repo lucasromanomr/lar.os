@@ -5,11 +5,11 @@ use std::time::{Duration, SystemTime};
 use lar_domain::DomainError;
 use lar_domain::apps::AppId;
 use lar_domain::backups::{
-    AppSelection, BackupPassword, BackupPlan, BackupSchedule, PlanId, PlanSettings, RestoreTest, Retention,
-    Subject, TestOutcome,
+    AppSelection, BackupPassword, BackupPlan, BackupProfile, BackupRepeat, BackupSchedule, PlanId,
+    PlanSettings, RestoreTest, Retention, Subject, TestOutcome,
 };
 use lar_domain::files::RelativePath;
-use lar_domain::power::{Repeat, TimeOfDay, parse_weekday, weekday_name};
+use lar_domain::power::{TimeOfDay, parse_weekday, weekday_name};
 
 /// The columns every query reads, as a literal so queries stay static strings.
 macro_rules! columns {
@@ -17,13 +17,14 @@ macro_rules! columns {
         "id, name, folder, password, system, apps_all, apps, folders, \
          keep_last, keep_daily, keep_weekly, keep_monthly, stop_apps, created_at, \
          schedule_enabled, schedule_weekday, schedule_minute, restore_test, schedule_since, \
-         test_at, test_code, test_restored, test_stale"
+         test_at, test_code, test_restored, test_stale, profile"
     };
 }
 pub(super) use columns;
 
 #[derive(sqlx::FromRow)]
 pub(super) struct Row {
+    profile: String,
     id: i64,
     name: String,
     folder: String,
@@ -80,8 +81,15 @@ impl Row {
 
     fn schedule(&self) -> Result<BackupSchedule, DomainError> {
         let repeat = match self.schedule_weekday.as_deref() {
-            None => Repeat::Daily,
-            Some(day) => Repeat::Weekly(parse_weekday(day).map_err(stored)?),
+            None => BackupRepeat::Daily,
+            Some(day) if day.starts_with("monthly:") => {
+                let n = day[8..].parse::<u8>().map_err(stored)?;
+                if !(1..=31).contains(&n) {
+                    return Err(stored("invalid monthly day"));
+                }
+                BackupRepeat::Monthly(n)
+            }
+            Some(day) => BackupRepeat::Weekly(parse_weekday(day).map_err(stored)?),
         };
         Ok(BackupSchedule {
             enabled: self.schedule_enabled,
@@ -118,6 +126,7 @@ impl TryFrom<Row> for BackupPlan {
         Ok(Self {
             id: PlanId(r.id),
             settings: PlanSettings {
+                profile: BackupProfile::parse(&r.profile).map_err(stored)?,
                 apps: r.apps()?,
                 schedule: r.schedule()?,
                 folders: folders
@@ -157,10 +166,11 @@ pub(super) fn lists(s: &PlanSettings) -> (bool, String, String) {
 }
 
 /// The weekday column of a schedule.
-pub(super) fn weekday(s: &BackupSchedule) -> Option<&'static str> {
+pub(super) fn weekday(s: &BackupSchedule) -> Option<String> {
     match s.repeat {
-        Repeat::Daily => None,
-        Repeat::Weekly(day) => Some(weekday_name(day)),
+        BackupRepeat::Daily => None,
+        BackupRepeat::Weekly(day) => Some(weekday_name(day).to_owned()),
+        BackupRepeat::Monthly(day) => Some(format!("monthly:{day}")),
     }
 }
 

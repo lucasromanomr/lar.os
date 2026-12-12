@@ -7,24 +7,27 @@ import styles from "./Backups.module.css";
 type Props = {
   form: PlanForm;
   error?: MessageKey;
+  dayError?: MessageKey;
   set: (patch: Partial<PlanForm>) => void;
 };
 
-/** When a plan runs by itself (off, every day or once a week, at a time) and its monthly restore test. */
-export function ScheduleFields({ form, error, set }: Props) {
-  const modes = (["off", "daily", "weekly"] as const).map((value) => ({ value, label: t(`settings.backups.form.repeat.${value}`) }));
+/** Manual, daily, weekly or monthly schedules and the independent monthly restore test. */
+export function ScheduleFields({ form, error, dayError, set }: Props) {
+  const modes = (["off", "daily", "weekly", "monthly"] as const).map((value) => ({ value, label: t(`settings.backups.form.repeat.${value}`) }));
   const days = WEEKDAYS.map((value) => ({ value, label: weekdayName(value, locale) }));
   return (
     <>
       <div className={styles.repeatRow}>
         {t("settings.backups.form.repeat")}
-        <Segmented label={t("settings.backups.form.repeat")} options={modes} value={form.repeat} onChange={(repeat) => set({ repeat })} />
+        <Segmented className={styles.scheduleModes} label={t("settings.backups.form.repeat")} options={modes} value={form.repeat} onChange={(repeat) => set({ repeat })} />
       </div>
       {form.repeat !== "off" && (
         <div className={styles.scheduleRow}>
           {form.repeat === "weekly" && (
             <Select label={t("settings.backups.form.weekday")} options={days} value={form.weekday} onChange={(weekday) => set({ weekday })} />
           )}
+          {form.repeat === "monthly" && <TextField label={t("settings.backups.form.dayOfMonth")} type="number" min="1" max="31" value={form.dayOfMonth}
+            onChange={(e) => set({ dayOfMonth: e.currentTarget.value })} error={dayError ? t(dayError) : undefined} />}
           <TextField label={t("settings.backups.form.time")} type="time" value={form.time}
             onChange={(e) => set({ time: e.currentTarget.value })} error={error ? t(error) : undefined} />
         </div>

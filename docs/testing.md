@@ -57,7 +57,7 @@ additional steps from the net changes against the PR base. Shared Rust dependenc
 migrations and server wiring select both real integrations. A partial checkout that cannot
 compare the base selects the extra checks. Design checks always scan the whole web app.
 
-- The backup step installs restic on the runner. The four real tests fail if it cannot run.
+- The backup step installs restic and rclone. It exercises encrypted downloads and uses a local rclone alias for uploads without cloud credentials.
 - The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
   Tests that install a mutable third-party catalog remain available separately.
 - Changes to the updater, package scripts or Vite entry files and static resources run a web OTA integration.
