@@ -243,3 +243,25 @@ fn exclude_patterns_quote_glob_characters() {
 
 #[path = "replica_integration.rs"]
 mod replica_integration;
+
+#[tokio::test]
+async fn availability_uses_the_backup_environment_and_requires_a_successful_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let fake = root.join("restic");
+    let engine = ResticEngine::new(
+        fake.clone(),
+        root.to_owned(),
+        root.join("cache"),
+        root.join("scratch"),
+    );
+    assert!(!engine.available().await);
+    let script = r#"#!/bin/sh
+test "$1" = version && test "$PATH" = /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin && test -z "$RESTIC_PASSWORD"
+"#;
+    std::fs::write(&fake, script).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(engine.available().await);
+    std::fs::write(&fake, "#!/bin/sh\nexit 1\n").unwrap();
+    assert!(!engine.available().await);
+}

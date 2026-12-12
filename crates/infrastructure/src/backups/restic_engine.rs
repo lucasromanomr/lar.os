@@ -103,13 +103,14 @@ async fn is_empty(dir: &Path) -> Result<bool, DomainError> {
 #[async_trait]
 impl BackupEngine for ResticEngine {
     async fn available(&self) -> bool {
-        tokio::process::Command::new(&self.program)
+        let mut probe = super::restic_command::system_command(&self.program);
+        let status = probe
             .arg("version")
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
-            .status()
-            .await
-            .is_ok_and(|s| s.success())
+            .status();
+        matches!(tokio::time::timeout(Duration::from_secs(10), status).await, Ok(Ok(exit)) if exit.success())
     }
 
     async fn open_or_init(&self, repo: &BackupRepo) -> Result<RepoOpening, DomainError> {

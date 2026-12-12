@@ -8,6 +8,21 @@ use std::time::Duration;
 use lar_domain::DomainError;
 use tokio::process::Command;
 
+/// Use the same executable lookup for the availability probe and the work it enables.
+pub(super) fn system_command(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    command
+        .env_clear()
+        .env(
+            "PATH",
+            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        )
+        .env("HOME", "/root")
+        .env("LC_ALL", "C")
+        .kill_on_drop(true);
+    command
+}
+
 /// What a finished restic printed.
 #[derive(Debug)]
 pub(super) struct Output {
@@ -74,23 +89,15 @@ impl Restic<'_> {
 
     /// Build a process with the same private repository settings for streaming commands.
     pub(super) fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(self.program);
+        let mut command = system_command(self.program);
         command
             .args(args)
-            .env_clear()
-            .env(
-                "PATH",
-                "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            )
-            .env("HOME", "/root")
-            .env("LC_ALL", "C")
             .env("RESTIC_REPOSITORY", &self.repo)
             .env("RESTIC_PASSWORD", self.password)
             .env("RESTIC_CACHE_DIR", self.cache)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+            .stderr(Stdio::piped());
         command
     }
 
