@@ -21,7 +21,7 @@
     <string name="blocked">Android could not start the service. Keep LarOS open and try again.</string>
     <string name="browser_error">Could not open the panel. Check that a web browser is installed.</string>
     <string name="battery">Running the server uses battery. Keep the device plugged in for longer sessions.</string>
-    <string name="backup">Uninstalling deletes the local disk. Stop the server and make an external backup first.</string>
+    <string name="backup">Uninstalling deletes the local disk. Save an external backup before stopping the server.</string>
     <string name="notifications_off">Notifications are off. Return to this app to stop the server.</string>
     <string name="channel">Local server</string>
     <string name="notification_hint">Tap to view server controls.</string>

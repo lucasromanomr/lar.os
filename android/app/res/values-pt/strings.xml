@@ -12,7 +12,7 @@
     <string name="booting">Iniciando servidor…</string>
     <string name="booting_hint">Aguardando a resposta do painel. Você pode voltar quando o servidor estiver pronto.</string>
     <string name="ready">Servidor em execução</string>
-    <string name="ready_hint">Abra o painel no navegador deste dispositivo. O servidor continua funcionando quando você sai do app.</string>
+    <string name="ready_hint">Abra o painel no navegador deste dispositivo. O Android pode parar o servidor se faltar memória.</string>
     <string name="stopping">Parando servidor…</string>
     <string name="stopping_hint">Aguarde o servidor parar antes de desligar o dispositivo ou copiar os dados.</string>
     <string name="failed">Servidor interrompido</string>
@@ -20,7 +20,7 @@
     <string name="blocked">O Android não conseguiu iniciar o serviço. Mantenha o LarOS aberto e tente novamente.</string>
     <string name="browser_error">Não foi possível abrir o painel. Verifique se há um navegador instalado.</string>
     <string name="battery">O servidor consome bateria. Para usá-lo por mais tempo, mantenha o dispositivo conectado à energia.</string>
-    <string name="backup">Desinstalar apaga o disco local. Antes disso, pare o servidor e faça um backup externo.</string>
+    <string name="backup">Desinstalar apaga o disco local. Salve um backup externo antes de parar o servidor.</string>
     <string name="notifications_off">As notificações estão desativadas. Volte a este app para parar o servidor.</string>
     <string name="channel">Servidor local</string>
     <string name="notification_hint">Toque para ver os controles do servidor.</string>

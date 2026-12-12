@@ -21,8 +21,8 @@ allow another attempt. Keep the service private and notification intents
 explicit and immutable. Store no logs, passwords or panel addresses in
 preferences. Exclude the private disk from Android backups.
 
-Running the server uses battery. Stop it before making an external backup and
-save that backup before uninstalling. Uninstalling removes the local disk.
+Running the server uses battery. Save a backup externally before stopping
+the server and uninstalling. Uninstalling removes the local disk.
 
 ## Checks
 
