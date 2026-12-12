@@ -62,7 +62,9 @@ if it is missing locally.
 - The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
   Tests that install a mutable third-party catalog remain available separately.
 - Changes to the updater, package scripts or Vite entry files and static resources run a web OTA integration.
-  It builds revision 1, downloads it over loopback, verifies the checksum and restores the original UI
+  Run `bash scripts/test-package-delta.sh` with zstd, gzip and Python 3.11+ to test the differential
+  download, including modified files and corrupt patches. The interface test builds revision 1,
+  downloads it over loopback, verifies the checksum and restores the original UI
   in a temporary directory. See [releasing.md](releasing.md#optional-interface-revisions) for the commands.
 - The installer and site step uses local fixtures for package availability and the browser clipboard.
 - The design step checks space, radius and control token references across the app

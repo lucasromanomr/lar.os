@@ -11,7 +11,7 @@ Versions follow [semver](https://semver.org): a beta is lower than the stable ve
 
 ## What a release is
 
-A GitHub Release with tag `v<version>`, marked **pre-release** for betas, whose notes come from `docs/releases/<version>.md`, with four files:
+A GitHub Release with tag `v<version>`, marked **pre-release** for betas, whose notes come from `docs/releases/<version>.md`, with four required files:
 
 ```
 lar-<version>-aarch64.tar.gz         Raspberry Pi 4/5 and other arm64 machines
@@ -24,6 +24,24 @@ Each archive holds one folder `lar-<version>-<arch>/` with `bin/lar`, `web/`, `i
 
 These names are a contract: the in-app updater (`docs/features/updates.md`) and the installer (`deploy/get.sh`) look for exactly them.
 
+## Optional differential downloads
+
+The public workflow selects the latest earlier release on the channel. When a
+patch is smaller than the complete download, it also publishes
+`lar-<version>-<arch>.from-<previous>.zst` and a `.zst.sha256` sidecar. The
+two lines identify the patch and the reference bytes from the previous binary
+and bundled web files. The reference comes from the installed server, so it
+does not need to keep an old archive. Only the exact version and CPU qualify.
+
+To test locally with Python 3.11+, zstd and GNU gzip, put both complete archives
+and their SHA-256 files in one folder. Run `python3 scripts/package-delta.py
+<previous.tar.gz> <target.tar.gz>` with the original filenames. The tool decodes
+the patch and checks the recompressed archive against the target checksum before
+writing the pair. The updater verifies that same checksum before normal installation.
+If zstd or gzip is unavailable, files have changed or a patch fails verification,
+the server downloads the complete package instead. The installer and older
+servers continue to use the full archives.
+
 ## Cutting a release
 
 The owner runs these commands from his machine with the GitHub CLI signed in.
@@ -35,7 +53,7 @@ git switch main && git pull
 scripts/release.sh publish                 # start the packaged release for v0.2.0-beta.1
 ```
 
-- In a **public repository**, `publish` creates `v<version>` from `origin/main` and pushes the tag. The Release workflow builds both archives and their checksum files, then publishes the GitHub Release with all four files. Use `gh run watch --exit-status` and select the Release run for the tag.
+- In a **public repository**, `publish` creates `v<version>` from `origin/main` and pushes the tag. The Release workflow builds both archives and their checksum files, checks any smaller patches against the previous release, then publishes the packages, checksums and eligible patches. Use `gh run watch --exit-status` and select the Release run for the tag.
 - In a **private repository**, `publish` builds both archives and their checksum files locally, then publishes the GitHub Release with all four files. GitHub Actions jobs are skipped to save paid minutes.
 
 For a public repository, run **Actions › Release › Run workflow** with `tag` set to an existing `v<version>` to rebuild its packages. The workflow replaces the files if the release exists, or publishes it with the files if it is missing.
@@ -83,7 +101,7 @@ scenario in the release PR.
 - [ ] Both candidate archives pass the checksum, contents and CPU checks
 - [ ] For a stable release: the real-hardware scenarios pass on ARM64 and x86_64
 - [ ] For a stable release: the last beta ran on a real Raspberry Pi for at least a day
-- [ ] After publishing: the four files are attached, and a server on the channel shows the update
+- [ ] After publishing: the four required files and any verified patches are attached, and a server on the channel shows the update
 
 ## Optional interface revisions
 

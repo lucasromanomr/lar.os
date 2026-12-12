@@ -1,5 +1,5 @@
 # Builds both release packages when a version tag is pushed, then publishes
-# the GitHub Release with all four files. Manual runs can replace these files.
+# the GitHub Release with full packages and eligible deltas. Manual runs can replace these files.
 #   lar-<version>-aarch64.tar.gz(.sha256), lar-<version>-x86_64.tar.gz(.sha256)
 # Those names are what the in-app updater and deploy/get.sh download.
 #
@@ -51,14 +51,18 @@ jobs:
         run: |
           python3 scripts/smoke-release.py --check-only "dist/lar-${TAG#v}-aarch64.tar.gz"
           python3 scripts/smoke-release.py "dist/lar-${TAG#v}-x86_64.tar.gz"
+      - name: Build and round-trip smaller full-package updates
+        run: bash scripts/release-deltas.sh "${TAG#v}"
       - name: Publish release with packages
         run: |
+          shopt -s nullglob
+          assets=(dist/lar-*.tar.gz dist/lar-*.tar.gz.sha256 dist/lar-*.zst dist/lar-*.zst.sha256)
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] && gh release view "$TAG" >/dev/null; then
-            gh release upload "$TAG" --clobber dist/lar-*.tar.gz dist/lar-*.tar.gz.sha256
+            gh release upload "$TAG" --clobber "${assets[@]}"
           else
             version=${TAG#v}
             pre=()
             if [[ "$version" == *-* ]]; then pre=(--prerelease); fi
             gh release create "$TAG" --verify-tag --title "LarOS $version" --notes-file "docs/releases/$version.md" \
-              "${pre[@]}" dist/lar-*.tar.gz dist/lar-*.tar.gz.sha256
+              "${pre[@]}" "${assets[@]}"
           fi

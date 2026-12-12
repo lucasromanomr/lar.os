@@ -18,7 +18,7 @@ mod window;
 
 pub use codes::UpdateError;
 pub use install_progress::{InstallJournal, InstallLogLine, InstallOutcome, InstallProgress, InstallStep};
-pub use package::{PackageRef, arch_name, parse_checksum};
+pub use package::{DeltaRef, PackageRef, arch_name, parse_checksum};
 pub use package_fetcher::{PackageFetcher, Progress};
 pub use package_unpacker::PackageUnpacker;
 pub use release::{LatestReleases, MAX_NOTES_CHARS, Release, ReleaseAsset, truncate_notes};

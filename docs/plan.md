@@ -118,6 +118,7 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 - Update by prebuilt binary with atomic swap and automatic rollback ✅: in-app check, download, SHA-256 check and detached `install.sh --upgrade` (`docs/features/updates.md`); the swap and rollback live in `install.sh`.
 - Public release ✅ in the repository, settings pending: PolyForm Strict license + CLA, CONTRIBUTING, SECURITY, issue forms, CI and release workflows (skipped while private), `scripts/release.sh`, `docs/releasing.md`; last steps in `docs/going-public.md`.
 - Persistent self-update progress and rollback outcome in Settings and the dashboard ✅.
+- Full-release differential downloads for matching installed versions, with complete package verification and fallback.
 - Optional web-only OTA with exact server compatibility and a way back to the bundled interface ✅.
 - Bilingual public project site with requirements, a blog and live GitHub release notes ✅; see `docs/features/project-site.md`.
 - Copyable bilingual prompt for checking a machine and installing LarOS with an AI assistant ✅.

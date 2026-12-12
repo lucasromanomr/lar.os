@@ -33,6 +33,7 @@ LarOS installs as one program. Some features call programs from your system; wit
 | Network and Wi-Fi settings | NetworkManager | preinstalled on Raspberry Pi OS Bookworm; `sudo apt install network-manager` |
 | Video and music playback, thumbnails | ffmpeg | `sudo apt install ffmpeg` |
 | Cloud drives | rclone | `sudo apt install rclone` |
+| Smaller in-app updates | zstd and GNU gzip | `sudo apt install zstd gzip` (complete downloads work without zstd) |
 | Backups | restic (0.14 or later) | `sudo apt install restic` if the available version is 0.14 or newer |
 | Tailscale remote access | Tailscale | see tailscale.com/download |
 | — always | `curl` and the system CA certificates | `sudo apt install curl ca-certificates` |

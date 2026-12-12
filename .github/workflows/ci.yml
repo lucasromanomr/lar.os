@@ -70,6 +70,7 @@ jobs:
       - name: Web OTA package, install and restore
         if: steps.areas.outputs.web_ota == 'true'
         run: |
+          bash scripts/test-package-delta.sh
           scripts/build-web-ota.sh 1
           cargo test --locked -p lar-infrastructure --lib install_built_interface_and_restore -- --ignored
       - name: Install restic

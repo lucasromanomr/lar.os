@@ -138,6 +138,7 @@ async fn install_built_interface_and_restore() {
     let base = format!("http://{}", listener.local_addr().unwrap());
     let task = tokio::spawn(async move { axum::serve(listener, routes).await });
     let package = PackageRef {
+        delta: None,
         version: Version::parse(&web.version).unwrap(),
         top_dir,
         file_name,
