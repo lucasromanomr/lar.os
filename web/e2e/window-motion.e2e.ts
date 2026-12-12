@@ -25,7 +25,7 @@ async function sample(button: Locator) {
     const end = measure();
     const inert = frame.inert;
     animation.finish();
-    return { before, start, middle, end, inert };
+    return { before, start, middle, end, inert, duration };
   });
 }
 
@@ -66,6 +66,12 @@ for (const width of [820, 1440]) {
       expect(Math.abs(down.end.x + down.end.width / 2 - target.x - target.width / 2)).toBeLessThan(3);
       expect(Math.abs(down.end.y + down.end.height / 2 - target.y - target.height / 2)).toBeLessThan(3);
       const up = await sample(dock);
+      // A fraction of a millisecond can still be seeked, but would disappear within a frame.
+      for (const step of [max, back, down, up]) {
+        expect(step.duration).toBeGreaterThanOrEqual(100);
+        expect(step.duration).toBeLessThan(600);
+      }
+      expect(down.duration).toBeGreaterThan(up.duration);
       expect(up.start.width).toBeCloseTo(down.end.width, 0);
       expect(up.middle.width).toBeGreaterThan(up.start.width);
       expect(up.middle.width).toBeLessThan(up.end.width);

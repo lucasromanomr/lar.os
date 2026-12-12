@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 
 type Box = Pick<DOMRect, "left" | "top" | "width" | "height">;
-type Flight = { frame: HTMLElement; from: Box; kind: "place" | "minimize" | "restore" };
+type Flight = { frame: HTMLElement; from: Box; opacity: number; kind: "place" | "minimize" | "restore" };
 const running = new WeakMap<HTMLElement, Animation>();
 
 /** A pointer gesture must never compete with a previous placement. */
@@ -34,12 +34,14 @@ function fit(box: Box, layout: Box) {
   return `translate(${x}px, ${y}px) scale(${box.width / layout.width}, ${box.height / layout.height})`;
 }
 
-function play(id: string, { frame, from, kind }: Flight, settle: (id: string) => void) {
+function play(id: string, { frame, from, opacity, kind }: Flight, settle: (id: string) => void) {
   if (!frame.isConnected || frame.hidden || frame.dataset.leaving === "close") return;
   const minimizing = kind === "minimize";
   if (minimizing !== (frame.dataset.leaving === "minimize")) return;
   const style = getComputedStyle(frame);
-  const duration = parseFloat(style.getPropertyValue(minimizing ? "--duration-slow" : "--duration-base"));
+  // Production CSS can shorten 380ms to .38s. The Web Animations API always takes milliseconds.
+  const token = style.getPropertyValue(minimizing ? "--duration-slow" : "--duration-base").trim();
+  const duration = parseFloat(token) * (token.endsWith("ms") ? 1 : 1000);
   if (!duration || !frame.animate) {
     if (minimizing) settle(id);
     return;
@@ -55,7 +57,7 @@ function play(id: string, { frame, from, kind }: Flight, settle: (id: string) =>
   const end = minimizing && dock ? dock : layout;
   const easing = style.getPropertyValue(minimizing ? "--ease-in-out" : "--ease-out").trim();
   const animation = frame.animate([
-    { transform: fit(start, layout), opacity: kind === "restore" ? 0 : 1 },
+    { transform: fit(start, layout), opacity: kind === "restore" ? 0 : opacity },
     { transform: fit(end, layout), opacity: minimizing ? 0 : 1 },
   ], { duration, easing, fill: minimizing ? "forwards" : "none" });
   animation.id = `window-${kind}`;
@@ -79,8 +81,9 @@ export function useFrameMotion(settle: (id: string) => void) {
     const frame = document.querySelector<HTMLElement>(`[data-window="${CSS.escape(id)}"]`);
     if (!frame || (kind === "restore" && !frame.hidden && !frame.dataset.leaving)) return;
     const from = frame.getBoundingClientRect();
+    const opacity = running.has(frame) ? Number(getComputedStyle(frame).opacity) : 1;
     stopFlight(frame);
     if (kind === "close") pending.current.delete(id);
-    else pending.current.set(id, { frame, from, kind: kind === "restore" && !frame.hidden ? "place" : kind });
+    else pending.current.set(id, { frame, from, opacity, kind: kind === "restore" && !frame.hidden ? "place" : kind });
   }, []);
 }
