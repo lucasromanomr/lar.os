@@ -4,17 +4,16 @@ import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import { dateText, kindText, sizeText } from "../lib/messages";
 import { resultFolder } from "../lib/search";
-import type { Sort, SortKey } from "../lib/sort";
+import { SORT_KEYS, type Sort, type SortKey } from "../lib/sort";
 import { FileIcon } from "./FileIcon";
 import { ShareBadge } from "./ShareBadge";
 import { TagDots } from "./TagDots";
-import { SORT_KEYS } from "./folderMenus";
 import { entryItems } from "./entryMenu";
 import { pressProps, type EntriesViewProps } from "./entryPress";
 import styles from "./FileList.module.css";
 
 export type FileListProps = EntriesViewProps & {
-  sort: Sort;
+  sort: Sort | null;
   onSort: (key: SortKey) => void;
   /** Search results: each row also names its folder, relative to this one. */
   searchBase?: string;
@@ -28,14 +27,14 @@ function Location({ path, base }: { path: string; base: string }) {
 /** List view with sortable columns. Narrow panels keep only the name, with details below it. */
 export function FileList(props: FileListProps) {
   const { entries, selected, handlers, sort, onSort, searchBase } = props;
-  const Arrow = sort.ascending ? ChevronUp : ChevronDown;
+  const Arrow = sort?.ascending ? ChevronUp : ChevronDown;
   return (
     <div className={styles.list} role="group" aria-label={t("files.view.list")}>
       <div className={styles.header}>
         {SORT_KEYS.map((key) => (
-          <button key={key} type="button" className={styles.column} data-col={key} data-sorted={sort.key === key || undefined} onClick={() => onSort(key)}>
+          <button key={key} type="button" className={styles.column} data-col={key} data-sorted={sort?.key === key || undefined} onClick={() => onSort(key)}>
             {t(`files.sort.${key}`)}
-            {sort.key === key && (
+            {sort?.key === key && (
               <>
                 <Arrow aria-hidden="true" />
                 <span className="sr-only">{t(sort.ascending ? "files.sort.ascending" : "files.sort.descending")}</span>

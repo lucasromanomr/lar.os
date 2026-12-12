@@ -1,9 +1,14 @@
 import { useCallback, useMemo, useState } from "react";
-import { back, current, forward, startHistory, visit, type Location } from "../lib/history";
+import { useFilesPrefs } from "./useFilesPrefs";
+import { back, current, forward, startHistory, visit, withoutRecents, type Location } from "../lib/history";
 
 /** Current location plus back/forward over the visit history. */
 export function useHistoryNav() {
-  const [history, setHistory] = useState(startHistory);
+  const { showRecents } = useFilesPrefs();
+  const [stored, setHistory] = useState(startHistory);
+  const history = showRecents ? stored : withoutRecents(stored);
+  // Prune before rendering so neither the old list nor a back/forward target can leak through.
+  if (history !== stored) setHistory(history);
   const go = useCallback((to: Location) => setHistory((h) => visit(h, to)), []);
   const goBack = useCallback(() => setHistory(back), []);
   const goForward = useCallback(() => setHistory(forward), []);

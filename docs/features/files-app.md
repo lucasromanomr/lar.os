@@ -13,7 +13,7 @@ Browse, upload, download and organise the server's files from the browser, on de
   - At the bottom, disk usage: the biggest disk the system metrics report, with a bar and "x free of y". Known shortcut: the client does not know which disk holds the files root, so it shows the biggest one.
 - **Collapsing the sidebar**: in a wide window the button at the top of the sidebar hides it and a toolbar button brings it back; the choice is remembered per device (`useSidebarOpen("files")`). A narrow window shows the sidebar as a floating panel that always starts closed.
 - **Toolbar**: back and forward, the folder name (its menu jumps to any enclosing folder), search in the folder, view mode (icons or list), sort, new folder and upload.
-- **Content**: an icon grid (images show a thumbnail) or a list with Name, Date Modified, Size and Kind columns. Clicking a column header sorts by it; clicking again flips the direction. Folders always come before files, whatever the order.
+- **Content**: an icon grid (images show a thumbnail) or a list with Name, Date Modified, Size and Kind columns. Clicking a column header sorts by it; clicking again flips the direction. By default folders come before files in either direction.
 
 ## Navigation
 - History is a stack with a cursor: opening a folder drops the "forward" part; back and forward move along the stack.
@@ -63,9 +63,10 @@ Browse, upload, download and organise the server's files from the browser, on de
 
 ## Recents
 
-- **Recents**, first under Favorites, lists the files opened on this device, newest first (up to 40). Like Finder, each device keeps its own list (`localStorage` key `lar.files.recents`); folders are not recorded.
+- **Recents**, first under Favorites, lists the files opened on this device, newest first (up to 40). Each signed-in username has its own list in this browser. Folders are never recorded. Old shared history has no known owner and is never displayed or imported.
 - Opening Recents lists each file's folder once to get fresh details; files that were moved, renamed or deleted drop out.
-- It can be filtered with the search field and sorted like a folder; until a sort is picked it keeps the opening order. There is no New Folder or Upload there. The background menu has **Clear Recents**.
+- It can be filtered with the search field and sorted like a folder; until a sort is picked it keeps the opening order. There is no New Folder or Upload there. The background menu and Settings > Files both offer **Clear Recents**, which leaves the files intact.
+- Turning **Show Recents** off hides the shortcut, removes Recents from open windows and their navigation history, and stops recording new files. Existing history stays available when turned back on unless explicitly cleared.
 
 ## Search
 
@@ -108,8 +109,10 @@ Browse, upload, download and organise the server's files from the browser, on de
 - Shares and links are loaded once per tab and again whenever a sharing sheet closes. When Samba is missing or a list fails, nothing is marked.
 
 ## Settings > Files
-Stored per device in `localStorage` (`lar.files`), like animations; anything unreadable falls back to the defaults.
-- Open folders as icons or list (default icons) and sort by name, date, size or kind (default name). A choice made in a window wins for that window.
+Browser preferences are scoped to the signed-in username. The previous device defaults in `lar.files` still apply until the first change. Unreadable settings fall back to defaults. When storage is blocked, choices still work for this visit.
+- Open folders as icons, list or columns (default icons). A view chosen in a window wins for that window.
+- Choose a default field (name, date, size or kind) and direction (initially name ascending). An explicit sort in Files overrides both for that location across visits and windows. Each folder path, each tag colour, Recents and subfolder search results under each path have separate choices. Search text is never stored. Parent columns follow their own folder's order.
+- The sort menu can restore the default at just this location, or newest opened first for Recents. Only the 100 most recently changed overrides are kept. Renamed or moved folders use the preference for their new path.
 - Keep folders on top (default on).
 - Show hidden files: names starting with a dot (default off; the count in the toolbar follows).
 - Show thumbnails in the icon view (default on; off saves the server's CPU).

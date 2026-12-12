@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withSort } from "./sort";
 import { DEFAULT_PREFS, isShown, parsePrefs } from "./filesPrefs";
 
 describe("filesPrefs", () => {
@@ -28,5 +29,26 @@ describe("filesPrefs", () => {
     expect(isShown(".git", DEFAULT_PREFS)).toBe(false);
     expect(isShown(".git", { showHidden: true })).toBe(true);
     expect(isShown("notes.txt", DEFAULT_PREFS)).toBe(true);
+  });
+});
+
+describe("saved location sorts", () => {
+  const sort = { key: "size", ascending: false } as const;
+
+  it("ignores incomplete overrides and invalid switches", () => {
+    const valid = { location: "__proto__", sort };
+    const sorts = [null, {}, valid, { location: "", sort: { key: "size" } }, { location: "a", sort: { ...sort, key: "bad" } }];
+    expect(parsePrefs(JSON.stringify({ sorts, showRecents: 1 }))).toMatchObject({ sorts: [valid], showRecents: true });
+  });
+
+  it("keeps the latest 100 changes, replaces duplicates and resets a single location", () => {
+    const full = Array.from({ length: 100 }, (_, i) => ({ location: String(i), sort }));
+    const updated = withSort(full, "99", { ...sort, ascending: true });
+    const next = withSort(updated, "", sort);
+    expect(next).toHaveLength(100);
+    expect(next[1]).toMatchObject({ location: "99", sort: { ascending: true } });
+    expect(next.at(-1)?.location).toBe("97");
+    expect(withSort(next, "", null)).toEqual(next.slice(1));
+    expect(parsePrefs(JSON.stringify({ sorts: [...next, ...full] })).sorts).toEqual(next);
   });
 });

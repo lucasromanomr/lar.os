@@ -1,12 +1,14 @@
 // Files preferences, kept per device in localStorage (like animations): a phone may want the
 // list view while the desktop keeps icons. Anything unreadable falls back to the defaults.
-import type { Sort, SortKey } from "./sort";
+import { parseSorts, SORT_KEYS, type LocationSort, type Sort, type SortKey } from "./sort";
 
 export type FilesPrefs = {
   /** How folders open. */
   view: "icons" | "list" | "columns";
-  /** Order folders open with (clicking a column still changes it for that window). */
+  /** Default for locations without their own order. */
   sort: Sort;
+  sorts: readonly LocationSort[];
+  showRecents: boolean;
   /** Folders before files, as Finder does by default. */
   foldersFirst: boolean;
   /** Names starting with a dot (".git", ".DS_Store"). */
@@ -35,6 +37,8 @@ export const PLAYBACK_RATES: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75,
 export const DEFAULT_PREFS: FilesPrefs = {
   view: "icons",
   sort: { key: "name", ascending: true },
+  sorts: [],
+  showRecents: true,
   foldersFirst: true,
   showHidden: false,
   thumbnails: true,
@@ -45,8 +49,6 @@ export const DEFAULT_PREFS: FilesPrefs = {
   playbackRate: 1,
   rememberVolume: true,
 };
-
-const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
 
 const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
 const oneOf = (value: unknown, allowed: readonly number[], fallback: number) =>
@@ -69,6 +71,8 @@ export function parsePrefs(text: string | null): FilesPrefs {
       key: SORT_KEYS.includes(sort.key as SortKey) ? (sort.key as SortKey) : d.sort.key,
       ascending: bool(sort.ascending, d.sort.ascending),
     },
+    sorts: parseSorts(raw.sorts),
+    showRecents: bool(raw.showRecents, d.showRecents),
     foldersFirst: bool(raw.foldersFirst, d.foldersFirst),
     showHidden: bool(raw.showHidden, d.showHidden),
     thumbnails: bool(raw.thumbnails, d.thumbnails),

@@ -4,22 +4,29 @@ import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
 import type { Folder, ViewMode } from "../hooks/useFolder";
 import { modKey } from "../lib/shortcut";
-import { nextSort, type SortKey } from "../lib/sort";
-
-export const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
+import { nextSort, SORT_KEYS } from "../lib/sort";
 
 /** Sort options with a check on the current one; picking it again flips the direction. */
 export function sortItems(folder: Folder): MenuItem[] {
-  return [
+  const { sort, setSort } = folder;
+  const recents = folder.collection?.kind === "recents";
+  const options: MenuItem[] = [
     ...SORT_KEYS.map((key) => ({
       label: t(`files.sort.${key}`),
-      checked: folder.sort.key === key,
-      onSelect: () => folder.setSort(nextSort(folder.sort, key)),
+      checked: sort?.key === key,
+      onSelect: () => setSort(nextSort(sort, key)),
     })),
-    { kind: "separator" },
-    { label: t("files.sort.ascending"), checked: folder.sort.ascending, onSelect: () => folder.setSort({ ...folder.sort, ascending: true }) },
-    { label: t("files.sort.descending"), checked: !folder.sort.ascending, onSelect: () => folder.setSort({ ...folder.sort, ascending: false }) },
   ];
+  if (sort) options.push(
+    { kind: "separator" },
+    { label: t("files.sort.ascending"), checked: sort.ascending, onSelect: () => setSort({ ...sort, ascending: true }) },
+    { label: t("files.sort.descending"), checked: !sort.ascending, onSelect: () => setSort({ ...sort, ascending: false }) },
+  );
+  options.push(
+    { kind: "separator" },
+    { label: t(recents ? "files.sort.lastOpened" : "files.sort.default"), checked: !folder.hasSavedSort, onSelect: () => setSort(null) },
+  );
+  return options;
 }
 
 /** View choices; `columnsFit` is false where columns would show as a list (phones, Recents, tags). */
