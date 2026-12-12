@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build optional patches against the most recent earlier release on this channel.
+# Prefer the previous release on this channel. A first stable can follow its own beta.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${1:?target version required}
@@ -11,17 +11,32 @@ previous=$(python3 - "$version" "$scratch/releases.json" <<'PY'
 import json, re, sys
 
 def number(version):
-    parts = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", version)
+    field = r"(0|[1-9][0-9]*)"
+    parts = re.fullmatch(rf"{field}\.{field}\.{field}(?:-beta\.{field})?", version)
     if not parts:
         return ()
     return (*map(int, parts.groups()[:3]), parts[4] is None, int(parts[4] or 0))
 
-current = number(sys.argv[1])
+target = sys.argv[1]
+current = number(target)
+if not current:
+    sys.exit("Invalid target version")
 with open(sys.argv[2]) as stream:
     releases = json.load(stream)
-options = [r["tagName"][1:] for r in releases if r["tagName"].startswith("v")
-           and ("-beta." in sys.argv[1] or not r["isPrerelease"])]
-print(max((v for v in options if () < number(v) < current), key=number, default=""))
+options, fallback = [], []
+for release in releases:
+    tag = release["tagName"]
+    if not tag.startswith("v"):
+        continue
+    version = tag[1:]
+    candidate = number(version)
+    if not candidate or candidate >= current:
+        continue
+    if "-beta." in target or ("-beta." not in version and not release["isPrerelease"]):
+        options.append(version)
+    elif release["isPrerelease"] and version.startswith(target + "-beta."):
+        fallback.append(version)
+print(max(options or fallback, key=number, default=""))
 PY
 )
 [[ -n $previous ]] || { echo "No previous release"; exit 0; }

@@ -20,13 +20,15 @@ lar-<version>-x86_64.tar.gz          PCs
 lar-<version>-x86_64.tar.gz.sha256
 ```
 
-Each archive holds one folder `lar-<version>-<arch>/` with `bin/lar`, `web/`, `install.sh`, `uninstall.sh`, `lar.service`, `lar.env.example`, `backup-legacy.sh`, `INSTALL.md`, `LICENSE.md`, `LICENSING.md` and `VERSION`. `scripts/build-release.sh` builds them (cross-compiled with cargo-zigbuild against glibc 2.31; never on the Pi).
+Each archive holds one folder `lar-<version>-<arch>/` with `bin/lar`, `web/`, `install.sh`, `prepare-docker.sh`, `uninstall.sh`, `lar.service`, `lar.env.example`, `backup-legacy.sh`, `INSTALL.md`, `LICENSE.md`, `LICENSING.md` and `VERSION`. `scripts/build-release.sh` builds them (cross-compiled with cargo-zigbuild against glibc 2.31; never on the Pi).
 
 These names are a contract: the in-app updater (`docs/features/updates.md`) and the installer (`deploy/get.sh`) look for exactly them.
 
 ## Optional differential downloads
 
-The public workflow selects the latest earlier release on the channel. When a
+The public workflow selects the latest earlier release on the channel. If no
+earlier stable release exists, the first stable release can use its highest
+published beta with the same major, minor and patch versions. When a
 patch is smaller than the complete download, it also publishes
 `lar-<version>-<arch>.from-<previous>.zst` and a `.zst.sha256` sidecar. The
 two lines identify the patch and the reference bytes from the previous binary
