@@ -16,23 +16,34 @@
 .button:disabled { opacity: 0.4; }
 
 .sm { width: var(--control-sm); height: var(--control-sm); }
-.md { width: var(--control-md); height: var(--control-md); }
+.md, .window { width: var(--control-md); height: var(--control-md); }
 .lg { width: var(--control-lg); height: var(--control-lg); }
 
 @media (pointer: coarse) {
   .button { min-inline-size: var(--tap); min-block-size: var(--tap); }
 }
 
-.sm svg { width: 14px; height: 14px; }
+.sm svg, .window svg { width: 14px; height: 14px; }
 .md svg { width: 17px; height: 17px; }
 .lg svg { width: 20px; height: 20px; }
 
-.filled { background: var(--fill); }
-.filled:hover:not(:disabled) { background: var(--fill-strong); }
+.filled { background-color: var(--fill); }
+.filled:hover:not(:disabled) { background-color: var(--fill-strong); }
 
-.ghost:hover:not(:disabled), .ghost[aria-pressed="true"] { background: var(--fill); }
+.ghost:hover:not(:disabled), .ghost[aria-pressed="true"] { background-color: var(--fill); }
 
-.accent { background: var(--accent-fill); color: var(--label-on-accent); }
-.accent:hover:not(:disabled) { background: var(--accent-fill-hover); }
+.accent { background-color: var(--accent-fill); color: var(--label-on-accent); }
+.accent:hover:not(:disabled) { background-color: var(--accent-fill-hover); }
 
-.filled[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.filled[aria-pressed="true"] { background-color: var(--accent-soft); color: var(--accent); }
+
+/* The visible circle follows the small token. The transparent border is still clickable. */
+.button.window {
+  --target: var(--control-md);
+  border: calc((var(--target) - var(--control-sm)) / 2) solid transparent;
+  background-clip: padding-box;
+}
+
+@media (pointer: coarse) {
+  .button.window { --target: max(var(--tap), var(--control-md)); }
+}

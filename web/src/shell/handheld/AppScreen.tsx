@@ -44,7 +44,7 @@ export function AppScreen({ app, onClose }: { app: AppManifest; onClose: () => v
       <header className={styles.screenBar}>
         <span className={styles.screenSpacer} aria-hidden="true" />
         <h1 className={styles.screenTitle}>{appTitle(app)}</h1>
-        <IconButton label={t("window.close")} onClick={close} autoFocus>
+        <IconButton label={t("window.close")} size="window" onClick={close} autoFocus>
           <X aria-hidden="true" />
         </IconButton>
       </header>

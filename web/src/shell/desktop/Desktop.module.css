@@ -1,5 +1,6 @@
 .desktop {
-  --dock-clearance: calc(84px * var(--density) * var(--dock-icon-scale) + var(--safe-bottom) + var(--space-3));
+  --dock-offset: calc(var(--safe-bottom) + var(--space-1));
+  --dock-clearance: calc(84px * var(--density) * var(--dock-icon-scale) + var(--dock-offset));
   position: fixed;
   inset: 0 0 var(--screen-bottom);
   overflow: hidden;
@@ -109,7 +110,7 @@
 .bottomBar {
   position: absolute;
   inset-inline: calc(var(--safe-left) + var(--space-3)) calc(var(--safe-right) + var(--space-3));
-  bottom: calc(var(--safe-bottom) + var(--space-3));
+  bottom: var(--dock-offset);
   display: flex;
   justify-content: center;
   z-index: 5000;

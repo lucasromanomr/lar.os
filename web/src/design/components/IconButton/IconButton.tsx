@@ -7,7 +7,8 @@ export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** Accessible name; also shown as a tooltip on hover and keyboard focus. */
   label: string;
   children: ReactNode;
-  size?: "sm" | "md" | "lg";
+  /** Window chrome uses the small glyph and surface inside a medium hit target. */
+  size?: "sm" | "md" | "lg" | "window";
   /** filled = grey circle (window controls, toolbars), ghost = no fill until hover, accent = primary. */
   variant?: "filled" | "ghost" | "accent";
   /** Pressed state for toggles (sidebar, view mode). */
