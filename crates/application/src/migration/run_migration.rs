@@ -114,7 +114,7 @@ impl RunMigration {
             .map(|c| c.user.username))
     }
 
-    /// Shares the same folder under the same name. Home io lets anyone on the
+    /// Shares the same folder under the same name. the previous installation lets anyone on the
     /// network in as a guest, so guests keep reading; the owner signs in to write.
     async fn add_share(
         &self,

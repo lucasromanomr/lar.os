@@ -14,7 +14,7 @@
 #   lar.env.example    trial-mode settings
 #   install.sh         installer (run on the Pi as root)
 #   uninstall.sh       remover
-#   backup-homeio.sh   Home io backup, required before installing next to it
+#   backup-legacy.sh   verified backup before migration
 #   INSTALL.md         docs/install.md
 #   LICENSE.md         license, with LICENSING.md
 #   VERSION            version and git commit
@@ -85,7 +85,7 @@ pack() {
   cp -R web/dist "$stage/web"
   printf '%s 0\n' "$VERSION" >"$stage/web/lar-web-version.txt"
   install -m 644 deploy/lar.service deploy/lar.env.example "$stage/"
-  install -m 755 deploy/install.sh deploy/uninstall.sh scripts/backup-homeio.sh "$stage/"
+  install -m 755 deploy/install.sh deploy/uninstall.sh scripts/backup-legacy.sh "$stage/"
   install -m 644 docs/install.md "$stage/INSTALL.md"
   install -m 644 LICENSE.md LICENSING.md "$stage/"
   printf '%s %s\n' "$VERSION" "$COMMIT" >"$stage/VERSION"

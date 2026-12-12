@@ -524,7 +524,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     };
     // Rewrites Samba's include file from the database once at start (nothing without Samba)
     // and, outside trial mode, adds its include line to smb.conf when missing, so installs
-    // and updates need no manual step. In trial mode Home io serves from the same smb.conf.
+    // and updates need no manual step. In trial mode the previous installation serves from the same smb.conf.
     // Cancelling midway is safe: both files are swapped in by a single rename.
     let sync_shares = if config.trial {
         SyncShares::new(share_changes)

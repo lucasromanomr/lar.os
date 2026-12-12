@@ -192,7 +192,7 @@ impl HostPorts for Ports {
     }
 }
 
-/// Docker with the wg-easy app Home io left behind, on 51820/udp.
+/// Docker with the wg-easy app the previous installation left behind, on 51820/udp.
 struct Docker;
 
 #[async_trait]

@@ -10,7 +10,7 @@ pub struct FetchedCatalog {
     pub kind: SourceKind,
 }
 
-/// Port: reads a remote catalog of apps, such as a CasaOS or umbrelOS app store.
+/// Port: reads a remote catalog of apps, such as a Compose or YAML catalog.
 #[async_trait]
 pub trait CatalogSource: Send + Sync {
     /// Downloads `source`'s catalog, its apps marked with the source's id. The

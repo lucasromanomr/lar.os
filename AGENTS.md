@@ -31,11 +31,11 @@ The work plan, with stages and owners, is in [`docs/plan.md`](docs/plan.md). Bef
 - **PRs are merged with squash merge only.** Never a merge commit, never rebase-merge. The squash commit title is the PR title plus `(#N)`.
 
 ### Clean-room rewrite (license)
-LarOS is inspired by Home io (doctor-io/homeio, **AGPL-3.0**) and by CasaOS/ZimaOS (IceWhale, CasaOS **Apache-2.0**), but does not inherit the AGPL. Therefore:
+Keep the names of other home server products in [Credits](CREDITS.md). Use neutral language in documentation, application copy, site content, installer messages and release notes. Preserve third-party copyright notices and the exact technical identifiers needed for interoperability.
 
-1. **Never** copy, translate line by line or adapt code, CSS, UI text, translations, icons, images or tests from Home io. This also applies to the fork `lucasromanomr/homeio`.
-2. Home io may be used to understand **what** a feature does and how it looks. Matching the look and behaviour is the goal; reusing its source is not. Before implementing, write `docs/features/<feature>.md` in your own words: goal, behaviour, rules and edge cases. The implementation starts from that text, not from Home io's code.
-3. CasaOS code may be reused, keeping the original copyright notice in the file and adding a line to `CREDITS.md`.
+1. **Never** copy, translate line by line or adapt code, CSS, UI text, translations, icons, images or tests from the AGPL-3.0 project in Credits or its forks.
+2. Describe the intended behavior, rules and edge cases in your own words in `docs/features/<feature>.md` before implementing. Start from that description.
+3. Code licensed under Apache-2.0 may be reused with its original copyright notice and an entry in `CREDITS.md`.
 4. Dependencies only with permissive licenses: MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0. Nothing GPL, LGPL or AGPL linked into the binary or bundled in the UI. External programs called as a process or container (Docker, ffmpeg, Samba, smartctl, Immich ML) are fine.
 
 ### Always the latest versions
@@ -173,11 +173,11 @@ Everything through `LAR_*` variables, read once in `crates/server/src/config.rs`
 | `LAR_FILES_ROOT` | `./data/files` (production: `/DATA`) | Root of the files feature; nothing outside it is reachable |
 | `LAR_HTTPS_ADDR` | empty (no HTTPS) (production: `0.0.0.0:443`) | HTTPS listener; certificates per `docs/features/certificates.md` |
 | `LAR_SAMBA_CONF` | `./data/samba/lar.conf` (production: `/etc/samba/lar.conf`) | Samba include file that LarOS rewrites from its database (shares, Time Machine) |
-| `LAR_STORE_URL` | CasaOS store release zip (`https://github.com/IceWhaleTech/CasaOS-AppStore/releases/latest/download/main.zip`) | Store catalog, a `.zip` or `.tar.gz` in the CasaOS layout |
+| `LAR_STORE_URL` | Default store archive listed in [Credits](CREDITS.md) | Store catalog as a `.zip` or `.tar.gz` |
 | `LAR_APPS_PUID` | `1000` | User id apps write their files as (`$PUID` in compose files) |
 | `LAR_APPS_PGID` | `1000` | Group id apps write their files as (`$PGID` in compose files) |
-| `LAR_TRIAL` | off (`1` or `true` turns it on) | Trial mode next to Home io: network, power, Samba and time-zone changes answer 403 `trial_mode` (see `docs/features/install.md`) |
-| `LAR_HOMEIO_ENV` | `/opt/home-server/.env` | Home io settings file read by the migration preview and `lar migrate homeio`; change it when Home io is installed elsewhere |
+| `LAR_TRIAL` | off (`1` or `true` turns it on) | Trial mode: network, power, Samba and time-zone changes answer 403 `trial_mode` (see `docs/features/install.md`) |
+| `LAR_LEGACY_ENV` | `/opt/home-server/.env` | Source settings file read by the migration preview and `lar migrate legacy`; change it for a custom installation path |
 | `LAR_UPDATE_REPO` | `lucasromanomr/lar.os` | GitHub repository (`owner/name`) LarOS updates itself from; empty turns updates off (see `docs/features/updates.md`) |
 | `LAR_VMS_DIR` | `/var/lib/libvirt/images/lar` | Disks of the virtual machines LarOS makes; only disks in it are ever deleted (see `docs/features/virtual-machines.md`) |
 | `RUST_LOG` | `info` | Log level (`tracing`) |
@@ -188,7 +188,7 @@ A new variable: add the field to `Config`, a row to this table and a default tha
 
 Use [laros-ui](.agents/skills/laros-ui/SKILL.md) for interface changes and UX reviews.
 
-- React (latest) + Vite (latest) + strict TypeScript 7. Components on Radix primitives (`radix-ui`) with our own styling; nothing copied from Home io.
+- React (latest) + Vite (latest) + strict TypeScript 7. Components on Radix primitives (`radix-ui`) with our own styling; all interface work follows the clean-room rule.
 - Look and feel: macOS on desktop (menu bar, Dock, windows with traffic lights and snapping, Finder, System Settings), iOS/iPadOS on handheld, with continuous (squircle) corners. See `docs/features/desktop.md` and `docs/features/design-system.md`.
 - **Design system** in `web/src/design/`: tokens, squircle, primitives (components) and layouts. Apps import only from `@/design`; one component per folder with `.tsx` + `.module.css` + test; no colour, spacing or radius outside the tokens.
 - Apps in `web/src/apps/<app>/`, one file per component, pure logic in its own `.ts` files with tests, data access in hooks. Shell (desktop, Dock, windows, home screen) in `web/src/shell/`.
@@ -248,7 +248,7 @@ GitHub's security checks stay on by the owner's decision: CodeQL (advanced setup
 - Every change goes through `/ponytail-review` (correctness, security, load, tests, excess code).
 - Concurrency code also goes through `tokio-async-code-review`.
 - Before any release: `rust-review` (Trail of Bits skill) on the workspace.
-- Reviewers also check the clean-room rule: nothing that looks taken from Home io.
+- Reviewers also check the clean-room rule: no copied material from the AGPL project or its forks.
 
 ### Definition of done
 - [ ] `docs/features/<feature>.md` written or updated, in English
@@ -291,4 +291,4 @@ Ponytail asks for the smallest change that solves everything, and it respects th
 - Releases, betas and the updater contract: [docs/releasing.md](docs/releasing.md). User install guide and requirements: [docs/install.md](docs/install.md); the one-line installer is `deploy/get.sh`.
 - `release` profile with thin LTO, `codegen-units = 1` and `strip`.
 - Budget on the Pi: idle memory under 60 MB for the whole server; measure whenever a feature adds background tasks.
-- Before anything is installed on Lucas's Pi, the existing Home io installation is fully backed up (`scripts/backup-homeio.sh`) and the backup is verified.
+- Before anything is installed on Lucas's Pi, the existing installation is fully backed up (`scripts/backup-legacy.sh`) and the backup is verified.

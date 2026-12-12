@@ -1,5 +1,5 @@
 //! Builds the store feature: the joined catalog cache, the sources (the
-//! built-in CasaOS store and the ones the user adds) and the daily refresh task.
+//! built-in Compose store and the ones the user adds) and the daily refresh task.
 
 use std::path::Path;
 use std::sync::Arc;

@@ -14,7 +14,7 @@ use crate::error::ApiError;
 #[ts(export)]
 pub struct AddStoreSourceRequest {
     pub name: String,
-    /// `https://` address of a CasaOS-layout `.zip` or `.tar.gz`.
+    /// `https://` address of a compatible `.zip` or `.tar.gz`.
     pub url: String,
 }
 

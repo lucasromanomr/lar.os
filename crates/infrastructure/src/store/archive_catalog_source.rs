@@ -13,8 +13,8 @@ use super::archive_catalog;
 
 const WHAT: &str = "app catalog download";
 
-/// Adapter: downloads an app store (`.zip` or `.tar.gz`, CasaOS, umbrelOS or
-/// Runtipi layout) from a source's address, asking with the last ETag so an unchanged store costs one request.
+/// Adapter: downloads an app store (`.zip` or `.tar.gz`, Compose, manifest-based or
+/// JSON layout) from a source's address, asking with the last ETag so an unchanged store costs one request.
 /// The download goes to an unnamed temporary file under `work_dir`, never
 /// whole into memory, and is converted on a blocking thread.
 #[derive(Debug)]

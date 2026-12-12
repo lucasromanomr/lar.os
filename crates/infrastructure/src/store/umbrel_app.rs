@@ -1,4 +1,4 @@
-//! Turns one umbrelOS app (`umbrel-app.yml` with its `docker-compose.yml`)
+//! Turns one manifest-based app (`umbrel-app.yml` with its `docker-compose.yml`)
 //! into a [`StoreApp`]. Pure: no I/O.
 
 use lar_domain::apps::WebScheme;
@@ -35,7 +35,7 @@ struct Manifest {
 }
 
 /// Converts one app. `gallery` is where the store keeps images it names by file
-/// name alone (umbrelOS's official store); the error says why the app was skipped.
+/// name alone (the original source); the error says why the app was skipped.
 pub(crate) fn convert(
     manifest: &str,
     compose: &str,
@@ -107,14 +107,14 @@ fn plain(s: &str) -> LocalizedText {
     LocalizedText::new(s.trim(), None)
 }
 
-/// Only absolute `https://` links: official umbrelOS stores name gallery files
+/// Only absolute `https://` links: official manifest-based stores name gallery files
 /// relative to a host of their own, which LarOS does not guess.
 fn web_link(s: &str) -> Option<String> {
     let s = s.trim();
     s.starts_with("https://").then(|| s.to_owned())
 }
 
-/// `media` → `Media`, matching the CasaOS category names.
+/// `media` → `Media`, matching the Compose category names.
 fn title_case(s: &str) -> String {
     let s = s.trim();
     let mut chars = s.chars();
@@ -124,7 +124,7 @@ fn title_case(s: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The default sign-in, written like CasaOS notes (values in `` ` ``).
+/// The default sign-in, written like Compose notes (values in `` ` ``).
 fn sign_in(user: &str, password: &str) -> LocalizedText {
     let (user, password) = (user.trim(), password.trim());
     let en = match (user.is_empty(), password.is_empty()) {

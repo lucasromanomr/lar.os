@@ -176,7 +176,7 @@ function route(method: string, url: URL, body: unknown): Response {
   }
   if (path.startsWith("/api/v1/links")) return mockLinks(method, path, body);
   if (trialMode() && method === "PATCH" && path === "/api/v1/settings" && typeof body === "object" && body !== null && "timezone" in body) {
-    return json(403, { error: "disabled in trial mode while Home io runs on this machine", code: "trial_mode" });
+    return json(403, { error: "disabled in trial mode to protect the existing installation", code: "trial_mode" });
   }
   for (const mock of FEATURE_MOCKS) {
     const response = mock(method, url, body);

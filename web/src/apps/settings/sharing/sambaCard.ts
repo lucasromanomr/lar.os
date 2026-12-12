@@ -25,7 +25,7 @@ export type SambaCardState =
 export const RESTART_COMMAND = "sudo systemctl restart smbd";
 
 /**
- * Decides the card's state. Trial mode wins over any setup state: Home io still serves the shares
+ * Decides the card's state. Trial mode wins over any setup state: the existing installation still serves the shares
  * from the same smb.conf, so LarOS offers no button and no manual line there. `trial` is `null`
  * while the server summary is still loading.
  */

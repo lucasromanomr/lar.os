@@ -41,10 +41,12 @@ server() {
 }
 
 web() {
+  python3 -B scripts/check-public-copy.py
   (cd web && npm ci --no-audit --no-fund && npm run check && npm run build)
 }
 
 installer() {
+  bash scripts/check-trial-installer.sh
   bash scripts/check-install-readiness.sh
   node scripts/check-site-markdown.mjs
   node --test scripts/check-site-install-prompt.mjs

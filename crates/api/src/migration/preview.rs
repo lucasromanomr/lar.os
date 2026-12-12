@@ -9,7 +9,7 @@ use ts_rs::TS;
 use super::MigrationState;
 use crate::error::ApiError;
 
-/// Wire format of `GET /api/v1/migration/homeio`: one line per item of the old system.
+/// Wire format of `GET /api/v1/migration/legacy`: one line per item of the old system.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

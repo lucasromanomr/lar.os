@@ -1,6 +1,6 @@
-//! Turns an umbrelOS app's `docker-compose.yml` into one LarOS installs like
-//! a CasaOS store file: the `app_proxy` service goes (LarOS publishes the web
-//! port itself), umbrelOS's folders become `/DATA` paths, and container names
+//! Turns a manifest-based app's `docker-compose.yml` into one LarOS installs like
+//! a Compose store file: the `app_proxy` service goes (LarOS publishes the web
+//! port itself), the source's folders become `/DATA` paths, and container names
 //! of the app's own services become service names. Pure: no I/O.
 
 use serde_json::{Map, Value};
@@ -20,7 +20,7 @@ pub(crate) struct Adapted {
 /// Variables LarOS fills in at install, left as they are.
 pub(super) const LAR_VARS: [&str; 4] = ["AppID", "PUID", "PGID", "TZ"];
 
-/// `id` is the app's umbrelOS id and `port` the host port its manifest asks for.
+/// `id` is the app's manifest-based id and `port` the host port its manifest asks for.
 /// The error says why the app is left out of the store.
 pub(crate) fn adapt(compose: &str, id: &str, port: Option<u16>) -> Result<Adapted, String> {
     let mut doc = first_document(compose)?;
@@ -58,7 +58,7 @@ pub(crate) fn adapt(compose: &str, id: &str, port: Option<u16>) -> Result<Adapte
     })
 }
 
-/// The first non-empty document of a YAML file: umbrelOS files often open
+/// The first non-empty document of a YAML file: manifest-based files often open
 /// and close with `---`, which makes an empty second document.
 pub(super) fn first_document(yaml: &str) -> Result<Value, String> {
     let docs: Vec<Value> = serde_saphyr::from_multiple(yaml).map_err(|e| format!("invalid YAML: {e}"))?;
@@ -94,7 +94,7 @@ fn own_service(container: &str, id: &str, services: &Map<String, Value>) -> Opti
         .cloned()
 }
 
-/// The names umbrelOS gives the first container of `service`.
+/// The names the source assigns to the first container of `service`.
 fn container_names(id: &str, service: &str) -> [String; 2] {
     [format!("{id}_{service}_1"), format!("{id}-{service}-1")]
 }
@@ -147,7 +147,7 @@ fn rewrite_strings(value: &mut Value, id: &str, services: &[String]) -> Result<(
     Ok(())
 }
 
-/// One string with umbrelOS's variables and container names replaced. A
+/// One string with the source's variables and container names replaced. A
 /// variable LarOS cannot fill (the app's derived password, other apps'
 /// addresses, Tor) leaves the app out rather than install it broken.
 fn rewrite(s: &str, id: &str, services: &[String]) -> Result<String, String> {

@@ -8,7 +8,7 @@ use super::ComposeFile;
 use super::substitute::substitute;
 use crate::DomainError;
 
-/// Where store files keep everything on the host (CasaOS layout).
+/// Where store files keep everything on the host (Compose layout).
 const STORE_DATA_ROOT: &str = "/DATA";
 
 /// How to adapt a compose file to this server.

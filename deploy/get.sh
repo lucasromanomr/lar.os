@@ -8,7 +8,7 @@
 #   curl -fsSL .../get.sh | sudo bash -s -- --dry-run           # show what would happen
 #   curl -fsSL .../get.sh | bash -s -- --check --beta           # inspect this machine without installing
 #
-# Any other option (for example --backup-dir <dir> next to Home io) is passed to
+# Any other option (for example --backup-dir <dir> next to the previous installation) is passed to
 # install.sh. docs/install.md is the full guide.
 set -euo pipefail
 umask 022
@@ -254,6 +254,11 @@ ARGS=("${PASS[@]}")
 if [[ -x /opt/lar/bin/lar && -f /etc/lar/lar.env ]]; then
   ARGS=(--upgrade "${PASS[@]}")
 elif [[ " ${PASS[*]} " != *" --backup-dir "* && ! -e /opt/home-server ]]; then
-  ARGS=(--no-homeio "${PASS[@]}")
+  # An older published package may only accept the previous standalone flag.
+  if grep -q -- '--standalone' "$WORK/$NAME/install.sh"; then
+    ARGS=(--standalone "${PASS[@]}")
+  else
+    ARGS=(--no-homeio "${PASS[@]}")
+  fi
 fi
 "$WORK/$NAME/install.sh" "${ARGS[@]}"

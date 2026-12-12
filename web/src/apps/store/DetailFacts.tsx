@@ -8,7 +8,8 @@ import styles from "./Detail.module.css";
 
 /** The Information block: a card of label and value cells split by hairlines. */
 export function DetailFacts({ app }: { app: StoreAppDto }) {
-  const source = useContext(SourcesContext).get(app.storeId)?.name ?? app.storeId;
+  const catalog = useContext(SourcesContext).get(app.storeId);
+  const source = catalog?.builtin || app.storeId === "casaos" ? t("apps.store.known.builtin") : catalog?.name ?? app.storeId;
   return (
     <Section inset={false} title={t("apps.store.information")}>
       <dl className={`${styles.facts} sq`}>

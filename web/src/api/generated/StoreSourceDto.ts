@@ -13,7 +13,7 @@ id: string, name: string,
  */
 url: string, 
 /**
- * Layout of the archive: `casaos`.
+ * Detected catalog format.
  */
 kind: string, enabled: boolean, 
 /**

@@ -55,7 +55,7 @@ How the file is changed (under the same lock as every share change):
 The Sharing page shows, in order: Samba running; Samba needs setup, with **Set up automatically**; the setup running; a failed setup, with a translated reason (no `smb.conf`, refused by Samba's check, Samba's tools missing, Samba would not reload), **Try again**, and the manual line only as a last resort in a collapsed "Set it up by hand"; Samba stopped; Samba not installed.
 
 ### Trial mode
-In trial mode Home io still serves its shares from the same `smb.conf`, so LarOS leaves it alone: the start-up sync does not add the line and `POST /api/v1/shares/setup` answers 403 `trial_mode` like every share change. The Sharing page explains that Home io is serving the shares and LarOS takes over once it leaves trial mode, with no button and no manual line.
+In trial mode the previous installation still serves its shares from the same `smb.conf`, so LarOS leaves it alone: the start-up sync does not add the line and `POST /api/v1/shares/setup` answers 403 `trial_mode` like every share change. The Sharing page explains that the previous installation is serving the shares and LarOS takes over once it leaves trial mode, with no button and no manual line.
 
 ## Without Samba
 On a machine without Samba (`smbd` not found), every route still works: shares and the Time Machine destination are saved, the status says `installed: false`, nothing is written to `/etc/samba` and nothing is reloaded. The file is written at the next change or start-up once Samba is installed. Setting a share password needs Samba and answers `Unavailable` (503). LarOS never installs packages.

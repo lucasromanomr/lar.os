@@ -106,7 +106,7 @@ def smoke_server(binary, package, scratch, version):
         LAR_SAMBA_CONF=str(scratch / "smb.conf"),
         LAR_WEB_DIR=str(package / "web"),
         LAR_VMS_DIR=str(scratch / "vms"),
-        LAR_HOMEIO_ENV=str(scratch / "homeio.env"),
+        LAR_LEGACY_ENV=str(scratch / "legacy.env"),
         LAR_UPDATE_REPO="",
         LAR_STORE_URL="http://127.0.0.1:1/disabled",
         DOCKER_HOST=f"unix://{scratch}/disabled-docker.sock",

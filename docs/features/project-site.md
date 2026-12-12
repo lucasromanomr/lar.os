@@ -3,6 +3,10 @@
 GitHub Pages serves `site/` directly. The home page presents LarOS and summarizes
 the requirements from [the installation guide](../install.md). The blog announces
 project changes, and the release notes page reads published releases from GitHub.
+Keep references to other home server products in [Credits](../../CREDITS.md).
+Describe installation choices, safety requirements and compatible data formats in
+terms of what the user needs to do. Keep source addresses available for inspection
+before the user connects a third-party catalog.
 
 The site uses LarOS web design tokens for its light and dark themes and serves
 Nunito and the original product screenshots locally. The home page shows the
@@ -19,8 +23,7 @@ After installing the web dependencies, run
 `node --test scripts/check-site-install-prompt.mjs` to verify prompt copying in
 both languages and the manual fallback.
 
-The blog's alternatives comparison cites first-party documentation, app
-catalogs and release records. Its source access date identifies the snapshot.
+The installation guide in the blog covers hardware, backup preparation and migration.
 
 English is available without JavaScript. The site initially uses Brazilian
 Portuguese when a preferred browser language starts with `pt`, and English

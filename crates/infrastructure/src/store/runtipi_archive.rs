@@ -1,4 +1,4 @@
-//! Turns the files of a Runtipi app store archive into a [`Catalog`]:
+//! Turns the files of a JSON app store archive into a [`Catalog`]:
 //! `apps/<id>/config.json` next to a dynamic `docker-compose.json`, with an
 //! optional `metadata/description.md` and `metadata/logo.jpg`.
 
@@ -23,12 +23,12 @@ fn app_file(path: &str) -> Option<(String, &'static str)> {
     Some((p[..at].join("/"), file))
 }
 
-/// Whether a Runtipi store needs the file at `path`.
+/// Whether a JSON store needs the file at `path`.
 pub(crate) fn wants(path: &str) -> bool {
     app_file(path).is_some()
 }
 
-/// Whether the archive holds Runtipi apps (a config with a dynamic compose).
+/// Whether the archive holds JSON apps (a config with a dynamic compose).
 pub(crate) fn is_runtipi(files: &[(String, String)]) -> bool {
     files
         .iter()
@@ -78,13 +78,13 @@ pub(crate) fn into_catalog(
         };
         match runtipi_app::convert(&app, store_id) {
             Ok(app) => apps.push(app),
-            Err(reason) => tracing::info!(app = dir.as_str(), %reason, "Runtipi app skipped"),
+            Err(reason) => tracing::info!(app = dir.as_str(), %reason, "JSON catalog app skipped"),
         }
     }
     if apps.is_empty() {
         return Err(DomainError::external(
             "app catalog",
-            "Runtipi store has no app LarOS can run",
+            "this catalog has no app LarOS can run",
         ));
     }
     Ok(Catalog::new(

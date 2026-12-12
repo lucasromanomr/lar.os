@@ -5,6 +5,6 @@ pub enum AppSource {
     Store { store_id: String },
     /// A Compose file the user wrote or pasted.
     Custom,
-    /// Adopted from another system during a migration (`from` names it, e.g. `homeio`).
+    /// Adopted from another system during a migration (`from` names it).
     Imported { from: String },
 }

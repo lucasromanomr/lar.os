@@ -47,7 +47,7 @@ class Server:
             LAR_WEB_DIR=str(Path(web).resolve() if web else self.directory / "web"),
             LAR_VMS_DIR=str(self.directory / "vms"),
             LAR_SAMBA_CONF=str(self.directory / "smb.conf"),
-            LAR_HOMEIO_ENV=str(self.directory / "homeio.env"),
+            LAR_LEGACY_ENV=str(self.directory / "legacy.env"),
             LAR_UPDATE_REPO="",
             LAR_STORE_URL="http://127.0.0.1:1/disabled",
             DOCKER_HOST=f"unix://{self.directory}/disabled-docker.sock",

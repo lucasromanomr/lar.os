@@ -1,4 +1,4 @@
-//! Turns one Runtipi app (`config.json`, `docker-compose.json` and the
+//! Turns one JSON app (`config.json`, `docker-compose.json` and the
 //! optional `metadata/description.md`) into a [`StoreApp`]. Pure: no I/O.
 
 use lar_domain::apps::WebScheme;
@@ -106,7 +106,7 @@ fn plain(s: &str) -> LocalizedText {
     LocalizedText::new(s.trim(), None)
 }
 
-/// `media` → `Media`, matching the CasaOS category names.
+/// `media` → `Media`, matching the Compose category names.
 fn title_case(s: &str) -> String {
     let mut chars = s.trim().chars();
     chars

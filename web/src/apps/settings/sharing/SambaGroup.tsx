@@ -7,7 +7,7 @@ import styles from "./Sharing.module.css";
 
 type Props = {
   status: SambaStatusDto;
-  /** LarOS runs next to Home io (`LAR_TRIAL`), which still serves the shares; `null` while unknown. */
+  /** LarOS runs next to the existing installation (`LAR_TRIAL`), which still serves the shares; `null` while unknown. */
   trial: boolean | null;
   attempt: SetupAttempt;
   /** Runs "Set up automatically" (also "Try again"). */

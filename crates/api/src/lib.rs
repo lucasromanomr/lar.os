@@ -148,7 +148,7 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/share-links",
             share_links::routes(state.share_links.clone()),
         );
-    // Trial mode refuses what would change the machine Home io also runs on.
+    // Trial mode refuses what would change the machine the previous installation also runs on.
     let routes = if state.trial { trial::guard(routes) } else { routes };
     let routes = account::track_sessions(routes, state.account);
     // A token's sensitive changes wait for its owner; simulated ones are only described.

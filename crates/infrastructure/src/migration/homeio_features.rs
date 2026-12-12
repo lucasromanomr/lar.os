@@ -1,4 +1,4 @@
-//! Which of Home io's optional features are set up, read from its `settings` row.
+//! Which of the previous installation's optional features are set up, read from its `settings` row.
 //! Only names and counts are kept; tokens and passwords are never read.
 
 use lar_domain::migration::{FeatureKind, SourceFeature};

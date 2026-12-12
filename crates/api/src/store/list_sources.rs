@@ -17,7 +17,7 @@ pub struct StoreSourceDto {
     pub name: String,
     /// Address of the archive (`.zip` or `.tar.gz`).
     pub url: String,
-    /// Layout of the archive: `casaos`.
+    /// Detected catalog format.
     pub kind: String,
     pub enabled: bool,
     /// The store LarOS ships with: it can be turned off but not removed.

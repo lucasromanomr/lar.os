@@ -65,7 +65,11 @@ compare the base selects the extra checks. Design checks always scan the whole w
   download, including modified files and corrupt patches. The interface test builds revision 1,
   downloads it over loopback, verifies the checksum and restores the original UI
   in a temporary directory. See [releasing.md](releasing.md#optional-interface-revisions) for the commands.
-- The installer and site step uses local fixtures for package availability and the browser clipboard.
+- The installer and site step exercises both standalone flags, required backups, the current and
+  previous manifest headers, checksum failures, package availability and the browser clipboard.
+- The web job runs `python3 -B scripts/check-public-copy.py` on every PR. It checks documentation,
+  website content and both translation catalogs against the product names listed in Credits.
+  API identifiers, compatibility aliases and user-provided data are separate from this check.
 - The design step runs on changes to web sources, the checker or the package files.
   It scans all stylesheets and parses TS/TSX with Vite. It checks static variable references
   against DS definitions, local declarations, inherited properties and runtime assignments.

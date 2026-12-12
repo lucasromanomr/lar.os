@@ -1,7 +1,7 @@
 //! Reads a store archive of either supported layout into a catalog: an
-//! `umbrel-app.yml` anywhere makes it an umbrelOS store, an
-//! `apps/<id>/docker-compose.json` a Runtipi store; otherwise it is read as a
-//! CasaOS store. Blocking: call it from `spawn_blocking`.
+//! `umbrel-app.yml` anywhere makes it a manifest-based store, an
+//! `apps/<id>/docker-compose.json` a JSON store; otherwise it is read as a
+//! Compose store. Blocking: call it from `spawn_blocking`.
 
 use std::io::{Read, Seek};
 use std::time::SystemTime;

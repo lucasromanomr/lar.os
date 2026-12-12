@@ -2,8 +2,7 @@
 
 ## Goal
 Tell the owner when something on the server needs attention, inside LarOS and outside it, without
-having to keep a window open. Benchmark gap L3 (umbrelOS and ZimaOS show an in-app notification
-list; ZimaOS and Cosmos also mail or push). It is also the port other features use to speak up:
+having to keep a window open. It is also the port other features use to speak up:
 disk health alerts and blocked sign-ins today; scheduled tasks, automations, backups and updates
 later.
 
