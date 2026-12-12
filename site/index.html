@@ -35,9 +35,9 @@
       <div class="hero-copy">
         <h1 id="hero-title" data-i18n="heroTitle">Make it your home server.</h1>
         <p class="lead" data-i18n="lead">Turn a Raspberry Pi or small PC into a place for your apps, files and backups. Manage it from your browser on a computer, iPad or iPhone.</p>
-        <p id="beta-install" class="install-label" data-i18n="installCommand">Install the beta on Linux</p>
-        <div class="command" role="group" aria-labelledby="beta-install">
-          <code id="cmd" translate="no">curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash -s -- --beta</code>
+        <p id="stable-install" class="install-label" data-i18n="installCommand">Install the stable release on Linux</p>
+        <div class="command" role="group" aria-labelledby="stable-install">
+          <code id="cmd" translate="no">curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash</code>
           <button class="copy-button" type="button" data-copy="cmd" hidden><span data-i18n="copy">Copy</span><span data-i18n="copied" hidden>Copied</span></button>
         </div>
         <p class="hero-links"><a href="#requirements" data-i18n="requirements">Requirements</a><a href="#check-install" data-i18n="checkMachine">Check your machine</a><a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="fullGuide">Install guide</a></p>
@@ -112,7 +112,7 @@
           <h3 data-i18n="programs">Programs LarOS uses</h3>
           <p data-i18n="programsText">LarOS requires curl. The other programs are only needed for their features.</p>
           <ul>
-            <li data-i18n="dockerRequirement">Docker Engine 24 or newer with Compose for apps and the Store.</li>
+            <li data-i18n="dockerRequirement">Apps need Docker Engine 24 or newer and Compose. The installer prepares both on supported new servers. Use --skip-docker to opt out.</li>
             <li data-i18n="sambaRequirement">Samba for shared folders (SMB and Time Machine).</li>
             <li data-i18n="smartRequirement">smartmontools for disk health.</li>
             <li data-i18n="networkRequirement">NetworkManager for network and Wi-Fi settings.</li>
@@ -139,9 +139,9 @@
 Confirm which computer should run LarOS. If your terminal is in the cloud, in a sandbox or on another computer, ask me to confirm the target before using it. If you cannot access the target, give me read-only commands to run there and ask for the relevant output. Do not ask for passwords or tokens.
 
 On the confirmed machine, run the official read-only check without sudo:
-curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | bash -s -- --check --beta --json
+curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | bash -s -- --check --json
 
-Use the report to tell me what passes, what is missing and what you could not verify. If you get no report, compare read-only checks for Linux, 64-bit arm64 or x86_64, systemd as PID 1, glibc 2.31 or newer, 1 GB RAM, 2 GB free, and curl with trusted CA certificates against the install guide. Check Docker Engine 24 or newer and Compose if I want apps or the Store. Ask for separate approval before installing a beta.
+Use the report to tell me what passes, what is missing and what you could not verify. If you get no report, compare read-only checks for Linux, 64-bit arm64 or x86_64, systemd as PID 1, glibc 2.31 or newer, 1 GB RAM, 2 GB free, and curl with trusted CA certificates against the install guide. Check Docker Engine 24 or newer and Compose if I want apps or the Store. On eligible new servers the installer can set up Docker automatically. Explain that step and the --skip-docker option before installation. Ask for separate approval before installing a beta.
 
 Use the official install guide and releases:
 https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md
@@ -157,7 +157,7 @@ Check for an existing installation. Follow the documented upgrade or trial steps
       <div class="cols">
         <div>
           <h3 data-i18n="install">Install</h3>
-          <p><span data-i18n="createAccount">Run the beta command above, then open the address it prints and create your account.</span> <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="fullGuide">Install guide</a></p>
+          <p><span data-i18n="createAccount">Run the command above, then open the address it prints and create your account.</span> <a href="https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md" data-i18n="fullGuide">Install guide</a></p>
         </div>
         <div>
           <h3 data-i18n="update">Update</h3>
@@ -194,14 +194,14 @@ sudo /opt/lar/uninstall.sh --purge</code></pre>
       "description": "O LarOS transforma um Raspberry Pi ou um PC pequeno em um servidor doméstico para apps, arquivos, pastas compartilhadas, acesso remoto e backups, com uma interface web para computador, iPhone e iPad.",
       "heroTitle": "Monte seu servidor doméstico.",
       "lead": "Transforme um Raspberry Pi ou um PC compacto em um servidor para seus apps, arquivos e backups. Gerencie tudo pelo navegador no computador, iPad ou iPhone.",
-      "installCommand": "Instale a versão beta no Linux",
+      "installCommand": "Instale a versão estável no Linux",
       "fullGuide": "Guia de instalação",
       "checkMachine": "Verifique sua máquina",
       "assistantHeading": "Verifique sua máquina com IA",
       "assistantDescription": "Cole este prompt em uma IA para verificar se o servidor atende aos requisitos e receber ajuda para instalar o LarOS.",
       "copyPrompt": "Copiar prompt para IA",
       "viewPrompt": "Ver prompt",
-      "installPrompt": "Ajude-me a verificar se meu servidor pode rodar o LarOS e a instalá-lo se eu aprovar.\n\nConfirme em qual computador o LarOS deve rodar. Se seu terminal estiver na nuvem, em um ambiente isolado ou em outro computador, peça para eu confirmar a máquina de destino antes de usá-lo. Se você não tiver acesso a ela, passe comandos de somente leitura para eu executar nessa máquina e peça os resultados relevantes. Não peça senhas nem tokens.\n\nNa máquina confirmada, execute a verificação oficial, que só faz leituras e não precisa de sudo:\ncurl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | bash -s -- --check --beta --json\n\nUse o relatório para informar o que atende aos requisitos, o que falta e o que ficou sem verificação. Se não houver relatório, faça verificações de somente leitura e compare com o guia de instalação. Os requisitos são Linux de 64 bits em arm64 ou x86_64, systemd como PID 1, glibc 2.31 ou posterior, 1 GB de RAM, 2 GB livres e curl com certificados de CA confiáveis. Confira o Docker Engine 24 ou posterior e o Compose se eu quiser rodar apps ou usar a Loja. Peça aprovação separada antes de instalar uma versão beta.\n\nUse o guia de instalação e as versões oficiais:\nhttps://github.com/lucasromanomr/lar.os/blob/main/docs/install.md\nhttps://github.com/lucasromanomr/lar.os/releases\n\nVerifique se já há uma instalação. Siga as instruções de atualização ou modo de teste e valide um backup antes de qualquer migração. Mostre o plano e os comandos exatos, incluindo qualquer uso de sudo, e aguarde minha aprovação antes de fazer alterações. Use o instalador oficial e só escolha o canal Beta se eu concordar. Confira se a versão escolhida tem o pacote para meu processador e o checksum SHA-256 correspondente. Após a instalação, verifique se o serviço lar está em execução e se o endereço exibido responde.",
+      "installPrompt": "Ajude-me a verificar se meu servidor pode rodar o LarOS e a instalá-lo se eu aprovar.\n\nConfirme em qual computador o LarOS deve rodar. Se seu terminal estiver na nuvem, em um ambiente isolado ou em outro computador, peça para eu confirmar a máquina de destino antes de usá-lo. Se você não tiver acesso a ela, passe comandos de somente leitura para eu executar nessa máquina e peça os resultados relevantes. Não peça senhas nem tokens.\n\nNa máquina confirmada, execute a verificação oficial, que só faz leituras e não precisa de sudo:\ncurl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | bash -s -- --check --json\n\nUse o relatório para informar o que atende aos requisitos, o que falta e o que ficou sem verificação. Se não houver relatório, faça verificações de somente leitura e compare com o guia de instalação. Os requisitos são Linux de 64 bits em arm64 ou x86_64, systemd como PID 1, glibc 2.31 ou posterior, 1 GB de RAM, 2 GB livres e curl com certificados de CA confiáveis. Confira o Docker Engine 24 ou posterior e o Compose se eu quiser rodar apps ou usar a Loja. Em servidores novos compatíveis, o instalador pode preparar o Docker automaticamente. Explique essa etapa e a opção --skip-docker antes de instalar. Peça aprovação separada antes de instalar uma versão beta.\n\nUse o guia de instalação e as versões oficiais:\nhttps://github.com/lucasromanomr/lar.os/blob/main/docs/install.md\nhttps://github.com/lucasromanomr/lar.os/releases\n\nVerifique se já há uma instalação. Siga as instruções de atualização ou modo de teste e valide um backup antes de qualquer migração. Mostre o plano e os comandos exatos, incluindo qualquer uso de sudo, e aguarde minha aprovação antes de fazer alterações. Use o instalador oficial e só escolha o canal Beta se eu concordar. Confira se a versão escolhida tem o pacote para meu processador e o checksum SHA-256 correspondente. Após a instalação, verifique se o serviço lar está em execução e se o endereço exibido responde.",
       "desktopAlt": "Área de trabalho do LarOS com a janela Arquivos, o Dock e widgets do sistema",
       "features": "O que você pode rodar em casa",
       "filesText": "Navegue, visualize e compartilhe arquivos em um app no estilo do Finder. Compartilhe pastas por SMB, faça backup do Mac com o Time Machine e agende cópias criptografadas dos dados do servidor.",
@@ -224,7 +224,7 @@ sudo /opt/lar/uninstall.sh --purge</code></pre>
       "networkBrowser": "Conexão por cabo ou Wi-Fi na rede doméstica e uma versão atual do Safari, Chrome, Edge ou Firefox.",
       "programs": "Programas que o LarOS usa",
       "programsText": "O LarOS precisa do curl. Os demais programas são necessários apenas para os recursos que os utilizam.",
-      "dockerRequirement": "Docker Engine 24 ou posterior com Compose para apps e a Loja.",
+      "dockerRequirement": "Os apps usam Docker Engine 24 ou posterior e Compose. O instalador prepara os dois em servidores novos compatíveis. Use --skip-docker para pular essa etapa.",
       "sambaRequirement": "Samba para pastas compartilhadas (SMB e Time Machine).",
       "smartRequirement": "smartmontools para verificar a saúde dos discos.",
       "networkRequirement": "NetworkManager para configurar a rede e o Wi-Fi.",
@@ -234,7 +234,7 @@ sudo /opt/lar/uninstall.sh --purge</code></pre>
       "tailscaleRequirement": "Tailscale para acesso remoto por esse serviço.",
       "installHeading": "Instalação, atualização e remoção",
       "install": "Instalar",
-      "createAccount": "Execute o comando beta acima, abra o endereço exibido e crie sua conta.",
+      "createAccount": "Execute o comando acima, abra o endereço exibido e crie sua conta.",
       "update": "Atualizar",
       "updateText": "Abra Ajustes › Geral › Atualização de software ou ative as atualizações automáticas de madrugada. Nessa tela, você pode escolher o canal Estável ou Beta.",
       "remove": "Remover",
