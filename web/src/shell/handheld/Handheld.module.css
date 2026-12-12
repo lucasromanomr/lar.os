@@ -12,7 +12,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--home-gap);
-  padding: calc(var(--safe-top) + var(--home-block-pad)) var(--home-pad-right) calc(var(--safe-bottom) + var(--home-block-pad)) var(--home-pad-left);
+  padding: calc(var(--safe-top) + var(--home-block-pad)) var(--home-pad-right) calc(var(--safe-bottom) + var(--space-1)) var(--home-pad-left);
   overflow: hidden;
 }
 

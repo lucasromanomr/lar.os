@@ -33,20 +33,20 @@ type Props = {
 export function TitleBar({ app, titleId, maximized, zone, onDragStart, onMinimize, onToggleMaximize, onClose, onSnap, onRestore, inert, onSlot }: Props) {
   return (
     <header className={styles.titleBar} inert={inert} onPointerDown={onDragStart} onDoubleClick={onToggleMaximize}>
-      <AppIcon icon={app.icon} tone={app.tone} size={26} src={app.iconSrc} />
+      <AppIcon icon={app.icon} tone={app.tone} size={22} src={app.iconSrc} />
       <h2 id={titleId} className={styles.title}>
         {appTitle(app)}
       </h2>
       <div ref={onSlot} className={styles.accessory} />
       <div className={styles.controls}>
         <PositionMenu zone={zone} onSnap={onSnap} onRestore={onRestore} />
-        <IconButton label={t("window.minimize")} size="md" onClick={onMinimize}>
+        <IconButton label={t("window.minimize")} size="window" onClick={onMinimize}>
           <Minus aria-hidden="true" />
         </IconButton>
-        <IconButton label={maximized ? t("window.restore") : t("window.maximize")} size="md" onClick={onToggleMaximize}>
+        <IconButton label={maximized ? t("window.restore") : t("window.maximize")} size="window" onClick={onToggleMaximize}>
           {maximized ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
         </IconButton>
-        <IconButton label={t("window.close")} size="md" onClick={onClose}>
+        <IconButton label={t("window.close")} size="window" onClick={onClose}>
           <X aria-hidden="true" />
         </IconButton>
       </div>
