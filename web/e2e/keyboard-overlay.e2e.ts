@@ -57,7 +57,12 @@ for (const width of [390, 820]) {
     await visualHeight(page, null);
     // Also cover browsers that ignore the hint and resize the entire layout.
     await page.setViewportSize({ width, height: 460 });
-    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--typing-height"))).toBe("844px");
+    await expect.poll(() => page.evaluate(() => ({
+      held: document.documentElement.style.getPropertyValue("--typing-height"),
+      width: innerWidth, height: innerHeight, scale: visualViewport?.scale,
+      focus: document.activeElement?.tagName, touchPoints: navigator.maxTouchPoints,
+      coarse: matchMedia("(pointer: coarse)").matches, touchEvents: "ontouchstart" in window,
+    }))).toMatchObject({ held: "844px", focus: "IFRAME" });
     await afterPaint(page);
     await expect.poll(() => frame.boundingBox()).toEqual(bounds);
     await page.screenshot({ path: info.outputPath("keyboard.png") });

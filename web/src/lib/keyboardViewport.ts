@@ -47,7 +47,8 @@ export function watchKeyboard(win: Window): () => void {
   const doc = win.document;
   const style = doc.documentElement.style;
   const visual = win.visualViewport;
-  const touch = win.navigator.maxTouchPoints > 0;
+  // Some WebKit versions expose touch events without reporting a touch count.
+  const touch = win.navigator.maxTouchPoints > 0 || "ontouchstart" in win || win.matchMedia("(pointer: coarse)").matches;
   let width = win.innerWidth;
   let height = win.innerHeight;
   let lifted: HTMLElement | undefined;
