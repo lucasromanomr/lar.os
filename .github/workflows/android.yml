@@ -17,14 +17,16 @@ jobs:
   android:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check launcher, disk handling and port validation
         run: android/test.sh
-      - name: Fetch signed Android ARM64 runtime packages
+      - name: Compile the minimal ARM64 system emulator
+        run: android/runtime/minimal.sh "$RUNNER_TEMP/android"
+      - name: Fetch signed Android ARM64 runtime libraries
         run: android/runtime/termux.sh "$RUNNER_TEMP/android"
       - name: Build the Linux guest and verify Docker and Store after a restart
         run: |

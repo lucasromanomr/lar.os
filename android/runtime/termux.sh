@@ -44,7 +44,8 @@ Acquire::Max-ValidTime "604800";
 CONF
 export APT_CONFIG="$PWD/apt.conf"
 apt-get --error-on=any update
-apt-get --download-only --no-install-recommends --yes install qemu-system-aarch64-headless termux-licenses
+apt-get --download-only --no-install-recommends --yes install dtc glib libandroid-shmem libandroid-sysv-semaphore libiconv libpixman libslirp zlib termux-licenses
+cp "$work"/output/laros-qemu_*_aarch64.deb archives/
 (
     cd archives
     sha256sum ./*.deb >../packages.sha256
@@ -53,3 +54,13 @@ apt-get --download-only --no-install-recommends --yes install qemu-system-aarch6
     done
 )
 python3 -B "$src/termux_stage.py" "$work"
+cp "$work/recipes/packages/laros-qemu/build.sh" "$work/runtime-notices/emulator-recipe.sh"
+python3 - "$work/runtime-notices/inventory.json" <<'PYTHON'
+import json, sys
+entries = json.load(open(sys.argv[1]))
+packages = {item["package"] for item in entries}
+if "laros-qemu" not in packages or packages.intersection({
+    "jack2", "libdb", "alsa-lib", "pulseaudio", "openssl", "libcurl", "libssh", "libspice-server",
+}):
+    raise SystemExit("Unexpected emulator dependencies")
+PYTHON

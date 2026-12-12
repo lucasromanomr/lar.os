@@ -25,3 +25,11 @@ SELinux and seccomp, app installs, screen-off operation, restarts and resource
 pressure on physical devices before calling this supported. Android may stop
 a foreground service. Hardware access, automatic boot, LAN exposure and
 uninterrupted operation are outside this prototype.
+
+## Minimal emulator
+
+The guest boots a kernel directly and uses a raw disk, serial console,
+user-mode networking and a monitor socket. Build only the ARM64 system
+emulator for this workload. Exclude audio, remote displays, SSH and HTTP
+disk clients. Check the resulting dependency graph before packaging.
+Distributing a test build requires review of the exact resulting files.
