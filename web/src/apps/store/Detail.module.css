@@ -7,6 +7,7 @@
 
 /* Header band: a wash of the app's colour behind the icon, fading into the panel. */
 .band {
+  container: app-summary / inline-size;
   --sq-r: var(--radius-2xl);
   display: flex;
   flex-direction: column;
@@ -99,6 +100,31 @@
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+
+/* A tablet sidebar can leave the summary as narrow as a phone. */
+@container app-summary (max-width: 390px) {
+  .strip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .meta {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-inline: 0;
+    text-align: start;
+  }
+
+  .meta + .meta {
+    border-left: 0;
+  }
+
+  .meta dd {
+    min-width: 0;
+    text-align: end;
+  }
 }
 
 /* Screenshots: one row that bleeds to the panel edges, scrolls sideways and snaps. */
