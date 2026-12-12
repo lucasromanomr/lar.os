@@ -45,7 +45,7 @@ export function ActivityPage() {
 
   return (
     <div className={shared.page}>
-      <ListGroup title={t("settings.activity.list")} footer={t("settings.activity.hint")}>
+      <ListGroup anchor="settings.activity.list" title={t("settings.activity.list")} footer={t("settings.activity.hint")}>
         {first.data && items.length === 0 && <li className={styles.empty}>{t("settings.activity.empty")}</li>}
         {items.map((c) => <Row key={c.id} c={c} now={now} />)}
         {next !== null && (

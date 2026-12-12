@@ -60,7 +60,7 @@ export function TailscaleGroup({ status }: { status: Resource<TailscaleStatusDto
   );
 
   return (
-    <ListGroup title={t("settings.remote.tailscale")} footer={footer}>
+    <ListGroup anchor="settings.remote.tailscale" title={t("settings.remote.tailscale")} footer={footer}>
       <ListRow leading={<AppIcon icon={Network} tone="indigo" size={30} />}
         title={t("settings.remote.tailscale.title")}
         subtitle={data?.dnsName ?? (data?.tailnet ? data.tailnet : t("settings.remote.tailscale.subtitle"))}

@@ -46,7 +46,7 @@ export function AutomationsPage() {
   const footer = action.error ?? t("settings.automations.hint");
   return (
     <div className={shared.page}>
-      <ListGroup title={t("settings.automations.list")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
+      <ListGroup anchor="settings.automations.list" title={t("settings.automations.list")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
         {list.data?.length === 0 && <li className={styles.empty}>{t("settings.automations.empty")}</li>}
         {list.data?.map((a) => (
           <ListRow key={a.id} leading={<AppIcon icon={a.trigger.kind === "daily" || a.trigger.kind === "every" ? Clock : Zap} tone="indigo" size={30} />}

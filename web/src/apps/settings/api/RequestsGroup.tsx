@@ -34,7 +34,7 @@ export function RequestsGroup() {
   const waiting = list.filter((a) => a.status === "pending");
   const past = list.filter((a) => a.status !== "pending").slice(0, SHOWN);
   return (
-    <ListGroup title={t("settings.api.requests")} footer={t("settings.api.requests.hint")}>
+    <ListGroup anchor="settings.api.requests" title={t("settings.api.requests")} footer={t("settings.api.requests.hint")}>
       {[...waiting, ...past].map(row)}
     </ListGroup>
   );

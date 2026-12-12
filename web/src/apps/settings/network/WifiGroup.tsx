@@ -37,7 +37,7 @@ export function WifiGroup({ status, networks, busy, scanning, onScan, onToggle, 
     </span>
   );
   return (
-    <ListGroup title={title} footer={locked ? t("settings.network.wifi.onlyRoute") : undefined}>
+    <ListGroup anchor="settings.network.wifi" title={title} footer={locked ? t("settings.network.wifi.onlyRoute") : undefined}>
       <ListRow
         leading={<AppIcon icon={status.wifiEnabled ? Wifi : WifiOff} tone="blue" size={30} />}
         title={t("settings.network.wifi")}

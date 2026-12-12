@@ -31,7 +31,7 @@ function planSubtitle(plan: PlanDto): string {
 /** Every backup plan: the row opens its copies; its menu backs up or tests now, edits or forgets it. */
 export function PlansGroup({ plans, busy, available, onAdd, onRun, onTest, onOpen, onEdit, onDelete }: Props) {
   return (
-    <ListGroup title={t("settings.backups.plans")} footer={t("settings.backups.plansHint")}>
+    <ListGroup anchor="settings.backups.plans" title={t("settings.backups.plans")} footer={t("settings.backups.plansHint")}>
       {plans.map((plan) => (
         <ListRow key={plan.id} leading={<AppIcon icon={Archive} tone="green" size={30} />}
           title={plan.settings.name} subtitle={planSubtitle(plan)} onClick={() => onOpen(plan)}

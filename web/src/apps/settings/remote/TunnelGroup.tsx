@@ -30,7 +30,7 @@ export function TunnelGroup({ tunnel }: { tunnel: Resource<TunnelDto> }) {
   });
 
   return (
-    <ListGroup title={t("settings.remote.tunnel")}
+    <ListGroup anchor="settings.remote.tunnel" title={t("settings.remote.tunnel")}
       footer={<>{t("settings.remote.tunnel.footer")}{action.error && <span className={styles.error} role="alert"> {action.error}</span>}</>}>
       <ListRow leading={<AppIcon icon={Cloud} tone="orange" size={30} />}
         title={t("settings.remote.tunnel.title")}

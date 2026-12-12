@@ -5,6 +5,8 @@ import styles from "./Section.module.css";
 export type SectionProps = {
   /** Optional heading over the block. */
   title?: ReactNode;
+  /** Stable navigation target within a panel. */
+  anchor?: string;
   /** Link-style action at the right of the heading ("See all"). */
   action?: ReactNode;
   /** grid = responsive card grid; stack = vertical list of cards. */
@@ -18,9 +20,9 @@ export type SectionProps = {
 };
 
 /** Padded block of a content panel that lays its children out as a stack or a card grid. */
-export function Section({ title, action, layout = "stack", minItemWidth = 220, inset = true, children, className }: SectionProps) {
+export function Section({ title, anchor, action, layout = "stack", minItemWidth = 220, inset = true, children, className }: SectionProps) {
   return (
-    <section className={cx(inset && styles.section, className)}>
+    <section data-anchor={anchor} className={cx(inset && styles.section, className)}>
       {(title || action) && (
         <div className={styles.head}>
           {title && <h3 className={styles.title}>{title}</h3>}

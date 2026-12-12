@@ -37,7 +37,7 @@ export function DdnsGroup() {
   });
 
   return (
-    <ListGroup title={t("settings.remote.ddns")}
+    <ListGroup anchor="settings.remote.ddns" title={t("settings.remote.ddns")}
       footer={<>{t("settings.remote.ddns.footer")}{action.error && <span className={styles.error} role="alert"> {action.error}</span>}</>}>
       <ListRow leading={<AppIcon icon={Globe} tone="teal" size={30} />}
         title={ddns?.fullName ?? t("settings.remote.ddns.title")}

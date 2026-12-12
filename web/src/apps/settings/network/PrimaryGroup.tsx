@@ -15,7 +15,7 @@ export function PrimaryGroup({ status, disabled, onChoose }: Props) {
     onChoose(options.find((o) => o.value === next)?.iface ?? null);
   };
   return (
-    <ListGroup footer={t("settings.network.primaryHint")}>
+    <ListGroup anchor="settings.network.primary" footer={t("settings.network.primaryHint")}>
       <ListRow
         leading={<AppIcon icon={Route} tone="orange" size={30} />}
         title={t("settings.network.primary")}

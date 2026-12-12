@@ -45,7 +45,7 @@ export function WireguardGroup({ status }: { status: Resource<WireguardStatusDto
   );
 
   return (
-    <ListGroup title={t("settings.remote.wireguard")} footer={footer}>
+    <ListGroup anchor="settings.remote.wireguard" title={t("settings.remote.wireguard")} footer={footer}>
       <ServerRow data={data} busy={action.busy !== null} onInstall={() => run("install", wireguardApi.install)}
         onEdit={() => setOpen({ kind: "server" })} onSwitch={switchServer} />
       {data?.foreign.map((f) => (

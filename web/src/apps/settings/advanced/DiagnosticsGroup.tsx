@@ -25,7 +25,7 @@ export function DiagnosticsGroup() {
   };
   return (
     <>
-      <ListGroup title={t("settings.advanced.diagnostics")} footer={t("settings.advanced.diagnostics.hint")}>
+      <ListGroup anchor="settings.advanced.diagnostics" title={t("settings.advanced.diagnostics")} footer={t("settings.advanced.diagnostics.hint")}>
         <ListRow leading={<AppIcon icon={FileText} tone="blue" size={30} />}
           title={t("settings.advanced.diagnostics.report")} subtitle={t("settings.advanced.diagnostics.reportHint")}
           trailing={<Button size="sm" disabled={building} onClick={report}>{t(building ? "settings.advanced.diagnostics.building" : "settings.advanced.diagnostics.download")}</Button>} />

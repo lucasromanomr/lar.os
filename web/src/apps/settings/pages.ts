@@ -6,6 +6,7 @@ import { Archive, BellRing, Bot, History, Container, Folder, FolderSync, Globe, 
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import { isAdmin } from "@/auth/currentUser";
+import type { Destination } from "./settingSearch";
 import type { MessageKey } from "@/i18n";
 
 export type SettingsPage = {
@@ -17,7 +18,7 @@ export type SettingsPage = {
   section: "account" | "system" | "personal";
   /** Only administrators see it: these pages change the whole server. */
   adminOnly?: boolean;
-  Component: ComponentType;
+  Component: ComponentType<{ target?: Destination | null }>;
 };
 
 export const PAGES: readonly SettingsPage[] = [

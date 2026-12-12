@@ -51,7 +51,7 @@ export function SharingPage() {
       <SharesGroup shares={overview.shares} onAdd={() => setOpen({ kind: "edit", share: null })}
         onEdit={(share) => setOpen({ kind: "edit", share })} onDelete={(share) => setOpen({ kind: "delete", share })} />
       {user && (
-        <ListGroup footer={t("settings.sharing.password.footer")}>
+        <ListGroup anchor="settings.sharing.password" footer={t("settings.sharing.password.footer")}>
           <ListRow
             leading={<AppIcon icon={KeyRound} tone="yellow" size={30} />}
             title={t("settings.sharing.password")}

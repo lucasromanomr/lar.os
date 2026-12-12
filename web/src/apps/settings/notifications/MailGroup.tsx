@@ -37,7 +37,7 @@ export function MailGroup({ delivery }: { delivery: Resource<DeliveryDto> }) {
   const hasPassword = delivery.data.smtp?.hasPassword ?? false;
   const footer = action.error ?? (saved ? t("settings.notifications.mailSaved") : t("settings.notifications.mailHint"));
   return (
-    <ListGroup title={t("settings.notifications.mail")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
+    <ListGroup anchor="settings.notifications.mail" title={t("settings.notifications.mail")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
       <li className={styles.formRow}>
         <div className={styles.grid}>
           <TextField label={t("settings.notifications.host")} placeholder="smtp.gmail.com" spellCheck={false} value={form.host} onChange={(e) => set({ host: e.target.value })} />

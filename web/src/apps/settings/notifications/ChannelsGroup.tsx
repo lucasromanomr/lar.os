@@ -42,7 +42,7 @@ export function ChannelsGroup() {
 
   const footer = action.error ?? (tested ? t("settings.notifications.testSent", { name: tested }) : t("settings.notifications.channelsHint"));
   return (
-    <ListGroup title={t("settings.notifications.channels")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
+    <ListGroup anchor="settings.notifications.channels" title={t("settings.notifications.channels")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
       {channels.data?.map((c) => {
         const look = KIND_LOOK[c.kind] ?? { icon: Globe, tone: "graphite" as Tone };
         return (

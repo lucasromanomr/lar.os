@@ -46,7 +46,7 @@ export function UpsGroup() {
     : data?.nut === "noUps" ? t("settings.energy.ups.noUps") : t("settings.energy.ups.missing");
 
   return (
-    <ListGroup title={t("settings.energy.ups")}
+    <ListGroup anchor="settings.energy.ups" title={t("settings.energy.ups")}
       footer={<span className={action.error ? styles.error : undefined}>{action.error ?? t("settings.energy.ups.hint")}</span>}>
       <ListRow leading={<AppIcon icon={Power} tone="yellow" size={30} />}
         title={device?.model ?? device?.name ?? t("settings.energy.ups.title")}

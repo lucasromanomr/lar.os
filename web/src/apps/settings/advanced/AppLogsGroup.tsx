@@ -20,7 +20,7 @@ export function AppLogsGroup() {
       ? t("settings.advanced.appLogs.empty")
       : t("settings.advanced.appLogs.hint");
   return (
-    <ListGroup title={t("settings.advanced.appLogs")} footer={footer}>
+    <ListGroup anchor="settings.advanced.appLogs" title={t("settings.advanced.appLogs")} footer={footer}>
       {apps.map((app) => (
         <ListRow key={app.id}
           leading={<AppIcon icon={Boxes} tone="indigo" size={30} src={app.icon ?? undefined} />}
