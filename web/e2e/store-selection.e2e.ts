@@ -9,7 +9,7 @@ const source = { id: "laros.local", name: "LarOS", url: "", kind: "bundled", ena
 const apps = Object.entries(names).map(([key, name]) => ({
   id: "laros--" + key, name, storeId: source.id, developer: name, category: "Productivity", systemAccess: false, runsHere: true,
   tagline: copy[key as keyof typeof copy].tagline[1], description: copy[key as keyof typeof copy].description[1],
-  version: "1.0", architectures: ["arm64", "amd64"], webPort: 3001, updatedAt: null, releaseNotes: "",
+  version: key === "excalidraw" ? "f7ee194addd6" : "1.0", architectures: ["arm64", "amd64"], webPort: 3001, updatedAt: null, releaseNotes: "",
   icon: `/images/store/${key}.png`, thumbnail: `/images/store/${key}.webp`,
   screenshots: [`/images/store/${key}.webp`, `/images/store/${key}-2.webp`],
 }));
@@ -28,7 +28,10 @@ async function openSelection(page: Page) {
   await page.goto("/?open=store");
 }
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+for (const viewport of [
+  { width: 390, height: 844 }, { width: 768, height: 1024 },
+  { width: 820, height: 1180 }, { width: 1440, height: 900 },
+]) {
   test.describe(`Bundled store at ${viewport.width}px`, () => {
     test.use({ viewport, hasTouch: viewport.width < 1000, isMobile: viewport.width < 640, locale: "pt-BR", reducedMotion: "reduce" });
 
@@ -52,6 +55,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
       await card.click();
       const image = page.getByRole("button", { name: pt["apps.store.guide.laros--excalidraw.first"] });
       await expect(image).toBeVisible();
+      const facts = page.locator("article header dl dd");
+      await expect(facts).toHaveText([pt["apps.store.cat.productivity"], "f7ee194addd6", "arm64, amd64"]);
+      await page.evaluate(() => document.fonts.ready);
+      const lines = await facts.evaluateAll((values) => values.map((value) => {
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        return range.getClientRects().length;
+      }));
+      expect(lines).toEqual([1, 1, 1]);
       await page.screenshot({ path: info.outputPath("detail.png") });
       await image.click();
       const zoom = page.getByRole("button", { name: pt["apps.store.previewZoom"] });
