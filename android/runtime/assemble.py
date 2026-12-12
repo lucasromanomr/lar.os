@@ -30,9 +30,10 @@ def inspect(path, soname, android=False):
     interpreter = "/system/bin/linker64" if android else f"/lib/{LOADER}"
     if not soname and f"program interpreter: {interpreter}]" not in info:
         raise ValueError(f"Unexpected QEMU interpreter in {path}")
-    termux_runpath = android and "Library runpath: [/data/data/com.termux/files/usr/lib]" in info
-    if "(RPATH)" in info or ("(RUNPATH)" in info and not termux_runpath):
-        raise ValueError(f"Unexpected library search path in {path}")
+    allowed = {"/data/data/com.termux/files/usr/lib", "/data/data/com.termux/files/usr/lib/pulseaudio"}
+    for paths in re.findall(r"\((?:RUNPATH|RPATH)\).*?\[([^\]]*)\]", info):
+        if not android or not set(paths.split(":")).issubset(allowed):
+            raise ValueError(f"Unexpected library search path in {path}: {paths}")
     return set(re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", info))
 
 
@@ -50,14 +51,17 @@ def dependencies(root, android=False):
     lib = prefix / ("lib" if android else "lib/aarch64-linux-gnu")
     app = local_file(root, prefix / "bin/qemu-system-aarch64")
     files = {"libqemu.so": app}
-    system = {"libc.so", "libdl.so", "liblog.so", "libm.so", "libandroid.so"} if android else set()
+    system = {"libc.so", "libdl.so", "liblog.so", "libm.so", "libandroid.so", "libOpenSLES.so", "libaaudio.so"} if android else set()
     pending = inspect(app, None, android) - system
     seen = set(system)
     while pending:
         name = pending.pop()
         if (android or name != LOADER) and not re.fullmatch(r"lib[\w.+-]+\.so(?:\.[\w.]+)?", name):
             raise ValueError(f"Unexpected dependency name {name}")
-        library = local_file(root, lib / name)
+        path = lib / name
+        if android and name.startswith("libpulsecommon-") and not path.is_file():
+            path = lib / "pulseaudio" / name
+        library = local_file(root, path)
         seen.add(name)
         pending |= inspect(library, name, android) - seen
         files["libloader.so" if name == LOADER else f"libdep_{name}.so"] = library

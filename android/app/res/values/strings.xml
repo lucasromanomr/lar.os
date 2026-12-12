@@ -13,7 +13,7 @@
     <string name="booting">Starting server…</string>
     <string name="booting_hint">Waiting for the panel to respond. You can come back when the server is ready.</string>
     <string name="ready">Server running</string>
-    <string name="ready_hint">Open the panel in your browser on this device. The server stays on when you leave the app.</string>
+    <string name="ready_hint">Open the panel in your browser on this device. Android may stop the server if memory runs low.</string>
     <string name="stopping">Stopping server…</string>
     <string name="stopping_hint">Wait until the server stops before turning off the device or copying its data.</string>
     <string name="failed">Server interrupted</string>
