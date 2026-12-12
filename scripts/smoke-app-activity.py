@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Follow a background app through HTTP, Docker and the notification center."""
 
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -67,6 +68,8 @@ def main():
         try:
             docker("tag", "docker.io/library/nginx:alpine", image)
             server = Server(Path(sys.argv[1]).resolve(), directory / "trial")
+            # Only this Docker fixture needs a live daemon. Other trials keep the disabled socket.
+            server.env["DOCKER_HOST"] = os.environ.get("DOCKER_HOST", "unix:///var/run/docker.sock")
             with server.started():
                 exercise(server, app, compose)
         finally:
