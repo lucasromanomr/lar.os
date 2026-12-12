@@ -27,7 +27,7 @@ pub fn build(
     store_url: &str,
 ) -> anyhow::Result<(StoreState, Arc<FileCatalogCache>)> {
     let store_dir = data_dir.join("store");
-    let catalog = Arc::new(FileCatalogCache::new(&store_dir));
+    let catalog = Arc::new(FileCatalogCache::with_selection(&store_dir)?);
     let sources = Arc::new(SqliteStoreSources::new(db, store_url));
     let saved = Arc::new(FileSourceCatalogs::new(store_dir.join("sources")));
     let fetcher = Arc::new(ArchiveCatalogSource::new(

@@ -42,6 +42,7 @@ server() {
 
 web() {
   python3 -B scripts/check-public-copy.py
+  python3 -B scripts/test-store-directory.py
   (cd web && npm ci --no-audit --no-fund && npm run check && npm run build)
 }
 

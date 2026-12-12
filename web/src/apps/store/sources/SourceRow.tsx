@@ -1,3 +1,4 @@
+import { SELECTION, sourceName } from "../selection";
 import { Layers, Trash2 } from "@/design/icons";
 import { useState } from "react";
 import { storeApi, type StoreSourceDto } from "@/api/apps";
@@ -19,7 +20,13 @@ export function SourceRow({ source, onChanged, onError }: Props) {
       (e: unknown) => (setBusy(false), onError(apiErrorText(e, {}, "apps.store.sources.failed"))),
     );
   };
-  const name = source.builtin ? t("apps.store.known.builtin") : source.name;
+  const name = sourceName(source);
+  if (source.id === SELECTION) {
+    return (
+      <ListRow leading={<AppIcon icon={Layers} tone="indigo" size={32} />} title={name}
+        subtitle={t("apps.store.selection.included", { count: source.appCount })} />
+    );
+  }
   const host = hostOf(source.url);
   return (
     <ListRow

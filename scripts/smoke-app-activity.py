@@ -25,8 +25,22 @@ def finished(server, ticket):
     assert job["phase"] == "done", job
 
 
+def check_selection(server):
+    """Plan every packaged app through HTTP while the community catalog is offline."""
+    selection = server.api("/api/v1/store/apps?source=laros.local")
+    home = server.api("/api/v1/store")
+    assert home["fetchedAt"] is None and selection, home
+    assert {app["id"] for app in home["featured"]} == {app["id"] for app in selection}
+    for app in selection:
+        plan = server.api("/api/v1/apps/plan?storeId=" + app["id"])
+        assert plan["supported"] and not plan["permissions"]["elevated"], plan
+        assert plan["webPort"] == app["webPort"] and plan["notes"], plan
+    print(f"Verified {len(selection)} offline store recipes and their Docker plans")
+
+
 def exercise(server, app, compose):
     server.setup("app-owner", secrets.token_urlsafe(24))
+    check_selection(server)
     route = f"/api/v1/apps/{app}"
     ticket = server.api("/api/v1/apps/custom", "POST", {"id": app, "name": "Web demo", "compose": compose})
     finished(server, ticket)

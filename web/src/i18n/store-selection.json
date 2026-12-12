@@ -1,0 +1,27 @@
+{
+  "memos": {
+    "tagline": ["Private notes and daily lists", "Notas privadas e listas do dia a dia"],
+    "description": ["Capture a recipe on your phone and find it again on your computer. Tags collect related entries without making you organize folders first.", "Anote uma receita no celular e encontre-a no computador. As etiquetas reúnem notas do mesmo assunto sem precisar organizar pastas."],
+    "notes": ["On a trusted network, open Memos right away. The first account controls the instance. Check who can register before sharing the address.", "Em uma rede confiável, abra o Memos logo após instalar. A primeira conta administra a instância. Confira quem pode se cadastrar antes de compartilhar o endereço."]
+  },
+  "kuma": {
+    "tagline": ["Know when a service goes down", "Saiba quando um serviço cair"],
+    "description": ["Check a URL regularly, inspect response times and send a notification when a service stops answering. The monitor runs even after you close this window.", "Monitore um endereço, acompanhe o tempo de resposta e receba um aviso quando o serviço ficar fora do ar. O monitor continua ativo ao fechar esta janela."],
+    "notes": ["Use a local disk for the database. On first open choose SQLite and create the administrator on a trusted network. This slim image omits the built-in browser.", "Use um disco local para o banco de dados. Ao abrir, escolha SQLite e crie o administrador em uma rede confiável. Esta imagem compacta vem sem o navegador integrado."]
+  },
+  "excalidraw": {
+    "tagline": ["Sketch ideas and diagrams", "Desenhe ideias e diagramas"],
+    "description": ["Map your home network or plan a room on a hand-drawn canvas. Save the editable drawing to pick it up on another device.", "Faça um mapa da rede de casa ou planeje um cômodo com traços à mão livre. Salve o desenho editável para continuar em outro dispositivo."],
+    "notes": ["Drawings stay in this browser. Save a file before clearing its data. Shared links, libraries and live collaboration may contact external services.", "Os desenhos ficam neste navegador. Salve um arquivo antes de limpar os dados. Links de compartilhamento, bibliotecas e colaboração ao vivo podem usar serviços externos."]
+  },
+  "omni": {
+    "tagline": ["Tools for PDFs, images and text", "Ferramentas de PDF, imagem e texto"],
+    "description": ["Extract pages from a PDF, resize an image or clean up a list in your browser. Each person works with files they select on their own device.", "Extraia páginas de um PDF, redimensione imagens ou organize uma lista no navegador. Cada pessoa usa os arquivos que seleciona no próprio dispositivo."],
+    "notes": ["Anyone who can reach the address can open the tools. Download the result to keep it. Large tasks use memory on your device and some tools load external resources.", "Quem tem acesso ao endereço pode abrir as ferramentas. Baixe o resultado para guardá-lo. Tarefas grandes usam memória do seu dispositivo e algumas ferramentas carregam recursos externos."]
+  },
+  "gitea": {
+    "tagline": ["Git projects and issue tracking", "Projetos Git e acompanhamento de tarefas"],
+    "description": ["Keep a history of a project, compare changes and track the work in a private repository. This setup publishes only the web interface and Git over HTTP.", "Guarde o histórico de um projeto, compare alterações e acompanhe tarefas em um repositório privado. Esta configuração publica apenas a interface web e o Git por HTTP."],
+    "notes": ["Finish setup immediately on a trusted network. Choose SQLite, set the website URL to the address you opened and create an administrator. Keep registration off. Use HTTPS before sending credentials across an untrusted network.", "Conclua a configuração em uma rede confiável logo após instalar. Escolha SQLite, informe o endereço que abriu como URL do site e crie o administrador. Mantenha o cadastro fechado. Use HTTPS antes de enviar credenciais por uma rede não confiável."]
+  }
+}

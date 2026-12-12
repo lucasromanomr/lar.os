@@ -3,18 +3,25 @@
 ## Goal
 Install and manage Docker apps with one click, from a large and maintained catalog, without depending on another system.
 
-## Catalog source
-- The default catalog downloads a release archive of Compose files and lists. Override its address with `LAR_STORE_URL`. See [Credits](../../CREDITS.md) for the catalog origin and license.
+## LarOS selection
+LarOS includes a [selection of apps and guides](store-selection.md) in each release. The selection is immediately available offline. Installation still needs Docker and access to the image registry. These apps use the same search, platform filters, install plan, permission checks and update workflow as other Store apps.
+
+The read-only source `laros.local` is built into the server. Its id contains a dot, which a downloadable source id cannot contain. Its apps use `laros--<slug>`, with a double dash that neither a normalized catalog folder nor an added store prefix can produce. The selection appears first in Featured in editorial order and stays out of Recently updated. Lists and category counts include the compatible apps from every source.
+
+The server joins the selection in memory after reading or saving the downloaded catalog. Neither the database nor the disk cache stores the selection. An upgrade therefore takes effect even with a cache from an older version, no internet connection or an unchanged archive. A missing joined cache can be rebuilt from the saved per-source copies.
+
+## Downloadable catalog
+- The default community catalog downloads a release archive of Compose files and lists. Override its address with `LAR_STORE_URL`. See [Credits](../../CREDITS.md) for the catalog origin and license.
 - Why not the `.tar.gz` of the `main` branch: it carries every image in the repository and is over 250 MB. It is still accepted: any `.zip` or `.tar.gz` in the Compose layout works (the format is detected from the first bytes), including a branch zip of another store with the same layout.
 - From the archive LarOS reads only `.../Apps/<Folder>/docker-compose.yml` (or `.yaml`) and, outside `Apps/`, `category-list.json`, `featured-apps.json` and `recommend-list.json` (the one closest to the root if there are several). Everything else is ignored.
-- Credits in `CREDITS.md`; icons and screenshots come from the catalog's own links and are not bundled.
+- Downloadable catalogs supply their own links to icons and screenshots. See `CREDITS.md` for attribution.
 
 ## LarOS's own app format (`StoreApp`)
 | Field | Where it comes from |
 |---|---|
 | `id` | Folder name under `Apps/`, normalized to `[a-z0-9-]` (up to 63 characters; `Node-RED` becomes `node-red`, `llama.cpp` becomes `llama-cpp`). It is the same name the featured lists use, and it serves as Compose project name and URL segment. |
 | `sourceAppId` | Original catalog identifier used to recognize apps during migration. |
-| `storeId` | The app's source (the default catalog or the id of an added store; see "Sources"). |
+| `storeId` | The app's source, either `laros.local` or a downloadable catalog id. |
 | `name` | English `title`; without a title, the folder name. |
 | `tagline`, `description`, `releaseNotes` | Text per language. English: `en_US`, then `en_GB`, then any language present. Portuguese: `pt_BR`, then `pt_PT`. Plain text (no languages) counts as English. The API picks by `lang` and falls back to English. |
 | `notes` | `tips.before_install`: default sign-in details and first steps, per language as above. A few files put the per-language text straight under `tips`; that counts too. Plain text where `` `x` `` marks a value to copy; never rendered as HTML. Empty when missing. |
@@ -37,13 +44,13 @@ Rules for the catalog as a whole:
 - YAML is read with `serde-saphyr` (anchors and `<<` accepted; duplicate keys rejected, as Docker Compose itself does).
 
 ## Sources
-The store reads apps from one or more **sources**, kept in the `store_sources` table:
-- The **built-in** source is the catalog at `LAR_STORE_URL`. It can be turned off but not removed; its apps keep their plain ids (`jellyfin`) and only it fills Featured and Recommended.
+Downloadable sources live in the `store_sources` table.
+- The **community** catalog at `LAR_STORE_URL` supplies the community picks in Featured and Recommended. Its apps keep their plain ids (`jellyfin`). Users can turn it off and back on.
 - **Outside** sources use an HTTPS address for a `.zip` or `.tar.gz` catalog. LarOS detects the format from the archive and stores it for future refreshes. The source link stays available for inspection before adding a catalog.
 - Each source gets a short id from its name (`Big Bear` → `bigbear`, `bigbear2` when taken; `[a-z0-9]`, at most 16). Its apps are listed as `<source>-<app>` (`bigbear-jellyfin`), so two stores never fight over a name and an installed app always points back to the copy it came from. Apps whose prefixed id would pass 63 characters are left out.
 - Every app says its source in `storeId`. Outside apps go through the same install checks as any other, including the approval of host-level power.
-- A source can be turned off (its apps leave the store, its saved catalog stays) or, when it is an outside one, removed (its saved catalog is deleted too). Apps already installed from it keep running; they no longer find newer versions in the store.
-- Each source's last catalog is saved in `<LAR_DATA_DIR>/store/sources/<id>/catalog.json`; the joined catalog the store shows stays in `<LAR_DATA_DIR>/store/catalog.json`.
+- A downloadable source can be turned off (its apps leave the store, its saved catalog stays) or, when it is an outside one, removed (its saved catalog is deleted too). Apps already installed from it keep running; they no longer find newer versions in the store.
+- Each downloaded catalog is saved in `<LAR_DATA_DIR>/store/sources/<id>/catalog.json`. The combined download cache lives in `<LAR_DATA_DIR>/store/catalog.json`.
 
 ## YAML manifest catalogs
 A manifest-based catalog has one directory per app with a YAML manifest and `docker-compose.yml`. Add the branch archive of the catalog repository.
@@ -78,12 +85,12 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 
 | Route | What it returns |
 |---|---|
-| `GET /api/v1/store?lang=` | Store home: featured, recommended, `recentlyUpdated` (the 12 apps for this server the catalogs changed last, newest first; apps without a date are left out), categories with counts, app total and `fetchedAt` (`null` if there was never a catalog). |
+| `GET /api/v1/store?lang=` | Store home: featured, recommended, `recentlyUpdated` (the 12 apps for this server the catalogs changed last, newest first; apps without a date are left out), categories with counts, app total and `fetchedAt` (`null` when no downloaded apps are available). |
 | `GET /api/v1/store/apps?category=&q=&arch=&sort=&lang=` | Light list (no description or compose), by name. `category` ignores case; `q` searches name, tagline (English and Portuguese) and developer, ignoring case and accents. `arch=all` also lists apps made for other processors (`arch=here`, the default, only this server's); `sort=updated` puts the most recently changed apps first (by `updatedAt`, apps without a date last, ties by name; `sort=name` is the default). `source=<id>` keeps one source's apps; `access=none` leaves out apps that ask for system access. Each entry says `runsHere` and `systemAccess` (installing it grants host network or processes, privileged mode, Docker, devices, extra capabilities, unconfined security options or folders outside the user's files: the same rules as the install sheet's permissions, read from the Compose file once per catalog). Other values give `400`. |
 | `GET /api/v1/store/apps/{id}?lang=` | Everything about one app, with description, release notes, screenshots, the original compose and `runsHere`. `404` if it does not exist; `400` if the `id` is invalid. |
 | `GET /api/v1/store/categories` | Categories with the number of apps for this server. |
 | `POST /api/v1/store/refresh` | Refreshes now. Answers `changed`, `appCount`, `fetchedAt` and `failed` (ids of sources that could not be read). |
-| `GET /api/v1/store/sources` | The sources, built-in first: `id`, `name`, `url`, `kind`, `enabled`, `builtin`, `appCount`. |
+| `GET /api/v1/store/sources` | Each entry has `id`, `name`, `url`, `kind`, `enabled`, `builtin` and `appCount`. The first is LarOS, always enabled with `kind: "bundled"` and an empty URL. Only downloadable source ids are valid for PATCH and DELETE. |
 | `POST /api/v1/store/sources` | `{ name, url }`: reads the store and adds it (`201`). Errors: `store_source_name_invalid`, `store_source_url_invalid` (400), `store_source_exists` (409), `store_source_unreachable` (400). |
 | `PATCH /api/v1/store/sources/{id}` | `{ enabled }`: turns a source on or off (`204`). |
 | `DELETE /api/v1/store/sources/{id}` | Removes an outside source (`204`); `store_source_builtin` (409) for the built-in one. |
@@ -93,8 +100,8 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 - Installed lists the store apps that are installed here, Updates the installed store apps with something newer waiting (the daily update check of `apps.md`, `GET /api/v1/apps/updates`). Both are filtered in the browser from the full list.
 - Discover shows, after Recommended, a **Recently updated** shelf (`recentlyUpdated` of the home).
 - An app's page ends with **Similar apps**: up to six other apps of the same category that run here, the built-in store's first. Nothing shows while they load or when there are none.
-- Every list has the same options on top, kept while moving between lists: order by **Name** or **Recently updated**, the **store** (a menu with "All stores" and each source that is on, always shown so users find it), a **Filters** menu (official and added stores / official store only / added stores only, hide apps that ask for system access, hide installed apps, clear filters, and Manage stores… to the Sources page; its button counts the filters that are on and a list emptied by them offers Clear filters), and **Other processors**, which also lists apps made for another architecture. Those cannot be installed: their button reads "Not for this server" and is disabled. Apps that ask for system access carry an orange shield next to their name, and the app page's Information block has a System access line.
-- **Sources** (last item of the store's own lists) shows each source with its app count and host, an on/off switch, a badge for YAML and JSON catalogs, and, for added stores, Remove (with a confirmation that says installed apps keep running). Below, **Add a store** asks for a name and an `https://` address; while the server reads the store the dialog says so, and a refusal is worded from its error code. Below, **Well-known stores** lists optional catalogs by purpose or format with their format; none is added until the user adds it. Opening one shows a sheet with what it is, who keeps it, its format, rough size, site, address and what to know (such as which apps are left out), and **Add**; one already among the sources says so instead. Any change reloads the open list.
+- Every list has the same options on top, kept while moving between lists: order by **Name** or **Recently updated**, the **store** (a menu with "All stores" and each source that is on, always shown so users find it), a **Filters** menu (all stores / LarOS picks only / other stores only, hide apps that ask for system access, hide installed apps, clear filters, and Manage stores… to the Sources page; its button counts the filters that are on and a list emptied by them offers Clear filters), and **Other processors**, which also lists apps made for another architecture. Those cannot be installed: their button reads "Not for this server" and is disabled. Apps that ask for system access carry an orange shield next to their name, and the app page's Information block has a System access line.
+- **Sources** shows the read-only LarOS selection and its app count first. Each downloadable source has an app count and host, an on/off switch, a badge for YAML and JSON catalogs, and, for added stores, Remove (with a confirmation that says installed apps keep running). Below, **Add a store** asks for a name and an `https://` address; while the server reads the store the dialog says so, and a refusal is worded from its error code. Below, **Well-known stores** lists optional catalogs by purpose or format with their format; none is added until the user adds it. Opening one shows a sheet with what it is, who keeps it, its format, rough size, site, address and what to know (such as which apps are left out), and **Add**; one already among the sources says so instead. Any change reloads the open list.
 - An app from an added store shows a "Third party" badge next to its developer, and its page lists the source by name.
 - The sidebar can be collapsed; the choice is remembered on the device (`useSidebarOpen("store")`).
 - The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Get** otherwise.
@@ -117,5 +124,5 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 
 ## Edge cases
 - Docker missing or stopped: the store still shows the catalog and explains that Docker must be installed; action endpoints answer `Unavailable`.
-- No network for the catalog: the last cache is used; with no cache, an empty list and `fetchedAt: null`, which the UI shows as a notice.
+- Without network access the Store keeps the last downloaded catalog. The LarOS selection remains available even with an empty cache and `fetchedAt: null`.
 - Invalid compose: the app is skipped in the catalog and logged.

@@ -15,7 +15,7 @@ function open(props: Partial<Parameters<typeof FiltersMenu>[0]> = {}) {
 describe("FiltersMenu", () => {
   it("picks the kind of store and system access", () => {
     const onChange = open();
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Added stores only" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Other stores only" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, origin: "thirdParty" });
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Hide apps that ask for system access" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, noSystemAccess: true });

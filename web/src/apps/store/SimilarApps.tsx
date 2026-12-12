@@ -1,3 +1,4 @@
+import { SELECTION } from "./selection";
 import { storeApi, type StoreAppDto, type StoreAppSummaryDto } from "@/api/apps";
 import { Section } from "@/design";
 import { t } from "@/i18n";
@@ -10,8 +11,8 @@ const MAX = 6;
 /** Other apps of the same category that run here, the store's own first, without `id`. */
 export function similarTo(id: string, apps: readonly StoreAppSummaryDto[]): StoreAppSummaryDto[] {
   const others = apps.filter((a) => a.id !== id && a.runsHere);
-  const builtinFirst = [...others.filter((a) => a.storeId === "casaos"), ...others.filter((a) => a.storeId !== "casaos")];
-  return builtinFirst.slice(0, MAX);
+  const rank = (store: string) => store === SELECTION ? 0 : store === "casaos" ? 1 : 2;
+  return others.sort((a, b) => rank(a.storeId) - rank(b.storeId)).slice(0, MAX);
 }
 
 /** "Similar apps" at the bottom of a product page; nothing while loading, on failure or when none. */

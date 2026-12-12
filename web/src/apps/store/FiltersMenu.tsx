@@ -24,7 +24,7 @@ export function FiltersMenu({ options, onChange, installedList, onManageSources 
   const count = activeFilterCount({ ...options, hideInstalled: options.hideInstalled && !installedList });
   const set = (patch: Partial<ListOptions>) => onChange({ ...options, ...patch });
   const items: MenuItem[] = [
-    ...ORIGINS.map((origin) => ({ label: t(`apps.store.filters.origin.${origin}`), checked: options.origin === origin, keepOpen: true, onSelect: () => set({ origin }) })),
+    ...ORIGINS.map((origin) => ({ label: t(`apps.store.filters.origin.${origin}`), checked: options.origin === origin, keepOpen: true, onSelect: () => set({ origin, source: "" }) })),
     { kind: "separator" },
     { label: t("apps.store.filters.noSystemAccess"), checked: options.noSystemAccess, keepOpen: true, onSelect: () => set({ noSystemAccess: !options.noSystemAccess }) },
     ...(installedList ? [] : [{ label: t("apps.store.filters.hideInstalled"), checked: options.hideInstalled, keepOpen: true, onSelect: () => set({ hideInstalled: !options.hideInstalled }) }]),
