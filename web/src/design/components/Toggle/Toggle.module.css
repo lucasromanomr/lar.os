@@ -1,5 +1,5 @@
 .toggle {
-  --thumb: calc(var(--control-switch-height) - 4px);
+  --thumb: calc(var(--control-switch-height) - 2 * var(--control-switch-inset));
   appearance: none;
   position: relative;
   flex: none;
@@ -8,7 +8,6 @@
   margin: 0;
   border: 0;
   background: transparent;
-  outline: none;
 }
 
 @media (pointer: coarse) {
@@ -23,11 +22,13 @@
   top: 50%;
   translate: 0 -50%;
   height: var(--control-switch-height);
-  border-radius: var(--corner-md);
-  corner-shape: squircle;
-  background: var(--fill-strong);
-  transition: background-color var(--duration-base) var(--ease-out), box-shadow var(--duration-fast);
+  border-radius: var(--corner-switch);
+  corner-shape: var(--shape-switch);
+  background: var(--switch-off);
+  transition: background-color var(--duration-base) var(--ease-out);
 }
+
+.toggle:focus-visible { outline: none; }
 
 .toggle:focus-visible::before {
   outline: 2px solid var(--accent);
@@ -37,23 +38,37 @@
 .toggle:checked::before { background: var(--green); }
 
 .toggle::after {
+  --offset: 0px;
+  --stretch: 0;
   content: "";
   position: absolute;
   top: 50%;
-  left: 2px;
+  left: var(--control-switch-inset);
   translate: 0 -50%;
   width: var(--thumb);
   height: var(--thumb);
   border-radius: var(--radius-circle);
   background: var(--paper);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--ink) 20%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--ink) 4%, transparent);
-  transition: transform var(--duration-base) var(--ease-spring), scale var(--duration-base) var(--ease-spring);
+  box-shadow: var(--shadow-xs);
+  transform-origin: left center;
+  transform: translateX(var(--offset)) scaleX(calc(1 + var(--stretch)));
+  transition: transform var(--duration-base) var(--ease-out);
 }
 
-.toggle:active:not(:disabled)::after { scale: 0.94; }
+.toggle:active:enabled::after { --stretch: 0.15; }
 
+/* Subtract the extra width so a press keeps the right edge anchored. */
 .toggle:checked::after {
-  transform: translateX(calc(var(--control-switch-width) - var(--control-switch-height)));
+  --offset: calc(var(--control-switch-width) - var(--control-switch-height) - 100% * var(--stretch));
 }
 
 .toggle:disabled { opacity: 0.45; }
+
+@media (forced-colors: active) {
+  .toggle { forced-color-adjust: none; }
+  .toggle::before { background: ButtonText; }
+  .toggle::after { background: ButtonFace; box-shadow: none; }
+  .toggle:checked::before { background: Highlight; }
+  .toggle:checked::after { background: HighlightText; }
+  .toggle:focus-visible::before { outline-color: Highlight; }
+}

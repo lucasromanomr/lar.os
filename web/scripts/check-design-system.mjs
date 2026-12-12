@@ -23,8 +23,8 @@ export function fixedSpacing(root) {
   return declarations;
 }
 
-/** Rounded boxes use a shape token and continuous corners. Only circles have a separate shape. */
-export function cornerViolations(root) {
+/** Only the switch track has a softer continuous curve around a circular thumb. */
+export function cornerViolations(root, file) {
   const issues = [];
   root.walkDecls(/^(?:border(?:-[\w-]+)?-radius|--sq-r)$/i, (decl) => {
     const value = decl.value.trim();
@@ -39,6 +39,11 @@ export function cornerViolations(root) {
       return;
     }
     const shape = decl.parent.nodes.findLast((node) => node.prop === "corner-shape")?.value;
+    if (value.includes("var(--corner-switch)")) {
+      if (file !== "src/design/components/Toggle/Toggle.module.css"
+        || value !== "var(--corner-switch)" || shape !== "var(--shape-switch)") issues.push(decl);
+      return;
+    }
     const radius = value.split(/\s+/).every((size) => /^(?:0|var\(--corner-[\w-]+\))$/.test(size))
       || /^calc\(var\(--sq-r(?:, (?:0px|var\(--radius-md\)))?\) \* var\(--sq-scale\)\)$/.test(value);
     if (value === "inherit" ? shape !== "inherit" : !radius || shape !== "squircle") issues.push(decl);
@@ -94,8 +99,8 @@ function checkDesignSystem() {
         violations.push(`${path}:${decl.source.start.line}: use a DS color token in ${decl.prop}: ${decl.value}`);
       }
     });
-    for (const decl of cornerViolations(current)) {
-      violations.push(`${path}:${decl.source.start.line}: use a DS corner token with corner-shape: squircle in ${decl.prop}: ${decl.value}`);
+    for (const decl of cornerViolations(current, path)) {
+      violations.push(`${path}:${decl.source.start.line}: pair the DS corner token with its continuous shape in ${decl.prop}: ${decl.value}`);
     }
     for (const decl of fixedSpacing(current)) {
       violations.push(`${path}:${decl.source.start.line}: use a spacing token in ${decl.prop}: ${decl.value}`);

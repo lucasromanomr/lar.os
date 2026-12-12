@@ -16,6 +16,7 @@
   --fill: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24));
   --fill-2: light-dark(rgb(118 118 128 / 0.08), rgb(118 118 128 / 0.18));
   --fill-strong: light-dark(rgb(118 118 128 / 0.2), rgb(118 118 128 / 0.36));
+  --switch-off: light-dark(rgb(118 118 128 / 0.36), rgb(118 118 128 / 0.56));
 
   /* Opaque surfaces, from the back (canvas) to the front (raised card). */
   --canvas: light-dark(#eceef3, #141417);
