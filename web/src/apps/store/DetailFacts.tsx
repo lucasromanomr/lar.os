@@ -1,3 +1,4 @@
+import { sourceName } from "./selection";
 import type { StoreAppDto } from "@/api/apps";
 import { useContext } from "react";
 import { Section } from "@/design";
@@ -9,7 +10,7 @@ import styles from "./Detail.module.css";
 /** The Information block: a card of label and value cells split by hairlines. */
 export function DetailFacts({ app }: { app: StoreAppDto }) {
   const catalog = useContext(SourcesContext).get(app.storeId);
-  const source = catalog?.builtin || app.storeId === "casaos" ? t("apps.store.known.builtin") : catalog?.name ?? app.storeId;
+  const source = catalog ? sourceName(catalog) : app.storeId === "casaos" ? t("apps.store.known.builtin") : app.storeId;
   return (
     <Section inset={false} title={t("apps.store.information")}>
       <dl className={`${styles.facts} sq`}>

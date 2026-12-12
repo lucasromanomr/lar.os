@@ -1,0 +1,48 @@
+.controls, .links, .release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.controls > * {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.groups, .project {
+  display: flex;
+  flex-direction: column;
+}
+
+.groups {
+  margin-top: var(--space-5);
+  gap: var(--space-6);
+}
+
+.project {
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.project h4 {
+  font-size: var(--text-headline);
+}
+
+.project p {
+  flex: 1;
+  line-height: var(--leading);
+}
+
+.release {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.release a {
+  color: var(--accent);
+}
+
+.links {
+  margin-top: var(--space-1);
+}

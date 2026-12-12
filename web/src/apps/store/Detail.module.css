@@ -216,3 +216,35 @@
   margin-inline-start: var(--space-2);
   vertical-align: middle;
 }
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+}
+
+.guide h4 {
+  font-size: var(--text-headline);
+}
+
+.guide h5 {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-body);
+}
+
+.guide ol {
+  list-style: decimal;
+  padding-inline-start: var(--space-5);
+}
+
+.guide li + li {
+  margin-block-start: var(--space-2);
+}
+
+.guide li::marker {
+  font-weight: var(--weight-semibold);
+  color: var(--accent);
+}

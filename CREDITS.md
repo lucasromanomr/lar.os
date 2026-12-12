@@ -27,3 +27,12 @@ Third-party material included in this repository:
 
 ## CasaOS AppStore
 The store catalog is read from [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore), Apache-2.0, © IceWhale Technology. LarOS downloads the catalog at run time; the only files from that repository kept here are four test samples, listed in the table above.
+
+## LarOS selection
+
+The [store images](web/public/images/store) include application icons from the upstream
+containers and original screenshots of disposable installations with sample data.
+The projects retain their names and marks. See the [MIT notices](web/public/images/store/NOTICE.txt)
+for [Excalidraw](https://github.com/excalidraw/excalidraw), [Gitea](https://github.com/go-gitea/gitea),
+[Uptime Kuma](https://github.com/louislam/uptime-kuma), [Memos](https://github.com/usememos/memos)
+and [OmniTools](https://github.com/iib0011/omni-tools).

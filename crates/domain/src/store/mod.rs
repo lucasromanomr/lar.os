@@ -12,7 +12,7 @@ mod system_access;
 
 /// Store apps share the installed apps' id rules, so a store id can name a Compose project as is.
 pub use crate::apps::AppId;
-pub use catalog::{Catalog, StoreCategory};
+pub use catalog::{Catalog, LAROS_STORE, StoreCategory};
 pub use catalog_cache::CatalogCache;
 pub use catalog_merge::merge_catalogs;
 pub use catalog_source::{CatalogSource, FetchedCatalog};

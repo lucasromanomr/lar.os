@@ -1,3 +1,4 @@
+import { SELECTION } from "./selection";
 import { useContext } from "react";
 import { CircleAlert, SearchX } from "@/design/icons";
 import { storeApi, type StoreQuery } from "@/api/apps";
@@ -27,7 +28,8 @@ type Props = {
 
 /** A list of store apps (a category, a search, every app or a subset) with its sort options. */
 export function AppListPage({ query, options, onOptions, only, emptyKey, onOpenApp, onManageSources }: Props) {
-  const builtinId = [...useContext(SourcesContext).values()].find((s) => s.builtin)?.id;
+  const sources = useContext(SourcesContext);
+  const builtinId = sources.has(SELECTION) ? SELECTION : [...sources.values()].find((s) => s.builtin)?.id;
   const installed = useContext(InstalledContext);
   const full: StoreQuery = { ...query, ...serverQuery(options, builtinId, only !== undefined) };
   const list = useAsync(JSON.stringify(full), () => storeApi.apps(full));

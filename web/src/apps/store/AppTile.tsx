@@ -1,3 +1,4 @@
+import { SELECTION } from "./selection";
 import type { CSSProperties } from "react";
 import type { StoreAppSummaryDto } from "@/api/apps";
 import { StoreIcon } from "./StoreIcon";
@@ -23,7 +24,7 @@ export function AppTile({ app, index, onOpen }: { app: StoreAppSummaryDto; index
               </span>
             )}
           </span>
-          <span className={styles.tagline}>{app.tagline || app.developer}</span>
+          <span className={styles.tagline}>{app.storeId === SELECTION && <strong>{t("apps.store.selection.short")} · </strong>}{app.tagline || app.developer}</span>
         </span>
       </button>
       <GetButton app={app} />

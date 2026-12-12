@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use lar_domain::DomainError;
-use lar_domain::store::{AppId, CatalogCache, StoreApp, StoreCategory};
+use lar_domain::store::{AppId, CatalogCache, LAROS_STORE, StoreApp, StoreCategory};
 
 /// The store's front page.
 #[derive(Debug, Clone, Default)]
@@ -57,7 +57,7 @@ impl GetStoreHome {
         let mut recently_updated: Vec<Arc<StoreApp>> = catalog
             .apps()
             .iter()
-            .filter(|a| a.updated_at.is_some() && runs_here(a))
+            .filter(|a| a.store_id != LAROS_STORE && a.updated_at.is_some() && runs_here(a))
             .cloned()
             .collect();
         // Stable: same-day apps keep the catalog's name order. `YYYY-MM-DD` compares as text.
@@ -69,7 +69,7 @@ impl GetStoreHome {
             recently_updated,
             categories: catalog.categories_for(self.arch.as_deref()),
             app_count: catalog.apps().iter().filter(|a| runs_here(a)).count(),
-            fetched_at: Some(catalog.fetched_at()),
+            fetched_at: catalog.downloaded_at(),
         })
     }
 }

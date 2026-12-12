@@ -10,6 +10,40 @@ use serde_json::json;
 use support::store_world::{FakeSource, World, ids, send, send_json};
 
 #[tokio::test]
+async fn laros_selection_is_browsable_and_read_only_without_a_download() {
+    use lar_domain::store::Catalog;
+    use std::sync::Arc;
+    use support::store_world::app;
+
+    let world = World::empty();
+    *world.cache.0.lock().unwrap() = Some(Arc::new(Catalog::bundled(vec![
+        app("laros--notes", "Notes", "Tools", &["arm64"]),
+        app("laros--music", "Music", "Media", &["amd64"]),
+    ])));
+    let router = || world.router(FakeSource(None));
+    let (_, sources) = send(router(), "GET", "/api/v1/store/sources").await;
+    assert_eq!(
+        sources[0],
+        json!({
+            "id":"laros.local", "name":"LarOS", "kind":"bundled", "url":"",
+            "enabled":true, "builtin":true, "appCount":2
+        })
+    );
+    assert_eq!(sources[1]["id"], "casaos");
+    let (_, home) = send(router(), "GET", "/api/v1/store").await;
+    assert_eq!(ids(&home["featured"]), ["laros--notes"]);
+    assert!(ids(&home["recentlyUpdated"]).is_empty());
+    assert!(home["fetchedAt"].is_null());
+    let (_, list) = send(router(), "GET", "/api/v1/store/apps?source=laros.local&q=notes").await;
+    assert_eq!(ids(&list), ["laros--notes"]);
+    let path = "/api/v1/store/sources/laros.local";
+    let (patch, _) = send_json(router(), "PATCH", path, Some(json!({"enabled": false}))).await;
+    assert_eq!(patch, StatusCode::BAD_REQUEST);
+    let (delete, _) = send(router(), "DELETE", path).await;
+    assert_eq!(delete, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn lists_the_builtin_source_with_its_app_count() {
     let world = World::loaded();
     let (status, json) = send(world.router(FakeSource(None)), "GET", "/api/v1/store/sources").await;

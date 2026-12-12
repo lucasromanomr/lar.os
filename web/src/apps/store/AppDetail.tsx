@@ -1,3 +1,6 @@
+import { Screenshots } from "./Screenshots";
+import { StoreGuide } from "./StoreGuide";
+import { SELECTION, selectionGuide } from "./selection";
 import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
 import { StoreIcon } from "./StoreIcon";
@@ -24,6 +27,7 @@ export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: strin
 
 function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: string) => void }) {
   const glyph = appGlyph(app.category);
+  const guide = selectionGuide(app);
   const thirdParty = useContext(SourcesContext).get(app.storeId)?.builtin === false;
   return (
     <article className={styles.detail}>
@@ -37,6 +41,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
             <p className={styles.tagline}>{app.tagline}</p>
             <p className={styles.developer}>
               {app.developer || app.author}
+              {app.storeId === SELECTION && <Badge className={styles.sourceBadge}>{t("apps.store.selection")}</Badge>}
               {thirdParty && <Badge className={styles.sourceBadge}>{t("apps.store.sources.thirdParty")}</Badge>}
             </p>
             <div className={styles.heroActions}>
@@ -51,15 +56,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
         </dl>
       </header>
 
-      {app.screenshots.length > 0 && (
-        <ul className={styles.shots} aria-label={t("apps.store.screenshots")}>
-          {app.screenshots.map((src) => (
-            <li key={src} className={`${styles.shot} sq`}>
-              <img src={src} alt="" loading="lazy" />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Screenshots images={app.screenshots} name={app.name} captions={guide?.captions} />
 
       {app.description && (
         <Section inset={false} title={t("apps.store.about")}>
@@ -70,6 +67,8 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
           </div>
         </Section>
       )}
+
+      {guide && <StoreGuide guide={guide} />}
 
       {app.releaseNotes && (
         <Section inset={false} title={t("apps.store.whatsNew")}>

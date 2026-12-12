@@ -11,6 +11,7 @@ mod file_source_catalogs;
 mod runtipi_app;
 mod runtipi_archive;
 mod runtipi_compose;
+mod selection;
 mod sqlite_store_sources;
 mod store_archive;
 mod umbrel_app;
