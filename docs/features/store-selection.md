@@ -1,9 +1,9 @@
 # LarOS selection
 
-The Store ships with a small editorial catalog for a home server. A person can compare real
+The Store ships with an editorial catalog for a home server. A person can compare real
 screens, learn where the data lives and follow a short practical guide in English or Brazilian
-Portuguese before committing to an installation. Opening Discover, a screenshot or an article
-from this selection requires no external requests for its content. Installing uncached images
+Portuguese before committing to an installation. Five featured recipes include local artwork and articles. Other
+listings link to public project artwork and keep their text available offline. Installing uncached images
 still needs access to the registry. External documentation opens only on request.
 
 ## Rules
@@ -12,7 +12,7 @@ still needs access to the registry. External documentation opens only on request
   the same selection in the store filter. Always distinguish the publisher of an app from the
   source of its recipe. Use the reserved source identifier for editorial UI, never a display
   name or a matching app name. A third party might offer its own copy of any of these apps.
-- Deliver screenshots, small icons, bilingual introductions, installation caveats and original
+- Bundle the artwork references, bilingual introductions, installation caveats and original
   articles with the product. Do not take HTML, articles, image paths or documentation targets
   for this section from a remote catalog. Preview images open at a readable size with a
   keyboard and touch. When an image fails, keep the article and installation usable.
@@ -20,7 +20,7 @@ still needs access to the registry. External documentation opens only on request
   one web service, no host privileges and no shared default password. Keep the launch
   action, port conflicts, architecture checks, background installation, progress,
   installed state and updates on the same code paths as other apps.
-- Only publish the web port. Persistent apps use separate folders under AppData. Describe
+- Publish only ports needed for the app, including protocols such as DNS. Persistent apps use separate folders under AppData. Describe
   first-account ownership, browser storage, exports and backup limitations explicitly.
   Keep initial setup on a trusted network. Do not claim external collaboration, remote
   access, TLS or application-level backups are included.
@@ -31,19 +31,29 @@ still needs access to the registry. External documentation opens only on request
 
 ## More apps by category
 
-The selection also offers a searchable reference directory. Keep these projects separate from
-the installation recipes. Each entry links to the project's own guide, the release reviewed
-and the current release page. Display the review date. A project appearing here never creates
-an install action or enables a third-party source. No browser or server makes background
-requests to project websites. The release snapshot is refreshed by maintainers, excluding
-drafts, prereleases and experimental tags, and checked into the repository for offline use.
+Each project has a stable key, a bundled Compose recipe and a link to its own guide.
+Show a screenshot, purpose and install action in lists. Allow a user to install from a
+category, search result or detail without adding a source or writing Compose. Use the usual
+permission review for extra capabilities, warn of occupied ports and keep the action in
+sync with background jobs. Show the actual image version separately from the project's
+release history. Keep the five featured apps and the evidence for them distinct.
+
+Generate private service credentials locally per installation. Where two services share
+a credential, use the same value in both. Never present the internal template as a user
+input. Ask for site-specific details such as domains and initial administrator passwords.
+For direct HTTP access, suggest the local address and chosen port when applicable.
+Preserve manual edits. Never guess an HTTPS proxy endpoint. Reject missing required
+values before starting a job. Use only explicit local HTTP probes,
+including known login redirects, and never follow a redirect during a readiness check.
 
 ## Maintenance
 
-- Installation metadata lives in `crates/infrastructure/src/store/selection.yaml`. The
-  two strings for each field in `web/src/i18n/store-selection.json` are English followed by
+- Installation metadata lives in `crates/infrastructure/src/store/selection.yaml` and
+  `crates/infrastructure/src/store/projects/`. The
+  two strings for each field in `web/src/i18n/store-selection.json` and
+  `web/src/i18n/store-projects.json` are English followed by
   Brazilian Portuguese. The server embeds them at compile time. A recipe change needs a
-  server release. Screenshots and icons are in `web/public/images/store`. The guide keys
+  server release. See [artwork sources](store-media.md) and `web/public/images/store`. The guide keys
   live in the standard UI translations. A web update alone cannot add installable packages.
 - Check the current stable tags and publication dates of directory projects with
   `python3 scripts/refresh-store-directory.py` from a checkout with GitHub CLI access.

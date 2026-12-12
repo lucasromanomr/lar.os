@@ -176,6 +176,9 @@ impl AppsRuntime {
             }
         }
         let mut file = base.with_settings(settings, &gpu);
+        if id.as_str().starts_with("laros--") {
+            file.check_recipe()?;
+        }
         if let Some(target) = self.files.active_data(id).await? {
             file.relocate_data(&self.files.data_dir(id), &target)?;
         }

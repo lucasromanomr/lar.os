@@ -57,7 +57,7 @@ function StoreAction({ app, size, onLog }: Required<Props> & { onLog: (id: numbe
       </span>
     );
   }
-  // Do not offer Get between a successful install event and the fresh installed list.
+  // Do not offer Install between a successful install event and the fresh installed list.
   const changed = job?.phase === "done" && ((!installed && job.kind === "install") || (installed && job.kind === "remove"));
   if (!overview.data || (changed && (overview.refreshing || overview.failed))) {
     return overview.failed && !overview.refreshing
@@ -84,7 +84,7 @@ function StoreAction({ app, size, onLog }: Required<Props> & { onLog: (id: numbe
           {t("joblog.viewInstall")}
         </Button>
       )}
-      <InstallDialog storeId={app.id} name={app.name} icon={app.icon || undefined} open={asking} onOpenChange={setAsking} onStarted={onLog} />
+      {asking && <InstallDialog storeId={app.id} name={app.name} icon={app.icon || undefined} open onOpenChange={setAsking} onStarted={onLog} />}
     </>
   );
 }

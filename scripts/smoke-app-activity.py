@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Follow a background app through HTTP, Docker and the notification center."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -32,7 +33,11 @@ def check_selection(server):
     selection = server.api("/api/v1/store/apps?source=laros.local")
     home = server.api("/api/v1/store")
     assert home["fetchedAt"] is None and selection, home
-    assert {app["id"] for app in home["featured"]} == {app["id"] for app in selection}
+    featured = {"laros--" + key for key in ("omni", "memos", "gitea", "kuma", "excalidraw")}
+    snapshot = Path(__file__).resolve().parents[1] / "web/src/apps/store/directory.json"
+    projects = {"laros--" + entry["key"] for entry in json.loads(snapshot.read_text())["apps"]}
+    assert {app["id"] for app in home["featured"]} == featured
+    assert len(projects) == 60 and {app["id"] for app in selection} == featured | projects
     rows = [
         "### Bundled Store recipes",
         "Each plan passed in this run. The dates below come from recorded image checks.",
@@ -42,10 +47,16 @@ def check_selection(server):
     ]
     for app in selection:
         plan = server.api("/api/v1/apps/plan?storeId=" + app["id"])
-        assert plan["supported"] and not plan["permissions"]["elevated"], plan
+        assert plan["supported"] and plan["permissions"]["elevated"] == (app["id"] == "laros--wgeasy"), app["id"]
+        assert "LAROS_RANDOM_" not in json.dumps(plan), app["id"]
         assert plan["webPort"] == app["webPort"] and plan["notes"], plan
         detail = server.api("/api/v1/store/apps/" + app["id"])
-        proof = detail["verification"]
+        assert app["thumbnail"] and detail["screenshots"] and detail["description"], app["id"]
+        proof = detail.get("verification")
+        if proof is None:
+            assert app["id"] in projects
+            rows.append(f"| {app['id']} | {detail['version']} | Both | Unrecorded | Untested | Untested |")
+            continue
         assert {p["arch"] for p in proof["platforms"]} == {"amd64", "arm64"}
         for platform in proof["platforms"]:
             cells = [app["id"], detail["version"], platform["arch"], proof["checked"],

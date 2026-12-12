@@ -1,6 +1,7 @@
 /** What the Store's content panel shows. Detail pages stack on top of any of these. */
 export type StoreView =
   | { kind: "discover" }
+  | { kind: "directory"; category: string; query: string }
   | { kind: "all" }
   | { kind: "installed" }
   | { kind: "updates" }

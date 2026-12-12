@@ -27,8 +27,12 @@ impl UpdateAppSettings {
     pub async fn execute(&self, id: &AppId, next: AppSettings) -> Result<Option<JobTicket>, DomainError> {
         let record = super::require(self.rt.repo.as_ref(), id).await?;
         let base = current_file(&self.rt, id).await?;
-        check_settings(&self.rt, id, &next, &base)?;
         let previous = self.rt.settings.get(id).await?;
+        let mut next = next;
+        if record.selection_endpoint().is_some() {
+            super::settings_check::retain_recipe_fields(&base, &previous, &mut next)?;
+        }
+        check_settings(&self.rt, id, &next, &base)?;
         let tags_changed = next.overrides.image_tags != previous.overrides.image_tags;
         if tags_changed && (previous.image_policy.is_pinned() || next.image_policy.is_pinned()) {
             return Err(DomainError::invalid(

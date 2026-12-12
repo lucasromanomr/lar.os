@@ -73,6 +73,69 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn bundled_app_requires_user_input_and_keeps_linked_credentials_private() {
+        use super::super::{GetAppSettings, PlanInstall, UpdateAppSettings};
+        let file = "services:
+  web:
+    image: app:1
+    environment: {ADMIN_PASSWORD: '', DB_KEY: LAROS_RANDOM_DB}
+  db:
+    image: db:1
+    environment: {PASSWORD: LAROS_RANDOM_DB}";
+        let mut app = store_app("laros--web", file);
+        app.store_id = lar_domain::store::LAROS_STORE.into();
+        app.main_service = "web".into();
+        let id = app.id.clone();
+        let world = World::new(vec![app]);
+        let rt = world.runtime();
+        let plan = PlanInstall::new(rt.clone())
+            .execute(&id, &BTreeMap::new())
+            .await
+            .unwrap();
+        assert_eq!(plan.env.len(), 1);
+        assert_eq!(plan.env[0].name, "ADMIN_PASSWORD");
+        let install = InstallStoreApp::new(rt.clone());
+        let admin = |s: &str| EnvOverride {
+            service: "web".into(),
+            name: "ADMIN_PASSWORD".into(),
+            value: s.into(),
+        };
+        for input in [vec![], vec![admin("  ")]] {
+            let err = install
+                .execute(&id, &BTreeMap::new(), input, None)
+                .await
+                .unwrap_err();
+            assert_eq!(err.code(), Some("app_env_required"));
+        }
+        install
+            .execute(&id, &BTreeMap::new(), vec![admin("test-value")], None)
+            .await
+            .unwrap();
+        world.settle().await;
+        let yaml = world.compose_of(id.as_str()).unwrap();
+        assert_eq!(yaml.matches("generated-secret").count(), 2);
+        assert!(!yaml.contains("LAROS_RANDOM_"));
+        let mut settings = GetAppSettings::new(rt.clone())
+            .execute(&id)
+            .await
+            .unwrap()
+            .settings;
+        assert_eq!(settings.overrides.env, [admin("test-value")]);
+        settings.display_name = Some("New label".into());
+        let save = UpdateAppSettings::new(rt.clone());
+        assert!(save.execute(&id, settings.clone()).await.unwrap().is_none());
+        settings.overrides.env.push(EnvOverride {
+            name: "DB_KEY".into(),
+            ..admin("override")
+        });
+        assert_eq!(
+            save.execute(&id, settings).await.unwrap_err().code(),
+            Some("app_env_managed")
+        );
+        assert_eq!(rt.settings.get(&id).await.unwrap().overrides.env.len(), 3);
+    }
+
+    #[tokio::test]
     async fn retry_after_interruption_does_not_reuse_variables_or_a_library_grant() {
         let file = "services:\n  web:\n    image: x:1\n    environment: {LEVEL: info}\n";
         let world = World::new(vec![store_app("web", file)]);

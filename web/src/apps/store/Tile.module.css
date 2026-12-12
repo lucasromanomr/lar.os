@@ -1,78 +1,95 @@
-/* App rows of a grid, and the category chips. */
+/* A complete preview, publisher and action remain readable in a narrow pane. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  gap: 0 var(--space-4);
-  margin-inline: calc(-1 * var(--space-2));
+  grid-template-columns: repeat(auto-fill, minmax(min(268px, 100%), 1fr));
+  gap: var(--space-4);
 }
 
-.tile {
-  --sq-r: var(--radius-lg);
-  position: relative;
+li.tile {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-2);
-  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-/* Hairline under the text only, like iOS lists; hidden next to a hovered row. */
-.tile::after {
-  content: "";
-  position: absolute;
-  right: var(--space-2);
-  bottom: 0;
-  left: calc(var(--space-2) + 56px + var(--space-3));
-  height: 0.5px;
-  background: var(--separator);
-  transition: opacity var(--duration-fast) var(--ease-out);
+/* Long catalog lists can defer offscreen work. Paint the first row and featured shelf immediately. */
+.grid > .tile:nth-child(n + 7) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 19rem;
 }
-
-
 
 .main {
   display: flex;
+  flex-direction: column;
   flex: 1;
-  align-items: center;
   gap: var(--space-3);
-  min-width: 0;
-  text-align: left;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
+}
+
+.preview {
+  --sq-r: var(--radius-md);
+  display: block;
+  overflow: hidden;
+  inline-size: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--fill-2);
   transition: scale var(--duration-fast) var(--ease-out);
 }
 
-.main:active {
-  scale: 0.98;
+.preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
-.icon {
-  display: inline-flex;
-  flex: none;
-  filter: drop-shadow(0 3px 6px color-mix(in srgb, var(--ink) 12%, transparent));
-  transition: translate var(--duration-base) var(--ease-spring);
+.main:active .preview {
+  scale: 0.985;
 }
 
-
-.text {
+.identity, .actions, .nameRow {
   display: flex;
-  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.actions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.text, .meta {
+  display: flex;
   flex-direction: column;
   gap: var(--space-0-5);
   min-width: 0;
 }
 
+.meta, .developer, .tagline {
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
+.meta {
+  flex: 1 1 7rem;
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption);
+}
+
+.meta strong {
+  color: var(--label);
+}
+
 .name {
+  font-size: var(--text-headline);
   font-weight: var(--weight-semibold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .nameRow {
-  display: flex;
-  align-items: center;
   gap: var(--space-1);
-  min-width: 0;
 }
 
 .access {
@@ -87,10 +104,8 @@
 }
 
 .tagline {
-  color: var(--label-2);
-  font-size: var(--text-footnote);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -136,16 +151,8 @@
 }
 
 @media (hover: hover) {
-  .tile:has(.main:hover) {
-    background: var(--fill-2);
-  }
-
-  .tile:has(.main:hover)::after {
-    opacity: 0;
-  }
-
-  .tile:has(.main:hover) .icon {
-    translate: 0 -1px;
+  .main:hover .name {
+    color: var(--accent);
   }
 
   .chip:hover {

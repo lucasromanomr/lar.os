@@ -1,0 +1,281 @@
+paperless:
+  name: Paperless-ngx
+  developer: Paperless-ngx
+  category: Documents
+  port: 18510
+  version: 3.6.0
+  readiness:
+    target: 8000
+    redirects:
+    - /accounts/login/
+    - /accounts/login/?next=/
+    - /accounts/login/?next=%2F
+    - /dashboard
+    - /accounts/signup/
+  icon: https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/src-ui/src/icon-512.png
+  screenshots:
+  - https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/docs/assets/screenshots/documents-smallcards.png
+  - https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/docs/assets/screenshots/dashboard.png
+  compose: |
+    services:
+      paperless:
+        image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/usr/src/paperless/data
+        - /DATA/AppData/$AppID/media:/usr/src/paperless/media
+        - /DATA/AppData/$AppID/export:/usr/src/paperless/export
+        - /DATA/AppData/$AppID/consume:/usr/src/paperless/consume
+        environment:
+          PAPERLESS_SECRET_KEY: LAROS_RANDOM_SECRET
+          PAPERLESS_REDIS: redis://broker:6379
+          PAPERLESS_DBENGINE: sqlite
+          PAPERLESS_TIME_ZONE: $TZ
+          PAPERLESS_TASK_WORKERS: '1'
+          PAPERLESS_THREADS_PER_WORKER: '1'
+        depends_on:
+          broker:
+            condition: service_healthy
+        ports:
+        - 18510:8000
+      broker:
+        image: valkey/valkey:9.2.2-alpine
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/queue:/data
+        healthcheck:
+          test:
+          - CMD
+          - valkey-cli
+          - ping
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+stirlingpdf:
+  name: Stirling PDF
+  developer: Stirling Tools
+  category: Documents
+  port: 18511
+  version: 3.5.0
+  readiness:
+    target: 8080
+    redirects:
+    - /login
+    - /login.html
+    - /login?logout
+    - /index.html
+    - /setup
+  icon: https://raw.githubusercontent.com/Stirling-Tools/Stirling-PDF/a3d0ee0447054da8affce1ad995a01cfc5b3a5ec/frontend/public/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/Stirling-Tools/Stirling-PDF/a3d0ee0447054da8affce1ad995a01cfc5b3a5ec/docs/images/home-light.png
+  - https://raw.githubusercontent.com/Stirling-Tools/Stirling-PDF/a3d0ee0447054da8affce1ad995a01cfc5b3a5ec/docs/images/home.png
+  compose: |
+    services:
+      stirlingpdf:
+        image: stirlingtools/stirling-pdf:3.5.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/config:/configs
+        - /DATA/AppData/$AppID/storage:/storage
+        - /DATA/AppData/$AppID/logs:/logs
+        environment:
+          SECURITY_ENABLELOGIN: 'true'
+          SECURITY_INITIALLOGIN_USERNAME: admin
+          SECURITY_INITIALLOGIN_PASSWORD: ''
+          DISABLE_ADDITIONAL_FEATURES: 'false'
+          METRICS_ENABLED: 'false'
+          SYSTEM_GOOGLEVISIBILITY: 'false'
+        ports:
+        - 18511:8080
+documenso:
+  name: Documenso
+  developer: Documenso
+  category: Documents
+  port: 18512
+  version: 2.22.0
+  readiness:
+    target: 3000
+    redirects:
+    - /signin
+    - /login
+    - /signup
+    - /documents
+    - /en
+    - /sign-in
+  icon: https://raw.githubusercontent.com/documenso/documenso/d95266f575cc37c1b1e154273ff474c680b41ed4/apps/remix/public/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/documenso/documenso/d95266f575cc37c1b1e154273ff474c680b41ed4/apps/docs/public/document-signing/editor-overview.webp
+  - https://raw.githubusercontent.com/documenso/documenso/d95266f575cc37c1b1e154273ff474c680b41ed4/apps/docs/public/document-signing/documenso-documents-dashboard.webp
+  compose: |
+    services:
+      documenso:
+        image: documenso/documenso:v2.22.0
+        restart: unless-stopped
+        environment:
+          PORT: '3000'
+          NEXTAUTH_SECRET: LAROS_RANDOM_SECRET
+          NEXT_PRIVATE_ENCRYPTION_KEY: LAROS_RANDOM_KEY
+          NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY: LAROS_RANDOM_BASE64
+          NEXT_PUBLIC_WEBAPP_URL: ''
+          NEXT_PRIVATE_INTERNAL_WEBAPP_URL: http://localhost:3000
+          NEXT_PRIVATE_DATABASE_URL: postgresql://documenso:LAROS_RANDOM_DB@database:5432/documenso
+          NEXT_PRIVATE_DIRECT_DATABASE_URL: postgresql://documenso:LAROS_RANDOM_DB@database:5432/documenso
+          NEXT_PUBLIC_UPLOAD_TRANSPORT: database
+          NEXT_PRIVATE_SMTP_TRANSPORT: smtp-auth
+          NEXT_PRIVATE_SMTP_HOST: ''
+          NEXT_PRIVATE_SMTP_PORT: '587'
+          NEXT_PRIVATE_SMTP_USERNAME: ''
+          NEXT_PRIVATE_SMTP_PASSWORD: ''
+          NEXT_PRIVATE_SMTP_FROM_NAME: Documenso
+          NEXT_PRIVATE_SMTP_FROM_ADDRESS: ''
+          NEXT_PRIVATE_SIGNING_PASSPHRASE: ''
+          NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH: /opt/documenso/cert.p12
+        depends_on:
+          database:
+            condition: service_healthy
+        ports:
+        - 18512:3000
+        volumes:
+        - /DATA/AppData/$AppID/signing:/opt/documenso:ro
+      database:
+        image: postgres:15.20-alpine
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        environment:
+          POSTGRES_USER: documenso
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+          POSTGRES_DB: documenso
+        shm_size: 256mb
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -U
+          - documenso
+          - -d
+          - documenso
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+docmost:
+  name: Docmost
+  developer: Docmost
+  category: Documents
+  port: 18513
+  version: 0.98.1
+  readiness:
+    target: 3000
+    redirects:
+    - /setup
+    - /login
+    - /home
+    - /auth/login
+    - /register
+  icon: https://raw.githubusercontent.com/docmost/docmost/ea9e4b49918596c21ab1e181c5c2ff13cd993a24/apps/client/public/icons/app-icon-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/docmost/docs/ab5cb8c5d227cc1bf43d6da8c4e40fa0e0528646/static/img/home_image.png
+  - https://raw.githubusercontent.com/docmost/docs/ab5cb8c5d227cc1bf43d6da8c4e40fa0e0528646/static/img/base-kanban.png
+  compose: |
+    services:
+      docmost:
+        image: docmost/docmost:0.98.1
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/storage:/app/data/storage
+        environment:
+          APP_URL: ''
+          APP_SECRET: LAROS_RANDOM_SECRET
+          DATABASE_URL: postgresql://docmost:LAROS_RANDOM_DB@database:5432/docmost
+          REDIS_URL: redis://redis:6379
+        depends_on:
+          database:
+            condition: service_healthy
+          redis:
+            condition: service_healthy
+        ports:
+        - 18513:3000
+      database:
+        image: postgres:18.7-alpine
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql
+        environment:
+          POSTGRES_USER: docmost
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+          POSTGRES_DB: docmost
+        shm_size: 256mb
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -U
+          - docmost
+          - -d
+          - docmost
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+      redis:
+        image: redis:8.12.2-alpine
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/queue:/data
+        healthcheck:
+          test:
+          - CMD
+          - redis-cli
+          - ping
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+        command:
+        - redis-server
+        - --appendonly
+        - 'yes'
+        - --maxmemory-policy
+        - noeviction
+onlyoffice:
+  name: ONLYOFFICE Docs
+  developer: Ascensio System SIA
+  category: Documents
+  port: 18514
+  version: 10.0.0
+  readiness:
+    target: 80
+    redirects:
+    - /welcome/
+    - /welcome/index.html
+    - /welcome/index.html?lang=en
+    path: /welcome/
+  icon: https://raw.githubusercontent.com/ONLYOFFICE/api.onlyoffice.com/899582c43c07347b5d9727d834b1066c7f9595b4/static/img/favicon.png
+  screenshots:
+  - https://raw.githubusercontent.com/ONLYOFFICE/api.onlyoffice.com/899582c43c07347b5d9727d834b1066c7f9595b4/static/assets/images/editor/editor.png
+  - https://raw.githubusercontent.com/ONLYOFFICE/api.onlyoffice.com/899582c43c07347b5d9727d834b1066c7f9595b4/static/assets/images/editor/coedit-view.png
+  compose: |
+    services:
+      onlyoffice:
+        image: onlyoffice/documentserver:10.0.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/var/www/onlyoffice/Data
+        - /DATA/AppData/$AppID/library:/var/lib/onlyoffice
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql
+        - /DATA/AppData/$AppID/logs:/var/log/onlyoffice
+        environment:
+          JWT_ENABLED: 'true'
+          ONLYOFFICE_JWT_SECRET: ''
+        ports:
+        - 18514:80
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - |-
+          export JWT_SECRET="$$ONLYOFFICE_JWT_SECRET"
+          unset ONLYOFFICE_JWT_SECRET
+          exec /app/ds/run-document-server.sh

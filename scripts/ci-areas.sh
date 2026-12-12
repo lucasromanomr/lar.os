@@ -41,6 +41,7 @@ while IFS= read -r -d '' path; do
       uploads=true ;;
   esac
   case $path in
+    web/src/i18n/store-*.json | web/src/apps/store/directory.json | \
     crates/*/src/apps/* | crates/*/src/store/* | crates/*/src/docker_space/* | \
     scripts/smoke-app-activity.py | scripts/integration_server.py | \
     crates/server/tests/*docker.rs | crates/server/tests/support/* | libs/compose/*)

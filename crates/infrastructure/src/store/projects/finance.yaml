@@ -1,0 +1,277 @@
+actual:
+  name: Actual Budget
+  category: Finance
+  port: 18530
+  developer: Actual Budget
+  version: 26.12.0
+  readiness:
+    target: 5006
+    redirects:
+    - /login
+    - /bootstrap
+    - /config-server
+  icon: https://raw.githubusercontent.com/actualbudget/actual/d008ef94cf275a96b6bcab13a697a1fbf167a8f9/packages/desktop-client/public/apple-touch-icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/actualbudget/actual/d008ef94cf275a96b6bcab13a697a1fbf167a8f9/demo.png
+  - https://raw.githubusercontent.com/actualbudget/docs/8ad6e1440cb9ff78926f708cdd14d17a62a13792/static/img/reports/reports-dashboard.png
+  compose: |
+    services:
+      actual:
+        image: actualbudget/actual-server:26.12.0
+        restart: unless-stopped
+        ports:
+        - 18530:5006
+        volumes:
+        - /DATA/AppData/$AppID/budgets:/data
+firefly:
+  name: Firefly III
+  category: Finance
+  port: 18531
+  developer: Firefly III
+  version: 6.7.17
+  readiness:
+    target: 8080
+    redirects:
+    - /login
+    - /register
+    - /setup
+    - /start
+    - /login/
+  icon: https://raw.githubusercontent.com/firefly-iii/firefly-iii/37bd1f624c17b86228906d2facac76040c11af2d/public/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/firefly-iii/docs/391db1a5722b815f1feb224c763fd9f8a95acd19/docs/docs/images/explanation/firefly-iii/about/screenshots/budgets.png
+  - https://raw.githubusercontent.com/firefly-iii/docs/391db1a5722b815f1feb224c763fd9f8a95acd19/docs/docs/images/explanation/firefly-iii/about/screenshots/index.png
+  compose: |
+    services:
+      firefly:
+        image: fireflyiii/core:version-6.7.17
+        restart: unless-stopped
+        ports:
+        - 18531:8080
+        environment:
+          TZ: $TZ
+          APP_ENV: production
+          APP_DEBUG: 'false'
+          APP_KEY: LAROS_RANDOM_32
+          APP_URL: ''
+          DB_CONNECTION: pgsql
+          DB_HOST: database
+          DB_PORT: '5432'
+          DB_DATABASE: firefly
+          DB_USERNAME: firefly
+          DB_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/uploads:/var/www/html/storage/upload
+        depends_on:
+          database:
+            condition: service_healthy
+        user: '33:33'
+      database:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+          POSTGRES_DB: firefly
+          POSTGRES_USER: firefly
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -h
+          - 127.0.0.1
+          - -U
+          - firefly
+          - -d
+          - firefly
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+wallos:
+  name: Wallos
+  category: Finance
+  port: 18532
+  developer: Wallos
+  version: 6.1.0
+  readiness:
+    target: 80
+    redirects:
+    - /registration.php
+    - /login.php
+    - /app_login.php
+    - /index.php
+  icon: https://raw.githubusercontent.com/ellite/Wallos/8119df430006d8e62f87a06dd3380578135803a2/images/icon/apple-touch-icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/ellite/Wallos/8119df430006d8e62f87a06dd3380578135803a2/screenshots/wallos-subscriptions-light.png
+  - https://raw.githubusercontent.com/ellite/Wallos/8119df430006d8e62f87a06dd3380578135803a2/screenshots/wallos-dashboard-light.png
+  compose: |
+    services:
+      wallos:
+        image: bellamy/wallos:6.1.0
+        restart: unless-stopped
+        ports:
+        - 18532:80
+        environment:
+          TZ: $TZ
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/www/html/db
+        - /DATA/AppData/$AppID/logos:/var/www/html/images/uploads/logos
+splitpro:
+  name: SplitPro
+  category: Finance
+  port: 18533
+  developer: OSS Apps
+  version: 2.2.0
+  readiness:
+    target: 3000
+    redirects:
+    - /login
+    - /auth/signin
+    - /signin
+    - /sign-in
+    - /balances
+    - /dashboard
+    - /api/auth/signin
+  icon: https://raw.githubusercontent.com/oss-apps/split-pro/b49186138efad7039cedd7da26fe48433dd4c60d/public/logo_circle.png
+  screenshots:
+  - https://raw.githubusercontent.com/oss-apps/split-pro/b49186138efad7039cedd7da26fe48433dd4c60d/public/Desktop.webp
+  - https://raw.githubusercontent.com/oss-apps/split-pro/b49186138efad7039cedd7da26fe48433dd4c60d/public/hero.webp
+  compose: |
+    services:
+      splitpro:
+        image: ossapps/splitpro:v2.2.0
+        restart: unless-stopped
+        ports:
+        - 18533:3000
+        environment:
+          PORT: '3000'
+          HOSTNAME: 0.0.0.0
+          DATABASE_URL: postgresql://splitpro:LAROS_RANDOM_DB@database:5432/splitpro
+          NEXTAUTH_URL: ''
+          NEXTAUTH_SECRET: LAROS_RANDOM_SECRET
+          FROM_EMAIL: ''
+          EMAIL_SERVER_HOST: ''
+          EMAIL_SERVER_PORT: '587'
+          EMAIL_SERVER_USER: ''
+          EMAIL_SERVER_PASSWORD: ''
+          ENABLE_USER_DISCOVERY: 'false'
+        volumes:
+        - /DATA/AppData/$AppID/uploads:/app/uploads
+        depends_on:
+          database:
+            condition: service_healthy
+      database:
+        image: ossapps/postgres:17.7-trixie
+        restart: unless-stopped
+        environment:
+          POSTGRES_DB: splitpro
+          POSTGRES_USER: splitpro
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -h
+          - 127.0.0.1
+          - -U
+          - splitpro
+          - -d
+          - splitpro
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+        command:
+        - postgres
+        - -c
+        - shared_preload_libraries=pg_cron
+        - -c
+        - cron.database_name=splitpro
+        - -c
+        - cron.timezone=UTC
+ghostfolio:
+  name: Ghostfolio
+  category: Finance
+  port: 18534
+  developer: Ghostfolio
+  version: 3.104.0
+  readiness:
+    target: 3333
+    redirects:
+    - /home
+    - /en
+    - /en/home
+    - /en/start
+    - /en/login
+    - /start
+  icon: https://raw.githubusercontent.com/ghostfolio/ghostfolio/9b83e1c71a3c8342447ef6fa9d35a1bbe8348661/apps/client/src/assets/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/ghostfolio/ghostfolio/9b83e1c71a3c8342447ef6fa9d35a1bbe8348661/apps/client/src/assets/images/screenshot.png
+  compose: |
+    services:
+      ghostfolio:
+        image: ghostfolio/ghostfolio:3.104.0
+        restart: unless-stopped
+        ports:
+        - 18534:3333
+        environment:
+          ACCESS_TOKEN_SALT: LAROS_RANDOM_SECRET
+          JWT_SECRET_KEY: LAROS_RANDOM_KEY
+          DATABASE_URL: postgresql://ghostfolio:LAROS_RANDOM_DB@database:5432/ghostfolio?connect_timeout=300
+          REDIS_HOST: redis
+          REDIS_PORT: '6379'
+          REDIS_PASSWORD: LAROS_RANDOM_32
+        depends_on:
+          database:
+            condition: service_healthy
+          redis:
+            condition: service_healthy
+        init: true
+      database:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+          POSTGRES_DB: ghostfolio
+          POSTGRES_USER: ghostfolio
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -h
+          - 127.0.0.1
+          - -U
+          - ghostfolio
+          - -d
+          - ghostfolio
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+      redis:
+        image: redis:8-alpine
+        restart: unless-stopped
+        environment:
+          REDISCLI_AUTH: LAROS_RANDOM_32
+        volumes:
+        - /DATA/AppData/$AppID/redis:/data
+        healthcheck:
+          test:
+          - CMD
+          - redis-cli
+          - ping
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"

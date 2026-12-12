@@ -1,4 +1,4 @@
-/* Get and Open keep one width, so a row does not shift when one turns into the other. */
+/* Install and Open keep one width, so a row does not shift when one turns into the other. */
 .action {
   min-width: 72px;
   justify-content: center;

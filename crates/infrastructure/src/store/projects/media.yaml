@@ -1,0 +1,210 @@
+jellyfin:
+  name: Jellyfin
+  developer: Jellyfin Project
+  category: Media
+  port: 18500
+  version: '12.4'
+  readiness:
+    target: 8096
+    redirects:
+    - /web/
+    - /web/index.html
+    path: /web/
+  icon: https://raw.githubusercontent.com/jellyfin/jellyfin-ux/69a2b7b1237732a134dd501ff55b9404cf2d1601/logos/PNG-4x/jellyfin-icon--color-on-light.png
+  screenshots:
+  - https://raw.githubusercontent.com/jellyfin/jellyfin.org/9338238cd66c45d038ac299ef7760eeb005df717/static/images/screenshots/home/10.8-home.png
+  - https://raw.githubusercontent.com/jellyfin/jellyfin.org/9338238cd66c45d038ac299ef7760eeb005df717/static/images/screenshots/home/10.8-details.png
+  compose: |
+    services:
+      jellyfin:
+        image: jellyfin/jellyfin:12.4
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/config:/config
+        - /DATA/AppData/$AppID/cache:/cache
+        - /DATA/AppData/$AppID/media:/media:ro
+        ports:
+        - 18500:8096
+navidrome:
+  name: Navidrome
+  developer: Navidrome
+  category: Media
+  port: 18501
+  version: 0.65.0
+  readiness:
+    target: 4533
+    redirects:
+    - /app/
+    - /app
+    - /app/index.html
+  icon: https://raw.githubusercontent.com/navidrome/navidrome/eeaa0c27e88e769406432c7f77abd6b41fbcb536/ui/public/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/navidrome/website/99f9f6a81e9819f16e439edacb7dbdad3716a7a2/static/screenshots/light-albums-view.webp
+  - https://raw.githubusercontent.com/navidrome/website/99f9f6a81e9819f16e439edacb7dbdad3716a7a2/static/screenshots/dark-album-view.webp
+  compose: |
+    services:
+      navidrome:
+        image: navidrome/navidrome:0.65.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/data
+        - /DATA/AppData/$AppID/music:/music:ro
+        environment:
+          ND_MUSICFOLDER: /music
+          ND_DATAFOLDER: /data
+        ports:
+        - 18501:4533
+audiobookshelf:
+  name: Audiobookshelf
+  developer: Audiobookshelf
+  category: Media
+  port: 18502
+  version: 2.38.0
+  readiness:
+    target: 80
+    redirects:
+    - /login
+    - /init
+    - /setup
+  icon: https://raw.githubusercontent.com/advplyr/audiobookshelf/282746f049991127e174c496463ad9bcd7a36674/client/static/icon192.png
+  screenshots:
+  - https://raw.githubusercontent.com/advplyr/audiobookshelf/282746f049991127e174c496463ad9bcd7a36674/images/DemoLibrary.png
+  - https://raw.githubusercontent.com/advplyr/audiobookshelf/282746f049991127e174c496463ad9bcd7a36674/images/LibraryStreamSquare.png
+  compose: |
+    services:
+      audiobookshelf:
+        image: ghcr.io/advplyr/audiobookshelf:2.38.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/config:/config
+        - /DATA/AppData/$AppID/metadata:/metadata
+        - /DATA/AppData/$AppID/audiobooks:/audiobooks
+        - /DATA/AppData/$AppID/podcasts:/podcasts
+        ports:
+        - 18502:80
+owncast:
+  name: Owncast
+  developer: Owncast
+  category: Media
+  port: 18503
+  version: 0.3.0
+  readiness:
+    target: 8080
+    redirects:
+    - /admin
+    - /admin/
+  icon: https://raw.githubusercontent.com/owncast/owncast.github.io/bc446c1414b77e1e7e66189e1282529043248a0b/static/img/owncast-logo-1000x1000.png
+  screenshots:
+  - https://raw.githubusercontent.com/owncast/owncast.github.io/bc446c1414b77e1e7e66189e1282529043248a0b/static/img/owncast-screenshot.png
+  - https://raw.githubusercontent.com/owncast/owncast.github.io/bc446c1414b77e1e7e66189e1282529043248a0b/static/docs/img/admin-dashboard.png
+  compose: |
+    services:
+      owncast:
+        image: owncast/owncast:0.3.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/app/data
+        environment:
+          OWNCAST_ADMIN_PASSWORD: ''
+          OWNCAST_STREAM_KEY: ''
+        ports:
+        - 18503:8080
+        - 1935:1935
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - |-
+          if [ ! -f data/.owner-ready ]; then
+            test "$${#OWNCAST_ADMIN_PASSWORD}" -ge 16
+            test "$${#OWNCAST_STREAM_KEY}" -ge 16
+            once=$$(head -c 32 /dev/urandom | base64)
+            /app/owncast -webserverip 127.0.0.1 -webserverport 18080 -rtmpport 1936 -adminpassword "$$once" &
+            server=$$!
+            retries=60
+            until wget -q -O /dev/null http://127.0.0.1:18080/api/status; do
+              retries=$$((retries-1))
+              test "$$retries" -gt 0
+              sleep 1
+            done
+            auth=$$(printf 'admin:%s' "$$once" | base64)
+            encode() {
+              printf '%s' "$$1" | sed 's/\\/\\\\/g;s/"/\\"/g'
+            }
+            update() {
+              size=$$(printf '%s' "$$2" | wc -c)
+              printf 'POST /api/admin/config/%s HTTP/1.0\r\nHost: 127.0.0.1:18080\r\nAuthorization: Basic %s\r\nContent-Type: application/json\r\nContent-Length: %s\r\n\r\n%s' "$$1" "$$auth" "$$size" "$$2" | nc -w 8 127.0.0.1 18080 | grep -q '"success":[[:space:]]*true'
+            }
+            update streamkeys "{\"value\":[{\"key\":\"$$(encode "$$OWNCAST_STREAM_KEY")\"}]}"
+            update adminpass "{\"value\":\"$$(encode "$$OWNCAST_ADMIN_PASSWORD")\"}"
+            kill -TERM "$$server"
+            wait "$$server" || true
+            touch data/.owner-ready
+          fi
+          unset OWNCAST_ADMIN_PASSWORD OWNCAST_STREAM_KEY
+          exec /app/owncast -webserverip 0.0.0.0 -webserverport 8080 -rtmpport 1935
+tubearchivist:
+  name: Tube Archivist
+  developer: Tube Archivist
+  category: Media
+  port: 18504
+  version: 0.6.1
+  readiness:
+    target: 8000
+    redirects:
+    - /login/
+    - /login/?next=/
+    - /login/?next=%2F
+  icon: https://raw.githubusercontent.com/tubearchivist/tubearchivist/f1a389fb8a0822473b8396282d4d11a83171a1a4/frontend/public/favicon/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/tubearchivist/tubearchivist/f1a389fb8a0822473b8396282d4d11a83171a1a4/assets/tube-archivist-home.png
+  - https://raw.githubusercontent.com/tubearchivist/tubearchivist/f1a389fb8a0822473b8396282d4d11a83171a1a4/assets/tube-archivist-channels.png
+  compose: |
+    services:
+      tubearchivist:
+        image: bbilly1/tubearchivist:v0.6.1
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/media:/youtube
+        - /DATA/AppData/$AppID/cache:/cache
+        environment:
+          TA_HOST: ''
+          TA_USERNAME: admin
+          TA_PASSWORD: ''
+          ELASTIC_PASSWORD: LAROS_RANDOM_DB
+          ES_URL: http://search:9200
+          REDIS_CON: redis://redis:6379
+          TZ: $TZ
+        depends_on:
+          search:
+            condition: service_started
+          redis:
+            condition: service_healthy
+        ports:
+        - 18504:8000
+      redis:
+        image: redis:8.12.2-alpine
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/queue:/data
+        healthcheck:
+          test:
+          - CMD
+          - redis-cli
+          - ping
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+      search:
+        image: elasticsearch:9.5.5
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/search:/usr/share/elasticsearch/data
+        environment:
+          ELASTIC_PASSWORD: LAROS_RANDOM_DB
+          discovery.type: single-node
+          xpack.security.enabled: 'true'
+          xpack.security.http.ssl.enabled: 'false'
+          path.repo: /usr/share/elasticsearch/data/snapshot
+          ES_JAVA_OPTS: -Xms1g -Xmx1g

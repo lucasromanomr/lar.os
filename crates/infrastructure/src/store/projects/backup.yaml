@@ -1,0 +1,203 @@
+syncthing:
+  name: Syncthing
+  developer: Syncthing Foundation
+  category: Backup
+  port: 18540
+  version: 2.2.0
+  readiness:
+    target: 8384
+    redirects: []
+  icon: https://raw.githubusercontent.com/syncthing/syncthing/7d3ae876bfa86248137a36a46eb75769a61ab91d/assets/logo-512.png
+  screenshots:
+  - https://raw.githubusercontent.com/syncthing/docs/2637391129dcecb24cb4842a1bcfe97b8f29b29d/intro/gui1.png
+  - https://raw.githubusercontent.com/syncthing/docs/2637391129dcecb24cb4842a1bcfe97b8f29b29d/intro/gs5.png
+  compose: |
+    services:
+      syncthing:
+        image: syncthing/syncthing:2.2.0
+        restart: unless-stopped
+        ports:
+        - '18540:8384'
+        - '22000:22000/tcp'
+        - '22000:22000/udp'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/data:/var/syncthing
+        environment:
+          GUI_PASSWORD: ''
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - printenv GUI_PASSWORD | /bin/syncthing generate --gui-user=admin --gui-password=- && unset GUI_PASSWORD && exec /bin/syncthing serve
+backrest:
+  name: Backrest
+  developer: Gareth George
+  category: Backup
+  port: 18541
+  version: v1.15.1
+  readiness:
+    target: 9898
+    redirects:
+    - /login
+    - /setup
+  icon: https://raw.githubusercontent.com/garethgeorge/backrest/528cd166e7529e32f0d82f5c1882160c52d2a082/webui/assets/favicon.png
+  screenshots:
+  - /images/store/backrest-plan.png
+  - /images/store/backrest-start.png
+  compose: |
+    services:
+      backrest:
+        image: garethgeorge/backrest:v1.15.1
+        restart: unless-stopped
+        ports:
+        - '18541:9898'
+        volumes:
+        - /DATA/AppData/$AppID/data:/data
+        - /DATA/AppData/$AppID/config:/config
+        - /DATA/AppData/$AppID/cache:/cache
+        - /DATA/AppData/$AppID/rclone:/root/.config/rclone
+        - /DATA/AppData/$AppID/source:/source:ro
+        - /DATA/AppData/$AppID/repositories:/repos
+        - /DATA/AppData/$AppID/restore:/restore
+        environment:
+          BACKREST_DATA: /data
+          BACKREST_CONFIG: /config/config.json
+          XDG_CACHE_HOME: /cache
+          TZ: $TZ
+duplicati:
+  name: Duplicati
+  developer: Duplicati
+  category: Backup
+  port: 18542
+  version: 2.4.1.2
+  readiness:
+    target: 8200
+    redirects:
+    - /index.html
+    - /login.html
+    - /ngax/index.html
+    - /ngclient/
+    - /ngclient/login
+  icon: https://raw.githubusercontent.com/duplicati/duplicati/02e29afef6d252e9a97ce6a0fc86fd7c408970e2/Duplicati/Server/webroot/ngax/favicon/android-icon-192x192.png
+  screenshots:
+  - https://raw.githubusercontent.com/duplicati/documentation/67e0ea4c69b064d5bfa1fda4d72bfbea656dc588/.gitbook/assets/setup-backup-general-light.png
+  - https://raw.githubusercontent.com/duplicati/documentation/67e0ea4c69b064d5bfa1fda4d72bfbea656dc588/.gitbook/assets/setup-backup-source-data-light.png
+  compose: |
+    services:
+      duplicati:
+        image: duplicati/duplicati:2.4.1.2
+        restart: unless-stopped
+        ports:
+        - '18542:8200'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/config:/data
+        - /DATA/AppData/$AppID/source:/source:ro
+        - /DATA/AppData/$AppID/backups:/backups
+        - /DATA/AppData/$AppID/restore:/restore
+        environment:
+          HOME: /data
+          SETTINGS_ENCRYPTION_KEY: LAROS_RANDOM_KEY
+          DUPLICATI__WEBSERVICE_PASSWORD: ''
+          TZ: $TZ
+opencloud:
+  name: OpenCloud
+  developer: OpenCloud GmbH
+  category: Backup
+  port: 18543
+  version: 9.3.0
+  readiness:
+    target: 9200
+    redirects:
+    - /web
+    - /web/
+  icon: https://raw.githubusercontent.com/opencloud-eu/web/32490d6280c772f2a5343a92643a22293fca2ab6/packages/web-container/img/opencloud-icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/opencloud-eu/docs/c520a0ee1e23a9cf58ad2fec1372ce21950d3eda/docs/user/general/img/view-modes/grid.png
+  - https://raw.githubusercontent.com/opencloud-eu/docs/c520a0ee1e23a9cf58ad2fec1372ce21950d3eda/docs/user/general/img/overview/overview.png
+  compose: |
+    services:
+      opencloud:
+        image: opencloudeu/opencloud-rolling:9.3.0
+        restart: unless-stopped
+        ports:
+        - '18543:9200'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/config:/etc/opencloud
+        - /DATA/AppData/$AppID/data:/var/lib/opencloud
+        environment:
+          OC_URL: ''
+          IDM_ADMIN_PASSWORD: ''
+          OC_INSECURE: 'false'
+          PROXY_TLS: 'false'
+          IDM_CREATE_DEMO_USERS: 'false'
+          OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD: 'true'
+          OC_EXCLUDE_RUN_SERVICES: thumbnails
+          WEBDAV_THUMBNAILS_GENERATOR_URL: http://thumbnails:9186
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - if [ ! -s /etc/opencloud/opencloud.yaml ]; then opencloud init --quiet; fi; exec opencloud server
+        networks:
+        - default
+        - preview
+      thumbnails:
+        image: opencloudeu/opencloud-rolling:9.3.0
+        restart: unless-stopped
+        user: '1000:1000'
+        command:
+        - thumbnails
+        - server
+        networks:
+        - preview
+        read_only: true
+        cap_drop:
+        - ALL
+        security_opt:
+        - no-new-privileges:true
+        tmpfs:
+        - /tmp:size=256m
+        environment:
+          THUMBNAILS_HTTP_ADDR: 0.0.0.0:9186
+          MICRO_REGISTRY: memory
+    networks:
+      preview:
+        internal: true
+sftpgo:
+  name: SFTPGo
+  developer: SFTPGo
+  category: Backup
+  port: 18544
+  version: v2.8.0
+  readiness:
+    target: 8080
+    redirects:
+    - /web/admin
+    - /web/admin/login
+    - /web/client
+    - /web/client/login
+    path: /web/admin
+  icon: https://raw.githubusercontent.com/drakkan/sftpgo/9cc7c0489b7c532b01d00308c37ad7b957c3a1d7/static/img/logo.png
+  screenshots:
+  - https://raw.githubusercontent.com/sftpgo/docs/8036eaf139423aa8dd2879db69f2c6a1899451d7/docs/assets/img/web-client-files.png
+  - https://raw.githubusercontent.com/sftpgo/docs/8036eaf139423aa8dd2879db69f2c6a1899451d7/docs/assets/img/folders.png
+  compose: |
+    services:
+      sftpgo:
+        image: drakkan/sftpgo:v2.8.0
+        restart: unless-stopped
+        ports:
+        - '18544:8080'
+        - '2022:2022/tcp'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/state:/var/lib/sftpgo
+        - /DATA/AppData/$AppID/data:/srv/sftpgo/data
+        - /DATA/AppData/$AppID/backups:/srv/sftpgo/backups
+        environment:
+          SFTPGO_DATA_PROVIDER__CREATE_DEFAULT_ADMIN: 'true'
+          SFTPGO_DEFAULT_ADMIN_USERNAME: admin
+          SFTPGO_DEFAULT_ADMIN_PASSWORD: ''

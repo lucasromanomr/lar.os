@@ -18,9 +18,14 @@ const projects = {
   "laros--gitea": "go-gitea/gitea",
 };
 
+/** Reserve the lead shelf for the five local stories, even with a larger catalog. */
+export function editorialPick(app: { id: string; storeId: string }) {
+  return app.storeId === SELECTION && Object.hasOwn(projects, app.id);
+}
+
 /** A newer server may offer an app for which this UI does not yet have an article. */
 export function selectionGuide(app: { id: string; storeId: string }) {
-  if (app.storeId !== SELECTION || !Object.hasOwn(projects, app.id)) return null;
+  if (!editorialPick(app)) return null;
   const id = app.id as keyof typeof projects;
   return {
     title: t(`apps.store.guide.${id}.title`),

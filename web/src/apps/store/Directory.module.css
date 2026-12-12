@@ -10,39 +10,19 @@
   min-width: 0;
 }
 
-.groups, .project {
-  display: flex;
-  flex-direction: column;
-}
-
-.groups {
-  margin-top: var(--space-5);
-  gap: var(--space-6);
+/* Keep the longer Portuguese placeholder and both search controls visible together. */
+.controls > :first-child {
+  flex-basis: 19rem;
 }
 
 .project {
-  gap: var(--space-2);
   overflow-wrap: anywhere;
 }
 
-.project h4 {
-  font-size: var(--text-headline);
-}
-
-.project p {
-  flex: 1;
-  line-height: var(--leading);
-}
-
 .release {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-2);
+  border-block-start: 0.5px solid var(--separator);
   color: var(--label-2);
   font-size: var(--text-footnote);
-}
-
-.release a {
-  color: var(--accent);
-}
-
-.links {
-  margin-top: var(--space-1);
 }

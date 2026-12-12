@@ -67,7 +67,11 @@ impl PlanInstall {
             moves: plan.moves,
             conflicts: plan.conflicts,
             notes: app.notes.clone(),
-            env: file.env_vars(),
+            env: if app.store_id == lar_domain::store::LAROS_STORE {
+                file.recipe_inputs()
+            } else {
+                file.env_vars()
+            },
         })
     }
 }

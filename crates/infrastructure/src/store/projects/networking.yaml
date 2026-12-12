@@ -1,0 +1,153 @@
+adguard:
+  name: AdGuard Home
+  developer: AdGuard
+  category: Networking
+  port: 18545
+  version: v1.0.2
+  readiness:
+    target: 3000
+    redirects:
+    - /install.html
+    - /login.html
+  icon: https://raw.githubusercontent.com/AdguardTeam/AdGuardHome/98c132bd0ba1a3ae49f193a3067229d95a2375c8/client_v2/public/assets/apple-touch-icon.png
+  screenshots:
+  - /images/store/adguard-settings.png
+  - /images/store/adguard-services.png
+  compose: |
+    services:
+      adguard:
+        image: adguard/adguardhome:v1.0.2
+        restart: unless-stopped
+        ports:
+        - '18545:3000'
+        - '53:53/tcp'
+        - '53:53/udp'
+        volumes:
+        - /DATA/AppData/$AppID/config:/opt/adguardhome/conf
+        - /DATA/AppData/$AppID/work:/opt/adguardhome/work
+pihole:
+  name: Pi-hole
+  developer: Pi-hole
+  category: Networking
+  port: 18546
+  version: 2026.11.0
+  readiness:
+    target: 80
+    redirects:
+    - /admin/
+    - /admin/login
+    - /admin/login/
+    path: /admin/
+  icon: https://raw.githubusercontent.com/pi-hole/web/fb699c4e3fd6965d1c9a5253250d8a9b3c6f7a0e/img/favicons/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/pi-hole/docs/9175e4afff12f7b4a6458a277c074ee76b878e53/docs/images/group_management/example-groups.png
+  - https://raw.githubusercontent.com/pi-hole/docs/9175e4afff12f7b4a6458a277c074ee76b878e53/docs/images/group_management/example-adlists-1.png
+  compose: |
+    services:
+      pihole:
+        image: pihole/pihole:2026.11.0
+        restart: unless-stopped
+        ports:
+        - '18546:80'
+        - '53:53/tcp'
+        - '53:53/udp'
+        volumes:
+        - /DATA/AppData/$AppID/config:/etc/pihole
+        environment:
+          TZ: $TZ
+          FTLCONF_webserver_api_password: ''
+          FTLCONF_dns_listeningMode: ALL
+nginxproxy:
+  name: Nginx Proxy Manager
+  developer: Nginx Proxy Manager
+  category: Networking
+  port: 18547
+  version: 2.17.1
+  readiness:
+    target: 81
+    redirects:
+    - /setup
+    - /login
+  icon: https://raw.githubusercontent.com/NginxProxyManager/nginx-proxy-manager/ed29cccd26422e5cc7118251f87d707737ba856f/frontend/public/images/logo-256.png
+  screenshots:
+  - https://raw.githubusercontent.com/NginxProxyManager/nginx-proxy-manager/ed29cccd26422e5cc7118251f87d707737ba856f/docs/src/public/screenshots/light/04_proxy-hosts.png
+  - https://raw.githubusercontent.com/NginxProxyManager/nginx-proxy-manager/ed29cccd26422e5cc7118251f87d707737ba856f/docs/src/public/screenshots/dark/03_dashboard.png
+  compose: |
+    services:
+      nginxproxy:
+        image: jc21/nginx-proxy-manager:2.17.1
+        restart: unless-stopped
+        ports:
+        - '18547:81'
+        - '80:80/tcp'
+        - '443:443/tcp'
+        volumes:
+        - /DATA/AppData/$AppID/data:/data
+        - /DATA/AppData/$AppID/certificates:/etc/letsencrypt
+wgeasy:
+  name: wg-easy
+  developer: wg-easy
+  category: Networking
+  port: 18548
+  version: 15.5.0
+  readiness:
+    target: 51821
+    redirects:
+    - /setup
+    - /setup/1
+    - /login
+  icon: https://raw.githubusercontent.com/wg-easy/wg-easy/9cdbd8eb9585932b7406c5c69af58beaf23621c6/src/public/apple-touch-icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/wg-easy/wg-easy/9cdbd8eb9585932b7406c5c69af58beaf23621c6/assets/screenshot.png
+  compose: |
+    services:
+      wgeasy:
+        image: ghcr.io/wg-easy/wg-easy:15.5.0
+        restart: unless-stopped
+        ports:
+        - '18548:51821'
+        - '51820:51820/udp'
+        volumes:
+        - /DATA/AppData/$AppID/config:/etc/wireguard
+        environment:
+          DISABLE_IPV6: 'true'
+          INSECURE: 'false'
+        cap_add:
+        - NET_ADMIN
+        sysctls:
+          net.ipv4.ip_forward: '1'
+          net.ipv4.conf.all.src_valid_mark: '1'
+speedtest:
+  name: Speedtest Tracker
+  developer: Alex Justesen
+  category: Networking
+  port: 18549
+  version: 1.15.3
+  readiness:
+    target: 80
+    redirects:
+    - /admin
+    - /admin/login
+    path: /admin
+  icon: https://raw.githubusercontent.com/alexjustesen/speedtest-tracker/9c364322cf1b048a91bd089c0b379bc72d704fc8/public/img/speedtest-tracker-icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/alexjustesen/speedtest-tracker/9c364322cf1b048a91bd089c0b379bc72d704fc8/.github/screenshots/dashboard.png
+  compose: |
+    services:
+      speedtest:
+        image: linuxserver/speedtest-tracker:1.15.3
+        restart: unless-stopped
+        ports:
+        - '18549:80'
+        volumes:
+        - /DATA/AppData/$AppID/config:/config
+        environment:
+          PUID: $PUID
+          PGID: $PGID
+          TZ: $TZ
+          APP_KEY: base64:LAROS_RANDOM_BASE64
+          APP_URL: ''
+          DB_CONNECTION: sqlite
+          ADMIN_EMAIL: ''
+          ADMIN_PASSWORD: ''
+          SPEEDTEST_SCHEDULE: 15 */6 * * *

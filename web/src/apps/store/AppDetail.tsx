@@ -7,7 +7,7 @@ import { storeApi, type StoreAppDto } from "@/api/apps";
 import { StoreIcon } from "./StoreIcon";
 import { Badge, Button, Card, EmptyState, LoadingView, Section } from "@/design";
 import { t } from "@/i18n";
-import { useContext } from "react";
+import { lazy, Suspense, useContext } from "react";
 import { DetailFacts } from "./DetailFacts";
 import { SourcesContext } from "./installed";
 import { SimilarApps } from "./SimilarApps";
@@ -15,6 +15,8 @@ import { GetButton } from "./GetButton";
 import { appGlyph, categoryName, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
 import styles from "./Detail.module.css";
+
+const DirectoryLinks = lazy(() => import("./DirectoryLinks").then((module) => ({ default: module.DirectoryLinks })));
 
 /** Product page of one app: header band, screenshots, description, what's new, facts and similar apps. */
 export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: string) => void }) {
@@ -29,6 +31,7 @@ export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: strin
 function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: string) => void }) {
   const glyph = appGlyph(app.category);
   const guide = selectionGuide(app);
+  const images = app.screenshots.length || !app.thumbnail ? app.screenshots : [app.thumbnail];
   const thirdParty = useContext(SourcesContext).get(app.storeId)?.builtin === false;
   return (
     <article className={styles.detail}>
@@ -57,7 +60,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
         </dl>
       </header>
 
-      <Screenshots images={app.screenshots} name={app.name} captions={guide?.captions} />
+      <Screenshots images={images} name={app.name} captions={guide?.captions} />
 
       {app.description && (
         <Section inset={false} title={t("apps.store.about")}>
@@ -70,6 +73,11 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
       )}
 
       {guide && <StoreGuide guide={guide} />}
+      {app.storeId === SELECTION && !guide && (
+        <Suspense fallback={null}>
+          <DirectoryLinks app={app} onOpenApp={onOpenApp} />
+        </Suspense>
+      )}
 
       {app.releaseNotes && (
         <Section inset={false} title={t("apps.store.whatsNew")}>

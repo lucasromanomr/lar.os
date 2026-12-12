@@ -65,6 +65,10 @@ impl InstallStoreApp {
             plan_ports(&fresh.published_ports(), &self.rt.taken_ports().await?, overrides)?.require_free()?;
         let web_port = app.web_port.map(|p| plan.final_port(p));
         let file = ComposeFile::render(&app.compose, &defaults.store_render(&app.id, plan.moves))?;
+        let mut env = env;
+        if app.store_id == lar_domain::store::LAROS_STORE {
+            file.prepare_recipe(self.rt.secrets.as_ref(), &mut env)?;
+        }
         let env = first_env(&self.rt, &file, env)?;
         let library = match library {
             Some(choice) => {

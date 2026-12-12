@@ -42,8 +42,16 @@ impl GetAppSettings {
         let record = super::require(self.rt.repo.as_ref(), id).await?;
         let file = current_file(&self.rt, id).await?;
         let binds = file.bind_sources();
+        let mut settings = self.rt.settings.get(id).await?;
+        if record.selection_endpoint().is_some() {
+            let private = file.managed_fields();
+            settings
+                .overrides
+                .env
+                .retain(|e| !private.contains(&(e.service.clone(), e.name.clone())));
+        }
         Ok(AppSettingsView {
-            settings: self.rt.settings.get(id).await?,
+            settings,
             file_services: file.service_defaults(&binds),
             binds,
             services: file.services().map(|(name, _)| name.to_owned()).collect(),

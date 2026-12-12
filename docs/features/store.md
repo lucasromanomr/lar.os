@@ -6,7 +6,7 @@ Install and manage Docker apps with one click, from a large and maintained catal
 ## LarOS selection
 LarOS includes a [selection of apps and guides](store-selection.md) in each release. The selection is immediately available offline. Installation still needs Docker and access to the image registry. These apps use the same search, platform filters, install plan, permission checks and update workflow as other Store apps.
 
-The read-only source `laros.local` is built into the server. Its id contains a dot, which a downloadable source id cannot contain. Its apps use `laros--<slug>`, with a double dash that neither a normalized catalog folder nor an added store prefix can produce. The selection appears first in Featured in editorial order and stays out of Recently updated. Lists and category counts include the compatible apps from every source.
+The read-only source `laros.local` is built into the server. Its id contains a dot, which a downloadable source id cannot contain. Its apps use `laros--<slug>`, with a double dash that neither a normalized catalog folder nor an added store prefix can produce. The five editorial picks appear first in Featured in editorial order. The selection stays out of Recently updated. Lists and category counts include the compatible apps from every source.
 
 The server joins the selection in memory after reading or saving the downloaded catalog. Neither the database nor the disk cache stores the selection. An upgrade therefore takes effect even with a cache from an older version, no internet connection or an unchanged archive. A missing joined cache can be rebuilt from the saved per-source copies.
 
@@ -104,7 +104,7 @@ All routes require a session. `lang` accepts `pt-BR` (default) or `en`; any othe
 - **Sources** shows the read-only LarOS selection and its app count first. Each downloadable source has an app count and host, an on/off switch, a badge for YAML and JSON catalogs, and, for added stores, Remove (with a confirmation that says installed apps keep running). Below, **Add a store** asks for a name and an `https://` address; while the server reads the store the dialog says so, and a refusal is worded from its error code. Below, **Well-known stores** lists optional catalogs by purpose or format with their format; none is added until the user adds it. Opening one shows a sheet with what it is, who keeps it, its format, rough size, site, address and what to know (such as which apps are left out), and **Add**; one already among the sources says so instead. Any change reloads the open list.
 - An app from an added store shows a "Third party" badge next to its developer, and its page lists the source by name.
 - The sidebar can be collapsed; the choice is remembered on the device (`useSidebarOpen("store")`).
-- The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Get** otherwise.
+- The main button of an app reads, in order: the progress of a running job, **Update** when an update waits (an update that asks for new permissions opens the app's page, where they are reviewed), **Open** once installed, **Install** otherwise.
 
 ## Installing (slice 3, see `apps.md`)
 1. Reject apps without the server's architecture (`arm64` on the Pi).
