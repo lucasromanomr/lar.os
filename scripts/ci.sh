@@ -5,7 +5,7 @@
 #   scripts/ci.sh          server, web and installer fixtures (the default)
 #   scripts/ci.sh server   Rust: cargo-deny, fmt, clippy, tests, architecture, migrations, generated types
 #   scripts/ci.sh web      TypeScript, lint, UI coverage and production build
-#   scripts/ci.sh backups  integration tests against real restic
+#   scripts/ci.sh backups  integration tests against real restic and local rclone
 #   scripts/ci.sh backup-recovery  HTTP recovery between two trials with real restic
 #   scripts/ci.sh docker   install, failed update, rollback and removal on real Docker
 #   scripts/ci.sh installer  installer and site fixtures (after installing web dependencies)
@@ -63,8 +63,9 @@ case $part in
   uploads) http_integration smoke-http-uploads.py ;;
   backups)
     restic version
+    rclone version
     umask 077
-    cargo test --locked -p lar-infrastructure --lib backups::restic_engine::tests:: -- --ignored
+    cargo test --locked -p lar-infrastructure --lib backups:: -- --ignored
     ;;
   backup-recovery)
     restic version

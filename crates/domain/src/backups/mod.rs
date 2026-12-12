@@ -4,6 +4,7 @@
 
 mod app_mounts;
 mod engine;
+mod export;
 mod password;
 mod plan;
 mod plan_store;
@@ -19,8 +20,9 @@ mod subject;
 
 pub use app_mounts::{AppMount, MountSelection, select_mounts};
 pub use engine::{BackupEngine, BackupRepo, CopyStats, RepoOpening};
+pub use export::{ExportFile, SnapshotExporter};
 pub use password::BackupPassword;
-pub use plan::{AppSelection, BackupPlan, NewPlan, PlanId, PlanSettings};
+pub use plan::{AppSelection, BackupPlan, BackupProfile, NewPlan, PlanId, PlanSettings};
 pub use plan_store::PlanStore;
 pub use restore::{restorable_paths, restore_folder_name};
 pub use restore_test::{
@@ -29,7 +31,7 @@ pub use restore_test::{
 pub use retention::Retention;
 pub use run::{BackupRun, ItemOutcome, ItemResult, RunId, RunState};
 pub use run_store::RunStore;
-pub use schedule::{BackupSchedule, stale_items};
+pub use schedule::{BackupRepeat, BackupSchedule, stale_items};
 pub use snapshot::{Snapshot, SnapshotId};
 pub use sources::{BackupSources, SourcePaths};
 pub use subject::Subject;

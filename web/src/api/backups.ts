@@ -25,6 +25,16 @@ export const backupsApi = {
   test: (id: number) => request<void>("POST", `${plan(id)}/test`),
   runs: (id: number) => request<RunDto[]>("GET", `${plan(id)}/runs`),
   snapshots: (id: number) => request<SnapshotDto[]>("GET", `${plan(id)}/snapshots`),
+  /** Let the browser stream to disk instead of constructing a potentially huge Blob. */
+  downloadCopy(id: number, snapshot: string) {
+    const link = document.createElement("a");
+    link.href = `/api${plan(id)}/snapshots/${encodeURIComponent(snapshot)}/download`;
+    link.download = `lar-backup-${snapshot}.tar`;
+    link.click();
+  },
+  /** Returns the remote file name only after rclone succeeds. */
+  uploadCopy: (id: number, snapshot: string, drive: number) =>
+    request<string>("POST", `${plan(id)}/snapshots/${encodeURIComponent(snapshot)}/drive/${drive}`),
   restore: (id: number, snapshot: string, to: RestoreToDto) =>
     request<RestoreDto>("POST", `${plan(id)}/snapshots/${encodeURIComponent(snapshot)}/restore`, { to }),
   recoveryCopies: (repository: RecoveryRepositoryDto) =>

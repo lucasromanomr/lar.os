@@ -1,5 +1,5 @@
 //! Runs restic: separate arguments, no shell, a clean environment, and the
-//! password only in `RESTIC_PASSWORD`.
+//! password only in restic's password environment variables.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -57,7 +57,27 @@ impl Restic<'_> {
     /// Runs `restic <args>`; `limit` kills it after that long (long copies and
     /// restores pass `None`).
     pub async fn run(&self, args: &[&str], limit: Option<Duration>) -> Result<Output, DomainError> {
-        let child = Command::new(self.program)
+        self.invoke(args, limit, None).await
+    }
+
+    /// Copy a single snapshot into this fresh repository with the same password.
+    pub(super) async fn copy_from(
+        &self,
+        source: &Path,
+        id: &lar_domain::backups::SnapshotId,
+    ) -> Result<(), DomainError> {
+        let out = self.invoke(&["copy", id.as_str()], None, Some(source)).await?;
+        if out.ok() { Ok(()) } else { Err(out.error()) }
+    }
+
+    async fn invoke(
+        &self,
+        args: &[&str],
+        limit: Option<Duration>,
+        source: Option<&Path>,
+    ) -> Result<Output, DomainError> {
+        let mut command = Command::new(self.program);
+        command
             .args(args)
             .env_clear()
             .env(
@@ -72,12 +92,16 @@ impl Restic<'_> {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|e| match e.kind() {
-                std::io::ErrorKind::NotFound => DomainError::Unavailable("restic"),
-                _ => DomainError::external("restic", e),
-            })?;
+            .kill_on_drop(true);
+        if let Some(path) = source {
+            command
+                .env("RESTIC_FROM_REPOSITORY", path)
+                .env("RESTIC_FROM_PASSWORD", self.password);
+        }
+        let child = command.spawn().map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => DomainError::Unavailable("restic"),
+            _ => DomainError::external("restic", e),
+        })?;
         let wait = child.wait_with_output();
         let out = match limit {
             Some(limit) => tokio::time::timeout(limit, wait).await.map_err(|_| {

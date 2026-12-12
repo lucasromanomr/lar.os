@@ -9,6 +9,9 @@ describe("backupText", () => {
     expect(subjectLabel({ kind: "app", name: "gone" }, names)).toBe("gone");
     expect(subjectLabel({ kind: "folder", name: "Docs/Taxes" }, names)).toBe("Docs/Taxes");
     expect(subjectLabel({ kind: "system", name: "" }, names)).not.toBe("");
+    expect(subjectLabel({ kind: "appSettings", name: "jellyfin" }, names)).toContain("Jellyfin");
+    expect(subjectLabel({ kind: "appList", name: "" }, names)).not.toBe("");
+    expect(subjectLabel({ kind: "files", name: "" }, names)).not.toBe("");
   });
 
   it("words a restore test", () => {

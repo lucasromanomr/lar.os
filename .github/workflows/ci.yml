@@ -63,7 +63,7 @@ jobs:
         run: scripts/ci.sh server
       - name: Install restic
         if: steps.areas.outputs.backups == 'true'
-        run: sudo apt-get update && sudo apt-get install -y restic
+        run: sudo apt-get update && sudo apt-get install -y restic rclone
       - name: Backup integration
         if: steps.areas.outputs.backups == 'true'
         run: scripts/ci.sh backups

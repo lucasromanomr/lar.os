@@ -15,6 +15,12 @@ pub enum Subject {
     System,
     /// One app: its folder, data folders and named volumes.
     App(AppId),
+    /// Managed app configuration without its data.
+    AppSettings(AppId),
+    /// The app inventory, used for an error when apps cannot be listed.
+    AppList,
+    /// Local user files (excluding mounts, app data and backup destinations).
+    Files,
     /// A folder of Files.
     Folder(RelativePath),
 }
@@ -25,7 +31,10 @@ impl Subject {
     pub fn tag(&self) -> String {
         match self {
             Self::System => SYSTEM_TAG.to_owned(),
+            Self::AppList => "lar-app-list".to_owned(),
+            Self::Files => "lar-files".to_owned(),
             Self::App(id) => format!("{APP_PREFIX}{id}"),
+            Self::AppSettings(id) => format!("lar-app-settings={id}"),
             Self::Folder(path) => {
                 let encoded = path.as_str().replace('%', "%25").replace(',', "%2C");
                 format!("{FOLDER_PREFIX}{encoded}")
@@ -37,6 +46,15 @@ impl Subject {
     pub fn from_tag(tag: &str) -> Option<Self> {
         if tag == SYSTEM_TAG {
             return Some(Self::System);
+        }
+        if tag == "lar-app-list" {
+            return Some(Self::AppList);
+        }
+        if tag == "lar-files" {
+            return Some(Self::Files);
+        }
+        if let Some(id) = tag.strip_prefix("lar-app-settings=") {
+            return AppId::parse(id).ok().map(Self::AppSettings);
         }
         if let Some(id) = tag.strip_prefix(APP_PREFIX) {
             return AppId::parse(id).ok().map(Self::App);
@@ -54,7 +72,9 @@ impl fmt::Display for Subject {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::System => f.write_str("LarOS"),
-            Self::App(id) => f.write_str(id.as_str()),
+            Self::AppList => f.write_str("Apps"),
+            Self::Files => f.write_str("Files"),
+            Self::App(id) | Self::AppSettings(id) => f.write_str(id.as_str()),
             Self::Folder(path) => f.write_str(path.name().unwrap_or("Files")),
         }
     }
@@ -69,6 +89,8 @@ mod tests {
         let subjects = [
             Subject::System,
             Subject::App(AppId::parse("home-assistant").unwrap()),
+            Subject::AppSettings(AppId::parse("home-assistant").unwrap()),
+            Subject::Files,
             Subject::Folder(RelativePath::parse("Docs/a,b 100%").unwrap()),
         ];
         for s in subjects {

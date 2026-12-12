@@ -1,6 +1,6 @@
 # Backups
 
-Encrypted copies of the LarOS settings, of every app (its data, its Compose file and its settings) and of chosen folders, kept in a folder the user picks: a folder on the server, an external disk, a network share or a cloud drive. Old copies are thinned out on a schedule, and any copy can be restored: an app back in place, or anything into a folder in Files. Plan rows 5c and D6.
+Encrypted copies of the LarOS settings, of every app (its data, its Compose file and its settings) and of chosen files and folders, kept in a folder the user picks: a folder on the server, an external disk, a network share or a cloud drive. Old copies are thinned out on a schedule, and any copy can be restored: an app back in place, or anything into a folder in Files. Plan rows 5c and D6.
 
 ## Goal
 
@@ -34,13 +34,18 @@ Several plans may exist (for example a daily one on an external disk and a weekl
 
 ## What a plan copies
 
+New plans offer four profiles. **System settings only** copies the LarOS data and a consistent database copy, excluding managed app definitions and Files. **System and app settings** adds each managed app's LarOS-managed Compose and approval files, excluding mounted filesystems, without inspecting or copying app data or Docker volumes, and without stopping apps. App-settings snapshots use separate tags from full app snapshots so changing profiles does not merge their retention groups. **Everything** adds all managed app data and local Files. Every item excludes configured backup destinations. The Files copy also excludes AppData (already copied per app), Volumes and mounted filesystems including bind mounts; app bind mounts outside AppData remain reported as skipped by the app item, but local files under the Files root are included by the Files item unless excluded above. A missing or inaccessible destination or mount table fails that item rather than risking recursion. **Custom** selects settings, apps, files and folders, retention and whether to stop apps individually, with configured backup destinations excluded even through aliases. Existing plans and clients that omit the profile retain their original behavior: their system item includes the managed apps directory. Switching a plan to a new profile opts into its new source rules.
+
+
 Each run makes one restic snapshot per **item**, tagged so items can be listed, thinned and restored on their own:
 
 | Item | Tag | Paths |
 |---|---|---|
 | LarOS settings | `lar-system` | the data folder (`LAR_DATA_DIR`) with a consistent copy of the database (SQLite `VACUUM INTO`) instead of the live file; without `backups/`, `cache/` (restic's cache, the restore test's scratch folder) and the files root when it sits inside |
 | Each chosen app | `lar-app=<id>` | the app's folder (Compose file, settings) and its data: bind mounts inside `<files root>/AppData` and its named Docker volumes |
-| Each chosen folder | `lar-folder=<path>` | that folder of Files |
+| App settings | `lar-app-settings=<id>` | managed Compose and approval files only |
+| Local Files | `lar-files` | the Files root with mounts, AppData, Volumes and configured backup destinations excluded |
+| Each chosen file or folder | `lar-folder=<path>` | that path in Files |
 
 Rules:
 
@@ -60,7 +65,7 @@ Keep the last `n` copies, plus one copy per day for `d` days, per week for `w` w
 
 ## Restore
 
-- **App in place**: stops the app, restores each of its paths from the chosen snapshot next to the current one, moves the current folder aside as `<name>.before-restore-<UTC>` and the restored one into its place, then starts the app. The old data stays until the user deletes it, so a restore can itself be undone. Only `lar-app` snapshots restore in place, and only while the app is installed (`backup_app_not_installed`).
+- **App in place**: stops the app, restores each of its paths from the chosen snapshot next to the current one, moves the current folder aside as `<name>.before-restore-<UTC>` and the restored one into its place, then starts the app. The old data stays until the user deletes it, so a restore can itself be undone. An app-settings snapshot can replace only its managed Compose and approval files, never directories, data or volumes. Only `lar-app` and `lar-app-settings` snapshots restore in place, and only while the app is installed (`backup_app_not_installed`).
 - **To a folder**: snapshots keep their original full paths under `Restored/<subject> <date>-<snapshot-id>` in Files. Two snapshots from the same minute get separate folders. The folder appears when restic finishes restoring and verifying it. A failed attempt can be retried, and a completed folder is never overwritten. Open an existing repository with the recovery flow below to prepare settings for a fresh installation.
 
 ### Recover on another machine
@@ -91,7 +96,7 @@ prepared private file after verifying the recovered settings.
 
 ## Schedule
 
-- Each plan can run by itself every day, or once a week on a chosen day, at a time of day in the server's time zone (the same rules as the power schedule). New plans in the UI start with every day at 03:00; plans that existed before the schedule start with it off.
+- Each plan can run manually, every day, once a week on a chosen day, or monthly on a chosen day (using the last day in shorter months), at a time of day in the server's time zone (the same rules as the power schedule). New plans in the UI start with every day at 03:00; plans that existed before the schedule start with it off.
 - The server looks once a minute, starting ten minutes after it boots (a Raspberry Pi without an RTC battery can boot with a wrong clock). A plan is owed a run when its newest scheduled moment is later than both its last run and the moment its timetable was last set; so a moment missed while the server was off is caught up once, and changing the timetable never starts a run for a moment that is already past.
 - One thing runs at a time on the whole server: if two plans are owed, the second starts at a later look.
 - A run that ends with any failed item sends the `backup_failed` notification (plan name, failed and total items) through the notifications feature.
@@ -102,7 +107,7 @@ Proof that copies can come back, not only that runs end without errors. A plan w
 
 1. `restic check --read-data-subset=5%`: the repository's structure, plus 5% of its data read back and checked against their hashes. Damage is `backup_repository_damaged`.
 2. One copy is restored in full into `<data>/cache/restore-test` (outside Files, left out of the settings' copies) with `restic restore --verify`, then the folder is removed. The copy is the newest settings copy; for a plan without the settings, the smallest newest copy of an item that restic reports as at most 1 GiB (restic before 0.17 reports no sizes, so such plans skip this step and rely on the check). A failure is `backup_test_restore_failed`.
-3. Every item the plan copies today must have a copy, and, with a schedule on, one no older than the gap between runs plus a day (2 days daily, 8 days weekly). Items that fail this are listed; the code is `backup_test_stale_items`.
+3. Every item the plan copies today must have a copy, and, with a schedule on, one no older than the gap between runs plus a day (2 days daily, 8 days weekly, 32 days monthly). Items that fail this are listed; the code is `backup_test_stale_items`.
 
 The newest result is kept on the plan (when, passed or the first failure code, the restored item, the stale items) and shown in the plan's sheet. A successful repository check without a restored copy says so. A failed test sends the `backup_test_failed` notification.
 
@@ -120,6 +125,10 @@ Under `/api/v1/backups` (admins only; members never reach it):
 | `POST /plans/{id}/test` | start a restore test now (`backup_never_run` before the first run) |
 | `GET /plans/{id}/runs` | the plan's last runs |
 | `GET /plans/{id}/snapshots` | the copies in the repository |
+| `GET /plans/{id}/snapshots/{snapshot}/download` | download a tar containing a one-snapshot encrypted restic repository |
+| `POST /plans/{id}/snapshots/{snapshot}/drive/{drive}` | upload one encrypted archive to a connected writable Google Drive and return its file name |
 | `POST /plans/{id}/snapshots/{snapshot}/restore` | `{ "to": "app" }` or `{ "to": "folder" }` |
 | `POST /recovery/snapshots` | list copies in an existing repository using its `folder` and `password` |
 | `POST /recovery/snapshots/{snapshot}/restore` | accepts the same credentials and stages the selected copy in Files or prepares settings in a private directory |
+
+See [Portable backups](backup-exports.md) for encrypted downloads, Google Drive transfers and recovery from a single exported snapshot.

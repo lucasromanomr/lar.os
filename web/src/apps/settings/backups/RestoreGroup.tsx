@@ -41,7 +41,7 @@ export function RestoreGroup({ restore, appNames }: Props) {
         </div>
       )}
       {showFolder && (
-        <ListRow title={t(restore.subject.kind === "app" ? "settings.backups.recovery.appNext" : "settings.backups.recovery.filesNext")}
+        <ListRow title={t((restore.subject.kind === "app" || restore.subject.kind === "appSettings") ? "settings.backups.recovery.appNext" : "settings.backups.recovery.filesNext")}
           trailing={<Button onClick={() => openFilesAt(folder)}>{t("settings.backups.recovery.openFiles")}</Button>} />
       )}
     </ListGroup>

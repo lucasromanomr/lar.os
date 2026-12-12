@@ -24,7 +24,7 @@ function planSubtitle(plan: PlanDto): string {
   const last = run
     ? t("settings.backups.lastRun", { when: formatWhen(run.startedAt, locale), state: runStateText(run) })
     : t("settings.backups.neverRun");
-  const next = plan.nextRun ? ` · ${t("settings.backups.nextRun", { when: formatNext(plan.nextRun, locale) })}` : "";
+  const next = plan.nextRun ? ` · ${t("settings.backups.nextRun", { when: formatNext(plan.nextRun, locale) })}` : !plan.settings.schedule.enabled ? ` · ${t("settings.backups.form.repeat.off")}` : "";
   return `${plan.folder} · ${last}${next}`;
 }
 

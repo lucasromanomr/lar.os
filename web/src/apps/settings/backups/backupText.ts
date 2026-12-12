@@ -12,6 +12,9 @@ export const BUSY_REFRESH_MS = 3000;
 /** An item's name: "LarOS settings", the app's name, or the folder's path. */
 export function subjectLabel(subject: SubjectDto, appNames: ReadonlyMap<string, string>): string {
   if (subject.kind === "system") return t("settings.backups.subject.system");
+  if (subject.kind === "files") return t("settings.backups.subject.files");
+  if (subject.kind === "appList") return t("settings.backups.subject.appList");
+  if (subject.kind === "appSettings") return t("settings.backups.subject.appSettings", { name: appNames.get(subject.name) ?? subject.name });
   if (subject.kind === "app") return appNames.get(subject.name) ?? subject.name;
   return subject.name;
 }
@@ -39,9 +42,9 @@ export function formatWhen(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
 
-/** Weekday and time of a plan's next scheduled run, in the user's language. */
+/** Date and time of a plan's next scheduled run, in the user's language. */
 export function formatNext(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
 
 /** How a plan's last restore test went, in a sentence. */

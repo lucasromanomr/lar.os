@@ -24,7 +24,7 @@ const HOST: &str = "laros";
 pub struct ResticEngine {
     program: PathBuf,
     files_root: PathBuf,
-    cache: PathBuf,
+    pub(super) cache: PathBuf,
     scratch: PathBuf,
 }
 
@@ -41,7 +41,7 @@ impl ResticEngine {
         }
     }
 
-    fn restic<'a>(&'a self, repo: &'a BackupRepo, dir: PathBuf) -> Restic<'a> {
+    pub(super) fn restic<'a>(&'a self, repo: &'a BackupRepo, dir: PathBuf) -> Restic<'a> {
         Restic {
             program: &self.program,
             cache: &self.cache,
@@ -71,9 +71,21 @@ impl ResticEngine {
         Ok(real)
     }
 
-    async fn repo_dir(&self, repo: &BackupRepo) -> Result<PathBuf, DomainError> {
+    pub(super) async fn repo_dir(&self, repo: &BackupRepo) -> Result<PathBuf, DomainError> {
         self.real(&repo.folder, false).await
     }
+}
+
+/// Restic treats exclude arguments as glob patterns; quote metacharacters in paths.
+fn literal_pattern(path: &Path) -> String {
+    let mut pattern = String::new();
+    for ch in path.to_string_lossy().chars() {
+        if matches!(ch, '\\' | '*' | '?' | '[' | ']') {
+            pattern.push('\\');
+        }
+        pattern.push(ch);
+    }
+    pattern
 }
 
 /// Whether a folder holds nothing (a missing folder counts as empty).
@@ -137,9 +149,12 @@ impl BackupEngine for ResticEngine {
             .iter()
             .map(|s| (*s).to_owned())
             .collect();
+        if matches!(subject, Subject::Files | Subject::AppSettings(_)) {
+            args.push("--one-file-system".into());
+        }
         for exclude in excludes {
             args.push("--exclude".into());
-            args.push(exclude.display().to_string());
+            args.push(literal_pattern(exclude));
         }
         args.push("--".into());
         args.extend(paths.iter().map(|p| p.display().to_string()));

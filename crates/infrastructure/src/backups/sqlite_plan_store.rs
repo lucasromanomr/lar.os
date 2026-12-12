@@ -51,8 +51,8 @@ impl PlanStore for SqlitePlanStore {
         let row: Row = sqlx::query_as(concat!(
             "INSERT INTO backups_plans (name, folder, password, system, apps_all, apps, folders, \
              keep_last, keep_daily, keep_weekly, keep_monthly, stop_apps, created_at, \
-             schedule_enabled, schedule_weekday, schedule_minute, restore_test) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ",
+             schedule_enabled, schedule_weekday, schedule_minute, restore_test, profile) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ",
             columns!()
         ))
         .bind(s.name.trim())
@@ -72,6 +72,7 @@ impl PlanStore for SqlitePlanStore {
         .bind(weekday(&s.schedule))
         .bind(s.schedule.time.minute_of_day())
         .bind(s.restore_test)
+        .bind(s.profile.as_str())
         .fetch_one(&self.pool)
         .await
         .map_err(|e| match &e {
@@ -95,7 +96,7 @@ impl PlanStore for SqlitePlanStore {
             "UPDATE backups_plans SET name = ?, system = ?, apps_all = ?, apps = ?, folders = ?, \
              keep_last = ?, keep_daily = ?, keep_weekly = ?, keep_monthly = ?, stop_apps = ?, \
              schedule_enabled = ?, schedule_weekday = ?, schedule_minute = ?, restore_test = ?, \
-             schedule_since = ? WHERE id = ?",
+             schedule_since = ?, profile = ? WHERE id = ?",
         )
         .bind(s.name.trim())
         .bind(s.system)
@@ -112,6 +113,7 @@ impl PlanStore for SqlitePlanStore {
         .bind(s.schedule.time.minute_of_day())
         .bind(s.restore_test)
         .bind(secs(schedule_since))
+        .bind(s.profile.as_str())
         .bind(id.0)
         .execute(&self.pool)
         .await

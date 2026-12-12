@@ -58,7 +58,7 @@ migrations and server wiring select both real integrations. A partial checkout t
 compare the base selects the extra checks. For the CSS spacing comparison, fetch the PR base
 if it is missing locally.
 
-- The backup step installs restic on the runner. The four real tests fail if it cannot run.
+- The backup step installs restic and rclone. It exercises encrypted downloads and uses a local rclone alias for uploads without cloud credentials.
 - The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
   Tests that install a mutable third-party catalog remain available separately.
 - The installer and site step uses local fixtures for package availability and the browser clipboard.

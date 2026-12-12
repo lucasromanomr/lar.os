@@ -212,6 +212,7 @@ mod tests {
     async fn plan(pool: &SqlitePool) -> PlanId {
         let plan = NewPlan {
             settings: PlanSettings {
+                profile: lar_domain::backups::BackupProfile::Legacy,
                 name: "Daily".into(),
                 system: true,
                 apps: AppSelection::All,

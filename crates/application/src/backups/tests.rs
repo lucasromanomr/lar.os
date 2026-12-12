@@ -16,6 +16,7 @@ fn rel(p: &str) -> RelativePath {
 fn new_plan(folder: &str) -> NewPlan {
     NewPlan {
         settings: PlanSettings {
+            profile: lar_domain::backups::BackupProfile::Legacy,
             name: "Daily".into(),
             system: true,
             apps: AppSelection::All,
@@ -217,5 +218,109 @@ async fn updating_keeps_the_rules_and_the_overview_shows_the_last_run() {
             .unwrap()
             .plans
             .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn profiles_choose_sources_without_stopping_apps_for_settings_only() {
+    for (profile, expected) in [
+        (BackupProfile::System, vec!["lar-system"]),
+        (
+            BackupProfile::AppSettings,
+            vec!["lar-system", "lar-app-settings=a", "lar-app-settings=b"],
+        ),
+        (
+            BackupProfile::Full,
+            vec!["lar-system", "lar-app=a", "lar-app=b", "lar-files"],
+        ),
+    ] {
+        let w = world(FakeEngine::default());
+        let mut plan = new_plan("Backups");
+        plan.settings.profile = profile;
+        let plan = CreatePlan::new(w.deps.clone()).execute(plan).await.unwrap().0;
+        StartBackup::new(w.deps.clone()).execute(plan.id).await.unwrap();
+        w.tasks.run_all().await;
+        let runs = w.runs.0.lock().unwrap();
+        assert_eq!(
+            runs[0]
+                .items
+                .iter()
+                .map(|item| item.subject.tag())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        if profile != BackupProfile::Full {
+            assert!(w.containers.calls.lock().unwrap().is_empty());
+        }
+    }
+}
+
+struct FailingApps;
+
+#[async_trait::async_trait]
+impl lar_domain::apps::AppRepository for FailingApps {
+    async fn list(&self) -> Result<Vec<lar_domain::apps::InstalledApp>, lar_domain::DomainError> {
+        Err(lar_domain::DomainError::Unavailable("apps"))
+    }
+    async fn get(
+        &self,
+        _: &AppId,
+    ) -> Result<Option<lar_domain::apps::InstalledApp>, lar_domain::DomainError> {
+        unreachable!()
+    }
+    async fn save(&self, _: &lar_domain::apps::InstalledApp) -> Result<(), lar_domain::DomainError> {
+        unreachable!()
+    }
+    async fn delete(&self, _: &AppId) -> Result<bool, lar_domain::DomainError> {
+        unreachable!()
+    }
+}
+
+#[tokio::test]
+async fn app_list_failure_fails_the_run_and_still_copies_requested_folders() {
+    let mut w = world(FakeEngine::default());
+    w.deps.apps = std::sync::Arc::new(FailingApps);
+    let mut requested = new_plan("Backups");
+    requested.settings.system = false;
+    let plan = CreatePlan::new(w.deps.clone())
+        .execute(requested)
+        .await
+        .unwrap()
+        .0;
+    StartBackup::new(w.deps.clone()).execute(plan.id).await.unwrap();
+    w.tasks.run_all().await;
+    let runs = w.runs.0.lock().unwrap();
+    assert_eq!(runs[0].state, RunState::Failed);
+    assert_eq!(runs[0].items[0].subject, Subject::AppList);
+    assert_eq!(runs[0].items[1].subject, Subject::Folder(rel("Documents")));
+    assert!(!w.engine.calls().iter().any(|call| call.contains("lar-system")));
+}
+
+#[tokio::test]
+async fn app_settings_restore_cannot_replace_app_data() {
+    let app = Subject::AppSettings(AppId::parse("a").unwrap());
+    let engine = FakeEngine::default();
+    *engine.snapshots.lock().unwrap() = vec![snapshot(
+        app,
+        &[
+            "/data/apps/a/docker-compose.yml",
+            "/DATA/AppData/a",
+            "/var/lib/docker/volumes/a/_data",
+        ],
+    )];
+    let w = world(engine);
+    let plan = with_plan(&w).await;
+    RestoreSnapshot::new(w.deps.clone())
+        .execute(
+            plan.id,
+            SnapshotId::parse("abcdef01").unwrap(),
+            RestoreTarget::App,
+        )
+        .await
+        .unwrap();
+    w.tasks.run_all().await;
+    assert_eq!(
+        w.engine.calls().last().unwrap(),
+        "in place abcdef0123456789 [\"/data/apps/a/docker-compose.yml\"] 20251210T205320Z"
     );
 }

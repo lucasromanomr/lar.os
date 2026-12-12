@@ -19,6 +19,7 @@ fn plan(restore_test: bool, last_test: Option<SystemTime>) -> BackupPlan {
     BackupPlan {
         id: PlanId(1),
         settings: PlanSettings {
+            profile: crate::backups::BackupProfile::Legacy,
             name: "P".into(),
             system: true,
             apps: AppSelection::All,
