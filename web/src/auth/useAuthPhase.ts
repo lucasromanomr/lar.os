@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, setUnauthorizedHandler } from "@/api/client";
 import type { AuthUser } from "@/api/contracts";
 import { resetLinks } from "@/shell/common/links/linksStore";
+import { resetWebWindows } from "@/apps/web/webWindows";
 import { stopPlayer } from "@/shell/common/player";
 import { storeStep, storedStep } from "@/welcome/steps";
 import { setCurrentUser } from "./currentUser";
@@ -40,6 +41,7 @@ export function useAuthPhase() {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       resetLinks();
+      resetWebWindows();
       stopPlayer();
       setPhase({ kind: "signin" });
     });
@@ -68,6 +70,7 @@ export function useAuthPhase() {
     signOut: () => {
       const signedOut = () => {
         resetLinks();
+        resetWebWindows();
         stopPlayer();
         setPhase({ kind: "signin" });
       };

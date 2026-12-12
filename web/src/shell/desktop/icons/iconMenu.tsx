@@ -6,17 +6,17 @@ import { openAppSettings } from "@/apps/installed/openAppSettings";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
 import { appMenuItems, openAppPage } from "@/lib/appMenu";
-import { serverUrl } from "@/lib/serverUrl/serverAddresses";
+import { openLink } from "@/shell/common/links/openLink";
 import { linkMenuItems } from "../../common/links/LinkMenu";
 import { setOnDesk } from "./deskStore";
 import type { PlacedApp } from "./useDesktopIcons";
 
 /**
- * What a click on a desktop icon does: a link opens its address in a new tab, a system app its
+ * What a click on a desktop icon does: a link uses its chosen destination, a system app its
  * window, an installed app its page (or, while it installs, its live log).
  */
 export function openIcon(icon: PlacedApp): void {
-  if (icon.link) window.open(serverUrl(icon.link.url), "_blank", "noopener,noreferrer");
+  if (icon.link) openLink(icon.link);
   else if (icon.system) requestOpenApp(icon.system.id);
   else if (icon.entry.app) openAppPage(icon.entry.app);
   else openAppSettings(icon.entry.appId, "joblog");

@@ -1,25 +1,42 @@
-/* The page fills the window body; its lower corners follow the window's (none on handheld). */
+.page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  block-size: 100%;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--space-0-25) solid var(--separator);
+}
+
+.host {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+}
+
 .frame {
   display: block;
   inline-size: 100%;
   block-size: 100%;
   border: 0;
   border-end-start-radius: calc(var(--sq-r, 0px) * var(--sq-scale));
-  corner-shape: squircle;
   border-end-end-radius: calc(var(--sq-r, 0px) * var(--sq-scale));
   corner-shape: squircle;
   background: var(--surface);
 }
 
-@supports (corner-shape: squircle) {
-  .frame {
-    corner-shape: squircle;
-  }
-}
-
 .center {
   display: grid;
-  place-items: center;
-  block-size: 100%;
-  padding: var(--space-6);
+  place-items: safe center;
+  overflow-y: auto;
+  padding: var(--space-4);
 }

@@ -1,5 +1,5 @@
 import { visibleApps } from "@/apps/registry";
-import { serverUrl } from "@/lib/serverUrl/serverAddresses";
+import { openLink } from "@/shell/common/links/openLink";
 import { LinkPicture } from "../../common/links/LinkPicture";
 import { useLinks } from "../../common/links/linksStore";
 import { useAppIcons } from "../../common/presence/useAppIcons";
@@ -27,7 +27,7 @@ export function useLauncherEntries(size: number): LauncherEntry[] {
       id: `link:${link.id}`,
       title: link.title,
       picture: <LinkPicture link={link} size={size} />,
-      open: () => void window.open(serverUrl(link.url), "_blank", "noopener,noreferrer"),
+      open: () => openLink(link),
       link: true as const,
     }))
     .sort(byName);

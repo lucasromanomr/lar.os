@@ -8,7 +8,7 @@ import { primaryAction } from "@/apps/installed/status";
 import { Box, FileText, Link2, Play, RotateCw, Settings, Square } from "@/design/icons";
 import { t } from "@/i18n";
 import { type JobsByApp, activeJob, pendingInstalls, phaseKey } from "@/lib/appJobs/jobs";
-import { serverUrl } from "@/lib/serverUrl/serverAddresses";
+import { openLink } from "@/shell/common/links/openLink";
 import { hostOf, toneFor } from "../links/linkVisual";
 import type { Command } from "./commands";
 
@@ -68,7 +68,7 @@ function appActionCommands(app: AppDto, actions: AppActions): Command[] {
   return list;
 }
 
-/** One command per link shortcut; it opens the address in a new tab, like the tile. */
+/** One command per link shortcut; it follows the opening choice on the tile. */
 export function linkCommands(links: readonly Link[]): Command[] {
   return links.map((link) => ({
     id: `link:${link.id}`,
@@ -79,6 +79,6 @@ export function linkCommands(links: readonly Link[]): Command[] {
     icon: Link2,
     tone: toneFor(link.url),
     src: link.icon === "image" ? link.iconUrl : null,
-    run: () => void window.open(serverUrl(link.url), "_blank", "noopener,noreferrer"),
+    run: () => openLink(link),
   }));
 }
