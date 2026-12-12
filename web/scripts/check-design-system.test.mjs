@@ -24,6 +24,18 @@ test("requires the DS curve and radius together, preserving circles and inherite
   expect(cornerViolations(root).map((decl) => decl.value)).toEqual(["var(--radius-circle)", "var(--radius-full)", "var(--corner-lg)", "12px", "8px", "inherit"]);
 });
 
+test("reserves the softer curve and its radius for the switch", () => {
+  const file = "src/design/components/Toggle/Toggle.module.css";
+  const track = parse(".toggle::before { border-radius: var(--corner-switch); corner-shape: var(--shape-switch); }");
+  expect(cornerViolations(track, file)).toHaveLength(0);
+  expect(cornerViolations(track, "src/apps/card.css")).toHaveLength(1);
+  expect(cornerViolations(parse(`
+    .a { border-radius: var(--corner-switch); corner-shape: squircle; }
+    .b { border-radius: var(--corner-md); corner-shape: var(--shape-switch); }
+    .c { border-radius: var(--corner-switch); corner-shape: superellipse(1.2); }
+  `), file)).toHaveLength(3);
+});
+
 test("checks token references in older component CSS against the current token files", () => {
   const issues = missingTokenViolations(new Map([
     ["src/design/tokens/layout.css", parse(":root { --space-2: 8px; }")],

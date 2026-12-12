@@ -52,6 +52,9 @@
 
   --control-switch-width: 40px;
   --control-switch-height: 24px;
+  --control-switch-inset: 2px;
+  --corner-switch: calc(var(--control-switch-height) / 2);
+  --shape-switch: superellipse(1.2);
   --control-clear: 24px;
   --control-chevron: 14px;
   --control-sm: calc(26px * var(--density));
@@ -117,6 +120,11 @@
 :root[data-dock-icon-size="small"] { --dock-icon-scale: 0.88; }
 :root[data-dock-icon-size="large"] { --dock-icon-scale: 1.15; }
 :root[data-dock-icon-size="xlarge"] { --dock-icon-scale: 1.3; }
+
+/* The track curves continuously into a nearly circular end around the thumb. */
+@supports (corner-shape: superellipse(1.2)) {
+  :root { --corner-switch: calc(var(--control-switch-height) * 0.61) / 50%; }
+}
 
 @supports (corner-shape: squircle) {
   :root {
