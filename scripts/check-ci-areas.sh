@@ -35,6 +35,12 @@ change 'docs/New guide.md'
 check false false false false false false "$base"
 change crates/infrastructure/src/backups/restore.rs
 check true false false false false false "$base"
+change crates/infrastructure/src/store/projects/media.yaml
+check false true false false false false "$base"
+change web/src/apps/store/directory.json
+check false true true false false true "$base"
+change web/src/i18n/store-projects.json
+check false true true false false true "$base"
 change crates/server/tests/apps_docker.rs
 check false true false false false false "$base"
 change scripts/smoke-app-activity.py

@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { existsSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import en from "@/i18n/en.json";
 import pt from "@/i18n/pt-BR.json";
 import listings from "@/i18n/store-selection.json";
-import { AppDirectory } from "./AppDirectory";
 import directory from "./directory.json";
 import { Screenshots } from "./Screenshots";
 import { SELECTION, selectionGuide } from "./selection";
@@ -55,7 +54,9 @@ describe("LarOS editorial content", () => {
   it("keeps a unique, dated, bilingual directory with secure upstream links", () => {
     expect(directory.apps.length).toBeGreaterThanOrEqual(50);
     expect(new Set(directory.apps.map((entry) => entry.repo.toLowerCase())).size).toBe(directory.apps.length);
+    expect(new Set(directory.apps.map((entry) => entry.key)).size).toBe(directory.apps.length);
     for (const app of directory.apps) {
+      expect(app.key).toMatch(/^[a-z0-9-]+$/);
       expect(new URL(app.guide).protocol).toBe("https:");
       expect(app.repo).toMatch(/^[\w.-]+\/[\w.-]+$/);
       expect(app.tag).not.toMatch(/alpha|beta|nightly|preview|[-.]rc\d/i);
@@ -65,16 +66,5 @@ describe("LarOS editorial content", () => {
         expect(Object.hasOwn(lang, "apps.store.cat." + app.category)).toBe(true);
       }
     }
-  });
-
-  it("filters the directory without granting install privileges", () => {
-    render(<AppDirectory onClose={vi.fn()} />);
-    const panel = within(screen.getByRole("dialog"));
-    const input = panel.getByPlaceholderText("Search by name or purpose");
-    fireEvent.change(input, { target: { value: "NaViDrOmE" } });
-    expect(panel.getAllByRole("article")).toHaveLength(1);
-    expect(panel.queryByRole("button", { name: "Get" })).toBeNull();
-    fireEvent.change(input, { target: { value: "nonexistent" } });
-    expect(panel.getByRole("status")).toBeTruthy();
   });
 });

@@ -8,12 +8,11 @@ import { appPage, openAppPage } from "@/lib/appMenu";
 import { useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import { SourcesContext, useInstalled } from "../installed";
 import { sourceName } from "../selection";
-import { openStoreApp } from "../openStoreApp";
 import { pairingOrigin, type Guide } from "./guides";
 import { AlbumSearch } from "./AlbumSearch";
 import styles from "./DeviceGuide.module.css";
 
-type Props = { project: string; guide: Guide; closeDirectory: () => void };
+type Props = { project: string; guide: Guide; onOpenApp: (id: string) => void };
 
 function readMarks(key: string) {
   try {
@@ -73,17 +72,17 @@ function Match({ id, name, source, showAddress, open }: {
 }
 
 /** Keep external documentation, local catalog matches and user-confirmed progress distinct. */
-export function DeviceGuide({ project, guide, closeDirectory }: Props) {
+export function DeviceGuide({ project, guide, onOpenApp }: Props) {
   const [show, setShow] = useState(false);
   return (
     <>
-      <Button size="sm" onClick={() => setShow(true)}>{t(`devices.${guide.id}.title`)}</Button>
-      {show && <Walkthrough project={project} guide={guide} closeDirectory={closeDirectory} close={() => setShow(false)} />}
+      <Button size="sm" className={styles.launch} onClick={() => setShow(true)}>{t(`devices.${guide.id}.title`)}</Button>
+      {show && <Walkthrough project={project} guide={guide} onOpenApp={onOpenApp} close={() => setShow(false)} />}
     </>
   );
 }
 
-function Walkthrough({ project, guide, close, closeDirectory }: Props & { close: () => void }) {
+function Walkthrough({ project, guide, close, onOpenApp }: Props & { close: () => void }) {
   const sources = useContext(SourcesContext);
   const matches = useAsync(project, () => storeApi.apps({ q: project }));
   const results = matches.data?.filter((entry) => entry.name.toLowerCase() === project.toLowerCase() && entry.runsHere);
@@ -98,7 +97,7 @@ function Walkthrough({ project, guide, close, closeDirectory }: Props & { close:
                 const source = sources.get(app.storeId);
                 return <Match key={app.id} id={app.id} name={app.name} showAddress={guide.id === "phone"}
                   source={[source ? sourceName(source) : app.storeId, app.developer].filter(Boolean).join(" · ")}
-                  open={() => { closeDirectory(); openStoreApp(app.id); }} />;
+                  open={() => { close(); onOpenApp(app.id); }} />;
               })}
             </ListGroup> : <p>{t("devices.unavailable", { project })}</p>}
         <Checklist id={guide.id} />

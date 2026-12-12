@@ -31,3 +31,12 @@ describe("EnvFields", () => {
     expect(onChange).toHaveBeenCalledWith({ "0": "UTC", "1": "abc", "2": "" });
   });
 });
+
+it("marks a missing bundled login as required and masks its value", () => {
+  const login: PlannedEnvDto[] = [{ services: ["web"], name: "ADMIN_PASSWORD", value: "", need: "missing", description: null }];
+  render(<EnvFields required rows={login} choices={initialEnv(login)} onChange={() => {}} />);
+  const password = screen.getByLabelText("ADMIN_PASSWORD") as HTMLInputElement;
+  expect(password.type).toBe("password");
+  expect(password.required).toBe(true);
+  expect(screen.getByText(/Required before installing/)).toBeTruthy();
+});

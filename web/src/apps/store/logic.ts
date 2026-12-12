@@ -33,7 +33,7 @@ export function appGlyph(category: string | undefined): Glyph {
 }
 
 /**
- * Installed apps by the store id they came from, so a store page can tell "Get" from "Open".
+ * Installed apps by the store id they came from, so a store page can tell "Install" from "Open".
  * Apps installed another way still match when their own id equals the store id.
  */
 export function installedByStoreId(apps: readonly AppDto[]): Map<string, AppDto> {

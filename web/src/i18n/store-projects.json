@@ -1,0 +1,842 @@
+{
+  "jellyfin": {
+    "tagline": [
+      "Stream your own films, series and music",
+      "Assista a filmes e séries e ouça sua música"
+    ],
+    "description": [
+      "Build separate libraries for movies, series or music. Each profile keeps its own playback position and can continue watching in a browser, phone or TV app.",
+      "Crie bibliotecas de filmes, séries ou músicas. Cada perfil guarda onde parou e pode continuar no navegador, no celular ou na TV."
+    ],
+    "notes": [
+      "Complete the setup wizard on a trusted network and create the administrator. Put your files in the media folder and add /media as a library. The server reads the originals without modifying them.",
+      "Crie o administrador no assistente inicial em uma rede confiável. Coloque os arquivos na pasta media e adicione /media à biblioteca. O servidor lê os originais sem alterá-los."
+    ]
+  },
+  "navidrome": {
+    "tagline": [
+      "Play your music collection from any device",
+      "Ouça sua coleção de músicas em qualquer dispositivo"
+    ],
+    "description": [
+      "Browse albums by artist, save playlists and connect a Subsonic-compatible player. Navidrome indexes the tags in your files and keeps listening history for each account.",
+      "Navegue pelos álbuns por artista, crie playlists e conecte um reprodutor compatível com Subsonic. O Navidrome lê as etiquetas dos arquivos e guarda o histórico de cada conta."
+    ],
+    "notes": [
+      "Create the first administrator before sharing the address. Add albums to the music folder, then run a library scan. The music mount is read-only.",
+      "Crie o primeiro administrador antes de compartilhar o endereço. Coloque álbuns na pasta music e inicie uma varredura da biblioteca. O acesso às músicas é somente para leitura."
+    ]
+  },
+  "audiobookshelf": {
+    "tagline": [
+      "Keep your place in audiobooks and podcasts",
+      "Retome audiolivros e podcasts de onde parou"
+    ],
+    "description": [
+      "Give each listener a separate account, sync playback across devices and download podcast episodes. Group recordings by author, book and chapter.",
+      "Dê uma conta a cada ouvinte, sincronize o progresso entre dispositivos e baixe episódios de podcasts. Organize as gravações por autor, livro e capítulo."
+    ],
+    "notes": [
+      "Set a strong password for the initial root account. Add a library at /audiobooks and another at /podcasts. Keep each book in a separate folder.",
+      "Defina uma senha forte para a conta inicial root. Crie uma biblioteca em /audiobooks e outra em /podcasts. Separe cada livro em uma pasta."
+    ]
+  },
+  "owncast": {
+    "tagline": [
+      "Host your own live stream and chat",
+      "Transmita ao vivo com um chat próprio"
+    ],
+    "description": [
+      "Send a live feed from a compatible encoder and let viewers watch in a browser. The built-in control panel lets you tailor the page and moderate chat.",
+      "Transmita com um codificador compatível e permita que o público assista pelo navegador. O painel integrado permite personalizar a página e moderar o chat."
+    ],
+    "notes": [
+      "Choose a different password and stream key, each at least 16 characters. Sign in at /admin as admin. Send RTMP to port 1935 at /live from a trusted network. Change future credentials in Owncast.",
+      "Escolha uma senha e uma chave de transmissão diferentes, com pelo menos 16 caracteres cada. Entre em /admin como admin. Envie o sinal RTMP para /live na porta 1935 em uma rede confiável. Troque as credenciais pelo Owncast."
+    ]
+  },
+  "tubearchivist": {
+    "tagline": [
+      "Organize a searchable video archive",
+      "Organize um acervo de vídeos com busca"
+    ],
+    "description": [
+      "Keep videos you have permission to save, browse channels and playlists and search titles and descriptions. A private search index and queue run with the app.",
+      "Guarde vídeos que você tem autorização para baixar, navegue por canais e playlists e pesquise títulos e descrições. A busca e a fila funcionam em serviços privados."
+    ],
+    "notes": [
+      "Set TA_HOST to the full browser address with scheme and port, then choose TA_PASSWORD for admin. Allow at least 2 GB of free memory. Elasticsearch can take several minutes to start.",
+      "Preencha TA_HOST com o endereço completo do navegador, incluindo protocolo e porta. Defina TA_PASSWORD para admin. Reserve ao menos 2 GB de memória livre. O Elasticsearch pode demorar alguns minutos para iniciar."
+    ]
+  },
+  "immich": {
+    "tagline": [
+      "Back up phone photos and search memories",
+      "Guarde as fotos do celular e encontre lembranças"
+    ],
+    "description": [
+      "Upload photos and videos from the mobile app, build shared albums and find pictures by subject or face. Image analysis runs on this server.",
+      "Envie fotos e vídeos pelo aplicativo móvel, crie álbuns compartilhados e encontre imagens por assunto ou rosto. A análise das imagens acontece neste servidor."
+    ],
+    "notes": [
+      "Register the first administrator on a trusted network. Enter the server address in the mobile app and select albums for upload. Indexing uses extra memory and downloads models. Back up the library and database together.",
+      "Cadastre o primeiro administrador em uma rede confiável. No celular, informe o endereço do servidor e escolha os álbuns para envio. A indexação usa memória extra e baixa modelos. Faça backup da biblioteca e do banco juntos."
+    ]
+  },
+  "photoprism": {
+    "tagline": [
+      "Find photos by place, date or subject",
+      "Encontre fotos por lugar, data ou assunto"
+    ],
+    "description": [
+      "Index existing photo folders or import a new collection. PhotoPrism builds previews, reads camera metadata and organizes pictures into a searchable timeline.",
+      "Indexe pastas de fotos existentes ou importe uma nova coleção. O PhotoPrism cria prévias, lê metadados da câmera e organiza as imagens em uma linha do tempo com busca."
+    ],
+    "notes": [
+      "Enter the full site URL and a strong password for admin. Add photos to originals and start indexing under Library. Large collections need extra space for previews.",
+      "Informe a URL completa do site e uma senha forte para admin. Adicione fotos à pasta originals e inicie a indexação em Biblioteca. Acervos grandes precisam de espaço extra para as prévias."
+    ]
+  },
+  "lychee": {
+    "tagline": [
+      "Curate photo albums for friends and family",
+      "Monte álbuns de fotos para amigos e familiares"
+    ],
+    "description": [
+      "Upload images, group them into albums and choose who can view each album. Processing runs in the web app, with a separate database to retain captions and access settings.",
+      "Envie imagens, agrupe as fotos em álbuns e escolha quem pode ver cada um. O processamento ocorre no próprio app, com um banco separado para legendas e permissões."
+    ],
+    "notes": [
+      "Enter the full address in APP_URL, including the port. Open the setup page, create the administrator and upload a small album first. Keep uploads and the database in the same backup.",
+      "Informe o endereço completo em APP_URL, incluindo a porta. Abra o assistente, crie o administrador e envie um álbum pequeno para começar. Inclua a pasta uploads e o banco no mesmo backup."
+    ]
+  },
+  "librephotos": {
+    "tagline": [
+      "Rediscover your pictures by date and person",
+      "Reencontre suas fotos por data e pessoa"
+    ],
+    "description": [
+      "Browse a timeline of your pictures, group faces and search automatically generated descriptions. The unified app keeps its previews and model cache separate from originals.",
+      "Navegue pela linha do tempo das fotos, agrupe rostos e pesquise descrições geradas automaticamente. As prévias e os modelos ficam separados das fotos originais."
+    ],
+    "notes": [
+      "Enter the browser address with scheme and port, without a trailing slash, in CSRF_TRUSTED_ORIGINS. Create the first admin, set the scan directory to /data and start a scan. Initial analysis needs time and memory.",
+      "Em CSRF_TRUSTED_ORIGINS, informe o endereço do navegador com protocolo e porta, sem barra final. Crie o primeiro administrador, selecione /data e inicie a varredura. A análise inicial exige tempo e memória."
+    ]
+  },
+  "pigallery2": {
+    "tagline": [
+      "Browse your photo folders as a gallery",
+      "Navegue pelas suas pastas em forma de galeria"
+    ],
+    "description": [
+      "PiGallery2 displays your existing folder tree without importing the originals. It builds thumbnails and an index for fast navigation on small servers.",
+      "O PiGallery2 apresenta as pastas existentes sem importar os originais. Ele cria miniaturas e um índice para facilitar a navegação em servidores pequenos."
+    ],
+    "notes": [
+      "Choose at least 12 characters for the initial admin password. Sign in as admin, then place albums in images. The app reads photos without editing them. Change the password inside the app after setup.",
+      "Escolha uma senha inicial de pelo menos 12 caracteres. Entre como admin e coloque os álbuns na pasta images. O app lê as fotos sem alterá-las. Depois da configuração, troque a senha no próprio app."
+    ]
+  },
+  "paperless": {
+    "tagline": [
+      "Find scanned documents by the words inside",
+      "Encontre documentos digitalizados pelo texto"
+    ],
+    "description": [
+      "Turn scans and PDFs into a searchable archive. Add tags, dates and correspondents to quickly find a receipt or contract. A local queue processes documents in the background.",
+      "Transforme digitalizações e PDFs em um arquivo pesquisável. Use etiquetas, datas e remetentes para encontrar recibos ou contratos. Uma fila local processa os documentos em segundo plano."
+    ],
+    "notes": [
+      "Create the first administrator in the browser. Upload a PDF or drop a copy into consume. Files leave that folder after import. Back up both data and media.",
+      "Crie o primeiro administrador no navegador. Envie um PDF ou coloque uma cópia na pasta consume. O arquivo sai dessa pasta após a importação. Faça backup das pastas data e media."
+    ]
+  },
+  "stirlingpdf": {
+    "tagline": [
+      "Merge, split and compress PDFs at home",
+      "Junte, divida e comprima PDFs em casa"
+    ],
+    "description": [
+      "Reorder pages, convert documents or reduce file size in the browser. Document processing runs on your server, so the original file can stay on your network.",
+      "Reordene páginas, converta documentos e reduza o tamanho dos arquivos no navegador. O processamento ocorre no servidor e os documentos podem permanecer na sua rede."
+    ],
+    "notes": [
+      "Choose the initial password for admin. Once the login page opens, sign in, select a tool and upload a copy of the document. Save the result before leaving the page.",
+      "Escolha a senha inicial de admin. Quando a tela de login abrir, entre, escolha uma ferramenta e envie uma cópia do documento. Salve o resultado antes de sair da página."
+    ]
+  },
+  "documenso": {
+    "tagline": [
+      "Send documents for electronic signatures",
+      "Envie documentos para assinatura eletrônica"
+    ],
+    "description": [
+      "Place signature fields on a PDF, invite recipients by email and track who has signed. PostgreSQL keeps document files alongside the signing workflow.",
+      "Posicione campos de assinatura em um PDF, convide os destinatários por e-mail e acompanhe quem já assinou. O PostgreSQL armazena os arquivos e o andamento das assinaturas."
+    ],
+    "notes": [
+      "Provide the HTTPS URL, SMTP host on port 587, login, password and sender. Enter the P12 passphrase and place the encrypted certificate at signing/cert.p12, readable by UID 1001. Restart, create an account and test a sample PDF.",
+      "Informe a URL HTTPS, o servidor SMTP na porta 587, o usuário, a senha e o remetente. Insira a senha do P12 e coloque o certificado criptografado em signing/cert.p12, com leitura para o UID 1001. Reinicie, crie uma conta e teste um PDF."
+    ]
+  },
+  "docmost": {
+    "tagline": [
+      "Write and edit a shared knowledge base",
+      "Escreva e edite uma base de conhecimento em equipe"
+    ],
+    "description": [
+      "Organize guides in spaces, edit pages together and leave comments. PostgreSQL stores the pages and a dedicated folder keeps uploaded files.",
+      "Organize guias em espaços, edite páginas em conjunto e deixe comentários. O PostgreSQL guarda as páginas e uma pasta dedicada mantém os arquivos enviados."
+    ],
+    "notes": [
+      "Enter the full address in APP_URL, including the port. Create the first workspace and owner in the browser. Configure email delivery in app settings before sending invitations.",
+      "Informe o endereço completo em APP_URL, incluindo a porta. Crie o primeiro espaço de trabalho e a conta proprietária no navegador. Configure o envio de e-mails antes de mandar convites."
+    ]
+  },
+  "onlyoffice": {
+    "tagline": [
+      "Add office editors to a connected file service",
+      "Adicione editores de escritório a um serviço de arquivos"
+    ],
+    "description": [
+      "Provide document, spreadsheet and presentation editing to a compatible file platform. That platform supplies the file browser, accounts and sharing controls.",
+      "Ofereça edição de textos, planilhas e apresentações a uma plataforma de arquivos compatível. A plataforma conectada fornece as contas, o acesso aos arquivos e o compartilhamento."
+    ],
+    "notes": [
+      "Reserve at least 4 GB of RAM and choose a long, random JWT secret. After the welcome page appears, enter the server URL and the same secret in your file service connector. Keep the example service disabled.",
+      "Reserve pelo menos 4 GB de RAM e escolha um segredo JWT longo e aleatório. Quando a página de boas-vindas abrir, informe a URL do servidor e o mesmo segredo no conector do serviço de arquivos. Deixe o serviço de exemplo desativado."
+    ]
+  },
+  "freshrss": {
+    "tagline": [
+      "Read all your feeds in one inbox",
+      "Leia seus feeds em uma só caixa de entrada"
+    ],
+    "description": [
+      "Collect updates from sites, blogs and podcasts. Group subscriptions by topic and flag articles for later. The server checks feeds every 30 minutes.",
+      "Reúna novidades de sites, blogs e podcasts. Agrupe assinaturas por assunto e marque artigos para ler mais tarde. O servidor verifica os feeds a cada 30 minutos."
+    ],
+    "notes": [
+      "Open the setup wizard, select SQLite and create an administrator with password authentication. Add the first feed by URL or import an OPML file.",
+      "Abra o assistente, escolha SQLite e crie um administrador com autenticação por senha. Adicione o primeiro feed pela URL ou importe um arquivo OPML."
+    ]
+  },
+  "linkding": {
+    "tagline": [
+      "Organize bookmarks across browsers",
+      "Organize favoritos entre navegadores"
+    ],
+    "description": [
+      "Save links with tags, descriptions and notes. Search your bookmarks from any browser and share selected links with another account.",
+      "Salve links com etiquetas, descrições e notas. Pesquise seus favoritos em qualquer navegador e compartilhe links selecionados com outra conta."
+    ],
+    "notes": [
+      "Set a strong initial password for admin. Sign in, save your first link or import a bookmark file, then connect the browser extension if desired.",
+      "Defina uma senha inicial forte para admin. Entre, salve o primeiro link ou importe um arquivo de favoritos. Se quiser, conecte a extensão do navegador."
+    ]
+  },
+  "karakeep": {
+    "tagline": [
+      "Search saved pages, notes and images",
+      "Pesquise páginas, notas e imagens salvas"
+    ],
+    "description": [
+      "Capture web links, keep images and write notes in one library. A browser service fetches page content and a local search index helps find it later.",
+      "Guarde links, imagens e notas em uma biblioteca. Um navegador em segundo plano coleta o conteúdo das páginas e um índice local permite encontrá-lo depois."
+    ],
+    "notes": [
+      "Provide the complete browser address in NEXTAUTH_URL. Create the first account on a trusted network and restrict new signups before sharing the service. Keep access limited to trusted users who can submit links.",
+      "Informe o endereço completo em NEXTAUTH_URL. Crie a primeira conta em uma rede confiável e restrinja novos cadastros antes de compartilhar o serviço. Limite o envio de links a pessoas de confiança."
+    ]
+  },
+  "kavita": {
+    "tagline": [
+      "Read books and comics in your browser",
+      "Leia livros e quadrinhos pelo navegador"
+    ],
+    "description": [
+      "Build separate libraries for ebooks, manga and comics, arrange reading lists and keep each reader’s progress. Kavita scans the mounted folders without editing originals.",
+      "Monte bibliotecas de livros digitais, mangás e quadrinhos, crie listas e acompanhe o progresso de cada leitor. O Kavita examina as pastas sem editar os originais."
+    ],
+    "notes": [
+      "Register the first administrator. Put each series in a separate folder under books or comics, then add /books and /comics as libraries in the dashboard.",
+      "Cadastre o primeiro administrador. Separe as séries em pastas dentro de books ou comics. Depois adicione /books e /comics como bibliotecas no painel."
+    ]
+  },
+  "wallabag": {
+    "tagline": [
+      "Save articles for distraction-free reading",
+      "Salve artigos para ler sem distrações"
+    ],
+    "description": [
+      "Capture the text of articles, add tags and keep a personal reading list. Use the web page or connect a supported reading app to pick up items later.",
+      "Guarde o texto de artigos, adicione etiquetas e mantenha uma lista pessoal de leitura. Use o navegador ou conecte um leitor compatível para retomar as leituras."
+    ],
+    "notes": [
+      "Enter the full site URL and an initial password of at least 12 characters. Sign in as wallabag. Save a URL from the dashboard and change the password later from your profile.",
+      "Informe a URL completa do site e uma senha inicial de pelo menos 12 caracteres. Entre como wallabag. Salve uma URL pelo painel e altere a senha depois pelo perfil."
+    ]
+  },
+  "mealie": {
+    "tagline": [
+      "Turn recipes into a weekly menu and shopping list.",
+      "Transforme receitas em cardápios e listas de compras."
+    ],
+    "description": [
+      "Import a recipe by URL, adjust its servings and schedule it for dinner. Mealie combines ingredients from the week into a list that the household can update together.",
+      "Importe uma receita pelo link, ajuste as porções e escolha o dia do jantar. O Mealie reúne os ingredientes da semana numa lista que todos da casa podem atualizar."
+    ],
+    "notes": [
+      "Set MEALIE_ADMIN_PASSWORD to a unique password of at least 12 characters. The first run changes the factory password privately before opening the page. Sign in as changeme@example.com, update your email in the profile and invite the household.",
+      "Defina em MEALIE_ADMIN_PASSWORD uma senha exclusiva de pelo menos 12 caracteres. O primeiro início troca a senha de fábrica em privado antes de abrir a página. Entre com changeme@example.com, atualize o e-mail no perfil e convide as pessoas da casa."
+    ]
+  },
+  "homeassistant": {
+    "tagline": [
+      "Connect lights, sensors and routines in one dashboard.",
+      "Reúna luzes, sensores e rotinas em um painel."
+    ],
+    "description": [
+      "See what is happening at home and combine devices from different brands. Start with a simple automation that turns on a light when a sensor detects motion after sunset.",
+      "Acompanhe a casa e combine dispositivos de marcas diferentes. Comece com uma automação que acenda a luz quando um sensor detectar movimento depois do pôr do sol."
+    ],
+    "notes": [
+      "Create the owner account immediately on your private network. In Settings, add integrations by IP when discovery is unavailable. This container uses an isolated bridge, with no direct Bluetooth or USB access and no Supervisor.",
+      "Crie a conta de proprietário assim que abrir o app na rede privada. Nos ajustes, adicione integrações pelo IP quando a descoberta não funcionar. O contêiner usa rede isolada, sem acesso direto a Bluetooth ou USB e sem o Supervisor."
+    ]
+  },
+  "homebox": {
+    "tagline": [
+      "Find household items, receipts and warranties.",
+      "Localize objetos, recibos e garantias da casa."
+    ],
+    "description": [
+      "Build an inventory by room, photograph each item and attach its receipt. Labels help you find what is inside a box without unpacking it.",
+      "Monte um inventário por cômodo, fotografe os itens e anexe as notas fiscais. As etiquetas ajudam a descobrir o que há em uma caixa sem precisar abri-la."
+    ],
+    "notes": [
+      "Register your account on the local network, then add a room and an item. Set HBOX_OPTIONS_ALLOW_REGISTRATION to false after everyone joins. Keep the generated API key pepper with your backup.",
+      "Cadastre sua conta na rede local e adicione um cômodo e um item. Defina HBOX_OPTIONS_ALLOW_REGISTRATION como false após todos entrarem. Guarde o segredo das chaves de API junto com o backup."
+    ]
+  },
+  "nodered": {
+    "tagline": [
+      "Build automations by connecting visual blocks.",
+      "Crie automações conectando blocos visuais."
+    ],
+    "description": [
+      "Connect a timer, a device or an API to a sequence of actions. Inspect the messages between nodes and deploy a flow when its test output looks right.",
+      "Ligue um temporizador, dispositivo ou API a uma sequência de ações. Confira as mensagens entre os blocos e publique o fluxo quando o teste der o resultado esperado."
+    ],
+    "notes": [
+      "Choose NODE_RED_ADMIN_PASSWORD with at least 12 characters and up to 72 bytes. Sign in as admin. HTTP flow endpoints use the same login. Keep the editor private and back up the generated credential secret alongside the flows.",
+      "Escolha NODE_RED_ADMIN_PASSWORD com pelo menos 12 caracteres e até 72 bytes. Entre como admin. As rotas HTTP dos fluxos usam a mesma conta. Mantenha o editor privado e guarde o segredo de credenciais junto dos fluxos."
+    ]
+  },
+  "donetick": {
+    "tagline": [
+      "Share recurring chores and keep track of whose turn it is.",
+      "Divida tarefas recorrentes e veja de quem é a vez."
+    ],
+    "description": [
+      "Set the next due date for a chore, assign it to someone and record when it was done. The history makes it easier to balance responsibilities across the household.",
+      "Escolha a próxima data de uma tarefa, atribua um responsável e registre a conclusão. O histórico ajuda a equilibrar a divisão do trabalho em casa."
+    ],
+    "notes": [
+      "Register on your private network, create a circle and invite others. After everyone has an account, set DONETICK_DISABLE_SIGNUP to true to close registration. Keep both the data and configuration folders.",
+      "Cadastre-se na rede privada, crie um círculo e convide as outras pessoas. Quando todos tiverem conta, defina DONETICK_DISABLE_SIGNUP como true para encerrar os cadastros. Preserve as pastas de dados e configuração."
+    ]
+  },
+  "planka": {
+    "tagline": [
+      "Plan a project with boards, cards and checklists.",
+      "Organize projetos com quadros, cartões e listas."
+    ],
+    "description": [
+      "Create a board for a renovation or a shared project. Assign each card, add a deadline and move it across columns as the work progresses. Files and comments stay with the task.",
+      "Crie um quadro para uma reforma ou um projeto em grupo. Atribua cada cartão, marque um prazo e mova a tarefa entre colunas conforme avança. Arquivos e comentários ficam no cartão."
+    ],
+    "notes": [
+      "Enter the full address people will use in BASE_URL, including the port if applicable. Set DEFAULT_ADMIN_EMAIL and DEFAULT_ADMIN_PASSWORD, then sign in with that email. Back up both project files and the PostgreSQL database.",
+      "Informe em BASE_URL o endereço completo que as pessoas vão usar, incluindo a porta quando necessário. Preencha DEFAULT_ADMIN_EMAIL e DEFAULT_ADMIN_PASSWORD e entre com esse e-mail. Inclua os arquivos e o banco PostgreSQL no backup."
+    ]
+  },
+  "trilium": {
+    "tagline": [
+      "Build a personal reference library with linked notes.",
+      "Monte uma biblioteca pessoal de notas interligadas."
+    ],
+    "description": [
+      "Keep project notes, documents and ideas in a tree. Link related topics or place a note in several branches while keeping one copy of its contents.",
+      "Organize projetos, documentos e ideias em uma árvore. Conecte assuntos relacionados ou coloque uma nota em vários ramos mantendo uma única cópia do conteúdo."
+    ],
+    "notes": [
+      "Open setup on your private network. Choose a new document and set a password, or connect an existing Trilium installation to synchronize it. This server is intended for one person.",
+      "Abra a configuração inicial na rede privada. Escolha um documento novo e defina uma senha ou conecte uma instalação existente do Trilium para sincronizar. O servidor é destinado ao uso individual."
+    ]
+  },
+  "silverbullet": {
+    "tagline": [
+      "Write linked Markdown notes that stay in your own files.",
+      "Escreva notas Markdown interligadas nos seus próprios arquivos."
+    ],
+    "description": [
+      "Create a space for a journal, research or a project. Follow links between pages, find references to a topic and keep the underlying Markdown files available outside the editor.",
+      "Crie um espaço para diário, estudos ou projetos. Navegue entre páginas, encontre referências a um assunto e mantenha os arquivos Markdown disponíveis fora do editor."
+    ],
+    "notes": [
+      "Run the first setup on a trusted network. Choose account authentication, set a password and create a space. Use HTTPS on other devices for browser sync and offline features.",
+      "Faça a primeira configuração em uma rede de confiança. Escolha a autenticação por conta, defina uma senha e crie um espaço. Use HTTPS nos demais dispositivos para sincronizar e trabalhar offline."
+    ]
+  },
+  "hedgedoc": {
+    "tagline": [
+      "Edit Markdown with other people in real time.",
+      "Edite Markdown em grupo e em tempo real."
+    ],
+    "description": [
+      "Use a shared editor for meeting notes, instructions or class material. Watch edits as they happen and choose who can read or change each note. New notes start private.",
+      "Use o editor compartilhado para atas, instruções ou material de estudo. Acompanhe a edição ao vivo e escolha quem pode ler ou alterar cada nota. As novas notas começam privadas."
+    ],
+    "notes": [
+      "Enter the server hostname or IP in CMD_DOMAIN without a scheme or port. Register on the private network, then set CMD_ALLOW_EMAIL_REGISTER to false. For an HTTPS proxy on port 443, enable CMD_PROTOCOL_USESSL and disable CMD_URL_ADDPORT.",
+      "Em CMD_DOMAIN, informe o nome ou IP do servidor sem protocolo nem porta. Cadastre-se na rede privada e depois defina CMD_ALLOW_EMAIL_REGISTER como false. Com proxy HTTPS na porta 443, ative CMD_PROTOCOL_USESSL e desative CMD_URL_ADDPORT."
+    ]
+  },
+  "flatnotes": {
+    "tagline": [
+      "Find plain Markdown notes by text or tag.",
+      "Encontre notas Markdown por texto ou etiqueta."
+    ],
+    "description": [
+      "Capture a short idea, a command or a checklist and find it later with full-text search. Notes are ordinary files in a single folder that you can also open in another editor.",
+      "Registre uma ideia, um comando ou uma lista e encontre tudo depois pela busca de texto. As notas ficam em uma única pasta como arquivos comuns que você pode abrir em outro editor."
+    ],
+    "notes": [
+      "Choose FLATNOTES_USERNAME and a unique FLATNOTES_PASSWORD. Use them to sign in, create a note and add a tag. Include the notes folder and the generated signing key in backups.",
+      "Escolha FLATNOTES_USERNAME e uma senha exclusiva em FLATNOTES_PASSWORD. Entre com esses dados, crie uma nota e adicione uma etiqueta. Inclua a pasta de notas e a chave de assinatura gerada nos backups."
+    ]
+  },
+  "actual": {
+    "tagline": [
+      "Give your income a plan before spending it.",
+      "Planeje para onde vai a renda antes de gastar."
+    ],
+    "description": [
+      "Assign available money to categories, import bank transactions and reconcile account balances. The server synchronizes your budgets across devices. You can add end-to-end encryption for each budget.",
+      "Distribua o dinheiro disponível por categoria, importe transações e confira os saldos. O servidor sincroniza orçamentos entre dispositivos. Você pode ativar a criptografia de ponta a ponta em cada orçamento."
+    ],
+    "notes": [
+      "Access Actual through HTTPS or localhost. Browsers restrict features it needs over plain HTTP on a LAN. Set a server password, create or import a budget and store any encryption password separately.",
+      "Acesse o Actual por HTTPS ou localhost. O navegador restringe recursos necessários quando se usa HTTP na rede local. Defina a senha do servidor, crie ou importe um orçamento e guarde a senha de criptografia separadamente."
+    ]
+  },
+  "firefly": {
+    "tagline": [
+      "Track accounts, transactions and savings goals.",
+      "Acompanhe contas, transações e metas de poupança."
+    ],
+    "description": [
+      "Record income, expenses and transfers without counting money twice. Rules help categorize repeat purchases and reports show how spending changes over time.",
+      "Registre receitas, despesas e transferências sem contar o dinheiro duas vezes. Regras ajudam a categorizar compras recorrentes e os relatórios mostram como os gastos mudam com o tempo."
+    ],
+    "notes": [
+      "Set APP_URL to the full address, then create the first account on a private network. Save the generated APP_KEY with your database backup. Scheduled tasks require a separate cron configuration.",
+      "Informe o endereço completo em APP_URL e crie a primeira conta na rede privada. Guarde a APP_KEY gerada junto com o backup do banco. As tarefas agendadas exigem configurar o cron separadamente."
+    ]
+  },
+  "wallos": {
+    "tagline": [
+      "See subscriptions and renewal dates together.",
+      "Veja assinaturas e datas de renovação em um só lugar."
+    ],
+    "description": [
+      "Enter the price and billing cycle for each subscription. Compare the monthly cost of annual and monthly plans and see which renewals are coming up.",
+      "Informe o valor e o ciclo de cobrança de cada assinatura. Compare o custo mensal de planos anuais e mensais e veja quais renovações estão próximas."
+    ],
+    "notes": [
+      "Register the first administrator on your local network. Choose a currency, add a subscription and set its next payment date. Configure a notification channel to receive reminders.",
+      "Cadastre o primeiro administrador na rede local. Escolha uma moeda, adicione uma assinatura e informe a próxima cobrança. Configure um canal de notificações para receber lembretes."
+    ]
+  },
+  "splitpro": {
+    "tagline": [
+      "Split shared expenses and settle balances.",
+      "Divida despesas em grupo e acerte os saldos."
+    ],
+    "description": [
+      "Create a group for a trip or a shared home, record who paid and adjust each person’s share. SplitPro calculates outstanding balances and records settlements.",
+      "Crie um grupo para uma viagem ou casa compartilhada, registre quem pagou e ajuste a parte de cada pessoa. O SplitPro calcula os saldos pendentes e registra os acertos."
+    ],
+    "notes": [
+      "Email sign-in needs a working SMTP service. Enter the full HTTPS address in NEXTAUTH_URL, a verified sender in FROM_EMAIL and the SMTP host, port and credentials. Open the sign-in link from your inbox.",
+      "O acesso por e-mail exige um serviço SMTP. Preencha NEXTAUTH_URL com o endereço HTTPS completo, FROM_EMAIL com um remetente verificado e os campos SMTP com servidor, porta e credenciais. Abra o link recebido por e-mail."
+    ]
+  },
+  "ghostfolio": {
+    "tagline": [
+      "Follow an investment portfolio over time.",
+      "Acompanhe a evolução da sua carteira de investimentos."
+    ],
+    "description": [
+      "Record purchases, sales and dividends to compare asset allocations and returns. Automatic quotes depend on external market data providers. Your transactions stay on the server.",
+      "Registre compras, vendas e dividendos para comparar a distribuição dos ativos e os rendimentos. As cotações automáticas dependem de provedores externos de mercado. Suas transações ficam no servidor."
+    ],
+    "notes": [
+      "Use Get Started on the private network to create the first administrator. Save the access token in a password manager before leaving the page. Keep the generated keys with the PostgreSQL backup.",
+      "Use a opção de começar na rede privada para criar o primeiro administrador. Guarde o token de acesso em um gerenciador de senhas antes de sair da página. Preserve as chaves geradas junto com o backup do PostgreSQL."
+    ]
+  },
+  "ntfy": {
+    "tagline": [
+      "Send private alerts to a phone or browser.",
+      "Envie alertas privados ao celular ou navegador."
+    ],
+    "description": [
+      "Subscribe to a topic, then let a script or monitoring service publish a message when a job finishes. Access is denied by default, so a topic name alone cannot reveal its messages.",
+      "Assine um tópico e deixe um script ou monitor publicar uma mensagem ao concluir uma tarefa. O acesso é fechado por padrão, então só saber o nome do tópico não revela as mensagens."
+    ],
+    "notes": [
+      "Enter the full server address in NTFY_BASE_URL without a trailing slash and choose NTFY_PASSWORD. Sign in as admin, add a topic and create a separate token for your automation. Use HTTPS for remote clients.",
+      "Informe o endereço completo do servidor sem a barra final em NTFY_BASE_URL e defina NTFY_PASSWORD. Entre como admin, adicione um tópico e crie um token separado para a automação. Use HTTPS para clientes remotos."
+    ]
+  },
+  "gotify": {
+    "tagline": [
+      "Collect messages from services in a private inbox.",
+      "Receba mensagens dos serviços em uma caixa privada."
+    ],
+    "description": [
+      "Give each service its own application token. Send an alert through the HTTP API and read it in the browser or the Android client, with priorities to distinguish routine events from urgent ones.",
+      "Crie um token de aplicativo para cada serviço. Envie um alerta pela API HTTP e leia no navegador ou no cliente Android. As prioridades ajudam a separar avisos de rotina dos urgentes."
+    ],
+    "notes": [
+      "Choose GOTIFY_DEFAULTUSER_PASS before installing. Sign in as admin, add an application and copy its token into the sending service. Later password changes belong in Gotify. Public registration is disabled.",
+      "Defina GOTIFY_DEFAULTUSER_PASS antes de instalar. Entre como admin, adicione um aplicativo e copie o token para o serviço que envia os avisos. Depois, troque a senha pelo Gotify. O cadastro público fica desativado."
+    ]
+  },
+  "synapse": {
+    "tagline": [
+      "Host a private Matrix messaging server.",
+      "Hospede um servidor de mensagens Matrix."
+    ],
+    "description": [
+      "Run the server that stores Matrix accounts, rooms and message history. Use a separate Matrix client for conversations. This small installation uses SQLite and leaves open registration disabled.",
+      "Administre o servidor que guarda contas, salas e histórico do Matrix. Use um cliente Matrix separado para conversar. Esta instalação pequena usa SQLite e mantém o cadastro público desativado."
+    ],
+    "notes": [
+      "Choose a permanent DNS name without a port or scheme in SYNAPSE_SERVER_NAME and at least 12 characters in SYNAPSE_ADMIN_PASSWORD. The page shows server status. Connect a Matrix client over HTTPS as @admin:your-domain. Federation requires separate DNS and proxy setup.",
+      "Em SYNAPSE_SERVER_NAME, escolha um domínio definitivo sem protocolo nem porta. Use pelo menos 12 caracteres em SYNAPSE_ADMIN_PASSWORD. A página mostra o estado do servidor. Conecte um cliente Matrix por HTTPS como @admin:seu-dominio. A federação exige configurar DNS e proxy à parte."
+    ]
+  },
+  "zulip": {
+    "tagline": [
+      "Keep team chat organized by channel and topic.",
+      "Organize as conversas da equipe por canal e assunto."
+    ],
+    "description": [
+      "Split conversations inside a channel into individual topics so people can catch up on one decision at a time. Includes a private PostgreSQL database, queue and caches. Plan for more memory than a single-container app.",
+      "Separe as conversas de um canal por assunto para que cada pessoa retome uma decisão de cada vez. Inclui banco PostgreSQL, fila e caches privados. Reserve mais memória que para um app de contêiner único."
+    ],
+    "notes": [
+      "Use a DNS name in SETTING_EXTERNAL_HOST, an administrator email, SMTP credentials and only the trusted HTTPS proxy IP in LOADBALANCER_IPS. Route that proxy to this port. In the zulip container, run /home/zulip/deployments/current/manage.py generate_realm_creation_link as the zulip user and open the resulting link.",
+      "Informe o domínio em SETTING_EXTERNAL_HOST, o e-mail do administrador, os dados SMTP e somente o IP do proxy HTTPS confiável em LOADBALANCER_IPS. Encaminhe o proxy para esta porta. No contêiner zulip, execute /home/zulip/deployments/current/manage.py generate_realm_creation_link como usuário zulip e abra o link gerado."
+    ]
+  },
+  "rocketchat": {
+    "tagline": [
+      "Give your team a workspace for chat and files.",
+      "Crie um espaço para mensagens e arquivos da equipe."
+    ],
+    "description": [
+      "Organize a project with channels, direct messages and file sharing. The app uses a dedicated MongoDB replica set and an internal message broker. A single database node does not provide failover.",
+      "Organize projetos com canais, mensagens diretas e arquivos. O app usa um conjunto de réplicas MongoDB dedicado e um serviço de mensagens interno. Com apenas um nó de banco, não há redundância."
+    ],
+    "notes": [
+      "Enter the complete HTTPS address in ROOT_URL and route your proxy to this port with WebSocket support. Complete the setup wizard promptly and create the administrator. MongoDB needs AVX on x86_64 or a compatible ARMv8.2-A processor.",
+      "Preencha ROOT_URL com o endereço HTTPS completo e direcione o proxy para esta porta com suporte a WebSocket. Conclua o assistente logo no primeiro acesso e crie o administrador. O MongoDB exige AVX em x86_64 ou um processador ARMv8.2-A compatível."
+    ]
+  },
+  "syncthing": {
+    "tagline": [
+      "Keep folders in sync across your own devices",
+      "Sincronize pastas entre seus dispositivos"
+    ],
+    "description": [
+      "Pair a computer and a phone, then share just the folders they need. A change on one device reaches its peers, including deletions. Keep separate backups of important files.",
+      "Conecte o computador e o celular e compartilhe apenas as pastas necessárias. Alterações e exclusões passam de um dispositivo para outro. Guarde um backup separado dos arquivos importantes."
+    ],
+    "notes": [
+      "Choose GUI_PASSWORD at install and sign in as admin. Exchange device IDs and accept the folder on both sides. For a direct connection, enter the server address and TCP port 22000 on the other device. Keep files under /var/syncthing.",
+      "Defina GUI_PASSWORD e entre como admin. Troque os IDs dos dispositivos e aceite a pasta nos dois lados. Para uma conexão direta, informe no outro aparelho o endereço do servidor e a porta TCP 22000. Guarde os arquivos em /var/syncthing."
+    ]
+  },
+  "backrest": {
+    "tagline": [
+      "Schedule encrypted backups and browse snapshots",
+      "Agende backups criptografados e consulte versões anteriores"
+    ],
+    "description": [
+      "Build restic backup plans, choose how long to retain each copy and test a restore from the browser. The source folder is read-only inside the app.",
+      "Crie planos de backup com restic, escolha por quanto tempo guardar cada cópia e teste uma restauração pelo navegador. O app só pode ler a pasta de origem."
+    ],
+    "notes": [
+      "Create your administrator account on a trusted network. Place files in the app’s source folder, then choose /source in a plan. Add a remote repository for protection against disk loss. Use /repos for local tests and /restore for recovered files.",
+      "Crie a conta de administrador em uma rede de confiança. Coloque arquivos na pasta source do app e selecione /source no plano. Adicione um repositório remoto para se proteger contra falhas de disco. Use /repos para testes locais e /restore para recuperar arquivos."
+    ]
+  },
+  "duplicati": {
+    "tagline": [
+      "Back up selected files to cloud storage",
+      "Faça backup de arquivos selecionados na nuvem"
+    ],
+    "description": [
+      "Set a schedule, encrypt each backup and choose a local or remote destination. Restore individual files into a separate folder to check your plan.",
+      "Defina os horários, criptografe cada backup e escolha um destino local ou remoto. Restaure arquivos individuais em uma pasta separada para conferir o plano."
+    ],
+    "notes": [
+      "Set DUPLICATI__WEBSERVICE_PASSWORD to sign in. Put files in the app’s source folder and select /source. Use /backups for local trials and /restore for recovered files. Save the backup passphrase separately from the web password.",
+      "Defina DUPLICATI__WEBSERVICE_PASSWORD para entrar. Coloque arquivos na pasta source do app e selecione /source. Use /backups para testes locais e /restore para recuperar arquivos. Guarde a senha do backup separada da senha do painel."
+    ]
+  },
+  "opencloud": {
+    "tagline": [
+      "Share files in private team spaces",
+      "Compartilhe arquivos em espaços privados da equipe"
+    ],
+    "description": [
+      "Create personal and shared spaces, assign access and send password-protected links. An isolated service generates previews without mounting your files or settings.",
+      "Crie espaços pessoais e compartilhados, defina permissões e envie links protegidos por senha. Um serviço isolado gera prévias sem montar seus arquivos ou configurações."
+    ],
+    "notes": [
+      "Set OC_URL to the final HTTPS address and IDM_ADMIN_PASSWORD to a strong password. Point a trusted TLS proxy there at this app’s HTTP port and make the address reachable from the server. Open the HTTPS address, sign in as admin and create your first space.",
+      "Defina OC_URL com o endereço HTTPS definitivo e escolha uma senha forte em IDM_ADMIN_PASSWORD. Configure um proxy TLS de confiança para encaminhar esse endereço à porta HTTP do app. O servidor precisa alcançar o endereço HTTPS. Acesse-o, entre como admin e crie o primeiro espaço."
+    ]
+  },
+  "sftpgo": {
+    "tagline": [
+      "Give each person a private file transfer account",
+      "Crie uma conta de transferência para cada pessoa"
+    ],
+    "description": [
+      "Manage separate directories, quotas and SSH keys. People can transfer files with an SFTP client or open the web client without access to the administration panel.",
+      "Gerencie pastas separadas, cotas e chaves SSH. Cada pessoa pode transferir arquivos por SFTP ou abrir o cliente web sem acesso ao painel administrativo."
+    ],
+    "notes": [
+      "Set SFTPGO_DEFAULT_ADMIN_PASSWORD and sign in as admin at /web/admin. Add a user, assign a directory under /srv/sftpgo/data and register their public key. Connect an SFTP client to TCP 2022 or open /web/client.",
+      "Defina SFTPGO_DEFAULT_ADMIN_PASSWORD e entre como admin em /web/admin. Crie um usuário, escolha uma pasta em /srv/sftpgo/data e cadastre a chave pública dele. Conecte o cliente SFTP à porta TCP 2022 ou acesse /web/client."
+    ]
+  },
+  "adguard": {
+    "tagline": [
+      "Filter DNS requests on your home network",
+      "Filtre consultas DNS na rede de casa"
+    ],
+    "description": [
+      "Apply blocklists, review DNS queries and allow exceptions for sites your household needs. Test on one device before changing network settings for everyone.",
+      "Aplique listas de bloqueio, confira consultas DNS e libere exceções para os sites que a família usa. Teste em um dispositivo antes de alterar a rede inteira."
+    ],
+    "notes": [
+      "Confirm that TCP and UDP 53 are available and restricted to the LAN. Run setup on a trusted network, keep the internal web port at 3000 and DNS at 53, then create the administrator. Configure one client to use the server for DNS. Leave DHCP on the router.",
+      "Confirme que a porta 53 está livre em TCP e UDP e restrita à rede local. No assistente, mantenha a porta interna do painel em 3000 e o DNS em 53. Crie o administrador e aponte o DNS de um aparelho para o servidor. Mantenha o DHCP no roteador."
+    ]
+  },
+  "pihole": {
+    "tagline": [
+      "Manage DNS blocklists and see what was blocked",
+      "Gerencie listas DNS e veja os bloqueios"
+    ],
+    "description": [
+      "Use a shared DNS resolver to block unwanted domains. Inspect one query, review the matching list and add an exception without changing a browser extension.",
+      "Use um resolvedor DNS compartilhado para bloquear domínios indesejados. Consulte uma requisição, veja qual lista causou o bloqueio e crie uma exceção para o domínio."
+    ],
+    "notes": [
+      "Reserve TCP and UDP 53 for a single DNS service and restrict both to the LAN. Set FTLCONF_webserver_api_password and open /admin/ to sign in. Test the server as DNS on one device before changing the router. DHCP stays on the router.",
+      "Reserve a porta 53 em TCP e UDP para um único serviço DNS e restrinja o acesso à rede local. Defina FTLCONF_webserver_api_password e entre em /admin/. Teste o servidor como DNS em um aparelho antes de configurar o roteador. O DHCP continua no roteador."
+    ]
+  },
+  "nginxproxy": {
+    "tagline": [
+      "Route domains to web apps and manage certificates",
+      "Direcione domínios para apps e gerencie certificados"
+    ],
+    "description": [
+      "Forward requests from a hostname to the right app and manage HTTPS certificates from one dashboard. The proxy and its administration panel use different ports.",
+      "Encaminhe cada domínio ao app certo e gerencie certificados HTTPS em um painel. O proxy e a administração usam portas separadas."
+    ],
+    "notes": [
+      "Open the panel on a trusted network and create the first administrator. Add a proxy host with its domain, destination address and port. For public access, forward only web traffic to ports 80 and 443. Keep the management port private.",
+      "Abra o painel em uma rede de confiança e crie o primeiro administrador. Adicione o domínio, o endereço de destino e a porta em Proxy Hosts. Para acesso público, encaminhe apenas o tráfego web às portas 80 e 443. Mantenha a porta de administração privada."
+    ]
+  },
+  "wgeasy": {
+    "tagline": [
+      "Manage WireGuard profiles for remote access",
+      "Gerencie perfis WireGuard para acesso remoto"
+    ],
+    "description": [
+      "Create a separate VPN profile for each device and revoke it when it is no longer needed. This IPv4 configuration uses the server’s existing WireGuard support.",
+      "Crie um perfil VPN por dispositivo e revogue o acesso quando ele deixar de ser necessário. A configuração IPv4 usa o suporte WireGuard já presente no servidor."
+    ],
+    "notes": [
+      "Confirm kernel WireGuard support, NET_ADMIN and IPv4 forwarding for this container. Access the setup wizard through a private HTTPS proxy. Set the public endpoint and forward only UDP 51820 to the server. Create a client and scan its QR code privately.",
+      "Confirme o suporte do sistema ao WireGuard, a permissão NET_ADMIN e o encaminhamento IPv4 do contêiner. Use um proxy HTTPS privado para abrir o assistente. Informe o endereço público e encaminhe apenas a porta UDP 51820 ao servidor. Crie um cliente e leia o QR em particular."
+    ]
+  },
+  "speedtest": {
+    "tagline": [
+      "Track internet speed and latency over time",
+      "Acompanhe velocidade e latência ao longo do dia"
+    ],
+    "description": [
+      "Compare download, upload and latency measurements on a timeline. Scheduled checks run every six hours using the server’s connection and can consume substantial data.",
+      "Compare download, upload e latência em uma linha do tempo. Os testes agendados usam a conexão do servidor a cada seis horas e podem consumir muitos dados."
+    ],
+    "notes": [
+      "Set APP_URL to the full address of this app, including the port, then choose ADMIN_EMAIL and ADMIN_PASSWORD. Sign in at /admin, run a test and adjust SPEEDTEST_SCHEDULE if you have a data cap.",
+      "Informe em APP_URL o endereço completo do app, incluindo a porta. Defina ADMIN_EMAIL e ADMIN_PASSWORD, entre em /admin e execute um teste. Ajuste SPEEDTEST_SCHEDULE se a conexão tiver franquia de dados."
+    ]
+  },
+  "codeserver": {
+    "tagline": [
+      "Edit a project from any browser",
+      "Edite um projeto pelo navegador"
+    ],
+    "description": [
+      "Open a project folder, install extensions and run a terminal in a private development container. The project, editor settings and installed extensions survive restarts.",
+      "Abra uma pasta de projeto, instale extensões e use o terminal em um contêiner de desenvolvimento privado. O projeto, as configurações e as extensões permanecem após reiniciar."
+    ],
+    "notes": [
+      "Choose a strong PASSWORD and sign in through HTTPS or a private tunnel. Open /home/coder/project for your files. Anyone with this password can execute commands inside the development environment.",
+      "Escolha uma senha forte em PASSWORD e entre por HTTPS ou por um túnel privado. Abra /home/coder/project para acessar os arquivos. Quem tiver a senha poderá executar comandos no ambiente de desenvolvimento."
+    ]
+  },
+  "n8n": {
+    "tagline": [
+      "Automate work across your apps",
+      "Automatize tarefas entre seus apps"
+    ],
+    "description": [
+      "Connect a trigger to one or more actions, inspect the result of each step and publish the workflow when it is ready. Workflows and encrypted credentials stay in the app’s data folder.",
+      "Conecte um gatilho a uma ou mais ações, confira o resultado de cada etapa e publique o fluxo quando estiver pronto. Os fluxos e as credenciais criptografadas ficam na pasta de dados do app."
+    ],
+    "notes": [
+      "Set N8N_EDITOR_BASE_URL and WEBHOOK_URL to the HTTPS addresses served by your proxy. Create the owner account before opening access to others. Test a manual trigger first. Save the encryption key with your backups to recover credentials.",
+      "Preencha N8N_EDITOR_BASE_URL e WEBHOOK_URL com os endereços HTTPS atendidos pelo proxy. Crie a conta do proprietário antes de liberar o acesso. Teste um gatilho manual e guarde a chave de criptografia junto aos backups para recuperar as credenciais."
+    ]
+  },
+  "adminer": {
+    "tagline": [
+      "Browse databases and run SQL queries",
+      "Consulte bancos de dados e execute SQL"
+    ],
+    "description": [
+      "Explore tables, inspect relationships and export a selection from an existing database. Adminer connects to a server you choose and uses that server’s permissions.",
+      "Navegue por tabelas, examine relações e exporte dados de um banco existente. O Adminer se conecta ao servidor escolhido e respeita as permissões do banco."
+    ],
+    "notes": [
+      "Keep this panel private. Select the database engine, enter a host reachable from the container and use a database account with only the permissions you need. Start with a read-only account. No database server is included.",
+      "Mantenha o painel privado. Escolha o tipo de banco, informe um servidor acessível pelo contêiner e use uma conta com as permissões necessárias. Comece com acesso somente para leitura. O app não inclui um servidor de banco de dados."
+    ]
+  },
+  "mailpit": {
+    "tagline": [
+      "Preview test emails without delivering them",
+      "Confira e-mails de teste sem enviá-los aos destinatários"
+    ],
+    "description": [
+      "Capture messages from a local development app, inspect the HTML and plain text and download attachments. The inbox keeps up to 500 messages. No outbound relay is configured.",
+      "Capture mensagens de um app local em desenvolvimento, confira o HTML e o texto simples e baixe anexos. A caixa guarda até 500 mensagens. Não há retransmissão para servidores externos."
+    ],
+    "notes": [
+      "Enter MP_UI_AUTH as a username and strong password separated by a colon, with no spaces. Use those credentials to open the inbox. Apps running on the server can send test mail to 127.0.0.1 on port 1025. SMTP is available only on the host.",
+      "Preencha MP_UI_AUTH com usuário e senha forte separados por dois-pontos, sem espaços. Use essas credenciais para entrar. Apps executados no próprio servidor podem enviar testes para 127.0.0.1 na porta 1025. O SMTP fica restrito ao servidor."
+    ]
+  },
+  "plantuml": {
+    "tagline": [
+      "Turn text into diagrams",
+      "Transforme texto em diagramas"
+    ],
+    "description": [
+      "Describe a sequence, class structure or system interaction in text and render it as an image. Keep the source in your project so the team can review changes.",
+      "Descreva em texto uma sequência, estrutura de classes ou interação entre sistemas e gere uma imagem. Guarde o código no projeto para a equipe revisar as alterações."
+    ],
+    "notes": [
+      "Open the editor and try a sequence with Alice and Bob. Save your source before closing. The sandbox blocks remote includes and local file access. Keep the service private because the editor has no account screen.",
+      "Abra o editor e experimente uma sequência com Alice e Bob. Salve o código antes de fechar. O modo isolado bloqueia inclusões remotas e acesso a arquivos locais. Mantenha o serviço privado porque o editor não exige login."
+    ]
+  },
+  "grafana": {
+    "tagline": [
+      "Build dashboards from your metrics",
+      "Monte painéis com suas métricas"
+    ],
+    "description": [
+      "Connect a data source, chart changes over time and define alert rules. Dashboards, users and settings are saved in the app’s persistent storage.",
+      "Conecte uma fonte de dados, acompanhe mudanças em gráficos e configure alertas. Painéis, usuários e ajustes ficam no armazenamento persistente do app."
+    ],
+    "notes": [
+      "Set GF_SECURITY_ADMIN_PASSWORD before installing. Sign in as admin and add a data source such as Prometheus with an address reachable from the container. Test the connection before creating your first dashboard.",
+      "Defina GF_SECURITY_ADMIN_PASSWORD antes de instalar. Entre como admin e adicione uma fonte como o Prometheus, usando um endereço acessível pelo contêiner. Teste a conexão antes de criar seu primeiro painel."
+    ]
+  },
+  "prometheus": {
+    "tagline": [
+      "Collect metrics and query time series",
+      "Colete métricas e consulte séries temporais"
+    ],
+    "description": [
+      "Prometheus samples its own metrics on startup. Use PromQL to explore values over time or connect a dashboard to this server. The time series live in a persistent data folder.",
+      "O Prometheus começa coletando as próprias métricas. Use PromQL para consultar os valores ao longo do tempo ou conecte um painel a este servidor. As séries ficam em uma pasta de dados persistente."
+    ],
+    "notes": [
+      "Run the query up and check the targets page. The bundled configuration monitors Prometheus itself. Other targets require a scrape configuration. Keep the interface on a trusted network or behind an authenticated proxy.",
+      "Execute a consulta up e confira a página de alvos. A configuração inicial monitora o próprio Prometheus. Outros alvos exigem configurar a coleta. Restrinja a interface à rede de confiança ou use um proxy com autenticação."
+    ]
+  },
+  "beszel": {
+    "tagline": [
+      "Follow server performance from one dashboard",
+      "Acompanhe o desempenho dos servidores em um painel"
+    ],
+    "description": [
+      "The Beszel hub keeps performance history and alerts for machines you register. Each machine reports through its own agent. The hub does not need direct access to the Docker socket.",
+      "O painel do Beszel mantém o histórico de desempenho e os alertas das máquinas cadastradas. Cada máquina envia métricas pelo próprio agente. O painel dispensa acesso direto ao socket do Docker."
+    ],
+    "notes": [
+      "Create the first administrator on a private network. Choose Add System, then follow the instructions to install an agent on the machine you want to monitor. Treat the pairing token as a secret. This recipe installs the hub only.",
+      "Crie o primeiro administrador em uma rede privada. Escolha Add System e siga as instruções para instalar um agente na máquina que deseja acompanhar. Guarde o token de pareamento em segredo. Esta instalação inclui apenas o painel."
+    ]
+  },
+  "netdata": {
+    "tagline": [
+      "Inspect live resource charts",
+      "Acompanhe gráficos de recursos em tempo real"
+    ],
+    "description": [
+      "Inspect changes in CPU, memory and network activity visible to the isolated agent. The local dashboard retains a history of samples without mounting the host’s file system or Docker socket.",
+      "Observe a atividade de CPU, memória e rede visível ao agente isolado. O painel local guarda o histórico das amostras sem montar o sistema de arquivos nem o socket do Docker do servidor."
+    ],
+    "notes": [
+      "Open the local dashboard and compare recent resource usage. Host processes, disk health and per-container metrics require additional access and are outside this configuration. Restrict the dashboard to a trusted network or an authenticated proxy.",
+      "Abra o painel local e compare o uso recente de recursos. Processos do servidor, saúde dos discos e métricas por contêiner exigem acessos adicionais e ficam fora desta configuração. Restrinja o painel à rede de confiança ou use um proxy autenticado."
+    ]
+  },
+  "healthchecks": {
+    "tagline": [
+      "Find out when a scheduled job misses a run",
+      "Saiba quando uma tarefa agendada deixa de executar"
+    ],
+    "description": [
+      "Create a check for a backup, script or scheduled job. Each successful run calls a private URL. The dashboard shows late jobs and their recent run history.",
+      "Crie uma verificação para um backup, script ou tarefa agendada. Cada execução bem-sucedida acessa uma URL privada. O painel mostra atrasos e o histórico recente de execuções."
+    ],
+    "notes": [
+      "Set SITE_ROOT to the full address including its port. Choose SUPERUSER_EMAIL and SUPERUSER_PASSWORD for the initial login. Set the schedule and grace period, then call the check URL when your task succeeds. Add an alert integration to receive notifications.",
+      "Informe em SITE_ROOT o endereço completo, incluindo a porta. Escolha SUPERUSER_EMAIL e SUPERUSER_PASSWORD para o primeiro acesso. Ajuste o horário e a tolerância e chame a URL da verificação após a tarefa terminar com sucesso. Adicione uma integração para receber alertas."
+    ]
+  }
+}

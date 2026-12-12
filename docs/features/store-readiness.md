@@ -39,9 +39,10 @@ space, so this estimate alone cannot decide whether the installation will fit.
 For a bundled Store install, keep the job in Preparing after Compose starts
 while waiting for an HTTP response. Bind each probe to the running app's own
 Compose project, service and TCP port as published by Docker. Use only HTTP on
-IPv4 loopback and a fixed root path. Never follow a redirect or send credentials.
+IPv4 loopback and the fixed launch path declared in the recipe. Never follow a redirect or send credentials.
 Accept a successful status or an explicitly expected local redirect to setup or
-login. An absent mapping, an unexpected redirect or a failing status cannot
+login. A recipe with HTTP authentication can explicitly accept a 401 challenge.
+An absent mapping, an unexpected redirect or a failing status cannot
 declare the page ready.
 
 Use a finite deadline. A slow page leaves the installation and its data in place,

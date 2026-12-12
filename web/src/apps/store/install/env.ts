@@ -31,3 +31,24 @@ export function changedEnv(rows: readonly PlannedEnvDto[], choices: EnvChoices):
     return value === row.value ? [] : row.services.map((service) => ({ service, name: row.name, value }));
   });
 }
+
+const directUrls = new Set([
+  "APP_URL", "BASE_URL", "CSRF_TRUSTED_ORIGINS", "NEXTAUTH_URL", "NTFY_BASE_URL",
+  "PHOTOPRISM_SITE_URL", "SYMFONY__ENV__DOMAIN_NAME", "TA_HOST",
+]);
+
+/** Suggest the direct app address only for bundled HTTP apps on a direct HTTP connection.
+ * A public HTTPS proxy may have a different hostname, protocol or route for each service. */
+export function suggestedEnv(
+  rows: readonly PlannedEnvDto[], appId: string, port: number | null, location: Pick<Location, "hostname" | "protocol">,
+) {
+  const values = initialEnv(rows);
+  if (!appId.startsWith("laros--") || !port || !location.hostname || location.protocol !== "http:") return values;
+  const origin = new URL(`http://${location.hostname}:${port}`).origin;
+  rows.forEach((row, i) => {
+    if (row.need !== "missing") return;
+    if (directUrls.has(row.name)) values[String(i)] = origin;
+    if (row.name === "CMD_DOMAIN") values[String(i)] = location.hostname;
+  });
+  return values;
+}

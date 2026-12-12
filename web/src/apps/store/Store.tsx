@@ -63,7 +63,7 @@ export function Store() {
   // The global search asks for an app's page: show it over whatever list is picked.
   storeAppRequests.useRequests(setDetail);
   const back = () => (detail ? setDetail(null) : navigate({ kind: "discover" }));
-  const canGoBack = detail !== null || (stacked && view.kind !== "discover");
+  const canGoBack = detail !== null || view.kind === "directory" || (stacked && view.kind !== "discover");
 
   const leading = canGoBack ? (
     <IconButton label={t("common.back")} onClick={back}>
@@ -87,9 +87,10 @@ export function Store() {
       <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
       onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")} sidebarToggle={stacked ? undefined : { label: t("common.hideSidebar"), showLabel: t("common.showSidebar"), onToggle: toggleSidebar }}>
         <PageHeader
+          className={canGoBack ? styles.navigation : undefined}
           leading={leading}
           title={detail ? "" : title}
-          actions={stacked && !detail ? <SearchField value={search} onChange={onSearch} placeholder={t("apps.store.search")} clearLabel={t("common.clear")} className={styles.headerSearch} /> : undefined}
+          actions={stacked && !detail && view.kind !== "directory" ? <SearchField value={search} onChange={onSearch} placeholder={t("apps.store.search")} clearLabel={t("common.clear")} className={styles.headerSearch} /> : undefined}
         />
         <div key={detail ? `app:${detail}` : `${pageKey(view)}:${catalogRound}`} className={detail ? styles.forward : styles.back}>
           <StoreContent
@@ -115,7 +116,7 @@ export function Store() {
   );
 }
 
-const LIST_TITLES = { all: "apps.store.all", installed: "apps.store.installed", updates: "apps.store.updates", sources: "apps.store.sources", discover: "apps.store.discover" } as const;
+const LIST_TITLES = { all: "apps.store.all", installed: "apps.store.installed", updates: "apps.store.updates", sources: "apps.store.sources", directory: "apps.store.directory", discover: "apps.store.discover" } as const;
 
 /** The header title of a view. */
 function viewTitle(view: StoreView): string {

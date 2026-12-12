@@ -47,8 +47,8 @@ test("Store, Apps and a pinned icon follow the same job without a page reload", 
   const dock = page.getByRole("navigation", { name: "Dock", exact: true });
   const store = page.getByRole("dialog", { name: "Store", exact: true });
   const apps = page.getByRole("dialog", { name: "Apps", exact: true });
-  const get = store.getByRole("button", { name: "Get", exact: true });
-  await expect(get).toBeEnabled();
+  const install = store.getByRole("button", { name: "Install", exact: true });
+  await expect(install).toBeEnabled();
   await dock.getByRole("button", { name: "Apps", exact: true }).click();
   await expect(apps).toBeVisible();
 
@@ -56,7 +56,7 @@ test("Store, Apps and a pinned icon follow the same job without a page reload", 
   for (const surface of [store, apps, dock]) {
     await expect(surface.getByRole("progressbar", { name: "Installing" }).first()).toHaveAttribute("aria-valuenow", "42");
   }
-  await expect(get).toHaveCount(0);
+  await expect(install).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("downloading.png") });
 
   const done: JobDto = { ...download, phase: "done", progress: 1, bytesDone: 100 };
@@ -66,7 +66,7 @@ test("Store, Apps and a pinned icon follow the same job without a page reload", 
   await expect(page.getByRole("progressbar", { name: "Installing" })).toHaveCount(0);
 
   await publish({ ...done, id: 2, kind: "remove" }, []);
-  await expect(get).toBeEnabled();
+  await expect(install).toBeEnabled();
   await expect(apps.getByText(app.name, { exact: true })).toHaveCount(0);
   await expect(dock.getByRole("button", { name: app.name })).toHaveCount(0);
 });

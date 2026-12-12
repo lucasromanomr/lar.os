@@ -105,7 +105,7 @@ test.describe("app controls on a touch phone", () => {
     await openApp(page, "store");
     await expect(page.getByRole("heading", { name: "Discover" })).toBeVisible();
     const allApps = page.getByRole("button", { name: "All apps", exact: true });
-    const install = page.getByRole("button", { name: "Get", exact: true });
+    const install = page.getByRole("button", { name: "Install", exact: true });
     await expectTouchTarget(allApps);
     await expectTouchTarget(install);
     await expect(install).toBeInViewport({ ratio: 1 });

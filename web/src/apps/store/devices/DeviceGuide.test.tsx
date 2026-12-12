@@ -46,7 +46,7 @@ describe("Device setup", () => {
     const apps = vi.spyOn(storeApi, "apps").mockResolvedValue([]);
     const guide = guideFor("immich-app/immich");
     if (!guide) throw new Error("Missing phone guide");
-    const view = render(<DeviceGuide project="Immich" guide={guide} closeDirectory={vi.fn()} />);
+    const view = render(<DeviceGuide project="Immich" guide={guide} onOpenApp={vi.fn()} />);
     expect(apps).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button"));
     expect(await screen.findByText(t("devices.unavailable", { project: "Immich" }))).toBeTruthy();
@@ -54,7 +54,7 @@ describe("Device setup", () => {
     fireEvent.click(screen.getByRole("switch", { name: /^Open Immich/ }));
     expect(screen.getByText(t("devices.progress", { done: 1, total: 4 }))).toBeTruthy();
     view.unmount();
-    render(<DeviceGuide project="Immich" guide={guide} closeDirectory={vi.fn()} />);
+    render(<DeviceGuide project="Immich" guide={guide} onOpenApp={vi.fn()} />);
     fireEvent.click(screen.getByRole("button"));
     expect(await screen.findByRole("switch", { checked: true })).toBeTruthy();
   });

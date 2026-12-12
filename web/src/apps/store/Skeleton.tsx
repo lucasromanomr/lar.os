@@ -18,7 +18,7 @@ export function Skeleton({ count = 6, cards = false }: { count?: number; cards?:
       )}
       <ul className={tile.grid} aria-hidden="true">
         {Array.from({ length: count }, (_, i) => (
-          <li key={`s${i}`} className={tile.tile}>
+          <li key={`s${i}`} className={styles.placeholder}>
             <Ghost shape="block" className={styles.icon} />
             <span className={styles.lines}>
               <Ghost width="70%" />

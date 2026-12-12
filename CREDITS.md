@@ -36,3 +36,6 @@ The projects retain their names and marks. See the [MIT notices](web/public/imag
 for [Excalidraw](https://github.com/excalidraw/excalidraw), [Gitea](https://github.com/go-gitea/gitea),
 [Uptime Kuma](https://github.com/louislam/uptime-kuma), [Memos](https://github.com/usememos/memos)
 and [OmniTools](https://github.com/iib0011/omni-tools).
+
+See the [directory artwork sources](docs/features/store-media.md) for the additional
+applications. The local flatnotes screenshots use sample notes.

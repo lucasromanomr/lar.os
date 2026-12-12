@@ -1,0 +1,209 @@
+planka:
+  name: PLANKA
+  category: Productivity
+  port: 18525
+  developer: PLANKA
+  version: 2.3.1
+  readiness:
+    target: 1337
+    redirects:
+    - /login
+    - /login/
+  icon: https://raw.githubusercontent.com/plankanban/planka/2cf423824a09f84df7dc3acf0ded9a700292d882/assets/logo.png
+  screenshots:
+  - https://raw.githubusercontent.com/plankanban/planka/2cf423824a09f84df7dc3acf0ded9a700292d882/assets/demo.gif
+  compose: |
+    services:
+      planka:
+        image: ghcr.io/plankanban/planka:2.3.1
+        restart: unless-stopped
+        ports:
+        - 18525:1337
+        environment:
+          BASE_URL: ''
+          DATABASE_URL: postgresql://planka:LAROS_RANDOM_DB@database:5432/planka
+          SECRET_KEY: LAROS_RANDOM_SECRET
+          DEFAULT_ADMIN_EMAIL: ''
+          DEFAULT_ADMIN_PASSWORD: ''
+          DEFAULT_ADMIN_NAME: Administrator
+          DEFAULT_ADMIN_USERNAME: admin
+        volumes:
+        - /DATA/AppData/$AppID/files:/app/data
+        depends_on:
+          database:
+            condition: service_healthy
+        user: 1000:1000
+      database:
+        image: postgres:16-alpine
+        restart: unless-stopped
+        environment:
+          POSTGRES_DB: planka
+          POSTGRES_USER: planka
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -h
+          - 127.0.0.1
+          - -U
+          - planka
+          - -d
+          - planka
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+trilium:
+  name: Trilium Notes
+  category: Productivity
+  port: 18526
+  developer: TriliumNext
+  version: 0.108.1
+  readiness:
+    target: 8080
+    redirects:
+    - /setup
+    - /setup/
+    - /login
+    - /login/
+    - /desktop/
+  icon: https://raw.githubusercontent.com/TriliumNext/Trilium/6c2a6682aa7d74e1b2254d8c9a78353d1cbe129a/apps/client/src/assets/icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/TriliumNext/Trilium/6c2a6682aa7d74e1b2254d8c9a78353d1cbe129a/apps/desktop/flatpak/screenshots/text.png
+  - https://raw.githubusercontent.com/TriliumNext/Trilium/6c2a6682aa7d74e1b2254d8c9a78353d1cbe129a/apps/desktop/flatpak/screenshots/board.png
+  compose: |
+    services:
+      trilium:
+        image: triliumnext/trilium:v0.108.1
+        restart: unless-stopped
+        ports:
+        - 18526:8080
+        volumes:
+        - /DATA/AppData/$AppID/notes:/home/node/trilium-data
+silverbullet:
+  name: SilverBullet
+  category: Productivity
+  port: 18527
+  developer: SilverBullet
+  version: 3.0.1
+  readiness:
+    target: 3000
+    redirects:
+    - /setup
+    - /setup/
+    - /.setup
+    - /.dashboard
+    - /login
+    - /.login
+    - /.auth/login
+  icon: https://raw.githubusercontent.com/silverbulletmd/silverbullet/e45b415ee0882a4c197fcdec9553d8ba210f7c99/client/images/logo-large.png
+  screenshots:
+  - https://raw.githubusercontent.com/silverbulletmd/silverbullet/e45b415ee0882a4c197fcdec9553d8ba210f7c99/starter-kits/personal-space/preview.png
+  - https://raw.githubusercontent.com/silverbulletmd/silverbullet/e45b415ee0882a4c197fcdec9553d8ba210f7c99/docs/Screenshots/graph-view-local.png
+  compose: |
+    services:
+      silverbullet:
+        image: ghcr.io/silverbulletmd/silverbullet:3.0.1
+        restart: unless-stopped
+        ports:
+        - 18527:3000
+        environment:
+          PUID: $PUID
+          PGID: $PGID
+        volumes:
+        - /DATA/AppData/$AppID/space:/data
+hedgedoc:
+  name: HedgeDoc
+  category: Productivity
+  port: 18528
+  developer: HedgeDoc
+  version: 1.12.3
+  readiness:
+    target: 18528
+    redirects:
+    - /login
+    - /intro
+    - /features
+  icon: https://raw.githubusercontent.com/hedgedoc/hedgedoc/ff602c1d156a1f714233fc97246ea5d15295240f/public/icons/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/hedgedoc/hedgedoc/ff602c1d156a1f714233fc97246ea5d15295240f/public/screenshot.png
+  compose: |
+    services:
+      hedgedoc:
+        image: quay.io/hedgedoc/hedgedoc:1.12.3
+        restart: unless-stopped
+        ports:
+        - 18528:18528
+        environment:
+          CMD_DB_URL: postgresql://hedgedoc:LAROS_RANDOM_DB@database:5432/hedgedoc
+          CMD_PORT: '18528'
+          CMD_DOMAIN: ''
+          CMD_URL_ADDPORT: 'true'
+          CMD_PROTOCOL_USESSL: 'false'
+          CMD_SESSION_SECRET: LAROS_RANDOM_SECRET
+          CMD_DEFAULT_PERMISSION: private
+          CMD_ALLOW_ANONYMOUS: 'false'
+          CMD_ALLOW_ANONYMOUS_EDITS: 'false'
+          CMD_ALLOW_EMAIL_REGISTER: 'true'
+        volumes:
+        - /DATA/AppData/$AppID/uploads:/hedgedoc/public/uploads
+        depends_on:
+          database:
+            condition: service_healthy
+      database:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+          POSTGRES_DB: hedgedoc
+          POSTGRES_USER: hedgedoc
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -h
+          - 127.0.0.1
+          - -U
+          - hedgedoc
+          - -d
+          - hedgedoc
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+flatnotes:
+  name: flatnotes
+  category: Productivity
+  port: 18529
+  developer: Dullage
+  version: 5.5.5
+  readiness:
+    target: 8080
+    redirects:
+    - /login
+    - /login/
+  icon: https://raw.githubusercontent.com/dullage/flatnotes/7f5b773c9cb37cc84978079ed4790e7de38d3970/client/public/android-chrome-512x512.png
+  screenshots:
+  - /images/store/flatnotes.png
+  - /images/store/flatnotes-2.png
+  compose: |
+    services:
+      flatnotes:
+        image: dullage/flatnotes:v5.5.5
+        restart: unless-stopped
+        ports:
+        - 18529:8080
+        environment:
+          PUID: $PUID
+          PGID: $PGID
+          FLATNOTES_AUTH_TYPE: password
+          FLATNOTES_USERNAME: ''
+          FLATNOTES_PASSWORD: ''
+          FLATNOTES_SECRET_KEY: LAROS_RANDOM_SECRET
+        volumes:
+        - /DATA/AppData/$AppID/notes:/data

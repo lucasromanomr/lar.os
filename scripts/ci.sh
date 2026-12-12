@@ -81,6 +81,7 @@ case $part in
   docker)
     docker info --format '{{.ServerVersion}}'
     docker compose version
+    cargo test --locked -p lar-infrastructure --lib bundled_compose_config -- --ignored
     cargo test --locked -p lar-server --test apps_docker --test apps_advanced_docker -- --ignored
     http_integration smoke-app-activity.py
     ;;

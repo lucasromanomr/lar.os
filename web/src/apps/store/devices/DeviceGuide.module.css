@@ -31,3 +31,10 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+button.launch {
+  height: auto;
+  min-height: max(var(--control-sm), var(--control-min));
+  padding-block: var(--space-1);
+  white-space: normal;
+}

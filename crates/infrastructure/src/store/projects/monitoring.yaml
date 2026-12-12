@@ -1,0 +1,182 @@
+grafana:
+  name: Grafana
+  developer: Grafana Labs
+  category: Monitoring
+  port: 18555
+  version: 13.4.0
+  readiness:
+    target: 3000
+    redirects:
+    - /login
+    - /login/
+  icon: https://raw.githubusercontent.com/grafana/grafana/d7c37f0bb06361a4834cdbdea0fdc27f4cad8cf7/public/img/grafana_icon.svg
+  screenshots:
+  - https://raw.githubusercontent.com/grafana/grafana/d7c37f0bb06361a4834cdbdea0fdc27f4cad8cf7/public/img/dashboard-library/dashboard_library_3.jpg
+  - https://raw.githubusercontent.com/grafana/grafana/d7c37f0bb06361a4834cdbdea0fdc27f4cad8cf7/public/img/dashboard-library/dashboard_library_4.jpg
+  compose: |
+    services:
+      grafana:
+        image: grafana/grafana:13.4.0
+        restart: unless-stopped
+        ports:
+        - '18555:3000'
+        user: '472:472'
+        volumes:
+        - /DATA/AppData/$AppID/data:/var/lib/grafana
+        environment:
+          GF_SECURITY_ADMIN_USER: admin
+          GF_SECURITY_ADMIN_PASSWORD: ''
+          GF_SECURITY_SECRET_KEY: LAROS_RANDOM_SECRET
+          GF_USERS_ALLOW_SIGN_UP: 'false'
+          GF_AUTH_ANONYMOUS_ENABLED: 'false'
+prometheus:
+  name: Prometheus
+  developer: Prometheus Authors
+  category: Monitoring
+  port: 18556
+  version: v3.17.0
+  readiness:
+    target: 9090
+    redirects:
+    - /query
+    - /graph
+    - /classic/graph
+  icon: https://raw.githubusercontent.com/prometheus/prometheus/d1b193ef81573662daefb7d03f52f08eb9f25d11/web/ui/mantine-ui/public/favicon.svg
+  screenshots:
+  - https://raw.githubusercontent.com/prometheus/docs/a3b8f4859b5b03b570a4fe494c7a039930c35e6c/public/assets/docs/tutorial/histogram_example.png
+  - https://raw.githubusercontent.com/prometheus/docs/a3b8f4859b5b03b570a4fe494c7a039930c35e6c/public/assets/docs/tutorial/histogram_quantile_example.png
+  compose: |
+    services:
+      prometheus:
+        image: prom/prometheus:v3.17.0
+        restart: unless-stopped
+        ports:
+        - '18556:9090'
+        user: '65534:65534'
+        volumes:
+        - /DATA/AppData/$AppID/data:/prometheus
+beszel:
+  name: Beszel
+  developer: Henry GD
+  category: Monitoring
+  port: 18557
+  version: 0.21.2
+  readiness:
+    target: 8090
+    redirects:
+    - /login
+    - /setup
+  icon: https://raw.githubusercontent.com/henrygd/beszel/02f76755f89265b4af3c1e43dbe09060892a74c1/internal/site/public/static/icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/henrygd/beszel-docs/c582a613ac73989107c4190472fd2549ada2ccfb/public/image/dashboard.png
+  - https://raw.githubusercontent.com/henrygd/beszel-docs/c582a613ac73989107c4190472fd2549ada2ccfb/public/image/system.png
+  compose: |
+    services:
+      beszel:
+        image: henrygd/beszel:0.21.2
+        restart: unless-stopped
+        ports:
+        - '18557:8090'
+        volumes:
+        - /DATA/AppData/$AppID/data:/beszel_data
+        healthcheck:
+          test:
+          - CMD
+          - /beszel
+          - health
+          - --url
+          - http://127.0.0.1:8090
+          interval: 60s
+          timeout: 5s
+          retries: 3
+          start_period: 15s
+netdata:
+  name: Netdata
+  developer: Netdata
+  category: Monitoring
+  port: 18558
+  version: v2.13.0
+  readiness:
+    target: 19999
+    redirects:
+    - /v3/
+    - /v2/
+    - /v1/
+  icon: https://raw.githubusercontent.com/netdata/dashboard/6beae223faa0be97847ff78f7bca4d57c7159b4c/public/images/netdata-logomark.svg
+  screenshots:
+  - https://raw.githubusercontent.com/netdata/dashboard/6beae223faa0be97847ff78f7bca4d57c7159b4c/public/images/nodeView.png
+  - https://raw.githubusercontent.com/netdata/dashboard/6beae223faa0be97847ff78f7bca4d57c7159b4c/public/images/nodes.jpg
+  compose: |
+    services:
+      netdata:
+        image: netdata/netdata:v2.13.0
+        restart: unless-stopped
+        ports:
+        - '18558:19999'
+        volumes:
+        - /DATA/AppData/$AppID/config:/etc/netdata
+        - /DATA/AppData/$AppID/state:/var/lib/netdata
+        - /DATA/AppData/$AppID/cache:/var/cache/netdata
+        environment:
+          DO_NOT_TRACK: '1'
+          TZ: $TZ
+        init: true
+healthchecks:
+  name: Healthchecks
+  developer: Healthchecks.io
+  category: Monitoring
+  port: 18559
+  version: v5.0.3
+  readiness:
+    target: 8000
+    redirects:
+    - /accounts/login/
+    - /projects/
+  icon: https://raw.githubusercontent.com/healthchecks/healthchecks/e668112d968ab10a3c53a79d5bf87fd1b9fe1c05/static/img/favicon.svg
+  screenshots:
+  - https://raw.githubusercontent.com/healthchecks/healthchecks/e668112d968ab10a3c53a79d5bf87fd1b9fe1c05/static/img/my_checks.png
+  - https://raw.githubusercontent.com/healthchecks/healthchecks/e668112d968ab10a3c53a79d5bf87fd1b9fe1c05/static/img/check_details.png
+  compose: |
+    services:
+      healthchecks:
+        image: healthchecks/healthchecks:v5.0.3
+        restart: unless-stopped
+        ports:
+        - '18559:8000'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/data:/data
+        environment:
+          HOME: /data
+          DEBUG: 'False'
+          REGISTRATION_OPEN: 'False'
+          DB_NAME: /data/hc.sqlite
+          SECRET_KEY: LAROS_RANDOM_SECRET
+          SITE_ROOT: ''
+          SUPERUSER_EMAIL: ''
+          SUPERUSER_PASSWORD: ''
+          GUNICORN_WORKERS: '2'
+        command:
+        - python
+        - -c
+        - |-
+          import os, subprocess, django
+          from urllib.parse import urlsplit
+          host = urlsplit(os.environ["SITE_ROOT"]).hostname
+          if not host:
+              raise SystemExit("SITE_ROOT needs a complete URL")
+          os.environ["ALLOWED_HOSTS"] = host + ",localhost,127.0.0.1"
+          os.environ["DJANGO_SETTINGS_MODULE"] = "hc.settings"
+          subprocess.run(["./manage.py", "migrate", "--noinput"], check=True)
+          django.setup()
+          from django.contrib.auth.models import User
+          from django.db import transaction
+          from hc.accounts.views import _make_user
+          with transaction.atomic():
+              if not User.objects.exists():
+                  owner = _make_user(os.environ["SUPERUSER_EMAIL"])
+                  owner.set_password(os.environ["SUPERUSER_PASSWORD"])
+                  owner.is_superuser = owner.is_staff = True
+                  owner.save()
+          del os.environ["SUPERUSER_PASSWORD"]
+          os.execl("./run.sh", "./run.sh")

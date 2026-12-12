@@ -53,7 +53,7 @@ impl Catalog {
         for app in &mut apps {
             LAROS_STORE.clone_into(&mut app.store_id);
         }
-        let featured = apps.iter().map(|a| a.id.clone()).collect();
+        let featured = apps.iter().take(5).map(|a| a.id.clone()).collect();
         Self::new(apps, vec![], featured, vec![], SystemTime::UNIX_EPOCH, None)
     }
 

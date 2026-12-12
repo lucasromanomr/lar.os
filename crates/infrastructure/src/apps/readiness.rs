@@ -45,10 +45,11 @@ async fn page(port: u16, rule: &Readiness) -> bool {
         return false;
     };
     let origin = format!("http://127.0.0.1:{port}");
-    let Ok(response) = client.get(format!("{origin}/")).send().await else {
+    let path = rule.path.as_deref().unwrap_or("/");
+    let Ok(response) = client.get(format!("{origin}{path}")).send().await else {
         return false;
     };
-    if response.status() == StatusCode::OK {
+    if response.status() == StatusCode::OK || (rule.auth && response.status() == StatusCode::UNAUTHORIZED) {
         return true;
     }
     if !matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
@@ -58,9 +59,12 @@ async fn page(port: u16, rule: &Readiness) -> bool {
         return false;
     };
     // Exact relative paths or the same origin. A redirect is never followed.
-    rule.redirects
-        .iter()
-        .any(|path| location == path || location == format!("{origin}{path}"))
+    rule.redirects.iter().any(|path| {
+        location == path
+            || path.strip_prefix('/') == Some(location)
+            || location == format!(".{path}")
+            || location == format!("{origin}{path}")
+    })
 }
 
 async fn attempt(engine: &BollardEngine, endpoint: &SelectionEndpoint, rule: &Readiness) -> bool {
@@ -142,6 +146,8 @@ mod tests {
         for (status, ready) in [
             ("200 OK", true),
             ("302 Found\r\nLocation: /dashboard", true),
+            ("302 Found\r\nLocation: dashboard", true),
+            ("401 Unauthorized", false),
             ("302 Found\r\nLocation: //example.com/dashboard", false),
             ("302 Found\r\nLocation: /unknown", false),
             ("503 Service Unavailable", false),

@@ -10,7 +10,7 @@ import { queuedJob } from "@/lib/appJobs/queued";
 import { useAsync } from "@/lib/useAsync";
 import { AppNotes } from "./AppNotes";
 import { InstallResources } from "./InstallResources";
-import { changedEnv, initialEnv, type EnvChoices } from "./env";
+import { changedEnv, isStillMissing, suggestedEnv, type EnvChoices } from "./env";
 import { EnvFields } from "./EnvFields";
 import { LibraryField } from "./LibraryField";
 import { PermissionConsent } from "./PermissionConsent";
@@ -57,7 +57,13 @@ type PlanProps = Pick<Props, "name" | "icon" | "onOpenChange" | "onStarted"> & {
 
 function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   const [choices, setChoices] = useState<PortChoices>(() => initialChoices(plan.ports));
-  const [env, setEnv] = useState<EnvChoices>(() => initialEnv(plan.env));
+  const [edits, setEdits] = useState<EnvChoices>({});
+  const port = plan.webPort && (choices[String(plan.webPort)] ?? plan.webPort);
+  const env = { ...suggestedEnv(plan.env, plan.appId, port, window.location), ...edits };
+  const setEnv = (next: EnvChoices) => {
+    const changes = Object.entries(next).filter(([key, value]) => value !== env[key]);
+    setEdits((old) => ({ ...old, ...Object.fromEntries(changes) }));
+  };
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [library, setLibrary] = useState<InstallLibraryDto>();
@@ -67,7 +73,9 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   const elevated = plan.permissions.elevated;
 
   const phone = useMediaQuery("(max-width: 640px)");
-  const blocked = !plan.supported || plan.installed || problem !== null || sending || (elevated && !allowed);
+  const bundled = plan.appId.startsWith("laros--");
+  const needsInput = bundled && plan.env.some((row, i) => isStillMissing(row, env[String(i)]));
+  const blocked = needsInput || !plan.supported || plan.installed || problem !== null || sending || (elevated && !allowed);
   const install = (background: boolean) => {
     setSending(true);
     setError(null);
@@ -122,7 +130,7 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
           <section className={styles.envSection}>
             <h3 className={styles.heading}>{t("apps.store.env.title")}</h3>
             <p className={styles.detail}>{t("apps.store.env.hint")}</p>
-            <EnvFields rows={plan.env} choices={env} onChange={setEnv} />
+            <EnvFields required={bundled} rows={plan.env} choices={env} onChange={setEnv} />
           </section>
         )}
       </div>

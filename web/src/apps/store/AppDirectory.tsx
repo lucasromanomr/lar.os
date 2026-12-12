@@ -1,83 +1,63 @@
-import { useState } from "react";
-import { Badge, Card, LinkButton, SearchField, Section, Select, Sheet } from "@/design";
-import { ExternalLink } from "@/design/icons";
-import { isMessageKey, locale, t } from "@/i18n";
-import directory from "./directory.json";
-import { categoryName } from "./logic";
+import { storeApi } from "@/api/apps";
+import { Button, EmptyState, SearchField, Section, Select } from "@/design";
+import { CircleAlert } from "@/design/icons";
+import { t } from "@/i18n";
+import { useAsync } from "@/lib/useAsync";
+import { AppTile } from "./AppTile";
 import { DeviceGuide } from "./devices/DeviceGuide";
 import { guideFor } from "./devices/guides";
+import { directoryApps, projectFor } from "./directoryApps";
+import { categoryName } from "./logic";
+import { SELECTION } from "./selection";
+import { Skeleton } from "./Skeleton";
+import type { StoreView } from "./view";
 import styles from "./Directory.module.css";
+import store from "./Store.module.css";
+import tile from "./Tile.module.css";
 
-const categories = [...new Set(directory.apps.map((app) => app.category))];
-const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+type Props = {
+  view: Extract<StoreView, { kind: "directory" }>;
+  onNavigate: (view: StoreView) => void;
+  onOpenApp: (id: string) => void;
+};
 
-function fold(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase(locale);
-}
-
-function purpose(repo: string) {
-  const key = "apps.store.directory.app." + repo;
-  return isMessageKey(key) ? t(key) : "";
-}
-
-function guideTitle(repo: string) {
-  const guide = guideFor(repo);
-  return guide ? t(`devices.${guide.id}.title`) : "";
-}
-
-/** An offline reading list. Project links never grant a third party an install action. */
-export function AppDirectory({ onClose }: { onClose: () => void }) {
-  const [category, setCategory] = useState("");
-  const [query, setQuery] = useState("");
-  const term = fold(query.trim());
-  const matches = directory.apps.filter((app) =>
-    (!category || category === app.category) && fold([app.name, categoryName(app.category), purpose(app.repo), guideTitle(app.repo)].join(" ")).includes(term),
-  );
+/** More apps uses the same product page and job controls as every other Store list. */
+export function AppDirectory({ view, onNavigate, onOpenApp }: Props) {
+  const list = useAsync("directory", () => storeApi.apps({ source: SELECTION, arch: "all" }));
+  if (list.failed) {
+    return <EmptyState icon={CircleAlert} title={t("common.loadFailed")} actions={<Button onClick={list.reload}>{t("common.retry")}</Button>} />;
+  }
+  if (!list.data) return <Skeleton />;
+  const { count, shown, categories, groups } = directoryApps(list.data, view.query, view.category);
+  const title = view.query || view.category
+    ? t("apps.store.directory.results", { shown, count })
+    : t("apps.store.directory.title", { count });
   const options = categories.map((value) => ({ value, label: categoryName(value) }));
   return (
-    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }} size="lg" closeLabel={t("common.close")}
-      title={t("apps.store.directory.title", { count: directory.apps.length })}
-      description={t("apps.store.directory.note", { date: date.format(new Date(directory.checked)) })}>
-      <div className={styles.controls}>
-        <SearchField value={query} onChange={setQuery} placeholder={t("apps.store.directory.search")} clearLabel={t("common.clear")} />
-        <Select label={t("apps.store.category")} hideLabel value={category} onChange={setCategory}
-          options={[{ value: "", label: t("apps.store.directory.categories") }, ...options]} />
-      </div>
-      <div className={styles.groups}>
-        {matches.length === 0 && <p role="status">{t("apps.store.noResults")}</p>}
-        {categories.map((group) => {
-          const apps = matches.filter((app) => app.category === group);
-          return apps.length > 0 && (
-            <Section key={group} inset={false} title={categoryName(group)} layout="grid" minItemWidth={310}>
-              {apps.map((app) => <Project key={app.repo} app={app} onClose={onClose} />)}
-            </Section>
-          );
-        })}
-      </div>
-    </Sheet>
-  );
-}
-
-function Project({ app, onClose }: { app: typeof directory.apps[number]; onClose: () => void }) {
-  const guide = guideFor(app.repo);
-  const releases = `https://github.com/${app.repo}/releases`;
-  return (
-    <Card as="article" className={styles.project}>
-      <h4>{app.name}</h4>
-      <p>{purpose(app.repo)}</p>
-      <div className={styles.release}>
-        <a href={`${releases}/tag/${encodeURIComponent(app.tag)}`} target="_blank" rel="noopener noreferrer">
-          <Badge>{app.tag}</Badge>
-        </a>
-        <time dateTime={app.released}>{date.format(new Date(app.released))}</time>
-      </div>
-      {guide && <DeviceGuide project={app.name} guide={guide} closeDirectory={onClose} />}
-      <div className={styles.links}>
-        <LinkButton size="sm" href={app.guide} target="_blank" rel="noopener noreferrer">{t("apps.store.directory.docs")}</LinkButton>
-        <LinkButton size="sm" variant="plain" icon={<ExternalLink aria-hidden="true" />} href={`${releases}/latest`} target="_blank" rel="noopener noreferrer">
-          {t("apps.store.directory.latest")}
-        </LinkButton>
-      </div>
-    </Card>
+    <div className={store.page}>
+      <Section inset={false} title={<span aria-live="polite">{title}</span>}>
+        <div className={styles.controls}>
+          <SearchField value={view.query} onChange={(query) => onNavigate({ ...view, query })}
+            placeholder={t("apps.store.directory.search")} clearLabel={t("common.clear")} />
+          <Select label={t("apps.store.category")} hideLabel value={view.category} onChange={(category) => onNavigate({ ...view, category })}
+            options={[{ value: "", label: t("apps.store.directory.categories") }, ...options]} />
+        </div>
+      </Section>
+      {groups.length === 0 && <p role="status">{t("apps.store.noResults")}</p>}
+      {groups.map(([category, apps]) => (
+        <Section key={category} inset={false} title={view.category ? undefined : categoryName(category)}>
+          <ul className={tile.grid}>
+            {apps.map((app, index) => {
+              const guide = guideFor(projectFor(app)?.repo ?? "");
+              return (
+                <AppTile key={app.id} app={app} index={index} onOpen={onOpenApp}>
+                  {guide && <DeviceGuide project={app.name} guide={guide} onOpenApp={onOpenApp} />}
+                </AppTile>
+              );
+            })}
+          </ul>
+        </Section>
+      ))}
+    </div>
   );
 }

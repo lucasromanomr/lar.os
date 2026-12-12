@@ -1,0 +1,139 @@
+codeserver:
+  name: code-server
+  developer: Coder
+  category: Developer
+  port: 18550
+  version: 4.150.0
+  readiness:
+    target: 8080
+    redirects:
+    - /login
+    - /login?to=%2F
+  icon: https://raw.githubusercontent.com/coder/code-server/89f2357a1bf611f3c3612b842b7b6495a36c1dfb/src/browser/media/pwa-icon-512.png
+  screenshots:
+  - https://raw.githubusercontent.com/coder/code-server/89f2357a1bf611f3c3612b842b7b6495a36c1dfb/docs/assets/screenshot-2.png
+  - https://raw.githubusercontent.com/coder/code-server/89f2357a1bf611f3c3612b842b7b6495a36c1dfb/docs/assets/screenshot-1.png
+  compose: |
+    services:
+      codeserver:
+        image: codercom/code-server:4.150.0
+        restart: unless-stopped
+        ports:
+        - '18550:8080'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/config:/home/coder/.config
+        - /DATA/AppData/$AppID/extensions:/home/coder/.local
+        - /DATA/AppData/$AppID/project:/home/coder/project
+        environment:
+          PASSWORD: ''
+          TZ: $TZ
+        command:
+        - --bind-addr
+        - 0.0.0.0:8080
+        - --auth
+        - password
+        - /home/coder/project
+n8n:
+  name: n8n
+  developer: n8n
+  category: Developer
+  port: 18551
+  version: 3.5.6
+  readiness:
+    target: 5678
+    redirects:
+    - /setup
+    - /signin
+  icon: https://raw.githubusercontent.com/n8n-io/n8n/306b2f2e34db7363bac9cd46dbd5599dddd9a949/packages/@n8n/backend-docs-site/public/favicon.svg
+  screenshots:
+  - https://raw.githubusercontent.com/n8n-io/n8n/306b2f2e34db7363bac9cd46dbd5599dddd9a949/assets/n8n-screenshot-readme.png
+  - https://raw.githubusercontent.com/n8n-io/n8n/306b2f2e34db7363bac9cd46dbd5599dddd9a949/assets/n8n-screenshot.png
+  compose: |
+    services:
+      n8n:
+        image: n8nio/n8n:3.5.6
+        restart: unless-stopped
+        ports:
+        - '18551:5678'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/data:/home/node/.n8n
+        environment:
+          TZ: $TZ
+          GENERIC_TIMEZONE: $TZ
+          N8N_ENCRYPTION_KEY: LAROS_RANDOM_KEY
+          N8N_EDITOR_BASE_URL: ''
+          WEBHOOK_URL: ''
+          N8N_SECURE_COOKIE: 'true'
+          N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: 'true'
+          N8N_DIAGNOSTICS_ENABLED: 'false'
+adminer:
+  name: Adminer
+  developer: Jakub Vrána
+  category: Developer
+  port: 18552
+  version: 6.3.2
+  readiness:
+    target: 8080
+    redirects: []
+  icon: https://raw.githubusercontent.com/vrana/adminer/c8e16f2947961d0bb26124b9aafbe39e12c6eec3/adminer/static/logo.svg
+  screenshots:
+  - /images/store/adminer-books.png
+  - /images/store/adminer-database.png
+  compose: |
+    services:
+      adminer:
+        image: library/adminer:6.3.2
+        restart: unless-stopped
+        ports:
+        - '18552:8080'
+mailpit:
+  name: Mailpit
+  developer: Axllent
+  category: Developer
+  port: 18553
+  version: v1.35.0
+  readiness:
+    target: 8025
+    redirects: []
+    auth: true
+  icon: https://raw.githubusercontent.com/axllent/mailpit/22087839c520546e644ad1cc9c77fbee91cbf5e4/server/ui/mailpit.svg
+  screenshots:
+  - https://raw.githubusercontent.com/axllent/mailpit/22087839c520546e644ad1cc9c77fbee91cbf5e4/server/ui-src/screenshot.png
+  compose: |
+    services:
+      mailpit:
+        image: axllent/mailpit:v1.35.0
+        restart: unless-stopped
+        ports:
+        - '18553:8025'
+        - '127.0.0.1:1025:1025/tcp'
+        user: '1000:1000'
+        volumes:
+        - /DATA/AppData/$AppID/data:/data
+        environment:
+          MP_UI_AUTH: ''
+          MP_DATABASE: /data/mailpit.db
+          MP_MAX_MESSAGES: '500'
+plantuml:
+  name: PlantUML Server
+  developer: PlantUML
+  category: Developer
+  port: 18554
+  version: jetty-v1.2026.10
+  readiness:
+    target: 8080
+    redirects: []
+  icon: https://raw.githubusercontent.com/plantuml/plantuml/4999a86523d9e057ce33394d084d7aa3c215d594/src/main/teavm/web/favicon.svg
+  screenshots:
+  - https://raw.githubusercontent.com/plantuml/plantuml-server/3ce0acc1d441a34e385b15ad48fd4aef21935fc1/docs/screenshot.png
+  compose: |
+    services:
+      plantuml:
+        image: plantuml/plantuml-server:jetty-v1.2026.10
+        restart: unless-stopped
+        ports:
+        - '18554:8080'
+        environment:
+          PLANTUML_SECURITY_PROFILE: SANDBOX
