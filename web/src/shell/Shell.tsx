@@ -5,6 +5,7 @@ import { findApp } from "@/apps/registry";
 import { UpdateProgressProvider } from "@/lib/updateProgress/UpdateProgressProvider";
 import { PwaPrompts } from "@/pwa/PwaPrompts";
 import { ApprovalPrompt } from "./common/approvals/ApprovalPrompt";
+import { AppIconsProvider } from "./common/presence/useAppIcons";
 import { useServerSettings } from "./common/useServerSettings";
 import { Desktop } from "./desktop/Desktop";
 import { Handheld } from "./handheld/Handheld";
@@ -17,11 +18,11 @@ export function Shell(props: ShellProps) {
   useLaunchApp();
   const desktop = useDesktopShell();
   const content = (
-    <>
+    <AppIconsProvider key={props.user.username}>
       {desktop ? <Desktop {...props} /> : <Handheld {...props} />}
       <PwaPrompts />
       <ApprovalPrompt />
-    </>
+    </AppIconsProvider>
   );
   return props.user.role === "admin" ? <UpdateProgressProvider>{content}</UpdateProgressProvider> : content;
 }

@@ -66,7 +66,7 @@ export const jobsApi = {
   remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
   jobs: () => request<JobDto[]>("GET", "/v1/apps/jobs"),
   jobLog: (jobId: number) => request<JobLogDto>("GET", `/v1/apps/jobs/${jobId}/log`),
-  presence: () => request<PresenceOverviewDto>("GET", "/v1/apps/presence"),
+  presence: (signal?: AbortSignal) => request<PresenceOverviewDto>("GET", "/v1/apps/presence", undefined, signal),
   updates: () => request<AppUpdateDto[]>("GET", "/v1/apps/updates"),
   versions: (id: string) => request<AppVersionsDto>("GET", `${app(id)}/versions`),
 };
