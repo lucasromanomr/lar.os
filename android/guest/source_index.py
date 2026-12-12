@@ -14,7 +14,11 @@ INDEX = {
 
 
 def records(file, expected):
-    if hashlib.sha256(file.read_bytes()).hexdigest() != INDEX[expected]:
+    return authenticated_records(file, INDEX[expected])
+
+
+def authenticated_records(file, checksum):
+    if hashlib.sha256(file.read_bytes()).hexdigest() != checksum:
         raise ValueError(f"Wrong index for {expected}")
     with lzma.open(file, 'rt') as stream:
         record = {}

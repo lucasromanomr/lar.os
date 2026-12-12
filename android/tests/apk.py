@@ -25,6 +25,9 @@ def verify(apk):
             expected[name] = digest
         if 'libloader.so' not in expected:
             inventory = json.loads(archive.read(runtime + 'inventory.json'))
+            refs = json.loads(archive.read(runtime + 'source-packages.json'))
+            if {k: v['version'] for k, v in refs.items()} != {e['package']: e['version'] for e in inventory}:
+                raise ValueError('Native package source versions differ')
             if {item['file']: item['sha256'] for item in inventory} != expected:
                 raise ValueError('Native package inventory mismatch')
         actual = {path: hashlib.sha256(archive.read(path)).hexdigest()

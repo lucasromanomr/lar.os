@@ -7,20 +7,30 @@ test does not establish compatibility with an Android device.
 
 ## Native Android build
 
-On a clean Debian host with apt, curl, binutils, dpkg and Python 3,
-run `android/runtime/termux.sh "$work"` as an unprivileged user.
-The host must be able to reach the official Termux repository and GitHub.
-The build uses an isolated apt state with the public keys from
+On a clean Linux x86_64 Docker host with git, apt, curl, binutils, dpkg
+and Python 3, use the two runtime build steps in [the build guide](../README.md).
+Run them as a regular user. Provide enough space for the cross compiler,
+build tree and builder image. No privileged container or FUSE mounts are needed.
+
+`minimal.sh` pins the upstream builder by digest and checks out
+[the Termux recipe tree](https://github.com/termux/termux-packages/tree/1e6ed3cb18671944a9fc546e1f0febb84a0a848f/packages/qemu-system-x86-64-headless)
+by commit. The generated `laros-qemu` recipe retains the QEMU source hash,
+patches and ARM64 setjmp preparation. It selects one system target with
+TCG, user networking and no audio or remote display. The custom Debian
+archive in `output` comes from this build. It is not signed by Termux.
+
+`termux.sh` uses an isolated apt state with the public keys from
 [termux-keyring 3.15](https://github.com/termux/termux-packages/tree/1e6ed3cb18671944a9fc546e1f0febb84a0a848f/packages/termux-keyring)
-pinned by SHA-256. Apt checks the signed release, indexes and binaries.
-The script downloads the current aarch64 `qemu-system-aarch64-headless`
-dependency set and extracts the archives without executing package scripts.
-Keep `termux/lists`, `termux/archives` and `termux/packages.sha256` to
-reproduce a particular rolling release. While the exact versions are
-available, preserve their [Termux recipes and patches](https://github.com/termux/termux-packages)
-and their upstream sources. Review all copyright files and supply any
-missing notices and complete corresponding sources before distribution.
-The Debian source archive script below does not cover Termux.
+pinned by SHA-256. Apt checks the signed release, indexes and library
+archives. Package extraction does not run maintainer scripts. The build
+checks the resulting ELF graph for unwanted dependencies, including JACK,
+Berkeley DB and OpenSSL. Keep `recipes`, `output`, `termux/lists`,
+`termux/archives` and `termux/packages.sha256` when reviewing the build.
+The repository rolls forward. Check the source version and revision of
+each library against the recipe for the version actually packaged.
+Review all required notices and supply the complete corresponding sources.
+The Debian source archive script below only covers the GNU development
+emulator. It does not cover the Android runtime or Linux guest.
 
 The Android executable uses `/system/bin/linker64`. It is staged as
 `libqemu.so`. Unversioned libraries keep their names, even if they omit DT_SONAME.

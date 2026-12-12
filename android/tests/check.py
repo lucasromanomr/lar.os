@@ -34,3 +34,44 @@ with tempfile.TemporaryDirectory() as temp:
             continue
         raise AssertionError('Invalid or corrupt package was accepted')
 print('Resources, manifest and cache validation passed')
+
+from runtime.source_index import sources
+
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    record = {'package': 'laros-qemu', 'version': '1'}
+    entry = {'version': '1', 'recipe': 'demo', 'archives': {'https://example.org/source': 'a' * 64}}
+    known = {'laros-qemu': entry}
+    (root / 'demo').mkdir()
+    (root / 'demo/build.sh').write_text('a' * 64)
+    assert sources([record], known, root) == known
+    for items in ([], [dict(record, version='2')], [record, dict(record, package='jack2')]):
+        try:
+            sources(items, known, root)
+        except ValueError:
+            continue
+        raise AssertionError('Unreviewed native package accepted')
+    (root / 'demo/build.sh').write_text('b' * 64)
+    try:
+        sources([record], known, root)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Unreviewed archive hash accepted')
+print('Native source inventory checks passed')
+
+import hashlib
+from collect_sources import fetch as fetch_source
+
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp).resolve()
+    (root / 'archive').write_bytes(b'test')
+    digest = hashlib.sha256(b'test').hexdigest()
+    fetch_source('https://example.org/archive', 'archive', digest, root)
+    try:
+        fetch_source('https://example.org/archive', '../outside', digest, root)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Source path escaped archive')
+print('Source cache checks passed')

@@ -54,13 +54,4 @@ cp "$work"/output/laros-qemu_*_aarch64.deb archives/
     done
 )
 python3 -B "$src/termux_stage.py" "$work"
-cp "$work/recipes/packages/laros-qemu/build.sh" "$work/runtime-notices/emulator-recipe.sh"
-python3 - "$work/runtime-notices/inventory.json" <<'PYTHON'
-import json, sys
-entries = json.load(open(sys.argv[1]))
-packages = {item["package"] for item in entries}
-if "laros-qemu" not in packages or packages.intersection({
-    "jack2", "libdb", "alsa-lib", "pulseaudio", "openssl", "libcurl", "libssh", "libspice-server",
-}):
-    raise SystemExit("Unexpected emulator dependencies")
-PYTHON
+python3 -B "$src/source_index.py" "$work"

@@ -81,3 +81,5 @@ Include the source of the kernel behind the signed image, and the
 does not contain every historical version. Review the exact entries in
 `guest/missing-sources.json` and supply the corresponding licenses, notices
 and source files as applicable. A checksum list alone is not a source offer.
+
+See the [distribution review](DISTRIBUTION.md) before sharing a test build.
