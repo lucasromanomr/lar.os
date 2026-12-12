@@ -1,0 +1,52 @@
+name: Collect Android alpha source archives
+on:
+  push:
+    branches: ['chore/android-alpha-sources']
+permissions:
+  contents: read
+jobs:
+  sources:
+    if: ${{ !github.event.repository.private && github.repository == 'lucasromanomr/lar.os' && github.actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: cd94f1c372c1012d508d32ba731a0604945a9720
+          persist-credentials: false
+      - name: Preserve recipes, patches, scripts and matching server revision
+        run: |
+          mkdir -p "$RUNNER_TEMP/input/runtime-notices" "$RUNNER_TEMP/archives" "$RUNNER_TEMP/out"
+          cp android/runtime/source-packages.json "$RUNNER_TEMP/input/runtime-notices/"
+          git archive --prefix=android-build/ HEAD android docs/features/android-server.md docs/features/android-launcher.md LICENSE.md LICENSING.md .github/workflows/android-owner.yml | gzip -n > "$RUNNER_TEMP/out/android-build.tar.gz"
+          git fetch --no-tags --depth=1 origin dc2fd679927509616a6c53def181d50a1585f0b9
+          git archive --prefix=server/ FETCH_HEAD | gzip -n > "$RUNNER_TEMP/out/laros-server-0.3.4.tar.gz"
+          git init -q "$RUNNER_TEMP/termux"
+          git -C "$RUNNER_TEMP/termux" fetch -q --no-tags --depth 1 https://github.com/termux/termux-packages.git 1e6ed3cb18671944a9fc546e1f0febb84a0a848f
+          git -C "$RUNNER_TEMP/termux" archive --prefix=recipes/ FETCH_HEAD | gzip -n > "$RUNNER_TEMP/out/termux-recipes.tar.gz"
+          node --input-type=module <<'NODE'
+          import {readFileSync,writeFileSync} from "node:fs";
+          import {createHash} from "node:crypto";
+          const entry=JSON.parse(readFileSync("web/package-lock.json")).packages["node_modules/@novnc/novnc"];
+          const bytes = Buffer.from(await (await fetch(entry.resolved)).arrayBuffer());
+          if (entry.integrity !== "sha512-"+createHash("sha512").update(bytes).digest("base64")) throw Error("noVNC hash");
+          writeFileSync(process.env.RUNNER_TEMP+"/out/novnc-"+entry.version+".tgz", bytes);
+          NODE
+      - name: Collect and validate signed and historical source references
+        run: |
+          python3 -B android/collect_sources.py "$RUNNER_TEMP/input" "$RUNNER_TEMP/archives"
+          cd "$RUNNER_TEMP/archives"
+          tar -cf - --sort=name --owner=0 --group=0 --mtime=@0 native historical pool | split -b 384M -d - "$RUNNER_TEMP/out/android-upstream.tar.part-"
+          cat "$RUNNER_TEMP/out"/android-upstream.tar.part-* | tar -tf - > "$RUNNER_TEMP/out/UPSTREAM.txt"
+          cd "$RUNNER_TEMP/out"
+          sha256sum * > ../SOURCE-SHA256SUMS
+          mv ../SOURCE-SHA256SUMS .
+          sha256sum -c SOURCE-SHA256SUMS
+      - name: Upload to owner draft and compare fresh copies
+        env:
+          DRAFT: '479927467'
+          TAG: untagged-5ce3164b8ef7a17cf9d0
+          GH_TOKEN: ${{ github.token }}
+        run: android/stage-draft.sh "$RUNNER_TEMP/out"/*
