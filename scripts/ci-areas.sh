@@ -40,7 +40,7 @@ while IFS= read -r -d '' path; do
       docker=true ;;
   esac
   case $path in
-    web/src/design/* | web/src/*.css | web/scripts/check-design-system*.mjs | web/package.json | web/package-lock.json)
+    web/src/* | web/scripts/check-design-system*.mjs | web/package.json | web/package-lock.json)
       design=true ;;
   esac
   case $path in

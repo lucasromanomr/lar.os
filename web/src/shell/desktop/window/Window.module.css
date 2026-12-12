@@ -58,6 +58,7 @@
   inset: 0;
   z-index: 10;
   border-radius: inherit;
+  corner-shape: inherit;
   cursor: pointer;
 }
 
@@ -99,7 +100,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: calc(60px * var(--density));
+  height: var(--header-height);
   flex: none;
   padding: 0 var(--space-4) 0 var(--space-5);
   user-select: none;
@@ -118,6 +119,12 @@
 
 .window:not(.focused) .title {
   color: var(--label-2);
+}
+
+/* Keep the entire button target above the window's resize strips. */
+.controls,
+.accessory {
+  z-index: 3;
 }
 
 .controls {
@@ -190,6 +197,6 @@
 }
 
 :global([data-immersive]) .window[data-zone="maximize"] .titleBar {
-  height: calc(60px * var(--density) + var(--safe-top));
+  height: calc(var(--header-height) + var(--safe-top));
   padding-top: var(--safe-top);
 }

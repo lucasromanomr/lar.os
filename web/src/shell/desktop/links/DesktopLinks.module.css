@@ -9,7 +9,8 @@
   width: calc(88px * var(--icon-scale));
   height: calc(100px * var(--icon-scale));
   padding: var(--space-1);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   color: var(--on-wallpaper);
   text-decoration: none;
   pointer-events: auto;
@@ -48,7 +49,8 @@
   width: calc(52px * var(--icon-scale));
   height: calc(52px * var(--icon-scale));
   border: 1.5px dashed color-mix(in srgb, var(--on-wallpaper) 70%, transparent);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
 }
 
 .plus svg {

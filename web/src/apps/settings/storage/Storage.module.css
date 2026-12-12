@@ -8,7 +8,8 @@
 .banner {
   --sq-r: var(--radius-md);
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
   font-weight: var(--weight-medium);
@@ -25,7 +26,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding-top: 2px;
+  padding-top: var(--space-0-5);
   white-space: normal;
 }
 
@@ -40,7 +41,7 @@
   content: "";
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   border: 2px solid var(--label-3);
 }
 

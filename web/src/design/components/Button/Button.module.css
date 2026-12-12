@@ -5,9 +5,11 @@
   gap: var(--space-2);
   height: var(--control-md);
   padding: 0 var(--space-4);
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-action-md);
+  corner-shape: squircle;
   font-weight: var(--weight-semibold);
   white-space: nowrap;
+  text-decoration: none;
   transition: background-color var(--duration-fast), box-shadow var(--duration-fast), scale var(--duration-base) var(--ease-spring),
     opacity var(--duration-fast), filter var(--duration-fast);
 }
@@ -31,9 +33,9 @@
   opacity: 0.45;
 }
 
-.sm { height: var(--control-sm); padding: 0 var(--space-3); font-size: var(--text-footnote); }
+.sm { border-radius: var(--corner-action-sm); corner-shape: squircle; height: var(--control-sm); padding: 0 var(--space-3); font-size: var(--text-footnote); }
 .md { font-size: var(--text-body); }
-.lg { height: var(--control-lg); padding: 0 var(--space-5); font-size: var(--text-callout); }
+.lg { border-radius: var(--corner-action-lg); corner-shape: squircle; height: var(--control-lg); padding: 0 var(--space-5); font-size: var(--text-callout); }
 
 @media (pointer: coarse) {
   .button { min-inline-size: var(--tap); min-block-size: var(--tap); }
@@ -42,16 +44,16 @@
 /* A light top edge and a soft shadow of its own colour: the main action reads as raised.
    Built on --accent-fill, which keeps white text readable on any accent. */
 .primary {
-  background: linear-gradient(180deg, color-mix(in srgb, white 14%, var(--accent-fill)), var(--accent-fill));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 14%, var(--accent-fill)), var(--accent-fill));
   color: var(--label-on-accent);
-  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.25), 0 1px 2px color-mix(in srgb, var(--accent-fill) 30%, transparent);
+  box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--paper) 25%, transparent), 0 1px 2px color-mix(in srgb, var(--accent-fill) 30%, transparent);
 }
 .primary:hover:not(:disabled) {
   background: var(--accent-fill-hover);
-  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.25), 0 3px 10px -2px color-mix(in srgb, var(--accent-fill) 45%, transparent);
+  box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--paper) 25%, transparent), 0 3px 10px -2px color-mix(in srgb, var(--accent-fill) 45%, transparent);
 }
 
-.secondary { background: var(--fill); color: var(--label); }
+.secondary { color: var(--label); background: var(--fill); color: var(--label); }
 .secondary:hover:not(:disabled) { background: var(--fill-strong); }
 
 .plain { color: var(--accent); padding-inline: var(--space-2); }

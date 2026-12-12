@@ -27,13 +27,13 @@
 .icon {
   display: inline-flex;
   flex: none;
-  filter: drop-shadow(0 12px 22px color-mix(in srgb, var(--tone-b) 40%, transparent)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.12));
+  filter: drop-shadow(0 12px 22px color-mix(in srgb, var(--tone-b) 40%, transparent)) drop-shadow(0 2px 4px color-mix(in srgb, var(--ink) 12%, transparent));
 }
 
 .heroText {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -71,7 +71,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
   padding-inline: var(--space-2);
   text-align: center;
@@ -161,7 +161,7 @@
 .fact {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
   padding: var(--space-3) var(--space-4);
   box-shadow: 0.5px 0.5px 0 0 var(--separator);
@@ -193,7 +193,7 @@
 
   .iconTile {
     --size: 88px !important;
-    --sq-r: 20px !important;
+    --sq-r: var(--radius-xl) !important;
   }
 
   .name {

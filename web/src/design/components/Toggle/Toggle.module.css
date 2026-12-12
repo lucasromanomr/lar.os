@@ -1,58 +1,59 @@
 .toggle {
+  --thumb: calc(var(--control-switch-height) - 4px);
   appearance: none;
   position: relative;
-  width: 40px;
-  height: 24px;
+  flex: none;
+  width: var(--control-switch-width);
+  height: var(--control-switch-height);
   margin: 0;
-  border-radius: var(--radius-full);
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .toggle { min-block-size: var(--tap); }
+}
+
+/* Only the track is painted. The entire checkbox receives pointer input. */
+.toggle::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  translate: 0 -50%;
+  height: var(--control-switch-height);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: var(--fill-strong);
   transition: background-color var(--duration-base) var(--ease-out), box-shadow var(--duration-fast);
-  flex: none;
 }
 
-.toggle:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-ring);
+.toggle:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* Held down, the thumb stretches toward where it will go, like a physical switch. */
-.toggle:active:not(:disabled)::after {
-  width: 26px;
-}
-
-.toggle:checked:active:not(:disabled)::after {
-  transform: translateX(10px);
-}
+.toggle:checked::before { background: var(--green); }
 
 .toggle::after {
   content: "";
   position: absolute;
-  top: 2px;
+  top: 50%;
   left: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-  transition: transform var(--duration-base) var(--ease-spring), width var(--duration-base) var(--ease-spring);
+  translate: 0 -50%;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: var(--radius-circle);
+  background: var(--paper);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--ink) 20%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: transform var(--duration-base) var(--ease-spring), scale var(--duration-base) var(--ease-spring);
 }
 
-.toggle:checked {
-  background: var(--green);
-}
+.toggle:active:not(:disabled)::after { scale: 0.94; }
 
 .toggle:checked::after {
-  transform: translateX(16px);
+  transform: translateX(calc(var(--control-switch-width) - var(--control-switch-height)));
 }
 
-.toggle:disabled {
-  opacity: 0.45;
-}
-
-@media (pointer: coarse) {
-  .toggle { width: 51px; height: 31px; }
-  .toggle::after { width: 27px; height: 27px; }
-  .toggle:checked::after { transform: translateX(20px); }
-  .toggle:active:not(:disabled)::after { width: 34px; }
-  .toggle:checked:active:not(:disabled)::after { transform: translateX(13px); }
-}
+.toggle:disabled { opacity: 0.45; }

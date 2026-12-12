@@ -31,7 +31,8 @@
   width: 100%;
   min-height: 28px;
   padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   color: var(--label);
   font-size: var(--text-body);
   text-align: left;

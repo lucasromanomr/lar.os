@@ -5,8 +5,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 48px 48px 120px;
-  background: light-dark(rgb(255 255 255 / 0.25), rgb(0 0 0 / 0.35));
+  padding: var(--space-12) var(--space-12) calc(3 * var(--space-10));
+  background: light-dark(color-mix(in srgb, var(--paper) 25%, transparent), color-mix(in srgb, var(--ink) 35%, transparent));
   -webkit-backdrop-filter: blur(40px) saturate(160%);
   backdrop-filter: blur(40px) saturate(160%);
   animation: show var(--duration-base) var(--ease-out);
@@ -25,9 +25,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, 120px);
   justify-content: center;
-  gap: 28px 24px;
+  gap: var(--space-7) var(--space-6);
   width: min(960px, 100%);
-  margin-top: 56px;
+  margin-top: var(--space-14);
 }
 
 .app {
@@ -37,9 +37,10 @@
   gap: var(--space-2);
   width: 100%;
   padding: var(--space-2);
-  border-radius: var(--radius-lg);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
   font-weight: var(--weight-medium);
-  text-shadow: 0 1px 2px light-dark(rgb(255 255 255 / 0.6), rgb(0 0 0 / 0.5));
+  text-shadow: 0 1px 2px light-dark(color-mix(in srgb, var(--paper) 60%, transparent), color-mix(in srgb, var(--ink) 50%, transparent));
   transition: transform var(--duration-base) var(--ease-spring);
 }
 
@@ -52,7 +53,7 @@
 }
 
 .empty {
-  margin-top: 56px;
+  margin-top: var(--space-14);
   color: var(--label-2);
 }
 
@@ -73,6 +74,6 @@
   z-index: 1;
   translate: -50% -50%;
   scale: 1.08;
-  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.3));
+  filter: drop-shadow(0 12px 24px color-mix(in srgb, var(--ink) 30%, transparent));
   pointer-events: none;
 }

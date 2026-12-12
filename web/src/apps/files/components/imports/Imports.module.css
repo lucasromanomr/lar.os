@@ -46,7 +46,7 @@
 
 .body {
   display: grid;
-  gap: 3px;
+  gap: var(--space-0-75);
   flex: 1;
   min-width: 0;
 }
@@ -67,7 +67,7 @@
 
 .errors > ul {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   margin-top: var(--space-1);
   list-style: none;
 }

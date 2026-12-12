@@ -25,7 +25,7 @@
 .statValue {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-1-5);
   font-family: var(--font-display);
   font-size: var(--text-title1);
   font-weight: var(--weight-bold);
@@ -148,8 +148,8 @@
 .diskSub {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-top: 4px;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
 }
 
 @container (max-width: 620px) {
@@ -160,7 +160,8 @@
   .tabs {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    border-radius: var(--radius-lg);
+    border-radius: var(--corner-lg);
+    corner-shape: squircle;
   }
 }
 

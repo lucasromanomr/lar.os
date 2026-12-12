@@ -1,9 +1,10 @@
 .track {
   display: inline-flex;
-  gap: 2px;
+  gap: var(--space-0-5);
   max-width: 100%;
-  padding: 3px;
-  border-radius: var(--radius-full);
+  padding: var(--space-0-75);
+  border-radius: var(--corner-segments);
+  corner-shape: squircle;
   background: var(--fill);
   /* Too many options for a narrow panel: scroll sideways instead of spilling out. */
   overflow-x: auto;
@@ -16,9 +17,10 @@
 }
 
 .segment {
-  height: calc(var(--control-md) - 6px);
+  height: calc(var(--control-md) - 2 * var(--space-0-75));
   padding: 0 var(--space-4);
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-selection);
+  corner-shape: squircle;
   font-weight: var(--weight-medium);
   color: var(--label-2);
   white-space: nowrap;
@@ -48,4 +50,9 @@
   color: var(--label);
   font-weight: var(--weight-semibold);
   box-shadow: var(--shadow-sm);
+}
+
+.field {
+  min-inline-size: 0;
+  inline-size: 100%;
 }

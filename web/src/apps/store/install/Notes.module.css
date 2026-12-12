@@ -3,7 +3,8 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: var(--fill);
 }
 
@@ -30,7 +31,8 @@
 
 .text code {
   padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   font-family: var(--font-mono);
   background: var(--fill-2);
 }

@@ -12,7 +12,8 @@
 /* The account card on the iPhone list sits in a rounded group like the rows under it. */
 .profileCard {
   padding: var(--space-1) var(--space-1) 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
   background: var(--surface);
 }
 
@@ -30,7 +31,7 @@
 }
 
 .heroLine {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   color: var(--label-2);
   font-weight: var(--weight-medium);
 }
@@ -84,12 +85,13 @@
 
 .themePreview i {
   position: absolute;
-  border-radius: 6px;
-  background: rgb(255 255 255 / 0.7);
+  border-radius: var(--corner-xs);
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
 }
 
 .themePreview[data-preview="dark"] i {
-  background: rgb(40 40 46 / 0.75);
+  background: var(--theme-preview-dark);
 }
 
 .themeOption[aria-checked="true"] .themePreview {
@@ -106,9 +108,9 @@
 .swatch {
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--swatch);
-  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.15);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 15%, transparent);
 }
 
 .swatch[aria-checked="true"] {

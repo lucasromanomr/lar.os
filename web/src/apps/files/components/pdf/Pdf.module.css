@@ -13,8 +13,9 @@
 .page {
   flex: none;
   position: relative;
-  background: #fff; /* paper is white in both themes, like the page itself */
-  border-radius: var(--radius-sm);
+  background: var(--paper); /* paper is white in both themes, like the page itself */
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   box-shadow: var(--shadow-md);
   overflow: hidden;
 }

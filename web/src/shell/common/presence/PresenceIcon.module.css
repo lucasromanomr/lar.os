@@ -23,15 +23,17 @@
   bottom: 9%;
   height: 5px;
   overflow: hidden;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, black 35%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, white 30%, transparent);
+  border-radius: var(--corner-tiny);
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 30%, transparent);
 
   & > span {
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: white;
+    corner-shape: inherit;
+    background: var(--paper);
     transition: width var(--duration-slow) var(--ease-out);
   }
 }
@@ -45,10 +47,10 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  color: white;
+  border-radius: var(--radius-circle);
+  color: var(--paper);
   background: var(--c);
-  box-shadow: 0 0 0 2px color-mix(in srgb, white 85%, transparent), var(--shadow-sm);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--paper) 85%, transparent), var(--shadow-sm);
   animation: badge-in var(--duration-base) var(--ease-spring);
 
   & svg {
@@ -57,7 +59,7 @@
   }
 }
 
-.neutral { --c: color-mix(in srgb, var(--label) 55%, #888); }
+.neutral { --c: color-mix(in srgb, var(--label) 55%, var(--presence-neutral)); }
 .accent { --c: var(--accent); }
 .success { --c: var(--success); }
 .warning { --c: var(--warning); }
@@ -73,6 +75,6 @@
 }
 
 @keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, white 85%, transparent), 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent); }
-  50% { box-shadow: 0 0 0 2px color-mix(in srgb, white 85%, transparent), 0 0 0 6px transparent; }
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--paper) 85%, transparent), 0 0 0 0 color-mix(in srgb, var(--c) 55%, transparent); }
+  50% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--paper) 85%, transparent), 0 0 0 6px transparent; }
 }

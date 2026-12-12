@@ -24,7 +24,8 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
   transition: background-color var(--duration-fast);
 }
 
@@ -42,7 +43,7 @@
 .divider {
   width: 1px;
   height: 36px;
-  margin: 0 2px;
+  margin: 0 var(--space-0-5);
   background: var(--separator);
 }
 
@@ -66,8 +67,9 @@
   position: relative;
   display: grid;
   place-items: center;
-  padding: 4px;
-  border-radius: var(--radius-lg);
+  padding: var(--space-1);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
   transition: transform var(--duration-base) var(--ease-spring), background-color var(--duration-fast);
 }
 
@@ -98,7 +100,8 @@
   translate: -50% 0;
   width: 14px;
   height: 3px;
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-hairline);
+  corner-shape: squircle;
   background: var(--label-2);
 }
 
@@ -126,7 +129,7 @@
 
 /* An app dragged from the desktop or the launcher is over the Dock: it will land here. */
 .dock[data-drop] {
-  box-shadow: 0 0 0 2px var(--accent), var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 0.25));
+  box-shadow: 0 0 0 2px var(--accent), var(--shadow-lg, 0 12px 32px color-mix(in srgb, var(--ink) 25%, transparent));
   scale: 1.03;
 }
 

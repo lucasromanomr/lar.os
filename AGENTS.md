@@ -186,6 +186,8 @@ A new variable: add the field to `Config`, a row to this table and a default tha
 
 ## 7. Web UI (`web/`)
 
+Use [laros-ui](.agents/skills/laros-ui/SKILL.md) for interface changes and UX reviews.
+
 - React (latest) + Vite (latest) + strict TypeScript 7. Components on Radix primitives (`radix-ui`) with our own styling; nothing copied from Home io.
 - Look and feel: macOS on desktop (menu bar, Dock, windows with traffic lights and snapping, Finder, System Settings), iOS/iPadOS on handheld, with continuous (squircle) corners. See `docs/features/desktop.md` and `docs/features/design-system.md`.
 - **Design system** in `web/src/design/`: tokens, squircle, primitives (components) and layouts. Apps import only from `@/design`; one component per folder with `.tsx` + `.module.css` + test; no colour, spacing or radius outside the tokens.

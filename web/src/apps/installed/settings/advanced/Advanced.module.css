@@ -11,7 +11,8 @@
 .empty {
   margin: 0;
   padding: var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: var(--fill-2);
   color: var(--label-2);
   font-size: var(--text-footnote);
@@ -47,7 +48,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
-  border-radius: var(--sq-r);
+  border-radius: calc(var(--sq-r) * var(--sq-scale));
+  corner-shape: squircle;
   background: var(--fill-2);
 }
 
@@ -92,7 +94,7 @@
     white-space: nowrap;
   }
 
-  .remove { align-self: end; margin-bottom: 2px; }
+  .remove { align-self: end; margin-bottom: var(--space-0-5); }
 }
 
 .toggle {

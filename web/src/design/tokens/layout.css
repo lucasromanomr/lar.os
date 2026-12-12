@@ -3,27 +3,64 @@
   /* Settings > Appearance > Density scales spacing, controls and chrome (data-density). */
   --density: 1;
 
+  --space-0-25: calc(1px * var(--density));
+  --space-0-5: calc(2px * var(--density));
+  --space-0-75: calc(3px * var(--density));
   --space-1: calc(4px * var(--density));
+  --space-1-5: calc(6px * var(--density));
   --space-2: calc(8px * var(--density));
+  --space-2-5: calc(10px * var(--density));
   --space-3: calc(12px * var(--density));
   --space-4: calc(16px * var(--density));
   --space-5: calc(20px * var(--density));
   --space-6: calc(24px * var(--density));
+  --space-7: calc(28px * var(--density));
   --space-8: calc(32px * var(--density));
   --space-10: calc(40px * var(--density));
+  --space-12: calc(48px * var(--density));
+  --space-14: calc(56px * var(--density));
 
+  --radius-hairline: 1px;
+  --radius-micro: 2px;
+  --radius-tiny: 3px;
+  --radius-circle: 50%;
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 22px;
   --radius-2xl: 28px;
-  --radius-full: 999px;
 
+  /* Pre-scaled radii for CSS modules, including corners on only one edge. */
+  --sq-scale: 1;
+  --corner-hairline: calc(var(--radius-hairline) * var(--sq-scale));
+  --corner-micro: calc(var(--radius-micro) * var(--sq-scale));
+  --corner-tiny: calc(var(--radius-tiny) * var(--sq-scale));
+  --corner-xs: calc(var(--radius-xs) * var(--sq-scale));
+  --corner-sm: calc(var(--radius-sm) * var(--sq-scale));
+  --corner-md: calc(var(--radius-md) * var(--sq-scale));
+  --corner-lg: calc(var(--radius-lg) * var(--sq-scale));
+  --corner-xl: calc(var(--radius-xl) * var(--sq-scale));
+  --corner-2xl: calc(var(--radius-2xl) * var(--sq-scale));
+  --radius-field: var(--radius-lg);
+  --corner-segments: var(--corner-lg);
+  --corner-selection: calc(var(--corner-segments) - var(--space-0-75));
+  --corner-action-sm: var(--radius-md);
+  --corner-action-md: var(--radius-md);
+  --corner-action-lg: var(--radius-lg);
+  --control-min: 0px;
+
+  --control-switch-width: 40px;
+  --control-switch-height: 24px;
+  --control-clear: 24px;
+  --control-chevron: 14px;
   --control-sm: calc(26px * var(--density));
   --control-md: calc(32px * var(--density));
   --control-lg: calc(40px * var(--density));
   --tap: 44px;
+  --header-height: clamp(40px, calc(44px * var(--density)), 48px);
+  --header-inset: var(--space-1);
+  --header-content-gap: var(--space-3);
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -55,6 +92,10 @@
 
 @media (pointer: coarse) {
   :root {
+    --control-min: var(--tap);
+    --header-height: calc(var(--tap) + 8px);
+    --control-switch-width: 51px;
+    --control-switch-height: 31px;
     --control-sm: calc(32px * var(--density));
     --control-md: calc(40px * var(--density));
     --control-lg: calc(48px * var(--density));
@@ -76,3 +117,14 @@
 :root[data-dock-icon-size="small"] { --dock-icon-scale: 0.88; }
 :root[data-dock-icon-size="large"] { --dock-icon-scale: 1.15; }
 :root[data-dock-icon-size="xlarge"] { --dock-icon-scale: 1.3; }
+
+@supports (corner-shape: squircle) {
+  :root {
+    --sq-scale: 1.6;
+    /* Keep the vertical arc within the control. A longer horizontal arc softens
+       the shoulders even on short buttons where equal radii would be clamped. */
+    --corner-action-sm: calc(max(var(--control-sm), var(--control-min)) * 0.68) / 50%;
+    --corner-action-md: calc(max(var(--control-md), var(--control-min)) * 0.68) / 50%;
+    --corner-action-lg: calc(max(var(--control-lg), var(--control-min)) * 0.68) / 50%;
+  }
+}

@@ -1,14 +1,15 @@
 .tip {
   z-index: 10001;
   max-width: 240px;
-  padding: 4px 9px;
-  border-radius: var(--radius-sm);
-  background: light-dark(rgb(30 30 34 / 0.92), rgb(240 240 245 / 0.94));
-  color: light-dark(#fff, #111);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
+  background: light-dark(var(--tooltip-dark), var(--tooltip-light));
+  color: light-dark(var(--paper), var(--tooltip-ink));
   font-size: var(--text-footnote);
   font-weight: var(--weight-medium);
   line-height: 1.3;
-  box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.35);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--ink) 35%, transparent);
   pointer-events: none;
   user-select: none;
   transform-origin: var(--radix-tooltip-content-transform-origin);

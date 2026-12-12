@@ -64,7 +64,8 @@
 .thumb {
   --sq-r: var(--radius-xs);
   overflow: hidden;
-  border-radius: var(--radius-xs);
+  border-radius: var(--corner-xs);
+  corner-shape: squircle;
   background: var(--fill-2);
   box-shadow: 0 0 0 0.5px var(--border), var(--shadow-sm);
 }
@@ -81,9 +82,9 @@
   width: 30%;
   height: 30%;
   padding: 4%;
-  border-radius: 50%;
-  color: white;
-  background: rgb(0 0 0 / 45%);
+  border-radius: var(--radius-circle);
+  color: var(--paper);
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
 .thumb img {
@@ -106,8 +107,9 @@
   max-width: var(--size);
   max-height: var(--size);
   object-fit: contain;
-  border-radius: 2px;
-  background: white;
+  border-radius: var(--corner-micro);
+  corner-shape: squircle;
+  background: var(--paper);
   box-shadow: 0 0 0 0.5px var(--border), var(--shadow-sm);
 }
 

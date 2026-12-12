@@ -59,7 +59,8 @@
 
 .inner:has(.main:focus-visible) {
   box-shadow: 0 0 0 3px var(--focus-ring);
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
 }
 
 /* A clickable row lights up as a soft pill under the pointer and darkens while pressed. */
@@ -72,7 +73,8 @@
   position: absolute;
   inset: 2px calc(-1 * var(--space-3));
   z-index: -1;
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: var(--fill-2);
   opacity: 0;
   scale: 0.98;

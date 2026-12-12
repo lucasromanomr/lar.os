@@ -28,7 +28,7 @@
   font-size: var(--text-title3);
   font-weight: var(--weight-semibold);
   color: var(--on-wallpaper);
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 35%, transparent);
   min-width: 0;
 }
 
@@ -45,7 +45,7 @@
   place-items: center;
   width: var(--tap);
   height: var(--tap);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   color: var(--label);
   box-shadow: var(--shadow-sm);
 }
@@ -61,7 +61,7 @@
   place-items: center;
   width: var(--tap);
   height: var(--tap);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--accent-fill);
   color: var(--label-on-accent);
   font-size: var(--text-title3);
@@ -137,7 +137,7 @@ a.gridApp {
   font-weight: var(--weight-medium);
   color: var(--on-wallpaper);
   /* Two shadows: a tight one for the letter edges and a soft halo for pale wallpaper. */
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55), 0 0 8px rgb(0 0 0 / 0.3);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 55%, transparent), 0 0 8px color-mix(in srgb, var(--ink) 30%, transparent);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -210,17 +210,21 @@ a.gridApp {
 .screenBar {
   display: flex;
   align-items: center;
-  height: 56px;
+  height: var(--header-height);
   padding: 0 var(--space-3);
   flex: none;
 }
 
 .screenSpacer {
-  width: var(--control-md);
+  width: max(var(--control-md), var(--control-min));
 }
 
 .screenTitle {
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center;
   font-size: var(--text-headline);
   font-weight: var(--weight-semibold);

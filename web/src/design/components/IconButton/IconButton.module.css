@@ -1,7 +1,7 @@
 .button {
   display: inline-grid;
   place-items: center;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   color: var(--label);
   transition: background-color var(--duration-fast), color var(--duration-fast), scale var(--duration-base) var(--ease-spring),
     opacity var(--duration-fast);

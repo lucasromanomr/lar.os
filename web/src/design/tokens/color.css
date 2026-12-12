@@ -85,3 +85,18 @@
   --swatch-green: #23963f;
   --swatch-graphite: #6e6e73;
 }
+
+/* Fixed contrast for media, QR codes, overlays and theme previews. */
+:root {
+  --paper: #fff;
+  --ink: #000;
+  --tooltip-ink: #111;
+  --presence-neutral: #888;
+  --wallpaper-day: #e9b88f;
+  --wallpaper-night: #141a2e;
+  --wallpaper-custom: #1c2230;
+  --theme-preview-dark: rgb(40 40 46 / 0.75);
+  --tooltip-dark: rgb(30 30 34 / 0.92);
+  --tooltip-light: rgb(240 240 245 / 0.94);
+  --widget-sun-ink: rgb(40 30 0);
+}
