@@ -4,6 +4,8 @@ import { ExternalLink } from "@/design/icons";
 import { isMessageKey, locale, t } from "@/i18n";
 import directory from "./directory.json";
 import { categoryName } from "./logic";
+import { DeviceGuide } from "./devices/DeviceGuide";
+import { guideFor } from "./devices/guides";
 import styles from "./Directory.module.css";
 
 const categories = [...new Set(directory.apps.map((app) => app.category))];
@@ -18,13 +20,18 @@ function purpose(repo: string) {
   return isMessageKey(key) ? t(key) : "";
 }
 
+function guideTitle(repo: string) {
+  const guide = guideFor(repo);
+  return guide ? t(`devices.${guide.id}.title`) : "";
+}
+
 /** An offline reading list. Project links never grant a third party an install action. */
 export function AppDirectory({ onClose }: { onClose: () => void }) {
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
   const term = fold(query.trim());
   const matches = directory.apps.filter((app) =>
-    (!category || category === app.category) && fold([app.name, categoryName(app.category), purpose(app.repo)].join(" ")).includes(term),
+    (!category || category === app.category) && fold([app.name, categoryName(app.category), purpose(app.repo), guideTitle(app.repo)].join(" ")).includes(term),
   );
   const options = categories.map((value) => ({ value, label: categoryName(value) }));
   return (
@@ -42,7 +49,7 @@ export function AppDirectory({ onClose }: { onClose: () => void }) {
           const apps = matches.filter((app) => app.category === group);
           return apps.length > 0 && (
             <Section key={group} inset={false} title={categoryName(group)} layout="grid" minItemWidth={310}>
-              {apps.map((app) => <Project key={app.repo} app={app} />)}
+              {apps.map((app) => <Project key={app.repo} app={app} onClose={onClose} />)}
             </Section>
           );
         })}
@@ -51,7 +58,8 @@ export function AppDirectory({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Project({ app }: { app: typeof directory.apps[number] }) {
+function Project({ app, onClose }: { app: typeof directory.apps[number]; onClose: () => void }) {
+  const guide = guideFor(app.repo);
   const releases = `https://github.com/${app.repo}/releases`;
   return (
     <Card as="article" className={styles.project}>
@@ -63,6 +71,7 @@ function Project({ app }: { app: typeof directory.apps[number] }) {
         </a>
         <time dateTime={app.released}>{date.format(new Date(app.released))}</time>
       </div>
+      {guide && <DeviceGuide project={app.name} guide={guide} closeDirectory={onClose} />}
       <div className={styles.links}>
         <LinkButton size="sm" href={app.guide} target="_blank" rel="noopener noreferrer">{t("apps.store.directory.docs")}</LinkButton>
         <LinkButton size="sm" variant="plain" icon={<ExternalLink aria-hidden="true" />} href={`${releases}/latest`} target="_blank" rel="noopener noreferrer">
