@@ -36,7 +36,10 @@ The latest recovery points link a plan, snapshot, timestamp, version, exact imag
 digests and fingerprints of the accepted configuration. Compose text and environment
 values remain inside the encrypted copy. Points refer to snapshots in the plan's
 repository. Retention, deletion or loss of the disk can make them unavailable.
-LarOS checks the repository again before recovering.
+LarOS checks the repository again before recovering. A dedicated restic tag
+distinguishes these recovery points from ordinary app snapshots. The Backups
+page can export a point or recover it to a separate folder. Only the app's
+protection panel can put it back in place, after checking the image and data.
 
 An administrator can recover a point into a separate folder in Files even when
 Docker is unavailable. This leaves the live app alone. Protect that folder because

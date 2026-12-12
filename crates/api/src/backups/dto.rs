@@ -84,6 +84,7 @@ impl From<PlanOverview> for PlanDto {
 pub enum SubjectKindDto {
     System,
     App,
+    AppUpdate,
     AppSettings,
     AppList,
     Files,
@@ -107,6 +108,7 @@ impl From<&Subject> for SubjectDto {
             Subject::AppList => (SubjectKindDto::AppList, String::new()),
             Subject::Files => (SubjectKindDto::Files, String::new()),
             Subject::App(id) => (SubjectKindDto::App, id.as_str().to_owned()),
+            Subject::AppUpdate(id) => (SubjectKindDto::AppUpdate, id.as_str().to_owned()),
             Subject::AppSettings(id) => (SubjectKindDto::AppSettings, id.as_str().to_owned()),
             Subject::Folder(p) => (SubjectKindDto::Folder, p.to_string()),
         };

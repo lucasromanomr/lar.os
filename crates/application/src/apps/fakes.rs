@@ -58,6 +58,7 @@ impl AppRepository for Repo {
 pub struct Engine {
     pub containers: Option<Vec<AppContainer>>,
     pub usage: Vec<ContainerUsage>,
+    pub binds: Mutex<std::collections::HashMap<String, Vec<std::path::PathBuf>>>,
     pub calls: Mutex<Vec<String>>,
 }
 
@@ -74,6 +75,18 @@ impl Engine {
 impl ContainerEngine for Engine {
     async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError> {
         self.containers.clone().ok_or(DomainError::Unavailable("docker"))
+    }
+    async fn project_bind_sources(
+        &self,
+        project: &ComposeProject,
+    ) -> Result<Vec<std::path::PathBuf>, DomainError> {
+        Ok(self
+            .binds
+            .lock()
+            .unwrap()
+            .get(project.as_str())
+            .cloned()
+            .unwrap_or_default())
     }
     async fn control(&self, project: &ComposeProject, action: ContainerAction) -> Result<(), DomainError> {
         self.up()?;

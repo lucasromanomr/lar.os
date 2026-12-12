@@ -83,9 +83,7 @@ impl ControlApp {
         let operation = self.reserve(id)?;
         super::require(self.repo.as_ref(), id).await?;
         if action != ContainerAction::Stop {
-            if let Some(files) = &self.storage {
-                files.active_data(id).await?;
-            }
+            self.check_storage(id).await?;
             let links = self.repo.dependencies().await?;
             let order = links.startup(id)?;
             if !order.is_empty() {
@@ -93,6 +91,27 @@ impl ControlApp {
             }
         }
         self.engine.control(&id.project(), action).await
+    }
+
+    async fn check_storage(&self, id: &AppId) -> Result<(), DomainError> {
+        let Some(files) = &self.storage else { return Ok(()) };
+        let Some(active) = files.active_data(id).await? else {
+            return Ok(());
+        };
+        // A move can be interrupted after recording the new disk but before
+        // Compose replaces the stopped containers. Start reuses those mounts.
+        let original = files.data_dir(id);
+        let sources = self.engine.project_bind_sources(&id.project()).await?;
+        if !sources.iter().any(|path| path.starts_with(&active))
+            || sources.iter().any(|path| path.starts_with(&original))
+        {
+            return Err(DomainError::conflict(
+                "app_storage_mismatch",
+                "the containers do not use the active data folder",
+            )
+            .with("app", id));
+        }
+        Ok(())
     }
 
     async fn prepare(&self, operation: &Operation<'_>, order: &[AppId]) -> Result<(), DomainError> {
@@ -105,14 +124,12 @@ impl ControlApp {
             .collect::<Result<Vec<_>, _>>()?;
         let installed = self.repo.list().await?;
         for id in order {
-            if let Some(files) = &self.storage {
-                files.active_data(id).await?;
-            }
             if !installed.iter().any(|app| &app.id == id) {
                 return Err(
                     DomainError::conflict("app_dependency_missing", "dependency missing").with("app", id),
                 );
             }
+            self.check_storage(id).await?;
         }
         let start = Instant::now();
         for id in order {

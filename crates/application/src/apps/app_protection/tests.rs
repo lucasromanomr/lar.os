@@ -107,7 +107,7 @@ async fn setup(state: ContainerState, fail: bool) -> Setup {
     let mut rt = apps.runtime();
     let docker = Arc::new(Docker(Mutex::new(state), Mutex::default()));
     rt.engine = docker.clone();
-    let subject = Subject::App(id.clone());
+    let subject = Subject::AppUpdate(id.clone());
     let mut backups = world(FakeEngine {
         fail_tag: fail.then(|| subject.tag()),
         snapshots: Mutex::new(vec![Snapshot {

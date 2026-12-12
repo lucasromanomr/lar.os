@@ -163,7 +163,7 @@ impl BackupEngine for ResticEngine {
         let out = self.restic(repo, dir).run(&args, None).await?;
         // Exit 3: a snapshot was made, but some files could not be read.
         // An app snapshot may gate an update. A partial snapshot can never authorize it.
-        if out.code == Some(3) && !matches!(subject, Subject::App(_)) {
+        if out.code == Some(3) && !matches!(subject, Subject::App(_) | Subject::AppUpdate(_)) {
             tracing::warn!(item = %tag, "backup: some files could not be read");
         } else if !out.ok() {
             return Err(out.error());

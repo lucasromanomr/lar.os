@@ -95,6 +95,24 @@ impl ContainerEngine for BollardEngine {
         Ok(list.into_iter().filter_map(to_container).collect())
     }
 
+    async fn project_bind_sources(
+        &self,
+        project: &ComposeProject,
+    ) -> Result<Vec<std::path::PathBuf>, DomainError> {
+        self.project_containers(project)
+            .await?
+            .into_iter()
+            .flat_map(|container| container.mounts.unwrap_or_default())
+            .filter(|mount| mount.typ.as_deref() == Some("bind"))
+            .map(|mount| {
+                mount
+                    .source
+                    .map(std::path::PathBuf::from)
+                    .ok_or(DomainError::Unavailable("container bind mounts"))
+            })
+            .collect()
+    }
+
     async fn control(&self, project: &ComposeProject, action: ContainerAction) -> Result<(), DomainError> {
         let docker = self.docker()?;
         let mut ids: Vec<String> = self
