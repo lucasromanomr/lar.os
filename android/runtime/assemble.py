@@ -25,8 +25,11 @@ def inspect(path, soname, android=False):
     loads = re.findall(r"^\s*LOAD\s+.*?\s+(0x[\da-f]+)$", info, re.M)
     if not loads or any(int(value, 16) < 16384 for value in loads):
         raise ValueError(f"Insufficient ELF alignment for 16 KiB pages in {path}")
-    if soname and f"Library soname: [{soname}]" not in info:
-        raise ValueError(f"Wrong SONAME in {path}")
+    # A few Android libraries omit DT_SONAME. Keep their exact filenames so
+    # the Android linker can find them through the private library directory.
+    plain = android and soname and soname.endswith(".so") and "(SONAME)" not in info
+    if soname and not plain and f"Library soname: [{soname}]" not in info:
+        raise ValueError(f"Wrong SONAME in {path} (required {soname})")
     interpreter = "/system/bin/linker64" if android else f"/lib/{LOADER}"
     if not soname and f"program interpreter: {interpreter}]" not in info:
         raise ValueError(f"Unexpected QEMU interpreter in {path}")
@@ -64,7 +67,12 @@ def dependencies(root, android=False):
         library = local_file(root, path)
         seen.add(name)
         pending |= inspect(library, name, android) - seen
-        files["libloader.so" if name == LOADER else f"libdep_{name}.so"] = library
+        output = "libloader.so" if name == LOADER else f"libdep_{name}.so"
+        if android and name.endswith(".so"):
+            output = name
+        if output in files or (android and output == "libloader.so"):
+            raise ValueError(f"Duplicate runtime filename {output}")
+        files[output] = library
     if not android and LOADER not in seen:
         raise ValueError("Missing GNU dynamic linker")
     if not any(name == "libslirp.so" or name.startswith("libslirp.so.") for name in seen):

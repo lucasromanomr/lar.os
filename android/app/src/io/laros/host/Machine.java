@@ -89,7 +89,7 @@ final class Machine {
     private Process launch() throws IOException {
         File dir = new File(context.getApplicationInfo().nativeLibraryDir);
         String[] libs = dir.list((folder, name) -> name.startsWith("libdep_") && name.endsWith(".so"));
-        if (libs == null || libs.length == 0) throw new IOException("Missing ARM64 runtime");
+        if (libs == null || !new File(dir, "libqemu.so").canExecute()) throw new IOException("Missing ARM64 runtime");
         Arrays.sort(libs);
         String preload = String.join(":", libs);
         List<String> args = new ArrayList<>();
@@ -113,7 +113,7 @@ final class Machine {
         if (loader.exists()) builder.environment().put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
         else {
             builder.environment().put("LD_LIBRARY_PATH", dir.getPath());
-            builder.environment().put("LD_PRELOAD", preload);
+            if (!preload.isEmpty()) builder.environment().put("LD_PRELOAD", preload);
         }
         return builder.start();
     }

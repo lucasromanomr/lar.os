@@ -23,8 +23,8 @@ missing notices and complete corresponding sources before distribution.
 The Debian source archive script below does not cover Termux.
 
 The Android executable uses `/system/bin/linker64`. It is staged as
-`libqemu.so`. We retain every reachable non-system ELF dependency under
-`libdep_<SONAME>.so`. For example, `libz.so.1` becomes `libdep_libz.so.1.so`.
+`libqemu.so`. Unversioned libraries keep their names, even if they omit DT_SONAME.
+Versioned dependencies use `libdep_<SONAME>.so`. For example, `libz.so.1` becomes `libdep_libz.so.1.so`.
 No binary is edited. The child process sets `LD_LIBRARY_PATH` to the
 extracted native library directory and `LD_PRELOAD` to the sorted names of
 the dependencies joined with colons. Bionic can then resolve their original
