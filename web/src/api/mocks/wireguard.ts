@@ -1,5 +1,5 @@
 // Mock of `/api/v1/wireguard`: the server set up and on, two devices (one connected now), and the
-// wg-easy app taken over from Home io on 51820/udp, so screenshots show every part of the group.
+// wg-easy app taken over from the existing installation on 51820/udp, so screenshots show every part of the group.
 import type { WireguardClientDto } from "../generated/WireguardClientDto";
 import type { WireguardSettingsRequest } from "../generated/WireguardSettingsRequest";
 import type { WireguardStatusDto } from "../generated/WireguardStatusDto";

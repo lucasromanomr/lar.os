@@ -39,7 +39,7 @@ Download or unpack failures leave the state `failed` with their code; the runnin
 - The task ends with the server (cancellation token).
 
 ## Trial mode
-Updates replace LarOS's own program, not anything Home io uses, so checking and installing stay allowed under `LAR_TRIAL`.
+Updates replace LarOS's own program, not anything the previous installation uses, so checking and installing stay allowed under `LAR_TRIAL`.
 
 ## API
 Every route needs a session.

@@ -96,12 +96,15 @@ Download `lar-<version>-<arch>.tar.gz` and its `.sha256` from the [Releases page
 ```sh
 sha256sum -c lar-<version>-<arch>.tar.gz.sha256
 tar -xzf lar-<version>-<arch>.tar.gz && cd lar-<version>-<arch>
-sudo ./install.sh --no-homeio          # add --dry-run first to see the plan
+sudo ./install.sh --standalone          # add --dry-run first to see the plan
 ```
 
-### Next to Home io
+### Trial mode and migration
 
-On a machine that runs Home io, LarOS installs in **trial mode** beside it, on its own port, with its own files, and does not touch Home io. A verified backup of Home io is required first; see [features/install.md](features/install.md) for the backup, the trial settings and how LarOS later takes over.
+If the installer detects a supported existing installation, create and verify a backup
+before continuing. LarOS uses a separate port and files directory and restricts changes
+to shared services during the trial. Follow the [migration checklist](features/install.md)
+to preview the switch and keep a recovery path.
 
 ## Update
 

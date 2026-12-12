@@ -28,10 +28,10 @@ describe("SambaGroup", () => {
     expect(screen.getByText("include = /var/lib/lar/samba/lar.conf")).toBeTruthy();
   });
 
-  it("in trial mode explains that Home io serves the shares, with no button", () => {
+  it("in trial mode explains that the existing installation serves the shares, with no button", () => {
     render(<SambaGroup status={needs} trial attempt={idle} onSetUp={vi.fn()} />);
-    expect(screen.getByText("Served by Home io")).toBeTruthy();
-    expect(screen.getByText(/LarOS will take over file sharing/)).toBeTruthy();
+    expect(screen.getByText("Managed outside LarOS")).toBeTruthy();
+    expect(screen.getByText(/Finish the migration before changing file sharing/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByText(/include =/)).toBeNull();
   });

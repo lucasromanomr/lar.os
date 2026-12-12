@@ -27,7 +27,7 @@ impl SqliteStoreSources {
         let url = if builtin { &self.builtin_url } else { &r.url };
         Ok(StoreSource {
             id: SourceId::parse(&r.id).map_err(stored)?,
-            name: r.name,
+            name: if builtin { "Community".into() } else { r.name },
             url: SourceUrl::parse(url).map_err(stored)?,
             kind: SourceKind::parse(&r.kind).map_err(stored)?,
             enabled: r.enabled != 0,
@@ -141,6 +141,7 @@ mod tests {
         let list = store().await.list().await.unwrap();
         assert_eq!(list.len(), 1);
         assert!(list[0].builtin && list[0].enabled);
+        assert_eq!(list[0].name, "Community");
         assert_eq!(list[0].id.as_str(), "casaos");
         assert_eq!(list[0].url.as_str(), BUILTIN);
     }

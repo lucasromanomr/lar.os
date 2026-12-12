@@ -33,7 +33,7 @@ function sambaStatus(): SambaStatusDto {
 
 function setup(): Response {
   if (globalThis.location?.search.includes("trial") === true) {
-    return apiError(403, "trial_mode", "disabled in trial mode while Home io runs on this machine");
+    return apiError(403, "trial_mode", "disabled in trial mode to protect the existing installation");
   }
   if (!sambaStatus().installed) return apiError(503, "unavailable", "samba is not available on this machine");
   if (sambaMode() === "setupfails") return apiError(400, "invalid", "Samba refused smb.conf with LarOS's include line");

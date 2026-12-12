@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Full backup of a native Home io 2.0 install, taken before LarOS touches anything.
+# Full backup of an existing native installation, taken before LarOS touches anything.
 #
-#   sudo scripts/backup-homeio.sh <destination> [--all-data] [--live]
+#   sudo scripts/backup-legacy.sh <destination> [--all-data] [--live]
 #
-# Writes <destination>/homeio-backup-<UTC time>/ with:
-#   database.dump    pg_dump of Home io's Postgres (custom format, checked with pg_restore)
+# Writes <destination>/legacy-backup-<UTC time>/ with:
+#   database.dump    pg_dump of the previous installation's Postgres (custom format, checked with pg_restore)
 #   config.tar.gz    .env, stacks (compose files), /etc/homeio, Samba, cloudflared, systemd units, fstab
 #   appdata.tar      app data folders (STORE_APP_DATA_ROOT and <FILES_ROOT>/AppData)
 #   volumes/<v>.tar  every Docker named volume
@@ -37,10 +37,10 @@ for arg in "$@"; do
     *) usage ;;
   esac
 done
-[[ $EUID -eq 0 ]] || fail "run as root (sudo): Home io files and Docker volumes belong to root"
+[[ $EUID -eq 0 ]] || fail "run as root (sudo): source files and Docker volumes belong to root"
 
-ENV_FILE=${HOMEIO_ENV:-/opt/home-server/.env}
-[[ -f $ENV_FILE ]] || fail "no Home io install found at $ENV_FILE (set HOMEIO_ENV)"
+ENV_FILE=${LEGACY_ENV:-${HOMEIO_ENV:-/opt/home-server/.env}}
+[[ -f $ENV_FILE ]] || fail "no supported installation found at $ENV_FILE (set LEGACY_ENV)"
 
 # Reads KEY from the .env without executing it: quotes and inline comments stripped.
 env_value() {
@@ -61,7 +61,7 @@ FILES_ROOT=$(env_value FILES_ROOT); FILES_ROOT=${FILES_ROOT:-/DATA}
 command -v pg_dump >/dev/null || fail "pg_dump not found (apt install postgresql-client)"
 
 DEST_ROOT=$(realpath -m "$DEST_ROOT")
-OUT="$DEST_ROOT/homeio-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+OUT="$DEST_ROOT/legacy-backup-$(date -u +%Y%m%dT%H%M%SZ)"
 
 # Existing folders that hold app data, without duplicates.
 APPDATA_DIRS=()
@@ -175,27 +175,27 @@ for archive in "$OUT"/*.tar "$OUT"/*.tar.gz "$OUT"/volumes/*.tar; do
 done
 
 cat >"$OUT/RESTORE.md" <<EOF
-# Restoring this Home io backup
+# Restoring the previous installation
 
 Taken $(date -u +%Y-%m-%dT%H:%M:%SZ) from $(hostname) ($ENV_FILE).
 
-1. Stop LarOS and Home io: \`systemctl stop lar home-server\`.
+1. Stop LarOS and the previous installation: \`systemctl stop lar home-server\`.
 2. Database: \`pg_restore --clean --if-exists --no-owner -d "<DATABASE_URL from .env>" database.dump\`.
-3. Configuration: \`tar -xzf config.tar.gz --absolute-names\` (puts back .env, stacks, /etc/homeio, Samba, units).
+3. Configuration: \`tar -xzf config.tar.gz --absolute-names\` (puts back .env, stacks, service settings, Samba, units).
 4. App data: stop the apps, then \`tar -xf appdata.tar --absolute-names\`.
 5. Docker volumes: for each \`volumes/<name>.tar\`: \`docker volume create <name>\`, then
    \`tar -xf volumes/<name>.tar -C "\$(docker volume inspect --format '{{.Mountpoint}}' <name>)"\`.
 6. Files (only if files.tar exists): \`tar -xf files.tar --absolute-names\`.
-7. Start Home io again: \`systemctl daemon-reload && systemctl start home-server\`, then start the apps from Home io.
+7. Start the previous installation again: \`systemctl daemon-reload && systemctl start home-server\`, then start the apps from the previous installation.
 EOF
 
 say "manifest"
 sums=$(cd "$OUT" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
 # Written to a temporary name and renamed, so a MANIFEST is only ever complete.
-printf 'lar-backup homeio 1\ncreated %s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sums" >"$OUT/.MANIFEST.partial"
+printf 'lar-backup legacy 1\ncreated %s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sums" >"$OUT/.MANIFEST.partial"
 mv "$OUT/.MANIFEST.partial" "$OUT/MANIFEST"
 
 echo
 du -sh "$OUT"
 echo "backup complete: $OUT"
-echo "next: lar migrate homeio --apply --backup $OUT"
+echo "next: lar migrate legacy --apply --backup $OUT"

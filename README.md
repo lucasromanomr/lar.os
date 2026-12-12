@@ -2,7 +2,7 @@
 
 A home server in Rust for the Raspberry Pi and small PCs: Docker apps from a Store, your files, shared folders, remote access, disk and network settings and a system monitor, with a web interface that feels like macOS on a computer and like iOS/iPadOS on an iPhone or iPad. LarOS idles at about 10 MB of memory.
 
-Inspired by CasaOS/ZimaOS and Home io, written from scratch; see [CREDITS.md](CREDITS.md).
+See [credits and third-party notices](CREDITS.md).
 
 ## Install
 

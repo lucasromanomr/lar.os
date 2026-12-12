@@ -45,6 +45,10 @@ change web/src/design/tokens/layout.css
 check false false true false false true "$base"
 change web/src/main.tsx
 check false false true false false true "$base"
+change scripts/check-trial-installer.sh
+check false false false true false false "$base"
+change scripts/backup-legacy.sh
+check false false false true false false "$base"
 change site/index.html
 check false false false true false false "$base"
 change crates/infrastructure/src/updates/web_directory.rs

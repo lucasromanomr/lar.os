@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs (or upgrades) LarOS from an unpacked release folder.
 #
-#   sudo ./install.sh --no-homeio          # a machine without Home io: the normal setup
-#   sudo ./install.sh --backup-dir <dir>   # Home io present: a verified backup is required,
+#   sudo ./install.sh --standalone          # new server
+#   sudo ./install.sh --backup-dir <dir>   # migration requires a verified backup,
 #                                          # and LarOS starts in trial mode next to it
 #   sudo ./install.sh --upgrade            # replace an installed LarOS, roll back if it
 #                                          # does not come up (used by the in-app updater)
@@ -28,25 +28,26 @@ PREFIX=/opt/lar
 CONF_DIR=/etc/lar
 DATA_DIR=/var/lib/lar
 UNIT=/etc/systemd/system/lar.service
-# Where a native Home io 2.0 lives (overridable for tests).
-HOMEIO_DIR=${HOMEIO_DIR:-/opt/home-server}
+# Where the existing installation lives (overridable for tests).
+LEGACY_DIR=${LEGACY_DIR:-${HOMEIO_DIR:-/opt/home-server}}
 DEFAULT_PORT=3100
 # Files root of the normal setup (trial mode keeps files under /var/lib/lar).
 FILES_ROOT=${FILES_ROOT:-/DATA}
 TRIAL=0
-BACKUP_HEADER="lar-backup homeio 1"
-# Files a usable Home io backup cannot lack (same list as `lar migrate`).
+BACKUP_HEADER="lar-backup legacy 1"
+PREVIOUS_HEADER="lar-backup homeio 1"
+# Required files in a migration backup (same list as `lar migrate`).
 BACKUP_REQUIRED=(./database.dump ./config.tar.gz ./system/volumes.txt)
 
-usage() { echo "usage: sudo $0 (--no-homeio | --backup-dir <dir> | --upgrade) [--dry-run]" >&2; exit 2; }
+usage() { echo "usage: sudo $0 (--standalone | --backup-dir <dir> | --upgrade) [--dry-run]" >&2; exit 2; }
 say() { printf '== %s\n' "$*"; }
 fail() { echo "error: $*" >&2; exit 1; }
 
-BACKUP_DIR="" NO_HOMEIO=0 DRY_RUN=0 UPGRADE=0
+BACKUP_DIR="" STANDALONE=0 DRY_RUN=0 UPGRADE=0
 while [[ $# -gt 0 ]]; do
   case $1 in
     --backup-dir) [[ $# -ge 2 ]] || usage; BACKUP_DIR=$2; shift ;;
-    --no-homeio) NO_HOMEIO=1 ;;
+    --standalone|--no-homeio) STANDALONE=1 ;;
     --dry-run) DRY_RUN=1 ;;
     --upgrade) UPGRADE=1 ;;
     -h | --help) usage ;;
@@ -84,23 +85,25 @@ check_root() {
   echo "warning: not root; continuing only because of --dry-run" >&2
 }
 
-# Home io 2.0: native install folder, its systemd unit, or its containers.
-homeio_present() {
-  [[ -e $HOMEIO_DIR ]] && return 0
+# the previous installation: native install folder, its systemd unit, or its containers.
+legacy_present() {
+  [[ -e $LEGACY_DIR ]] && return 0
   systemctl is-active --quiet home-server 2>/dev/null && return 0
   command -v docker >/dev/null &&
     docker ps --format '{{.Names}}' 2>/dev/null | grep -i homeio >/dev/null
 }
 
-# A backup written by backup-homeio.sh: MANIFEST present (written last), the
+# A backup written by backup-legacy.sh: MANIFEST present (written last), the
 # right header, the required files listed, and every checksum matching.
 # files.tar (only with --all-data) is skipped: it can hold hundreds of GB and
-# is not needed to restore Home io itself.
+# is not needed to restore the previous installation itself.
 verify_backup() {
   local dir=$1 manifest=$1/MANIFEST
   [[ -f $manifest ]] || fail "$dir has no MANIFEST: the backup is missing or did not finish"
-  [[ $(head -n1 "$manifest") == "$BACKUP_HEADER" ]] ||
-    fail "$dir is not a Home io backup made by backup-homeio.sh"
+  local header
+  header=$(head -n1 "$manifest")
+  [[ $header == "$BACKUP_HEADER" || $header == "$PREVIOUS_HEADER" ]] ||
+    fail "$dir is not a migration backup made by backup-legacy.sh"
   local name
   for name in "${BACKUP_REQUIRED[@]}"; do
     grep -qxE "[0-9a-f]{64}  ${name//./\\.}" "$manifest" || fail "the backup manifest does not list $name"
@@ -111,18 +114,18 @@ verify_backup() {
     fail "the backup in $dir is damaged (checksums differ); take a new one"
 }
 
-check_homeio() {
-  if homeio_present; then
-    [[ $NO_HOMEIO -eq 0 ]] || fail "Home io is installed here; --no-homeio is not allowed"
+check_legacy() {
+  if legacy_present; then
+    [[ $STANDALONE -eq 0 ]] || fail "An existing installation was detected; --standalone is not allowed"
     [[ -n $BACKUP_DIR ]] ||
-      fail "Home io is installed here: back it up first (sudo ./backup-homeio.sh <dest>) and pass --backup-dir <dest>/homeio-backup-<time>"
+      fail "An existing installation was detected: back it up first (sudo ./backup-legacy.sh <dest>) and pass --backup-dir <dest>/legacy-backup-<time>"
     verify_backup "$(realpath "$BACKUP_DIR")"
-    say "Home io backup verified"
+    say "Migration backup verified"
   elif [[ -n $BACKUP_DIR ]]; then
     verify_backup "$(realpath "$BACKUP_DIR")"
   else
-    [[ $NO_HOMEIO -eq 1 ]] ||
-      fail "Home io was not detected; pass --no-homeio to confirm there is nothing to back up"
+    [[ $STANDALONE -eq 1 ]] ||
+      fail "No existing installation was detected; pass --standalone to confirm there is nothing to back up"
   fi
 }
 
@@ -138,7 +141,7 @@ port_in_use() {
 
 # The port LarOS will listen on: the one already in lar.env on an upgrade; on a
 # first install 80 for the normal setup when it is free, otherwise (and always
-# next to Home io, which holds 80, 443 and 3000) the first free one from 3100 up.
+# next to the previous installation, which holds 80, 443 and 3000) the first free one from 3100 up.
 choose_port() {
   if [[ -f $CONF_DIR/lar.env ]]; then
     sed -nE 's/^LAR_ADDR=.*:([0-9]+)[[:space:]]*$/\1/p' "$CONF_DIR/lar.env" | tail -n1
@@ -166,13 +169,13 @@ install_program() {
   run mv "$PREFIX/web.new" "$PREFIX/web"
   run rm -rf "$PREFIX/web.old"
   local extra
-  for extra in uninstall.sh backup-homeio.sh lar.env.example INSTALL.md LICENSE.md LICENSING.md VERSION; do
+  for extra in uninstall.sh backup-legacy.sh lar.env.example INSTALL.md LICENSE.md LICENSING.md VERSION; do
     [[ -f $SRC/$extra ]] && run install -m 644 "$SRC/$extra" "$PREFIX/$extra"
   done
-  run chmod 755 "$PREFIX/uninstall.sh" "$PREFIX/backup-homeio.sh"
+  run chmod 755 "$PREFIX/uninstall.sh" "$PREFIX/backup-legacy.sh"
 }
 
-# lar.env.example holds the trial setup; the normal setup (no Home io) changes
+# lar.env.example holds the trial setup; the normal setup changes
 # the lines the example marks "Real setup" (docs/install.md lists them).
 install_config() {
   local port=$1
@@ -191,7 +194,7 @@ install_config() {
       -e "s|^LAR_TRIAL=.*|LAR_TRIAL=0|")
     say "writing $CONF_DIR/lar.env (port $port, files in $FILES_ROOT)"
   else
-    say "writing $CONF_DIR/lar.env (trial mode next to Home io, port $port)"
+    say "writing $CONF_DIR/lar.env (trial mode, port $port)"
   fi
   if [[ $DRY_RUN -eq 1 ]]; then
     printf '[dry-run] sed %s lar.env.example > %s/lar.env\n' "${edits[*]}" "$CONF_DIR"
@@ -391,9 +394,9 @@ main() {
   check_root
   if [[ $UPGRADE -eq 1 ]]; then upgrade; return; fi
   check_platform
-  check_homeio
-  # Next to Home io LarOS starts in trial mode; on its own, the normal setup.
-  homeio_present && TRIAL=1
+  check_legacy
+  # Next to the previous installation LarOS starts in trial mode; on its own, the normal setup.
+  legacy_present && TRIAL=1
   local port
   port=$(choose_port)
   [[ -n $port ]] || fail "could not read the port from $CONF_DIR/lar.env (LAR_ADDR)"

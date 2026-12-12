@@ -4,7 +4,9 @@ Every stage ends with `main` working. Inside a stage, tracks run in parallel, ea
 
 Legend: ✅ done · 🔄 in progress · ⏳ to do
 
-The comparison with Home io 2.0, umbrelOS, ZimaOS, CasaOS and others is in [`benchmark.md`](benchmark.md): items **L1–L26** are what Home io 2.0 or the essentials already have; **D1–D16** are differentiators. Goal: reach parity with Home io 2.0 for everything that runs locally, then add differentiators. Out of scope: anything that needs a vendor backend or third-party service run by us (for example a `name.homeio.me`-style relay).
+The [feature inventory](benchmark.md) tracks local features L1–L26 and product improvements D1–D16. Vendor-operated relay services are outside the scope of LarOS.
+
+Keep public documentation, installation instructions and UI messages focused on LarOS. List other home server products only in [Credits](../CREDITS.md).
 
 ## Fronts (owners)
 Each front is a separate conversation that opens its own PRs. The core front reviews and squash-merges every PR.
@@ -17,7 +19,7 @@ Each front is a separate conversation that opens its own PRs. The core front rev
 | Apps and Store | `apps`, `store` modules, Docker, compose, custom apps, updates |
 | Disk, network and settings | `settings`, `disks`, `network`, `shares`, `power` modules |
 | Remote access and HTTPS | `gateway`, `certificates`, `tailscale`, `cloudflare`, DDNS, WireGuard |
-| Migration | importers from Home io 2.0, then CasaOS, umbrelOS, ZimaOS |
+| Migration | import existing installations and app data |
 
 ## Stage 0: Foundation ✅
 Five-crate workspace, dependency rule enforced, first slice (`GET /api/v1/system/summary`), skills and plugins, credits and ADRs.
@@ -36,7 +38,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3a Design system | `feature/design-system` | Interface | ✅ #11, continuous corner and spacing checks across the web app |
 | 3a Desktop shell (menu bar, Dock, snapping windows, Mission Control, handheld home) | `feature/macos-shell` | Interface | ✅ #22 |
 | 3b.1 Apps on the Docker Engine API | `feature/apps-docker` | Apps and Store | ✅ #19 |
-| 3b.2 Store catalog from the CasaOS AppStore | `feature/store-catalog` | Apps and Store | ⏳ |
+| 3b.2 Store catalog from the default source | `feature/store-catalog` | Apps and Store | ⏳ |
 | 3b.3 Install, update, uninstall with progress and rollback | `feature/apps-install` | Apps and Store | Store image platform check ✅ |
 | 3b.4 Docker space: usage, reviewed cleanup, weekly image cleanup | `feature/docker-cleanup` | Apps and Store | 🔄 |
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
@@ -77,8 +79,8 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); passkeys (`docs/features/passkeys.md`); members' Files home folder (`docs/features/member-home.md`); per-app access (`docs/features/app-access.md`); folders shared with members (`docs/features/shared-folders.md`) |
 | 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
 
-## Stage 6: Parity with Home io 2.0 (local features) ⏳
-Items from the benchmark that Home io 2.0 already has and LarOS can do on its own.
+## Stage 6: Local server features ⏳
+Functions the server can provide locally.
 
 | Item | What | Front |
 |---|---|---|
@@ -106,13 +108,13 @@ Items from the benchmark that Home io 2.0 already has and LarOS can do on its ow
 ## Stage 7: Migration 🔄
 | Track | Front | Status |
 |---|---|---|
-| 7a Home io 2.0: backup script, preview, import the first account (L24) | Migration | ✅ #13 |
-| 7b Home io 2.0 full: take apps over (park, install, restore) 🔄; shares, time zone, shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
-| 7c CasaOS, umbrelOS and ZimaOS importers (D7) | Migration | ⏳ |
-| 7d Switch Lucas's Pi from Home io to LarOS, with a verified full backup first and a way back | Core + Migration | ⏳ |
+| 7a Prepare migration: backup script, preview, import the first account (L24) | Migration | ✅ #13 |
+| 7b Complete migration: take apps over (park, install, restore) 🔄; shares, time zone, shortcuts, tunnels, stores, notifications, backups | Migration | 🔄 |
+| 7c Additional import formats (D7) | Migration | ⏳ |
+| 7d Switch Lucas's Pi to LarOS, with a verified full backup first and a way back | Core + Migration | ⏳ |
 
 ## Stage 8: Delivery 🔄
-- Installer and systemd service ✅: `scripts/build-release.sh` (arm64 and x86_64 tarballs), `deploy/install.sh` (normal setup, trial next to Home io with a verified backup, `--upgrade` with rollback), one-line `deploy/get.sh`, `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/install.md` and `docs/features/install.md`.
+- Installer and systemd service ✅: `scripts/build-release.sh` (arm64 and x86_64 tarballs), `deploy/install.sh` (normal setup, trial mode with a verified backup, `--upgrade` with rollback), one-line `deploy/get.sh`, `deploy/lar.service`, `deploy/uninstall.sh`; see `docs/install.md` and `docs/features/install.md`.
 - Read-only installer readiness checks, JSON output, and a bilingual prompt that uses the check ✅.
 - Release package checks, an isolated x86_64 startup test in the release workflow, and an ARM64/x86_64 hardware checklist ✅.
 - Binary version, help and argument validation ✅.

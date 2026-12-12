@@ -5,7 +5,7 @@ use std::path::Path;
 
 pub(super) const USAGE: &str = "\
 Usage: lar [--version | --help]
-       lar migrate homeio [--apply --backup <dir>]
+       lar migrate legacy [--apply --backup <dir>]
        lar recover settings <prepared-file>
 
 Run without arguments to start the server.
@@ -32,18 +32,21 @@ pub(super) fn parse(args: &[OsString]) -> Result<Command<'_>, &'static str> {
             })
         }
         [command, ..] if command == "recover" => Err("expected 'lar recover settings <prepared-file>'"),
-        [command, source] if command == "migrate" && source == "homeio" => {
+        [command, source] if command == "migrate" && (source == "legacy" || source == "homeio") => {
             Ok(Command::Migrate { backup: None })
         }
         [command, source, apply, flag, dir]
-            if command == "migrate" && source == "homeio" && apply == "--apply" && flag == "--backup" =>
+            if command == "migrate"
+                && (source == "legacy" || source == "homeio")
+                && apply == "--apply"
+                && flag == "--backup" =>
         {
             Ok(Command::Migrate {
                 backup: Some(Path::new(dir)),
             })
         }
         [command, ..] if command == "migrate" => {
-            Err("expected 'lar migrate homeio [--apply --backup <dir>]'")
+            Err("expected 'lar migrate legacy [--apply --backup <dir>]'")
         }
         _ => Err("unexpected command-line argument"),
     }
@@ -68,6 +71,16 @@ mod tests {
 
     #[test]
     fn preserves_the_migration_commands() {
+        assert_eq!(
+            parse(&["migrate".into(), "legacy".into()]),
+            Ok(Command::Migrate { backup: None })
+        );
+        assert_eq!(
+            parse(&["migrate", "legacy", "--apply", "--backup", "/tmp/backup"].map(Into::into)),
+            Ok(Command::Migrate {
+                backup: Some(Path::new("/tmp/backup"))
+            })
+        );
         assert_eq!(
             parse(&["migrate".into(), "homeio".into()]),
             Ok(Command::Migrate { backup: None })

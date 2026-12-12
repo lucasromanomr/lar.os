@@ -10,7 +10,7 @@ Reach LarOS and the installed apps safely, from home or from outside, without a 
 | Tailscale | [`tailscale.md`](tailscale.md) | Private network with no open port, HTTPS on the tailnet, publishing an app on the tailnet or the internet (Funnel) |
 | Cloudflare Tunnel | [`cloudflare-tunnel.md`](cloudflare-tunnel.md) | Public HTTPS address with no open port, apps published through the Cloudflare API |
 
-Home io's paid `name.homeio.me` service is out of scope.
+Operating a paid relay for users is out of scope.
 
 ## Access modes
 | Mode | Works from | Certificate | Needs |

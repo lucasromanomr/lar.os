@@ -16,7 +16,7 @@ pub struct UpdateSettings {
     /// Serializes "save the zone, then apply it to the machine", so two
     /// concurrent changes cannot leave the machine on a zone other than the saved one.
     timezone_lock: Arc<Mutex<()>>,
-    /// Trial mode: the machine's zone belongs to Home io, so changing it is refused.
+    /// Trial mode: the machine's zone belongs to the previous installation, so changing it is refused.
     timezone_locked: bool,
 }
 
@@ -44,7 +44,7 @@ impl UpdateSettings {
     /// Refuses any change of time zone with `DomainError::TrialMode`, except
     /// to the zone the machine already runs on, which is saved without
     /// touching the machine; every other field still saves. Used in trial mode
-    /// (`LAR_TRIAL`), where the zone is machine-wide state Home io depends on.
+    /// (`LAR_TRIAL`), where the zone is machine-wide state the previous installation depends on.
     pub fn lock_timezone(mut self) -> Self {
         self.timezone_locked = true;
         self

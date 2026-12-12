@@ -35,7 +35,7 @@ export function ListOptionsBar({ options, onChange, hideArch, onManageSources }:
             hideLabel
             className={styles.sourceSelect}
             value={enabled.some((s) => s.id === options.source) ? options.source : ""}
-            options={[{ value: "", label: t("apps.store.sources.all") }, ...enabled.map((s) => ({ value: s.id, label: s.name }))]}
+            options={[{ value: "", label: t("apps.store.sources.all") }, ...enabled.map((s) => ({ value: s.id, label: s.builtin ? t("apps.store.known.builtin") : s.name }))]}
             onChange={(source) => onChange({ ...options, source })}
           />
         )}

@@ -5,6 +5,13 @@ LarOS is a new project, written from scratch in Rust. It draws on ideas and feat
 - **[CasaOS](https://github.com/IceWhaleTech/CasaOS)** and **ZimaOS**, by IceWhale Technology: the idea of a personal cloud system with a Docker app store. CasaOS is Apache-2.0; if any part of it is reused, it comes with its original copyright notice and license, and is listed here.
 - **[Home io](https://github.com/doctor-io/homeio)**, by doctor-io: the in-browser desktop experience, the way features are organised and many of the functions LarOS intends to offer. Home io is AGPL-3.0, so **none of its code, styles, text or translations is copied** here: it serves only as a behavioural reference (see `docs/adr/0002-clean-room-rewrite.md`).
 
+Optional catalog formats
+
+- **[umbrelOS](https://github.com/getumbrel/umbrel-apps)** publishes the YAML manifest catalog.
+- **[Runtipi](https://github.com/runtipi/runtipi-appstore)** publishes the JSON catalog.
+
+LarOS reads these archives only when a user adds the corresponding source. The format readers are independently written.
+
 Third-party material included in this repository:
 
 | What | Source | License |

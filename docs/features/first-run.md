@@ -24,4 +24,4 @@ Disk, remote access and two-factor steps are part of plan item L8.
 
 ## Trial mode
 
-When `GET /api/v1/system/summary` reports `trial: true` (`LAR_TRIAL=1`, LarOS installed next to Home io), the machine's clock belongs to Home io. The server step then shows the server's current time zone read-only, with a line saying why, and saves only the name. Settings > General shows the zone the same way. If the server still answers `403 trial_mode`, the message says it is disabled in trial mode instead of blaming the connection.
+When `GET /api/v1/system/summary` reports `trial: true`, the server step shows the current time zone as read-only and explains why. Do not submit a time zone change during the trial.

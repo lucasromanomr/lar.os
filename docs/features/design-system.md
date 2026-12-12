@@ -1,6 +1,6 @@
 # Design system
 
-LarOS's own description. The visual reference is macOS and Home io 2.0 with the changes from our fork PRs (light windows with a sidebar on glass, a rounded inset content panel, colourful squircle icons, a glass Dock). No code, CSS, icons or text are taken from other projects.
+LarOS uses light windows, translucent sidebars, inset content panels, colorful squircle icons and a glass Dock. All interface code, artwork and text must follow the clean-room rule.
 
 ## Where it lives
 Everything is in `web/src/design/`, and apps import it only through `@/design` (`@` points to `web/src`).

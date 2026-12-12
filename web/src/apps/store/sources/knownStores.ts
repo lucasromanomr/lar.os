@@ -1,7 +1,7 @@
 // Well-known app stores of other home-server systems, listed on the Sources page for the user to
 // add. None is added by LarOS on its own: each is run by other people, and its apps go through
 // the usual install checks.
-import type { MessageKey } from "@/i18n";
+import { t, type MessageKey } from "@/i18n";
 
 /** Layout of a store's archive, as the server reads it (`StoreSourceDto.kind`). */
 export type StoreLayout = "casaos" | "umbrel" | "runtipi";
@@ -13,7 +13,7 @@ export type KnownStore = {
   url: string;
   layout: StoreLayout;
   /** Who keeps the store (a person, team or company name; not translated). */
-  maintainer: string;
+  maintainer?: string;
   /** Rough size, as the store itself states it; `null` when it states none. */
   apps: string | null;
   /** The store's home page or repository. */
@@ -46,13 +46,13 @@ export const KNOWN_STORES: readonly KnownStore[] = [
     about: "apps.store.known.homeautomation.about", details: "apps.store.known.homeautomation.details",
   },
   {
-    id: "runtipi", name: "Runtipi", layout: "runtipi", maintainer: "Runtipi", apps: null,
+    id: "runtipi", get name() { return t("apps.store.known.jsonName"); }, layout: "runtipi", apps: null,
     url: "https://github.com/runtipi/runtipi-appstore/archive/refs/heads/master.zip",
     website: "https://github.com/runtipi/runtipi-appstore",
     about: "apps.store.known.runtipi.about", details: "apps.store.known.runtipi.details", notes: "apps.store.known.runtipi.notes",
   },
   {
-    id: "umbrel", name: "umbrelOS", layout: "umbrel", maintainer: "Umbrel", apps: null,
+    id: "umbrel", get name() { return t("apps.store.known.yamlName"); }, layout: "umbrel", apps: null,
     url: "https://github.com/getumbrel/umbrel-apps/archive/refs/heads/master.zip",
     website: "https://github.com/getumbrel/umbrel-apps",
     about: "apps.store.known.umbrel.about", details: "apps.store.known.umbrel.details", notes: "apps.store.known.umbrel.notes",

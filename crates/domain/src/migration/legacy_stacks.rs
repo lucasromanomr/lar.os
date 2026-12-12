@@ -4,7 +4,7 @@ use super::RunningImage;
 use crate::DomainError;
 
 /// Put in a parked container's name, between its old name and its old restart
-/// policy (`jellyfin.homeio-parked.unless-stopped`), so restoring needs no
+/// policy in the parking suffix, so restoring needs no
 /// state of its own and other features can tell a parked container apart.
 pub const PARKED_MARKER: &str = ".homeio-parked.";
 

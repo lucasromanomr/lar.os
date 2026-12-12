@@ -2,8 +2,7 @@
 
 ## Goal
 Let the owner decide, from Settings > Advanced, whether the server takes SSH sign-ins at all and
-whether it takes them only from devices on their tailnet. Benchmark item L5 ("SSH only over the
-tailnet"); ZimaOS has the on/off switch under Developer mode, umbrelOS leaves SSH always on.
+whether it takes them only from devices on their tailnet.
 
 ## What the owner sees
 An **SSH** group with two switches:

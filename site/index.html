@@ -53,7 +53,7 @@
       <div class="feature-grid">
         <div>
           <h3 data-i18n="runHeading">Run apps and virtual machines</h3>
-          <p data-i18n="runText">Install Immich or Jellyfin from the CasaOS-compatible Store, deploy your own Docker Compose file, or run a guest OS with KVM on supported hardware.</p>
+          <p data-i18n="runText">Install Immich or Jellyfin from the Store, deploy your own Docker Compose file, or run a guest OS with KVM on supported hardware.</p>
         </div>
         <div>
           <h3 data-i18n="filesHeading">Keep files close</h3>
@@ -85,7 +85,7 @@
       <div>
         <h2 data-i18n="whyHeading">Why LarOS</h2>
         <p data-i18n="whyLead">A small service on the Linux system you already run.</p>
-        <a class="comparison-link" href="blog/2026-12-11-laros-vs-alternatives.html" data-i18n="comparison">Compare home server options</a>
+        <a class="comparison-link" href="blog/2026-12-11-laros-vs-alternatives.html" data-i18n="comparison">Prepare your server for LarOS</a>
       </div>
       <dl>
         <div><dt data-i18n="oneProgram">One Rust binary</dt><dd data-i18n="oneProgramText">The LarOS service idles at about 10 MB, before Docker, apps and other services.</dd></div>
@@ -147,7 +147,7 @@ Use the official install guide and releases:
 https://github.com/lucasromanomr/lar.os/blob/main/docs/install.md
 https://github.com/lucasromanomr/lar.os/releases
 
-Check for an existing LarOS or Home io installation and follow the documented upgrade or trial steps, including a verified backup for Home io. Show me the exact plan and commands, including any use of sudo, and wait for my approval before making changes. Use the official installer and select Beta only if I agree. Check that the selected release has both the package for my CPU and its SHA-256 checksum. After installation, verify that the lar service is running and that the address it prints responds.</pre>
+Check for an existing installation. Follow the documented upgrade or trial steps and verify a backup before any migration. Show me the exact plan and commands, including any use of sudo, and wait for my approval before making changes. Use the official installer and select Beta only if I agree. Check that the selected release has both the package for my CPU and its SHA-256 checksum. After installation, verify that the lar service is running and that the address it prints responds.</pre>
         </details>
       </div>
     </section>
@@ -201,7 +201,7 @@ sudo /opt/lar/uninstall.sh --purge</code></pre>
       "assistantDescription": "Cole este prompt em uma IA para verificar se o servidor atende aos requisitos e receber ajuda para instalar o LarOS.",
       "copyPrompt": "Copiar prompt para IA",
       "viewPrompt": "Ver prompt",
-      "installPrompt": "Ajude-me a verificar se meu servidor pode rodar o LarOS e a instalá-lo se eu aprovar.\n\nConfirme em qual computador o LarOS deve rodar. Se seu terminal estiver na nuvem, em um ambiente isolado ou em outro computador, peça para eu confirmar a máquina de destino antes de usá-lo. Se você não tiver acesso a ela, passe comandos de somente leitura para eu executar nessa máquina e peça os resultados relevantes. Não peça senhas nem tokens.\n\nNa máquina confirmada, execute a verificação oficial, que só faz leituras e não precisa de sudo:\ncurl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | bash -s -- --check --beta --json\n\nUse o relatório para informar o que atende aos requisitos, o que falta e o que ficou sem verificação. Se não houver relatório, faça verificações de somente leitura e compare com o guia de instalação. Os requisitos são Linux de 64 bits em arm64 ou x86_64, systemd como PID 1, glibc 2.31 ou posterior, 1 GB de RAM, 2 GB livres e curl com certificados de CA confiáveis. Confira o Docker Engine 24 ou posterior e o Compose se eu quiser rodar apps ou usar a Loja. Peça aprovação separada antes de instalar uma versão beta.\n\nUse o guia de instalação e as versões oficiais:\nhttps://github.com/lucasromanomr/lar.os/blob/main/docs/install.md\nhttps://github.com/lucasromanomr/lar.os/releases\n\nVerifique se o LarOS ou o Home io já está instalado e siga os passos documentados de atualização ou instalação em modo de teste, incluindo um backup verificado do Home io. Mostre o plano e os comandos exatos, incluindo qualquer uso de sudo, e aguarde minha aprovação antes de fazer alterações. Use o instalador oficial e só escolha o canal Beta se eu concordar. Confira se a versão escolhida tem o pacote para meu processador e o checksum SHA-256 correspondente. Após a instalação, verifique se o serviço lar está em execução e se o endereço exibido responde.",
+      "installPrompt": "Ajude-me a verificar se meu servidor pode rodar o LarOS e a instalá-lo se eu aprovar.\n\nConfirme em qual computador o LarOS deve rodar. Se seu terminal estiver na nuvem, em um ambiente isolado ou em outro computador, peça para eu confirmar a máquina de destino antes de usá-lo. Se você não tiver acesso a ela, passe comandos de somente leitura para eu executar nessa máquina e peça os resultados relevantes. Não peça senhas nem tokens.\n\nNa máquina confirmada, execute a verificação oficial, que só faz leituras e não precisa de sudo:\ncurl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | bash -s -- --check --beta --json\n\nUse o relatório para informar o que atende aos requisitos, o que falta e o que ficou sem verificação. Se não houver relatório, faça verificações de somente leitura e compare com o guia de instalação. Os requisitos são Linux de 64 bits em arm64 ou x86_64, systemd como PID 1, glibc 2.31 ou posterior, 1 GB de RAM, 2 GB livres e curl com certificados de CA confiáveis. Confira o Docker Engine 24 ou posterior e o Compose se eu quiser rodar apps ou usar a Loja. Peça aprovação separada antes de instalar uma versão beta.\n\nUse o guia de instalação e as versões oficiais:\nhttps://github.com/lucasromanomr/lar.os/blob/main/docs/install.md\nhttps://github.com/lucasromanomr/lar.os/releases\n\nVerifique se já há uma instalação. Siga as instruções de atualização ou modo de teste e valide um backup antes de qualquer migração. Mostre o plano e os comandos exatos, incluindo qualquer uso de sudo, e aguarde minha aprovação antes de fazer alterações. Use o instalador oficial e só escolha o canal Beta se eu concordar. Confira se a versão escolhida tem o pacote para meu processador e o checksum SHA-256 correspondente. Após a instalação, verifique se o serviço lar está em execução e se o endereço exibido responde.",
       "desktopAlt": "Área de trabalho do LarOS com a janela Arquivos, o Dock e widgets do sistema",
       "features": "O que você pode rodar em casa",
       "filesText": "Navegue, visualize e compartilhe arquivos em um app no estilo do Finder. Compartilhe pastas por SMB, faça backup do Mac com o Time Machine e agende cópias criptografadas dos dados do servidor.",
@@ -252,7 +252,7 @@ sudo /opt/lar/uninstall.sh --purge</code></pre>
       "details": "Veja os detalhes em",
       "desktopCaption": "Área de trabalho do LarOS com arquivos e métricas de exemplo.",
       "runHeading": "Apps e máquinas virtuais",
-      "runText": "Instale o Immich ou o Jellyfin pela Loja compatível com CasaOS, use seu próprio arquivo Docker Compose ou rode outro sistema com KVM em hardware compatível.",
+      "runText": "Instale o Immich ou o Jellyfin pela Loja, use seu próprio arquivo Docker Compose ou rode outro sistema com KVM em hardware compatível.",
       "filesHeading": "Seus arquivos sempre à mão",
       "manageHeading": "Acesso de onde você estiver",
       "manageText": "Conecte-se via WireGuard, Tailscale ou Cloudflare Tunnel. Acompanhe métricas em tempo real, receba alertas sobre os discos e automatize tarefas de rotina.",
@@ -260,7 +260,7 @@ sudo /opt/lar/uninstall.sh --purge</code></pre>
       "deviceText": "Use janelas e um Dock no computador, uma tela inicial por toque no iPhone e uma área de trabalho que se adapta ao iPad. Abra o mesmo endereço do servidor nos três.",
       "whyHeading": "Por que usar o LarOS",
       "whyLead": "Um serviço leve no Linux que você já usa.",
-      "comparison": "Compare opções de servidor doméstico",
+      "comparison": "Prepare seu servidor para o LarOS",
       "rollbackHeading": "Retorno automático à versão anterior",
       "rollbackText": "Se o LarOS não iniciar após uma atualização, ele volta à versão anterior. Se a atualização de um app falhar, o LarOS também pode restaurar as imagens e o arquivo Compose anteriores."
     }

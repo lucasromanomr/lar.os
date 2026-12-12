@@ -1,4 +1,4 @@
-//! The old system's stacks (Home io, CasaOS and relatives): never cleaned.
+//! The old system's stacks: never cleaned.
 //!
 //! The migration parks the old system's containers under a marked name
 //! (`migration::is_parked`); everything else is recognised by name or label.
@@ -9,7 +9,7 @@ use super::{DockerContainer, DockerVolume};
 use crate::migration::is_parked;
 
 /// Names of home-server systems whose leftovers LarOS keeps, written without
-/// separators so `home-io`, `Home_IO` and `homeio` all match.
+/// separators so case and punctuation do not change a match.
 const LEGACY_WORDS: [&str; 4] = ["homeio", "casaos", "zimaos", "umbrel"];
 
 /// Whether `text` names one of the old systems, in any case and with any

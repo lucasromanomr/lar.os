@@ -1,6 +1,6 @@
-//! `lar migrate homeio [--apply --backup <dir>]`: shows what moving from Home io
+//! `lar migrate legacy [--apply --backup <dir>]`: shows what moving from the previous installation
 //! would do and, with `--apply`, does it. Runs on the server as root, before anyone
-//! can sign in. Applying needs a verified backup made by `scripts/backup-homeio.sh`.
+//! can sign in. Applying needs a verified backup made by `scripts/backup-legacy.sh`.
 
 use lar_infrastructure::files::LocalTrash;
 use std::path::Path;
@@ -21,7 +21,7 @@ use crate::config::Config;
 use crate::migration_installer::JobInstaller;
 use crate::{apps_wiring, backup_check, shares_wiring, store_wiring};
 
-/// Runs the Home io migration, applying it only with a verified backup.
+/// Runs the migration, applying it only with a verified backup.
 pub async fn run(backup: Option<&Path>, config: &Config, db: SqlitePool) -> anyhow::Result<()> {
     let apply = backup.is_some();
     if let Some(dir) = backup {
@@ -69,14 +69,14 @@ pub async fn run(backup: Option<&Path>, config: &Config, db: SqlitePool) -> anyh
     print!("{}", render(&plan));
     if !apply && plan.items.iter().any(|i| i.action == Action::Import) {
         println!(
-            "\nNothing was changed. Back up Home io with scripts/backup-homeio.sh, then run again with --apply --backup <dir>."
+            "\nNothing was changed. Back up the previous installation with backup-legacy.sh, then run again with --apply --backup <dir>."
         );
     }
     Ok(())
 }
 
 fn render(plan: &MigrationPlan) -> String {
-    let mut out = format!("Migration from {:?}\n", plan.source);
+    let mut out = String::from("Migration from the previous installation\n");
     for item in &plan.items {
         let mut line = format!(
             "  {:<7} {:?}",

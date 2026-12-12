@@ -12,12 +12,12 @@ Put the web pages someone opens often next to the apps: the router, a printer, a
 - Signing out forgets the list in the page. The next account loads its own.
 
 ## Opening from any address
-LarOS is reached through many addresses: the LAN IP (`192.168.8.181`), `<hostname>.local`, the Tailscale IP (`100.x`), the Tailscale MagicDNS name (`<machine>.<tailnet>.ts.net`) or any other name. A link saved with one of them (typed by hand, or imported from Home io with the LAN IP) only works where that address does.
+LarOS is reached through many addresses: the LAN IP (`192.168.8.181`), `<hostname>.local`, the Tailscale IP (`100.x`), the Tailscale MagicDNS name (`<machine>.<tailnet>.ts.net`) or any other name. A link saved with one of them (typed by hand, or imported from the previous installation with the LAN IP) only works where that address does.
 
 **Decision**: never open a stored address of this server as is; open it through the address the browser is using right now.
 - The web UI reads this server's own names and addresses once per session from `GET /api/v1/system/addresses` (host name, `<hostname>.local`, the MagicDNS name while Tailscale is connected, and every interface IP except loopback).
 - When a link's host is one of them (case-insensitive, IPv6 in brackets, a trailing dot ignored), or `localhost` / a loopback IP saved by mistake, only the host is replaced by `location.hostname`; scheme, port, path, query and fragment stay as saved. Anything else (the router `192.168.8.1`, an outside site) opens exactly as saved.
-- The rewrite happens when the tile is drawn and opened (`resolveServerUrl` in `web/src/lib/serverUrl/`); the stored link never changes. So the server stores links as typed, and the migration from Home io will keep them as they are too: nothing on the server rewrites addresses.
+- The rewrite happens when the tile is drawn and opened (`resolveServerUrl` in `web/src/lib/serverUrl/`); the stored link never changes. So the server stores links as typed, and the migration from the previous installation will keep them as they are too: nothing on the server rewrites addresses.
 - Before the list arrives (the first moments after sign-in), only `localhost` and loopback hosts are rewritten.
 
 **IP or host name?** Both work, because LarOS reuses whatever the browser used: someone on the LAN keeps the LAN IP or `.local`, someone on the tailnet gets the Tailscale IP or the MagicDNS name. Over Tailscale the MagicDNS name is the nicer choice to bookmark: it reads well, works with the Tailscale HTTPS certificate and stays the same if the machine's Tailscale IP ever changes.

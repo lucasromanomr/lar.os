@@ -46,11 +46,11 @@ export function KnownStoreDialog({ store, added, onClose, onAdded }: Props) {
         <div className={styles.details}>
           <p>{t(store.details)}</p>
           <dl className={styles.facts}>
-            <Fact label={t("apps.store.known.maintainer")} value={store.maintainer} />
+            {store.maintainer && <Fact label={t("apps.store.known.maintainer")} value={store.maintainer} />}
             <Fact label={t("apps.store.known.layout")} value={t(`apps.store.known.layout.${store.layout}`)} />
             {store.apps && <Fact label={t("apps.store.known.apps")} value={store.apps} />}
-            <Fact label={t("apps.store.known.website")} value={<a href={store.website} target="_blank" rel="noreferrer">{hostPath(store.website)}</a>} />
-            <Fact label={t("apps.store.sources.url")} value={<code className={styles.url}>{store.url}</code>} />
+            <Fact label={t("apps.store.known.website")} value={<a href={store.website} target="_blank" rel="noreferrer">{t("apps.store.known.visit")}</a>} />
+            <Fact label={t("apps.store.sources.url")} value={<a href={store.url} target="_blank" rel="noreferrer">{t("apps.store.known.archive")}</a>} />
           </dl>
           {store.notes && <p className={styles.notes}>{t(store.notes)}</p>}
           {added && <p className={styles.notes}>{t("apps.store.known.added")}</p>}
@@ -69,9 +69,4 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
       <dd>{value}</dd>
     </div>
   );
-}
-
-/** `https://github.com/a/b` as `github.com/a/b`, for a short link text. */
-export function hostPath(url: string): string {
-  return url.replace(/^https:\/\//, "").replace(/\/$/, "");
 }

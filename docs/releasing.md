@@ -20,7 +20,7 @@ lar-<version>-x86_64.tar.gz          PCs
 lar-<version>-x86_64.tar.gz.sha256
 ```
 
-Each archive holds one folder `lar-<version>-<arch>/` with `bin/lar`, `web/`, `install.sh`, `uninstall.sh`, `lar.service`, `lar.env.example`, `backup-homeio.sh`, `INSTALL.md`, `LICENSE.md`, `LICENSING.md` and `VERSION`. `scripts/build-release.sh` builds them (cross-compiled with cargo-zigbuild against glibc 2.31; never on the Pi).
+Each archive holds one folder `lar-<version>-<arch>/` with `bin/lar`, `web/`, `install.sh`, `uninstall.sh`, `lar.service`, `lar.env.example`, `backup-legacy.sh`, `INSTALL.md`, `LICENSE.md`, `LICENSING.md` and `VERSION`. `scripts/build-release.sh` builds them (cross-compiled with cargo-zigbuild against glibc 2.31; never on the Pi).
 
 These names are a contract: the in-app updater (`docs/features/updates.md`) and the installer (`deploy/get.sh`) look for exactly them.
 
@@ -68,7 +68,7 @@ For a public repository, run **Actions › Release › Run workflow** with `tag`
 
 Use one ARM64 Raspberry Pi and one x86_64 PC with supported Linux. Use test
 data and test accounts. Keep a verified backup and a way back before testing
-on a Pi that already runs Home io.
+on a Pi that already runs the previous installation.
 
 Before installing, download the candidate archive and its `.sha256` file on
 each machine. Run the package smoke test as a regular user with Python 3.

@@ -1,4 +1,4 @@
-//! Turns the files of an umbrelOS community store archive into a [`Catalog`]:
+//! Turns the files of a manifest-based community store archive into a [`Catalog`]:
 //! one folder per app holding `umbrel-app.yml` and `docker-compose.yml`.
 
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use super::umbrel_app;
 const MANIFEST: &str = "umbrel-app.yml";
 const COMPOSES: [&str; 2] = ["docker-compose.yml", "docker-compose.yaml"];
 
-/// Whether an umbrelOS store needs the file at `path`.
+/// Whether a manifest-based store needs the file at `path`.
 pub(crate) fn wants(path: &str) -> bool {
     match parts(path).as_slice() {
         [.., _, name] => *name == MANIFEST || COMPOSES.contains(name),
@@ -21,14 +21,14 @@ pub(crate) fn wants(path: &str) -> bool {
     }
 }
 
-/// Whether the archive holds umbrelOS apps.
+/// Whether the archive holds manifest-based apps.
 pub(crate) fn is_umbrel(files: &[(String, String)]) -> bool {
     files
         .iter()
         .any(|(path, _)| split(path).is_some_and(|(_, n)| n == MANIFEST))
 }
 
-/// Where umbrelOS's official store keeps its apps' icons and screenshots: its
+/// Where the original source keeps its apps' icons and screenshots: its
 /// manifests name them relative to `<host><app-id>/`. Other stores give full links.
 fn gallery_host(source_url: &str) -> Option<&'static str> {
     source_url
@@ -68,13 +68,13 @@ pub(crate) fn into_catalog(
         };
         match umbrel_app::convert(manifest, compose, store_id, gallery_host(source_url)) {
             Ok(app) => apps.push(app),
-            Err(reason) => tracing::info!(app = dir, %reason, "umbrelOS app skipped"),
+            Err(reason) => tracing::info!(app = dir, %reason, "manifest catalog app skipped"),
         }
     }
     if apps.is_empty() {
         return Err(DomainError::external(
             "app catalog",
-            "umbrelOS store has no app LarOS can run",
+            "this catalog has no app LarOS can run",
         ));
     }
     Ok(Catalog::new(

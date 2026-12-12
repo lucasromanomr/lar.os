@@ -61,7 +61,7 @@ impl AddStoreSource {
         let unreachable = || {
             DomainError::invalid(
                 "store_source_unreachable",
-                "the address did not give a store in the CasaOS or umbrelOS layout",
+                "the address did not provide a supported app catalog",
             )
         };
         let fetched = match self.fetcher.fetch(&source, None).await {

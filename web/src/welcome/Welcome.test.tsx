@@ -46,7 +46,7 @@ describe("Welcome", () => {
     render(<Welcome onDone={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Server name"), { target: { value: "LarOS" } });
     expect(screen.getByLabelText("Time zone").tagName).toBe("OUTPUT");
-    expect(screen.getByText(/Trial mode: Home io manages/)).toBeTruthy();
+    expect(screen.getByText(/During the trial, LarOS uses/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Pick a look")).toBeTruthy();
     expect(patches).toEqual([{ name: "LarOS" }]);

@@ -25,7 +25,9 @@ impl MigrationSource for Source {
         SourceKind::Homeio
     }
     async fn read(&self) -> Result<Snapshot, DomainError> {
-        self.0.clone().ok_or(DomainError::Unavailable("Home io"))
+        self.0
+            .clone()
+            .ok_or(DomainError::Unavailable("the previous installation"))
     }
 }
 
@@ -125,7 +127,7 @@ async fn get(snapshot: Option<Snapshot>) -> (StatusCode, serde_json::Value) {
     let res = axum::Router::new()
         .nest("/api/v1/migration", migration::routes(state))
         .oneshot(
-            Request::get("/api/v1/migration/homeio")
+            Request::get("/api/v1/migration/legacy")
                 .body(Body::empty())
                 .unwrap(),
         )
