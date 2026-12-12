@@ -13,6 +13,10 @@ describe("TextEditor", () => {
     vi.spyOn(fileText, "readWholeText").mockResolvedValue({ text: "services:\n  web: {}", modified: "2026-12-11T10:00:00Z" });
     render(<TextEditor entry={entry} onClose={vi.fn()} onDownload={vi.fn()} />);
     expect(await screen.findByText("YAML")).toBeTruthy();
+    // The toolbar appears before CodeMirror and its YAML grammar finish loading.
+    const editor = await screen.findByRole("textbox");
+    await vi.dynamicImportSettled();
+    expect(editor.textContent).toContain("services:");
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
   });
 
