@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="canvas">#1C1C20</color>
+    <color name="label">#F5F5F7</color>
+    <color name="secondary">#C0C1C9</color>
+    <color name="fill">#3E3E46</color>
+    <color name="ripple">#44FFFFFF</color>
+    <style name="SystemTheme" parent="@android:style/Theme.Material.NoActionBar" />
+</resources>
