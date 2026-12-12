@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { jobsApi } from "@/api/appJobs";
 import { type AppDto, appsApi } from "@/api/apps";
 import { openAppSettings } from "@/apps/installed/openAppSettings";
+import { openBrowserWindow } from "@/apps/web/destinations";
 import { openInTab, openInWindow } from "@/apps/web/webWindows";
 import type { MenuItem } from "@/design";
 import { Activity, AppWindow, Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
@@ -42,6 +43,7 @@ export function openAppPage(app: AppDto): void {
 const ICONS: Partial<Record<MessageKey, ReactNode>> = {
   "installed.open": <ExternalLink aria-hidden="true" />,
   "appMenu.openInWindow": <AppWindow aria-hidden="true" />,
+  "webPage.openInBrowser": <ExternalLink aria-hidden="true" />,
   "appMenu.openInTab": <ExternalLink aria-hidden="true" />,
   "installed.start": <Play aria-hidden="true" />,
   "installed.stop": <Square aria-hidden="true" />,
@@ -68,6 +70,8 @@ export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[]
         return openAppPage(app);
       case "window":
         return url ? openInWindow(app, url) : undefined;
+      case "browser":
+        return url ? openBrowserWindow(url) : undefined;
       case "tab":
         return url ? openInTab(url) : undefined;
       case "lifecycle":

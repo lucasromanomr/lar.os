@@ -1,8 +1,9 @@
 import { type FormEvent, useId, useState } from "react";
 import { ApiError } from "@/api/client";
 import type { Link } from "@/api/links";
-import { Button, Dialog, TextField } from "@/design";
+import { Button, Dialog, Select, TextField } from "@/design";
 import { t } from "@/i18n";
+import { linkOpening, modes, type Opening } from "./linkOpening";
 import { LinkIconField } from "./LinkIconField";
 import { type LinkIconKind, normalizeUrl } from "./linkVisual";
 import { addLink, updateLink } from "./linksStore";
@@ -28,6 +29,7 @@ export function LinkDialog({ link, onClose }: Props) {
   const [url, setUrl] = useState(link?.url ?? "");
   const [icon, setIcon] = useState<LinkIconKind>((link?.icon as LinkIconKind | undefined) ?? "favicon");
   const [iconUrl, setIconUrl] = useState(link?.iconUrl ?? "");
+  const [opening, setOpening] = useState<Opening>(() => linkOpening(link));
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -37,7 +39,7 @@ export function LinkDialog({ link, onClose }: Props) {
     setError(undefined);
     const input = { title: title.trim(), url: normalizeUrl(url), icon, ...(icon === "image" ? { iconUrl: normalizeUrl(iconUrl) } : {}) };
     try {
-      await (link ? updateLink(link.id, input) : addLink(input));
+      await (link ? updateLink(link.id, input, opening) : addLink(input, opening));
       onClose();
     } catch (caught) {
       setError(errorText(caught));
@@ -75,6 +77,11 @@ export function LinkDialog({ link, onClose }: Props) {
           error={error}
           onChange={(e) => setUrl(e.currentTarget.value)}
         />
+        <div className={styles.iconField}>
+          <Select label={t("links.opening")} value={opening} onChange={setOpening} disabled={saving}
+            options={modes.map((value) => ({ value, label: t(`links.opening.${value}`) }))} />
+          {opening !== "tab" && <p className={styles.iconHint}>{t(`links.opening.hint.${opening}`)}</p>}
+        </div>
         <LinkIconField url={url} icon={icon} onIcon={setIcon} iconUrl={iconUrl} onIconUrl={setIconUrl} />
       </form>
     </Dialog>

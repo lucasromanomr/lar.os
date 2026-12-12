@@ -1,14 +1,14 @@
 # Link shortcuts
 
 ## Goal
-Put the web pages someone opens often next to the apps: the router, a printer, a service on another machine, a dashboard. One click opens the page in a new tab. The list lives on the server, so every browser and device sees the same links.
+Put the web pages someone opens often next to the apps: the router, a printer, a service on another machine, a dashboard. One click opens the page in the selected mode (a new tab by default). The list lives on the server, so every browser and device sees the same links.
 
 ## Behaviour
 - **Desktop**: a column of tiles under the server pill, like icons on a Mac desktop. It fills downwards and wraps into a new column when it reaches the Dock; when the columns reach the other side of the screen they scroll sideways. Each tile shows a globe on a colour picked from the host, so two links to one site share a colour. The name is under the tile and the host appears on hover.
 - **iPhone and iPad**: the links follow the apps on the home screen in the same grid.
-- **Open**: a click (or tap) opens the address in a new tab, without giving the page access back to LarOS (`noopener noreferrer`).
+- **Open**: a click (or tap) uses the selected mode in [Windows for shortcuts](shortcut-windows.md), without giving the page access back to LarOS (`noopener noreferrer`).
 - **Add**: the last tile on the desktop ("Add link"), or "Add link" in the account menu of the home screen. Each link has a name and an address. An address typed without a scheme, such as `router.local`, `localhost:3000` or `192.168.1.1:8080`, gets `https://` in front.
-- **Edit and remove**: right-click on the desktop or a long press on the home screen opens Open, Edit and Remove.
+- **Edit and remove**: right-click on the desktop or a long press on the home screen offers Open, the other opening modes for a single visit, Edit and Remove.
 - Signing out forgets the list in the page. The next account loads its own.
 
 ## Opening from any address

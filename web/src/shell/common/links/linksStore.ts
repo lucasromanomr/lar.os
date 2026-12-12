@@ -3,6 +3,7 @@
 
 import { useSyncExternalStore } from "react";
 import { type Link, type LinkInput, linksApi } from "@/api/links";
+import { type Opening, rememberOpening, resetOpenings } from "./linkOpening";
 
 export type LinksSnapshot = { links: readonly Link[]; loaded: boolean };
 
@@ -48,30 +49,41 @@ async function change<T>(request: () => Promise<T>, apply: (result: T) => readon
   return result;
 }
 
-export function addLink(input: LinkInput): Promise<Link> {
+export function addLink(input: LinkInput, opening: Opening = "tab"): Promise<Link> {
   return change(
     () => linksApi.add(input),
-    (link) => [...snapshot.links, link],
+    (link) => {
+      rememberOpening(link, opening);
+      return [...snapshot.links, link];
+    },
   );
 }
 
-export function updateLink(id: number, input: LinkInput): Promise<Link> {
+export function updateLink(id: number, input: LinkInput, opening?: Opening): Promise<Link> {
   return change(
     () => linksApi.update(id, input),
-    (link) => snapshot.links.map((l) => (l.id === id ? link : l)),
+    (link) => {
+      if (opening) rememberOpening(link, opening);
+      return snapshot.links.map((l) => (l.id === id ? link : l));
+    },
   );
 }
 
 export async function removeLink(id: number): Promise<void> {
   await change(
     () => linksApi.remove(id),
-    () => snapshot.links.filter((l) => l.id !== id),
+    () => {
+      const removed = snapshot.links.find((l) => l.id === id);
+      if (removed) rememberOpening(removed, "tab");
+      return snapshot.links.filter((l) => l.id !== id);
+    },
   );
 }
 
 /** Forgets the list (sign-out or expired session), so another account never sees it. */
 export function resetLinks(): void {
   generation += 1;
+  resetOpenings();
   loading = null;
   snapshot = { links: [], loaded: false };
   for (const listener of listeners) listener();

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTransport } from "@/api/client";
 import { mockLinks } from "@/api/mockLinks";
+import { linkOpening } from "./linkOpening";
 import { addLink, getLinks, loadLinks, removeLink, resetLinks, updateLink } from "./linksStore";
 
 const transport = vi.fn(async (input: string, init?: RequestInit) => {
@@ -19,9 +20,14 @@ describe("linksStore", () => {
     expect(transport).toHaveBeenCalledOnce();
     expect(titles()).toEqual(["Router", "Home Assistant"]);
 
-    const added = await addLink({ title: "NAS", url: "https://nas.local" });
-    await updateLink(added.id, { title: "Storage", url: "https://nas.local" });
+    const added = await addLink({ title: "NAS", url: "https://nas.local" }, "window");
+    expect(linkOpening(added)).toBe("window");
+    const edited = await updateLink(added.id, { title: "Storage", url: "https://nas.local" });
+    expect(linkOpening(edited)).toBe("window");
+    const router = await updateLink(1, { title: "Router", url: "https://router.local" }, "browser");
+    expect(linkOpening(router)).toBe("browser");
     await removeLink(1);
+    expect(linkOpening(router)).toBe("tab");
     expect(titles()).toEqual(["Home Assistant", "Storage"]);
 
     resetLinks();

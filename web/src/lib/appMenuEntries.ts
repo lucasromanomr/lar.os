@@ -8,6 +8,7 @@ import type { MessageKey } from "@/i18n";
 export type AppMenuAction =
   | { kind: "open" }
   | { kind: "window" }
+  | { kind: "browser" }
   | { kind: "tab" }
   | { kind: "lifecycle"; action: "start" | "stop" | "restart" }
   | { kind: "settings"; section: AppSettingsSection }
@@ -45,6 +46,7 @@ export function appMenuEntries(app: AppDto, { url, updatable, locked, job }: App
     app.openInWindow
       ? { key: "appMenu.openInTab", action: { kind: "tab" }, disabled: url === null || Boolean(job) }
       : { key: "appMenu.openInWindow", action: { kind: "window" }, disabled: url === null || Boolean(job) },
+    { key: "webPage.openInBrowser", action: { kind: "browser" }, disabled: url === null || Boolean(job) },
     "separator",
   ];
   if (main) entries.push({ key: main === "start" ? "installed.start" : "installed.stop", action: { kind: "lifecycle", action: main }, disabled: locked });

@@ -93,6 +93,7 @@ Functions the server can provide locally.
 | L11 | Global ⌘K search (apps, files, settings) with SQLite FTS5 — ✅ search on desktop and handheld (`docs/features/global-search.md`), FTS5 file index with background pass (`docs/features/file-index.md`) | Core + Interface |
 | L12 | Monitor history (1 hour, 1 day and 1 week) ✅ (`docs/features/system-monitor.md#history`), x86 CPU temperature via hwmon ✅ | Core |
 | L13 | Link shortcuts on the desktop ✅ | Interface |
+| L13a | Window choices for shortcuts and apps ✅ (`docs/features/shortcut-windows.md`) | Interface |
 | L14 | Custom app from Compose, URL, `docker run` or a form ✅ | Apps and Store |
 | L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network and per-service Compose defaults in installed app settings ✅ | Apps and Store |
 | L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) ✅ | Apps and Store |

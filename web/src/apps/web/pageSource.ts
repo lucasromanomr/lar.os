@@ -2,7 +2,8 @@
 // (it serves the app with LarOS allowed to frame it, on LarOS's own scheme); when there is
 // none or it doesn't answer, the app's own address is used if the browser can frame it.
 import { appsApi } from "@/api/apps";
-import { checkFraming, mixedContent } from "./framing";
+import { webAddress } from "./destinations";
+import { checkFraming, forgetFraming, mixedContent } from "./framing";
 
 /** A page window either frames `src` or can only offer a new tab. */
 export type PageSource = { kind: "frame"; src: string } | { kind: "tab" };
@@ -12,27 +13,28 @@ type PageLocation = Pick<Location, "protocol" | "hostname">;
 const FRESH_MS = 60_000;
 const CHECK_PATH = "/.lar/frame-check";
 const CHECK_TIMEOUT_MS = 4_000;
-type Entry = { at: number; value: Promise<PageSource>; known?: PageSource };
+type Entry = { url: string; at: number; value: Promise<PageSource>; known?: PageSource };
 const sources = new Map<string, Entry>();
+
+function localHttp(url: string, page: PageLocation): URL | null {
+  const parsed = webAddress(url);
+  return parsed?.protocol === "http:" && parsed.hostname === page.hostname && !page.hostname.startsWith("[") ? parsed : null;
+}
 
 /**
  * The address of `url` on the frame listener `port`: same host and scheme as LarOS's page,
  * same path. `null` for an app on another host (or an IPv6 literal, which can't be framed there).
  */
 export function proxiedUrl(url: string, port: number, page: PageLocation = location): string | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  if (parsed.hostname !== page.hostname || page.hostname.startsWith("[")) return null;
+  const parsed = localHttp(url, page);
+  if (!parsed) return null;
   return `${page.protocol}//${page.hostname}:${port}${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
 /** The frame listener's address for the app, once it answers; `null` otherwise. */
 async function viaListener(appId: string, url: string, page: PageLocation): Promise<string | null> {
   try {
+    if (!localHttp(url, page)) return null;
     const { port } = await appsApi.frame(appId, page.protocol === "https:");
     const src = port === null ? null : proxiedUrl(url, port, page);
     if (src === null || port === null) return null;
@@ -48,23 +50,30 @@ async function resolve(appId: string, url: string, page: PageLocation): Promise<
   const src = await viaListener(appId, url, page);
   if (src) return { kind: "frame", src };
   if (mixedContent(url, page.protocol)) return { kind: "tab" };
-  const framing = await checkFraming(appId);
+  const framing = await checkFraming(appId, Date.now(), url);
   return framing === "blocked" || framing === "noPage" ? { kind: "tab" } : { kind: "frame", src: url };
 }
 
 /** Where to load app `appId`'s page `url` from; asked of the server once a minute at most. */
 export function pageSource(appId: string, url: string, now = Date.now(), page: PageLocation = location): Promise<PageSource> {
   const cached = sources.get(appId);
-  if (cached && now - cached.at < FRESH_MS) return cached.value;
-  const entry: Entry = { at: now, value: Promise.resolve({ kind: "tab" }) };
+  if (cached?.url === url && now - cached.at < FRESH_MS) return cached.value;
+  const entry: Entry = { url, at: now, value: Promise.resolve({ kind: "tab" }) };
   entry.value = resolve(appId, url, page).then((source) => (entry.known = source));
   sources.set(appId, entry);
   return entry.value;
 }
 
-/** The answer already in hand, so a menu can decide without waiting (and keep the click's popup rights). */
-export function knownSource(appId: string): PageSource | undefined {
-  return sources.get(appId)?.known;
+/** Never show another shortcut's path, even when both use one app listener. */
+export function knownSource(appId: string, url: string, now = Date.now()): PageSource | undefined {
+  const entry = sources.get(appId);
+  return entry?.url === url && now - entry.at < FRESH_MS ? entry.known : undefined;
+}
+
+/** Retry a failed check on demand. */
+export function retryPageSource(appId: string): void {
+  sources.delete(appId);
+  forgetFraming(appId);
 }
 
 /** Forgets every answer; for tests. */
