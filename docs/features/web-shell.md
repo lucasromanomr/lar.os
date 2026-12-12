@@ -23,7 +23,7 @@ The LarOS interface is a single-page app in `web/` (Vite + React + strict TypeSc
   | iPad Air 11 820×1180, iPad Pro 13 1032×1376 | desktop | desktop |
   | iPad in a narrow split view 507×820 | phone | phone |
 
-  Below 1200 px wide the clock pill shows only the time and the Dock centres in the space left of it; below 760 px the Dock shrinks a little.
+  The server and clock pills sit at opposite ends of the top of the desktop. Below 1200 px wide the clock shows the time without the date. The Dock stays centred at the bottom and scrolls its app icons when needed.
   - On touch, windows are moved by the title bar and resized from any edge or corner with finger-sized, invisible grab areas (24 px edges, 44 px corners). Dock icons do not lift on tap, because a touch hover sticks.
   - The choice follows size and pointer only, never the user agent, so it switches live when an iPad rotates or enters split view.
   - While a text field has focus the choice holds still: on Android the page shrinks above the virtual keyboard, and on an opened Surface Duo or Fold that alone would drop the short side under 600 px and throw away the desktop, its windows and the launcher being typed into. It catches up once no field has focus (`web/src/shell/useDesktopShell.ts`).

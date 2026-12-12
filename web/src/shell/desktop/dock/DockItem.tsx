@@ -33,7 +33,7 @@ export function DockItem({ entry, running, active, onActivate, onShow, onClose, 
     : [{ label: t("dock.open"), icon: <ExternalLink />, onSelect: onActivate }, keepItem];
   return (
     <li className={cx(styles.item, lifted && styles.lifted)} onPointerDown={onPointerDown} data-dock-kept={kept.on || undefined}>
-      <ContextMenuArea items={items}>
+      <ContextMenuArea items={items} tooltip={{ content: title, side: "top" }}>
         <button
           type="button"
           className={cx(styles.button, active && styles.active)}
@@ -41,9 +41,6 @@ export function DockItem({ entry, running, active, onActivate, onShow, onClose, 
           onClick={onActivate}
         >
           {entry.picture}
-          <span className={styles.tooltip} aria-hidden="true">
-            {title}
-          </span>
         </button>
       </ContextMenuArea>
       {running && <span className={styles.indicator} aria-hidden="true" />}

@@ -1,14 +1,14 @@
-/* Same box as the workspace (Desktop.module.css): inside the safe area and above the Dock. */
+/* Uses the same origin as the icons and add-link tile (DesktopItems). */
 .layer {
   position: absolute;
-  inset: var(--safe-top) var(--safe-right) calc(84px * var(--density) * var(--dock-icon-scale) + var(--safe-bottom)) var(--safe-left);
-  z-index: 4;
+  inset: 0;
   pointer-events: none;
 }
 
 .slot {
   position: absolute;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
@@ -49,7 +49,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: 14px 16px 16px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
   min-width: 0;
   isolation: isolate;
 }

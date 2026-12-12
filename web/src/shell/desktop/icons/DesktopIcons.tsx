@@ -9,17 +9,16 @@ import { LinkDialog } from "../../common/links/LinkDialog";
 import { LinkPicture } from "../../common/links/LinkPicture";
 import { PresenceIcon } from "../../common/presence/PresenceIcon";
 import { iconFacts } from "../../common/presence/useAppIcons";
-import type { Bounds } from "../../wm/geometry";
 import { hoverDock, dropOnDock } from "../dock/dockDrop";
 import { useKept } from "../dock/dockStore";
 import { useSettle } from "../settle";
 import { startPointerDrag } from "../window/pointerDrag";
 import { type Cell, cellToScreen } from "./grid";
 import { iconMenu, openIcon } from "./iconMenu";
-import { type PlacedApp, useDesktopIcons } from "./useDesktopIcons";
+import type { PlacedApp, useDesktopIcons } from "./useDesktopIcons";
 import styles from "./DesktopIcons.module.css";
 
-type Props = { bounds: Bounds | null; links: readonly Link[] };
+type Props = ReturnType<typeof useDesktopIcons>;
 
 /** Pixels the pointer must travel before a press becomes a drag. */
 const DRAG_THRESHOLD = 4;
@@ -30,8 +29,7 @@ const DRAG_THRESHOLD = 4;
  * there from where it was let go, or, dropped on the Dock, stays put and goes into the Dock;
  * right-click or a long press opens its actions.
  */
-export function DesktopIcons({ bounds, links }: Props) {
-  const { icons, target, drop, scale } = useDesktopIcons(bounds, links);
+export function DesktopIcons({ icons, target, drop, scale }: Props) {
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; cell: Cell | null } | null>(null);
   const { layer, release } = useSettle<HTMLDivElement>();
   const [removing, setRemoving] = useState<AppDto | null>(null);
@@ -39,18 +37,18 @@ export function DesktopIcons({ bounds, links }: Props) {
   const dragged = useRef(false);
   const dock = useKept();
 
-  const begin = (id: string, dockId: string | null) => (event: PointerEvent<HTMLButtonElement>) => {
+  const begin = ({ id, cell, deskId, link }: PlacedApp) => (event: PointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
     const el = event.currentTarget;
-    const start = el.getBoundingClientRect();
+    const start = cellToScreen(cell, scale);
     startPointerDrag(
       event,
       ({ dx, dy, clientX, clientY }) => {
         if (!dragged.current && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
         dragged.current = true;
         // Over the Dock the icon goes into it rather than to a cell: no cell outline then.
-        const overDock = dockId !== null && hoverDock({ x: clientX, y: clientY });
-        setDrag({ id, dx, dy, cell: overDock ? null : target(id, { x: start.left + dx, y: start.top + dy }) });
+        const overDock = !link && hoverDock({ x: clientX, y: clientY });
+        setDrag({ id, dx, dy, cell: overDock ? null : target(id, { x: start.x + dx, y: start.y + dy }) });
       },
       ({ dx, dy, clientX, clientY, cancelled }) => {
         setDrag(null);
@@ -60,7 +58,7 @@ export function DesktopIcons({ bounds, links }: Props) {
         }
         release(id, el);
         if (cancelled) hoverDock(null);
-        else if (dockId === null || !dropOnDock(dockId, clientX, clientY)) drop(id, { x: start.left + dx, y: start.top + dy });
+        else if (link || !dropOnDock(deskId, clientX, clientY)) drop(id, { x: start.x + dx, y: start.y + dy });
       },
     );
   };
@@ -78,7 +76,7 @@ export function DesktopIcons({ bounds, links }: Props) {
               data-settle={icon.id}
               className={cx(styles.tile, moving && styles.dragging)}
               style={{ left: x, top: y, transform: moving ? `translate(${drag.dx}px, ${drag.dy}px)` : "" }}
-              onPointerDown={begin(icon.id, icon.link ? null : icon.deskId)}
+              onPointerDown={begin(icon)}
               onClick={() => !dragged.current && openIcon(icon)}
               title={iconName(icon)}
             >

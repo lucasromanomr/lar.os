@@ -1,4 +1,5 @@
 .desktop {
+  --dock-clearance: calc(84px * var(--density) * var(--dock-icon-scale) + var(--safe-bottom) + var(--space-3));
   position: fixed;
   inset: 0 0 var(--screen-bottom);
   overflow: hidden;
@@ -9,6 +10,14 @@
   user-select: text;
 }
 
+/* Icons and widgets measure this same area and use the same coordinate origin. */
+.items {
+  position: absolute;
+  inset: var(--safe-top) var(--safe-right) var(--dock-clearance) var(--safe-left);
+  z-index: 4;
+  pointer-events: none;
+}
+
 /* Windows live here: everything above the Dock. */
 .workspace {
   position: absolute;
@@ -16,7 +25,7 @@
      home indicator; plus a small gap where the screen's corners are rounder than a window's
      (lib/displayCorners.ts), so maximized windows keep their own corners clear of the curve. */
   --gap: var(--display-gap, 0px);
-  inset: calc(var(--safe-top) + var(--gap)) calc(var(--safe-right) + var(--gap)) calc(84px * var(--density) * var(--dock-icon-scale) + var(--safe-bottom)) calc(var(--safe-left) + var(--gap));
+  inset: calc(var(--safe-top) + var(--gap)) calc(var(--safe-right) + var(--gap)) var(--dock-clearance) calc(var(--safe-left) + var(--gap));
   z-index: 10;
   pointer-events: none;
 }
@@ -45,18 +54,36 @@
   from { opacity: 0; scale: 0.97; }
 }
 
-.statusPill {
+.topBar {
   position: absolute;
-  /* Above the desktop's context-menu backdrop (z 1), so the search button takes clicks. */
-  z-index: 2;
-  top: calc(20px + var(--safe-top));
-  left: calc(20px + var(--safe-left));
+  top: calc(var(--safe-top) + var(--space-4));
+  inset-inline: calc(var(--safe-left) + var(--space-4)) calc(var(--safe-right) + var(--space-4));
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.pill {
+  --sq-r: var(--radius-xl);
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
-  padding: 0 6px 0 16px;
-  border-radius: var(--radius-full);
+  min-block-size: max(var(--tap), var(--control-lg));
+  padding-inline: var(--space-4) var(--space-2);
+  pointer-events: auto;
+}
+
+.statusPill,
+.statusHost {
+  min-inline-size: 0;
+}
+
+.statusPill > :not(.statusHost),
+.clockPill {
+  flex: none;
 }
 
 .statusDot {
@@ -73,25 +100,20 @@
 .statusHost {
   font-weight: var(--weight-semibold);
   font-size: var(--text-callout);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-/*
- * Sits on the Dock's centre line and is always shorter than it: the Dock is 72 px tall 12 px
- * above the safe area, so its centre is 48 px up; this pill is 56 px, so its bottom is 20 px up.
- * Both scale with Settings > Appearance > Density through the same zoom, so they stay aligned.
- */
-.clockPill {
-  --sq-r: var(--radius-xl);
+/* Empty space around the Dock stays part of the desktop background. */
+.bottomBar {
   position: absolute;
-  right: calc(12px + var(--safe-right));
-  bottom: calc(20px + var(--safe-bottom));
-  z-index: 5000;
+  inset-inline: calc(var(--safe-left) + var(--space-3)) calc(var(--safe-right) + var(--space-3));
+  bottom: calc(var(--safe-bottom) + var(--space-3));
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: 56px;
-  padding: 0 8px 0 18px;
-  zoom: var(--density);
+  justify-content: center;
+  z-index: 5000;
+  pointer-events: none;
 }
 
 .clock {
@@ -121,9 +143,14 @@
 .pillButton {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--tap);
+  height: var(--tap);
   border-radius: var(--radius-lg);
+}
+
+.tailscaleButton {
+  width: auto;
+  min-inline-size: var(--tap);
 }
 
 .pillButton:hover,
@@ -243,15 +270,10 @@
   color: var(--label-2);
 }
 
-/* Narrow desktops (tablets upright, opened foldables): the pill keeps only the time, so it and
-   the Dock fit side by side. */
+/* Keep the right pill compact on tablets and opened foldables. */
 @media (max-width: 1199px) {
   .clockDate {
     display: none;
-  }
-
-  .clockPill {
-    padding-left: 14px;
   }
 }
 
@@ -266,18 +288,18 @@
   --gap: 0px;
 }
 
-.desktop[data-immersive] :is([data-dock], .clockPill) {
+.desktop[data-immersive] :is([data-dock], .topBar) {
   transition: translate var(--duration-base) var(--ease-spring), opacity var(--duration-base) var(--ease-out);
 }
 
 .desktop[data-immersive]:not([data-dock-shown]) [data-dock] {
-  translate: -50% calc(100% + 24px + var(--safe-bottom));
+  translate: 0 calc(100% + 24px + var(--safe-bottom));
   opacity: 0;
   pointer-events: none;
 }
 
-.desktop[data-immersive] .clockPill {
-  translate: 0 calc(100% + 24px + var(--safe-bottom));
+.desktop[data-immersive] .topBar {
+  translate: 0 calc(-100% - 24px - var(--safe-top));
   opacity: 0;
   pointer-events: none;
 }

@@ -2,7 +2,6 @@
 .layer {
   position: absolute;
   inset: 0;
-  z-index: 5;
   pointer-events: none;
 }
 
@@ -11,9 +10,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: var(--space-1);
   width: calc(88px * var(--icon-scale));
-  padding: var(--space-2) var(--space-1);
+  height: calc(100px * var(--icon-scale));
+  padding: var(--space-1);
   border-radius: var(--radius-md);
   color: var(--on-wallpaper);
   pointer-events: auto;
@@ -39,7 +40,7 @@
   --sq-r: var(--radius-md);
   position: absolute;
   width: calc(88px * var(--icon-scale));
-  height: calc(96px * var(--icon-scale));
+  height: calc(100px * var(--icon-scale));
   background: color-mix(in srgb, var(--on-wallpaper) 12%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-wallpaper) 45%, transparent);
   pointer-events: none;
