@@ -1,5 +1,6 @@
 import { tailscaleApi } from "@/api/remoteAccess";
 import { Badge, Tooltip, cx } from "@/design";
+import { Check, CircleAlert, Clock, Link2Off } from "@/design/icons";
 import { t } from "@/i18n";
 import { usePolled } from "./widgets/server/usePolled";
 import styles from "./Desktop.module.css";
@@ -11,11 +12,15 @@ export function TailscaleIndicator({ onOpen }: { onOpen: () => void }) {
   const status = failed ? t("shell.tailscaleUnavailable") : state ? t(`settings.remote.tailscale.${state}`) : t("common.loading");
   const label = t("shell.tailscaleStatus", { status });
   const tone = state === "running" ? "success" : state === "starting" || failed ? "warning" : "neutral";
+  const Mark = failed ? CircleAlert : state === "running" ? Check : !state || state === "starting" ? Clock : Link2Off;
 
   return (
     <Tooltip content={label}>
       <button type="button" className={cx(styles.pillButton, styles.tailscaleButton)} aria-label={label} onClick={onOpen}>
-        <Badge tone={tone} dot>{t("settings.remote.tailscale")}</Badge>
+        <Badge tone={tone}>
+          <Mark aria-hidden="true" />
+          {t("settings.remote.tailscale")}
+        </Badge>
       </button>
     </Tooltip>
   );
