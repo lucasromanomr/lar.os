@@ -46,6 +46,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ✅ |
 
 - Uploads use private staging before atomic publication with the intended file mode ✅.
+- The shell shares one installed-app overview across desktop and handheld views, with app-event refresh and cleanup on sign-out. Chromium at 820 and 1440 px measured two overview requests for startup, opening the launcher and one app change, down from eight ✅.
 
 ## Stage 4: System 🔄
 | Track | Front | Status |

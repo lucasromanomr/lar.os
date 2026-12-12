@@ -39,6 +39,7 @@ The LarOS interface is a single-page app in `web/` (Vite + React + strict TypeSc
 ## Apps
 Every app is an `AppManifest` (`web/src/apps/types.ts`) listed in `web/src/apps/registry.ts`: id, name key, icon, tone, default window size, whether it is pinned to the Dock, and a lazy component. Inside an app, `useAppHost()` tells it whether it runs in a window or full screen and gives it `close()`.
 
+- The signed-in shell loads the installed-app overview once for desktop icons, the Dock, the launcher, widgets and the handheld home screen. Those views share the result as they open or change layouts. App events refresh the list, and presence events continue to update icons and installation progress. Sign-out discards the list and cancels outstanding reads.
 - **Monitor**: a plain-language health headline (for example "A disk is almost full"), then Overview (CPU, memory, temperature, network with sparklines), Processes (sortable) and Disks. Live numbers come from one shared SSE subscription (`/api/v1/system/stream`) with a 60-sample history.
 - **Settings**: a sidebar of pages grouped as System and Personal; on a phone the list comes first and each page has a back button. Pages are registered in `web/src/apps/settings/pages.ts`. Today: General (server, language, hardware) and Appearance (theme and accent).
 - **Terminal**: xterm.js over the terminal WebSocket with binary frames; follows the theme without restarting the session and can reconnect.

@@ -45,6 +45,10 @@ async function mockDesktop(page: Page, items: DesktopItemDto[], state: Tailscale
 const item = (page: Page, id: string) => page.locator(`[data-settle="${id}"]`);
 
 async function box(locator: Locator) {
+  // Even reduced motion can expose the first animation frame to a geometry read.
+  await locator.evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+  });
   const bounds = await locator.boundingBox();
   if (!bounds) throw new Error("Expected a visible desktop item");
   return bounds;
