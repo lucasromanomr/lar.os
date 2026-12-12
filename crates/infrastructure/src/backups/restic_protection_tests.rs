@@ -17,7 +17,7 @@ async fn restores_the_old_schema_and_ownership_and_keeps_the_migrated_database_a
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let engine = engine(root).await;
-    let repo = repo("Backups", "a long secret phrase");
+    let repo = repo("Backups");
     engine.open_or_init(&repo).await.unwrap();
     let app = Subject::App(AppId::parse("web").unwrap());
     let folder = root.join("AppData/web");
@@ -90,7 +90,7 @@ exit 3
     std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o700)).unwrap();
     std::fs::create_dir(root.join("Backups")).unwrap();
     let engine = ResticEngine::new(fake, root.to_owned(), root.join("cache"), root.join("scratch"));
-    let dest = repo("Backups", "a long secret phrase");
+    let dest = repo("Backups");
     let app = Subject::App(AppId::parse("web").unwrap());
     let paths = [root.join("web")];
     assert!(engine.copy(&dest, &app, &paths, &[]).await.is_err());

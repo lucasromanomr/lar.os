@@ -9,7 +9,7 @@ async fn file_versions_restore_only_one_literal_file_and_preserve_newer_data() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let engine = engine(&root).await;
-    let repo = repo("backup", "a secret test phrase");
+    let repo = repo("backup");
     engine.open_or_init(&repo).await.unwrap();
     let base = root.join("docs");
     let path = RelativePath::parse("docs/r[1]*?.bin").unwrap();

@@ -11,7 +11,7 @@ async fn replica_replays_an_unacknowledged_delivery_and_recovers_with_original_p
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let engine = Arc::new(engine(&root).await);
-    let source = repo("Local", "original plan key");
+    let source = repo("Local");
     engine.open_or_init(&source).await.unwrap();
     let input = root.join("photo.jpg");
     std::fs::write(&input, "a photo").unwrap();
@@ -21,7 +21,7 @@ async fn replica_replays_an_unacknowledged_delivery_and_recovers_with_original_p
         .unwrap();
 
     let pool = crate::db::memory().await.unwrap();
-    sqlx::query("INSERT INTO cloud_drives_entries (name, provider, client_id, client_secret, read_only) VALUES ('Private','googleDrive','test-client','test-secret',0)")
+    sqlx::query("INSERT INTO cloud_drives_entries (name, provider, client_id, client_secret, read_only) VALUES ('Private','googleDrive','test-client',lower(hex(randomblob(16))),0)")
         .execute(&pool)
         .await
         .unwrap();
@@ -52,7 +52,10 @@ async fn replica_replays_an_unacknowledged_delivery_and_recovers_with_original_p
     for _ in 0..2 {
         target.send(&source, &copied.snapshot, &to).await.unwrap();
     }
-    let remote = repo(&format!("drive/{}", to.folder.as_str()), "original plan key");
+    let remote = BackupRepo {
+        folder: rel(&format!("drive/{}", to.folder.as_str())),
+        password: source.password.clone(),
+    };
     let snapshots = engine.snapshots(&remote).await.unwrap();
     assert_eq!(snapshots.len(), 1);
     assert_eq!(engine.snapshots(&source).await.unwrap().len(), 1);

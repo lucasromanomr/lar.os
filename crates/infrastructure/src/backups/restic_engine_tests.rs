@@ -19,10 +19,13 @@ fn rel(p: &str) -> RelativePath {
     RelativePath::parse(p).unwrap()
 }
 
-fn repo(folder: &str, password: &str) -> BackupRepo {
+fn repo(folder: &str) -> BackupRepo {
+    let mut secret = [0; 16];
+    getrandom::fill(&mut secret).unwrap();
+    let password = format!("{:032x}", u128::from_be_bytes(secret));
     BackupRepo {
         folder: rel(folder),
-        password: BackupPassword::parse(password).unwrap(),
+        password: BackupPassword::parse(&password).unwrap(),
     }
 }
 
@@ -56,17 +59,17 @@ async fn engine(root: &Path) -> ResticEngine {
 async fn creates_opens_and_refuses_folders() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path()).await;
-    let good = repo("Backups", "a long secret phrase");
+    let good = repo("Backups");
     assert_eq!(engine.open_or_init(&good).await.unwrap(), RepoOpening::Created);
     assert_eq!(engine.open_or_init(&good).await.unwrap(), RepoOpening::Opened);
-    let wrong = repo("Backups", "another long phrase");
+    let wrong = repo("Backups");
     assert_eq!(
         engine.open_or_init(&wrong).await.unwrap_err().code(),
         Some("backup_wrong_password")
     );
     std::fs::create_dir_all(dir.path().join("Photos")).unwrap();
     std::fs::write(dir.path().join("Photos/a.jpg"), "x").unwrap();
-    let busy = repo("Photos", "a long secret phrase");
+    let busy = repo("Photos");
     assert_eq!(
         engine.open_or_init(&busy).await.unwrap_err().code(),
         Some("backup_folder_not_empty")
@@ -92,10 +95,7 @@ async fn prepares_a_verified_settings_copy_outside_the_files_root() {
         cache.join("restore-test"),
     );
     assert!(engine.available().await, "restic version must succeed");
-    let mut secret = [0; 16];
-    getrandom::fill(&mut secret).unwrap();
-    let password = format!("{:032x}", u128::from_be_bytes(secret));
-    let r = repo("Backups", &password);
+    let r = repo("Backups");
     engine.open_or_init(&r).await.unwrap();
     engine.copy(&r, &Subject::System, &[data], &[]).await.unwrap();
     let snapshot = engine.snapshots(&r).await.unwrap().pop().unwrap();
@@ -127,7 +127,7 @@ async fn copies_lists_thins_and_restores() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let engine = engine(&root).await;
-    let r = repo("Backups", "a long secret phrase");
+    let r = repo("Backups");
     engine.open_or_init(&r).await.unwrap();
     let app_dir: PathBuf = root.join("AppData/a");
     std::fs::create_dir_all(app_dir.join("cache")).unwrap();
@@ -191,7 +191,7 @@ async fn tests_restores_and_finds_damage() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let engine = engine(&root).await;
-    let r = repo("Backups", "a long secret phrase");
+    let r = repo("Backups");
     engine.open_or_init(&r).await.unwrap();
     let docs = root.join("Docs");
     std::fs::create_dir_all(&docs).unwrap();
