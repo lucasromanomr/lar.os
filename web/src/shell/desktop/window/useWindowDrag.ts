@@ -4,7 +4,8 @@ import { type SnapZone, unsnapRect, zoneAt } from "../../wm/snap";
 import { type DragPreview, TOUCH_SCALE, barCellAt, barGeometry, barVisible } from "../../wm/snapBar";
 import type { Win } from "../../wm/windows";
 import type { WindowManager } from "../useWindowManager";
-import { type DragMove, startPointerDrag } from "./pointerDrag";
+import type { DragMove } from "./pointerDrag";
+import { startFrameDrag } from "./frameDrag";
 
 /** Pixels the pointer must travel before a press on the title bar becomes a drag. */
 const DRAG_THRESHOLD = 4;
@@ -44,24 +45,30 @@ export function useWindowDrag({ win, wm, bounds, workspace, onPreview }: Options
         return { zone, bar, cell };
       };
 
-      startPointerDrag(
-        event,
+      let shown: DragPreview | null = null;
+      startFrameDrag(
+        event, win, bounds,
         (move) => {
           const { dx, dy, clientX } = move;
           if (!started) {
-            if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+            if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return null;
             started = true;
             if (win.zone && win.restore) {
               // Where the pointer pressed, not where it is now: the move below adds dx itself.
               start = unsnapRect(win.rect, win.restore, clientX - dx - origin.left);
-              wm.unsnap(win.id, start);
+              wm.unsnap(win.id, { ...start, x: start.x + dx, y: start.y + dy });
             }
           }
-          wm.move(win.id, { ...start, x: start.x + dx, y: start.y + dy });
-          onPreview(previewOf(move));
+          const preview = previewOf(move);
+          if (preview.zone !== (shown?.zone ?? null) || preview.bar !== Boolean(shown?.bar) || preview.cell !== (shown?.cell ?? null)) {
+            shown = preview.bar || preview.zone ? preview : null;
+            onPreview(shown);
+          }
+          return { ...start, x: start.x + dx, y: start.y + dy };
         },
-        (end) => {
-          onPreview(null);
+        (rect, end) => {
+          wm.move(win.id, rect);
+          if (shown) onPreview(null);
           // The release decides: Alt pressed (or let go of the edge) since the last move counts.
           const zone = started && !end.cancelled ? previewOf(end).zone : null;
           if (zone) wm.snap(win.id, zone);

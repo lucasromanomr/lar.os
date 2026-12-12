@@ -274,3 +274,11 @@
   font-weight: var(--weight-semibold);
   color: var(--accent);
 }
+
+.saved {
+  animation: confirm var(--duration-base) var(--ease-spring);
+}
+
+@keyframes confirm {
+  from { opacity: 0; scale: 0.65; }
+}

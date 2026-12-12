@@ -1,4 +1,4 @@
-import { type CSSProperties, type RefObject, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type RefObject, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { appTitle } from "@/apps/registry";
 import { AppHostContext } from "@/apps/host";
 import type { AppManifest } from "@/apps/types";
@@ -12,6 +12,7 @@ import type { Tile } from "../../wm/overview";
 import type { DragPreview } from "../../wm/snapBar";
 import type { Win } from "../../wm/windows";
 import type { WindowManager } from "../useWindowManager";
+import { stopFlight } from "./frameMotion";
 import { ResizeHandles } from "./ResizeHandles";
 import { TitleBar } from "./TitleBar";
 import { useWindowDrag } from "./useWindowDrag";
@@ -39,8 +40,17 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
   const leaving = wm.leaving.get(win.id);
   const ref = useRef<HTMLElement>(null);
   const onDragStart = useWindowDrag({ win, wm, bounds, workspace, onPreview });
-  const host = useMemo(() => ({ layout: "window" as const, close: () => wm.close(win.id) }), [wm, win.id]);
+  const { close } = wm;
+  const host = useMemo(() => ({ layout: "window" as const, close: () => close(win.id) }), [close, win.id]);
+  // Changing the snap preview need not render the contents of every open app.
+  const { Component } = app;
+  const content = useMemo(() => <Component />, [Component]);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+
+  // Once hidden, release any filled animation and its composited layer.
+  useLayoutEffect(() => {
+    if (win.minimized && ref.current) stopFlight(ref.current);
+  }, [win.minimized]);
 
   // Move keyboard focus into a window when it comes to the front.
   useEffect(() => noteOpening(app.id), [app.id]);
@@ -49,12 +59,12 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
   }, [focused]);
 
   const { x, y, w, h } = win.rect;
-  const transform = tile ? `translate(${tile.rect.x}px, ${tile.rect.y}px) scale(${tile.scale})` : `translate(${x}px, ${y}px)`;
+  const translate = tile ? `${tile.rect.x}px ${tile.rect.y}px` : `${x}px ${y}px`;
   return (
     <section
       ref={ref}
-      className={cx(styles.window, "sq", focused && styles.focused, win.zone && styles.snapped, gliding && styles.gliding)}
-      style={{ transform, width: w, height: h, zIndex: win.z, "--tile-scale": tile?.scale } as CSSProperties}
+      className={cx(styles.window, "sq", focused && styles.focused, gliding && styles.gliding)}
+      style={{ translate, transform: tile ? `scale(${tile.scale})` : undefined, width: w, height: h, zIndex: win.z, "--tile-scale": tile?.scale } as CSSProperties}
       role="dialog"
       aria-labelledby={titleId}
       tabIndex={-1}
@@ -65,7 +75,7 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       data-leaving={leaving}
       onAnimationEnd={(event) => {
         // The entry's end can still be queued when someone immediately presses Close.
-        if (leaving && event.target === event.currentTarget && event.animationName === styles[leaving]) wm.settle(win.id);
+        if (leaving === "close" && event.target === event.currentTarget && event.animationName === styles.close) wm.settle(win.id);
       }}
       // Keyboard focus raises a window too, so the front window is the one being used. A tile is
       // only raised once it is picked.
@@ -94,13 +104,13 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
           <TitleSlotContext value={slot}>
           <Isolate name={app.id} fallback={<AppFailed />} onError={recoverFromStaleBuild}>
             <Suspense fallback={<Spinner label={t("common.loading")} className={styles.loading} />}>
-              <app.Component />
+              {content}
             </Suspense>
           </Isolate>
           </TitleSlotContext>
         </AppHostContext>
       </div>
-      {win.zone !== "maximize" && !tile && <ResizeHandles win={win} wm={wm} />}
+      {win.zone !== "maximize" && !tile && <ResizeHandles win={win} wm={wm} bounds={bounds} />}
     </section>
   );
 }

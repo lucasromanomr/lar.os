@@ -26,9 +26,18 @@
      home indicator; plus a small gap where the screen's corners are rounder than a window's
      (lib/displayCorners.ts), so maximized windows keep their own corners clear of the curve. */
   --gap: var(--display-gap, 0px);
-  inset: calc(var(--safe-top) + var(--gap)) calc(var(--safe-right) + var(--gap)) var(--dock-clearance) calc(var(--safe-left) + var(--gap));
+  --workspace-top: calc(var(--safe-top) + var(--gap));
+  --workspace-left: calc(var(--safe-left) + var(--gap));
+  --workspace-right: calc(var(--safe-right) + var(--gap));
+  inset: var(--workspace-top) var(--workspace-right) var(--dock-clearance) var(--workspace-left);
   z-index: 10;
   pointer-events: none;
+}
+
+.desktop[data-immersive] .workspace [data-window][data-zone="maximize"] {
+  /* Keep workspace bounds stable to avoid a second layout of every other window. */
+  inset: calc(-1 * var(--workspace-top)) calc(-1 * var(--workspace-right))
+    calc(-1 * var(--dock-clearance)) calc(-1 * var(--workspace-left));
 }
 
 .workspace > * {
@@ -289,18 +298,8 @@
   }
 }
 
-/*
- * Full screen when maximized (Settings > Appearance, touch devices): the workspace takes the
- * whole screen, so a maximized window covers everything, and the Dock and clock slide away
- * until the grabber brings the Dock back. The window keeps its content inside the safe areas
- * (window/Window.module.css).
- */
-.desktop[data-immersive] .workspace {
-  inset: 0;
-  --gap: 0px;
-}
-
-.desktop[data-immersive] :is([data-dock], .topBar) {
+/* Keep transitions in both directions, including the return from full screen. */
+.desktop :is([data-dock], .topBar) {
   transition: translate var(--duration-base) var(--ease-spring), opacity var(--duration-base) var(--ease-out);
 }
 

@@ -116,6 +116,11 @@
   from { scale: 0 1; opacity: 0; }
 }
 
+/* A short mark distinguishes a parked window from a visible background one. */
+.indicator[data-minimized] {
+  scale: 0.55 1;
+}
+
 .active + .indicator,
 .item:has(.active) .indicator {
   background: var(--accent);

@@ -81,6 +81,7 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
               entry={entry}
               running={Boolean(win)}
               active={active}
+              minimized={win?.minimized || wm.leaving.get(id) === "minimize"}
               onActivate={() => !sort.dragged() && activate()}
               onShow={() => wm.open(id)}
               onClose={() => wm.close(id)}
