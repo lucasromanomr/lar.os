@@ -19,7 +19,7 @@ type Props = {
 export function RecoveryGroup({ available, busy, appNames, onStarted }: Props) {
   const [open, setOpen] = useState(false);
   return (
-    <ListGroup>
+    <ListGroup anchor="settings.backups.recovery.title">
       <ListRow leading={<AppIcon icon={History} tone="blue" size={30} />}
         title={t("settings.backups.recovery.title")} subtitle={t("settings.backups.recovery.subtitle")}
         trailing={<Button disabled={!available || busy} onClick={() => setOpen(true)}>

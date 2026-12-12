@@ -6,7 +6,7 @@ import styles from "./ChoiceCards.module.css";
 export function IconPackPicker() {
   const [pack, setPack] = useIconPack();
   return (
-    <ListGroup title={t("settings.appearance.iconPack")} footer={t("settings.appearance.iconPack.hint")}>
+    <ListGroup anchor="settings.appearance.iconPack" title={t("settings.appearance.iconPack")} footer={t("settings.appearance.iconPack.hint")}>
       <div className={styles.cards} role="radiogroup" aria-label={t("settings.appearance.iconPack")}>
         {ICON_PACKS.map((p) => (
           <button key={p} type="button" role="radio" aria-checked={pack === p} className={styles.option} onClick={() => setPack(p)}>

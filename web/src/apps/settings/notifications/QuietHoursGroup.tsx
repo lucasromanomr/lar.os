@@ -38,7 +38,7 @@ export function QuietHoursGroup({ delivery }: { delivery: Resource<DeliveryDto> 
   };
 
   return (
-    <ListGroup title={t("settings.notifications.quiet")} footer={<span className={action.error ? styles.error : undefined}>{action.error ?? t("settings.notifications.quietHint")}</span>}>
+    <ListGroup anchor="settings.notifications.quiet" title={t("settings.notifications.quiet")} footer={<span className={action.error ? styles.error : undefined}>{action.error ?? t("settings.notifications.quietHint")}</span>}>
       <ListRow leading={<AppIcon icon={Moon} tone="purple" size={30} />} title={t("settings.notifications.quietOn")}
         trailing={<Toggle label={t("settings.notifications.quietOn")} checked={quiet !== null} disabled={action.busy !== null}
           onChange={(on) => save(on ? { start: timeToMinutes(times.start) ?? DEFAULT_QUIET.start, end: timeToMinutes(times.end) ?? DEFAULT_QUIET.end } : null)} />} />

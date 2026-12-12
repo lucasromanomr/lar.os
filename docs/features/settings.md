@@ -42,3 +42,17 @@ Store on the server the preferences that apply to every device.
 - At most 8192 pixels per side (room for 8K screens and 48-megapixel photos). The size is read from the header before any pixel is decoded, and the decoder may allocate at most 8192 × 8192 × 4 bytes (256 MiB); past that the upload answers 400 `wallpaper_too_many_pixels` with `params.max`.
 - Above 20 MB: with a declared `Content-Length` larger than the limit, the response is 413 before reading any byte; with no declared size, the upload is cut at the limit and responds `Invalid` (400).
 - The file lives at `<LAR_DATA_DIR>/wallpaper/custom`. Each upload writes to a uniquely named temporary file in the same folder and then renames it over the old one in one step. So a failed upload never leaves a half-written file, readers see either the old image or the whole new one, and two concurrent uploads never mix bytes (the last one wins).
+
+## Finding a setting
+
+Search sits above the sidebar and the phone page list. Match the current language’s category,
+page and section names, ignoring case and accents. Terms may span the page and section name.
+Index only settings the current role can open. Never index filenames, user data, credentials
+or API responses. Filtering runs locally without mounting every page. Enter opens the first
+result and Escape clears the field. A section result opens its page and focuses the section
+once loaded. Conditional sections can be unavailable on this server. In that case the page
+stays available. Going back on a phone returns to the results.
+
+Appearance starts with theme and accent. Wallpaper, text and density, icons and desktop
+behavior each have a separate view. Keep a compact picker for narrow panes. Search selects
+the matching view directly. Switching views changes no preference by itself.

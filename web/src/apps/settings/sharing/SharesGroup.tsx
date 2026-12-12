@@ -21,7 +21,7 @@ export function SharesGroup({ shares, onAdd, onEdit, onDelete }: Props) {
     </span>
   );
   return (
-    <ListGroup title={title} footer={shares.length === 0 ? t("settings.sharing.empty") : t("settings.sharing.footer")}>
+    <ListGroup anchor="settings.sharing.shares" title={title} footer={shares.length === 0 ? t("settings.sharing.empty") : t("settings.sharing.footer")}>
       {shares.map((share) => (
         <ListRow
           key={share.id}

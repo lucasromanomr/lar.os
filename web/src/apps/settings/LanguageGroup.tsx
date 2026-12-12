@@ -31,7 +31,7 @@ export function LanguageGroup() {
     }
   };
   return (
-    <ListGroup footer={error ? <span className={styles.error}>{error}</span> : t("settings.language.hint")}>
+    <ListGroup anchor="settings.language" footer={error ? <span className={styles.error}>{error}</span> : t("settings.language.hint")}>
       <ListRow
         leading={<AppIcon icon={Globe} tone="cyan" size={30} />}
         title={t("settings.language")}

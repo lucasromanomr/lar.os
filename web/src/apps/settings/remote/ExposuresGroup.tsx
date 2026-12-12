@@ -38,7 +38,7 @@ export function ExposuresGroup({ dnsName, routes }: Props) {
   );
 
   return (
-    <ListGroup title={title} footer={footer}>
+    <ListGroup anchor="settings.remote.expose" title={title} footer={footer}>
       {list.map((e) => {
         const url = `https://${dnsName}:${e.port}`;
         return (

@@ -11,7 +11,7 @@ export function SecurityGroup({ username, onPasswordChanged }: { username: strin
   const [open, setOpen] = useState(false);
   const [changed, setChanged] = useState(false);
   return (
-    <ListGroup title={t("settings.account.security")}
+    <ListGroup anchor="settings.account.security" title={t("settings.account.security")}
       footer={changed ? t("settings.account.password.changed") : t("settings.account.password.hint")}>
       <ListRow leading={<AppIcon icon={KeyRound} tone="graphite" size={30} />} title={t("settings.account.password.change")}
         onClick={() => setOpen(true)} />

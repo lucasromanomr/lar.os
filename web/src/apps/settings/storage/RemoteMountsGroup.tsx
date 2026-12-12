@@ -35,7 +35,7 @@ export function RemoteMountsGroup() {
   const footer = action.error ?? (failed ? t("common.loadFailed") : helpers.length > 0 ? t("settings.storage.remote.install", { pkgs: helpers.join(", ") }) : t("settings.storage.remote.hint"));
   return (
     <>
-      <ListGroup title={<span className={styles.groupTitle}>{t("settings.storage.remote")}
+      <ListGroup anchor="settings.storage.remote" title={<span className={styles.groupTitle}>{t("settings.storage.remote")}
         <Button size="sm" icon={<Plus aria-hidden="true" />} disabled={!list} onClick={() => setEditing("new")}>{t("settings.storage.remote.add")}</Button></span>}
         footer={<span className={action.error ? styles.errorText : undefined}>{footer}</span>}>
         {list?.mounts.length === 0 && <ListRow title={t("settings.storage.remote.empty")} subtitle={t("settings.storage.remote.emptyHint")} />}

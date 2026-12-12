@@ -23,7 +23,7 @@ export function PowerGroup() {
   const footer = action.error ?? (sent ? t(`settings.energy.power.sent.${sent}`) : t("settings.energy.power.hint"));
   return (
     <>
-      <ListGroup title={t("settings.energy.power")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
+      <ListGroup anchor="settings.energy.power" title={t("settings.energy.power")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
         <ListRow leading={<AppIcon icon={RotateCcw} tone="orange" size={30} />} title={t("settings.energy.restart")}
           trailing={<Button size="sm" disabled={action.busy !== null || sent !== null} onClick={() => setConfirming("restart")}>{t("settings.energy.restart")}</Button>} />
         <ListRow leading={<AppIcon icon={Power} tone="red" size={30} />} title={t("settings.energy.shutdown")}

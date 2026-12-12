@@ -14,7 +14,7 @@ export function SystemLogsGroup() {
   const feed = useMemo(() => journalFeed(source, locale), [source]);
   const options = SOURCES.map((value) => ({ value, label: t(`settings.advanced.systemLogs.${value}`) }));
   return (
-    <Section inset={false} title={t("settings.advanced.systemLogs")}>
+    <Section anchor="settings.advanced.systemLogs" inset={false} title={t("settings.advanced.systemLogs")}>
       <ChoiceField label={t("settings.advanced.systemLogs")} options={options} value={source} onChange={setSource} />
       <LogFeedViewer key={source} feed={feed} />
       <p className={styles.hint}>{t(`settings.advanced.systemLogs.${source}.hint`)}</p>

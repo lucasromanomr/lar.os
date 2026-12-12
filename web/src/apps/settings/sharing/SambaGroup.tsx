@@ -69,7 +69,7 @@ export function SambaGroup({ status, trial, attempt, onSetUp }: Props) {
   const state = sambaCardState(status, trial, attempt);
   const badge = BADGES[state.kind];
   return (
-    <ListGroup footer={footer(state)}>
+    <ListGroup anchor="settings.sharing.samba" footer={footer(state)}>
       <ListRow
         leading={<AppIcon icon={Server} tone="indigo" size={30} />}
         title={t("settings.sharing.samba")}

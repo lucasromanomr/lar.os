@@ -1,0 +1,21 @@
+.results {
+  padding-inline: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  padding: var(--space-3);
+  color: var(--label-2);
+  text-align: center;
+}
+
+.content [data-anchor] {
+  scroll-margin-block: var(--space-4);
+}
+
+.content [data-anchor]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--space-1);
+}
+
+.label { white-space: normal; }

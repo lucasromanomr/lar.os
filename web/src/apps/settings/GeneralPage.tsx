@@ -28,18 +28,18 @@ export function GeneralPage() {
           </div>
         </div>
       </Card>
-      <ListGroup title={t("settings.thisServer")}>
+      <ListGroup anchor="settings.thisServer" title={t("settings.thisServer")}>
         <ServerNameRow name={settings?.name} />
         <ListRow leading={<AppIcon icon={Server} tone="blue" size={30} />} title={t("settings.hostname")} trailing={summary?.hostname ?? "…"} />
         <ListRow leading={<AppIcon icon={Tag} tone="green" size={30} />} title={t("about.version")} trailing={__APP_VERSION__} />
         <ListRow leading={<AppIcon icon={Clock} tone="pink" size={30} />} title={t("about.uptime")} trailing={summary ? formatUptime(summary.uptimeSeconds) : "…"} />
       </ListGroup>
-      <ListGroup>
+      <ListGroup anchor="settings.general.timezone">
         <TimeZoneRow timezone={settings?.timezone} locked={summary?.trial} />
       </ListGroup>
       <LanguageGroup />
       <SoftwareUpdateGroup settings={settings} />
-      <ListGroup title={t("settings.hardware")}>
+      <ListGroup anchor="settings.hardware" title={t("settings.hardware")}>
         <ListRow leading={<AppIcon icon={MemoryStick} tone="purple" size={30} />} title={t("monitor.memory")}
           subtitle={summary ? t("settings.inUse", { size: formatBytes(summary.memoryUsedBytes, locale) }) : undefined}
           trailing={summary ? formatBytes(summary.memoryTotalBytes, locale) : "…"} />

@@ -20,7 +20,7 @@ export function FilesSettingsPage() {
   const toggle = (label: string, checked: boolean, change: (on: boolean) => void) => <Toggle label={label} checked={checked} onChange={change} />;
   return (
     <div className={styles.page}>
-      <ListGroup title={t("files.prefs.folders")} footer={t("files.prefs.deviceOnly")}>
+      <ListGroup anchor="files.prefs.folders" title={t("files.prefs.folders")} footer={t("files.prefs.deviceOnly")}>
         <ListRow leading={<AppIcon icon={LayoutGrid} tone="blue" size={30} />} title={t("files.prefs.view")}
           trailing={<Segmented label={t("files.prefs.view")} value={prefs.view} onChange={(view) => setFilesPrefs({ view })}
             options={[{ value: "icons", label: t("files.view.icons") }, { value: "list", label: t("files.view.list") }, { value: "columns", label: t("files.view.columns") }]} />} />
@@ -38,13 +38,13 @@ export function FilesSettingsPage() {
         <ListRow leading={<AppIcon icon={Image} tone="purple" size={30} />} title={t("files.prefs.thumbnails")} subtitle={t("files.prefs.thumbnails.hint")}
           trailing={toggle(t("files.prefs.thumbnails"), prefs.thumbnails, (thumbnails) => setFilesPrefs({ thumbnails }))} />
       </ListGroup>
-      <ListGroup title={t("files.recents.title")} footer={t("files.prefs.showRecents.hint")}>
+      <ListGroup anchor="files.recents.title" title={t("files.recents.title")} footer={t("files.prefs.showRecents.hint")}>
         <ListRow leading={<AppIcon icon={Clock} tone="red" size={30} />} title={t("files.prefs.showRecents")}
           trailing={toggle(t("files.prefs.showRecents"), prefs.showRecents, (showRecents) => setFilesPrefs({ showRecents }))} />
         <ListRow leading={<AppIcon icon={Eraser} tone="graphite" size={30} />} title={t("files.prefs.history")}
           trailing={<Button aria-label={t("files.recents.clear")} disabled={!recentCount} onClick={clearRecents}>{t("common.clear")}</Button>} />
       </ListGroup>
-      <ListGroup title={t("files.prefs.behaviour")}>
+      <ListGroup anchor="files.prefs.behaviour" title={t("files.prefs.behaviour")}>
         <ListRow leading={<AppIcon icon={Trash2} tone="red" size={30} />} title={t("files.prefs.confirmTrash")}
           trailing={toggle(t("files.prefs.confirmTrash"), prefs.confirmTrash, (confirmTrash) => setFilesPrefs({ confirmTrash }))} />
       </ListGroup>

@@ -33,7 +33,7 @@ export function SessionsGroup({ sessions }: { sessions: Resource<SessionDto[]> }
   const others = sessions.data?.filter((s) => !s.current).length ?? 0;
   const footer = action.error ?? (sessions.failed ? t("settings.account.sessions.loadFailed") : t("settings.account.sessions.hint"));
   return (
-    <ListGroup title={t("settings.account.sessions")} footer={footer}>
+    <ListGroup anchor="settings.account.sessions" title={t("settings.account.sessions")} footer={footer}>
       {sessions.data?.map((s) => (
         <ListRow key={s.id} leading={<AppIcon icon={ICONS[describeAgent(s.userAgent).device]} tone={s.current ? "green" : "graphite"} size={30} />}
           title={say(sessionTitle(s))} subtitle={say(sessionSubtitle(s, now, locale))}

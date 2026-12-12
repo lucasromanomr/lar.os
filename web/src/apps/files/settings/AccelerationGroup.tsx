@@ -21,7 +21,7 @@ export function AccelerationGroup() {
   const labels = acc && accelerationLabels(acc);
   const checking = t("files.prefs.checking");
   return (
-    <ListGroup title={t("files.prefs.acceleration")} footer={t("files.prefs.acceleration.footer")}>
+    <ListGroup anchor="files.prefs.acceleration" title={t("files.prefs.acceleration")} footer={t("files.prefs.acceleration.footer")}>
       <ListRow leading={<AppIcon icon={Film} tone="teal" size={30} />} title={t("files.prefs.decode")} trailing={labels?.decode ?? checking} />
       <ListRow leading={<AppIcon icon={Cpu} tone="orange" size={30} />} title={t("files.prefs.encode")} trailing={labels?.encode ?? checking} />
     </ListGroup>

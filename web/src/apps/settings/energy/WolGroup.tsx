@@ -29,7 +29,7 @@ export function WolGroup() {
 
   const footer = action.error ?? (woken ? t("settings.energy.wol.sent", { name: woken }) : t("settings.energy.wol.hint"));
   return (
-    <ListGroup title={t("settings.energy.wol")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
+    <ListGroup anchor="settings.energy.wol" title={t("settings.energy.wol")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
       {devices.data?.map((device) => (
         <ListRow key={device.id} leading={<AppIcon icon={Monitor} tone="graphite" size={30} />} title={device.name}
           subtitle={<span className={styles.mono}>{device.mac}</span>}
