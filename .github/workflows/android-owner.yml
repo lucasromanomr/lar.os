@@ -1,0 +1,92 @@
+name: Android owner evaluation
+on:
+  push:
+    branches: ['chore/android-alpha-build']
+permissions:
+  contents: read
+env:
+  TAG: android-0.3.4-alpha.1
+  DRAFT: '479927467'
+  APK: laros-android-0.3.4-alpha.1-arm64.apk
+jobs:
+  package:
+    if: ${{ !github.event.repository.private && github.repository == 'lucasromanomr/lar.os' && github.actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check unpublished Android draft and stage installation instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" | jq -e --arg tag "$TAG" '.draft and .prerelease and .tag_name==$tag'
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx INSTALL.md; then
+            gh release upload "$TAG" android/INSTALL.md
+          fi
+          gh release download "$TAG" -p INSTALL.md -D "$RUNNER_TEMP"
+          cmp android/INSTALL.md "$RUNNER_TEMP/INSTALL.md"
+      - name: Check launcher, disk handling and port validation
+        run: android/test.sh
+      - name: Compile the minimal ARM64 system emulator
+        run: android/runtime/minimal.sh "$RUNNER_TEMP/android"
+      - name: Fetch signed Android ARM64 runtime libraries
+        run: android/runtime/termux.sh "$RUNNER_TEMP/android"
+      - name: Build the Linux guest and verify Docker and Store after a restart
+        run: |
+          mkdir -p "$RUNNER_TEMP/android"
+          docker run --rm -v "$PWD/android:/src:ro" -v "$RUNNER_TEMP/android:/work" debian:trixie-slim bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y --no-install-recommends binutils binutils-aarch64-linux-gnu libarchive13t64 ca-certificates curl python3 cpio kmod e2fsprogs xz-utils qemu-system-arm
+            /src/runtime/test.sh
+            /src/guest/build.sh /work
+            python3 -B /src/tests/guest.py /work
+          '
+      - name: Verify native APK and private disk extraction
+        run: |
+          android/test.sh "$RUNNER_TEMP/android/assets/disk.gz"
+          android/package.sh "$RUNNER_TEMP/android"
+      - name: Sign the owner alpha and verify its protected backup
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/android"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          vault=$(mktemp -d)
+          cd "$vault"
+          openssl rand -hex 40 > pass
+          keytool -genkeypair -keystore alpha.p12 -storetype PKCS12 -storepass:file pass -alias laros-alpha \
+            -keyalg RSA -keysize 4096 -dname 'CN=LarOS Android ARM64 Alpha' -validity 10000
+          tar -cf - alpha.p12 pass | openssl cms -encrypt -binary -aes-256-cbc -outform DER \
+            -out "$RUNNER_TEMP/alpha-recovery.cms" "$GITHUB_WORKSPACE/android/recipient.crt"
+          test -s "$RUNNER_TEMP/alpha-recovery.cms"
+          "$tools/apksigner" sign --ks alpha.p12 --ks-pass file:pass --out "$RUNNER_TEMP/$APK" "$work/laros-arm64-test.apk"
+          cd "$RUNNER_TEMP"
+          "$tools/apksigner" verify --verbose --print-certs "$APK" | tee verify.txt
+          "$tools/zipalign" -P 16 -c 4 "$APK"
+          "$tools/aapt" dump badging "$APK" | grep -E "^(package|native-code|sdkVersion|targetSdkVersion)"
+          python3 -B "$GITHUB_WORKSPACE/android/tests/apk.py" "$APK"
+          sha256sum "$APK" | tee "$APK.sha256"
+          sha256sum alpha-recovery.cms
+      - name: Retain only the encrypted recovery envelope for the owner
+        uses: actions/upload-artifact@v7
+        with:
+          name: owner-recovery-envelope
+          path: ${{ runner.temp }}/alpha-recovery.cms
+          if-no-files-found: error
+          retention-days: 30
+      - name: Attach and download the signed APK in the existing draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" | jq -e --arg tag "$TAG" '.draft and .prerelease and .tag_name==$tag'
+          gh release upload "$TAG" "$RUNNER_TEMP/$APK" "$RUNNER_TEMP/$APK.sha256"
+          gh release download "$TAG" -p "$APK*" -D "$RUNNER_TEMP/verify"
+          cd "$RUNNER_TEMP/verify"
+          sha256sum -c "$APK.sha256"
+          cmp "$APK" "../$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"

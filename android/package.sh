@@ -13,7 +13,7 @@ cd "$stage"
 mkdir classes dex
 "$tools/aapt2" compile --dir "$src/app/res" -o resources.zip
 "$tools/aapt2" link -o base.apk -I "$platform" --manifest "$src/app/AndroidManifest.xml" \
-    --java generated --version-code 2 --version-name 0.3.4-experimental resources.zip
+    --java generated --version-code 3 --version-name 0.3.4-alpha.1 resources.zip
 mapfile -t files < <(find "$src/app/src" generated -type f -name '*.java')
 javac --release 17 -encoding UTF-8 -Xlint:all -Werror -classpath "$platform" -d classes "${files[@]}"
 "$tools/d8" --min-api 28 --lib "$platform" --output dex $(find classes -name '*.class')

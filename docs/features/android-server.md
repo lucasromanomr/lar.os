@@ -33,3 +33,12 @@ user-mode networking and a monitor socket. Build only the ARM64 system
 emulator for this workload. Exclude audio, remote displays, SSH and HTTP
 disk clients. Check the resulting dependency graph before packaging.
 Distributing a test build requires review of the exact resulting files.
+
+## Owner evaluation package
+
+Prepare an ARM64 alpha in a GitHub draft release separate from the Linux updater.
+Keep test signing separate from local evaluation credentials. Check the signed
+package, source archives and installation instructions before sharing a release.
+Keep the disk intact across restarts. Installation instructions must cover
+device compatibility, owner enrollment, loopback access, stopping, and data loss
+on removal. A draft must stay unpublished until distribution review is complete.
