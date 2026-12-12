@@ -56,7 +56,8 @@ while IFS= read -r -d '' path; do
       web_ota=true ;;
   esac
   case $path in
-    deploy/* | scripts/check-trial-installer.sh | scripts/backup-legacy.sh | site/* | README.md | docs/install.md | docs/features/install.md | docs/features/project-site.md | \
+    deploy/* | scripts/check-trial-installer.sh | scripts/check-docker-preparation.sh | scripts/backup-legacy.sh | \
+    site/* | README.md | docs/install.md | docs/features/install.md | docs/features/project-site.md | \
     scripts/check-install-readiness.sh | scripts/check-site-*.mjs | web/package.json | web/package-lock.json)
       installer=true ;;
   esac

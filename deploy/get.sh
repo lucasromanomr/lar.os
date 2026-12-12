@@ -15,17 +15,18 @@ umask 022
 
 REPO=${LAR_REPO:-lucasromanomr/lar.os}
 API=https://api.github.com/repos/$REPO
-CHANNEL=stable VERSION="" PASS=() DRY_RUN=0 CHECK=0 JSON=0
+CHANNEL=stable VERSION="" PASS=() DRY_RUN=0 CHECK=0 JSON=0 SKIP_DOCKER=0
 
 say() { printf '== %s\n' "$*"; }
 fail() { echo "error: $*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
 Usage: bash get.sh [--check [--json]] [--beta | --version VERSION]
-       sudo bash get.sh [--beta | --version VERSION] [--dry-run] [installer options]
+       sudo bash get.sh [--beta | --version VERSION] [--dry-run] [--skip-docker] [installer options]
 
 --check inspects the current machine and available release assets without sudo.
 --json prints the check report as JSON.
+--skip-docker leaves Docker setup to you on a new server.
 --beta opts in to pre-releases. The default channel is stable.
 EOF
 }
@@ -40,6 +41,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --dry-run) DRY_RUN=1; PASS+=("$1") ;;
+    --skip-docker) SKIP_DOCKER=1 ;;
     --check) CHECK=1 ;;
     --json) JSON=1 ;;
     -h | --help) usage; exit 0 ;;
@@ -161,7 +163,7 @@ check_resources() {
 }
 
 check_programs() {
-  local tool docker_version
+  local tool
   for tool in curl tar; do
     if command -v "$tool" >/dev/null; then report "$tool" pass "available"; else report "$tool" fail "not installed"; fi
   done
@@ -170,12 +172,66 @@ check_programs() {
   else
     report checksum fail "install sha256sum or shasum"
   fi
-  docker_version=$(docker --version 2>/dev/null || true)
-  if [[ $docker_version =~ ^Docker\ version\ ([0-9]+)\. ]] && (( BASH_REMATCH[1] >= 24 )) &&
-    docker compose version >/dev/null 2>&1; then
-    report docker pass "$docker_version, Compose available (daemon not checked)"
+}
+
+# Query this host even when the caller uses a remote Docker context.
+local_docker() (
+  unset DOCKER_CONTEXT DOCKER_HOST DOCKER_TLS DOCKER_TLS_VERIFY DOCKER_API_VERSION
+  LC_ALL=C timeout -k 2 5 docker --host unix:///var/run/docker.sock "$@" </dev/null
+)
+
+check_docker() {
+  local client server compose help available=true
+  if ! command -v docker >/dev/null; then
+    report docker_client warn "Docker CLI not installed"
+    report docker_server warn "Local Engine not checked without the Docker CLI"
+    report docker_compose warn "Compose not checked without the Docker CLI"
+    available=false
   else
-    report docker warn "Apps and the Store need Docker 24 or later with Compose"
+    if ! client=$(local_docker --version 2>/dev/null) || [[ ! $client =~ ^Docker\ version\ ([0-9]+)\.[0-9]+ ]]; then
+      report docker_client warn "Could not read the Docker CLI version"
+      available=false
+    elif (( BASH_REMATCH[1] >= 24 )); then
+      report docker_client pass "$client"
+    else
+      report docker_client warn "$client. Docker CLI 24 or later required."
+      available=false
+    fi
+    # Connecting to an idle systemd socket would start the daemon during a check.
+    if systemctl is-active --quiet docker.socket 2>/dev/null && ! systemctl is-active --quiet docker.service 2>/dev/null; then
+      report docker_server warn "Docker service inactive. The check did not start it."
+      available=false
+    elif ! server=$(local_docker version --format '{{.Server.Version}}' 2>&1); then
+      if grep -qi 'permission denied' <<< "$server"; then
+        report docker_server warn "Permission denied on the local Docker socket for this user"
+      else
+        report docker_server warn "Local Docker Engine not responding"
+      fi
+      available=false
+    elif [[ ! $server =~ ^([0-9]+)\.[0-9]+ ]]; then
+      report docker_server warn "Could not read the local Docker Engine version"
+      available=false
+    elif (( BASH_REMATCH[1] >= 24 )); then
+      report docker_server pass "Local Docker Engine $server"
+    else
+      report docker_server warn "Local Engine $server. Apps need Docker Engine 24 or later."
+      available=false
+    fi
+    if ! compose=$(local_docker compose version --short 2>/dev/null) || [[ -z $compose ]]; then
+      report docker_compose warn "Docker Compose plugin unavailable"
+      available=false
+    elif help=$(local_docker compose up --help 2>/dev/null) &&
+      [[ $help =~ --pull[[:space:]] && $help =~ --wait[[:space:]] && $help =~ --wait-timeout[[:space:]] ]]; then
+      report docker_compose pass "Docker Compose $compose"
+    else
+      report docker_compose warn "Compose $compose must support --pull, --wait and --wait-timeout"
+      available=false
+    fi
+  fi
+  if [[ $available == true ]]; then
+    report docker pass "Local Docker Engine and Compose available"
+  else
+    report docker warn "Apps and the Store need Docker 24 or later with compatible Compose. LarOS can run without them."
   fi
 }
 
@@ -204,6 +260,7 @@ check_machine() {
   check_platform
   check_resources
   check_programs
+  check_docker
   check_release
   if [[ $JSON -eq 1 ]]; then
     printf '{"ready":%s,"checks":[%s]}\n' "$READY" "$(IFS=,; echo "${REPORT[*]}")"
@@ -216,7 +273,7 @@ check_machine() {
 }
 
 if [[ $CHECK -eq 1 ]]; then
-  [[ ${#PASS[@]} -eq 0 ]] || fail "--check accepts only --json, --beta and --version"
+  [[ ${#PASS[@]} -eq 0 && $SKIP_DOCKER -eq 0 ]] || fail "--check accepts only --json, --beta and --version"
   check_machine
   exit
 fi
@@ -245,9 +302,8 @@ say "checksum verified"
 tar -xzf "$WORK/$NAME.tar.gz" -C "$WORK" --no-same-owner
 [[ -x $WORK/$NAME/install.sh ]] || fail "$NAME.tar.gz has no install.sh"
 
-if ! command -v docker >/dev/null; then
-  echo "note: Docker is not installed; apps and the Store need it (see docs/install.md)." >&2
-fi
+say "checking app support before installation"
+check_docker
 
 ARGS=("${PASS[@]}")
 # A machine that already runs LarOS is upgraded in place.
@@ -260,5 +316,9 @@ elif [[ " ${PASS[*]} " != *" --backup-dir "* && ! -e /opt/home-server ]]; then
   else
     ARGS=(--no-homeio "${PASS[@]}")
   fi
+fi
+# Older packages never provision Docker and reject the new option.
+if [[ $SKIP_DOCKER -eq 1 ]] && grep -q -- '--skip-docker' "$WORK/$NAME/install.sh"; then
+  ARGS+=(--skip-docker)
 fi
 "$WORK/$NAME/install.sh" "${ARGS[@]}"
