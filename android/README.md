@@ -66,3 +66,17 @@ build's hashes and notices. Before redistributing any APK, supply all
 corresponding sources and build scripts and verify the applicable notices,
 relinking rights and licenses for the selected components. CI does not
 publish an APK.
+
+The package download list is larger than the set of ELF objects shipped.
+`runtime-notices/inventory.json` records each included ELF, its checksum,
+the owning package and version, archive checksum and direct dependencies.
+The build emits the same inventory for inspection without posting binaries.
+
+For the guest, regenerate the source list from the authenticated Debian 13.8
+ARM64 binary and source indexes with
+`python3 android/guest/source_index.py Packages.xz Sources.xz`.
+Include the source of the kernel behind the signed image, and the
+`Built-Using` and `Static-Built-Using` records. The signed package index
+does not contain every historical version. Review the exact entries in
+`guest/missing-sources.json` and supply the corresponding licenses, notices
+and source files as applicable. A checksum list alone is not a source offer.

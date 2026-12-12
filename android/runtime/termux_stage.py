@@ -4,13 +4,16 @@ from pathlib import Path
 import shutil
 import sys
 
+from inventory import inventory
 from assemble import dependencies, local_file, stage, HERE
 
 
 def assemble(work):
     repo = work / "termux"
     root = (repo / "unpacked").resolve(strict=True)
-    stage(work, dependencies(root, android=True))
+    files = dependencies(root, android=True)
+    stage(work, files)
+    inventory(work, root, files)
     notices = work / "runtime-notices"
     shutil.copyfile(repo / "packages.sha256", notices / "packages.sha256")
     shutil.copyfile(HERE / "termux-keys.sha256", notices / "termux-keys.sha256")

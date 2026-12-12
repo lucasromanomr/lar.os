@@ -14,4 +14,4 @@ echo '8b0b312e9775247c0719ba4edcfa3c908dcf80ebc0d943b4cf9dc7aad760fe16  lar.tar.
 "$src/assemble.sh" "$work"
 gzip -1n -c guest.img > assets/disk.gz
 mkdir -p assets/guest-notices
-cp "$src"/{packages.json,sources.sha256} assets/guest-notices/
+cp "$src"/{packages.json,sources.sha256,missing-sources.json} assets/guest-notices/

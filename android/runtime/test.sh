@@ -18,7 +18,12 @@ linker=(aarch64-linux-gnu-ld -z max-page-size=16384 --no-as-needed)
 "${linker[@]}" -shared -soname libslirp.so -rpath /data/data/com.termux/files/usr/lib/pulseaudio -o "$prefix/lib/libslirp.so" start.o -L"$prefix/lib/pulseaudio" -lpulsecommon-test
 "${linker[@]}" -pie --dynamic-linker=/system/bin/linker64 -o "$prefix/bin/qemu-system-aarch64" \
     -rpath-link="$prefix/lib/pulseaudio" start.o "$prefix/lib/libslirp.so"
+mkdir -p termux/archives termux/unpacked/DEBIAN
+chmod 0755 termux/unpacked/DEBIAN
+printf 'Package: test-lib\nVersion: 1\nArchitecture: arm64\nMaintainer: Test <test@example.org>\nDescription: Test fixture\n' >termux/unpacked/DEBIAN/control
+dpkg-deb --root-owner-group --build termux/unpacked termux/archives/fixture.deb
 python3 -B "$src/termux_stage.py" "$work"
+grep -q '"package": "test-lib"' runtime-notices/inventory.json
 (
     cd runtime/lib/arm64-v8a
     sha256sum --check "$work/runtime-notices/runtime.sha256"
