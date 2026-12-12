@@ -17,7 +17,7 @@ export type SharePageProps = { token: string };
 export function SharePage({ token }: SharePageProps) {
   const { state, reload } = useSharedItem(token);
   return (
-    <main className={styles.screen}>
+    <main className="centered-screen">
       {/* The SPA fallback serves this page without X-Robots-Tag; React hoists this into <head>. */}
       <meta name="robots" content="noindex, nofollow" />
       <Wallpaper />

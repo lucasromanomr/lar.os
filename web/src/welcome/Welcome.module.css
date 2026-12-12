@@ -1,21 +1,13 @@
-.screen {
-  position: fixed;
-  inset: 0 0 var(--screen-bottom);
-  display: grid;
-  place-items: center;
-  padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
-  overflow: auto;
-}
-
 .card {
   --sq-r: var(--radius-2xl);
   position: relative;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(120px, 1fr) auto;
   gap: var(--space-2);
   width: min(560px, 100%);
-  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 32px);
+  min-height: min-content;
+  max-height: 100%;
   padding: var(--space-6);
   box-shadow: var(--shadow-lg);
   animation: rise var(--duration-slow) var(--ease-spring);
@@ -75,8 +67,6 @@
 }
 
 .body {
-  flex: 1 1 auto;
-  min-height: 120px;
   container-type: inline-size;
   margin: var(--space-4) calc(-1 * var(--space-6)) 0;
   overflow: auto;

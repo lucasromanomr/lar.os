@@ -60,7 +60,7 @@ export function Welcome({ onDone }: Props) {
   const index = STEPS.indexOf(step);
 
   return (
-    <div className={styles.screen}>
+    <div className="centered-screen">
       <Wallpaper />
       <section className={cx(styles.card, "sq")} aria-labelledby={`${formId}-title`}>
         <header className={styles.header}>
