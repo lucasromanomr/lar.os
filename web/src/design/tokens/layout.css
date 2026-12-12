@@ -74,7 +74,7 @@
    * Bottom edge of every full-screen layer (`inset: 0 0 var(--screen-bottom)`). Zero in a
    * browser tab, where the layout viewport is the visible area.
    */
-  --screen-bottom: 0px;
+  --screen-bottom: min(0px, calc(100% - var(--typing-height, 100%)));
 }
 
 /*
@@ -89,7 +89,7 @@
  */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   :root {
-    --screen-bottom: min(0px, calc(100% - 100lvh), calc(0px - var(--screen-gap, 0px)));
+    --screen-bottom: min(0px, calc(100% - var(--typing-height, 100%)), calc(100% - 100lvh), calc(0px - var(--screen-gap, 0px)));
   }
 }
 

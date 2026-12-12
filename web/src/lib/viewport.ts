@@ -9,16 +9,11 @@
 // restores an old scroll or visual-viewport offset without sending scroll or resize events,
 // and can keep fixed layers laid out for the old bars, which cuts off the top of the screen.
 
+import { frameFocused, isTyping, keyboardResized, watchKeyboard } from "./keyboardViewport";
 import { applyScreenGap } from "./screenGap";
 
 /** Delays after a viewport change at which to check again: browsers report the final size late. */
 const SETTLE_DELAYS = [0, 120, 350, 700];
-
-function editing(doc: Document): boolean {
-  const el = doc.activeElement;
-  if (!(el instanceof HTMLElement)) return false;
-  return el.isContentEditable || el.matches("input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range]), textarea, select");
-}
 
 function pageZoomed(win: Window): boolean {
   return Math.abs((win.visualViewport?.scale ?? 1) - 1) >= 0.01;
@@ -30,7 +25,9 @@ function pageZoomed(win: Window): boolean {
  */
 export function settleViewport(win: Window = window): boolean {
   const doc = win.document;
-  if (pageZoomed(win) || editing(doc)) return false;
+  if (pageZoomed(win) || isTyping(doc.activeElement)) return false;
+  const vv = win.visualViewport;
+  if (frameFocused(doc) && (keyboardResized(doc) || (vv && vv.height < win.innerHeight))) return false;
   const panned = (win.visualViewport?.offsetTop ?? 0) !== 0 || (win.visualViewport?.offsetLeft ?? 0) !== 0;
   const scrolled = panned || win.scrollX !== 0 || win.scrollY !== 0 || doc.documentElement.scrollTop !== 0 || doc.body.scrollTop !== 0;
   if (!scrolled) return false;
@@ -65,6 +62,8 @@ export function relayout(win: Window = window): void {
 function settleSoon(win: Window, timers: Set<number>): void {
   // A pinch or a pan at a zoomed scale can deliver many visual-viewport events.
   if (pageZoomed(win)) return;
+  for (const timer of timers) win.clearTimeout(timer);
+  timers.clear();
   for (const delay of SETTLE_DELAYS) {
     const timer = win.setTimeout(() => {
       timers.delete(timer);
@@ -78,6 +77,7 @@ function settleSoon(win: Window, timers: Set<number>): void {
 
 /** Watches rotations, resizes, the on-screen keyboard, stray scrolls and returns to the app. Returns a function that stops. */
 export function watchViewport(win: Window = window): () => void {
+  const stopKeyboard = watchKeyboard(win);
   const timers = new Set<number>();
   const settle = () => settleSoon(win, timers);
   // Leaving a field (keyboard closing): wait for focus to land elsewhere first.
@@ -107,6 +107,7 @@ export function watchViewport(win: Window = window): () => void {
   vv?.addEventListener("scroll", settle);
   settle();
   return () => {
+    stopKeyboard();
     win.removeEventListener("resize", resized);
     win.removeEventListener("orientationchange", resized);
     win.removeEventListener("scroll", settle);

@@ -17,12 +17,12 @@
   --sq-r: var(--radius-xl);
   position: fixed;
   z-index: 9001;
-  top: 50%;
+  top: calc(var(--typing-height, 100%) / 2);
   left: 50%;
   display: grid;
   grid-template: "header" auto "body" minmax(0, 1fr) "footer" auto / minmax(0, 1fr);
   width: min(var(--sheet-w), calc(100vw - 48px));
-  max-height: min(860px, 85dvh);
+  max-height: min(860px, calc(var(--typing-height, 100dvh) * 0.85));
   translate: -50% -50%;
   overflow: hidden;
   /* Opaque, like Dialog: busy content behind must not show through a long form. */
@@ -36,7 +36,7 @@
 }
 
 .md { --sheet-w: 720px; }
-.lg { --sheet-w: 960px; height: min(860px, 85dvh); }
+.lg { --sheet-w: 960px; height: min(860px, calc(var(--typing-height, 100dvh) * 0.85)); }
 
 .withNav {
   grid-template: "header header" auto "nav body" minmax(0, 1fr) "nav footer" auto / 200px minmax(0, 1fr);
@@ -186,7 +186,7 @@
 /* Tablets: nearly the whole width. */
 @media (max-width: 900px) {
   .sheet { width: calc(100vw - 32px); }
-  .lg { height: min(1000px, 90dvh); }
+  .lg { height: min(1000px, calc(var(--typing-height, 100dvh) * 0.9)); }
   .withNav { grid-template-columns: 176px minmax(0, 1fr); }
 }
 
@@ -196,7 +196,7 @@
   .lg {
     inset: 0;
     width: 100%;
-    height: 100%;
+    height: var(--typing-height, 100%);
     max-height: none;
     translate: none;
     --sq-r: 0px;

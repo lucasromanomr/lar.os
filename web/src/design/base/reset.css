@@ -43,6 +43,7 @@ body {
 body {
   position: fixed;
   inset: 0 0 var(--screen-bottom);
+  height: var(--typing-height, 100%);
   width: 100%;
 }
 
@@ -118,4 +119,9 @@ img, svg {
 
 ::selection {
   background: var(--accent-soft);
+}
+
+/* Opposite margins pan a fixed or absolute surface without changing its size. */
+[data-keyboard-lift] {
+  margin-block: calc(0px - var(--keyboard-lift)) var(--keyboard-lift);
 }

@@ -1,0 +1,56 @@
+name: Touch keyboard
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/keyboard.yml
+      - web/index.html
+      - web/package*.json
+      - web/playwright.config.ts
+      - web/e2e/keyboard-overlay.e2e.ts
+      - web/src/lib/viewport*.ts
+      - web/src/lib/keyboardViewport*.ts
+      - web/src/lib/screenGap.ts
+      - web/src/design/base/reset.css
+      - web/src/design/tokens/layout.css
+      - web/src/design/components/Dialog/**
+      - web/src/design/components/Sheet/**
+      - web/src/design/lib/touchFocus.ts
+      - web/src/shell/useDesktopShell.ts
+      - web/src/shell/desktop/useWorkspaceBounds.ts
+      - web/src/shell/desktop/window/**
+      - web/src/shell/handheld/AppScreen.*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keyboard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  webkit:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run build
+      - run: npx playwright test keyboard-overlay --browser=webkit
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: keyboard-webkit
+          path: web/test-results/
+          if-no-files-found: ignore
