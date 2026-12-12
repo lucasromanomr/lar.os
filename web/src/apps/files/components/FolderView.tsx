@@ -81,7 +81,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const columnsFit = roomForColumns && !collection;
   // The column strip stays mounted across folders so it can slide instead of fading in again.
   const columns = columnsFit && folder.view === "columns";
-  const background = readOnly ? { onRefresh: folder.listing.reload } : collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
+  const background = readOnly ? { onRefresh: folder.listing.reload } : collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? clearRecents : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;

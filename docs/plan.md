@@ -42,6 +42,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
 | 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | ⏳ |
 
+- Files remembers the sort field and direction per location. Settings can hide Recents, pause recording and clear history ✅.
 - Desktop icons and widgets share the space above the Dock. Matching top pills show server and Tailscale status. Chromium covers saved overlaps, dragging and narrow tablet chrome ✅.
 | 3e Notifications: in-app center, email (`lettre`), webhooks | `feature/notifications` | Core | ✅ |
 

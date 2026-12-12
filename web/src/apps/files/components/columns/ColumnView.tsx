@@ -3,7 +3,6 @@ import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import type { FileEntry } from "@/api/files";
 import { parentColumns } from "../../lib/columns";
-import type { Sort } from "../../lib/sort";
 import { entryItems } from "../entryMenu";
 import { pressProps, type EntriesViewProps } from "../entryPress";
 import { ColumnRow } from "./ColumnRow";
@@ -14,7 +13,6 @@ import styles from "./Columns.module.css";
 export type ColumnViewProps = EntriesViewProps & {
   /** The open folder: the last column before the preview. */
   path: string;
-  sort: Sort;
   onOpenDir: (path: string) => void;
 };
 
@@ -23,7 +21,7 @@ export type ColumnViewProps = EntriesViewProps & {
  * selected file. A single click on a folder opens it in the next column.
  */
 export function ColumnView(props: ColumnViewProps) {
-  const { path, sort, entries, selected, handlers, onOpenDir, drop } = props;
+  const { path, entries, selected, handlers, onOpenDir, drop } = props;
   const strip = useRef<HTMLDivElement>(null);
   const only = selected.length === 1 ? selected[0] : undefined;
   const preview = only && only.kind !== "dir" ? only : undefined;
@@ -45,7 +43,7 @@ export function ColumnView(props: ColumnViewProps) {
   return (
     <div ref={strip} className={styles.strip} role="group" aria-label={t("files.view.columns")}>
       {parentColumns(path).map((column) => (
-        <ParentColumn key={column.dir} {...column} sort={sort} onOpenDir={onOpenDir} drop={drop} />
+        <ParentColumn key={column.dir} {...column} onOpenDir={onOpenDir} drop={drop} />
       ))}
       <ul className={styles.column} aria-label={path || t("files.home")}>
         {entries.map((entry) => {
