@@ -1,16 +1,18 @@
 /* Sits in the first cell of the desktop grid (icons/grid.ts), like an icon. */
 .tile {
   position: absolute;
-  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: var(--space-1);
   width: calc(88px * var(--icon-scale));
-  padding: var(--space-2) var(--space-1);
+  height: calc(100px * var(--icon-scale));
+  padding: var(--space-1);
   border-radius: var(--radius-md);
   color: var(--on-wallpaper);
   text-decoration: none;
+  pointer-events: auto;
   transition: background-color var(--duration-fast);
 }
 
@@ -40,13 +42,13 @@
 }
 
 .plus {
-  --sq-r: 12px;
+  --sq-r: var(--radius-md);
   display: grid;
   place-items: center;
   width: calc(52px * var(--icon-scale));
   height: calc(52px * var(--icon-scale));
   border: 1.5px dashed color-mix(in srgb, var(--on-wallpaper) 70%, transparent);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .plus svg {

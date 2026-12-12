@@ -1828,6 +1828,8 @@
   "shell.searchApps": "Search apps",
   "shell.server": "Server",
   "shell.signOut": "Sign out {user}",
+  "shell.tailscaleStatus": "Tailscale: {status}",
+  "shell.tailscaleUnavailable": "Status unavailable",
   "shell.upFor": "On for {time}",
   "shell.widgets": "Widgets",
   "terminal.closed": "The session was closed.",
