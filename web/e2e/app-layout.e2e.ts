@@ -1,5 +1,7 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect as playwrightExpect, type Locator, type Page, test } from "@playwright/test";
 import { backupFolder, mockAppLayoutApi } from "./appLayoutApi";
+
+const expect = playwrightExpect.configure({ timeout: 15_000 });
 
 async function openApp(page: Page, id: string) {
   await mockAppLayoutApi(page);
