@@ -77,6 +77,7 @@ case $part in
     docker info --format '{{.ServerVersion}}'
     docker compose version
     cargo test --locked -p lar-server --test apps_docker --test apps_advanced_docker -- --ignored
+    http_integration smoke-app-activity.py
     ;;
   *) echo "usage: $0 [all|server|web|backups|backup-recovery|docker|installer|uploads]" >&2; exit 2 ;;
 esac

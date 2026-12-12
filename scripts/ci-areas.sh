@@ -36,6 +36,7 @@ while IFS= read -r -d '' path; do
   esac
   case $path in
     crates/*/src/apps/* | crates/*/src/store/* | crates/*/src/docker_space/* | \
+    scripts/smoke-app-activity.py | scripts/integration_server.py | \
     crates/server/tests/*docker.rs | crates/server/tests/support/* | libs/compose/*)
       docker=true ;;
   esac

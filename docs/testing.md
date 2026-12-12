@@ -30,7 +30,7 @@ component measures itself.
 | `scripts/ci.sh` | fmt, clippy `-D warnings`, default Rust tests, architecture and migration checks, generated types, web typecheck, lint, coverage, build and installer fixtures | Before every PR; the result goes in the PR description. |
 | `scripts/ci.sh backups` | Real restic integration tests, including a verified settings copy | Backup, file storage or settings-transfer changes. |
 | `scripts/ci.sh backup-recovery` | Recovery across two trial servers, retry after a failed restore and an offline settings import | Run with restic installed in the system executable path. |
-| `scripts/ci.sh docker` | App install, settings and Compose edits, failed tag and update, rollback and removal on real Docker | Apps, Store or Compose changes. Run against a disposable daemon. |
+| `scripts/ci.sh docker` | App install, settings and Compose edits, failed tag and update, rollback and removal on real Docker. An HTTP trial verifies active image tags, reset and notification history without an open browser. | Apps, Store or Compose changes. Run against a disposable daemon. |
 | `scripts/ci.sh uploads` | Direct and resumed uploads over HTTP and file reads from a non-root Docker container | Files changes. Use a disposable daemon with access to the test's temporary directory. |
 | `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |
 | `npm --prefix web run lint:design -- origin/main` | Design tokens, colors, continuous corners, fields and spacing | Web source, design check and package changes. |
