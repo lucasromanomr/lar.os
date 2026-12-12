@@ -9,6 +9,7 @@ mod get_install_progress;
 mod get_update_status;
 mod install_run;
 mod install_update;
+mod install_web;
 mod status;
 mod tracker;
 
@@ -24,7 +25,8 @@ pub use check_for_updates::CheckForUpdates;
 pub use get_install_progress::GetInstallProgress;
 pub use get_update_status::GetUpdateStatus;
 pub use install_update::{InstallUpdate, PendingInstall};
-pub use status::UpdateStatus;
+pub use install_web::InstallWeb;
+pub use status::{UpdateStatus, WebStatus};
 pub use tracker::UpdateTracker;
 
 /// The ports and shared state every updates use case reads.
@@ -32,6 +34,8 @@ pub use tracker::UpdateTracker;
 pub struct UpdatesDeps {
     /// `None` when `LAR_UPDATE_REPO` is empty: updates are off.
     pub feed: Option<Arc<dyn ReleaseFeed>>,
+    /// Only present for the standard web directory.
+    pub web: Option<Arc<dyn lar_domain::updates::WebInstaller>>,
     pub fetcher: Arc<dyn PackageFetcher>,
     pub unpacker: Arc<dyn PackageUnpacker>,
     /// The persisted install state and action log.

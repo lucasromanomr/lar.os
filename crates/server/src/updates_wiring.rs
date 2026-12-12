@@ -34,6 +34,7 @@ pub const LOOK_EVERY: Duration = Duration::from_secs(10 * 60);
 pub fn build(
     repo: Option<&UpdateRepo>,
     data_dir: &Path,
+    web_dir: &Path,
     settings: Arc<dyn SettingsStore>,
     shutdown: CancellationToken,
 ) -> anyhow::Result<(UpdatesState, JoinHandle<()>)> {
@@ -45,6 +46,8 @@ pub fn build(
     let dir = data_dir.join("updates");
     let deps = UpdatesDeps {
         feed,
+        web: lar_infrastructure::updates::WebDirectory::system(web_dir, env!("CARGO_PKG_VERSION"))
+            .map(|web| Arc::new(web) as Arc<dyn lar_domain::updates::WebInstaller>),
         fetcher: Arc::new(HttpPackageFetcher::new(dir.clone())?),
         journal: Arc::new(FileInstallJournal::new(dir)),
         unpacker: Arc::new(TarPackageUnpacker),
@@ -62,6 +65,7 @@ pub fn build(
         status: GetUpdateStatus::new(deps.clone()),
         check: CheckForUpdates::new(deps.clone()),
         progress: GetInstallProgress::new(deps.clone()),
+        web: lar_application::updates::InstallWeb::new(deps.clone()),
         install: InstallUpdate::new(deps.clone()),
     };
     if !enabled {

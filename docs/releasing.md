@@ -84,3 +84,30 @@ scenario in the release PR.
 - [ ] For a stable release: the real-hardware scenarios pass on ARM64 and x86_64
 - [ ] For a stable release: the last beta ran on a real Raspberry Pi for at least a day
 - [ ] After publishing: the four files are attached, and a server on the channel shows the update
+
+## Optional interface revisions
+
+Use this only for reviewed, backward-compatible web fixes on a release that already
+ships the OTA adapter and `web/lar-web-version.txt`. The server version stays unchanged.
+New APIs, Rust changes, migrations and installer changes require a full release.
+Only attach a new pair after testing the UI against the exact tagged server.
+The four ordinary release files stay in place.
+
+From a clean checkout of the reviewed fix, use the next unused positive revision.
+For example, to build and verify revision 1 on Linux:
+
+```sh
+version=$(node -p 'require("./web/package.json").version')
+git diff --exit-code "v$version" HEAD -- Cargo.toml Cargo.lock crates libs deploy web/src/api/generated
+scripts/build-web-ota.sh 1
+(cd dist && sha256sum -c "lar-$version-web.1.tar.gz.sha256")
+cargo test --locked -p lar-infrastructure --lib install_built_interface_and_restore -- --ignored
+```
+
+The package contains only the Vite build and its server version and revision marker.
+Both CPU architectures use the same files. After a successful test, the owner may
+attach them with `gh release upload "v$version" "dist/lar-$version-web.1.tar.gz" "dist/lar-$version-web.1.tar.gz.sha256"`.
+Never replace an existing revision. Repositories with immutable releases must use
+a full release. Confirm that Check now offers the interface update, test Reload page,
+then restore the original in Settings. If the interface cannot open, an authenticated
+`POST /api/v1/updates/web/0` also restores it. Recheck the server version and session.

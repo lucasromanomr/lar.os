@@ -2,6 +2,7 @@
 import type { LatestReleaseDto } from "./LatestReleaseDto";
 import type { UpdateChannelDto } from "./UpdateChannelDto";
 import type { UpdateStateDto } from "./UpdateStateDto";
+import type { WebRevisionDto } from "./WebRevisionDto";
 
 /**
  * Summary returned by status, check and install.
@@ -10,7 +11,11 @@ export type UpdateStatusDto = {
 /**
  * False when the server has no update repository configured.
  */
-enabled: boolean, currentVersion: string, channel: UpdateChannelDto, latest: LatestReleaseDto | null, updateAvailable: boolean, autoInstall: boolean, 
+enabled: boolean, currentVersion: string, channel: UpdateChannelDto, latest: LatestReleaseDto | null, updateAvailable: boolean, 
+/**
+ * Only present when there is a revision to install or restore.
+ */
+web?: WebRevisionDto, autoInstall: boolean, 
 /**
  * RFC 3339 UTC of the last successful check.
  */

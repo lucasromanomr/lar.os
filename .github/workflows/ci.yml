@@ -61,6 +61,17 @@ jobs:
         run: cargo install cargo-deny --locked
       - name: Server checks
         run: scripts/ci.sh server
+      - uses: actions/setup-node@v7
+        if: steps.areas.outputs.web_ota == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web OTA package, install and restore
+        if: steps.areas.outputs.web_ota == 'true'
+        run: |
+          scripts/build-web-ota.sh 1
+          cargo test --locked -p lar-infrastructure --lib install_built_interface_and_restore -- --ignored
       - name: Install restic
         if: steps.areas.outputs.backups == 'true'
         run: sudo apt-get update && sudo apt-get install -y restic

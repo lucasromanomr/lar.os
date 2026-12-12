@@ -452,6 +452,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let (updates, updates_loop) = updates_wiring::build(
         config.update_repo.as_ref(),
         &config.data_dir,
+        &config.web_dir,
         settings_store,
         shutdown.child_token(),
     )?;

@@ -96,3 +96,26 @@ keeps the database the new one may already have migrated. The server therefore r
 with `ignore_missing` (`infrastructure/src/db.rs`): an older binary starts on a newer schema.
 That only holds while migrations keep the old columns working, so a migration never drops or
 renames a column an older release still reads; a table rebuild keeps the same columns.
+
+## Optional web-only OTA
+
+Settings offers a separate interface update when the newest release on the selected channel
+matches the running server and carries a higher web revision. A full update takes precedence.
+Revision zero means the interface bundled with that server. A web update never runs an
+installer, restarts LarOS, changes the database or follows the nightly automatic install switch.
+
+The regular check discovers the highest complete HTTPS pair
+`lar-<server version>-web.<revision>.tar.gz` and its `.sha256`. There is no second polling loop.
+The optional `web` field in the status gives the active revision and the available revision
+(or null). An authenticated `POST /api/v1/updates/web/<revision>` accepts only that exact
+offer or zero to restore the bundled interface. It holds the full updater's install slot,
+including during download. It answers with the revision after the swap. The user chooses
+when to reload, so opening Settings never discards work.
+
+Only the standard Linux installation with a matching web version marker supports OTA.
+The server verifies the SHA-256, extracts bounded regular files into a private sibling of
+the active directory, verifies the version, worker and entry assets and atomically exchanges
+directories. The first exchange saves the bundled UI separately from full upgrade rollback.
+A later revision keeps that original available. Reverting works without a network check.
+An incompatible or damaged archive leaves the active files alone. The release publisher
+is trusted to ship executable browser code, just as for the full package.

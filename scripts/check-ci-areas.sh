@@ -15,7 +15,7 @@ base=$(git rev-parse HEAD)
 
 check() {
   local expected actual
-  expected=$(printf '%s\n' "backups=$1" "docker=$2" "design=$3" "installer=$4" "uploads=$5" "browser=$6")
+  expected=$(printf '%s\n' "backups=$1" "docker=$2" "design=$3" "installer=$4" "uploads=$5" "browser=$6" "web_ota=${8:-false}")
   actual=$(bash "$selector" "$7")
   if [[ $actual != "$expected" ]]; then
     printf 'Expected:\n%s\nGot:\n%s\n' "$expected" "$actual" >&2
@@ -47,13 +47,17 @@ change web/src/main.tsx
 check false false false false false true "$base"
 change site/index.html
 check false false false true false false "$base"
+change crates/infrastructure/src/updates/web_directory.rs
+check false false false false false false "$base" true
+change scripts/build-web-ota.sh
+check false false false false false false "$base" true
 change .github/workflows/ci.yml
-check true true true true true true "$base"
+check true true true true true true "$base" true
 
 git reset --hard --quiet "$base"
 git mv web/src/existing.css moved.txt
 git commit --quiet -m 'Move a stylesheet out of the UI'
 check false false true false false true "$base"
-check true true true true true true ''
-check true true true true true true 'missing-base'
+check true true true true true true '' true
+check true true true true true true 'missing-base' true
 echo 'CI area selection checks passed.'

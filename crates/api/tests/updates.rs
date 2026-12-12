@@ -2,6 +2,10 @@
 
 //! Routes under `/api/v1/updates` over fake ports: status, check, install.
 
+mod support {
+    pub mod no_session;
+}
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -33,6 +37,7 @@ use tower::ServiceExt;
 #[derive(Default)]
 struct Feed {
     down: Mutex<bool>,
+    web_only: bool,
 }
 
 fn release(tag: &str, prerelease: bool) -> Release {
@@ -59,6 +64,17 @@ impl ReleaseFeed for Feed {
     async fn releases(&self) -> Result<Vec<Release>, DomainError> {
         if *self.down.lock().unwrap() {
             return Err(DomainError::external("github", "connection refused"));
+        }
+        if self.web_only {
+            let mut r = release("0.1.0", false);
+            for suffix in ["", ".sha256"] {
+                let name = format!("lar-0.1.0-web.3.tar.gz{suffix}");
+                r.assets.push(ReleaseAsset {
+                    url: format!("https://dl.test/{name}"),
+                    name,
+                });
+            }
+            return Ok(vec![r]);
         }
         Ok(vec![release("0.2.0", false), release("0.3.0-beta.1", true)])
     }
@@ -158,7 +174,14 @@ struct Setup {
 }
 
 fn setup(enabled: bool, installable: bool) -> Setup {
-    let feed = Arc::new(Feed::default());
+    with_web(enabled, installable, false)
+}
+
+fn with_web(enabled: bool, installable: bool, web_only: bool) -> Setup {
+    let feed = Arc::new(Feed {
+        web_only,
+        ..Feed::default()
+    });
     let machine = Arc::new(Machine {
         installable,
         started: Mutex::default(),
@@ -167,6 +190,7 @@ fn setup(enabled: bool, installable: bool) -> Setup {
     let journal = Arc::new(Journal::default());
     let deps = UpdatesDeps {
         feed: enabled.then(|| feed.clone() as Arc<dyn ReleaseFeed>),
+        web: web_only.then(|| Arc::new(Web::default()) as Arc<dyn lar_domain::updates::WebInstaller>),
         fetcher: machine.clone(),
         unpacker: machine.clone(),
         installer: machine.clone(),
@@ -182,6 +206,7 @@ fn setup(enabled: bool, installable: bool) -> Setup {
         status: GetUpdateStatus::new(deps.clone()),
         check: CheckForUpdates::new(deps.clone()),
         progress: GetInstallProgress::new(deps.clone()),
+        web: lar_application::updates::InstallWeb::new(deps.clone()),
         install: InstallUpdate::new(deps),
     };
     let app = Router::new().nest("/api/v1/updates", updates::routes(state));
@@ -351,9 +376,67 @@ async fn without_a_repository_updates_are_off() {
     let (status, body) = call(&s.app, "GET", "/api/v1/updates").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["enabled"], false);
-    for path in ["/api/v1/updates/check", "/api/v1/updates/install"] {
+    for path in [
+        "/api/v1/updates/check",
+        "/api/v1/updates/install",
+        "/api/v1/updates/web/1",
+    ] {
         let (status, body) = call(&s.app, "POST", path).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
         assert_eq!(body["code"], "updates_disabled");
     }
+}
+
+#[derive(Default)]
+struct Web(Mutex<u32>);
+
+#[async_trait]
+impl lar_domain::updates::WebInstaller for Web {
+    async fn revision(&self) -> Result<u32, DomainError> {
+        Ok(*self.0.lock().unwrap())
+    }
+    async fn install(&self, revision: u32, package: &PackageRef) -> Result<(), DomainError> {
+        assert_eq!(package.file_name, "lar-0.1.0-web.3.tar.gz");
+        *self.0.lock().unwrap() = revision;
+        Ok(())
+    }
+    async fn restore(&self) -> Result<(), DomainError> {
+        *self.0.lock().unwrap() = 0;
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn web_offer_is_manual_and_revision_bound_and_does_not_start_the_full_installer() {
+    let s = with_web(true, true, true);
+    let (_, status) = call(&s.app, "POST", "/api/v1/updates/check").await;
+    assert_eq!(status["web"], json!({"current":0, "available":3}));
+    assert_eq!(status["updateAvailable"], false);
+    for (path, expected) in [
+        ("02", StatusCode::BAD_REQUEST),
+        ("4", StatusCode::CONFLICT),
+        ("3", StatusCode::OK),
+        ("3", StatusCode::CONFLICT),
+    ] {
+        assert_eq!(
+            call(&s.app, "POST", &format!("/api/v1/updates/web/{path}"))
+                .await
+                .0,
+            expected
+        );
+    }
+    assert_eq!(
+        call(&s.app, "GET", "/api/v1/updates").await.1["web"],
+        json!({"current":3,"available":null})
+    );
+    assert_eq!(
+        call(&s.app, "POST", "/api/v1/updates/web/0").await.0,
+        StatusCode::OK
+    );
+    assert!(s.machine.started.lock().unwrap().is_empty());
+    let anonymous = support::no_session::without_session(s.app);
+    assert_eq!(
+        call(&anonymous, "POST", "/api/v1/updates/web/3").await.0,
+        StatusCode::UNAUTHORIZED
+    );
 }
