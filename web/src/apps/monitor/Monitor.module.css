@@ -156,6 +156,14 @@
   .overview, .section { padding: 0 var(--space-4) var(--space-4); }
 }
 
+@container (max-width: 480px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    border-radius: var(--radius-lg);
+  }
+}
+
 .barEnd {
   display: flex;
   align-items: center;
