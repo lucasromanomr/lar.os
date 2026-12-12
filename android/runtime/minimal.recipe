@@ -16,7 +16,7 @@ termux_step_configure() {
 }
 
 termux_step_make() {
-    ninja -C build -j "$TERMUX_MAKE_PROCESSES" qemu-system-aarch64
+    ninja -C build -j "$TERMUX_PKG_MAKE_PROCESSES" qemu-system-aarch64
 }
 
 termux_step_make_install() {

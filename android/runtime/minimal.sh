@@ -17,6 +17,10 @@ cp -R packages/qemu-system-x86-64-headless/{*.patch,setjmp-aarch64} packages/lar
 sed -n '1,/^TERMUX_PKG_SHA256=/p; /^termux_step_pre_configure()/,/^}/p' \
     packages/qemu-system-x86-64-headless/build.sh > packages/laros-qemu/build.sh
 cat "$src/minimal.recipe" >> packages/laros-qemu/build.sh
+# In this disposable container, copy the NDK instead of mounting a FUSE overlay.
+toolchain=scripts/build/toolchain/termux_setup_toolchain_30.sh
+sed -i '/if ! mountpoint -q/,/^[[:space:]]*fi$/c\    cp -a "$NDK/toolchains/llvm/prebuilt/linux-x86_64/." "$TERMUX_STANDALONE_TOOLCHAIN/"' "$toolchain"
+bash -n "$toolchain"
 # Export only the resulting package. Keep the builder's own tree private.
 mkdir "$work/output"
 docker run --rm -v "$PWD:/recipes:ro" -v "$work/output:/output" "$builder" bash -ec '

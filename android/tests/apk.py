@@ -1,0 +1,38 @@
+"""Verify the contents of the sealed APK against both inventories."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+
+
+def verify(apk):
+    with ZipFile(apk) as archive:
+        paths = set(archive.namelist())
+        if len(paths) != len(archive.infolist()):
+            raise ValueError('Duplicate APK member')
+        prefix = 'assets/guest-notices/'
+        for name in json.loads(archive.read(prefix + 'packages.json')):
+            if not archive.read(prefix + 'copyright/' + name + '.txt'):
+                raise ValueError(f'Empty notice for {name}')
+        for name in ('laros/LICENSE.md', 'common-licenses/GPL-2', 'sources.sha256'):
+            if not archive.read(prefix + name):
+                raise ValueError(f'Empty notice {name}')
+        runtime = 'assets/runtime-notices/'
+        expected = {}
+        for row in archive.read(runtime + 'runtime.sha256').decode().splitlines():
+            digest, name = row.split()
+            expected[name] = digest
+        if 'libloader.so' not in expected:
+            inventory = json.loads(archive.read(runtime + 'inventory.json'))
+            if {item['file']: item['sha256'] for item in inventory} != expected:
+                raise ValueError('Native package inventory mismatch')
+        actual = {path: hashlib.sha256(archive.read(path)).hexdigest()
+                  for path in paths if path.startswith('lib/') and not path.endswith('/')}
+        if 'libqemu.so' not in expected or {'lib/arm64-v8a/' + k: v for k, v in expected.items()} != actual:
+            raise ValueError('Native APK contents differ from staged files')
+        print(f'Verified guest notices and {len(actual)} packaged ARM64 binaries')
+
+
+if __name__ == '__main__':
+    verify(Path(sys.argv[1]))

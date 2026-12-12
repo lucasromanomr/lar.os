@@ -9,7 +9,7 @@ the design. This is a prototype. Android device validation is pending.
 ## Build
 
 Use a fresh directory outside the repository. The build uses Debian 13
-with bash, apt, binutils, coreutils, curl, dpkg, cpio, kmod, e2fsprogs with
+with Docker, git, bash, apt, binutils, coreutils, curl, dpkg, cpio, kmod, e2fsprogs with
 tar input, gzip, xz-utils, Python 3, zip, JDK 17 or 21 and the Android SDK
 (platform 36 and build-tools 36.0.0). Set ANDROID_HOME or supply ANDROID_JAR
 and BUILD_TOOLS. The Linux integration test needs qemu-system-arm.
@@ -17,6 +17,7 @@ and BUILD_TOOLS. The Linux integration test needs qemu-system-arm.
 ```sh
 work=$(mktemp -d)
 android/guest/build.sh "$work"
+android/runtime/minimal.sh "$work"
 android/runtime/termux.sh "$work"
 android/test.sh "$work/assets/disk.gz"
 python3 -B android/tests/guest.py "$work"
@@ -58,10 +59,10 @@ uninstalling. Uninstalling removes the server and all its data.
 The guest uses the signed Debian trixie package index from 2026-11-21.
 `guest/packages.json` pins binary package hashes. `guest/sources.sha256`
 identifies their corresponding Debian source archives and patches.
-Original package notices are inside the guest under /usr/share/doc and
+Original package notices are in the APK under assets/guest-notices and inside the guest under /usr/share/doc and
 /usr/share/common-licenses. The server package includes its own license.
-QEMU and the guest run as separate programs. The Android-native runtime
-is resolved from the authenticated Termux index at build time. Retain that
+QEMU and the guest run as separate programs. The emulator is built from source and its libraries
+are resolved from the authenticated Termux index at build time. Retain that
 build's hashes and notices. Before redistributing any APK, supply all
 corresponding sources and build scripts and verify the applicable notices,
 relinking rights and licenses for the selected components. CI does not

@@ -20,7 +20,7 @@ test -s assets/kernel && test -s assets/boot.cpio.gz && test -s assets/disk.gz |
 gzip -t assets/disk.gz
 test -s runtime/lib/arm64-v8a/libqemu.so
 (cd runtime/lib/arm64-v8a && sha256sum --quiet --check "$work/runtime-notices/runtime.sha256")
-zip -q -r -1 -n .gz "$stage/base.apk" assets
+zip -q -r -1 -n .gz "$stage/base.apk" assets/kernel assets/boot.cpio.gz assets/disk.gz assets/guest-notices
 mkdir -p "$stage/assets/runtime-notices"
 cp -R runtime-notices/. "$stage/assets/runtime-notices/"
 (cd "$stage" && zip -q -r -1 base.apk assets/runtime-notices)
@@ -35,4 +35,5 @@ apk="$work/laros-arm64-test.apk"
 "$tools/apksigner" verify --verbose "$apk"
 "$tools/zipalign" -P 16 -c 4 "$apk"
 "$tools/aapt" dump badging "$apk" | grep -E "^(package|native-code|sdkVersion|targetSdkVersion)"
+python3 -B "$src/tests/apk.py" "$apk"
 sha256sum "$apk"
