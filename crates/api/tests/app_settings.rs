@@ -49,10 +49,46 @@ async fn reads_default_settings() {
         body,
         json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "binds": [],
             "displayName": null, "iconUrl": null, "openInWindow": false, "ports": [], "env": [], "volumes": [], "labels": [],
+            "fileServices": [{"service": "web", "restart": null, "memory": null, "network": "default", "env": ["TOKEN", "MODE"], "labels": [], "binds": []}],
             "services": ["web"], "filePorts": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8080}], "notes": null})
     );
     let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn settings_report_only_safe_fields_from_the_base_file() {
+    let world = World::new();
+    world.install("web");
+    *world.base.lock().unwrap() = Some(
+        "services:
+  web:
+    restart: always
+    mem_limit: 128m
+    network_mode: host
+    environment: ['TOKEN=private-value']
+    labels: {route: private-label}
+    secrets: [private-secret]
+    image: private-image
+    volumes: ['/private-source:/config:ro']
+"
+        .into(),
+    );
+    let app = app(&world);
+    let change = json!({"restart": "no", "memoryMib": 512});
+    let (status, body) = send(&app, "PATCH", "/api/v1/apps/web/settings", Some(change)).await;
+    assert_eq!(status, StatusCode::OK);
+    let settings = &body["settings"];
+    assert_eq!(settings["restart"], "no");
+    let summary = &settings["fileServices"];
+    assert!(!summary.to_string().contains("private-"));
+    assert_eq!(
+        summary,
+        &json!([{
+            "service": "web", "restart": "always", "memory": "128m", "network": "host",
+            "env": ["TOKEN"], "labels": ["route"], "binds": [{"index": 0, "readOnly": true}]
+        }])
+    );
 }
 
 #[tokio::test]

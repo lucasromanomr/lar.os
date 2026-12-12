@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { jobsApi, type AppSettingsDto, type GpuDto } from "@/api/appJobs";
-import { Sheet, SheetPage, Spinner } from "@/design";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { AppDto } from "@/api/apps";
+import { jobsApi, type AppSettingsDto } from "@/api/appJobs";
+import { Button, Sheet, SheetPage, Spinner } from "@/design";
 import { t } from "@/i18n";
 import { useAsync } from "@/lib/useAsync";
 import { AppNotes } from "@/apps/store/install/AppNotes";
@@ -10,12 +11,13 @@ import { OverridesSection } from "./advanced/OverridesSection";
 import { RepairPermissions } from "./advanced/RepairPermissions";
 import { PAGE_ICONS } from "./pageIcons";
 import { pageTitle, SETTINGS_PAGES, type SettingsPage } from "./pages";
+import { WebAccess } from "./WebAccess";
+import { ServiceSummary } from "./ServiceSummary";
 import { SettingsForm } from "./SettingsForm";
 import styles from "./AppSettings.module.css";
 
 type Props = {
-  appId: string;
-  appName: string;
+  app: AppDto;
   /** The page on screen, or `null` while the sheet is closed. */
   page: SettingsPage | null;
   onPage: (page: SettingsPage | null) => void;
@@ -30,7 +32,7 @@ type Props = {
  * variables, folders, labels, compose file). Pages stay mounted while the sheet is open, so a
  * draft on one survives a look at another; each page saves on its own.
  */
-export function SettingsSheet({ appId, appName, page, onPage, busy, refresh }: Props) {
+export function SettingsSheet({ app, page, onPage, busy, refresh }: Props) {
   const open = page !== null;
   // The page shown while the sheet plays its closing animation, and a fresh load on every opening.
   const [last, setLast] = useState<SettingsPage>(page ?? "general");
@@ -41,15 +43,13 @@ export function SettingsSheet({ appId, appName, page, onPage, busy, refresh }: P
     setWasOpen(open);
     if (open) setOpens(opens + 1);
   }
-  const loaded = useAsync(`settings:${appId}:${opens}`, () => jobsApi.settings(appId));
-  const gpu = useAsync("gpu", () => jobsApi.gpu());
   const current = page ?? last;
 
   return (
     <Sheet
       open={open}
       onOpenChange={(next) => !next && onPage(null)}
-      title={t("installed.settings.sheetTitle", { name: appName })}
+      title={t("installed.settings.sheetTitle", { name: app.name })}
       closeLabel={t("common.close")}
       size="lg"
       nav={{
@@ -59,40 +59,71 @@ export function SettingsSheet({ appId, appName, page, onPage, busy, refresh }: P
         onChange: onPage,
       }}
     >
-      {loaded.data ? (
-        <Pages key={opens} appId={appId} initial={loaded.data} gpu={gpu.data ?? null} page={current} busy={busy} refresh={refresh} />
-      ) : loaded.failed ? (
-        <p className={styles.error}>{t("common.loadFailed")}</p>
-      ) : (
-        <Spinner label={t("common.loading")} className={styles.spinner} />
-      )}
+      <Pages key={opens} app={app} page={current} busy={busy} refresh={refresh} onRuntime={() => onPage("runtime")} />
     </Sheet>
   );
 }
 
-type PagesProps = { appId: string; initial: AppSettingsDto; gpu: GpuDto | null; page: SettingsPage; busy: boolean; refresh: string };
+type PagesProps = { app: AppDto; page: SettingsPage; busy: boolean; refresh: string; onRuntime: () => void };
 
-function Pages({ appId, initial, gpu, page, busy, refresh }: PagesProps) {
-  // Shared by every page: a save on one shows on the others.
-  const [settings, setSettings] = useState(initial);
+function Pages({ app, page, busy, refresh, onRuntime }: PagesProps) {
+  const appId = app.id;
+  const loaded = useAsync(`settings:${appId}`, () => jobsApi.settings(appId));
+  const gpu = useAsync("gpu", () => jobsApi.gpu());
+  const [saved, setSaved] = useState<{ source: AppSettingsDto; value: AppSettingsDto } | null>(null);
+  const [notes, setNotes] = useState(false);
+
+  // The job may have rolled back the last save or changed the base file.
+  const last = useRef(refresh);
+  const reload = loaded.reload;
+  useEffect(() => {
+    if (busy || last.current === refresh) return;
+    last.current = refresh;
+    reload();
+  }, [busy, refresh, reload]);
+
+  const source = loaded.data;
+  if (!source) return loaded.failed ? (
+    <p className={styles.error} role="alert">{t("common.loadFailed")}</p>
+  ) : <Spinner label={t("common.loading")} className={styles.spinner} />;
+  const settings = saved?.source === source ? saved.value : source;
+  const setSettings = (value: AppSettingsDto) => setSaved({ source, value });
+
   return (
     <>
-      <SheetPage active={page === "general"}>
-        {settings.notes && <AppNotes notes={settings.notes} />}
+      <VisitedPage active={page === "general"}>
+        <WebAccess app={app} settings={settings} />
+        <ServiceSummary settings={settings} onEdit={onRuntime} />
+        {settings.notes && (
+          <div>
+            <Button size="sm" aria-expanded={notes} onClick={() => setNotes(!notes)}>
+              {t(notes ? "installed.defaults.hideNotes" : "apps.notes.title")}
+            </Button>
+            {notes && <AppNotes notes={settings.notes} />}
+          </div>
+        )}
         <GeneralSection appId={appId} settings={settings} onSaved={setSettings} />
         <RepairPermissions appId={appId} busy={busy} />
-      </SheetPage>
-      <SheetPage active={page === "runtime"}>
-        <SettingsForm appId={appId} initial={settings} gpu={gpu} busy={busy} onSaved={setSettings} />
-      </SheetPage>
+      </VisitedPage>
+      <VisitedPage active={page === "runtime"}>
+        <ServiceSummary settings={settings} />
+        <SettingsForm appId={appId} initial={settings} gpu={gpu.data ?? null} busy={busy} onSaved={setSettings} />
+      </VisitedPage>
       {(["ports", "env", "volumes", "labels"] as const).map((kind) => (
-        <SheetPage key={kind} active={page === kind}>
+        <VisitedPage key={kind} active={page === kind}>
           <OverridesSection appId={appId} kind={kind} settings={settings} busy={busy} onSaved={setSettings} />
-        </SheetPage>
+        </VisitedPage>
       ))}
-      <SheetPage active={page === "compose"}>
+      <VisitedPage active={page === "compose"}>
         <ComposeEditor appId={appId} busy={busy} refresh={refresh} />
-      </SheetPage>
+      </VisitedPage>
     </>
   );
+}
+
+// Defer the YAML request and sensitive editor fields until the user opens that page.
+function VisitedPage({ active, children }: { active: boolean; children: ReactNode }) {
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  return visited ? <SheetPage active={active}>{children}</SheetPage> : null;
 }

@@ -178,8 +178,7 @@ impl AppOverrides {
     fn check_labels(&self) -> Result<(), DomainError> {
         let mut seen = BTreeSet::new();
         for l in &self.labels {
-            let fine = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '/');
-            if l.key.is_empty() || l.key.len() > 256 || !l.key.chars().all(fine) {
+            if !is_label_key(&l.key) {
                 let text = format!("{} is not a valid label", l.key);
                 return Err(DomainError::invalid("app_label_invalid", text).with("key", &l.key));
             }
@@ -199,11 +198,17 @@ impl AppOverrides {
 }
 
 /// `[A-Za-z_][A-Za-z0-9_]*`, at most 256 characters.
-fn is_env_name(name: &str) -> bool {
+pub(super) fn is_env_name(name: &str) -> bool {
     let mut chars = name.chars();
     name.len() <= 256
         && chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Label syntax, including reserved names which are read-only in settings.
+pub(super) fn is_label_key(key: &str) -> bool {
+    let fine = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '/');
+    !key.is_empty() && key.len() <= 256 && key.chars().all(fine)
 }
 
 fn check_value(value: &str) -> Result<(), DomainError> {

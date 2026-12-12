@@ -9,6 +9,7 @@ use super::localized_dto::LocalizedTextDto;
 use super::settings_advanced_dto::{
     Change, EnvOverrideDto, LabelOverrideDto, PortOverrideDto, VolumeOverrideDto, lists,
 };
+use super::settings_defaults_dto::ServiceDefaultsDto;
 
 /// When Docker restarts the app's containers; `file` keeps what the app's file says.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
@@ -86,6 +87,8 @@ pub struct AppSettingsDto {
     pub labels: Vec<LabelOverrideDto>,
     /// Services of the app's file, the targets of the lists above.
     pub services: Vec<String>,
+    /// Defaults in the installed Compose file, before applying overrides.
+    pub file_services: Vec<ServiceDefaultsDto>,
     /// Ports the app's file publishes, before the user's changes.
     pub file_ports: Vec<PortOverrideDto>,
     /// The catalog's install notes (default sign-in, first steps).
@@ -211,6 +214,7 @@ impl From<AppSettingsView> for AppSettingsDto {
             volumes,
             labels,
             services: v.services,
+            file_services: v.file_services.into_iter().map(Into::into).collect(),
             file_ports: v.file_ports.into_iter().map(Into::into).collect(),
             notes: LocalizedTextDto::of(v.notes),
         }

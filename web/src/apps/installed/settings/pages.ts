@@ -9,7 +9,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = ["general", "runtime", "p
 
 /** Title of a page, as the sheet's list and the app's page show it. */
 export function pageTitle(page: SettingsPage): MessageKey {
-  if (page === "general") return "installed.advanced.general";
+  if (page === "general") return "installed.defaults.overview";
   if (page === "runtime") return "installed.settings.runtime";
   return `installed.advanced.${page}`;
 }

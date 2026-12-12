@@ -36,7 +36,8 @@ pub use app_settings::{AppNetwork, AppSettings, AppSettingsRepository, RestartPo
 pub use app_source::AppSource;
 pub use approval::{Accepted, ComposeDigest, needs_consent, require_consent};
 pub use compose::{
-    ComposeFile, DataMount, EnvNeed, EnvVar, GENERATED_SECRETS, PortProtocol, RenderSettings, ServicePort,
+    ComposeFile, DataMount, EnvNeed, EnvVar, GENERATED_SECRETS, PortProtocol, RenderSettings,
+    ServiceDefaults, ServiceNetwork, ServicePort,
 };
 pub use compose_url::{ComposeUrl, is_public_ip};
 pub use container::{AppContainer, ContainerState, ContainerStats, NetworkTotals, PublishedPort};
