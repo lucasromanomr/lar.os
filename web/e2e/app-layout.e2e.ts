@@ -1,4 +1,5 @@
 import { expect as playwrightExpect, type Locator, type Page, test } from "@playwright/test";
+import ptBR from "../src/i18n/pt-BR.json" with { type: "json" };
 import { backupFolder, mockAppLayoutApi } from "./appLayoutApi";
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -30,6 +31,7 @@ async function expectReadableBackupDestination(page: Page) {
 }
 
 const viewports = [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }];
+const monitorSections = ["monitor.tab.overview", "monitor.tab.apps", "monitor.processes", "monitor.disks"] as const;
 
 for (const viewport of viewports) {
   const phone = viewport.width === 390;
@@ -39,16 +41,16 @@ for (const viewport of viewports) {
 
     test("keeps every section visible and changes sections by keyboard", async ({ page }) => {
       await openApp(page, "monitor");
-      await expect(page.getByRole("heading", { name: "Saúde do servidor" })).toBeVisible();
-      const sections = page.getByRole("radiogroup", { name: "Monitor", exact: true });
-      for (const name of ["Visão geral", "Apps", "Processos", "Discos"]) {
-        const section = sections.getByRole("radio", { name, exact: true });
+      await expect(page.getByRole("heading", { name: ptBR["monitor.attention.title"] })).toBeVisible();
+      const sections = page.getByRole("radiogroup", { name: ptBR["apps.monitor"], exact: true });
+      for (const key of monitorSections) {
+        const section = sections.getByRole("radio", { name: ptBR[key], exact: true });
         await expect(section).toBeInViewport({ ratio: 1 });
         if (hasTouch) await expectTouchTarget(section);
       }
 
-      const diskTab = sections.getByRole("radio", { name: "Discos" });
-      await sections.getByRole("radio", { name: "Visão geral" }).press("End");
+      const diskTab = sections.getByRole("radio", { name: ptBR["monitor.disks"] });
+      await sections.getByRole("radio", { name: ptBR["monitor.tab.overview"] }).press("End");
       await expect(diskTab).toBeChecked();
       await expect(diskTab).toBeFocused();
       await expect(page.getByText("/mnt/archive", { exact: true })).toBeVisible();
