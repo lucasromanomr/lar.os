@@ -44,7 +44,7 @@ Acquire::Max-ValidTime "604800";
 CONF
 export APT_CONFIG="$PWD/apt.conf"
 apt-get --error-on=any update
-apt-get --download-only --no-install-recommends --yes install qemu-system-aarch64-headless
+apt-get --download-only --no-install-recommends --yes install qemu-system-aarch64-headless termux-licenses
 (
     cd archives
     sha256sum ./*.deb >../packages.sha256

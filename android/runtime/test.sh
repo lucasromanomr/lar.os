@@ -8,6 +8,9 @@ cd "$work"
 prefix=termux/unpacked/data/data/com.termux/files/usr
 mkdir -p "$prefix"/{bin,lib/pulseaudio}
 touch termux/packages.sha256
+mkdir -p "$prefix/share/LICENSES" "$prefix/share/doc/libhelper"
+echo "Test license" > "$prefix/share/LICENSES/fixture.txt"
+ln -s ../../LICENSES/fixture.txt "$prefix/share/doc/libhelper/copyright"
 echo '.global _start
 _start: ret' | aarch64-linux-gnu-as -o start.o
 linker=(aarch64-linux-gnu-ld -z max-page-size=16384 --no-as-needed)
@@ -22,6 +25,7 @@ python3 -B "$src/termux_stage.py" "$work"
     cmp libqemu.so "$work/$prefix/bin/qemu-system-aarch64"
     cmp libpulsecommon-test.so "$work/$prefix/lib/pulseaudio/libpulsecommon-test.so"
     cmp libslirp.so "$work/$prefix/lib/libslirp.so"
+    cmp "$work/runtime-notices/libhelper.txt" "$work/runtime-notices/license-fixture.txt"
     test ! -e libloader.so
 )
 mv "$prefix/lib/pulseaudio/libpulsecommon-test.so" "$work/outside"
