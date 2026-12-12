@@ -6,12 +6,12 @@ import { bindAccess, serviceSettings } from "./serviceSettings";
 import { ServiceSummary } from "./ServiceSummary";
 
 const file = {
-  service: "web", restart: "unless-stopped" as const, memory: "128m", network: "default" as const,
+  service: "web", imageTag: "latest", restart: "unless-stopped" as const, memory: "128m", network: "default" as const,
   env: ["TOKEN"], labels: ["name"], binds: [{ index: 0, readOnly: true }],
 };
 const port = { service: "web", hostPort: 8080, containerPort: 80, protocol: "tcp" as const };
 const settings: AppSettingsDto = {
-  autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow",
+  autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", imageTags: [],
   binds: ["/private-folder"], displayName: null, iconUrl: null, ports: [], env: [{ service: "web", name: "TOKEN", value: "private-value" }],
   volumes: [], labels: [{ service: "web", key: "name", value: "private-label" }], services: ["web", "db"], notes: { en: "private-notes", ptBr: null },
   filePorts: [port], fileServices: [file, { ...file, service: "db", network: "none", restart: null, memory: null, binds: [{ index: 0, readOnly: false }] }],

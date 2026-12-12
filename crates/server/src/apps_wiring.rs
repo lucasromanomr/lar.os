@@ -45,6 +45,7 @@ pub fn build(
     catalog: Arc<dyn CatalogCache>,
     trash: Arc<dyn Trash>,
     frames: Arc<dyn FrameListeners>,
+    notifier: Option<Arc<dyn lar_domain::notifications::Notifier>>,
     shutdown: &CancellationToken,
 ) -> anyhow::Result<Apps> {
     let repo = Arc::new(SqliteAppRepository::new(db.clone()));
@@ -66,6 +67,7 @@ pub fn build(
         tasks: Arc::new(TokioTaskRunner::new(shutdown.child_token())),
         secrets: Arc::new(lar_infrastructure::apps::OsSecretSource),
         catalog,
+        notifier,
         board: JobBoard::new(events.clone(), Arc::new(BroadcastJobLogs::default())),
         defaults: Arc::new(InstallDefaults {
             arch: docker_arch().to_owned(),

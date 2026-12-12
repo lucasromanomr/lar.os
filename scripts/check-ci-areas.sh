@@ -37,6 +37,10 @@ change crates/infrastructure/src/backups/restore.rs
 check true false false false false false "$base"
 change crates/server/tests/apps_docker.rs
 check false true false false false false "$base"
+change scripts/smoke-app-activity.py
+check false true false false false false "$base"
+change scripts/integration_server.py
+check true true false false true false "$base"
 change crates/infrastructure/src/files/store.rs
 check true false false false true false "$base"
 change crates/infrastructure/migrations/example.sql

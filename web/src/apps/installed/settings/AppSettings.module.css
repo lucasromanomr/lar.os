@@ -16,6 +16,7 @@
 }
 
 .error {
+  overflow-wrap: anywhere;
   font-size: var(--text-footnote);
   color: var(--danger);
 }

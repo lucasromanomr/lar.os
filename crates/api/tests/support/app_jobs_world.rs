@@ -93,6 +93,7 @@ impl World {
             tasks: self.clone(),
             secrets: self.clone(),
             catalog: self.clone(),
+            notifier: None,
             board: JobBoard::new(self.clone(), self.clone()),
             defaults: Arc::new(InstallDefaults {
                 arch: "arm64".into(),
@@ -232,7 +233,7 @@ impl AppFiles for World {
         *self.original.lock().unwrap() = yaml.map(str::to_owned);
         Ok(())
     }
-    async fn save_previous(&self, _: &AppId) -> Result<(), DomainError> {
+    async fn write_previous(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
         Ok(())
     }
     async fn read_previous(&self, _: &AppId) -> Result<Option<String>, DomainError> {

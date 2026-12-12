@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type ImagePolicyDto, type RestartPolicyDto } from "@/api/appJobs";
-import { apiErrorText } from "@/api/errorKey";
+import type { AppNetworkDto, AppSettingsDto, GpuDto, ImagePolicyDto, RestartPolicyDto } from "@/api/appJobs";
 import { Button, ChoiceField, ListGroup, ListRow, Section, type SegmentedOption, SheetFooter, TextField, Toggle } from "@/design";
 import { t } from "@/i18n";
-import { noteStarted } from "@/lib/appJobs/appEvents";
-import { queuedJob } from "@/lib/appJobs/queued";
+import { useSaveSettings } from "./advanced/useSaveSettings";
+import { SaveFeedback } from "./SaveFeedback";
 import { draftOf, gpuSummary, patchOf, restartsApp, type SettingsDraft } from "./draft";
 import { ReadOnlyFolders } from "./ReadOnlyFolders";
 import styles from "./AppSettings.module.css";
@@ -27,8 +26,7 @@ function useRuntimeForm({ appId, initial, onSaved }: Props) {
   const [source, setSource] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { sending, state, save } = useSaveSettings(appId);
 
   const patch = patchOf(saved, draft);
   const changed = patch !== "memory" && Object.keys(patch).length > 0;
@@ -39,29 +37,22 @@ function useRuntimeForm({ appId, initial, onSaved }: Props) {
     if (!changed && patch !== "memory") setDraft(draftOf(initial));
   }
   const set = <K extends keyof SettingsDraft>(key: K, value: SettingsDraft[K]) => setDraft({ ...draft, [key]: value });
-  const save = () => {
+  const submit = async () => {
     if (patch === "memory") return;
-    setSending(true);
-    setError(null);
-    jobsApi.saveSettings(appId, patch).then(
-      (answer) => {
-        if (answer.job) noteStarted(queuedJob(answer.job, "reconfigure"));
-        setSending(false);
-        setSaved(answer.settings);
-        setDraft(draftOf(answer.settings));
-        onSaved?.(answer.settings);
-      },
-      (e: unknown) => (setSending(false), setError(apiErrorText(e, { invalid: "installed.settings.invalid" }, "installed.actionFailed"))),
-    );
+    const next = await save(patch);
+    if (!next) return;
+    setSaved(next);
+    setDraft((current) => current === draft ? draftOf(next) : current);
+    onSaved?.(next);
   };
 
-  return { saved, draft, patch, changed, sending, error, set, save };
+  return { saved, draft, patch, changed, sending, state, set, submit };
 }
 
 /** The settings form of one app, starting from the latest saved settings. */
 export function SettingsForm(props: Props) {
   const { gpu, busy } = props;
-  const { saved, draft, patch, changed, sending, error, set, save } = useRuntimeForm(props);
+  const { saved, draft, patch, changed, sending, state, set, submit } = useRuntimeForm(props);
   return (
     <Section inset={false} title={t("installed.settings.runtime")}>
       <ListGroup>
@@ -115,11 +106,11 @@ export function SettingsForm(props: Props) {
         start={
           <>
             {patch !== "memory" && restartsApp(patch) && <span>{t("installed.settings.restartNote")}</span>}
-            {error && <span className={styles.error} role="alert">{error}</span>}
+            <SaveFeedback state={state} changed={changed || patch === "memory"} />
           </>
         }
       >
-        <Button variant="primary" disabled={!changed || sending || busy} onClick={save}>
+        <Button variant="primary" disabled={!changed || sending || busy} onClick={() => void submit()}>
           {t("installed.settings.save")}
         </Button>
       </SheetFooter>

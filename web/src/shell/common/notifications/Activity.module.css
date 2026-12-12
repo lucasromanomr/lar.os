@@ -1,0 +1,166 @@
+/* Keep controls outside the hit area. Wider desktops have room between both top pills. */
+.viewport {
+  container-type: inline-size;
+  position: fixed;
+  z-index: 6000;
+  top: calc(var(--safe-top) + max(var(--tap), var(--control-lg)) + var(--space-6));
+  inset-inline: calc(var(--safe-left) + var(--space-3)) calc(var(--safe-right) + var(--space-3));
+  max-inline-size: 320px;
+  margin-inline: auto;
+  list-style: none;
+  pointer-events: none;
+}
+
+.banner {
+  --sq-r: var(--radius-xl);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-1);
+  pointer-events: auto;
+  animation: arrive var(--duration-base) var(--ease-spring);
+}
+
+.banner[data-state="closed"] {
+  animation: leave var(--duration-fast) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+.banner[data-swipe="move"] { translate: 0 var(--radix-toast-swipe-move-y); }
+.banner[data-swipe="cancel"] { transition: translate var(--duration-base) var(--ease-spring); }
+.banner[data-swipe="end"] { translate: 0 var(--radix-toast-swipe-end-y); }
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(-25%) scale(0.97); }
+}
+
+@keyframes leave {
+  to { opacity: 0; transform: translateY(-20%) scale(0.97); }
+}
+
+@media (min-width: 1200px) {
+  .viewport { top: calc(var(--safe-top) + var(--space-3) + var(--space-0-5)); }
+}
+
+/* Use the space left by the actual control widths, including custom text density.
+   Older engines keep the row below the header on compact screens. */
+@supports (anchor-name: --activity-end) {
+  [data-activity-controls] { anchor-name: --activity-end; }
+
+  .viewport {
+    top: calc(var(--safe-top) + var(--space-3) + var(--space-0-5));
+    left: calc(anchor(--activity-start right, var(--safe-left)) + var(--space-3));
+    right: calc(anchor(--activity-end left, var(--safe-right)) + var(--space-3));
+  }
+
+  @media (pointer: coarse) {
+    .viewport { top: calc(var(--safe-top) + var(--space-4)); }
+  }
+
+  @media (max-width: 599px) {
+    .viewport { top: calc(var(--safe-top) + var(--space-2-5)); }
+    :root:not(:has([data-activity-controls])) .viewport {
+      top: calc(var(--safe-top) + var(--header-height) + var(--space-2));
+    }
+  }
+
+  @media (max-width: 379px) {
+    .viewport {
+      left: calc(var(--safe-left) + var(--space-2));
+      right: calc(anchor(--activity-end left, var(--safe-right)) + var(--space-2));
+    }
+  }
+
+  /* If the gap is too narrow, use the next row without moving the controls. */
+  @container (width < 112px) {
+    .banner {
+      position: fixed;
+      top: calc(var(--safe-top) + max(var(--tap), var(--control-lg)) + var(--space-6));
+      inset-inline: calc(var(--safe-left) + var(--space-3)) calc(var(--safe-right) + var(--space-3));
+      max-inline-size: 320px;
+      margin-inline: auto;
+    }
+  }
+}
+
+@media (max-width: 599px) {
+  .viewport { max-inline-size: 360px; }
+  .banner { animation-name: slide; }
+  @keyframes slide { from { opacity: 0; transform: translateY(-75%); } }
+}
+
+.row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--tap);
+  min-inline-size: 0;
+  padding-inline: var(--space-2);
+  text-align: start;
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
+  transition: background-color var(--duration-fast);
+}
+
+button.row:is(:hover, :focus-visible) { background: var(--fill-strong); }
+
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--text-callout);
+  font-weight: var(--weight-semibold);
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.glyph {
+  width: var(--space-6);
+  height: var(--space-6);
+  flex: none;
+  color: var(--accent);
+}
+
+.glyph[data-tone="success"] { color: var(--success); }
+.glyph[data-tone="warning"] { color: var(--warning); }
+.glyph[data-tone="error"] { color: var(--danger); }
+
+.chevron {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  color: var(--label-2);
+}
+
+@container (112px <= width < 260px) {
+  .banner { padding-inline: var(--space-1); gap: 0; }
+  .row { gap: var(--space-2); padding-inline-end: 0; }
+  .detail { gap: var(--space-1); }
+  .chevron { display: none; }
+}
+
+/* The ring still reports a measured value when a second number would clip the verb. */
+@container (112px <= width < 225px) {
+  .detail > :nth-child(2) { display: none; }
+}
+
+/* Narrow phone headers show two lines in place of the date, retaining the full touch target. */
+@container (112px <= width < 190px) {
+  .banner { padding-inline: var(--space-0-5); }
+  .row > :first-child {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .text { font-size: var(--text-footnote); }
+  .detail { font-size: var(--text-caption); }
+}

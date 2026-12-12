@@ -134,3 +134,19 @@
 .settingsLink {
   align-self: center;
 }
+
+.running {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.running h3 {
+  padding-inline: var(--space-1);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.running button {
+  background: var(--fill);
+}

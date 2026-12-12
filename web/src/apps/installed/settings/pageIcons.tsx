@@ -1,4 +1,4 @@
-import { Code, Folder, KeyRound, Network, Pencil, SlidersHorizontal, Tag } from "@/design/icons";
+import { Code, Folder, KeyRound, Layers, Network, Pencil, SlidersHorizontal, Tag } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { SettingsPage } from "./pages";
 import styles from "./AppSettings.module.css";
@@ -7,6 +7,7 @@ import styles from "./AppSettings.module.css";
 export const PAGE_ICONS: Record<SettingsPage, ReactNode> = {
   general: <span className={styles.glyph}><Pencil aria-hidden="true" /></span>,
   runtime: <span className={styles.glyph}><SlidersHorizontal aria-hidden="true" /></span>,
+  imageTags: <span className={styles.glyph}><Layers aria-hidden="true" /></span>,
   ports: <span className={styles.glyph}><Network aria-hidden="true" /></span>,
   env: <span className={styles.glyph}><KeyRound aria-hidden="true" /></span>,
   volumes: <span className={styles.glyph}><Folder aria-hidden="true" /></span>,

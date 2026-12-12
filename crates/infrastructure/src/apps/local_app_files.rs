@@ -141,18 +141,8 @@ impl AppFiles for LocalAppFiles {
         self.dir(id).join(COMPOSE)
     }
 
-    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
-        let dir = self.dir(id);
-        let base = dir.join(BASE);
-        let source = if tokio::fs::try_exists(&base).await.map_err(io)? {
-            base
-        } else {
-            dir.join(COMPOSE)
-        };
-        tokio::fs::copy(source, dir.join(PREVIOUS))
-            .await
-            .map(drop)
-            .map_err(io)
+    async fn write_previous(&self, id: &AppId, yaml: &str) -> Result<(), DomainError> {
+        write_atomic(&self.dir(id), PREVIOUS, yaml).await.map(drop)
     }
 
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError> {
@@ -227,13 +217,13 @@ mod tests {
         let path = files.write_compose(&id, "v1").await.unwrap();
         assert_eq!(path, dir.path().join("apps/web/docker-compose.yml"));
         assert_eq!(files.compose_path(&id), path);
-        files.save_previous(&id).await.unwrap();
+        files.write_previous(&id, "v1").await.unwrap();
         files.write_compose(&id, "v2").await.unwrap();
         assert_eq!(files.read_compose(&id).await.unwrap().as_deref(), Some("v2"));
         assert_eq!(files.read_previous(&id).await.unwrap().as_deref(), Some("v1"));
         assert_eq!(files.read_base(&id).await.unwrap(), None);
         files.write_base(&id, "base").await.unwrap();
-        files.save_previous(&id).await.unwrap();
+        files.write_previous(&id, "base").await.unwrap();
         assert_eq!(files.read_previous(&id).await.unwrap().as_deref(), Some("base"));
         assert_eq!(files.read_base(&id).await.unwrap().as_deref(), Some("base"));
         assert_eq!(files.read_original(&id).await.unwrap(), None);

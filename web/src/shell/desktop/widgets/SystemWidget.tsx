@@ -12,7 +12,7 @@ const HOT = 100;
 function Gauge({ label, value, percent, color }: { label: string; value: string; percent: number | null; color: string }) {
   return (
     <div className={styles.gauge}>
-      <Ring percent={percent ?? 0} label={label} size={44} thickness={5} color={color}>
+      <Ring className={styles.gaugeRing} percent={percent ?? 0} label={label} size={44} thickness={5} color={color}>
         <span className={styles.gaugeValue}>{value}</span>
       </Ring>
       <span className={styles.gaugeLabel}>{label}</span>

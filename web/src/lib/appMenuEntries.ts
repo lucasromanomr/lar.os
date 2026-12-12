@@ -40,11 +40,11 @@ const settings = (key: MessageKey, section: AppSettingsSection): AppMenuEntry =>
 export function appMenuEntries(app: AppDto, { url, updatable, locked, job }: AppMenuState): AppMenuEntry[] {
   const main = primaryAction(app.status);
   const entries: AppMenuEntry[] = [
-    { key: "installed.open", action: { kind: "open" }, disabled: url === null },
+    { key: "installed.open", action: { kind: "open" }, disabled: url === null || Boolean(job) },
     // "Open" follows the app's setting; the second entry offers the other way.
     app.openInWindow
-      ? { key: "appMenu.openInTab", action: { kind: "tab" }, disabled: url === null }
-      : { key: "appMenu.openInWindow", action: { kind: "window" }, disabled: url === null },
+      ? { key: "appMenu.openInTab", action: { kind: "tab" }, disabled: url === null || Boolean(job) }
+      : { key: "appMenu.openInWindow", action: { kind: "window" }, disabled: url === null || Boolean(job) },
     "separator",
   ];
   if (main) entries.push({ key: main === "start" ? "installed.start" : "installed.stop", action: { kind: "lifecycle", action: main }, disabled: locked });

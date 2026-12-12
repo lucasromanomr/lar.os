@@ -4,6 +4,7 @@ import type { AppPresenceDto, PresenceDto, PresenceEventDto } from "@/api/appJob
 import type { JobKindDto } from "@/api/generated/JobKindDto";
 import type { BadgeTone } from "@/design";
 import type { MessageKey } from "@/i18n";
+import { isFinished, type JobsByApp } from "./jobs";
 
 /** Name of a glyph exported by `@/design/icons`. */
 export type PresenceIcon = "Download" | "RefreshCw" | "SlidersHorizontal" | "Trash2" | "CircleCheck" | "Square" | "RotateCw" | "TriangleAlert" | "CircleAlert" | "Info";
@@ -69,4 +70,24 @@ export function mergePresence(current: readonly AppPresenceDto[], answer: readon
 /** Progress of an entry in percent, 0 to 100, or `null` without a running job. */
 export function presencePercent(entry: AppPresenceDto): number | null {
   return entry.progress === null ? null : Math.round(Math.min(1, Math.max(0, entry.progress)) * 100);
+}
+
+/** Overlay fresh tickets and jobs before the matching icon events arrive. */
+export function activePresence(entries: readonly AppPresenceDto[], jobs: JobsByApp, refreshing: boolean) {
+  const live = new Map(entries.map((entry) => [entry.appId, entry]));
+  for (const job of jobs.values()) {
+    const current = live.get(job.appId);
+    if (current && current.jobId !== null && current.jobId > job.id) continue;
+    if (isFinished(job.phase)) {
+      if (current?.jobId === job.id && (job.phase === "failed" || !refreshing)) live.delete(job.appId);
+      continue;
+    }
+    if (job.phase === "queued" && current?.jobId === job.id) continue;
+    live.set(job.appId, {
+      appId: job.appId, appName: job.appName, appIcon: job.appIcon,
+      presence: jobPresence(job.kind), ghost: job.kind === "install", progress: job.progress,
+      jobId: job.id, jobKind: job.kind, jobPhase: job.phase,
+    });
+  }
+  return live;
 }

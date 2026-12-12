@@ -30,7 +30,7 @@ component measures itself.
 | `scripts/ci.sh` | fmt, clippy `-D warnings`, default Rust tests, architecture and migration checks, generated types, web typecheck, lint, coverage, build and installer fixtures | Before every PR; the result goes in the PR description. |
 | `scripts/ci.sh backups` | Real restic integration tests, including a verified settings copy | Backup, file storage or settings-transfer changes. |
 | `scripts/ci.sh backup-recovery` | Recovery across two trial servers, retry after a failed restore and an offline settings import | Run with restic installed in the system executable path. |
-| `scripts/ci.sh docker` | App install, failed update, rollback and removal on real Docker | Apps, Store or Compose changes. Run against a disposable daemon. |
+| `scripts/ci.sh docker` | App install, settings and Compose edits, failed tag and update, rollback and removal on real Docker. An HTTP trial verifies active image tags, reset and notification history without an open browser. | Apps, Store or Compose changes. Run against a disposable daemon. |
 | `scripts/ci.sh uploads` | Direct and resumed uploads over HTTP and file reads from a non-root Docker container | Files changes. Use a disposable daemon with access to the test's temporary directory. |
 | `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |
 | `npm --prefix web run lint:design -- origin/main` | Design tokens, colors, continuous corners, fields and spacing | Web source, design check and package changes. |
@@ -81,7 +81,9 @@ compare the base selects the extra checks. Design checks always scan the whole w
   `npm ci`, `npx playwright install --with-deps chromium`, `npm run build` and `npm run test:browser`.
   Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The suite starts Vite
   preview on `127.0.0.1:4173`. HTML reports are in `web/playwright-report/`, and failed test
-  screenshots and traces are in `web/test-results/`.
+  screenshots and traces are in `web/test-results/`. The app lifecycle test keeps Store and
+  Apps open together and follows one app through download, completion and removal in both
+  windows and the Dock. It uses a controlled event stream without a Docker dependency.
 
 ## Coverage today
 

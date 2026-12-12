@@ -3,6 +3,7 @@ import { appsApi } from "@/api/apps";
 import type { AppUsageDto } from "@/api/generated/AppUsageDto";
 import { Sparkline, cx } from "@/design";
 import { locale, t } from "@/i18n";
+import { PresenceIcon } from "@/lib/appJobs/PresenceIcon";
 import { formatBytes, formatPercent, formatRate } from "@/lib/format";
 import type { HomeWidget } from "../../../handheld/home/widgetModel";
 import { iconFacts, useAppIcons } from "../../../common/presence/useAppIcons";
@@ -49,14 +50,15 @@ export function AppWidget({ widget }: { widget: HomeWidget }) {
   const entry = useAppIcons()?.find((e) => e.appId === widget.app);
   const facts = entry ? iconFacts(entry) : null;
   return (
-    <Widget icon={Boxes} tone="indigo" title={facts?.name ?? t("widgets.app")} picture={facts?.src}>
+    <Widget icon={Boxes} tone="indigo" title={facts?.name ?? t("widgets.app")} picture={facts?.src}
+      renderIcon={facts ? (icon) => <PresenceIcon compact presence={facts.presence} progress={facts.progress} ghost={facts.ghost}>{icon}</PresenceIcon> : undefined}>
       {facts && widget.app ? (
         <>
           <p className={cx(styles.footnote, styles.status)}>
             <span className={styles.dot} data-mood={moodOf(facts.presence)} />
             {t(`presence.${facts.presence}`)}
           </p>
-          <Stats widget={widget} app={widget.app} />
+          {!facts.ghost && <Stats widget={widget} app={widget.app} />}
         </>
       ) : (
         <p className={styles.footnote}>{t("widgets.app.pick")}</p>

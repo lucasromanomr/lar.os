@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BellRing, CircleAlert, Info, TriangleAlert, X } from "@/design/icons";
 import type { NotificationDto } from "@/api/generated/NotificationDto";
 import { Button, EmptyState, IconButton } from "@/design";
@@ -9,10 +10,10 @@ import styles from "./Notifications.module.css";
 
 const LEVEL_ICONS = { info: Info, warning: TriangleAlert, critical: CircleAlert } as const;
 
-type Props = { model: NotificationsModel; now: number; onSettings?: () => void };
+type Props = { model: NotificationsModel; now: number; tasks?: ReactNode; onSettings?: () => void };
 
 /** The center: newest first, unread marked, each with a dismiss button; tap marks it read. */
-export function NotificationList({ model, now, onSettings }: Props) {
+export function NotificationList({ model, now, onSettings, tasks }: Props) {
   const items = model.page?.items ?? [];
   return (
     <section className={styles.center} aria-label={t("notifications.title")}>
@@ -25,7 +26,8 @@ export function NotificationList({ model, now, onSettings }: Props) {
           </span>
         )}
       </header>
-      {items.length === 0 ? (
+      {tasks}
+      {items.length === 0 ? !tasks && (
         <EmptyState icon={BellRing} title={t("notifications.empty")} description={t("notifications.emptyHint")} />
       ) : (
         <ul className={styles.list}>

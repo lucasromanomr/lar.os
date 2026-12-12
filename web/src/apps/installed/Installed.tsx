@@ -1,20 +1,18 @@
 import { ChevronLeft, CircleAlert, PanelLeft, Plus } from "@/design/icons";
 import { useState } from "react";
-import { jobsApi } from "@/api/appJobs";
-import { appsApi, type AppDto, type AppsOverviewDto } from "@/api/apps";
+import type { AppDto, AppsOverviewDto } from "@/api/apps";
 import { Button, EmptyState, IconButton, LoadingView, PageHeader, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { JobLogSheet } from "@/lib/appJobs/JobLogSheet";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
-import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
+import { useAppsOverview, useAppUpdates } from "@/lib/appJobs/useAppsOverview";
 import { useAppHost } from "../host";
-import { useAsync } from "@/lib/useAsync";
 import { AppList } from "./AppList";
 import { AppPane } from "./AppPane";
 import { InstalledSidebar } from "./InstalledSidebar";
 import { CustomAppDialog } from "./manage/CustomAppDialog";
 import type { AppMenuContext } from "./menu/AppMenuArea";
-import { useAppSettingsTarget } from "./openAppSettings";
+import { dismissJobLog, useAppSettingsTarget } from "./openAppSettings";
 import { OtherContainers } from "./OtherContainers";
 import styles from "./Installed.module.css";
 
@@ -36,17 +34,13 @@ export function Installed() {
   const [chosen, setChosen] = useState<{ selection: Selection; seq: number }>({ selection: null, seq: 0 });
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
-  // The last `openAppSettings` request for the log of an app that is not installed yet, once closed.
-  const [ghostLogClosed, setGhostLogClosed] = useState(0);
   const target = useAppSettingsTarget();
   const seq = target?.seq ?? 0;
   const fresh = target && chosen.seq < seq ? target : undefined;
   const selection: Selection = fresh ? { kind: "app", id: fresh.appId } : chosen.selection;
   const setSelection = (next: Selection) => setChosen({ selection: next, seq });
-  const overview = useAsync("apps", appsApi.overview);
-  const updatesLoad = useAsync("apps:updates", jobsApi.updates);
-  useReloadOnAppChanges(overview.reload);
-  useReloadOnAppChanges(updatesLoad.reload);
+  const overview = useAppsOverview();
+  const updatesLoad = useAppUpdates();
   const { jobs } = useAppEvents();
   const data = overview.data;
   const updates = updatesLoad.data ?? [];
@@ -77,7 +71,7 @@ export function Installed() {
   const sidebarSelection = selected?.kind === "app" ? { kind: "app" as const, id: selected.app.id } : selected;
   const pickApp = (id: string) => (setFailed(false), setSelection({ kind: "app", id }));
   // An app still being installed has no page yet: its log opens on its own.
-  const ghostJob = target?.section === "joblog" && target.seq > ghostLogClosed && !data.apps.some((a) => a.id === target.appId) ? jobs.get(target.appId) : undefined;
+  const ghostJob = target?.section === "joblog" && !data.apps.some((a) => a.id === target.appId) ? jobs.get(target.appId) : undefined;
 
   return (
     <SplitView sidebar={<InstalledSidebar data={data} menu={menu} selected={sidebarSelection} onSelect={(s) => (setFailed(false), setSelection(s))} />} sidebarVisible={!stacked && sidebarOpen}
@@ -100,7 +94,7 @@ export function Installed() {
         <AppList overview={data} menu={menu} onOpen={pickApp} onOther={() => setSelection({ kind: "other" })} />
       )}
       <CustomAppDialog open={adding} onOpenChange={setAdding} onStarted={pickApp} />
-      {ghostJob && <JobLogSheet jobId={ghostJob.id} appName={ghostJob.appName} open onOpenChange={() => setGhostLogClosed(seq)} />}
+      {ghostJob && <JobLogSheet jobId={ghostJob.id} appName={ghostJob.appName} open onOpenChange={() => dismissJobLog(seq)} />}
     </SplitView>
   );
 }

@@ -1,42 +1,37 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 import type { AppPresenceDto } from "@/api/appJobs";
-import { type AppDto, appsApi } from "@/api/apps";
+import type { AppDto } from "@/api/apps";
 import { usePresence } from "@/lib/appJobs/usePresence";
-import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
+import { useAppEvents } from "@/lib/appJobs/useAppEvents";
+import { AppsOverview, useLoadApps } from "@/lib/appJobs/useAppsOverview";
+import { activePresence } from "@/lib/appJobs/presence";
 
-/** One app icon: an installed app (`app`) or one still being installed (`app` null, a ghost); `live` is its presence now. */
+/** An installed app or an installation in progress (app is null until committed). */
 export type AppIconEntry = { appId: string; app: AppDto | null; live: AppPresenceDto | null };
 
 const AppIcons = createContext<readonly AppIconEntry[] | null>(null);
 
-/** Loads installed apps for the signed-in shell and shares the icon list across its views. */
+/** Shares installed apps and their live icons throughout the signed-in session. */
 export function AppIconsProvider({ children }: { children: ReactNode }) {
-  const [list, setList] = useState<AppDto[] | null>(null);
+  const { jobs, appsVersion } = useAppEvents();
+  const overview = useLoadApps(appsVersion);
   const presence = usePresence();
-  const pending = useRef<AbortController | null>(null);
-  const reload = useCallback(() => {
-    pending.current?.abort();
-    const request = new AbortController();
-    pending.current = request;
-    void appsApi.overview(request.signal).then(
-      ({ apps }) => { if (!request.signal.aborted) setList(apps); },
-      () => undefined, // Keep the last list until the next app event can refresh it.
-    );
-  }, []);
-  useEffect(() => {
-    reload();
-    return () => pending.current?.abort();
-  }, [reload]);
-  useReloadOnAppChanges(reload);
-
+  const list = overview.data?.apps;
   const icons = useMemo(() => {
     if (!list) return null;
-    const live = new Map(presence.apps.map((entry) => [entry.appId, entry]));
-    const ghosts = presence.apps.filter((entry) => entry.ghost && !list.some((app) => app.id === entry.appId));
-    return [...list.map((app) => ({ appId: app.id, app, live: live.get(app.id) ?? null })), ...ghosts.map((entry) => ({ appId: entry.appId, app: null, live: entry }))];
-  }, [list, presence.apps]);
+    const live = activePresence(presence.apps, jobs, overview.refreshing);
+    const entries: AppIconEntry[] = list.map((app) => {
+      const entry = live.get(app.id) ?? null;
+      live.delete(app.id);
+      return { appId: app.id, app, live: entry };
+    });
+    for (const entry of live.values()) {
+      if (entry.ghost) entries.push({ appId: entry.appId, app: null, live: entry });
+    }
+    return entries;
+  }, [list, presence.apps, jobs, overview.refreshing]);
 
-  return <AppIcons value={icons}>{children}</AppIcons>;
+  return <AppsOverview value={overview}><AppIcons value={icons}>{children}</AppIcons></AppsOverview>;
 }
 
 /** Every installed app and installation ghost, or `null` while the first overview loads. */

@@ -1,5 +1,5 @@
-//! Container changes the user adds on top of an app's compose file: host
-//! ports, environment variables, extra folders and labels. They are applied
+//! Container changes the user adds on top of an app's compose file:
+//! image tags, host ports, variables, folders and labels. They are applied
 //! when the file is rendered, so the file itself never changes.
 
 use std::collections::BTreeSet;
@@ -10,10 +10,18 @@ use crate::DomainError;
 /// The user's additions to an app's services. The default adds nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppOverrides {
+    pub image_tags: Vec<ImageTagOverride>,
     pub ports: Vec<PortOverride>,
     pub env: Vec<EnvOverride>,
     pub volumes: Vec<VolumeOverride>,
     pub labels: Vec<LabelOverride>,
+}
+
+/// A literal Docker tag for one service in the app's original repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageTagOverride {
+    pub service: String,
+    pub tag: String,
 }
 
 /// Publishes a container port of `service` on another host port (or adds it).
@@ -80,6 +88,7 @@ impl AppOverrides {
     /// inside one of `roots` (the files root and the app's data folder).
     pub fn check(&self, file: &ComposeFile, roots: &[&str]) -> Result<(), DomainError> {
         let lens = [
+            self.image_tags.len(),
             self.ports.len(),
             self.env.len(),
             self.volumes.len(),
@@ -105,6 +114,7 @@ impl AppOverrides {
                 return Err(DomainError::invalid("app_service_unknown", text).with("service", service));
             }
         }
+        file.check_image_tags(&self.image_tags)?;
         self.check_ports()?;
         self.check_env()?;
         self.check_volumes(roots)?;

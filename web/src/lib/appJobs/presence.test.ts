@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { AppPresenceDto, PresenceDto } from "@/api/appJobs";
 import * as icons from "@/design/icons";
 import en from "@/i18n/en.json";
-import { applyPresenceEvent, jobPresence, mergePresence, presenceBadge, presencePercent } from "./presence";
+import { queuedJob } from "./queued";
+import { pendingInstalls } from "./jobs";
+import { activePresence, applyPresenceEvent, jobPresence, mergePresence, presenceBadge, presencePercent } from "./presence";
 
 const entry = (appId: string, presence: PresenceDto = "running", progress: number | null = null): AppPresenceDto => ({
   appId, appName: appId, appIcon: null, presence, ghost: presence === "installing", progress, jobId: progress === null ? null : 1, jobKind: null, jobPhase: null,
@@ -51,5 +53,28 @@ describe("presence list", () => {
   it("reads progress in whole percent", () => {
     expect(presencePercent(entry("a", "installing", 0.456))).toBe(46);
     expect(presencePercent(entry("a"))).toBeNull();
+  });
+});
+
+describe("pending installations", () => {
+  const job = queuedJob({ jobId: 1, appId: "a" }, "install", { name: "Notes" });
+  const jobs = new Map([["a", job]]);
+
+  it("adds a ticket immediately, without duplicating a committed app or hiding real progress", () => {
+    expect(activePresence([], jobs, false).get("a")).toMatchObject({ appName: "Notes", ghost: true, progress: 0 });
+    expect(pendingInstalls(jobs, [])).toEqual([job]);
+    expect(pendingInstalls(jobs, [{ id: "a" }])).toEqual([]);
+    expect(activePresence([entry("a", "installing", 0.37)], jobs, false).get("a")?.progress).toBe(0.37);
+  });
+
+  it("clears a failed install immediately and a successful one with the fresh list", () => {
+    const old = entry("a", "installing", 0.6);
+    const failed = new Map([["a", { ...job, phase: "failed" as const }]]);
+    const done = new Map([["a", { ...job, phase: "done" as const }]]);
+    expect(pendingInstalls(done, [])).toEqual([]);
+    expect(activePresence([old], failed, true).has("a")).toBe(false);
+    expect(activePresence([old], done, true).has("a")).toBe(true);
+    expect(activePresence([old], done, false).has("a")).toBe(false);
+    expect(activePresence([{ ...old, jobId: 2 }], done, false).has("a")).toBe(true);
   });
 });

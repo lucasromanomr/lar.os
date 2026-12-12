@@ -68,9 +68,8 @@ pub trait AppFiles: Send + Sync {
     async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError>;
     /// Keeps `yaml` as the file the app came with, or forgets it (`None`).
     async fn write_original(&self, id: &AppId, yaml: Option<&str>) -> Result<(), DomainError>;
-    /// Keeps a copy of the original compose file (or, without one, the
-    /// running one) as the previous version.
-    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError>;
+    /// Saves the original file with its rollback metadata as the previous version.
+    async fn write_previous(&self, id: &AppId, yaml: &str) -> Result<(), DomainError>;
     /// The previous version's compose file, if one was kept.
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError>;
     /// Creates the app's data folder; `true` when it already existed.

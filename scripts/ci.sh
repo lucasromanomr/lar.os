@@ -7,7 +7,7 @@
 #   scripts/ci.sh web      TypeScript, lint, UI coverage and production build
 #   scripts/ci.sh backups  integration tests against real restic and local rclone
 #   scripts/ci.sh backup-recovery  HTTP recovery between two trials with real restic
-#   scripts/ci.sh docker   install, failed update, rollback and removal on real Docker
+#   scripts/ci.sh docker   install, settings, failed image tag, rollback and removal on real Docker
 #   scripts/ci.sh installer  installer and site fixtures (after installing web dependencies)
 #   scripts/ci.sh uploads  HTTP uploads and a non-root reader on real Docker
 set -euo pipefail
@@ -77,7 +77,8 @@ case $part in
   docker)
     docker info --format '{{.ServerVersion}}'
     docker compose version
-    cargo test --locked -p lar-server --test apps_docker -- --ignored
+    cargo test --locked -p lar-server --test apps_docker --test apps_advanced_docker -- --ignored
+    http_integration smoke-app-activity.py
     ;;
   *) echo "usage: $0 [all|server|web|backups|backup-recovery|docker|installer|uploads]" >&2; exit 2 ;;
 esac

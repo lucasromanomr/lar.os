@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Follow a background app through HTTP, Docker and the notification center."""
+
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+
+from integration_server import Server, poll
+
+
+def docker(*args):
+    return subprocess.check_output(["docker", *args], text=True, timeout=30).strip()
+
+
+def finished(server, ticket):
+    def result():
+        jobs = server.api("/api/v1/apps/jobs")
+        return next((job for job in jobs if job["id"] == ticket["jobId"] and
+                     job["phase"] in ("done", "failed")), None)
+
+    job = poll(result, "background job")
+    assert job["phase"] == "done", job
+
+
+def exercise(server, app, compose):
+    server.setup("app-owner", secrets.token_urlsafe(24))
+    route = f"/api/v1/apps/{app}"
+    ticket = server.api("/api/v1/apps/custom", "POST", {"id": app, "name": "Web demo", "compose": compose})
+    finished(server, ticket)
+    assert docker("inspect", "-f", "{{.State.Running}}", app) == "true"
+
+    for tag in (app, "alpine"):
+        tags = [{"service": "web", "tag": tag}] if tag == app else []
+        saved = server.api(route + "/settings", "PATCH", {"imageTags": tags})
+        finished(server, saved["job"])
+        assert server.api(route + "/settings")["imageTags"] == tags
+        image = docker("inspect", "-f", "{{.Config.Image}}", app)
+        assert image.endswith(f"nginx:{tag}"), image
+
+    finished(server, server.api(route + "?deleteData=true", "DELETE"))
+    # No browser or event stream subscribed during the jobs.
+    def history():
+        entries = server.api("/api/v1/notifications?limit=50")["items"]
+        return [item for item in entries if item["code"].startswith("app_job_")]
+
+    poll(lambda: len(history()) >= 4, "four notification entries")
+    items = history()
+    assert sorted(item["code"] for item in items) == [
+        "app_job_installed", "app_job_reconfigured", "app_job_reconfigured", "app_job_removed",
+    ], items
+    assert all(item["category"] == "apps" and not item["read"]
+               and item["params"] == {"app": "Web demo"} for item in items), items
+    server.request("/api/v1/notifications/read", "POST")
+    assert all(item["read"] for item in history())
+
+
+def main():
+    app = "activity-" + secrets.token_hex(6)
+    image = f"docker.io/library/nginx:{app}"
+    compose = f"services:\n  web:\n    image: docker.io/library/nginx:alpine\n    container_name: {app}\n"
+    with tempfile.TemporaryDirectory(prefix="lar-activity-") as directory:
+        directory = Path(directory)
+        file = directory / "compose.yml"
+        file.write_text(compose)
+        try:
+            docker("tag", "docker.io/library/nginx:alpine", image)
+            server = Server(Path(sys.argv[1]).resolve(), directory / "trial")
+            # Only this Docker fixture needs a live daemon. Other trials keep the disabled socket.
+            server.env["DOCKER_HOST"] = os.environ.get("DOCKER_HOST", "unix:///var/run/docker.sock")
+            with server.started():
+                exercise(server, app, compose)
+        finally:
+            subprocess.run(["docker", "compose", "-f", str(file), "-p", f"lar-{app}", "down", "-v"],
+                           check=False, timeout=45, capture_output=True)
+            subprocess.run(["docker", "image", "rm", image], check=False, timeout=30, capture_output=True)
+    print("Verified app install, service tag, reset, removal and four unread notifications over HTTP")
+
+
+if __name__ == "__main__":
+    main()

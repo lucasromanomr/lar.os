@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AppSettingsDto } from "@/api/appJobs";
 import { draftOf, gpuSummary, parseMemory, patchOf, restartsApp, toggleReadOnly } from "./draft";
 
-const saved: AppSettingsDto = { autoUpdate: false, openInWindow: false, restart: "file", memoryMib: 512, readOnly: ["/a"], network: "default", gpu: "none", imagePolicy: "follow", binds: ["/a", "/b"],
+const saved: AppSettingsDto = { autoUpdate: false, openInWindow: false, restart: "file", memoryMib: 512, readOnly: ["/a"], network: "default", gpu: "none", imagePolicy: "follow", imageTags: [], binds: ["/a", "/b"],
   displayName: null, iconUrl: null, ports: [], env: [], volumes: [], labels: [], services: ["web"], filePorts: [], fileServices: [], notes: null };
 
 describe("app settings draft", () => {

@@ -51,12 +51,15 @@ pub struct ServiceDefaultsDto {
     /// Keys only.
     pub labels: Vec<String>,
     pub binds: Vec<ServiceBindDto>,
+    // Original Docker tag, or null for services without an editable image.
+    pub image_tag: Option<String>,
 }
 
 impl From<ServiceDefaults> for ServiceDefaultsDto {
     fn from(s: ServiceDefaults) -> Self {
         Self {
             service: s.service,
+            image_tag: s.image_tag,
             restart: s.restart.map(Into::into),
             memory: s.memory,
             network: match s.network {

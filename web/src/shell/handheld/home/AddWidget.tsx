@@ -6,6 +6,7 @@ import { installedId, showApp } from "./homeApps";
 import { MAX_WIDGETS, WIDGET_KINDS, type WidgetKind, addWidget } from "./widgetModel";
 import { updateHome, useHomeLayout } from "./homeStore";
 import { WIDGET_LOOK, widgetName } from "./WidgetView";
+import { PresenceIcon } from "@/lib/appJobs/PresenceIcon";
 import { iconFacts, useAppIcons } from "../../common/presence/useAppIcons";
 import styles from "./HomeEdit.module.css";
 
@@ -59,7 +60,11 @@ export function AddWidget({ onClose }: { onClose: () => void }) {
               return (
                 <ListRow
                   key={entry.appId}
-                  leading={<AppIcon icon={Boxes} tone="indigo" size={32} src={facts.src} />}
+                  leading={
+                    <PresenceIcon compact presence={facts.presence} progress={facts.progress} ghost={facts.ghost}>
+                      <AppIcon icon={Boxes} tone="indigo" size={32} src={facts.src} />
+                    </PresenceIcon>
+                  }
                   title={facts.name}
                   trailing={<Plus aria-hidden="true" />}
                   onClick={pick((l) => showApp(l, installedId(entry.appId)))}

@@ -32,6 +32,7 @@ pub struct AppsRuntime {
     /// Random values for the secrets an install fills in.
     pub secrets: Arc<dyn SecretSource>,
     pub catalog: Arc<dyn CatalogCache>,
+    pub notifier: Option<Arc<dyn lar_domain::notifications::Notifier>>,
     pub board: Arc<JobBoard>,
     pub defaults: Arc<InstallDefaults>,
 }
@@ -91,6 +92,7 @@ impl AppsRuntime {
         F: Future<Output = Result<(), DomainError>> + Send + 'static,
     {
         let rt = self.clone();
+        let report = self.notifier.clone().zip(self.board.get(job.id()));
         self.tasks.spawn(Box::pin(async move {
             let job = Arc::new(job);
             let outcome = work(rt, job.clone()).await;
@@ -98,7 +100,15 @@ impl AppsRuntime {
                 tracing::warn!(app = %job.app(), error = %e, "app job failed");
             }
             match Arc::try_unwrap(job) {
-                Ok(job) => job.finish(outcome),
+                Ok(job) => {
+                    let success = outcome.is_ok();
+                    job.finish(outcome);
+                    if let Some((notifier, snapshot)) = report {
+                        notifier
+                            .notify(super::job_notification::completed(&snapshot, success))
+                            .await;
+                    }
+                }
                 // The work kept a clone alive: the handle's drop marks the job failed.
                 Err(_) => tracing::error!("app job handle still shared at the end"),
             }

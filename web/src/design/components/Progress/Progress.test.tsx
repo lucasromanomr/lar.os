@@ -10,6 +10,13 @@ describe("progress", () => {
     expect(screen.getByRole("progressbar", { name: "Disk" }).getAttribute("aria-valuenow")).toBe("100");
   });
 
+  it("distinguishes a missing measurement from a measured zero", () => {
+    const view = render(<ProgressBar kind="accent" label="Download" percent={null} />);
+    expect(screen.getByRole("progressbar").hasAttribute("aria-valuenow")).toBe(false);
+    view.rerender(<ProgressBar kind="accent" label="Download" percent={0} />);
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
+  });
+
   it("draws the ring with its label in the middle", () => {
     render(<Ring label="CPU" percent={42.4}>42%</Ring>);
     const ring = screen.getByRole("progressbar", { name: "CPU" });

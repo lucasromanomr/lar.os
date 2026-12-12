@@ -167,7 +167,8 @@ impl AppSettingsRepository for SqliteAppSettings {
 #[cfg(test)]
 mod tests {
     use lar_domain::apps::{
-        AppOverrides, EnvOverride, LabelOverride, PortOverride, PortProtocol, VolumeOverride,
+        AppOverrides, EnvOverride, ImageTagOverride, LabelOverride, PortOverride, PortProtocol,
+        VolumeOverride,
     };
 
     use super::*;
@@ -193,6 +194,10 @@ mod tests {
             icon_url: Some("/icons/site.png".into()),
             open_in_window: true,
             overrides: AppOverrides {
+                image_tags: vec![ImageTagOverride {
+                    service: "web".into(),
+                    tag: "alpine".into(),
+                }],
                 ports: vec![PortOverride {
                     service: "web".into(),
                     container_port: 53,

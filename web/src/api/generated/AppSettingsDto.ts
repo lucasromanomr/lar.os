@@ -3,6 +3,7 @@ import type { AppNetworkDto } from "./AppNetworkDto";
 import type { EnvOverrideDto } from "./EnvOverrideDto";
 import type { GpuModeDto } from "./GpuModeDto";
 import type { ImagePolicyDto } from "./ImagePolicyDto";
+import type { ImageTagOverrideDto } from "./ImageTagOverrideDto";
 import type { LabelOverrideDto } from "./LabelOverrideDto";
 import type { LocalizedTextDto } from "./LocalizedTextDto";
 import type { PortOverrideDto } from "./PortOverrideDto";
@@ -69,4 +70,4 @@ filePorts: Array<PortOverrideDto>,
 /**
  * The catalog's install notes (default sign-in, first steps).
  */
-notes: LocalizedTextDto | null, };
+notes: LocalizedTextDto | null, imageTags: Array<ImageTagOverrideDto>, };

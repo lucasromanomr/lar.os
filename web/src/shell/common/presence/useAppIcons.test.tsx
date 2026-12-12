@@ -3,16 +3,20 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppPresenceDto } from "@/api/appJobs";
 import type { AppDto, AppsOverviewDto } from "@/api/apps";
+import { useAppsOverview, useAppUpdates } from "@/lib/appJobs/useAppsOverview";
 import { AppIconsProvider, useAppIcons } from "./useAppIcons";
 
 const source = vi.hoisted(() => ({
   overview: vi.fn<(signal?: AbortSignal) => Promise<AppsOverviewDto>>(),
+  updates: vi.fn(),
   version: 0,
+  jobs: new Map(),
   presence: [] as AppPresenceDto[],
 }));
 
+vi.mock("@/api/appJobs", () => ({ jobsApi: { updates: source.updates } }));
 vi.mock("@/api/apps", () => ({ appsApi: { overview: source.overview } }));
-vi.mock("@/lib/appJobs/useAppEvents", () => ({ useAppEvents: () => ({ appsVersion: source.version }) }));
+vi.mock("@/lib/appJobs/useAppEvents", () => ({ useAppEvents: () => ({ appsVersion: source.version, jobs: source.jobs }) }));
 vi.mock("@/lib/appJobs/usePresence", () => ({ usePresence: () => ({ apps: source.presence }) }));
 
 function overview(name: string): AppsOverviewDto {
@@ -28,6 +32,7 @@ const session = () => renderHook(() => ({ first: useAppIcons(), second: useAppIc
 
 beforeEach(() => {
   source.overview.mockReset();
+  source.updates.mockReset().mockResolvedValue([]);
   source.version = 0;
   source.presence = [];
 });
@@ -51,6 +56,26 @@ describe("installed app icons", () => {
     source.version += 1;
     view.rerender();
     await waitFor(() => expect(view.result.current.second?.[0]?.app?.name).toBe("Renamed"));
+    expect(source.overview).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares reads between open Store and Apps windows without polling updates at sign-in", async () => {
+    source.overview.mockResolvedValue(overview("Notes"));
+    const shell = session();
+    await waitFor(() => expect(shell.result.current.first).toHaveLength(1));
+    expect(source.updates).not.toHaveBeenCalled();
+    shell.unmount();
+    source.overview.mockClear();
+
+    const view = renderHook(() => ({
+      overview: useAppsOverview(), apps: useAppUpdates(), store: useAppUpdates(),
+    }), { wrapper: AppIconsProvider });
+    await waitFor(() => expect(view.result.current.overview.data?.apps).toHaveLength(1));
+    expect(view.result.current.store.data).toBe(view.result.current.apps.data);
+    source.version += 1;
+    view.rerender();
+    await waitFor(() => expect(view.result.current.store.loading).toBe(false));
+    expect(source.updates).toHaveBeenCalledTimes(2);
     expect(source.overview).toHaveBeenCalledTimes(2);
   });
 

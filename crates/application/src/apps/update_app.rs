@@ -4,14 +4,16 @@ use std::collections::BTreeMap;
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppId, AppSettings, AppSource, ComposeFile, ImageRef, InstalledApp, JobKind, JobLogLevel, JobPhase,
-    Permissions, carry_ports, require_consent,
+    AppId, AppSettings, AppSource, ComposeFile, InstalledApp, JobKind, JobPhase, Permissions, carry_ports,
+    require_consent,
 };
 
 use super::consent::{ConsentCheck, check_change};
 use super::get_app_compose::is_edited;
 use super::image_versions::repin;
-use super::{AppsRuntime, JobHandle, JobTicket};
+use super::install_store_app::check_downloaded_images;
+use super::rollback_images::{keep_current_images, restore};
+use super::{AppsRuntime, JobTicket};
 
 /// Use case: update an app, going back on its own when the new version does not start.
 ///
@@ -41,6 +43,8 @@ impl UpdateApp {
         let current = current_file(&self.rt, id).await?;
         let edited = is_edited(&self.rt, id, &current).await?;
         let next = self.next_file(&mut record, &current, edited)?;
+        let settings = self.rt.settings.get(id).await?;
+        next.check_image_tags(&settings.overrides.image_tags)?;
         let consent = check_change(&self.rt, id, &next).await?;
         require_consent(consent.needed, &consent.permissions, approved)?;
         let label = self.rt.label_of(&record).await?;
@@ -50,14 +54,21 @@ impl UpdateApp {
             app_id: id.clone(),
         };
         self.rt.run(job, move |rt, job| async move {
-            keep_current_images(&rt, &record.id, &current).await?;
-            rt.files.save_previous(&record.id).await?;
-            let settings = rt.settings.get(&record.id).await?;
+            let running = current.with_image_tags(&settings.overrides.image_tags);
+            keep_current_images(&rt, &record.id, &running).await?;
+            let backup = current.rollback_yaml(&settings.overrides.image_tags)?;
+            rt.files.write_previous(&record.id, &backup).await?;
             let outcome = async {
-                rt.pull_all(&job, &next).await?;
+                let tagged = next.with_image_tags(&settings.overrides.image_tags);
+                rt.pull_all(&job, &tagged).await?;
+                if matches!(record.source, AppSource::Store { .. })
+                    && !settings.overrides.image_tags.is_empty()
+                {
+                    check_downloaded_images(&rt, &tagged).await?;
+                }
                 // A pinned app moves its pins to the builds just pulled.
                 if settings.image_policy.is_pinned() {
-                    let image_policy = repin(&rt, &next, &settings.image_policy).await?;
+                    let image_policy = repin(&rt, &tagged, &settings.image_policy).await?;
                     let pinned = AppSettings {
                         image_policy,
                         ..settings.clone()
@@ -74,7 +85,7 @@ impl UpdateApp {
                     if settings.image_policy.is_pinned() {
                         rt.settings.save(&record.id, &settings).await?;
                     }
-                    restore(&rt, &job, &current)
+                    restore(&rt, &job, &current, &running)
                         .await
                         .map_err(|back| DomainError::External {
                             what: "update and rollback",
@@ -137,39 +148,11 @@ pub(super) async fn current_file(rt: &AppsRuntime, id: &AppId) -> Result<Compose
     ComposeFile::parse(&text)
 }
 
-/// Names every image `file` runs `lar-rollback/<app>-<service>:prev`, so an
-/// update that moves a tag cannot lose the image it replaced.
-async fn keep_current_images(rt: &AppsRuntime, id: &AppId, file: &ComposeFile) -> Result<(), DomainError> {
-    for (service, image) in file.images() {
-        if rt.images.exists(&image).await? {
-            rt.images.tag(&image, &ImageRef::rollback(id, &service)).await?;
-        }
-    }
-    Ok(())
-}
-
-/// Brings back `previous`: its images get their names back from the rollback
-/// tags, then the app starts from that file again.
-pub(super) async fn restore(
-    rt: &AppsRuntime,
-    job: &JobHandle,
-    previous: &ComposeFile,
-) -> Result<(), DomainError> {
-    let id = job.app();
-    for (service, image) in previous.images() {
-        let kept = ImageRef::rollback(id, &service);
-        if rt.images.exists(&kept).await? {
-            job.log(JobLogLevel::Info, &format!("Bringing back {image}"));
-            rt.images.tag(&kept, &image).await?;
-        }
-    }
-    rt.start(job, previous).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::fakes::{World, installed_store_app, store_app};
     use super::*;
+    use lar_domain::apps::ImageRef;
 
     const V1: &str = "services:\n  web:\n    image: nginx:1\n    ports: ['8080:80']\n";
     const V2: &str = "services:\n  web:\n    image: nginx:2\n    ports: ['8080:80']\n";

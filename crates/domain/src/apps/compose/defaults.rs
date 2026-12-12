@@ -15,6 +15,8 @@ use crate::apps::app_overrides::{is_env_name, is_label_key};
 pub struct ServiceDefaults {
     /// Service in the original file.
     pub service: String,
+    /// Original tag, including implicit `latest`, for editable images only.
+    pub image_tag: Option<String>,
     /// A restart rule the runtime editor supports.
     pub restart: Option<RestartPolicy>,
     /// Literal size with its original unit.
@@ -53,6 +55,7 @@ impl ComposeFile {
         self.services()
             .map(|(service, s)| ServiceDefaults {
                 service: service.to_owned(),
+                image_tag: super::image_tags::editable(s).map(|image| image.tag_or_latest().to_owned()),
                 restart: s
                     .get("restart")
                     .and_then(Value::as_str)

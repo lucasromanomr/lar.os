@@ -301,7 +301,17 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         },
         shutdown.clone(),
     ));
-    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
+    let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
+    let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
+    let apps = apps_wiring::build(
+        &config,
+        db.clone(),
+        catalog,
+        trash,
+        frames,
+        Some(notifier.clone()),
+        &shutdown,
+    )?;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -416,8 +426,6 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         watch: WatchImport::new(import_deps.clone()),
     };
 
-    let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
-    let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
     let activity_store = Arc::new(lar_infrastructure::activity::SqliteActivityStore::new(db.clone()));
     let (automations, check_automations) =
         automations_wiring::build(db.clone(), &apps.state, notifier.clone());

@@ -1,5 +1,5 @@
 import type { StoreAppSummaryDto } from "@/api/apps";
-import { AppIcon } from "@/design";
+import { StoreIcon } from "./StoreIcon";
 import { GetButton } from "./GetButton";
 import { appGlyph, categoryName } from "./logic";
 import storeStyles from "./Store.module.css";
@@ -16,7 +16,7 @@ export function FeaturedCard({ app, onOpen }: { app: StoreAppSummaryDto; onOpen:
             <img src={app.thumbnail} alt="" loading="lazy" />
           ) : (
             <span className={styles.icon}>
-              <AppIcon icon={glyph.icon} tone={glyph.tone} size={80} src={app.icon || null} />
+              <StoreIcon app={app} size={80} />
             </span>
           )}
         </span>

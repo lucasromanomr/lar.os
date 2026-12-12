@@ -6,7 +6,9 @@ import { openSettingsPage } from "@/apps/settings/navigation";
 import { chooseAppearance } from "@/design/theme/appearance";
 import { t } from "@/i18n";
 import { openAppPage } from "@/lib/appMenu";
-import { useAsync } from "@/lib/useAsync";
+import { notifyAppsChanged } from "@/lib/appJobs/appEvents";
+import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
+import { useAppEvents } from "@/lib/appJobs/useAppEvents";
 import { useLinks } from "../links/linksStore";
 import { type AppActions, installedCommands, linkCommands } from "./appCommands";
 import { buildCommands } from "./commands";
@@ -26,7 +28,7 @@ const NO_APPS: readonly AppDto[] = [];
 
 const APP_ACTIONS: AppActions = {
   open: openAppPage,
-  act: (app, action) => void appsApi.act(app.id, action).catch(() => undefined),
+  act: (app, action) => void appsApi.act(app.id, action).then(notifyAppsChanged).catch(() => undefined),
   settings: openAppSettings,
 };
 
@@ -39,8 +41,9 @@ export function SearchPanel({ shell, onClose }: { shell: SearchShell; onClose: (
   const [query, setQuery] = useState("");
   const { openApp, showMissionControl, signOut } = shell;
   const managesApps = visibleApps().some((app) => app.id === "installed");
-  const overview = useAsync("search:apps", () => (managesApps ? appsApi.overview() : Promise.resolve(null)));
-  const installed = overview.data?.apps ?? NO_APPS;
+  const overview = useAppsOverview();
+  const { jobs } = useAppEvents();
+  const installed = managesApps && overview.data ? overview.data.apps : NO_APPS;
   const { links } = useLinks();
   const local = useMemo(() => {
     const openSettings = (pageId: string) => {
@@ -49,9 +52,10 @@ export function SearchPanel({ shell, onClose }: { shell: SearchShell; onClose: (
     };
     const system = buildCommands({ openApp, openSettings, setTheme: (theme) => chooseAppearance({ theme }), showMissionControl, signOut });
     // Installed apps go right after the system apps, so an empty search shows apps first.
-    return [...system.filter((c) => c.kind === "app"), ...installedCommands(installed, APP_ACTIONS), ...linkCommands(links), ...system.filter((c) => c.kind !== "app")];
-  }, [openApp, showMissionControl, signOut, installed, links]);
-  const remote = useRemoteSearch(query, installed);
+    const apps = managesApps ? installedCommands(installed, APP_ACTIONS, jobs) : [];
+    return [...system.filter((c) => c.kind === "app"), ...apps, ...linkCommands(links), ...system.filter((c) => c.kind !== "app")];
+  }, [openApp, showMissionControl, signOut, installed, links, jobs, managesApps]);
+  const remote = useRemoteSearch(query, installed, managesApps ? jobs : undefined);
   const groups: ResultGroup[] = [
     { id: "local", items: rank(local, query) },
     { id: "store", label: t("palette.group.store"), items: remote.store },

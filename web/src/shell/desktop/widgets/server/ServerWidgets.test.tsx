@@ -41,6 +41,17 @@ describe("server widgets", () => {
     expect(await screen.findByText("512 MB")).toBeTruthy();
   });
 
+  it("app: shows the pending install on its icon without requesting stats for an uninstalled app", () => {
+    const stats = vi.spyOn(appsApi, "stats");
+    icons.list = [{ appId: "notes", app: null, live: {
+      appId: "notes", appName: "Notes", appIcon: null, presence: "installing", progress: 0.45,
+      ghost: true, jobId: 1, jobKind: "install", jobPhase: "pulling",
+    } }];
+    draw("app", { app: "notes", size: "small" });
+    expect(screen.getByRole("progressbar", { name: "Installing" }).getAttribute("aria-valuenow")).toBe("45");
+    expect(stats).not.toHaveBeenCalled();
+  });
+
   it("apps: counts by state and lists trouble first", () => {
     icons.list = [app("a", "running"), app("b", "stopped"), app("c", "error")];
     draw("apps", { size: "wide" });

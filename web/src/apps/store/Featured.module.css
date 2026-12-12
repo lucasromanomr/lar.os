@@ -55,7 +55,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-0-5);
-  --action-width: 96px;
+  --action-width: 132px;
   min-height: 84px;
   padding: var(--space-3) var(--action-width) var(--space-4) var(--space-4);
 }
@@ -72,6 +72,7 @@
   font-family: var(--font-display);
   font-size: var(--text-title3);
   font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
   letter-spacing: var(--tracking-tight);
 }
 

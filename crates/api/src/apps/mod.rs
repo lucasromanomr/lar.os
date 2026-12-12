@@ -22,8 +22,8 @@ pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDt
 pub use frame::{FrameDto, FrameRequest};
 pub use framing::{AppFramingDto, FramingDto};
 pub use jobs::{
-    AppComposeDto, ComposeCheckDto, ComposeRequest, EnvOverrideDto, LabelOverrideDto, PortOverrideDto,
-    PortProtocolDto, VolumeOverrideDto,
+    AppComposeDto, ComposeCheckDto, ComposeRequest, EnvOverrideDto, ImageTagOverrideDto, LabelOverrideDto,
+    PortOverrideDto, PortProtocolDto, VolumeOverrideDto,
 }; // the compose editor and the user's additions to an app
 pub use jobs::{
     AppFormDto, AppJobsState, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved,

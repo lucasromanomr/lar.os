@@ -77,6 +77,10 @@
   pointer-events: auto;
 }
 
+/* The activity banner fits between these controls when the available gap permits. */
+.statusPill { anchor-name: --activity-start; }
+.clockPill { anchor-name: --activity-end; }
+
 .statusPill,
 .statusHost {
   min-inline-size: 0;

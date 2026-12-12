@@ -52,6 +52,7 @@ impl RealDocker {
             tasks: Arc::new(TokioTaskRunner::new(shutdown.clone())),
             secrets: Arc::new(lar_infrastructure::apps::OsSecretSource),
             catalog: cache.clone(),
+            notifier: None,
             board: JobBoard::new(
                 Arc::new(BroadcastAppEvents::default()),
                 Arc::new(BroadcastJobLogs::default()),

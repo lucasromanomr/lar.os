@@ -50,7 +50,9 @@ export function mergeList(current: JobsByApp, answer: JobsByApp, touched: Readon
   for (const appId of touched) {
     const live = current.get(appId);
     const listed = answer.get(appId);
-    if (live && (!listed || !(listed.id > live.id || stage(listed.phase) > stage(live.phase)))) next.set(appId, live);
+    if (!live) continue;
+    const newer = listed && (listed.id > live.id || (listed.id === live.id && stage(listed.phase) > stage(live.phase)));
+    if (!newer) next.set(appId, live);
   }
   return next;
 }
@@ -74,4 +76,10 @@ export function percent(job: JobDto): number {
 /** Translation key of a job's phase. */
 export function phaseKey(phase: JobPhaseDto) {
   return `jobs.phase.${phase}` as const;
+}
+
+/** New installations that do not have a row in the server's installed list yet. */
+export function pendingInstalls(jobs: JobsByApp, installed: readonly { id: string }[]): JobDto[] {
+  const visible = new Set(installed.map((app) => app.id));
+  return [...jobs.values()].filter((job) => job.kind === "install" && !isFinished(job.phase) && !visible.has(job.appId));
 }

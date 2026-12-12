@@ -1,20 +1,18 @@
 import type { CSSProperties } from "react";
 import type { StoreAppSummaryDto } from "@/api/apps";
-import { AppIcon } from "@/design";
+import { StoreIcon } from "./StoreIcon";
 import { ShieldAlert } from "@/design/icons";
 import { t } from "@/i18n";
 import { GetButton } from "./GetButton";
-import { appGlyph } from "./logic";
 import styles from "./Tile.module.css";
 
 /** One app in a list or grid: logo, name (with a shield when it asks for system access), tagline and the Get/Open button. */
 export function AppTile({ app, index, onOpen }: { app: StoreAppSummaryDto; index: number; onOpen: (id: string) => void }) {
-  const glyph = appGlyph(app.category);
   return (
     <li className={`${styles.tile} sq enter-stagger`} style={{ "--i": index } as CSSProperties}>
       <button type="button" className={styles.main} onClick={() => onOpen(app.id)}>
         <span className={styles.icon}>
-          <AppIcon icon={glyph.icon} tone={glyph.tone} size={56} src={app.icon || null} />
+          <StoreIcon app={app} size={56} />
         </span>
         <span className={styles.text}>
           <span className={styles.nameRow}>

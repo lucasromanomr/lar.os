@@ -1,7 +1,6 @@
 import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { useMemo, useState } from "react";
-import { appsApi, storeApi } from "@/api/apps";
-import { jobsApi } from "@/api/appJobs";
+import { storeApi } from "@/api/apps";
 import { IconButton, PageHeader, SearchField, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
@@ -9,7 +8,7 @@ import { DEFAULT_OPTIONS, storeInstalledCount, updatesByStoreId, type ListOption
 import { InstalledContext, SourcesContext, UpdatesContext } from "./installed";
 import { categoryName, installedByStoreId, searchTerm } from "./logic";
 import { StoreSidebar } from "./StoreSidebar";
-import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
+import { useAppsOverview, useAppUpdates } from "@/lib/appJobs/useAppsOverview";
 import { useAsync } from "@/lib/useAsync";
 import { useDebounced } from "@/lib/useDebounced";
 import { pageKey, type StoreView } from "./view";
@@ -37,15 +36,13 @@ export function Store() {
   const term = searchTerm(useDebounced(search, 300));
 
   const home = useAsync("home", storeApi.home);
-  const installed = useAsync("installed", appsApi.overview);
-  const updates = useAsync("updates", jobsApi.updates);
+  const installed = useAppsOverview();
+  const updates = useAppUpdates();
   const sources = useAsync("sources", storeApi.sources);
   // Bumped when the sources change, so open lists ask the server again.
   const [catalogRound, setCatalogRound] = useState(0);
   const onSourcesChanged = () => (sources.reload(), home.reload(), setCatalogRound((n) => n + 1));
   const sourceMap = useMemo(() => sourcesById(sources.data ?? []), [sources.data]);
-  useReloadOnAppChanges(installed.reload);
-  useReloadOnAppChanges(updates.reload);
   const installedApps = installed.data?.apps;
   const installedMap = useMemo(() => installedByStoreId(installedApps ?? []), [installedApps]);
   const updateMap = useMemo(() => updatesByStoreId(installedApps ?? [], updates.data ?? []), [installedApps, updates.data]);

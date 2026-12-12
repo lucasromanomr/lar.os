@@ -49,6 +49,8 @@ Only admins see the bell and the page; members get nothing for now.
 ## Events today
 | Code | Level | When |
 |---|---|---|
+| `app_job_installed`, `app_job_updated`, `app_job_rolled_back`, `app_job_removed`, `app_job_reconfigured` | info | An app job finishes successfully, including background installs |
+| `app_job_failed` | warning | The app operation failed. Only the app name is shared. Open the job log for details. |
 | `disk_health_warning` | warning | The disk monitor finds a disk with warnings (SMART) |
 | `disk_health_failing` | critical | The disk monitor finds a failing disk |
 | `sign_in_blocked` | warning | The fifth wrong password in a row blocks an address for 15 minutes |
@@ -61,6 +63,7 @@ Only admins see the bell and the page; members get nothing for now.
 - An e-mail destination with no mail server answers 409 `smtp_not_configured` on test.
 - Webhook URLs and bot tokens are secrets: the API shows only the host (webhooks) or the chat id
   (Telegram), and they never reach the log, not even in a failed request's error.
+- Each completed app job produces one event even with all browser windows closed. Progress stays on the live feed.
 - A sign-in block is reported once, on the failure that starts it, not on every later attempt.
 
 ## API

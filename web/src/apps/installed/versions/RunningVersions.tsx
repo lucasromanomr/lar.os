@@ -1,5 +1,5 @@
 import { jobsApi, type ServiceImageDto } from "@/api/appJobs";
-import { ListGroup, ListRow, Section } from "@/design";
+import { Button, ListGroup, ListRow, Section } from "@/design";
 import { locale, t } from "@/i18n";
 import { useAsync } from "@/lib/useAsync";
 import { availableText, runningText, type Text } from "./versions";
@@ -9,18 +9,21 @@ type Props = {
   appId: string;
   /** Changes when a job ends, so the versions are read again. */
   refresh: string;
+  onTags?: () => void;
 };
 
 const say = (text: Text) => t(text.key, text.vars);
 
 /** The build each service runs, and the newer version or build the daily check found. */
-export function RunningVersions({ appId, refresh }: Props) {
+export function RunningVersions({ appId, refresh, onTags }: Props) {
   // Ages are counted from when the answer came, which keeps rendering pure.
   const loaded = useAsync(`versions:${appId}:${refresh}`, () => jobsApi.versions(appId).then((data) => ({ data, now: Date.now() })));
   if (!loaded.data || loaded.data.data.services.length === 0) return null;
   const { data, now } = loaded.data;
   return (
-    <Section inset={false} title={t("installed.versions.title")}>
+    <Section inset={false} title={t("installed.versions.title")} action={onTags && (
+      <Button size="sm" variant="plain" onClick={onTags}>{t("installed.advanced.imageTags")}</Button>
+    )}>
       <ListGroup>
         {data.services.map((s) => (
           <ServiceRow key={s.service} service={s} now={now} />

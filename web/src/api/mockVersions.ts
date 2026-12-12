@@ -1,5 +1,6 @@
 // Fake image versions for `VITE_MOCK=1`: a store app with a new version, an imported app on
 // `latest` with a new build, and an app on `stable` that can be pinned.
+import type { AppSettingsDto } from "./generated/AppSettingsDto";
 import type { AppUpdateDto } from "./generated/AppUpdateDto";
 import type { AppVersionsDto } from "./generated/AppVersionsDto";
 import type { ServiceImageDto } from "./generated/ServiceImageDto";
@@ -34,14 +35,21 @@ function services(id: string, updated: boolean, pinned: boolean): ServiceImageDt
 }
 
 /** `GET /api/v1/apps/{id}/versions`. */
-export function mockVersions(id: string, updated: boolean, pinned: boolean): AppVersionsDto {
-  return { pinned, services: services(id, updated, pinned) };
+export function mockVersions(id: string, updated: boolean, pinned: boolean, tags: AppSettingsDto["imageTags"]): AppVersionsDto {
+  const images = services(id, updated, pinned).map((image) => {
+    const tag = tags.find((choice) => choice.service === image.service)?.tag;
+    if (!tag || tag === image.tag) return image;
+    const moving = !/\d/.test(tag);
+    const currentVersion = moving ? image.currentDigest ?? tag : tag;
+    return { ...image, tag, moving, currentVersion, pinned, ...(image.kind === "newBuild" && { kind: null, availableDigest: null }) };
+  });
+  return { pinned, services: images };
 }
 
 /** `GET /api/v1/apps/updates`: the apps above with something newer. */
-export function mockUpdates(updated: (id: string) => boolean, pinned: (id: string) => boolean): AppUpdateDto[] {
+export function mockUpdates(updated: (id: string) => boolean, pinned: (id: string) => boolean, tags: (id: string) => AppSettingsDto["imageTags"]): AppUpdateDto[] {
   return ["movie-night", "home-brain"].flatMap((id) => {
-    const found = services(id, updated(id), pinned(id));
+    const found = mockVersions(id, updated(id), pinned(id), tags(id)).services;
     if (!found.some((s) => s.kind !== null)) return [];
     const newer = found.filter((s) => s.kind === "newBuild").map((s) => `${s.image}:${s.tag ?? "latest"}`);
     const storeVersion = id === "movie-night" ? "1.5.0" : null;

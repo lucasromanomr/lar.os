@@ -59,7 +59,8 @@ pub(super) async fn replace_base(
         let applied = async {
             rt.files.write_original(&id, original.as_deref()).await?;
             keep_base(&rt, &id, &next).await?;
-            rt.pull_missing(&job, &next).await?;
+            let tagged = next.with_image_tags(&settings.overrides.image_tags);
+            rt.pull_missing(&job, &tagged).await?;
             rt.launch(&job, &next, &settings).await
         };
         let Err(e) = applied.await else {
