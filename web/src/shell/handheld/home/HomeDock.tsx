@@ -2,9 +2,8 @@ import { CircleMinus } from "@/design/icons";
 import type { AppManifest } from "@/apps/types";
 import { cx } from "@/design";
 import { t } from "@/i18n";
-import { removeFromDock } from "./homeApps";
+import { removeFromDock, reorderDock } from "./homeApps";
 import { leftHomeDock } from "./homeDockDrop";
-import { move } from "./homeLayout";
 import { updateHome } from "./homeStore";
 import { AppTile } from "./AppTile";
 import { useReorder } from "./useReorder";
@@ -22,7 +21,7 @@ export function HomeDock({ apps, onOpen, editing, onEditHome }: Props) {
   const ids = apps.map((app) => app.id);
   const takeOut = (id: string) => updateHome((layout) => removeFromDock(layout, ids, id));
   const sort = useReorder(
-    (from, to) => updateHome((layout) => ({ ...layout, dock: move(ids, from, to) })),
+    (from, to) => updateHome((layout) => reorderDock(layout, ids, from, to)),
     // Pulled up out of the Dock: back to the home pages.
     (from, _x, y) => {
       const id = ids[from];
@@ -33,7 +32,7 @@ export function HomeDock({ apps, onOpen, editing, onEditHome }: Props) {
   );
   return (
     <nav className={`${styles.dock} material sq`} aria-label={t("shell.dock")} data-home-dock="">
-      <ul className={cx(styles.grid, styles.dockRow)} aria-label={t("shell.dock")} data-sorting={sort.dragging !== null || undefined}>
+      <ul className={styles.dockRow} data-sorting={sort.dragging !== null || undefined}>
         {apps.map((app, index) => (
           <li
             key={app.id}

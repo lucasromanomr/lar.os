@@ -13,15 +13,21 @@ export type Spot = { id: string; page: number; col: number; row: number; w: numb
 export const MIN_ROW = 96;
 export const MIN_COL = 84;
 
+/** Keep a two-row widget tall enough for its content, even with the smallest icons. */
+export const minRowHeight = (scale: number): number => Math.max(92, MIN_ROW * scale);
+
 /**
  * Columns and rows that fit `width` x `height` (in CSS px, gaps included) with cells of at least
- * the minimum size, times `scale` (Settings > Appearance > Icon size): bigger icons, fewer cells.
+ * the minimum size, times `scale` (Settings > Appearance > Icon size). Short pages keep two
+ * rows for widgets and can scroll vertically.
  */
 export function gridFor(width: number, height: number, gap: number, scale = 1): { cols: number; rows: number } {
-  const fit = (space: number, min: number) => Math.max(1, Math.floor((space + gap) / (min * scale + gap)));
-  // Even column counts keep 2-wide widgets in pairs; a phone keeps four, like a springboard.
-  const cols = Math.max(4, fit(width, MIN_COL) - (fit(width, MIN_COL) % 2));
-  return { cols, rows: Math.max(2, fit(height, MIN_ROW)) };
+  const fit = (space: number, min: number) => Math.floor((space + gap) / (min + gap));
+  const preferredCols = fit(width, MIN_COL * scale);
+  // Keep widgets in pairs on wider grids. A phone can drop below four columns when the
+  // available width or larger icon sizes would otherwise leave very tight slots.
+  const cols = preferredCols >= 6 ? preferredCols - (preferredCols % 2) : Math.max(2, Math.min(4, fit(width, 60 * scale)));
+  return { cols, rows: Math.max(2, fit(height, minRowHeight(scale))) };
 }
 
 function freeAt(used: boolean[][], col: number, row: number, w: number, h: number, rows: number): boolean {

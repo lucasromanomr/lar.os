@@ -24,7 +24,7 @@ export function AppTile({ app, onOpen, compact = false, editing = false, onEditH
   const name = t(app.titleKey);
   const button = (
     <button type="button" className={styles.gridApp} onClick={() => !editing && onOpen(app.id)} aria-label={name}>
-      <AppIcon icon={app.icon} tone={app.tone} size={compact ? 60 : 62} />
+      <AppIcon icon={app.icon} tone={app.tone} size="var(--tile-size)" />
       {!compact && <span className={styles.gridLabel}>{name}</span>}
     </button>
   );

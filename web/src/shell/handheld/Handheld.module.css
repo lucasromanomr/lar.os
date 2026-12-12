@@ -1,32 +1,40 @@
 /* Header on top, the Dock always at the bottom, pages between them (home/HomePager). */
 .home {
-  --home-pad-left: calc(var(--safe-left) + 20px);
-  --home-pad-right: calc(var(--safe-right) + 20px);
+  --home-gutter: var(--space-5);
+  --home-block-pad: var(--space-3);
+  --home-gap: var(--space-4);
+  --home-pad-left: calc(var(--safe-left) + var(--home-gutter));
+  --home-pad-right: calc(var(--safe-right) + var(--home-gutter));
+  --home-icon-edge: calc(62px * var(--density) * var(--icon-scale));
   position: fixed;
   inset: 0 0 var(--screen-bottom);
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: calc(var(--safe-top) + 12px) var(--home-pad-right) calc(var(--safe-bottom) + 12px) var(--home-pad-left);
+  gap: var(--home-gap);
+  padding: calc(var(--safe-top) + var(--home-block-pad)) var(--home-pad-right) calc(var(--safe-bottom) + var(--home-block-pad)) var(--home-pad-left);
   overflow: hidden;
 }
 
 .homeHeader {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
 }
 
 .homeDate {
   font-size: var(--text-title3);
   font-weight: var(--weight-semibold);
-  color: #fff;
+  color: var(--on-wallpaper);
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  min-width: 0;
 }
 
 .headerActions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-3);
 }
@@ -35,8 +43,8 @@
 .homeBell {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--tap);
+  height: var(--tap);
   border-radius: 50%;
   color: var(--label);
   box-shadow: var(--shadow-sm);
@@ -51,8 +59,8 @@
 .avatar {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--tap);
+  height: var(--tap);
   border-radius: 50%;
   background: var(--accent-fill);
   color: var(--label-on-accent);
@@ -73,6 +81,7 @@
 .serverStatus {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -99,23 +108,18 @@
   font-weight: var(--weight-medium);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-5) var(--space-2);
-}
-
 .gridApp {
+  /* Clamp the picture to its button's inline size, including installed app logos. */
+  --tile-size: min(100cqi, var(--home-icon-edge));
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   width: 100%;
+  min-height: var(--tap);
+  justify-content: center;
   transition: transform var(--duration-base) var(--ease-spring);
-}
-
-.grid > li {
-  min-width: 0;
 }
 
 /* Link shortcuts are anchors; they look like the app buttons. */
@@ -129,7 +133,7 @@ a.gridApp {
 
 .gridLabel {
   max-width: 100%;
-  font-size: 12px;
+  font-size: var(--text-footnote);
   font-weight: var(--weight-medium);
   color: var(--on-wallpaper);
   /* Two shadows: a tight one for the letter edges and a soft halo for pale wallpaper. */
@@ -140,32 +144,47 @@ a.gridApp {
 }
 
 .dock {
-  --sq-r: 34px;
+  --home-icon-edge: calc(60px * var(--density) * var(--dock-icon-scale));
+  --sq-r: var(--radius-2xl);
+  flex: none;
   margin-top: auto;
-  padding: 14px 16px;
+  padding: var(--space-3) var(--space-4);
   transition: box-shadow var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
 }
 
 .dockRow {
   display: flex;
-  justify-content: space-around;
+  justify-content: space-evenly;
+  gap: var(--space-1);
+}
+
+.dockRow > li:not(.dockEmpty) {
+  flex: 0 1 auto;
+  width: max(var(--tap), var(--home-icon-edge));
+  min-width: 0;
 }
 
 .dockEmpty {
   flex: 1;
-  padding-block: 20px;
+  min-height: var(--tap);
+  display: grid;
+  align-content: center;
   text-align: center;
   font-size: var(--text-footnote);
   color: var(--on-wallpaper);
   opacity: 0.8;
 }
 
-/* iPad: wider grid, card capped, Dock centred and sized to its icons. */
+/* Wide handheld views centre a Dock sized to its icons, up to the usable width. */
 @media (min-width: 700px) {
-  .home { --home-pad-left: calc(var(--safe-left) + 48px); --home-pad-right: calc(var(--safe-right) + 48px); gap: var(--space-6); }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-8) var(--space-4); }
-  .dock { align-self: center; padding: 12px 18px; }
-  .dockRow { gap: var(--space-5); }
+  .home { --home-gutter: calc(var(--space-6) * 2); --home-gap: var(--space-6); }
+  .dock { align-self: center; width: fit-content; max-width: 100%; }
+  .dockRow { gap: var(--space-3); }
+}
+
+@media (max-height: 500px) {
+  .home { --home-gutter: var(--space-3); --home-block-pad: var(--space-2); --home-gap: var(--space-2); }
+  .dock { --home-icon-edge: calc(44px * var(--density) * var(--dock-icon-scale)); padding-block: var(--space-2); }
 }
 
 .screen {
@@ -219,16 +238,6 @@ a.gridApp {
   position: absolute;
   inset: 0;
   margin: auto;
-}
-
-/* Settings > Appearance > Density and Icon size: home screen and Dock icons grow or shrink with them. */
-.gridApp > :first-child {
-  zoom: calc(var(--density) * var(--icon-scale));
-}
-
-/* The Dock has its own icon size. */
-.dock .gridApp > :first-child {
-  zoom: calc(var(--density) * var(--dock-icon-scale));
 }
 
 /* A home icon dragged while editing is over the Dock: it will go in here. */

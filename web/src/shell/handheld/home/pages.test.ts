@@ -9,10 +9,18 @@ describe("gridFor", () => {
     expect(gridFor(724, 900, 12)).toEqual({ cols: 6, rows: 8 });
   });
 
-  it("fits fewer, bigger cells for bigger icons, but a phone keeps four columns", () => {
+  it("fits fewer, bigger cells for bigger icons", () => {
     expect(gridFor(350, 560, 12, 1.3)).toEqual({ cols: 4, rows: 4 });
     expect(gridFor(724, 900, 12, 1.3)).toEqual({ cols: 6, rows: 6 });
-    expect(gridFor(724, 900, 12, 0.76)).toEqual({ cols: 8, rows: 10 });
+    expect(gridFor(724, 900, 12, 0.76)).toEqual({ cols: 8, rows: 8 });
+  });
+
+  it("uses the inset width for a narrow screen with large icons", () => {
+    expect(gridFor(275, 320, 12, 1.3)).toEqual({ cols: 3, rows: 2 });
+  });
+
+  it("keeps two rows for widgets when the page needs to scroll", () => {
+    expect(gridFor(500, 130, 12, 1.3)).toEqual({ cols: 4, rows: 2 });
   });
 });
 

@@ -32,7 +32,7 @@ export function InstalledTile({ entry, editing, onEditHome, onHide }: Props) {
   const button = (
     <button type="button" className={styles.gridApp} onClick={() => !editing && open()} aria-label={facts.name}>
       <PresenceIcon presence={facts.presence} progress={facts.progress} ghost={facts.ghost}>
-        <AppIcon icon={Boxes} tone="indigo" size={62} src={facts.src} />
+        <AppIcon icon={Boxes} tone="indigo" size="var(--tile-size)" src={facts.src} />
       </PresenceIcon>
       <span className={styles.gridLabel}>{facts.name}</span>
     </button>
