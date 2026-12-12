@@ -1,4 +1,5 @@
 """Collect verified archive files for review. This does not approve redistribution."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -40,7 +41,7 @@ def fetch(url, relative, digest, dest):
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         partial = Path(temp) / 'download'
-        subprocess.run(['curl', '--proto', '=https', '-fsSL', '--retry', '2',
+        subprocess.run(['curl', '--proto', '=https', '-fsSL', '--retry', '2', '--max-time', '180',
                         '-o', partial, url], check=True)
         if sha256(partial) != digest:
             raise ValueError(f'Source checksum mismatch for {relative}')
@@ -49,30 +50,28 @@ def fetch(url, relative, digest, dest):
 
 def collect(work, dest):
     dest.mkdir(parents=True, exist_ok=True)
-    historical = work / 'historical.sha256'
     entries = list(archives(work))
-    gaps = json.loads((HERE / 'guest/missing-sources.json').read_text())
-    if gaps and historical.exists():
-        # Accept only a freshly authenticated index, never trust a reused lock alone.
-        subprocess.run([sys.executable, '-B', HERE / 'guest/historical.py', work], check=True)
-        for line in historical.read_text().splitlines():
-            digest, path = line.split()
-            url = 'https://snapshot.debian.org/archive/debian/20250315T000000Z/' + path
-            entries.append((url, 'historical/' + path, digest))
-        gaps = []
-    unavailable = []
-    count = 0
-    for url, path, digest in entries:
+    for line in (HERE / 'guest/historical.sha256').read_text().splitlines():
+        digest, path = line.split()
+        url = 'https://snapshot.debian.org/archive/debian/20250315T000000Z/' + path
+        entries.append((url, 'historical/' + path, digest))
+
+    def verify(entry):
+        url, path, digest = entry
         try:
             fetch(url, path, digest, dest)
-            count += 1
         except (ValueError, subprocess.CalledProcessError):
-            unavailable.append(path)
+            return path
+        return None
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        unavailable = [path for path in pool.map(verify, entries) if path]
+    count = len(entries) - len(unavailable)
     print(f'{count} verified sources. Preserve build scripts, recipes, patches and notices separately.')
-    if unavailable or gaps:
+    if unavailable:
         for path in unavailable:
             print('Unavailable or checksum mismatch:', path)
-        raise SystemExit(f'{len(unavailable)} archives unavailable. {len(gaps)} historical references require review.')
+        raise SystemExit(f'{len(unavailable)} archives unavailable.')
 
 
 if __name__ == '__main__':

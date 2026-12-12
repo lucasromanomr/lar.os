@@ -77,9 +77,8 @@ For the guest, regenerate the source list from the authenticated Debian 13.8
 ARM64 binary and source indexes with
 `python3 android/guest/source_index.py Packages.xz Sources.xz`.
 Include the source of the kernel behind the signed image, and the
-`Built-Using` and `Static-Built-Using` records. The signed package index
-does not contain every historical version. Review the exact entries in
-`guest/missing-sources.json` and supply the corresponding licenses, notices
-and source files as applicable. A checksum list alone is not a source offer.
+`Built-Using` and `Static-Built-Using` records. The 16 historical versions used by Compose are identified in
+`guest/historical-sources.json`. Their 49 source files are pinned in
+`guest/historical.sha256` against a signed Debian snapshot. A checksum list alone is not a source offer.
 
 See the [distribution review](DISTRIBUTION.md) before sharing a test build.

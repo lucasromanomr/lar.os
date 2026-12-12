@@ -77,4 +77,4 @@ def inventory(packages, sources):
 if __name__ == '__main__':
     hashes, gaps = inventory(Path(sys.argv[1]), Path(sys.argv[2]))
     (HERE / 'sources.sha256').write_text(hashes)
-    (HERE / 'missing-sources.json').write_text(gaps)
+    (HERE / 'historical-sources.json').write_text(gaps)

@@ -46,11 +46,13 @@ jobs:
   sources:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
       - name: Recover historical Compose sources from the signed Debian archive
         run: |
           docker run --rm -v "$PWD/android:/src:ro" debian:trixie-slim bash -ec '
@@ -58,3 +60,13 @@ jobs:
             apt-get install -y --no-install-recommends ca-certificates curl python3 sqv debian-archive-keyring
             python3 -B /src/guest/historical.py /tmp/review
           '
+
+      - name: Verify all pinned downloads when source lists change
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] &&
+             git diff --quiet HEAD^ HEAD -- android/collect_sources.py android/guest/*.sha256 android/runtime/source-packages.json; then
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/review/runtime-notices"
+          cp android/runtime/source-packages.json "$RUNNER_TEMP/review/runtime-notices/"
+          python3 -B android/collect_sources.py "$RUNNER_TEMP/review" "$RUNNER_TEMP/archives"

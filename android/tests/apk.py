@@ -15,7 +15,7 @@ def verify(apk):
         for name in json.loads(archive.read(prefix + 'packages.json')):
             if not archive.read(prefix + 'copyright/' + name + '.txt'):
                 raise ValueError(f'Empty notice for {name}')
-        for name in ('laros/LICENSE.md', 'common-licenses/GPL-2', 'sources.sha256'):
+        for name in ('laros/LICENSE.md', 'common-licenses/GPL-2', 'sources.sha256', 'historical.sha256'):
             if not archive.read(prefix + name):
                 raise ValueError(f'Empty notice {name}')
         runtime = 'assets/runtime-notices/'

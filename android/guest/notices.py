@@ -10,7 +10,7 @@ def collect(work):
     root = (work / 'root').resolve(strict=True)
     dest = work / 'assets/guest-notices'
     dest.mkdir(parents=True, exist_ok=True)
-    for name in ('packages.json', 'sources.sha256', 'missing-sources.json'):
+    for name in ('packages.json', 'sources.sha256', 'historical-sources.json', 'historical.sha256'):
         shutil.copyfile(source / name, dest / name)
 
     def copy(path, name):

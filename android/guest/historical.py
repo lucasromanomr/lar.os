@@ -44,15 +44,15 @@ def recover(directory):
         release = (work / 'Release').read_text()
         if 'Codename: sid\n' not in release:
             raise ValueError('Expected the Debian unstable index')
-        missing = json.loads((HERE / 'missing-sources.json').read_text())
+        missing = json.loads((HERE / 'historical-sources.json').read_text())
         found, wanted = matches(release, work / 'Sources.xz', missing)
         print(f'Matched {len(missing) - len(wanted)} of {len(missing)} historical source references')
-        for path, digest in sorted(found.items()):
-            print(f'Debian historical source {digest}  {path}')
         if wanted:
             raise ValueError(f'Unresolved historical sources {sorted(wanted)}')
         lock = ''.join(f'{digest}  {path}\n' for path, digest in sorted(found.items()))
         (directory / 'historical.sha256').write_text(lock)
+        if lock != (HERE / 'historical.sha256').read_text():
+            raise ValueError('Historical source hashes differ from the pinned archive')
 
 
 if __name__ == '__main__':

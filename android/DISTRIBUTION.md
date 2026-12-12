@@ -20,9 +20,10 @@ APK and discards it. A passing check does not clear the package for distribution
    modification, replacement and relinking rights. Verify that a recipient can
    rebuild with a replacement library, repackage and sign a local copy.
 4. Check `assets/guest-notices/` and the Debian inventory. Include the kernel
-   source and patches behind the signed image. Resolve the historical build
-   references in `guest/missing-sources.json`. A static build reference alone
-   does not determine which obligations apply. Check the actual files, license
+   source and patches behind the signed image. Review the historical build
+   references in `guest/historical-sources.json`. A static build reference alone
+   does not determine which obligations apply. The 16 historical references map to the signed Debian snapshot in
+   `guest/historical.sha256`. Check the actual files, license
    texts and notices. Review the server and web dependencies as well. Images
    of Store applications downloaded after installation are outside the APK.
 5. Provide the corresponding sources alongside the binary wherever required.
@@ -37,8 +38,12 @@ The [initial Android build](https://github.com/lucasromanomr/lar.os/actions/runs
 included QEMU → JACK → Berkeley DB 18.1.40-6. The [database recipe](https://github.com/termux/termux-packages/blob/1e6ed3cb18671944a9fc546e1f0febb84a0a848f/packages/libdb/build.sh)
 declares AGPL-3.0-only. Other paths included OpenSSL 3 via curl and SSH.
 The server does not need these emulator features. Do not distribute that
-build. Review the reduced build independently, including the Android support
-library when present. Package-level license names alone cannot establish
+build. The [reduced build](https://github.com/lucasromanomr/lar.os/actions/runs/49035195607)
+contains nine native ELF files, down from 70. The remaining GLib dependency
+on libandroid-support 29-1 requires a file-level license check. Its
+[upstream notice](https://github.com/termux/libandroid-support/blob/v29/LICENSE.txt)
+contains Apache 2.0 and MIT terms. Inspect the compiled musl files and
+the separate wcwidth source. Package-level license names alone cannot establish
 compatibility of the linked files.
 
 ## Primary references
@@ -60,7 +65,7 @@ build machine, with a dedicated archive directory and room for all sources.
 The collector checks the selected native version records against the source
 map, retrieves the pinned native and Debian archives and verifies SHA-256.
 It reuses verified files and returns a failure for unavailable archives
-or outstanding historical Debian references. Store the Termux recipes
+or checksum mismatches. Store the Termux recipes
 and patches from the same build separately, including any packages whose
 source lives in the recipe tree. Keep LarOS and Android packaging scripts
 from the exact commit. Never include signing keys, credentials or private
