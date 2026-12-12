@@ -1,6 +1,7 @@
 """Exercise a protected tag change against a disposable app on the test daemon."""
 
 import secrets
+import subprocess
 
 from integration_server import poll
 
@@ -18,7 +19,20 @@ def exercise_protection(server, app, finished, docker):
     data = server.files / "AppData" / app
     data.mkdir(parents=True, exist_ok=True)
     document = data / "proof.txt"
+    data.chmod(0o755)
     document.write_text("one")
+    document.chmod(0o644)
+
+    def served(expected):
+        # Docker starts a container before its entrypoint has necessarily started nginx.
+        def read():
+            try:
+                return docker("exec", app, "wget", "-Y", "off", "-qT", "2", "-O", "-",
+                              "http://127.0.0.1/proof.txt") == expected
+            except subprocess.CalledProcessError:
+                return False
+        poll(read, "the app serving its managed document", seconds=20)
+
     compose = (
         "services:\n  web:\n    image: docker.io/library/nginx:alpine\n"
         f"    container_name: {app}\n    volumes:\n      - {data}:/usr/share/nginx/html\n"
@@ -27,6 +41,7 @@ def exercise_protection(server, app, finished, docker):
         "id": app, "name": "Protection test", "compose": compose,
     })
     finished(server, ticket)
+    served("one")
     original = docker("inspect", "-f", "{{.Image}}", app)
     root = server.files / "Copies"
     root.mkdir()
@@ -58,6 +73,7 @@ def exercise_protection(server, app, finished, docker):
         assert not server.api(policy)["points"]
     finally:
         absent.rename(root)
+    served("one")
     finished(server, change())
     assert server.api(route + "/settings")["imageTags"] == tags
     updated = docker("inspect", "-f", "{{.Image}}", app)
@@ -68,13 +84,13 @@ def exercise_protection(server, app, finished, docker):
     point, = proof["points"]
     assert point["planId"] == plan and proof["canRestoreLatest"]
     document.write_text("two")
-    assert docker("exec", app, "cat", "/usr/share/nginx/html/proof.txt") == "two"
+    served("two")
     finished(server, server.api(policy + "/recover", "POST", {
         "confirmed": True, "planId": plan, "snapshot": point["snapshot"],
     }))
     assert document.read_text() == "one"
     assert any(path.read_text() == "two" for path in data.parent.rglob("proof.txt"))
     assert docker("inspect", "-f", "{{.Image}}", app) == original
-    assert docker("exec", app, "cat", "/usr/share/nginx/html/proof.txt") == "one"
+    served("one")
     assert server.api(route + "/settings")["imageTags"] == []
     print("Verified failed backup protection, image recovery and both document versions")

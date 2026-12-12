@@ -185,6 +185,10 @@ async fn invalid_snapshot_blocks_an_update_and_settings_only_plans_are_ineligibl
     assert!(s.apps.calls().is_empty());
     assert!(s.update.protection(&s.id).await.unwrap().points.is_empty());
     assert_eq!(s.apps.last_job().error_code, Some("app_protection_unavailable"));
+    assert_eq!(
+        s.apps.last_job().error_params,
+        [("check", "snapshot_identity".to_owned())]
+    );
     s.backups.plans.0.lock().unwrap()[0].settings.profile = BackupProfile::AppSettings;
     assert!(
         s.update

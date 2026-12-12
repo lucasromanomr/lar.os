@@ -129,7 +129,7 @@ impl ContainerEngine for BollardEngine {
             };
             result.map_err(map_err)?;
         }
-        Ok(())
+        super::docker_control::confirm(self, project, &ids, action).await
     }
 
     async fn prepare_dependency(

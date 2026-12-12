@@ -8,6 +8,7 @@ pub(crate) mod data_location;
 mod data_ownership;
 mod docker_cli;
 mod docker_compose_cli;
+mod docker_control;
 mod docker_convert;
 mod docker_dependency;
 mod docker_events;

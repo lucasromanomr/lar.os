@@ -113,7 +113,18 @@ impl AppsRuntime {
         let plan = service.plan(job.app(), plan).await?;
         service.capture(self, job, &plan).await.map_err(|err| {
             tracing::warn!(error = %err, "pre-update recovery point failed");
-            unavailable()
+            // Keep the fixed check label. Do not expose raw process output to a job.
+            match &err {
+                DomainError::Rule {
+                    code: "app_protection_unavailable",
+                    ..
+                } => err,
+                DomainError::Rule { code, .. } => unavailable().with("check", code),
+                DomainError::External { what, .. }
+                | DomainError::Read { what, .. }
+                | DomainError::Unavailable(what) => unavailable().with("check", what),
+                _ => unavailable().with("check", "capture"),
+            }
         })?;
         Ok(Some(guard))
     }

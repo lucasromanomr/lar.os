@@ -50,3 +50,12 @@ of the current state and explicit confirmation are required. Keep newer data bes
 the restored folder, pin the previous images, and turn off automatic updates so
 a successful recovery stays put. If checks fail, use separate recovery. No data is
 automatically reverted when an update fails.
+
+## Container state
+
+Docker can acknowledge a start or stop before its list of containers reflects that
+change. Wait briefly for the same project and container IDs to settle. Never repeat
+the command in that interval. Changing the container set, a timeout or a process
+that stays in transition blocks the next step. A stopping process is not safe to
+copy. A protection error should preserve the name of the failed check even when
+the failure happened before applying a tag.
