@@ -237,6 +237,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     };
     let file_index = file_index_wiring::build(db.clone(), &config.files_root)?;
     let files_shared = files_wiring::Shared {
+        files_root: config.files_root.clone(),
+        apps_dir: config.data_dir.join("apps"),
         db: db.clone(),
         trash: trash.clone(),
         uploads: Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?),
@@ -427,12 +429,17 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     };
 
     let activity_store = Arc::new(lar_infrastructure::activity::SqliteActivityStore::new(db.clone()));
-    let (automations, check_automations) =
-        automations_wiring::build(db.clone(), &apps.state, notifier.clone());
+    let (automations, check_automations) = automations_wiring::build(
+        db.clone(),
+        &apps.state,
+        notifier.clone(),
+        &files_root,
+        &config.data_dir,
+    );
     let backups = backups_wiring::build(
         &config,
         db.clone(),
-        &apps.runtime,
+        &apps,
         Arc::new(SystemClock),
         notifier.clone(),
         shutdown.child_token(),
@@ -611,6 +618,15 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
     let tokens = Arc::new(OsTokenSource);
+    let file_requests = lar_api::file_requests::FileRequestsState::new(
+        Arc::new(lar_infrastructure::file_requests::SqliteFileRequests::new(
+            db.clone(),
+            &files_root,
+        )),
+        clock.clone(),
+        tokens.clone(),
+        notifier.clone(),
+    );
     let (two_factor, second_factor) = two_factor_wiring::build(
         db.clone(),
         hasher.clone(),
@@ -624,6 +640,16 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let app_access_store = Arc::new(SqliteAppAccessStore::new(db.clone()));
     let app_access = GetAppAccess::new(app_access_store.clone());
+    let usage = lar_application::app_access::HomeUsage::new(
+        app_access_store.clone(),
+        files.info.clone(),
+        notifier.clone(),
+    );
+    let measurements = usage.clone();
+    spawn_every("member space", HOUR, shutdown.clone(), move || {
+        let job = measurements.clone();
+        async move { job.scan().await }
+    });
     let transfer_db = db.clone();
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
@@ -726,6 +752,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         shared_folders,
         app_access: lar_api::app_access::AppAccessState {
             get: app_access.clone(),
+            usage,
+            groups: lar_application::app_access::ManageGroups::new(app_access_store.clone()),
             set: SetAppAccess::new(app_access_store),
         },
         system: SystemState {
@@ -776,6 +804,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             }
         },
         share_links,
+        file_requests,
         volumes: volumes_state,
         wireguard,
         vms: vms_wiring::build(&config, &shutdown)?,

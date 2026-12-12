@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 
-use super::{BackupPassword, Retention, Snapshot, SnapshotId, Subject};
+use super::{BackupPassword, MemosCopy, Retention, Snapshot, SnapshotId, Subject, TrialFailure};
 use crate::DomainError;
 use crate::files::RelativePath;
 
@@ -74,6 +74,11 @@ pub trait BackupEngine: Send + Sync {
         paths: &[PathBuf],
         stamp: &str,
     ) -> Result<(), DomainError>;
+    /// Rehearses the fixed Memos recipe in isolation. Engines without a
+    /// sandbox must skip it and never fall back to the installed app.
+    async fn test_memos(&self, _repo: &BackupRepo, _copy: &MemosCopy<'_>) -> Result<(), TrialFailure> {
+        Err(TrialFailure::Isolation)
+    }
     /// Checks the repository's structure and reads back `read_percent` of its
     /// data; damage is `backup_repository_damaged`.
     async fn check(&self, repo: &BackupRepo, read_percent: u8) -> Result<(), DomainError>;

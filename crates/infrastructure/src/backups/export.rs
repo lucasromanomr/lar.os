@@ -24,7 +24,7 @@ use crate::cloud_drives::{RcloneConfigDir, SqliteCloudDriveRepository};
 /// Uses the same repositories, private restic cache and connected drives as the server.
 #[derive(Debug)]
 pub struct PortableSnapshots {
-    engine: Arc<ResticEngine>,
+    pub(super) engine: Arc<ResticEngine>,
     configs: RcloneConfigDir,
     drives: SqliteCloudDriveRepository,
 }
@@ -71,7 +71,7 @@ impl PortableSnapshots {
         .map_err(io)?
     }
 
-    async fn writable_config(&self, id: CloudDriveId) -> Result<PathBuf, DomainError> {
+    pub(super) async fn writable_config(&self, id: CloudDriveId) -> Result<PathBuf, DomainError> {
         let drive = self.drives.get(id).await?;
         if drive.spec.read_only
             || drive.spec.provider != CloudProvider::GoogleDrive

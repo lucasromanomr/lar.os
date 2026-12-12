@@ -58,7 +58,7 @@ fn count(n: i64) -> Result<u16, DomainError> {
     u16::try_from(n).map_err(stored)
 }
 
-fn time_of(secs: i64) -> SystemTime {
+pub(super) fn time_of(secs: i64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(u64::try_from(secs).unwrap_or(0))
 }
 

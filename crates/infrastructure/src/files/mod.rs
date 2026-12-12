@@ -7,6 +7,7 @@ pub(crate) mod jail;
 mod local_copier;
 mod local_file_searcher;
 mod local_file_store;
+mod local_folder_bindings;
 mod local_trash;
 mod local_tree_measurer;
 mod local_upload_sessions;
@@ -15,6 +16,7 @@ mod pdf_thumbnailer;
 mod sqlite_sidebar_store;
 mod thumbnail_cache;
 mod tree_walk;
+pub(crate) mod upload_tags;
 mod xattr_tag_store;
 
 pub use archive::LocalArchiver;
@@ -25,6 +27,7 @@ pub use index::{IndexSignals, LocalFolderScanner, ProcBusyProbe, SqliteFileIndex
 pub use local_copier::LocalCopier;
 pub use local_file_searcher::LocalFileSearcher;
 pub use local_file_store::LocalFileStore;
+pub use local_folder_bindings::LocalFolderBindings;
 pub use local_trash::LocalTrash;
 pub use local_tree_measurer::LocalTreeMeasurer;
 pub use local_upload_sessions::LocalUploadSessions;

@@ -8,19 +8,23 @@ mod compose_put;
 mod compose_reset;
 mod convert;
 mod custom;
+mod data_location;
 mod dto;
 mod events;
 mod form;
 mod gpu;
 mod install;
+mod install_cost;
 mod job_log;
 mod job_log_stream;
 mod list;
 mod localized_dto;
+mod move_data;
 mod permissions_dto;
 mod plan;
 mod plan_env_dto;
 mod presence;
+mod protection;
 mod remove;
 mod repair_permissions;
 mod rollback;
@@ -53,6 +57,7 @@ pub use events::ContainerEventDto;
 pub use form::{AppFormDto, EnvVarDto, FormPortDto, FormVolumeDto};
 pub use gpu::GpuDto;
 pub use install::InstallRequest;
+pub use install_cost::InstallCostDto;
 pub use job_log::{JobLogDto, JobLogLevelDto, JobLogLineDto};
 pub use localized_dto::LocalizedTextDto;
 pub use permissions_dto::PermissionsDto;
@@ -82,6 +87,7 @@ pub struct AppJobsState {
     pub update: UpdateApp,
     pub rollback: RollbackApp,
     pub remove: RemoveApp,
+    pub move_data: lar_application::apps::MoveAppData,
     pub repair_permissions: RepairAppPermissions,
     pub settings: GetAppSettings,
     pub update_settings: UpdateAppSettings,
@@ -104,6 +110,7 @@ pub fn job_routes(state: AppJobsState) -> Router {
     Router::new()
         .route("/plan", get(plan::handle))
         .route("/install", post(install::handle))
+        .route("/{id}/install-cost", get(install_cost::handle))
         .route("/custom", post(custom::handle))
         .route("/custom/convert", post(convert::handle))
         .route("/jobs", get(list::handle))
@@ -115,7 +122,11 @@ pub fn job_routes(state: AppJobsState) -> Router {
         .route("/events", get(events::handle))
         .route("/{id}", delete(remove::handle))
         .route("/{id}/update", post(update::handle))
+        .route("/{id}/protection", get(protection::get).put(protection::put))
+        .route("/{id}/protection/recover", post(protection::recover))
         .route("/{id}/rollback", post(rollback::handle))
+        .route("/{id}/data-location", get(data_location::handle))
+        .route("/{id}/move-data/{uuid}", post(move_data::handle))
         .route("/{id}/repair-permissions", post(repair_permissions::handle))
         .route("/{id}/versions", get(versions::handle))
         .route(

@@ -45,6 +45,11 @@ impl JobHandle {
             if j.phase != phase || j.message != message {
                 logged = Some(message.clone());
             }
+            // A downloaded image can be at 100% while the UI still starts.
+            // Zero selects the indeterminate progress indicator.
+            if phase == JobPhase::Preparing {
+                j.progress = 0.0;
+            }
             j.phase = phase;
             j.message = message;
             true

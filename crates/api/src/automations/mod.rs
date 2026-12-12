@@ -14,7 +14,8 @@ use lar_application::automations::{
 };
 
 pub use dto::{
-    AutomationActionDto, AutomationDto, AutomationOutcomeDto, AutomationTriggerDto, NewAutomationDto,
+    ArchiveRuleDto, AutomationActionDto, AutomationDto, AutomationOutcomeDto, AutomationTriggerDto,
+    NewAutomationDto,
 };
 pub use update::AutomationPatchDto;
 

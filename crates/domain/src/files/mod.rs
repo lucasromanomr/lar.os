@@ -6,6 +6,7 @@ mod copy_name;
 mod entry;
 mod file_index;
 mod file_store;
+mod folder_bindings;
 mod home;
 mod identity;
 mod path;
@@ -16,6 +17,7 @@ mod thumbnailer;
 mod trash;
 mod tree_info;
 mod upload_session;
+mod upload_tags;
 
 pub use archive::{ArchiveKind, Archiver, archive_name};
 pub use byte_range::ByteRange;
@@ -27,6 +29,7 @@ pub use file_index::{
     BusyProbe, FileIndexStore, FolderScanner, IndexActivity, IndexControl, IndexSettings, ScannedFolder,
 };
 pub use file_store::FileStore;
+pub use folder_bindings::FolderBindings;
 pub use home::{HOMES_FOLDER, home_folder};
 pub use identity::{ContentKind, FileIdentifier, FileIdentity, IDENTIFY_BYTES, looks_like_text};
 pub use path::{FileName, RelativePath};
@@ -37,3 +40,4 @@ pub use thumbnailer::{MediaThumbnailer, THUMBNAIL_SIZE, ThumbnailSource, Thumbna
 pub use trash::{Trash, TrashItem};
 pub use tree_info::{TreeInfo, TreeMeasurer};
 pub use upload_session::{UploadId, UploadSession, UploadSessions, UploadTarget};
+pub use upload_tags::{UploadTagRules, UploadTagScope, UploadTagStore};

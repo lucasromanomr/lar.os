@@ -56,6 +56,8 @@ pub(super) async fn copy_plan(deps: &BackupDeps, plan: &BackupPlan, mut run: Bac
     save(deps, &run).await;
     if run.state == RunState::Failed {
         notices::run_failed(deps, plan, &run).await;
+    } else {
+        super::replica_delivery::after_local_run(deps, plan).await;
     }
 }
 
@@ -174,6 +176,10 @@ pub(super) async fn stop_if_running(deps: &BackupDeps, id: &AppId) -> Result<Opt
 /// Starts an app stopped for a copy or restore; a failure is logged, since
 /// the copy itself is done.
 pub(super) async fn start_again(deps: &BackupDeps, id: &AppId) {
+    if let Err(e) = deps.sources.check_storage(id).await {
+        tracing::error!(error = %e, app = %id, "backup: app storage unavailable");
+        return;
+    }
     if let Err(e) = deps
         .containers
         .control(&id.project(), ContainerAction::Start)

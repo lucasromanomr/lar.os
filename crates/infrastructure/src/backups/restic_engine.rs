@@ -23,7 +23,7 @@ const HOST: &str = "laros";
 #[derive(Debug, Clone)]
 pub struct ResticEngine {
     program: PathBuf,
-    files_root: PathBuf,
+    pub(super) files_root: PathBuf,
     pub(super) cache: PathBuf,
     scratch: PathBuf,
 }
@@ -77,7 +77,7 @@ impl ResticEngine {
 }
 
 /// Restic treats exclude arguments as glob patterns; quote metacharacters in paths.
-fn literal_pattern(path: &Path) -> String {
+pub(super) fn literal_pattern(path: &Path) -> String {
     let mut pattern = String::new();
     for ch in path.to_string_lossy().chars() {
         if matches!(ch, '\\' | '*' | '?' | '[' | ']') {
@@ -103,13 +103,14 @@ async fn is_empty(dir: &Path) -> Result<bool, DomainError> {
 #[async_trait]
 impl BackupEngine for ResticEngine {
     async fn available(&self) -> bool {
-        tokio::process::Command::new(&self.program)
+        let mut probe = super::restic_command::system_command(&self.program);
+        let status = probe
             .arg("version")
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
-            .status()
-            .await
-            .is_ok_and(|s| s.success())
+            .status();
+        matches!(tokio::time::timeout(Duration::from_secs(10), status).await, Ok(Ok(exit)) if exit.success())
     }
 
     async fn open_or_init(&self, repo: &BackupRepo) -> Result<RepoOpening, DomainError> {
@@ -161,7 +162,8 @@ impl BackupEngine for ResticEngine {
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let out = self.restic(repo, dir).run(&args, None).await?;
         // Exit 3: a snapshot was made, but some files could not be read.
-        if out.code == Some(3) {
+        // An app snapshot may gate an update. A partial snapshot can never authorize it.
+        if out.code == Some(3) && !matches!(subject, Subject::App(_)) {
             tracing::warn!(item = %tag, "backup: some files could not be read");
         } else if !out.ok() {
             return Err(out.error());
@@ -266,6 +268,18 @@ impl BackupEngine for ResticEngine {
     async fn check(&self, repo: &BackupRepo, read_percent: u8) -> Result<(), DomainError> {
         let dir = self.repo_dir(repo).await?;
         restic_verify::check(&self.restic(repo, dir), read_percent).await
+    }
+
+    async fn test_memos(
+        &self,
+        repo: &BackupRepo,
+        copy: &lar_domain::backups::MemosCopy<'_>,
+    ) -> Result<(), lar_domain::backups::TrialFailure> {
+        let dir = self
+            .repo_dir(repo)
+            .await
+            .map_err(|_| lar_domain::backups::TrialFailure::Data)?;
+        super::app_trial::run(&self.restic(repo, dir), copy).await
     }
 
     async fn test_restore(&self, repo: &BackupRepo, snapshot: &SnapshotId) -> Result<(), DomainError> {

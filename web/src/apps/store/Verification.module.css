@@ -1,0 +1,52 @@
+.platform,
+.checks {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.platform h4 {
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-callout);
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-0-5) var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--text-footnote);
+}
+
+.row dd {
+  margin: 0;
+}
+
+.row time {
+  font-weight: var(--weight-medium);
+}
+
+.muted,
+.identity {
+  color: var(--label-2);
+}
+
+.identity {
+  min-width: 0;
+  font-size: var(--text-footnote);
+}
+
+.identity summary {
+  padding-block: var(--space-2);
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.identity code {
+  display: block;
+  padding-block: var(--space-1);
+  overflow-wrap: anywhere;
+  user-select: text;
+}

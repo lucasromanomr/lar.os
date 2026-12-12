@@ -3,6 +3,10 @@
 
 mod app_access_store;
 mod granted_apps;
+mod groups;
+mod usage;
 
 pub use app_access_store::AppAccessStore;
 pub use granted_apps::{GrantedApps, MAX_GRANTS};
+pub use groups::{AccessGroup, GroupStore};
+pub use usage::{HomeSize, HomeSizes, warning_due};

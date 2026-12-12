@@ -60,6 +60,10 @@ async fn events_change_one_icon() {
     let entry = change.entry.unwrap();
     assert!(entry.ghost && entry.presence == AppPresence::Installing);
 
+    install.phase(JobPhase::Preparing, "Waiting for the page");
+    let preparing = AppEvent::Job(jobs.list()[0].clone());
+    let entry = p.for_event(&preparing).await.unwrap().unwrap().entry.unwrap();
+    assert_eq!(entry.presence, AppPresence::Preparing);
     install.finish(Err(DomainError::external("docker", "no space")));
     let failed = AppEvent::Job(jobs.list()[0].clone());
     assert_eq!(jobs.list()[0].phase, JobPhase::Failed);

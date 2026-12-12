@@ -52,6 +52,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 
 - App settings support per-service image tags, with a return to the Compose defaults. Background installs and settings jobs publish progress and one result in the notification center ✅.
 - Uploads use private staging before atomic publication with the intended file mode ✅.
+- [Automatic tags](features/upload-tags.md) match the final extension of completed uploads in a folder, including resumable transfers. A dry run tests draft rules before saving ✅.
 - The shell shares one installed-app overview across desktop and handheld views, with app-event refresh and cleanup on sign-out. Chromium at 820 and 1440 px measured two overview requests for startup, opening the launcher and one app change, down from eight ✅.
 
 ## Stage 4: System 🔄
@@ -96,10 +97,13 @@ Functions the server can provide locally.
 | L15 | Auto-update per app, restart policy, memory limit, read-only folders, app network and per-service Compose defaults in installed app settings ✅ | Apps and Store |
 | L16 | GPU passed to apps (`/dev/dri`, V4L2 on the Pi) ✅ | Apps and Store |
 | L17 | File share links with expiry and password | Files app |
+| L17a | Private file requests with expiring upload links, limits and QR codes ✅ | Files app |
 | L19 | Cloud drive as a location in Files (via rclone) | Files app |
 | L21 | Scheduled tasks ✅ (daily and periodic automations, `docs/features/automations.md`) | Core |
+| L21a | Verified copies to an external volume (`docs/features/volume-archive.md`) | Core |
 | L23 | Music that keeps playing, PDF thumbnails ✅ | Files app |
 | L26 | Text and code editor in Files (CodeMirror, on demand) | Files app |
+| — | Restore a previous version of a file as a separate copy from Files ✅ | Files app |
 | — | Video and music in the browser (ffmpeg, HLS) | Files app |
 | — | UPS through NUT: power-cut alerts and clean shutdown on low battery ✅ (`docs/features/ups.md`) | Core |
 | — | Finder actions: copy, duplicate, Get Info, compress and extract, full context menu, editable sidebar kept on the server, "Connect to Server" (SMB/NFS), "Open with" sheet with content-based type detection (copy, Get Info, sidebar, compress and extract API ⏳) | Files app |
@@ -143,6 +147,7 @@ After parity. Order follows value and effort in the benchmark.
 | D1 | Monitor card with LarOS's own resource usage ✅ | Core |
 | D2 | Timeline of every change with Undo — 🟡 timeline done (`docs/features/activity.md`); Undo to do | Core |
 | D3 | App update with automatic rollback | Apps and Store |
+| D3a | Optional app recovery points before updates and tag changes, with coverage review and confirmed recovery | Apps and Store ✅ |
 | D4, D5 | Remote access in one place; exposure panel | Remote access |
 | D6 | Automatic monthly restore test reports the repository check and whether a copy was restored ✅ | Core |
 | D8 | "When, then" automations ✅ (`docs/features/automations.md`) | Core |
@@ -153,3 +158,13 @@ After parity. Order follows value and effort in the benchmark.
 | D15 | Backup between friends over the tailnet | Core |
 | D16 | Brazilian catalog section | Apps and Store |
 | D9, D14 | Phone app with actions (Tauri); built-in copilot | later |
+
+### Household workflows
+
+| Area | Available now | Boundaries |
+| --- | --- | --- |
+| Store | [Reviewed images, download estimates and opening checks](features/store-readiness.md), [media library selection](features/app-libraries.md) and [startup dependencies](features/app-dependencies.md) | Verification is per recipe, version and architecture. Dependent starts need explicit permission. |
+| Apps | [Recovery before updates](features/app-protection.md) and [moving managed data](features/app-data-moves.md) | Recovery in place requires a verified path and image. The first move targets a separate ext4 volume. |
+| Backups | [Second encrypted repository](features/backup-replica.md) and [isolated startup test](features/backup-app-trial.md) | The automatic destination is Google Drive. The first startup test covers the default Memos database. |
+| Files | [Previous versions](features/file-versions.md), [send-only requests](features/file-requests.md), [automatic tags](features/upload-tags.md) and [scheduled archives](features/volume-archive.md) | Previous versions use existing copies. Archiving leaves source files for review. |
+| People | [Group grants](features/app-access.md), [space reminders](features/member-home.md) and [device guides](features/device-guides.md) | Reminders are advisory. Device transfers run in the corresponding client. |

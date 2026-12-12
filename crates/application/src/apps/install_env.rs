@@ -2,7 +2,7 @@
 //! install dialog plus a random value for each empty signing secret.
 
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, AppOverrides, ComposeFile, EnvNeed, EnvOverride};
+use lar_domain::apps::{AppId, AppOverrides, ComposeFile, EnvNeed, EnvOverride, VolumeOverride};
 
 use super::AppsRuntime;
 
@@ -38,18 +38,18 @@ pub(super) fn first_env(
     Ok(env)
 }
 
-/// Saves `env` as the app's variables before its first start, so the install
-/// job runs the file with them applied. Returns whether anything was saved.
-pub(super) async fn keep_env(
+/// Save the first configuration only after reserving the install job.
+pub(super) async fn keep_initial(
     rt: &AppsRuntime,
     id: &AppId,
     env: Vec<EnvOverride>,
-) -> Result<bool, DomainError> {
-    if env.is_empty() {
-        return Ok(false);
+    library: Option<VolumeOverride>,
+) -> Result<(), DomainError> {
+    if env.is_empty() && library.is_none() {
+        return Ok(());
     }
     let mut settings = rt.settings.get(id).await?;
     settings.overrides.env = env;
-    rt.settings.save(id, &settings).await?;
-    Ok(true)
+    settings.overrides.volumes = library.into_iter().collect();
+    rt.settings.save(id, &settings).await
 }

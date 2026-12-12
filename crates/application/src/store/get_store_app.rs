@@ -25,6 +25,11 @@ impl GetStoreApp {
         Self { cache, arch }
     }
 
+    /// Historical evidence for the exact release being viewed.
+    pub fn verification(&self, app: &ListedApp) -> Option<&lar_domain::store::StoreVerification> {
+        self.cache.verification(&app.app)
+    }
+
     pub async fn execute(&self, id: &AppId) -> Result<ListedApp, DomainError> {
         let app = self
             .cache

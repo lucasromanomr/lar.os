@@ -5,7 +5,7 @@ import type { InstallPreviewDto } from "@/api/appJobs";
 import { t } from "@/i18n";
 import { InstallDialog } from "./InstallDialog";
 
-const api = vi.hoisted(() => ({ plan: vi.fn(), install: vi.fn() }));
+const api = vi.hoisted(() => ({ plan: vi.fn(), install: vi.fn(), installCost: vi.fn() }));
 const noteStarted = vi.hoisted(() => vi.fn());
 vi.mock("@/api/appJobs", () => ({ jobsApi: api }));
 vi.mock("@/lib/appJobs/appEvents", () => ({ noteStarted }));
@@ -27,6 +27,7 @@ function installDialog() {
 
 beforeEach(() => {
   api.plan.mockResolvedValue(plan);
+  api.installCost.mockResolvedValue({ arch: "arm64", freeBytes: null, cachedBytes: null, downloadBytes: null });
   api.install.mockResolvedValue({ jobId: 8, appId: "notes" });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });

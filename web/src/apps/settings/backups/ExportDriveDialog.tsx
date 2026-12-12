@@ -5,6 +5,7 @@ import { Button, Dialog, Select } from "@/design";
 import { t } from "@/i18n";
 import { useAction } from "../useAction";
 import { useResource } from "../useResource";
+import { writableDrives } from "./writableDrives";
 import styles from "./Backups.module.css";
 
 type Props = { planId: number; snapshot: string; onClose: () => void };
@@ -15,9 +16,7 @@ export function ExportDriveDialog({ planId, snapshot, onClose }: Props) {
   const [selected, setSelected] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const { run, error, busy } = useAction();
-  const options = drives.data?.drives
-    .filter((d) => !d.readOnly && d.provider === "googleDrive" && (d.state === "connected" || d.state === "mounted"))
-    .map((d) => ({ value: String(d.id), label: d.name })) ?? [];
+  const options = writableDrives(drives.data);
   const drive = options.find((o) => o.value === selected) ?? options[0];
   const upload = () => {
     if (!drive || busy) return;

@@ -13,6 +13,7 @@ mod overrides;
 #[cfg(test)]
 mod overrides_tests;
 mod ports;
+mod relocate;
 mod render;
 mod settings;
 #[cfg(test)]

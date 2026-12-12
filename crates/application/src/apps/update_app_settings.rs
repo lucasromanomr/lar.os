@@ -41,6 +41,7 @@ impl UpdateAppSettings {
             ..next
         };
         if next.same_containers(&previous) {
+            let _reservation = self.rt.board.reserve(id)?;
             self.rt.settings.save(id, &next).await?;
             return Ok(None);
         }
@@ -51,10 +52,21 @@ impl UpdateAppSettings {
             job_id: job.id(),
             app_id: id.clone(),
         };
-        // Saved now so the answer shows them; the job puts the old ones back on failure.
-        self.rt.settings.save(id, &next).await?;
+        // A protected tag change must keep the old settings until the copy commits.
+        let plan = if tags_changed {
+            self.rt.protection_plan(id).await?
+        } else {
+            None
+        };
+        if plan.is_none() {
+            self.rt.settings.save(id, &next).await?;
+        }
         self.rt.run(job, move |rt, job| async move {
             let id = job.app().clone();
+            let _protected = rt.protect(&job, plan).await?;
+            if plan.is_some() {
+                rt.settings.save(&id, &next).await?;
+            }
             if tags_changed {
                 let tagged = base.with_image_tags(&next.overrides.image_tags);
                 if let Err(error) = prepare_tags(&rt, &job, &tagged, &record.source).await {

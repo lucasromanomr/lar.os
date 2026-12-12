@@ -22,6 +22,19 @@ export function useLoadApps(version: number): Overview {
     return () => request.abort();
   }, [version]);
 
+  // A page can recover without a Docker event. Recheck the same shared state
+  // briefly after a slow start, without installing a permanent polling loop.
+  const pendingPages = result.data?.apps.filter((app) => app.presence === "unavailable").map((app) => app.id).join(",");
+  useEffect(() => {
+    if (!pendingPages) return;
+    let remaining = 6;
+    const retry = window.setInterval(() => {
+      if (!document.hidden) notifyAppsChanged();
+      if (--remaining === 0) window.clearInterval(retry);
+    }, 5000);
+    return () => window.clearInterval(retry);
+  }, [pendingPages]);
+
   // Only Store and Apps need the update list. Share their simultaneous refresh without
   // introducing a request at sign-in, or keeping a stale update list after the windows close.
   const offers = useMemo(() => {

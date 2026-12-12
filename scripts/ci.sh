@@ -64,7 +64,10 @@ case $part in
   server) server ;;
   web) web ;;
   installer) installer ;;
-  uploads) http_integration smoke-http-uploads.py ;;
+  uploads)
+    http_integration smoke-household.py
+    http_integration smoke-http-uploads.py
+    ;;
   backups)
     restic version
     rclone version

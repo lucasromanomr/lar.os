@@ -12,7 +12,7 @@ use lar_application::automations::{
 use lar_domain::notifications::Notifier;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::auth::SystemClock;
-use lar_infrastructure::automations::SqliteAutomationStore;
+use lar_infrastructure::automations::{LocalArchiver, SqliteAutomationStore};
 use lar_infrastructure::power::DateOffset;
 use lar_infrastructure::system::ProcfsMetricsProbe;
 use tokio::task::JoinHandle;
@@ -27,11 +27,14 @@ pub fn build(
     db: SqlitePool,
     apps: &AppsState,
     notifier: Arc<dyn Notifier>,
+    files_root: &std::path::Path,
+    data_dir: &std::path::Path,
 ) -> (AutomationsState, CheckAutomations) {
+    let archive = Arc::new(LocalArchiver::new(db.clone(), files_root, data_dir));
     let store = Arc::new(SqliteAutomationStore::new(db));
     let bridge = Arc::new(AppsBridge::new(apps.list.clone(), apps.control.clone()));
     let clock = Arc::new(SystemClock);
-    let runner = Runner::new(store.clone(), bridge.clone(), notifier, clock.clone());
+    let runner = Runner::new(store.clone(), bridge.clone(), notifier, clock.clone()).with_archiver(archive);
     let check = CheckAutomations::new(
         store.clone(),
         runner.clone(),
@@ -55,17 +58,22 @@ pub fn build(
 /// flight finishes, so its outcome is recorded.
 pub fn spawn(check: CheckAutomations, cancel: CancellationToken) -> JoinHandle<()> {
     tokio::spawn(async move {
-        let mut ticks = tokio::time::interval(EVERY);
-        ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        loop {
-            tokio::select! {
-                () = cancel.cancelled() => break,
-                _ = ticks.tick() => {}
-            }
-            if let Err(e) = check.execute().await {
-                tracing::warn!(error = %e, "automation check failed");
-            }
-        }
+        let (routine, archive) = check.split_archives();
+        tokio::join!(watch(routine, &cancel), watch(archive, &cancel));
         tracing::debug!("automations stopped");
     })
+}
+
+async fn watch(check: CheckAutomations, cancel: &CancellationToken) {
+    let mut ticks = tokio::time::interval(EVERY);
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            () = cancel.cancelled() => break,
+            _ = ticks.tick() => {}
+        }
+        if let Err(e) = check.execute().await {
+            tracing::warn!(error = %e, "automation check failed");
+        }
+    }
 }

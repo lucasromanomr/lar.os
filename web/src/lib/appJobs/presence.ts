@@ -1,5 +1,6 @@
 // Pure rules for app presence as icons show it: the badge of each presence, and how live
 // `presence` events and `/presence` answers fold into the list of icons.
+import type { JobPhaseDto } from "@/api/generated/JobPhaseDto";
 import type { AppPresenceDto, PresenceDto, PresenceEventDto } from "@/api/appJobs";
 import type { JobKindDto } from "@/api/generated/JobKindDto";
 import type { BadgeTone } from "@/design";
@@ -23,6 +24,8 @@ const BADGES: Record<PresenceDto, Omit<PresenceBadge, "labelKey">> = {
   updating: { tone: "accent", icon: "RefreshCw", busy: true },
   reconfiguring: { tone: "accent", icon: "SlidersHorizontal", busy: true },
   removing: { tone: "warning", icon: "Trash2", busy: true },
+  preparing: { tone: "accent", icon: "RefreshCw", busy: true },
+  unavailable: { tone: "warning", icon: "TriangleAlert", busy: false },
   running: { tone: "success", icon: "CircleCheck", busy: false },
   stopped: { tone: "neutral", icon: "Square", busy: false },
   restarting: { tone: "warning", icon: "RotateCw", busy: true },
@@ -37,7 +40,8 @@ export function presenceBadge(presence: PresenceDto): PresenceBadge {
 }
 
 /** The presence of an app while a job of `kind` runs on it, as the server words it. */
-export function jobPresence(kind: JobKindDto): PresenceDto {
+export function jobPresence(kind: JobKindDto, phase?: JobPhaseDto): PresenceDto {
+  if (phase === "preparing") return "preparing";
   if (kind === "install") return "installing";
   if (kind === "remove") return "removing";
   if (kind === "reconfigure") return "reconfiguring";
@@ -85,7 +89,7 @@ export function activePresence(entries: readonly AppPresenceDto[], jobs: JobsByA
     if (job.phase === "queued" && current?.jobId === job.id) continue;
     live.set(job.appId, {
       appId: job.appId, appName: job.appName, appIcon: job.appIcon,
-      presence: jobPresence(job.kind), ghost: job.kind === "install", progress: job.progress,
+      presence: jobPresence(job.kind, job.phase), ghost: job.kind === "install", progress: job.progress,
       jobId: job.id, jobKind: job.kind, jobPhase: job.phase,
     });
   }

@@ -81,6 +81,7 @@ impl World {
 
     pub fn runtime(self: &Arc<Self>) -> AppsRuntime {
         AppsRuntime {
+            protection: Default::default(),
             repo: self.clone(),
             settings: self.clone(),
             networks: self.clone(),
@@ -204,6 +205,10 @@ impl ComposeRunner for World {
 
 #[async_trait]
 impl AppFiles for World {
+    async fn verify_library(&self, folder: &lar_domain::files::RelativePath) -> Result<(), DomainError> {
+        lar_domain::apps::AppLibrary::check_folder(folder)
+    }
+
     async fn write_compose(&self, id: &AppId, _: &str) -> Result<PathBuf, DomainError> {
         Ok(self.compose_path(id))
     }

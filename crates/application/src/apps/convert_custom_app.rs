@@ -71,6 +71,7 @@ impl ConvertCustomApp {
             name: display_name(&app_id),
             supported: true,
             installed: self.rt.repo.get(&app_id).await?.is_some(),
+            library_service: None,
             permissions: Permissions::of(&file, &self.rt.files.data_dir(&app_id), &defaults.files_root),
             app_id,
             ports,

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { backupsApi } from "@/api/backups";
+import { AppTrialDialog } from "./AppTrialDialog";
 import { ExportDriveDialog } from "./ExportDriveDialog";
 import type { SnapshotDto } from "@/api/generated/SnapshotDto";
 import { IconButton, ListGroup, ListRow, Menu } from "@/design";
@@ -22,6 +23,7 @@ type Props = {
 
 /** The copies in the plan's folder, newest first, each with its restore choices. */
 export function SnapshotList({ planId, snapshots, failed, busy, appNames, onRestore }: Props) {
+  const [trial, setTrial] = useState<SnapshotDto | null>(null);
   const [exportId, setExportId] = useState<string | null>(null);
   const footer = failed ? t("settings.backups.copiesFailed") : t("settings.backups.copiesHint");
   return (
@@ -36,6 +38,11 @@ export function SnapshotList({ planId, snapshots, failed, busy, appNames, onRest
           if (s.subject.kind === "app" || s.subject.kind === "appSettings") {
             items.push({ label: t("settings.backups.restore.appAction", { name }), disabled: busy, onSelect: () => onRestore({ snapshot: s, to: "app" }) });
           }
+          if (s.subject.kind === "app" && s.subject.name === "laros--memos"
+            && s.paths.some((path) => path.endsWith("/AppData/laros--memos/data")
+              || /\/Volumes\/[^/]+\/LarOS-laros--memos-[a-fA-F0-9]{16}\/data$/.test(path))) {
+            items.push({ label: t("settings.backups.trial.title"), disabled: busy, onSelect: () => setTrial(s) });
+          }
           items.push(
             { label: t("settings.backups.export.download"), disabled: busy, onSelect: () => backupsApi.downloadCopy(planId, s.id) },
             { label: t("settings.backups.export.drive"), disabled: busy, onSelect: () => setExportId(s.id) },
@@ -47,6 +54,7 @@ export function SnapshotList({ planId, snapshots, failed, busy, appNames, onRest
           );
         })}
       </ListGroup>
+      {trial && <AppTrialDialog planId={planId} snapshot={trial} onClose={() => setTrial(null)} />}
       {exportId && <ExportDriveDialog planId={planId} snapshot={exportId} onClose={() => setExportId(null)} />}
     </>
   );

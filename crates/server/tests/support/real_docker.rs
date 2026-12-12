@@ -40,6 +40,7 @@ impl RealDocker {
         let engine = Arc::new(BollardEngine::connect());
         let shutdown = CancellationToken::new();
         let rt = AppsRuntime {
+            protection: Default::default(),
             repo: Arc::new(SqliteAppRepository::new(db.clone())),
             settings: Arc::new(SqliteAppSettings::new(db)),
             networks: engine.clone(),

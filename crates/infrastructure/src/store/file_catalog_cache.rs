@@ -123,6 +123,11 @@ impl CatalogCache for FileCatalogCache {
         Ok(self.publish(catalog))
     }
 
+    fn verification(&self, app: &StoreApp) -> Option<&lar_domain::store::StoreVerification> {
+        self.selection.as_ref()?;
+        super::selection_evidence::lookup(app)
+    }
+
     fn current(&self) -> Option<Arc<Catalog>> {
         self.current.read().unwrap_or_else(|e| e.into_inner()).clone()
     }

@@ -17,6 +17,12 @@ impl RemoveApp {
     /// With `delete_data`, the app's data folder and named volumes go too.
     pub async fn execute(&self, id: &AppId, delete_data: bool) -> Result<JobTicket, DomainError> {
         let record = super::require(self.rt.repo.as_ref(), id).await?;
+        if delete_data && self.rt.files.active_data(id).await?.is_some() {
+            return Err(DomainError::conflict(
+                "app_data_moved",
+                "uninstall while keeping the external data",
+            ));
+        }
         let label = self.rt.label_of(&record).await?;
         let job = self.rt.board.start(id, JobKind::Remove, label)?;
         tracing::info!(app = %id, delete_data, "removing app at the user's request");

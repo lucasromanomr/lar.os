@@ -41,7 +41,7 @@ folder's playlist and server conversion (GPU when present), audio in the shell p
 ### P3: later
 | # | Gap | Plan |
 |---|---|---|
-| 18 | Versions / snapshots | Depends on the backup front. |
+| 18 | Versions / snapshots | Done for administrators. See [Previous versions](file-versions.md). |
 | 19 | Other cloud drives (OneDrive, Dropbox, WebDAV, S3) | Same rclone path as Google Drive. |
 | 20 | Photos timeline and albums | Apps from the Store; Files keeps the viewer. |
 | 21 | Offline files on iPhone | PWA cache of pinned files. |

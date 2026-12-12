@@ -3,6 +3,7 @@
 
 mod action;
 mod app_control;
+mod archive;
 mod automation;
 mod automation_store;
 mod readings;
@@ -11,6 +12,7 @@ mod watch;
 
 pub use action::Action;
 pub use app_control::AppControl;
+pub use archive::{ArchiveCounts, ArchiveRule, Archiver};
 pub use automation::{Automation, AutomationName, AutomationPatch, NewAutomation, Outcome};
 pub use automation_store::AutomationStore;
 pub use readings::Readings;

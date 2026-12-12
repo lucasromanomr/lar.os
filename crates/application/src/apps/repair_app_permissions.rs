@@ -22,6 +22,9 @@ impl RepairAppPermissions {
     /// added in its settings are included.
     pub async fn execute(&self, id: &AppId) -> Result<OwnershipReport, DomainError> {
         super::require(self.rt.repo.as_ref(), id).await?;
+        if self.rt.board.latest(id).is_some_and(|j| !j.phase.is_final()) {
+            return Err(DomainError::conflict("app_busy", "the app is busy").with("app", id));
+        }
         let text = self
             .rt
             .files

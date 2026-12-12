@@ -9,6 +9,7 @@ mod store_app;
 mod store_source;
 mod store_sources;
 mod system_access;
+mod verification;
 
 /// Store apps share the installed apps' id rules, so a store id can name a Compose project as is.
 pub use crate::apps::AppId;
@@ -22,3 +23,4 @@ pub use source_catalogs::SourceCatalogs;
 pub use store_app::StoreApp;
 pub use store_source::{SourceId, SourceKind, SourceUrl, StoreSource};
 pub use store_sources::StoreSources;
+pub use verification::{PlatformCheck, StoreVerification, TransferEstimate};

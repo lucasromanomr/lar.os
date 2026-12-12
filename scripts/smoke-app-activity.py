@@ -3,12 +3,14 @@
 
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import sys
 import tempfile
 
 from integration_server import Server, poll
+from protected_update import exercise_protection
 
 
 def docker(*args):
@@ -31,10 +33,29 @@ def check_selection(server):
     home = server.api("/api/v1/store")
     assert home["fetchedAt"] is None and selection, home
     assert {app["id"] for app in home["featured"]} == {app["id"] for app in selection}
+    rows = [
+        "### Bundled Store recipes",
+        "Each plan passed in this run. The dates below come from recorded image checks.",
+        "",
+        "| App | Version | Platform | Manifest reviewed | Installed | Restored |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
     for app in selection:
         plan = server.api("/api/v1/apps/plan?storeId=" + app["id"])
         assert plan["supported"] and not plan["permissions"]["elevated"], plan
         assert plan["webPort"] == app["webPort"] and plan["notes"], plan
+        detail = server.api("/api/v1/store/apps/" + app["id"])
+        proof = detail["verification"]
+        assert {p["arch"] for p in proof["platforms"]} == {"amd64", "arm64"}
+        for platform in proof["platforms"]:
+            cells = [app["id"], detail["version"], platform["arch"], proof["checked"],
+                     platform["installed"] or "Untested", platform["restored"] or "Untested"]
+            assert all(re.fullmatch(r"[a-zA-Z0-9._+-]+", cell) for cell in cells)
+            rows.append("| " + " | ".join(cells) + " |")
+    summary = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as output:
+            print(*rows, sep="\n", file=output)
     print(f"Verified {len(selection)} offline store recipes and their Docker plans")
 
 
@@ -86,6 +107,7 @@ def main():
             server.env["DOCKER_HOST"] = os.environ.get("DOCKER_HOST", "unix:///var/run/docker.sock")
             with server.started():
                 exercise(server, app, compose)
+                exercise_protection(server, app, finished, docker)
         finally:
             subprocess.run(["docker", "compose", "-f", str(file), "-p", f"lar-{app}", "down", "-v"],
                            check=False, timeout=45, capture_output=True)

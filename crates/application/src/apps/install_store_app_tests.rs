@@ -1,5 +1,3 @@
-use lar_domain::apps::JobPhase;
-
 use super::super::fakes::{World, store_app};
 use super::*;
 
@@ -7,6 +5,27 @@ const FILE: &str = "services:\n  web:\n    image: nginx:1\n    ports: ['8080:80'
 
 fn id() -> AppId {
     AppId::parse("web").unwrap()
+}
+
+#[tokio::test]
+async fn a_slow_interface_keeps_the_app_and_its_data() {
+    let key = "laros--web";
+    let world = World::new(vec![store_app(key, FILE)]);
+    InstallStoreApp::new(world.runtime())
+        .execute(
+            &AppId::parse(key).unwrap(),
+            &BTreeMap::from([(8080, 9090)]),
+            vec![],
+            None,
+        )
+        .await
+        .unwrap();
+    world.settle().await;
+    assert_eq!(world.last_job().phase, JobPhase::Done);
+    let saved = world.saved(key).unwrap();
+    assert_eq!(saved.selection_endpoint().unwrap().port, 9090);
+    assert!(world.compose_of(key).is_some());
+    assert!(world.last_log().iter().any(|line| line.contains("not ready")));
 }
 
 #[tokio::test]
@@ -264,4 +283,32 @@ async fn elevated_apps_need_the_users_approval() {
         world.approval_of("web"),
         Some(lar_domain::apps::ComposeDigest::of(&base).as_str().to_owned())
     );
+}
+
+#[tokio::test]
+async fn library_is_saved_as_a_removable_read_only_override() {
+    let world = World::new(vec![store_app("web", FILE)]);
+    let install = InstallStoreApp::new(world.runtime());
+    let mut library = AppLibrary {
+        service: "old".into(),
+        folder: lar_domain::files::RelativePath::parse("Family/Music").unwrap(),
+        writable: false,
+    };
+    let err = install
+        .execute_with_library(&id(), &BTreeMap::new(), vec![], None, Some(library.clone()))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Some("app_library_changed"));
+    library.service = "web".into();
+    install
+        .execute_with_library(&id(), &BTreeMap::new(), vec![], None, Some(library))
+        .await
+        .unwrap();
+    world.settle().await;
+    let data = world.runtime().settings.get(&id()).await.unwrap();
+    assert!(data.overrides.volumes[0].read_only);
+    let mounts = ComposeFile::parse(&world.compose_of("web").unwrap())
+        .unwrap()
+        .bind_sources();
+    assert!(mounts.iter().any(|path| path == "/files/Family/Music"));
 }

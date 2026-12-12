@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import styles from "./Share.module.css";
 
 /** The new link's address with a Copy button. It is shown only now: the server keeps a hash. */
-export function ShareResult({ url }: { url: string }) {
+export function ShareResult({ url, note }: { url: string; note?: string }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const [sharing, setSharing] = useState<"idle" | "pending" | "failed">("idle");
   const onShare = async () => {
@@ -42,7 +42,7 @@ export function ShareResult({ url }: { url: string }) {
         </Button>
       )}
       {sharing === "failed" && <p role="alert" className={styles.note}>{t("files.share.deviceFailed")}</p>}
-      <p className={styles.note}>{copy === "failed" ? t("files.share.copyFailed") : t("files.share.onlyNow")}</p>
+      <p className={styles.note}>{copy === "failed" ? t("files.share.copyFailed") : note ?? t("files.share.onlyNow")}</p>
     </div>
   );
 }

@@ -80,6 +80,16 @@ impl ContainerEngine for Engine {
         self.calls.lock().unwrap().push(format!("{action:?} {project}"));
         Ok(())
     }
+    async fn prepare_dependency(
+        &self,
+        project: &ComposeProject,
+        remaining: std::time::Duration,
+    ) -> Result<bool, DomainError> {
+        assert!(!remaining.is_zero() && remaining.as_secs() <= 30);
+        self.calls.lock().unwrap().push(format!("prepare {project}"));
+        Ok(self.containers.is_some())
+    }
+
     async fn logs(&self, project: &ComposeProject, query: LogQuery) -> Result<LogLines, DomainError> {
         self.up()?;
         self.calls

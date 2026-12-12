@@ -27,6 +27,9 @@ use lar_domain::files::{
 };
 use tower::ServiceExt;
 
+#[path = "files/upload_tags.rs"]
+mod upload_tags;
+
 const CONTENT: &str = "hello world";
 
 /// Answers by path: `escape...` is a link out of the root, `missing...` does
@@ -198,6 +201,17 @@ impl FileCopier for Fake {
         check(from)?;
         check(to)?;
         Ok(entry(to.clone(), EntryKind::File, 11))
+    }
+}
+
+#[async_trait]
+impl lar_domain::files::FolderBindings for Fake {
+    async fn mounted_by(&self, path: &RelativePath) -> Result<Vec<String>, DomainError> {
+        Ok(if path.as_str() == "music" {
+            vec!["Player".to_owned()]
+        } else {
+            vec![]
+        })
     }
 }
 
@@ -407,22 +421,23 @@ fn state() -> FilesState {
         append_upload: AppendUpload::new(store.clone(), store.clone()),
         cancel_upload: CancelUpload::new(store.clone()),
         create_dir: CreateDirectory::new(store.clone()),
-        rename: RenameEntry::new(store.clone()),
-        move_entry: MoveEntry::new(store.clone()),
+        rename: RenameEntry::new(store.clone()).with_bindings(store.clone()),
+        move_entry: MoveEntry::new(store.clone()).with_bindings(store.clone()),
         copy: CopyEntry::new(store.clone(), store.clone()),
         compress: CompressEntries::new(store.clone(), store.clone()),
         extract: ExtractArchive::new(store.clone(), store.clone()),
-        info: GetEntryInfo::new(store.clone()),
+        info: GetEntryInfo::new(store.clone()).with_bindings(store.clone()),
         identify: IdentifyFile::new(store.clone()),
         search: SearchFiles::new(store.clone(), store.clone(), store.clone()),
         index_status: GetFileIndexStatus::new(store.clone(), store.clone()),
         set_index: SetFileIndex::new(store.clone(), store.clone()),
         folder_tags: ListFolderTags::new(store.clone()),
         set_tags: SetTags::new(store.clone()),
+        upload_tags: lar_application::files::ManageUploadTags::new(store.clone()),
         find_tagged: FindTagged::new(store.clone()),
         get_sidebar: GetSidebar::new(store.clone()),
         set_sidebar: SetSidebar::new(store.clone()),
-        trash: TrashEntry::new(store.clone()),
+        trash: TrashEntry::new(store.clone()).with_bindings(store.clone()),
         list_trash: ListTrash::new(store.clone()),
         restore: RestoreFromTrash::new(store.clone()),
         delete_from_trash: DeleteFromTrash::new(store),
@@ -1208,4 +1223,20 @@ async fn shared_folders_answer_by_space_and_stay_read_only_when_asked() {
         send("GET", "/api/v1/files/list?space=x").await,
         StatusCode::BAD_REQUEST
     );
+}
+
+#[tokio::test]
+async fn library_info_and_relocation_conflicts() {
+    let r = get("/api/v1/files/info?path=music").await;
+    assert_eq!(r.json()["mountedBy"], serde_json::json!(["Player"]));
+    for (action, body) in [
+        ("rename", serde_json::json!({"path":"music", "newName":"old"})),
+        ("move", serde_json::json!({"from":"music", "toDir":"elsewhere"})),
+        ("trash", serde_json::json!({"path":"music"})),
+    ] {
+        let r = post_json(&format!("/api/v1/files/{action}"), body).await;
+        assert_eq!(r.status, StatusCode::CONFLICT);
+        assert_eq!(r.code(), "folder_in_use_by_app");
+        assert!(!r.json().to_string().contains("Player"));
+    }
 }

@@ -4,6 +4,7 @@ memos:
   category: "Productivity"
   version: "26.11.3"
   port: 5230
+  readiness: {target: 5230, redirects: []}
   compose: |
     services:
       memos:
@@ -17,6 +18,7 @@ kuma:
   category: "Networking"
   version: "2.5.13"
   port: 3001
+  readiness: {target: 3001, redirects: ['/dashboard', '/setup', '/setup-database', '/login']}
   compose: |
     services:
       kuma:
@@ -30,6 +32,7 @@ excalidraw:
   category: "Productivity"
   version: "f7ee194addd6"
   port: 8181
+  readiness: {target: 80, redirects: []}
   compose: |
     services:
       excalidraw:
@@ -47,6 +50,7 @@ omni:
   category: "Utilities"
   version: "0.7.0"
   port: 8182
+  readiness: {target: 80, redirects: []}
   compose: |
     services:
       omni:
@@ -59,6 +63,7 @@ gitea:
   category: "Developer"
   version: "28.4.0"
   port: 3030
+  readiness: {target: 3000, redirects: ['/install', '/user/login']}
   compose: |
     services:
       gitea:

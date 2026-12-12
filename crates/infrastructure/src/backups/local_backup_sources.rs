@@ -11,15 +11,19 @@ use bollard::Docker;
 use bollard::query_parameters::ListContainersOptionsBuilder;
 use lar_domain::DomainError;
 use lar_domain::apps::AppId;
-use lar_domain::backups::{AppMount, BackupProfile, BackupSources, SourcePaths, Subject, select_mounts};
+use lar_domain::backups::{
+    AppMount, BackupProfile, BackupSources, Snapshot, SourcePaths, Subject, restorable_paths, select_mounts,
+};
 use lar_domain::files::RelativePath;
 use sqlx::SqlitePool;
 
 use super::db;
+use crate::apps::data_location;
 
 /// The database file inside the data folder; copied through `VACUUM INTO`.
 const DATABASE: &str = "lar.db";
 mod app_settings;
+mod protection;
 /// Folder of the data folder holding the database copy of the last run.
 pub const STAGING: &str = "backup-staging";
 
@@ -93,24 +97,27 @@ impl LocalBackupSources {
         })
     }
 
-    /// The app's folder, its data folders and its named volumes.
-    async fn app(&self, id: &AppId) -> Result<SourcePaths, DomainError> {
+    /// Compute the same unfiltered set for scheduled copies and the two
+    /// independent checks performed by a mandatory pre-update backup.
+    async fn intended_app(&self, id: &AppId) -> Result<SourcePaths, DomainError> {
         let files = absolute(&self.layout.files_root).await?;
-        let mounts = self.mounts(id).await?;
-        let selection = select_mounts(&mounts, &files.join("AppData"));
-        let mut paths = vec![absolute(&self.layout.apps_dir).await?.join(id.as_str())];
-        paths.extend(selection.include);
+        let apps = absolute(&self.layout.apps_dir).await?;
+        let data = data_location::active(&apps, &files, id).await?;
+        app_sources(&apps, &files, id, &self.mounts(id).await?, data)
+    }
+
+    async fn app(&self, id: &AppId) -> Result<SourcePaths, DomainError> {
+        let mut source = self.intended_app(id).await?;
         let mut present = Vec::new();
-        for path in paths {
+        for path in source.paths {
             if tokio::fs::symlink_metadata(&path).await.is_ok() {
                 present.push(path);
+            } else {
+                source.skipped.push(path);
             }
         }
-        Ok(SourcePaths {
-            paths: present,
-            excludes: Vec::new(),
-            skipped: selection.skipped,
-        })
+        source.paths = present;
+        Ok(source)
     }
 
     async fn mounts(&self, id: &AppId) -> Result<Vec<AppMount>, DomainError> {
@@ -163,6 +170,58 @@ impl LocalBackupSources {
     }
 }
 
+fn app_sources(
+    apps: &Path,
+    files: &Path,
+    id: &AppId,
+    mounts: &[AppMount],
+    data: Option<PathBuf>,
+) -> Result<SourcePaths, DomainError> {
+    let mut selection = select_mounts(mounts, &files.join("AppData"));
+    let mut paths = vec![apps.join(id.as_str())];
+    if let Some(data) = data {
+        let original = files.join("AppData").join(id.as_str());
+        // A stale project must not produce a verified copy of the wrong database.
+        if selection.include.iter().any(|p| p.starts_with(&original)) {
+            return Err(storage_changed());
+        }
+        selection.skipped.retain(|p| !p.starts_with(&data));
+        paths.push(data);
+        paths.push(data_location::record_dir(apps, id));
+    }
+    paths.extend(selection.include);
+    Ok(SourcePaths {
+        paths,
+        skipped: selection.skipped,
+        ..Default::default()
+    })
+}
+
+fn storage_changed() -> DomainError {
+    DomainError::conflict(
+        "backup_storage_changed",
+        "restore this copy into a separate folder",
+    )
+}
+
+/// A location record describes the installed machine. A repository cannot
+/// replace it or restore just the old Compose file after a move.
+fn app_targets(snapshot: &Snapshot, current: &[PathBuf]) -> Result<Vec<PathBuf>, DomainError> {
+    let mut targets = restorable_paths(snapshot, current);
+    if let Subject::App(id) = &snapshot.subject {
+        let marker = data_location::record_dir(Path::new(""), id);
+        let moved = current.iter().any(|p| p.ends_with(&marker));
+        let saved = snapshot.paths.iter().any(|p| Path::new(p).ends_with(&marker));
+        if moved || saved {
+            if !moved || !saved || targets != current || targets.len() != snapshot.paths.len() {
+                return Err(storage_changed());
+            }
+            targets.retain(|p| !p.ends_with(&marker));
+        }
+    }
+    Ok(targets)
+}
+
 async fn absolute(path: &Path) -> Result<PathBuf, DomainError> {
     tokio::fs::canonicalize(path)
         .await
@@ -186,6 +245,21 @@ fn mount_points(info: &str) -> Vec<PathBuf> {
 
 #[async_trait]
 impl BackupSources for LocalBackupSources {
+    async fn restore_targets(&self, snapshot: &Snapshot) -> Result<Vec<PathBuf>, DomainError> {
+        let source = self.paths(&snapshot.subject).await?;
+        app_targets(snapshot, &source.paths)
+    }
+
+    async fn check_storage(&self, id: &AppId) -> Result<(), DomainError> {
+        let apps = absolute(&self.layout.apps_dir).await?;
+        let files = absolute(&self.layout.files_root).await?;
+        data_location::active(&apps, &files, id).await.map(drop)
+    }
+
+    async fn verify_app_paths(&self, id: &AppId, paths: &SourcePaths) -> Result<(), DomainError> {
+        self.exclusive_paths(id, paths).await
+    }
+
     async fn paths(&self, subject: &Subject) -> Result<SourcePaths, DomainError> {
         match subject {
             Subject::AppList => Err(DomainError::Invalid(

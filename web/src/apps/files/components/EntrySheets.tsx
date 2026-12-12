@@ -1,6 +1,7 @@
 import type { EntrySheet } from "../hooks/useEntryHandlers";
 import { refreshShared } from "../hooks/useShared";
 import type { EntryHandlers } from "./entryMenu";
+import { FileVersionsSheet } from "./versions/FileVersionsSheet";
 import { InfoDialog } from "./info/InfoDialog";
 import { OpenWith } from "./openWith/OpenWith";
 import { NetworkShareDialog } from "./network/NetworkShareDialog";
@@ -21,6 +22,7 @@ export function EntrySheets({ sheet, handlers, onClose, onSaved }: { sheet: Entr
         onDownload={() => handlers.onDownload([entry])} onShare={() => handlers.onShare(entry)} onInfo={() => handlers.onInfo(entry)} />
     );
   }
+  if (sheet.kind === "versions") return <FileVersionsSheet key={entry.path} entry={entry} onClose={onClose} />;
   if (sheet.kind === "share") return <ShareDialog entry={sheet.entry} onClose={close} />;
   if (sheet.kind === "network") return <NetworkShareDialog entry={sheet.entry} onClose={close} />;
   return <InfoDialog entry={sheet.entry} onClose={close} />;

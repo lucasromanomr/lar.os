@@ -22,6 +22,7 @@ pub mod disks;
 pub mod docker_space;
 pub mod error;
 pub mod factory_reset;
+pub mod file_requests;
 pub mod files;
 pub mod gateway;
 pub mod imports;
@@ -91,6 +92,10 @@ pub fn router(state: AppState) -> Router {
         )
         .nest(passkeys::ACCOUNT_PREFIX, passkeys::routes(state.passkeys.clone()))
         .nest("/api/v1/system", system::routes(state.system))
+        .nest(
+            "/api/v1/file-requests",
+            file_requests::routes(state.file_requests.clone()),
+        )
         .nest("/api/v1/files", files::routes(state.files))
         .nest("/api/v1/media", media::routes(state.media))
         .nest("/api/v1/store", store::routes(state.store))
@@ -180,6 +185,10 @@ pub fn router(state: AppState) -> Router {
             two_factor::public_routes(state.two_factor),
         )
         .nest(passkeys::PUBLIC_PREFIX, passkeys::public_routes(state.passkeys))
+        .nest(
+            "/api/public/file-requests",
+            file_requests::public_routes(state.file_requests),
+        )
         // Public: visitors of share links have no session (docs/features/share-links.md).
         .nest(
             share_links::PUBLIC_PREFIX,

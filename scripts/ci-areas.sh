@@ -25,13 +25,19 @@ while IFS= read -r -d '' path; do
       backups=true docker=true uploads=true ;;
   esac
   case $path in
+    scripts/protected_update.py | scripts/smoke-app-activity.py | crates/*/src/apps/app_protection* | \
+    crates/*/src/apps/update_app*.rs | crates/*/src/apps/*update_points*.rs | \
+    crates/*/src/backups/local_backup_sources* | crates/*/src/backups/restic_engine.rs)
+      backups=true docker=true ;;
     crates/*/src/backups/* | crates/*/src/files/* | crates/*/src/settings_transfer/* | \
     crates/api/tests/backups.rs | crates/api/tests/settings_transfer.rs | \
     scripts/integration_server.py | scripts/smoke-backup-recovery.py)
       backups=true ;;
   esac
   case $path in
-    crates/*/src/files/* | crates/api/tests/files.rs | scripts/integration_server.py | scripts/smoke-http-uploads.py)
+    crates/*/src/files/* | crates/*/src/file_requests/* | crates/*/src/app_access/* | \
+    crates/api/src/auth/member_access.rs | crates/api/tests/files.rs | scripts/integration_server.py | \
+    scripts/smoke-household.py | scripts/smoke-http-uploads.py)
       uploads=true ;;
   esac
   case $path in

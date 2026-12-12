@@ -5,12 +5,13 @@ import type { AppSettingsSection } from "../openAppSettings";
 /** Every section of the settings sheet: all of `AppSettingsSection` except the logs, which have their own views. */
 export type SettingsPage = Exclude<AppSettingsSection, "logs" | "joblog">;
 
-export const SETTINGS_PAGES: readonly SettingsPage[] = ["general", "runtime", "imageTags", "ports", "env", "volumes", "labels", "compose"];
+export const SETTINGS_PAGES: readonly SettingsPage[] = ["general", "runtime", "protection", "dependencies", "imageTags", "ports", "env", "volumes", "labels", "compose"];
 
 /** Title of a page, as the sheet's list and the app's page show it. */
 export function pageTitle(page: SettingsPage): MessageKey {
   if (page === "general") return "installed.defaults.overview";
   if (page === "runtime") return "installed.settings.runtime";
+  if (page === "protection") return "installed.protection.title";
   return `installed.advanced.${page}`;
 }
 

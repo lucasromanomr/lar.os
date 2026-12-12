@@ -12,7 +12,7 @@ export function StoreIcon({ app, size, className }: { app: StoreAppSummaryDto; s
   const installed = useInstalled(app.id);
   const job = useAppJob(installed?.id ?? app.id);
   const active = job && !isFinished(job.phase) ? job : undefined;
-  const presence = active ? jobPresence(active.kind) : installed?.presence;
+  const presence = active ? jobPresence(active.kind, active.phase) : installed?.presence;
   const glyph = appGlyph(app.category);
   const icon = <AppIcon icon={glyph.icon} tone={glyph.tone} size={size} src={app.icon || null} className={className} />;
   if (!presence || presence === "running") return icon;

@@ -16,6 +16,7 @@ import { Wallpaper } from "./shell/common/Wallpaper";
 import { changeAppearance } from "./shell/common/serverSettings";
 import "./design/base/index.css";
 
+const RequestPage = lazy(() => import("./apps/files/requests/RequestPage").then((module) => ({ default: module.RequestPage })));
 const SharePage = lazy(() => import("./apps/files/public/SharePage").then((module) => ({ default: module.SharePage })));
 
 document.documentElement.lang = locale;
@@ -33,6 +34,9 @@ watchViewport();
 if (viewportProbeEnabled(window.location.search, window.localStorage)) showViewportProbe();
 watchDisplayCorners();
 
+const requestToken = /^\/request\/?$/.test(window.location.pathname) ? window.location.hash.slice(1) : null;
+// A new fragment can open a different inbox without a page navigation.
+if (requestToken !== null) window.addEventListener("hashchange", () => window.location.reload());
 const shareToken = shareTokenFrom(window.location.pathname);
 const root = document.getElementById("root");
 const reload = () => location.reload();
@@ -44,7 +48,9 @@ void initIconPack().then(() => {
       <Isolate name="application" fallback={<PageUnavailable onRetry={reload} />} onError={recoverFromStaleBuild}>
         <Suspense fallback={<Wallpaper />}>
           {/* A public share only loads its own screen. It never checks for a session. */}
-          {catalogUnavailable ? <PageUnavailable onRetry={reload} /> : shareToken ? <SharePage token={shareToken} /> : <App />}
+          {catalogUnavailable ? <PageUnavailable onRetry={reload} />
+            : requestToken !== null ? <RequestPage token={requestToken} />
+            : shareToken ? <SharePage token={shareToken} /> : <App />}
         </Suspense>
       </Isolate>
     </StrictMode>,

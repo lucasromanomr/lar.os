@@ -26,6 +26,7 @@ export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
 
 /** Address of the app's web page from this page's host (see `appOpenUrl`), or null when it has none. */
 export function appPage(app: AppDto): string | null {
+  if (app.presence === "unavailable" || app.presence === "preparing") return null;
   return app.status === "running" || app.status === "partial" ? appAddress(app) : null;
 }
 

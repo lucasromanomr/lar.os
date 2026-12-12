@@ -23,6 +23,11 @@ impl GrantedApps {
         Ok(Self(ids))
     }
 
+    /// Merge existing grants without applying a single editor's size cap to the union.
+    pub fn extend(&mut self, grants: Self) {
+        self.0.extend(grants.0);
+    }
+
     /// Whether the app `id` is granted.
     pub fn allows(&self, id: &str) -> bool {
         self.0.iter().any(|a| a.as_str() == id)

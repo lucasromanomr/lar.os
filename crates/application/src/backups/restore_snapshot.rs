@@ -1,7 +1,5 @@
 use lar_domain::DomainError;
-use lar_domain::backups::{
-    BackupRepo, PlanId, Snapshot, SnapshotId, Subject, restorable_paths, restore_folder_name,
-};
+use lar_domain::backups::{BackupRepo, PlanId, Snapshot, SnapshotId, Subject, restore_folder_name};
 use lar_domain::files::RelativePath;
 use time::OffsetDateTime;
 
@@ -122,8 +120,7 @@ impl RestoreSnapshot {
                     .with("app", id),
             );
         }
-        let current = self.deps.sources.paths(&snapshot.subject).await?;
-        let paths = restorable_paths(snapshot, &current.paths);
+        let paths = self.deps.sources.restore_targets(snapshot).await?;
         if paths.is_empty() {
             return Err(DomainError::conflict(
                 "backup_nothing_to_restore",
@@ -167,10 +164,18 @@ async fn run(
             };
             let stopped = stop_if_running(deps, id).await?;
             let stamp = stamp(deps.clock.now());
-            let restored = deps
-                .engine
-                .restore_in_place(repo, &snapshot.id, &paths, &stamp)
-                .await;
+            let restored = async {
+                if deps.sources.restore_targets(snapshot).await? != paths {
+                    return Err(DomainError::conflict(
+                        "backup_storage_changed",
+                        "the destination changed",
+                    ));
+                }
+                deps.engine
+                    .restore_in_place(repo, &snapshot.id, &paths, &stamp)
+                    .await
+            }
+            .await;
             if let Some(id) = stopped {
                 start_again(deps, &id).await;
             }

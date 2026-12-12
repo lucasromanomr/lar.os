@@ -84,9 +84,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_closed_port_is_an_error() {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
+        // Keep the port reserved without listening so parallel tests cannot take it.
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.bind(([127, 0, 0, 1], 0).into()).unwrap();
+        let port = socket.local_addr().unwrap().port();
         assert!(TcpConsoleDialer.dial(port).await.is_err());
     }
 }

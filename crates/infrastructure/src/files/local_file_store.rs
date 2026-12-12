@@ -4,7 +4,9 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::files::{ByteRange, ByteStream, Download, Entry, FileName, FileStore, RelativePath};
+use lar_domain::files::{
+    ByteRange, ByteStream, Download, Entry, FileName, FileStore, RelativePath, UploadTagScope,
+};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio_util::io::{ReaderStream, StreamReader};
 
@@ -19,7 +21,8 @@ const MAX_ENTRIES: usize = 10_000;
 /// The files root on the local disk.
 #[derive(Debug, Clone)]
 pub struct LocalFileStore {
-    jail: Jail,
+    pub(super) jail: Jail,
+    pub(super) upload_scope: Option<UploadTagScope>,
 }
 
 impl LocalFileStore {
@@ -27,6 +30,7 @@ impl LocalFileStore {
     pub fn open(root: &Path) -> Result<Self, DomainError> {
         Ok(Self {
             jail: Jail::open(root)?,
+            upload_scope: None,
         })
     }
 
@@ -36,6 +40,7 @@ impl LocalFileStore {
     pub async fn scoped(&self, dir: &RelativePath) -> Result<Self, DomainError> {
         Ok(Self {
             jail: self.jail.scoped(dir).await?,
+            upload_scope: None,
         })
     }
 
@@ -124,6 +129,9 @@ impl FileStore for LocalFileStore {
         body: ByteStream,
     ) -> Result<Entry, DomainError> {
         let real_dir = self.jail.real_dir(dir).await?;
+        let rule = self
+            .allowed_scope(dir, &real_dir)
+            .map(|scope| (scope, name.clone()));
         let path = dir.child(name);
         let target = real_dir.join(name.as_str());
         let replaced = match tokio::fs::symlink_metadata(&target).await {
@@ -165,6 +173,9 @@ impl FileStore for LocalFileStore {
                 // Setting the final mode explicitly keeps uploads readable
                 // when the service uses a private umask for its own data.
                 uploaded.set_permissions(std::fs::Permissions::from_mode(0o644))?;
+            }
+            if let Some((scope, name)) = rule {
+                super::upload_tags::tag_staged(&to, uploaded, &name, scope, replaced.is_some());
             }
             uploaded.sync_all()?;
             if overwrite {

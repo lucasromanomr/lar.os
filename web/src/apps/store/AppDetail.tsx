@@ -1,4 +1,5 @@
 import { Screenshots } from "./Screenshots";
+import { StoreVerification } from "./StoreVerification";
 import { StoreGuide } from "./StoreGuide";
 import { SELECTION, selectionGuide } from "./selection";
 import { CircleAlert } from "@/design/icons";
@@ -79,6 +80,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
         </Section>
       )}
 
+      <StoreVerification app={app} />
       <DetailFacts app={app} />
       <SimilarApps app={app} onOpenApp={onOpenApp} />
     </article>

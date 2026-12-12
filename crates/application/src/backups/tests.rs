@@ -9,6 +9,9 @@ use lar_domain::files::RelativePath;
 use super::fakes::{FakeEngine, NOW, World, world};
 use super::*;
 
+#[path = "app_trial_tests.rs"]
+mod app_trial_tests;
+
 fn rel(p: &str) -> RelativePath {
     RelativePath::parse(p).unwrap()
 }
@@ -324,3 +327,6 @@ async fn app_settings_restore_cannot_replace_app_data() {
         "in place abcdef0123456789 [\"/data/apps/a/docker-compose.yml\"] 20251210T205320Z"
     );
 }
+
+#[path = "replica_tests.rs"]
+mod replica;

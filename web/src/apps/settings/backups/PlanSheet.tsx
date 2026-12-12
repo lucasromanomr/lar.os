@@ -4,6 +4,7 @@ import type { PlanDto } from "@/api/generated/PlanDto";
 import { Button, Sheet } from "@/design";
 import { t } from "@/i18n";
 import { useResource } from "../useResource";
+import { ReplicaGroup } from "./ReplicaGroup";
 import { RunItems } from "./RunItems";
 import { TestSummary } from "./TestSummary";
 import { type RestoreChoice, SnapshotList } from "./SnapshotList";
@@ -30,6 +31,7 @@ export function PlanSheet({ plan, busy, testing, appNames, onClose, onRun, avail
       <div className={styles.sheetBody}>
         <Button onClick={onRun} disabled={busy || !available}>{t("settings.backups.runNow")}</Button>
         {plan.lastRun && <RunItems run={plan.lastRun} appNames={appNames} />}
+        <ReplicaGroup key={plan.id} planId={plan.id} busy={busy} />
         <TestSummary plan={plan} testing={testing} appNames={appNames} />
         <SnapshotList planId={plan.id} snapshots={snapshots.data} failed={snapshots.failed} busy={busy} appNames={appNames} onRestore={onRestore} />
       </div>

@@ -2,6 +2,7 @@ import type { MessageKey } from "@/i18n";
 
 // Localized group labels only. Do not fetch or render pages to search them.
 export const SECTION_KEYS: Readonly<Record<string, readonly MessageKey[]>> = {
+  users: ["groups.title", "homeUsage.title"],
   account: [
     "settings.account.profile",
     "settings.account.security",

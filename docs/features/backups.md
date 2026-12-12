@@ -14,7 +14,10 @@ LarOS drives [restic](https://restic.net) (BSD-2-Clause), an outside program, th
 - **Deduplication and incremental copies**: only changed pieces are stored, so a daily copy of a large app costs only what changed.
 - **Snapshots, retention and checks** (`snapshots`, `forget --prune`, `check`), and restore of a whole snapshot or single paths.
 
-Without restic the Backups page says how to install it; nothing else changes.
+The Backups page checks for restic using the same restricted system path as actual
+backup commands. A private executable added only to an interactive shell cannot make
+the page report the service as available. If the version probe fails or takes more
+than ten seconds the page shows installation guidance.
 
 ## Where copies go
 

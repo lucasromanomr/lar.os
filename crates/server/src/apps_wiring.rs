@@ -36,6 +36,7 @@ pub struct Apps {
     pub background: Vec<JoinHandle<()>>,
     /// The ports the apps jobs share, for features that read the apps records.
     pub runtime: AppsRuntime,
+    pub backup_activity: Arc<lar_application::backups::Activity>,
 }
 
 /// Builds the apps feature. Jobs and loops stop when `shutdown` fires.
@@ -55,6 +56,7 @@ pub fn build(
     let files_root = std::fs::canonicalize(&config.files_root)
         .with_context(|| format!("resolve {}", config.files_root.display()))?;
     let rt = AppsRuntime {
+        protection: Default::default(),
         repo: repo.clone(),
         settings: Arc::new(SqliteAppSettings::new(db)),
         networks: engine.clone(),
@@ -92,10 +94,11 @@ pub fn build(
         )),
         tokio::spawn(forward_docker_events(watch.clone(), shutdown.child_token())),
     ];
+    let backup_activity = Arc::new(lar_application::backups::Activity::default());
     Ok(Apps {
         state: AppsState {
             list: list.clone(),
-            control: ControlApp::new(repo.clone(), engine.clone()),
+            control: ControlApp::new(repo.clone(), engine.clone()).with_storage(&rt),
             logs: GetAppLogs::new(repo.clone(), engine.clone()),
             download_logs: DownloadAppLogs::new(repo.clone(), engine.clone()),
             stats: GetAppStats::new(repo.clone(), engine.clone()),
@@ -112,6 +115,7 @@ pub fn build(
             update: UpdateApp::new(rt.clone()),
             rollback: RollbackApp::new(rt.clone()),
             remove: RemoveApp::new(rt.clone()),
+            move_data: lar_application::apps::MoveAppData::new(rt.clone(), backup_activity.clone()),
             repair_permissions: RepairAppPermissions::new(rt.clone()),
             settings: GetAppSettings::new(rt.clone()),
             update_settings: UpdateAppSettings::new(rt.clone()),
@@ -129,6 +133,7 @@ pub fn build(
             events: watch,
         },
         background,
+        backup_activity,
         runtime: rt,
     })
 }

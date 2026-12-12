@@ -17,6 +17,7 @@ import { dismissJobLog, type AppSettingsTarget } from "./openAppSettings";
 import { useScrollToSection } from "./useScrollToSection";
 import { asPage, type SettingsPage } from "./settings/pages";
 import { SettingsLinks } from "./settings/SettingsLinks";
+import { StartupWait } from "./settings/dependencies/StartupWait";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { RunningVersions } from "./versions/RunningVersions";
 import { Usage } from "./Usage";
@@ -40,7 +41,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
   const pane = useRef<HTMLDivElement>(null);
   useScrollToSection(pane, target);
   const [busy, setBusy] = useState<AppAction | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState<MessageKey | null>(null);
   // The settings page the person opened, and the `openAppSettings` request handled when they did.
   const [sheet, setSheet] = useState<{ page: SettingsPage | null; seq: number }>({ page: null, seq: 0 });
@@ -64,10 +65,10 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
 
   const act = (action: AppAction) => {
     setBusy(action);
-    setFailed(false);
+    setFailure("");
     appsApi.act(app.id, action).then(
       () => (setBusy(null), onChanged()),
-      () => (setBusy(null), setFailed(true)),
+      (error) => (setBusy(null), setFailure(apiErrorText(error, {}, "installed.actionFailed"))),
     );
   };
 
@@ -76,7 +77,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
       <AppHeader
         app={app}
         job={running}
-        presence={running ? jobPresence(running.kind) : app.presence}
+        presence={running ? jobPresence(running.kind, running.phase) : app.presence}
         url={url}
         locked={locked}
         onAct={act}
@@ -85,6 +86,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
         onNotice={setNotice}
       />
       {running && <JobProgress job={running} />}
+      {!running && app.presence === "unavailable" && <DelayedPage onRetry={onChanged} />}
       {job && (running || job.phase === "failed") && (
         <p className={styles.jobLog}>
           <Button size="sm" variant="plain" icon={<Activity aria-hidden="true" />} onClick={() => showLog(true)}>
@@ -101,7 +103,8 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
             : job.error && <code className="tech-detail">{job.error}</code>}
         </p>
       )}
-      {failed && <p className={styles.error}>{t("installed.actionFailed")}</p>}
+      {(busy === "start" || busy === "restart") && <StartupWait appId={app.id} />}
+      {failure && <p role="alert" className={styles.error}>{failure}</p>}
       {notice && <p className={styles.notice}>{t(notice)}</p>}
 
       <RunningVersions appId={app.id} refresh={refresh} onTags={() => showPage("imageTags")} />
@@ -129,6 +132,15 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
           <LogViewer appId={app.id} />
         </Section>
       </div>
+    </div>
+  );
+}
+
+function DelayedPage({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className={styles.notice} role="status">
+      {t("apps.store.readiness.delayed")}{" "}
+      <Button variant="plain" size="sm" onClick={onRetry}>{t("apps.store.readiness.retry")}</Button>
     </div>
   );
 }

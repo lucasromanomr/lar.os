@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { AppProtectionDto } from "../src/api/generated/AppProtectionDto";
 import type { AppSettingsDto } from "../src/api/generated/AppSettingsDto";
 import type { AppSettingsPatch } from "../src/api/generated/AppSettingsPatch";
 import type { AppsOverviewDto } from "../src/api/generated/AppsOverviewDto";
@@ -23,6 +24,15 @@ const settings: AppSettingsDto = {
     { service: "web", imageTag: "latest", restart: "unless-stopped", memory: "256m", network: "default", env: ["TZ"], labels: [], binds: [{ index: 0, readOnly: true }] },
     { service: "database", imageTag: "16-alpine", restart: "always", memory: "1g", network: "custom", env: ["DATABASE_PASSWORD"], labels: [], binds: [] },
   ],
+};
+
+const protection: AppProtectionDto = {
+  required: true, planId: 3, plans: [{ id: 3, name: "Diário" }],
+  included: ["/apps/photos", "/files/AppData/photos"], skipped: [], canRestoreLatest: true,
+  points: [{
+    planId: 3, createdAt: "2026-12-01T12:00:00Z", version: "1.1", snapshot: "a".repeat(64),
+    images: ["photos@sha256:" + "a".repeat(64)], configuration: "b".repeat(64), skipped: [],
+  }],
 };
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
@@ -93,6 +103,15 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
       await save.click();
       await expect(sheet.getByRole("status").filter({ hasText: ptBR["installed.settings.saved"] })).toBeVisible();
       expect(patches[2]).toEqual({ imageTags: [] });
+      await page.route("**/api/v1/apps/photos/protection", (route) => route.fulfill({ json: protection }));
+      await nav.getByRole("button", { name: ptBR["installed.protection.title"] }).press("Enter");
+      await expect(sheet.getByText("/files/AppData/photos")).toBeVisible();
+      const restore = sheet.getByRole("button", { name: ptBR["installed.protection.restore"] });
+      // Center the last action so fractional scroll offsets cannot clip it against the footer.
+      await restore.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(restore).toBeInViewport({ ratio: 1 });
+      expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      await sheet.screenshot({ path: info.outputPath("protection.png") });
       await nav.getByRole("button", { name: ptBR["installed.advanced.env"] }).click();
       await expect(sheet.getByText("DATABASE_PASSWORD")).toBeVisible();
       await sheet.getByRole("button", { name: /DATABASE_PASSWORD/ }).click();
