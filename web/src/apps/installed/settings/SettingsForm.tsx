@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { jobsApi, type AppNetworkDto, type AppSettingsDto, type GpuDto, type ImagePolicyDto, type RestartPolicyDto } from "@/api/appJobs";
 import { apiErrorText } from "@/api/errorKey";
-import { Button, ListGroup, ListRow, Section, Segmented, type SegmentedOption, SheetFooter, TextField, Toggle } from "@/design";
+import { Button, ChoiceField, ListGroup, ListRow, Section, type SegmentedOption, SheetFooter, TextField, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
@@ -116,14 +116,12 @@ export function SettingsForm({ appId, initial, gpu, busy, onSaved }: Props) {
 
 type ChoiceProps<T extends string> = { label: string; hint?: string; options: SegmentedOption<T>[]; value: T; onChange: (value: T) => void };
 
-/** A labelled row of segments that scrolls sideways when it does not fit, with an optional hint. */
+/** An adaptive labelled choice with an optional hint. */
 function Choice<T extends string>({ label, hint, options, value, onChange }: ChoiceProps<T>) {
   return (
     <div className={styles.choice}>
       <span className={styles.label}>{label}</span>
-      <div className={styles.scroll}>
-        <Segmented label={label} options={options} value={value} onChange={onChange} />
-      </div>
+      <ChoiceField label={label} options={options} value={value} onChange={onChange} />
       {hint && <span className={styles.hint}>{hint}</span>}
     </div>
   );

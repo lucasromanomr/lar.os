@@ -1,7 +1,7 @@
 .overlay,
 .inline {
   display: inline-flex;
-  gap: 2px;
+  gap: var(--space-0-5);
   pointer-events: none;
   animation: pop var(--duration-base) var(--ease-spring);
 }
@@ -21,16 +21,16 @@
 .mark {
   width: 18px;
   height: 18px;
-  padding: 3px;
-  border-radius: 50%;
-  color: white;
+  padding: var(--space-0-75);
+  border-radius: var(--radius-circle);
+  color: var(--paper);
   box-shadow: 0 0 0 1.5px var(--surface), var(--shadow-sm);
 }
 
 .inline .mark {
   width: 14px;
   height: 14px;
-  padding: 2px;
+  padding: var(--space-0-5);
   box-shadow: none;
 }
 

@@ -49,13 +49,14 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: calc(6px * var(--d));
+  gap: calc(var(--space-1-5) * var(--d) / var(--density));
   width: 70%;
 }
 
 .rows > i {
   height: calc(8px * var(--d));
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-tiny);
+  corner-shape: squircle;
   background: var(--label-3);
 }
 

@@ -26,7 +26,8 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }

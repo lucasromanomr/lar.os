@@ -9,7 +9,7 @@ html {
   /* If the page ever shows past its edge, it is the wallpaper's colour, never a white band.
      Safari also paints the strip behind the status bar with it: a chosen photo sets
      --wallpaper-tint to the colour along its top (shell/common/wallpaperTint.ts). */
-  background-color: var(--wallpaper-tint, light-dark(#e9b88f, #141a2e));
+  background-color: var(--wallpaper-tint, light-dark(var(--wallpaper-day), var(--wallpaper-night)));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

@@ -60,7 +60,7 @@
 .times {
   display: flex;
   justify-content: space-between;
-  margin-top: -4px;
+  margin-top: calc(-1 * var(--space-1));
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
   color: var(--label-2);
@@ -77,10 +77,10 @@
 .mini {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   max-width: 220px;
   height: 36px;
-  margin-left: 2px;
+  margin-left: var(--space-0-5);
   padding-left: var(--space-2);
   border-left: 1px solid var(--separator);
 }
@@ -91,7 +91,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   transition: background-color var(--duration-fast);
 }
 
@@ -111,7 +111,7 @@
 .miniTitle {
   position: relative;
   min-width: 0;
-  padding: 0 var(--space-1) 4px;
+  padding: 0 var(--space-1) var(--space-1);
   font-size: var(--text-footnote);
   font-weight: var(--weight-medium);
 }
@@ -120,8 +120,15 @@
   position: absolute;
   inset: auto var(--space-1) 0;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--corner-hairline);
+  corner-shape: squircle;
   background: var(--accent);
   transform-origin: left;
   transition: scale var(--duration-base) linear;
+}
+
+@media (pointer: coarse) {
+  .mini,
+  .miniButton { height: var(--tap); }
+  .miniButton { width: var(--tap); }
 }

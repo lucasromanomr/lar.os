@@ -1,3 +1,4 @@
+import { Button, LinkButton } from "@/design";
 import { ClipboardPaste, ExternalLink } from "@/design/icons";
 import { t } from "@/i18n";
 import styles from "./Remote.module.css";
@@ -31,16 +32,14 @@ export function AuthKeySteps({ onPaste }: Props) {
         <li>{t("settings.remote.tailscale.step3")}</li>
       </ol>
       <div className={styles.stepActions}>
-        <a className={`${styles.linkButton} sq`} href={TAILSCALE_KEYS_URL} target="_blank" rel="noreferrer noopener"
-         >
-          <ExternalLink aria-hidden="true" />
+        <LinkButton variant="primary" href={TAILSCALE_KEYS_URL} target="_blank" rel="noreferrer noopener"
+          icon={<ExternalLink aria-hidden="true" />}>
           {t("settings.remote.tailscale.openKeys")}
-        </a>
+        </LinkButton>
         {canPaste() && (
-          <button type="button" className={`${styles.linkButton} ${styles.quiet} sq`} onClick={paste}>
-            <ClipboardPaste aria-hidden="true" />
+          <Button onClick={paste} icon={<ClipboardPaste aria-hidden="true" />}>
             {t("settings.remote.tailscale.paste")}
-          </button>
+          </Button>
         )}
       </div>
     </div>

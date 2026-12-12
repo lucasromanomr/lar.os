@@ -33,7 +33,7 @@ component measures itself.
 | `scripts/ci.sh docker` | App install, failed update, rollback and removal on real Docker | Apps, Store or Compose changes. Run against a disposable daemon. |
 | `scripts/ci.sh uploads` | Direct and resumed uploads over HTTP and file reads from a non-root Docker container | Files changes. Use a disposable daemon with access to the test's temporary directory. |
 | `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |
-| `npm --prefix web run lint:design -- origin/main` | CSS token references and new fixed spacing against `origin/main` | Stylesheet and design-system changes. |
+| `npm --prefix web run lint:design -- origin/main` | Design tokens, colors, continuous corners, fields and spacing | Web source, design check and package changes. |
 | `scripts/coverage.sh` | Both suites with coverage | When checking what a change leaves untested. Slow (the server is rebuilt with instrumentation). |
 | `cd web && npm run coverage` | Web tests with coverage and the floor | Web only. |
 
@@ -55,17 +55,19 @@ numbers.
 The required `server` and `web` jobs always run. They use `scripts/ci-areas.sh` to select
 additional steps from the net changes against the PR base. Shared Rust dependencies,
 migrations and server wiring select both real integrations. A partial checkout that cannot
-compare the base selects the extra checks. For the CSS spacing comparison, fetch the PR base
-if it is missing locally.
+compare the base selects the extra checks. Design checks always scan the whole web app.
 
 - The backup step installs restic on the runner. The four real tests fail if it cannot run.
 - The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
   Tests that install a mutable third-party catalog remain available separately.
 - The installer and site step uses local fixtures for package availability and the browser clipboard.
-- The design step checks space, radius and control token references across the app
-  stylesheets. For `margin`, `padding` and `gap`, it rejects new nonzero fixed lengths
-  outside the token definitions. It compares declarations with the base so existing fixed
-  spacing can migrate gradually. Zero and relative layout values such as percentages are allowed.
+- The design step runs on changes to web sources, the checker or the package files.
+  It scans all stylesheets and parses TS/TSX with Vite. It checks static variable references
+  against DS definitions, local declarations, inherited properties and runtime assignments.
+  Color literals belong under `src/design/tokens`. Application forms use public DS fields.
+  File upload controls, hidden inputs and range sliders keep their native semantics.
+  It rejects fixed nonzero spacing outside the token definitions, missing tokens and rounded
+  boxes without a matching continuous corner. Only true circles and square edges are exempt.
 - The browser step runs when the built app or its browser tests change. From `web/`, run
   `npm ci`, `npx playwright install --with-deps chromium`, `npm run build` and `npm run test:browser`.
   Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The suite starts Vite

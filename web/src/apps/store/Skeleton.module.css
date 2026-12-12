@@ -5,7 +5,7 @@
 }
 
 .icon {
-  --sq-r: 13px;
+  --sq-r: var(--radius-md);
   width: 56px;
   height: 56px;
   flex: none;

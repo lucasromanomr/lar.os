@@ -3,9 +3,10 @@
   align-items: center;
   gap: var(--space-1);
   max-width: 100%;
-  padding: 2px var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
   margin-left: calc(-1 * var(--space-2));
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
 }
 
 .button:hover,

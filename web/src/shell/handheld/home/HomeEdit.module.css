@@ -43,14 +43,14 @@
   transition: none;
   animation: none;
   scale: 1.06;
-  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.3));
+  filter: drop-shadow(0 12px 24px color-mix(in srgb, var(--ink) 30%, transparent));
 }
 
 /* The cell a held item would land in, outlined while it moves. */
 .target {
   --sq-r: var(--radius-2xl);
-  border: 2px dashed color-mix(in srgb, white 70%, transparent);
-  background: color-mix(in srgb, white 14%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--paper) 70%, transparent);
+  background: color-mix(in srgb, var(--paper) 14%, transparent);
   pointer-events: none;
   animation: pop var(--duration-fast) var(--ease-spring);
 }
@@ -58,7 +58,8 @@
 .overlay {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--corner-2xl);
+  corner-shape: squircle;
 }
 
 .remove {
@@ -70,7 +71,7 @@
   place-items: center;
   width: var(--tap);
   height: var(--tap);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   color: var(--canvas);
   animation: pop var(--duration-base) var(--ease-spring);
 
@@ -79,7 +80,7 @@
     grid-area: 1 / 1;
     width: 26px;
     height: 26px;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     background: color-mix(in srgb, var(--label) 70%, transparent);
     box-shadow: var(--shadow-sm);
     backdrop-filter: blur(12px);

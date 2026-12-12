@@ -44,7 +44,7 @@ check true true false false true false "$base"
 change web/src/design/tokens/layout.css
 check false false true false false true "$base"
 change web/src/main.tsx
-check false false false false false true "$base"
+check false false true false false true "$base"
 change site/index.html
 check false false false true false false "$base"
 change .github/workflows/ci.yml

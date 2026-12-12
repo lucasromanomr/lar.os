@@ -15,7 +15,8 @@
   width: calc(88px * var(--icon-scale));
   height: calc(100px * var(--icon-scale));
   padding: var(--space-1);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   color: var(--on-wallpaper);
   pointer-events: auto;
   touch-action: none;

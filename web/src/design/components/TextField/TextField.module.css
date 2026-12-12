@@ -11,7 +11,7 @@
 }
 
 .input {
-  --sq-r: var(--radius-sm);
+  --sq-r: var(--radius-field);
   height: var(--control-lg);
   padding: 0 var(--space-3);
   border: 0;
@@ -57,7 +57,8 @@
   display: flex;
   align-items: center;
   height: var(--control-md);
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
   background: var(--fill);
 }
 
@@ -74,9 +75,10 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 0 calc(var(--space-3) + 20px) 0 calc(var(--space-3) + 22px);
+  padding: 0 calc(var(--space-3) + var(--control-clear)) 0 calc(var(--space-3) + var(--control-clear));
   border: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   background: none;
 }
 
@@ -102,10 +104,10 @@
   right: calc(var(--space-2) - 3px);
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 3px;
-  border-radius: 50%;
+  width: var(--control-clear);
+  height: var(--control-clear);
+  padding: var(--space-0-75);
+  border-radius: var(--radius-circle);
   background: var(--label-3);
   background-clip: content-box;
   color: var(--surface);
@@ -114,4 +116,15 @@
 .clear svg {
   width: 11px;
   height: 11px;
+}
+
+@media (pointer: coarse) {
+  .input:not(.area), .search { min-block-size: var(--tap); }
+  .searchInput { padding-inline-end: var(--tap); }
+  .clear {
+    right: 0;
+    width: var(--tap);
+    height: var(--tap);
+    padding: calc((var(--tap) - var(--control-clear)) / 2 + var(--space-0-75));
+  }
 }

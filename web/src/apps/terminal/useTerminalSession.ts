@@ -3,7 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useAppearance, useMediaQuery } from "@/design";
 import { parseExit, resizeMessage, terminalUrl } from "./protocol";
-import { xtermTheme } from "./xtermTheme";
+import { xtermTheme } from "@/design";
 
 export type SessionState = { kind: "connecting" } | { kind: "open" } | { kind: "exited"; code: number | null } | { kind: "failed" };
 

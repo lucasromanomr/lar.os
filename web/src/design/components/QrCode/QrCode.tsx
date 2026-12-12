@@ -27,8 +27,8 @@ export function QrCode({ value, label, className }: QrCodeProps) {
   return (
     <svg className={cx(styles.qr, className)} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}
       shapeRendering="crispEdges">
-      <rect width={size} height={size} fill="#fff" />
-      <path d={path} fill="#000" />
+      <rect width={size} height={size} fill="var(--paper)" />
+      <path d={path} fill="var(--ink)" />
     </svg>
   );
 }

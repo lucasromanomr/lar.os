@@ -17,7 +17,8 @@
   --c: var(--danger);
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: color-mix(in srgb, var(--c) 10%, transparent);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--c) 25%, transparent);
   color: var(--c);
@@ -38,7 +39,7 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   background: var(--label-3);
 }
 
@@ -80,7 +81,7 @@
   height: 9px;
   border: 1.5px solid currentColor;
   border-right-color: transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   animation: turn 0.9s linear infinite;
 }
 
@@ -96,7 +97,7 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   background: var(--accent);
   color: var(--label-on-accent);
 }

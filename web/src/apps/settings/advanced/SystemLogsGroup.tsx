@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { JournalSource } from "@/api/journal";
 import { LogFeedViewer } from "@/apps/installed/logs/LogViewer";
-import { Section, Segmented } from "@/design";
+import { ChoiceField, Section } from "@/design";
 import { locale, t } from "@/i18n";
 import { journalFeed } from "./journalFeed";
 import styles from "./Advanced.module.css";
@@ -15,7 +15,7 @@ export function SystemLogsGroup() {
   const options = SOURCES.map((value) => ({ value, label: t(`settings.advanced.systemLogs.${value}`) }));
   return (
     <Section inset={false} title={t("settings.advanced.systemLogs")}>
-      <Segmented label={t("settings.advanced.systemLogs")} options={options} value={source} onChange={setSource} />
+      <ChoiceField label={t("settings.advanced.systemLogs")} options={options} value={source} onChange={setSource} />
       <LogFeedViewer key={source} feed={feed} />
       <p className={styles.hint}>{t(`settings.advanced.systemLogs.${source}.hint`)}</p>
     </Section>

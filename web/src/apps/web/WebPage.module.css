@@ -4,8 +4,10 @@
   inline-size: 100%;
   block-size: 100%;
   border: 0;
-  border-end-start-radius: var(--sq-r, 0px);
-  border-end-end-radius: var(--sq-r, 0px);
+  border-end-start-radius: calc(var(--sq-r, 0px) * var(--sq-scale));
+  corner-shape: squircle;
+  border-end-end-radius: calc(var(--sq-r, 0px) * var(--sq-scale));
+  corner-shape: squircle;
   background: var(--surface);
 }
 

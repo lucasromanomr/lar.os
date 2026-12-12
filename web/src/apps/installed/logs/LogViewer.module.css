@@ -68,7 +68,8 @@
 }
 
 .hit {
-  border-radius: 3px;
+  border-radius: var(--corner-tiny);
+  corner-shape: squircle;
   background: color-mix(in srgb, var(--warning) 35%, transparent);
   color: inherit;
 }
@@ -87,7 +88,7 @@
 .light {
   width: 7px;
   height: 7px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   background: var(--label-3);
 }
 

@@ -102,9 +102,10 @@
 }
 
 .crumb > button {
-  padding: 2px var(--space-1);
+  padding: var(--space-0-5) var(--space-1);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   background: none;
   color: var(--accent);
   font: inherit;

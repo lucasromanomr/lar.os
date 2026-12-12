@@ -21,7 +21,7 @@
   display: grid;
   gap: var(--space-3);
   font-size: var(--text-callout);
-  color: var(--label-1);
+  color: var(--label);
 }
 
 .facts {

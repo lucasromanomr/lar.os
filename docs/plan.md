@@ -33,7 +33,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 ## Stage 3: macOS-style UI, apps and Store 🔄
 | Track | Branch | Front | Status |
 |---|---|---|---|
-| 3a Design system | `feature/design-system` | Interface | ✅ #11 |
+| 3a Design system | `feature/design-system` | Interface | ✅ #11, continuous corner and spacing checks across the web app |
 | 3a Desktop shell (menu bar, Dock, snapping windows, Mission Control, handheld home) | `feature/macos-shell` | Interface | ✅ #22 |
 | 3b.1 Apps on the Docker Engine API | `feature/apps-docker` | Apps and Store | ✅ #19 |
 | 3b.2 Store catalog from the CasaOS AppStore | `feature/store-catalog` | Apps and Store | ⏳ |

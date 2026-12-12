@@ -68,14 +68,14 @@
     content: "";
     width: 7px;
     height: 7px;
-    border-radius: 50%;
-    background: color-mix(in srgb, #fff 45%, transparent);
-    box-shadow: 0 0 3px rgb(0 0 0 / 0.25);
+    border-radius: var(--radius-circle);
+    background: color-mix(in srgb, var(--paper) 45%, transparent);
+    box-shadow: 0 0 3px color-mix(in srgb, var(--ink) 25%, transparent);
     transition: background-color var(--duration-base) var(--ease-out), scale var(--duration-base) var(--ease-spring);
   }
 
   &[aria-current="true"]::after {
-    background: #fff;
+    background: var(--paper);
     scale: 1.15;
   }
 }

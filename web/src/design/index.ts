@@ -5,7 +5,7 @@
 export { AppIcon, type AppIconProps, type Tone } from "./components/AppIcon/AppIcon";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge/Badge";
 export { BarChart, type BarChartProps, type BarDatum } from "./components/BarChart/BarChart";
-export { Button, type ButtonProps } from "./components/Button/Button";
+export { Button, LinkButton, type ButtonProps, type LinkButtonProps } from "./components/Button/Button";
 export { Card, type CardProps } from "./components/Card/Card";
 export { Dialog, type DialogProps } from "./components/Dialog/Dialog";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState/EmptyState";
@@ -18,6 +18,7 @@ export { ProgressBar, type ProgressBarProps } from "./components/Progress/Progre
 export { Ring, type RingProps } from "./components/Progress/Ring";
 export { QrCode, type QrCodeProps } from "./components/QrCode/QrCode";
 export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
+export { ChoiceField } from "./components/Segmented/ChoiceField";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/Segmented/Segmented";
 export { Sheet, type SheetProps } from "./components/Sheet/Sheet";
 export { SheetFooter, SheetPage, type SheetFooterProps } from "./components/Sheet/SheetFooter";
@@ -55,3 +56,5 @@ export { ICON_PACKS, type IconPack, initIconPack, useIconPack } from "./theme/ic
 export { IconPackSample } from "./icons/IconPackSample";
 export { ICON_SCALE, ICON_SIZES, ICON_SIZE_ORDER, type IconSize, initIconSize, useDockIconSize, useIconScale, useIconSize } from "./theme/iconSize";
 export { FONTS, type FontChoice, currentFont, initFont, setFont, useFont } from "./theme/fonts";
+
+export { xtermTheme } from "./tokens/terminal";

@@ -53,7 +53,7 @@ export function Overview({ metrics: m }: { metrics: SystemMetrics }) {
       <StatCard icon={Cpu} tone="blue" title={t("monitor.cpu")} value={Math.round(m.cpu.totalPercent)} unit="%" history={s.cpu} color="var(--accent)"
         footer={avgPeak(s.cpu, pct)} />
       <StatCard icon={MemoryStick} tone="purple" title={t("monitor.memory")} value={formatBytes(m.memory.usedBytes, locale)}
-        unit={t("monitor.ofTotal", { total: formatBytes(m.memory.totalBytes, locale) })} history={s.memoryBytes} color="#9a5cf0"
+        unit={t("monitor.ofTotal", { total: formatBytes(m.memory.totalBytes, locale) })} history={s.memoryBytes} color="var(--swatch-purple)"
         footer={windowed ? avgPeak(s.memoryBytes, (n) => formatBytes(n, locale)) : t("monitor.usedPercent", { n: pct(usagePercent(m.memory.usedBytes, m.memory.totalBytes)) })} />
       <StatCard icon={Thermometer} tone="red" title={t("monitor.temperature")} value={m.temperatureCelsius === null ? "—" : Math.round(m.temperatureCelsius)}
         unit="°C" history={s.temperature} color="var(--red)"

@@ -26,7 +26,9 @@ design/
 - **Light and dark** through `light-dark()`: each token carries both values and the theme only switches `color-scheme` on `<html>` (`data-theme="light|dark"`; no attribute follows the system).
 - **Reduce transparency** (`data-transparency="reduced"`) turns materials solid, like the system preference; **Dock magnification** off (`data-dock-magnification="off"`) keeps Dock icons still under the pointer. Both, with theme and accent, are stored by the settings API and cached in localStorage for the first paint.
 - **Accent colour** in `data-accent` on `<html>`: blue (default), purple, pink, red, orange, yellow, green, graphite. Filled controls (primary buttons, highlighted rows and menu items) use `--accent-fill` and `--accent-fill-hover` with `--label-on-accent`: one value per accent for both themes, chosen so the text keeps at least 4.5:1 contrast (yellow takes dark text). `--accent` itself stays for indicators, links and rings.
-- **Squircle**: the `sq` class plus `--sq-r` set to the radius the element should look like. Chromium uses `corner-shape: squircle` with the radius ×1.6. In Safari, elements that also carry `sq-clip` (icons, thumbnails: things without an outer shadow) get a 9-slice SVG mask with the same curve (`public/images/squircle-mask.svg`, generated as an exponent-4 superellipse).
+- **Squircle**. Use the shared `sq` class with a visual `--sq-r: var(--radius-md)` or, for CSS modules, `border-radius: var(--corner-md)` together with `corner-shape: squircle`. Both use the same scale. Use `inherit` for both properties on nested overlays. Use `--radius-circle` only for true circles, such as avatars and status dots. Narrow tracks, indicators and badges have continuous corners. In browsers without native continuous corners, `sq-clip` adds a nine-slice mask to icons and tiles where supported. Other surfaces keep a rounded fallback to avoid clipping shadows, focus indicators and menus.
+- **Control radii**. The [CSS Borders specification](https://drafts.csswg.org/css-borders-4/#corner-shaping) defines `squircle` as `superellipse(2)`. The shape determines curvature while the two radii set how far it reaches. Action corners use a horizontal radius of 68% of their nominal height and a vertical radius of 50% on supporting browsers. A segment inset subtracts the track padding from the outer radius. Text fields and pickers share the large field radius. These dimensions are LarOS design choices.
+- **Actions**. Use `Button` for actions and `LinkButton` for navigation with button styling. The latter keeps normal anchor behaviour including keyboard access and opening links in a new tab.
 - **Materials**: `.material` and `.material-thick` for glass (Dock, widgets, menus, dialogs). With "reduce transparency" on, they turn solid. The glass is painted by a `::before` layer behind the content (Safari loses the rounded clip of a `backdrop-filter` once a child gets its own layer), so a component using a material must not use `::before` itself.
 - **Scrollbars** (`base/scrollbars.css`): thin rounded thumb on a transparent track that stops short of the corners, so a scrolling rounded panel never shows a square tip at its bottom-right corner (Safari with "always show scrollbars").
 - **Full-bleed layers**: backgrounds, scrims and blurs (wallpaper, Mission Control, launcher, dialog overlays) cover the whole screen; only their content is inset by the safe areas.
@@ -74,6 +76,10 @@ design/
 - Components use only `var(--font)` and `var(--font-display)`, never a family name. Code in `design/theme/fonts.ts`, tokens in `design/tokens/typography.css`.
 
 ## Component notes
+
+- `ChoiceField` keeps mutually exclusive choices in a keyboard-accessible row when the form pane has room. Narrow windows use the native picker with the same label and selection. Keep navigation such as Monitor tabs visible, and use `Select` directly for long lists.
+- Window and sheet title bars share `--header-height` (44 px by default, bounded to 40–48 px with a mouse, 52 px on touch). This excludes safe insets. Center the title and actions on the same line. Wrap longer sheet descriptions within a bounded scroll area so the form remains reachable. Separate the scrollable body from the bar and keep resize handles clear of the actions.
+- `Sheet` keeps long forms and actions reachable on phones. Use `Dialog` for confirmations and short tasks. Touch inputs, switches, sheet navigation and selectors reserve at least 44 CSS pixels in height.
 - `Dialog`: an opaque sheet (never glass, so busy content behind it cannot make it hard to read) over a dimmed backdrop.
 - `Sheet`: the large sibling of `Dialog`, for forms that need room. Fixed header with a close button, a body that scrolls (a size container, so forms inside lay out by the width they really get), an optional section list (`nav`: a column on the left, a sideways strip on phones) and a footer bar that `SheetFooter` fills from inside the body, so the actions stay in reach. `SheetPage` keeps a section mounted but hidden, and only the visible page's footer shows. Sizes: `md` (720 px) and `lg` (960 px wide, 85% of the height); nearly full width below 900 px, full screen inside the safe areas below 640 px, where it rises from the bottom.
 - `Sheet` section list: each section's glyph is drawn in the accent colour and turns white on the selected row; apps pass bare glyphs.
@@ -100,3 +106,13 @@ design/
 - `npm run check` = types + lint + tests.
 - **Charts**: `Sparkline` draws smooth (non-overshooting) curves over a soft gradient fill, faint dashed guides and a pulsing dot on the newest reading; lines glide to new values where the browser animates `d` (Chromium). `Ring` has a gradient arc with a soft glow and sweeps in from empty; `ProgressBar` fills with a gradient and grows in. The pulse stops with reduced motion or Animations off.
 - **Micro-interactions are built into the primitives.** Every pressable primitive has hover (pointer devices only), press and keyboard focus states with the motion tokens: Button and IconButton spring down when pressed and the primary button is lightly raised (top highlight, accent shadow); a clickable ListRow lights up as a soft pill and its chevron nudges; Sidebar items press down and the selected page's icon hops; Toggle's thumb stretches while held; Segmented options press; interactive Cards lift on hover; a success Badge's dot breathes. Screens get all of this by using the primitives instead of styling raw buttons.
+
+## Design checks
+
+Run `npm --prefix web run lint:design` to check production CSS and TypeScript. Use a
+semantic palette entry for a new role and compose translucent layers with `color-mix`.
+Keep static variable names resolvable. A component's private variable stays local unless
+its parent explicitly provides it. Radix contributes its own layout properties. Import
+application fields from the public entry point. The check covers static declarations and
+references. Use browser tests for runtime styles, conditional rendering, the computed shape
+and focus behavior.

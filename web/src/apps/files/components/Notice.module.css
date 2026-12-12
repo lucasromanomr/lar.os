@@ -26,7 +26,7 @@
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   color: var(--label-2);
 }
 

@@ -8,14 +8,14 @@
 .dot {
   width: 0.625rem;
   height: 0.625rem;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   background: linear-gradient(180deg, var(--tone-a), var(--tone-b));
   box-shadow: 0 0 0 1.5px var(--panel);
   animation: pop var(--duration-fast) var(--ease-spring);
 }
 
 .dot + .dot {
-  margin-inline-start: -0.25rem;
+  margin-inline-start: calc(-1 * var(--space-1));
 }
 
 @keyframes pop {
@@ -27,7 +27,7 @@
   display: inline-block;
   width: 0.75rem;
   height: 0.75rem;
-  margin-inline: 0.375rem;
-  border-radius: var(--radius-full);
+  margin-inline: var(--space-1-5);
+  border-radius: var(--radius-circle);
   background: linear-gradient(180deg, var(--tone-a), var(--tone-b));
 }

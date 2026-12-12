@@ -5,7 +5,7 @@
   z-index: 9001;
   color-scheme: dark;
   color: var(--label);
-  background: #000;
+  background: var(--ink);
   outline: none;
   animation: show var(--duration-base) var(--ease-out);
 }
