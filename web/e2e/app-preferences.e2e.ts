@@ -107,7 +107,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
       await nav.getByRole("button", { name: ptBR["installed.protection.title"] }).press("Enter");
       await expect(sheet.getByText("/files/AppData/photos")).toBeVisible();
       const restore = sheet.getByRole("button", { name: ptBR["installed.protection.restore"] });
-      await restore.scrollIntoViewIfNeeded();
+      // Center the last action so fractional scroll offsets cannot clip it against the footer.
+      await restore.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
       await expect(restore).toBeInViewport({ ratio: 1 });
       expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
       await sheet.screenshot({ path: info.outputPath("protection.png") });
