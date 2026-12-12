@@ -36,6 +36,7 @@ type Props = {
 /** One app window: glass frame, title bar, resize handles and the app itself. */
 export function Window({ win, app, wm, bounds, focused, workspace, onPreview, tile, gliding, onPick }: Props) {
   const titleId = useId();
+  const leaving = wm.leaving.get(win.id);
   const ref = useRef<HTMLElement>(null);
   const onDragStart = useWindowDrag({ win, wm, bounds, workspace, onPreview });
   const host = useMemo(() => ({ layout: "window" as const, close: () => wm.close(win.id) }), [wm, win.id]);
@@ -58,10 +59,14 @@ export function Window({ win, app, wm, bounds, focused, workspace, onPreview, ti
       aria-labelledby={titleId}
       tabIndex={-1}
       hidden={win.minimized}
+      inert={Boolean(leaving)}
       data-window={win.id}
       data-zone={win.zone ?? undefined}
-      data-leaving={wm.leaving.get(win.id)}
-      onAnimationEnd={(event) => event.target === event.currentTarget && wm.settle(win.id)}
+      data-leaving={leaving}
+      onAnimationEnd={(event) => {
+        // The entry's end can still be queued when someone immediately presses Close.
+        if (leaving && event.target === event.currentTarget && event.animationName === styles[leaving]) wm.settle(win.id);
+      }}
       // Keyboard focus raises a window too, so the front window is the one being used. A tile is
       // only raised once it is picked.
       onPointerDownCapture={tile ? undefined : () => wm.focus(win.id)}

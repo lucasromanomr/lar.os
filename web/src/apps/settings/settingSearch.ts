@@ -2,6 +2,7 @@ import { isAdmin } from "@/auth/currentUser";
 import { t, type MessageKey } from "@/i18n";
 import { SECTIONS, visiblePages } from "./pages";
 import { SECTION_KEYS } from "./searchIndex";
+import { topicTitle, visibleTopics } from "./tutorials/topics";
 
 export type Destination = { pageId: string; anchor?: MessageKey };
 export type Match = Destination & { title: string; pageTitle: string };
@@ -19,7 +20,7 @@ function normalize(value: string): string {
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
 
-/** Page hits lead, followed by the matching sections in sidebar order. */
+/** Show pages first, then matching controls in sidebar order, then their guides. */
 export function searchSettings(query: string): Match[] {
   const text = normalize(query);
   if (!text) return [];
@@ -27,21 +28,25 @@ export function searchSettings(query: string): Match[] {
   const matches = (label: string) => words.every((word) => normalize(label).includes(word));
   const pages: Match[] = [];
   const groups: Match[] = [];
-  for (const page of visiblePages()) {
+  const guides: Match[] = [];
+  const available = visiblePages();
+  for (const page of available) {
     const pageTitle = t(page.titleKey);
     const category = SECTIONS.find((s) => s.id === page.section);
     const path = category ? t(category.titleKey) + " " + pageTitle : pageTitle;
     const pageId = page.id;
     if (matches(path)) pages.push({ pageId, pageTitle, title: pageTitle });
-    for (const anchor of SECTION_KEYS[pageId] ?? []) {
+    const tutorial = pageId === "tutorials";
+    const sections = tutorial ? visibleTopics(available).map(topicTitle) : SECTION_KEYS[pageId] ?? [];
+    for (const anchor of sections) {
       if (!isAdmin() && (anchor === "files.prefs.acceleration" || anchor === "files.prefs.search")) continue;
       const title = t(anchor);
       if (title === pageTitle) continue;
       // At least one word must match this group. A category alone should list pages once.
       const hit = [anchor, ...(related[anchor] ?? [])].map((key) => t(key)).find((name) =>
         words.some((word) => normalize(name).includes(word)) && matches(path + " " + name));
-      if (hit) groups.push({ pageId, pageTitle, title: hit, anchor });
+      if (hit) (tutorial ? guides : groups).push({ pageId, pageTitle, title: hit, anchor });
     }
   }
-  return [...pages, ...groups];
+  return [...pages, ...groups, ...guides];
 }

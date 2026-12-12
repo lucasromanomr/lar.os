@@ -8,7 +8,7 @@
   isolation: isolate;
   box-shadow: var(--shadow-window-inactive);
   outline: none;
-  animation: open var(--duration-slow) var(--ease-spring);
+  animation: open var(--duration-base) var(--ease-out);
   transition: box-shadow var(--duration-base);
 }
 
@@ -80,7 +80,7 @@
 }
 
 .window[data-leaving="close"] {
-  animation: open var(--duration-base) var(--ease-out) reverse forwards;
+  animation: close var(--duration-fast) var(--ease-out) forwards;
 }
 
 .window[data-leaving="minimize"] {
@@ -93,7 +93,11 @@
 }
 
 @keyframes open {
-  from { opacity: 0; scale: 0.94; }
+  from { opacity: 0; scale: 0.94; translate: 0 var(--window-lift, 0); }
+}
+
+@keyframes close {
+  to { opacity: 0; scale: 0.96; translate: 0 var(--window-lift, 0); }
 }
 
 .titleBar {
@@ -172,6 +176,9 @@
 
 /* Touch (iPad in windowed mode): finger-sized grab areas and a visible corner grabber. */
 @media (pointer: coarse) {
+  .window { --window-lift: var(--space-6); }
+  .window[data-leaving="close"] { animation-duration: var(--duration-base); }
+
   .handle[data-edge="n"] { top: -12px; left: 28px; right: 28px; height: 24px; }
   .handle[data-edge="s"] { bottom: -12px; left: 28px; right: 28px; height: 24px; }
   .handle[data-edge="e"] { right: -12px; top: 28px; bottom: 28px; width: 24px; }

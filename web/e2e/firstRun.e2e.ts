@@ -62,7 +62,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 820, heig
         await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
       }
       const done = page.getByRole("region", { name: "LarOS is ready" });
-      await expectControlsFit(page, done.getByRole("button", { name: "Recover from backup" }), done.getByRole("button", { name: "Start using LarOS" }));
+      const learn = done.getByRole("button", { name: "Explore tutorials" });
+      await expectControlsFit(page, learn, done.getByRole("button", { name: "Recover from backup" }), done.getByRole("button", { name: "Start using LarOS" }));
+      await learn.click();
+      await expect(page.getByRole("heading", { name: "Help and tutorials" })).toBeVisible();
     });
   });
 }

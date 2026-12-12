@@ -1,5 +1,5 @@
 import { LayoutGrid, PanelsTopLeft, SquarePlus } from "@/design/icons";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import { MiniPlayer } from "../../common/player";
@@ -29,6 +29,7 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
   const once = useOncePerPress();
   const open = wm.state.windows;
   const { kept, toggle } = useKept();
+  const launcher = useDockFocus(wm, kept);
   const entries = useDockEntries(dockIds(open.map((w) => w.id), kept));
   // Only kept apps reorder (an app that is only running stays after them), by the ids on show:
   // a kept installed app that is gone leaves a gap in `kept` but not in the Dock.
@@ -42,6 +43,7 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
     <ContextMenuArea items={[{ label: t("dock.addApps"), icon: <SquarePlus />, onSelect: () => setAdding(true) }]}>
     <nav className={`${styles.dock} material sq`} aria-label={t("shell.dock")} data-dock="">
       <button
+        ref={launcher}
         type="button"
         className={styles.launcher}
         aria-label={t("shell.launcher")}
@@ -95,6 +97,24 @@ export function Dock({ wm, onLauncher, launcherOpen, onMission, missionOpen }: P
     {adding && <AddToDock onClose={() => setAdding(false)} />}
     </>
   );
+}
+
+/** When the last window exits, give keyboard users a route back without stealing focus from menus. */
+function useDockFocus({ top, leaving }: WindowManager, kept: readonly string[]) {
+  const launcher = useRef<HTMLButtonElement>(null);
+  const previous = useRef(top?.id);
+  useEffect(() => {
+    const id = previous.current;
+    previous.current = top?.id;
+    if (top || !id || !leaving.has(id)) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.closest("[inert]")) return;
+    const stays = kept.includes(id) || leaving.get(id) === "minimize";
+    const dock = launcher.current?.closest("nav");
+    const icon = stays ? dock?.querySelector<HTMLButtonElement>(`[data-dock-app="${CSS.escape(id)}"]`) : null;
+    (icon ?? launcher.current)?.focus();
+  }, [top, leaving, kept]);
+  return launcher;
 }
 
 /** Shorter than any deliberate double tap, longer than a click a browser sends twice. */

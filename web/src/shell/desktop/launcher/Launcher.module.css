@@ -44,12 +44,15 @@
   transition: transform var(--duration-base) var(--ease-spring);
 }
 
-.app:hover {
-  transform: scale(1.06);
+@media (hover: hover) {
+  .app:hover {
+    transform: scale(1.06);
+  }
 }
 
 .app:active {
-  transform: scale(0.95);
+  transform: scale(var(--app-press-scale));
+  transition-duration: var(--duration-fast);
 }
 
 .empty {
