@@ -83,6 +83,10 @@ def exercise_protection(server, app, finished, docker):
     proof = server.api(policy)
     point, = proof["points"]
     assert point["planId"] == plan and proof["canRestoreLatest"]
+    snapshots = f"/api/v1/backups/plans/{plan}/snapshots"
+    saved, = server.api(snapshots)
+    assert saved["subject"] == {"kind": "appUpdate", "name": app}
+    assert saved["id"] == point["snapshot"]
     document.write_text("two")
     served("two")
     finished(server, server.api(policy + "/recover", "POST", {

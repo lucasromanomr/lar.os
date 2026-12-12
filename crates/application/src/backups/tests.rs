@@ -156,6 +156,30 @@ async fn an_app_goes_back_in_place_only_on_its_current_paths() {
 }
 
 #[tokio::test]
+async fn protected_updates_cannot_replace_live_data_through_the_generic_restore() {
+    let subject = Subject::AppUpdate(AppId::parse("a").unwrap());
+    let engine = FakeEngine::default();
+    *engine.snapshots.lock().unwrap() = vec![snapshot(subject, &["/DATA/AppData/a"])];
+    let w = world(engine);
+    let plan = with_plan(&w).await;
+    let short = SnapshotId::parse("abcdef01").unwrap();
+    let restore = RestoreSnapshot::new(w.deps.clone());
+    let err = restore
+        .execute(plan.id, short.clone(), RestoreTarget::App)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), Some("app_protection_separate"));
+    let status = restore
+        .execute(plan.id, short, RestoreTarget::Folder)
+        .await
+        .unwrap();
+    assert!(status.folder.unwrap().starts_with("Restored/"));
+    w.tasks.run_all().await;
+    assert!(w.containers.calls.lock().unwrap().is_empty());
+    assert_eq!(w.deps.activity.restore().unwrap().state, RestoreState::Done);
+}
+
+#[tokio::test]
 async fn settings_restore_only_to_a_folder() {
     let engine = FakeEngine::default();
     *engine.snapshots.lock().unwrap() = vec![snapshot(Subject::System, &["/data"])];

@@ -108,6 +108,12 @@ impl RestoreSnapshot {
 
     /// The paths an app snapshot may write back, after checking the app is here.
     async fn app_paths(&self, snapshot: &Snapshot) -> Result<Vec<std::path::PathBuf>, DomainError> {
+        if matches!(snapshot.subject, Subject::AppUpdate(_)) {
+            return Err(DomainError::conflict(
+                "app_protection_separate",
+                "recover this point through the app or restore a separate copy",
+            ));
+        }
         let (Subject::App(id) | Subject::AppSettings(id)) = &snapshot.subject else {
             return Err(DomainError::invalid(
                 "backup_restore_not_app",

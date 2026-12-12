@@ -16,6 +16,9 @@ from the previous plan. The mapping is an ordinary extra folder in the installed
 app's advanced settings. Removing it there and saving revokes access. Removing the
 app leaves the library in place. A separate backup of the library is necessary.
 
+After an interrupted install, choose the library and enter the environment variables
+again. Only the new request can grant library access or supply initial variables.
+
 ## Files
 
 Get Info shows administrators which installed apps mount an item or any path inside

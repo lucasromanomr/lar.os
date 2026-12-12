@@ -34,7 +34,7 @@ impl AppProtection {
         let pins = builds(rt, &containers, &base, &settings).await?;
         settings.image_policy = ImagePolicy::Pinned(pins.clone());
         let rendered = consent::digest(&base.with_settings(&settings, &GpuDevices::default()))?;
-        let subject = Subject::App(id.clone());
+        let subject = Subject::AppUpdate(id.clone());
         let sources = self
             .deps
             .sources
@@ -80,7 +80,7 @@ impl AppProtection {
         repo: &BackupRepo,
         paths: &SourcePaths,
     ) -> Result<Snapshot, DomainError> {
-        let subject = Subject::App(id.clone());
+        let subject = Subject::AppUpdate(id.clone());
         if let Some(original) = &running {
             self.points.remember_running(id, original).await?;
         }

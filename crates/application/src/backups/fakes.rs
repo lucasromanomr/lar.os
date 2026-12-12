@@ -270,7 +270,7 @@ impl BackupSources for Sources {
             Subject::System => vec![PathBuf::from("/data")],
             Subject::Files => vec![PathBuf::from("/DATA")],
             Subject::AppSettings(id) => vec![PathBuf::from(format!("/data/apps/{id}/docker-compose.yml"))],
-            Subject::App(id) => vec![PathBuf::from(format!("/DATA/AppData/{id}"))],
+            Subject::App(id) | Subject::AppUpdate(id) => vec![PathBuf::from(format!("/DATA/AppData/{id}"))],
             Subject::Folder(p) => vec![PathBuf::from(format!("/DATA/{p}"))],
         };
         Ok(SourcePaths {

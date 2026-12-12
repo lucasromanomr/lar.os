@@ -22,6 +22,10 @@ filesystem UUID, never a host path.
   onto the verified disk only, using Compose's long syntax with host path creation off.
   Missing or replaced storage blocks launches from LarOS and app backups. Remount the
   same filesystem at the same mount point before starting the app after a reboot.
+- Start and Restart also check the actual container mounts of a moved app and its
+  required dependencies. If no bind uses the active folder or any still uses the old
+  folder, inspect the move and the containers before retrying. Stop remains available.
+  Permission repair holds the same per-app reservation as a move, backup or restore.
 - Backups of the app include the active managed tree, the private location record and any
   named volumes. A settings-only backup remains settings-only. The original is left in
   Files until an administrator verifies the app, confirms a new backup and removes it.

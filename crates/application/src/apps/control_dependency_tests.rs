@@ -1,4 +1,4 @@
-use super::super::fakes::{Engine, Repo, app};
+use super::super::fakes::{Engine, Repo, World, app};
 use super::*;
 use async_trait::async_trait;
 use lar_domain::apps::InstalledApp;
@@ -63,6 +63,70 @@ async fn restart_waits_for_a_database_but_stop_leaves_it_alone() {
         ["prepare lar-db", "Restart lar-web", "Stop lar-web"]
     );
     assert!(control.waiting_for(&id).is_none());
+}
+
+#[tokio::test]
+async fn a_moved_app_needs_the_new_bind_and_no_old_binds_to_start() {
+    let (control, engine, id) = setup(true, true);
+    let rt = World::new(vec![]).runtime();
+    rt.files.move_data(&id, "aa").await.unwrap();
+    let control = control.with_storage(&rt);
+    let old = "/files/AppData/web/db";
+    let new = "/files/Volumes/SSD/app/data/db";
+    for sources in [
+        vec![],
+        vec![old],
+        vec![old, new],
+        vec!["/files/Volumes/SSD/app/database"],
+    ] {
+        engine.binds.lock().unwrap().insert(
+            id.project().to_string(),
+            sources.into_iter().map(Into::into).collect(),
+        );
+        for action in [ContainerAction::Start, ContainerAction::Restart] {
+            let error = control.execute(&id, action).await.unwrap_err();
+            assert_eq!(error.code(), Some("app_storage_mismatch"));
+        }
+    }
+    control.execute(&id, ContainerAction::Stop).await.unwrap();
+    assert_eq!(*engine.calls.lock().unwrap(), ["Stop lar-web"]);
+    engine.binds.lock().unwrap().insert(
+        id.project().to_string(),
+        vec![new.into(), "/files/AppData/webhook".into()],
+    );
+    control.execute(&id, ContainerAction::Start).await.unwrap();
+    assert_eq!(
+        *engine.calls.lock().unwrap(),
+        ["Stop lar-web", "prepare lar-db", "Start lar-web"]
+    );
+}
+
+#[tokio::test]
+async fn a_moved_dependency_is_checked_before_starting_any_container() {
+    let (control, engine, id) = setup(true, true);
+    let rt = World::new(vec![]).runtime();
+    let db = app("db").id;
+    rt.files.move_data(&db, "aa").await.unwrap();
+    let control = control.with_storage(&rt);
+    let project = db.project().to_string();
+    engine
+        .binds
+        .lock()
+        .unwrap()
+        .insert(project.clone(), vec!["/files/AppData/db".into()]);
+    let error = control.execute(&id, ContainerAction::Restart).await.unwrap_err();
+    assert_eq!(error.code(), Some("app_storage_mismatch"));
+    assert!(engine.calls.lock().unwrap().is_empty());
+    engine
+        .binds
+        .lock()
+        .unwrap()
+        .insert(project, vec!["/files/Volumes/SSD/app/data".into()]);
+    control.execute(&id, ContainerAction::Restart).await.unwrap();
+    assert_eq!(
+        *engine.calls.lock().unwrap(),
+        ["prepare lar-db", "Restart lar-web"]
+    );
 }
 
 #[tokio::test]

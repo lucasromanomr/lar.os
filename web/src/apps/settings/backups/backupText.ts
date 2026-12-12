@@ -14,6 +14,7 @@ export function subjectLabel(subject: SubjectDto, appNames: ReadonlyMap<string, 
   if (subject.kind === "system") return t("settings.backups.subject.system");
   if (subject.kind === "files") return t("settings.backups.subject.files");
   if (subject.kind === "appList") return t("settings.backups.subject.appList");
+  if (subject.kind === "appUpdate") return t("settings.backups.subject.appUpdate", { name: appNames.get(subject.name) ?? subject.name });
   if (subject.kind === "appSettings") return t("settings.backups.subject.appSettings", { name: appNames.get(subject.name) ?? subject.name });
   if (subject.kind === "app") return appNames.get(subject.name) ?? subject.name;
   return subject.name;

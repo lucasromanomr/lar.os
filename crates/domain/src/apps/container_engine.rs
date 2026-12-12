@@ -47,6 +47,13 @@ pub trait ContainerEngine: Send + Sync {
     }
     /// Every container on the host, running or not.
     async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError>;
+    /// Host paths bound into a project's containers, including stopped ones.
+    async fn project_bind_sources(
+        &self,
+        _project: &ComposeProject,
+    ) -> Result<Vec<std::path::PathBuf>, DomainError> {
+        Err(DomainError::Unavailable("container bind mounts"))
+    }
     /// Applies `action` to every container of `project`.
     async fn control(&self, project: &ComposeProject, action: ContainerAction) -> Result<(), DomainError>;
     /// Start stopped prerequisites only once and await Docker's health checks.

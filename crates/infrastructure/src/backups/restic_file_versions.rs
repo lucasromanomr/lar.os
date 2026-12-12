@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -14,6 +14,7 @@ use lar_domain::files::RelativePath;
 use rustix::fs::{CWD, RenameFlags, renameat_with};
 use serde::Deserialize;
 use tokio::io::AsyncReadExt;
+use tokio::time::timeout;
 
 use super::ResticEngine;
 use super::restic_command::Restic;
@@ -123,7 +124,7 @@ impl ResticEngine {
         let restic = self.restic(repo, self.repo_dir(repo).await?);
         let mut versions = Vec::new();
         for chunk in snapshots.chunks(128) {
-            let hits = tokio::time::timeout(Duration::from_secs(300), find(&restic, &file, chunk))
+            let hits = timeout(Duration::from_secs(300), find(&restic, &file, chunk))
                 .await
                 .map_err(error)??;
             versions.extend(hits);
@@ -157,6 +158,39 @@ impl FileArchive for ResticEngine {
     }
 }
 
+/// Restic writes directly to the staged file. Allow any number of five-minute
+/// windows while its size keeps increasing toward the recorded byte count.
+const DUMP_WINDOW: Duration = Duration::from_secs(300);
+
+async fn wait_for_dump(
+    status: impl Future<Output = std::io::Result<ExitStatus>>,
+    file: &tokio::fs::File,
+    expected: u64,
+) -> Result<(), DomainError> {
+    // Poll the same kill-on-drop process across windows. Dropping its future
+    // on a stall releases the backup reservation without publishing the file.
+    tokio::pin!(status);
+    let mut previous = 0;
+    loop {
+        let done = timeout(DUMP_WINDOW, &mut status).await;
+        let bytes = timeout(DUMP_WINDOW, file.metadata())
+            .await
+            .map_err(error)?
+            .map_err(error)?
+            .len();
+        if let Ok(exit) = done {
+            if !exit.map_err(error)?.success() || bytes != expected {
+                return Err(error("incomplete file restore"));
+            }
+            return Ok(());
+        }
+        if bytes <= previous || bytes > expected {
+            return Err(error("file restore stalled or exceeded its expected size"));
+        }
+        previous = bytes;
+    }
+}
+
 /// Keep private temporary data on the Files filesystem for an atomic publish.
 async fn publish(
     restic: &Restic<'_>,
@@ -179,19 +213,16 @@ async fn publish(
     .map_err(error)?
     .map_err(error)?;
     let id = version.snapshot.as_str();
-    let status = restic
-        .command(&["dump", id])
-        .arg(&source)
+    let mut dump = restic.command(&["dump", id]);
+    dump.arg(&source)
         .stdout(Stdio::from(dest.try_clone().map_err(error)?))
-        .stderr(Stdio::null())
-        .status()
-        .await
-        .map_err(error)?;
+        .stderr(Stdio::null());
     let file = tokio::fs::File::from_std(dest);
-    if !status.success() || file.metadata().await.map_err(error)?.len() != version.size_bytes {
-        return Err(error("incomplete file restore"));
-    }
-    file.sync_all().await.map_err(error)?;
+    wait_for_dump(dump.status(), &file, version.size_bytes).await?;
+    timeout(DUMP_WINDOW, file.sync_all())
+        .await
+        .map_err(error)?
+        .map_err(error)?;
     let suffix = stage
         .path()
         .file_name()

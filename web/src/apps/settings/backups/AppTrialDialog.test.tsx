@@ -46,6 +46,14 @@ it("explains an isolation skip separately from a broken database and allows retr
   expect(screen.queryByText("Untranslated diagnostic")).toBeNull();
 });
 
+it("offers separate recovery only for protected update points", () => {
+  expect(open({ ...snapshot, subject: { kind: "appUpdate", name: "laros--memos" } })).toBeNull();
+  const name = t("settings.backups.subject.appUpdate", { name: "laros--memos" });
+  expect(screen.getByText(name)).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: t("settings.backups.restore.appAction", { name }) })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: t("settings.backups.restore.folderAction") })).toBeTruthy();
+});
+
 it.each([
   { ...snapshot, subject: { kind: "appSettings", name: "laros--memos" } },
   { ...snapshot, subject: { kind: "app", name: "other" } },

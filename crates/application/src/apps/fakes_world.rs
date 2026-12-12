@@ -78,7 +78,7 @@ pub(super) struct Machine {
     users: HashMap<String, String>,
     owned: Vec<(Vec<DataFolder>, bool)>,
     taken: BTreeSet<u16>,
-    moved: bool,
+    moved: HashSet<AppId>,
     fail_up: bool,
     fail_pull: Option<String>,
     calls: Vec<String>,
@@ -147,6 +147,10 @@ impl World {
         while let Some(task) = self.with(|m| m.tasks.pop()) {
             task.await;
         }
+    }
+
+    pub fn interrupt_tasks(&self) {
+        drop(self.with(|m| std::mem::take(&mut m.tasks)));
     }
 
     pub fn taken(&self, ports: &[u16]) {
@@ -390,23 +394,27 @@ impl AppFiles for World {
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError> {
         Ok(self.with(|m| m.previous.get(id.as_str()).cloned()))
     }
-    async fn active_data(&self, _: &AppId) -> Result<Option<String>, DomainError> {
-        Ok(self.with(|m| m.moved.then(|| "/files/Volumes/SSD/app/data".to_owned())))
+    async fn active_data(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| {
+            m.moved
+                .contains(id)
+                .then(|| "/files/Volumes/SSD/app/data".to_owned())
+        }))
     }
     async fn check_data_move(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
         Ok(())
     }
-    async fn move_data(&self, _: &AppId, uuid: &str) -> Result<(), DomainError> {
+    async fn move_data(&self, id: &AppId, uuid: &str) -> Result<(), DomainError> {
         self.call("copy".into());
         if uuid == "bad" {
             return Err(DomainError::Unavailable("disk"));
         }
-        self.with(|m| m.moved = true);
+        self.with(|m| m.moved.insert(id.clone()));
         Ok(())
     }
-    async fn restore_location(&self, _: &AppId) -> Result<(), DomainError> {
+    async fn restore_location(&self, id: &AppId) -> Result<(), DomainError> {
         self.with(|m| {
-            m.moved = false;
+            m.moved.remove(id);
             m.fail_up = false;
         });
         self.call("restore".into());
@@ -440,6 +448,8 @@ impl AppFiles for World {
         repair: bool,
     ) -> Result<OwnershipReport, DomainError> {
         self.with(|m| m.owned.push((folders.to_vec(), repair)));
+        // Give cancellation tests a point inside the ownership operation.
+        tokio::task::yield_now().await;
         let fixed = if repair { folders.len() as u32 } else { 0 };
         Ok(OwnershipReport { created: 0, fixed })
     }

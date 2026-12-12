@@ -119,7 +119,7 @@ impl AppProtection {
         }
         self.plan(id, point.plan).await?;
         let repo = self.deps.repository(point.plan).await?;
-        self.verified_snapshot(&repo, &Subject::App(id.clone()), &point.snapshot, paths)
+        self.verified_snapshot(&repo, &Subject::AppUpdate(id.clone()), &point.snapshot, paths)
             .await?;
         Ok(Prepared {
             base,
@@ -135,7 +135,7 @@ impl AppProtection {
         point: &UpdatePoint,
     ) -> Result<(), DomainError> {
         let id = job.app();
-        let subject = Subject::App(id.clone());
+        let subject = Subject::AppUpdate(id.clone());
         let paths = self.deps.sources.paths(&subject).await?;
         let next = self.prepare(rt, id, point, &paths).await?;
         let render = next.base.with_settings(&next.settings, &GpuDevices::default());

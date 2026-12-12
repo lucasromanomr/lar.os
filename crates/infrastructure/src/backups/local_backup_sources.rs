@@ -270,7 +270,7 @@ impl BackupSources for LocalBackupSources {
                 paths: vec![absolute(&self.layout.files_root).await?],
                 ..Default::default()
             }),
-            Subject::App(id) => self.app(id).await,
+            Subject::App(id) | Subject::AppUpdate(id) => self.app(id).await,
             Subject::AppSettings(id) => self.app_settings(id, true).await,
             Subject::Folder(path) => self.folder(path).await,
         }

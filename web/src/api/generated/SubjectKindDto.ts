@@ -3,4 +3,4 @@
 /**
  * Kind of item a snapshot or run result is about.
  */
-export type SubjectKindDto = "system" | "app" | "appSettings" | "appList" | "files" | "folder";
+export type SubjectKindDto = "system" | "app" | "appUpdate" | "appSettings" | "appList" | "files" | "folder";
