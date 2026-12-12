@@ -10,11 +10,12 @@ before the user connects a third-party catalog.
 
 The site uses LarOS web design tokens for its light and dark themes and serves
 Nunito and the original product screenshots locally. The home page shows the
-Beta install command while the project is in public beta.
+stable install command. It describes automatic Docker setup on eligible new
+servers and how to skip it. Beta always requires an explicit choice.
 
 The requirements section has a copyable English and Brazilian Portuguese
 prompt for an AI assistant. It asks the assistant to confirm the target server,
-run the official read-only `get.sh --check --beta --json` command, and explain
+run the official read-only `get.sh --check --json` command, and explain
 what is missing. It asks for approval before running the official installer and
 tells the assistant to verify the service and address afterward. The prompt is
 also available to read or copy manually.

@@ -6,11 +6,13 @@ See [credits and third-party notices](CREDITS.md).
 
 ## Install
 
-LarOS is available as a public beta. Run this on a 64-bit Raspberry Pi OS,
-Debian or Ubuntu machine with systemd:
+Install the latest stable release on a 64-bit Raspberry Pi OS, Debian or Ubuntu
+machine with systemd. On eligible new servers the installer also prepares Docker
+Engine and Compose for apps. To skip that step, use `sudo bash -s -- --skip-docker`
+at the end of the command.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash -s -- --beta
+curl -fsSL https://raw.githubusercontent.com/lucasromanomr/lar.os/main/deploy/get.sh | sudo bash
 ```
 
 Then open the address it prints. Check compatibility before installing and learn

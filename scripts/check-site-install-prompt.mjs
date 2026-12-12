@@ -25,6 +25,7 @@ test("copies the active locale and reveals the prompt when the clipboard is unav
     const runSite = new Function("window", "document", "localStorage", "navigator", "Event", i18n);
     runSite(window, document, window.localStorage, { languages: ["en-US"], clipboard }, window.Event);
 
+    assert.match(document.getElementById("cmd").textContent.trim(), /get\.sh \| sudo bash$/);
     const prompt = document.getElementById("install-prompt");
     const details = prompt.closest("details");
     const copy = document.querySelector('[data-copy="install-prompt"]');
@@ -34,7 +35,8 @@ test("copies the active locale and reveals the prompt when the clipboard is unav
     await Promise.resolve();
     assert.equal(status.textContent, "Copied");
     assert.equal(clipboard.written, prompt.textContent);
-    assert.match(clipboard.written, /\| bash -s -- --check --beta --json/);
+    assert.match(clipboard.written, /\| bash -s -- --check --json/);
+    assert.match(clipboard.written, /--skip-docker/);
     assert.match(clipboard.written, /wait for my approval/);
     assert.equal(details.open, false);
 
@@ -44,7 +46,8 @@ test("copies the active locale and reveals the prompt when the clipboard is unav
     await Promise.resolve();
     assert.equal(status.textContent, "Copiado");
     assert.equal(clipboard.written, prompt.textContent);
-    assert.match(clipboard.written, /\| bash -s -- --check --beta --json/);
+    assert.match(clipboard.written, /\| bash -s -- --check --json/);
+    assert.match(clipboard.written, /--skip-docker/);
     assert.match(clipboard.written, /aguarde minha aprovação/);
 
     clipboard.writeText = async () => { throw new Error("Clipboard unavailable"); };
