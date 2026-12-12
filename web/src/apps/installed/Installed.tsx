@@ -7,6 +7,8 @@ import { JobLogSheet } from "@/lib/appJobs/JobLogSheet";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
 import { useAppsOverview, useAppUpdates } from "@/lib/appJobs/useAppsOverview";
 import { useAppHost } from "../host";
+import { AppFilters } from "./AppFilters";
+import { filterInstalled, initialFilter } from "./filterInstalled";
 import { AppList } from "./AppList";
 import { AppPane } from "./AppPane";
 import { InstalledSidebar } from "./InstalledSidebar";
@@ -32,6 +34,7 @@ export function Installed() {
   const titleSlot = useTitleSlot();
   // The person's choice, and the `openAppSettings` request it was made after: a newer request wins.
   const [chosen, setChosen] = useState<{ selection: Selection; seq: number }>({ selection: null, seq: 0 });
+  const [filter, setFilter] = useState(initialFilter);
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
   const target = useAppSettingsTarget();
@@ -52,6 +55,9 @@ export function Installed() {
 
   const menu: AppMenuContext = { updates, jobs, dockerAvailable: data.dockerAvailable, onChanged: overview.reload, onFailed: () => setFailed(true) };
   const selected = pick(data, selection, stacked);
+  const results = filterInstalled(data, menu, filter);
+  const controls = <AppFilters value={filter} onChange={setFilter} total={results.total} count={results.apps.length + results.pending.length} />;
+  const inline = stacked || !sidebarOpen;
   const leading = stacked && selected ? (
     <IconButton label={t("common.back")} onClick={() => setSelection(null)}>
       <ChevronLeft aria-hidden="true" />
@@ -74,7 +80,7 @@ export function Installed() {
   const ghostJob = target?.section === "joblog" && !data.apps.some((a) => a.id === target.appId) ? jobs.get(target.appId) : undefined;
 
   return (
-    <SplitView sidebar={<InstalledSidebar data={data} menu={menu} selected={sidebarSelection} onSelect={(s) => (setFailed(false), setSelection(s))} />} sidebarVisible={!stacked && sidebarOpen}
+    <SplitView sidebar={<InstalledSidebar results={results} controls={inline ? null : controls} menu={menu} selected={sidebarSelection} onSelect={(s) => (setFailed(false), setSelection(s))} />} sidebarVisible={!stacked && sidebarOpen}
       onDismiss={() => setSidebarOpen(false)} dismissLabel={t("installed.toggleSidebar")} sidebarToggle={stacked ? undefined : { label: t("common.hideSidebar"), showLabel: t("common.showSidebar"), onToggle: toggleSidebar }}>
       <PageHeader leading={leading} title={title} actions={stacked && selected ? undefined : add} />
       {!data.dockerAvailable && <p className={styles.warning}>{t("installed.noDocker")}</p>}
@@ -91,7 +97,7 @@ export function Installed() {
       ) : selected?.kind === "other" ? (
         <OtherContainers containers={data.otherContainers} />
       ) : (
-        <AppList overview={data} menu={menu} onOpen={pickApp} onOther={() => setSelection({ kind: "other" })} />
+        <AppList results={results} controls={inline ? controls : null} menu={menu} onOpen={pickApp} onOther={() => setSelection({ kind: "other" })} />
       )}
       <CustomAppDialog open={adding} onOpenChange={setAdding} onStarted={pickApp} />
       {ghostJob && <JobLogSheet jobId={ghostJob.id} appName={ghostJob.appName} open onOpenChange={() => dismissJobLog(seq)} />}

@@ -44,6 +44,7 @@ Merged on 2026-12-10 (PRs 3–8): sign-in with session cookie and rate limit, sy
 | 3b.4 Docker space: usage, reviewed cleanup, weekly image cleanup | `feature/docker-cleanup` | Apps and Store | 🔄 |
 | 3c Settings backend | `feature/settings` | Disk, network and settings | ✅ #16 |
 | 3d Screens: System Settings, App Store, installed apps, Files, Terminal | `feature/macos-apps`, `feature/files-app` | Interface, Files app | 🔄 Settings search and grouped Appearance |
+| 3d.1 [Save Store apps](features/store-saved.md), [filter installed apps](features/installed-filters.md), [select files and copy paths](features/file-selection.md), [manage shortcuts](features/links.md) | `feature/everyday-tools` | Interface | ✅ |
 
 - Files remembers the sort field and direction per location. Settings can hide Recents, pause recording and clear history ✅.
 - Desktop icons and widgets share the space above the Dock. Matching top pills show server and Tailscale status. Chromium covers saved overlaps, dragging and narrow tablet chrome ✅.

@@ -2,7 +2,8 @@ import { Screenshots } from "./Screenshots";
 import { StoreVerification } from "./StoreVerification";
 import { StoreGuide } from "./StoreGuide";
 import { SELECTION, selectionGuide } from "./selection";
-import { CircleAlert } from "@/design/icons";
+import { sameRecipe, useSavedApps } from "./SavedApps";
+import { CircleAlert, FolderPin, Check } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
 import { StoreIcon } from "./StoreIcon";
 import { Badge, Button, Card, EmptyState, LoadingView, Section } from "@/design";
@@ -29,6 +30,8 @@ export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: strin
 }
 
 function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: string) => void }) {
+  const { items, toggle, temporary } = useSavedApps();
+  const saved = items.some((item) => sameRecipe(item, app));
   const glyph = appGlyph(app.category);
   const guide = selectionGuide(app);
   const images = app.screenshots.length || !app.thumbnail ? app.screenshots : [app.thumbnail];
@@ -50,6 +53,12 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
             </p>
             <div className={styles.heroActions}>
               <GetButton app={app} size="md" />
+              <Button aria-pressed={saved} title={t(saved ? "apps.store.saved.removeNamed" : "apps.store.saved.addHint", { name: app.name })}
+                variant={saved ? "plain" : "secondary"} icon={saved ? <Check aria-hidden="true" /> : <FolderPin aria-hidden="true" />}
+                onClick={() => toggle(app)}>
+                {t(saved ? "apps.store.saved.on" : "apps.store.saved.add")}
+              </Button>
+              {temporary && <span role="status">{t("apps.store.saved.temporary")}</span>}
             </div>
           </div>
         </div>

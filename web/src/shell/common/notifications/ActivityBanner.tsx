@@ -14,21 +14,17 @@ import styles from "./Activity.module.css";
 export function ActivityBanner() {
   const activity = useActivity();
   const [hidden, hide] = useState<string | null>(null);
+  if (!activity) return null;
   return (
-    <Toast.Provider label={t("activity.title")} swipeDirection="up" duration={6000}>
-      {activity && (
-        <Toast.Root
-          key={activity.key} type="background" className={cx(styles.banner, "material-thick sq")}
-          open={hidden !== activity.key} onOpenChange={(open) => !open && hide(activity.key)}
-        >
-          <BannerContent activity={activity} onView={() => hide(activity.key)} />
-          <Toast.Close asChild>
-            <IconButton size="sm" variant="ghost" label={t("activity.hide")}><X aria-hidden="true" /></IconButton>
-          </Toast.Close>
-        </Toast.Root>
-      )}
-      <Toast.Viewport label={t("activity.title")} className={styles.viewport} />
-    </Toast.Provider>
+    <Toast.Root
+      key={activity.key} type="background" className={cx(styles.banner, "material-thick sq")}
+      open={hidden !== activity.key} onOpenChange={(open) => !open && hide(activity.key)}
+    >
+      <BannerContent activity={activity} onView={() => hide(activity.key)} />
+      <Toast.Close asChild>
+        <IconButton size="sm" variant="ghost" label={t("activity.hide")}><X aria-hidden="true" /></IconButton>
+      </Toast.Close>
+    </Toast.Root>
   );
 }
 

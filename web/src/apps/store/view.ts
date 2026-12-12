@@ -3,6 +3,7 @@ export type StoreView =
   | { kind: "discover" }
   | { kind: "directory"; category: string; query: string }
   | { kind: "all" }
+  | { kind: "saved" }
   | { kind: "installed" }
   | { kind: "updates" }
   | { kind: "sources" }

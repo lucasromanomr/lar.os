@@ -8,7 +8,7 @@ import type { EntryHandlers } from "../entryMenu";
 import { ColumnView } from "./ColumnView";
 
 const item = (path: string, kind: FileEntry["kind"] = "file"): FileEntry => ({ name: path.split("/").pop() ?? path, path, kind, sizeBytes: 2048, modified: "2026-12-10T00:00:00Z" });
-const selection: Selection = { paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
+const selection: Selection = { selecting: false, begin: vi.fn(), done: vi.fn(), paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
 const handlers = { onOpen: vi.fn(), isPinned: () => false, stopNetworkFor: () => undefined } as unknown as EntryHandlers;
 
 describe("ColumnView", () => {

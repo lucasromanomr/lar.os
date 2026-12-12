@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ContextMenuArea, SearchField, useMediaQuery } from "@/design";
+import { Button, ContextMenuArea, Dialog, TextArea, SearchField, useMediaQuery } from "@/design";
 import { filesApi } from "@/api/files";
 import type { NewImport } from "@/api/imports";
 import { t } from "@/i18n";
@@ -15,6 +15,7 @@ import type { HistoryNav } from "../hooks/useHistoryNav";
 import { isReadOnlyPath } from "@/api/spaces";
 import { canImportFrom } from "../lib/imports";
 import { readOnlyHandlers } from "../lib/readOnly";
+import { selectionSummary } from "../lib/selection";
 import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
 import { EntrySheets } from "./EntrySheets";
@@ -88,9 +89,10 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
     onUploadTags: canConfigureRules(path) ? () => setEditingRules(path) : undefined,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
+  const narrow = compact || tapOpens;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
-  const counted = selected.length > 0 ? t("files.count.selected", { n: selected.length, total: shown }) : countText(shown);
-  const subtitle = ops.busy ?? counted;
+  const counted = selected.length || selection.selecting ? selectionSummary(selected, folder.entries.length, narrow) : countText(shown);
+  const subtitle = ops.busy ?? entry.paths.copied ?? counted;
   const createMissing = isFavorite(path) && path ? () => void filesApi.mkdir(path).then(folder.listing.reload, () => onNotice(t("files.error.generic"))) : undefined;
 
   return (
@@ -99,10 +101,10 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         leading={leading}
         title={<PathTitle path={path} title={title} nav={nav} />}
         subtitle={folder.listing.items ? subtitle : undefined}
-        actions={<FolderActions folder={folder} narrow={compact} columnsFit={columnsFit} {...background} />}
-        below={compact || folder.query ? (
+        actions={<FolderActions folder={folder} entries={handlers} narrow={narrow} columnsFit={columnsFit} {...background} />}
+        below={narrow || folder.query ? (
           <>
-            {compact && <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} />}
+            {narrow && <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} />}
             {folder.query && !collection && <SearchBar folder={folder} />}
           </>
         ) : undefined}
@@ -114,6 +116,12 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
           <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} leaving={actions.leaving} drop={drop} onCreateMissing={createMissing} onOpenDir={columnsFit ? (to) => nav.go({ kind: "dir", path: to }) : undefined} />
         </section>
       </ContextMenuArea>
+      {entry.paths.manual && (
+        <Dialog open onOpenChange={entry.paths.dismiss} title={t("files.selection.paths")} description={t("files.selection.manual")}
+          actions={<Button variant="primary" onClick={entry.paths.dismiss}>{t("common.close")}</Button>}>
+          <TextArea label={t("files.selection.paths")} hideLabel readOnly value={entry.paths.manual} onFocus={(event) => event.currentTarget.select()} />
+        </Dialog>
+      )}
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
       {actions.confirmTrash && <TrashConfirm {...actions.confirmTrash} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}

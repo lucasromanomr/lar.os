@@ -1,4 +1,5 @@
-import { Download, Layers, LayoutGrid, Package, Sparkles } from "@/design/icons";
+import { useSavedApps } from "./SavedApps";
+import { Download, FolderPin, Layers, LayoutGrid, Package, Sparkles } from "@/design/icons";
 import type { IconComponent } from "@/design/icons";
 import type { StoreCategoryDto } from "@/api/apps";
 import { AppIcon, SearchField, Sidebar, SidebarItem, SidebarSection, type Tone } from "@/design";
@@ -21,9 +22,11 @@ type Entry = { view: StoreView; label: MessageKey; icon: IconComponent; tone: To
 
 /** Search on top, then Discover, the store's own lists and every category with its app count. */
 export function StoreSidebar({ view, categories, counts, search, onSearch, onNavigate }: Props) {
+  const saved = useSavedApps();
   const entries: Entry[] = [
     { view: { kind: "discover" }, label: "apps.store.discover", icon: Sparkles, tone: "blue" },
     { view: { kind: "all" }, label: "apps.store.all", icon: LayoutGrid, tone: "indigo" },
+    { view: { kind: "saved" }, label: "apps.store.saved", icon: FolderPin, tone: "purple", count: saved.items.length },
     { view: { kind: "installed" }, label: "apps.store.installed", icon: Package, tone: "green", count: counts.installed },
     { view: { kind: "updates" }, label: "apps.store.updates", icon: Download, tone: "orange", count: counts.updates },
     { view: { kind: "sources" }, label: "apps.store.sources", icon: Layers, tone: "graphite" },

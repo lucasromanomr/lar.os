@@ -13,16 +13,16 @@ import { UploadRow } from "./UploadRow";
 const entry = (name: string, kind: FileEntry["kind"] = "file"): FileEntry => ({ name, path: `Docs/${name}`, kind, sizeBytes: 2048, modified: "2026-12-10T12:00:00Z" });
 const handlers: EntryHandlers = {
   onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onVersions: vi.fn(), onOpenWith: vi.fn(), onTags: vi.fn(), onDuplicate: vi.fn(),
-  onCompress: vi.fn(), onExtract: vi.fn(), onCopy: vi.fn(), onCut: vi.fn(), onShareNetwork: vi.fn(),
+  onCompress: vi.fn(), onExtract: vi.fn(), onCopy: vi.fn(), onCopyPaths: vi.fn(), onCut: vi.fn(), onShareNetwork: vi.fn(),
   onAddToSidebar: vi.fn(), isPinned: (path) => path === "Docs/Pinned",
   stopNetworkFor: (path) => (path === "Docs/Shared" ? vi.fn() : undefined),
 };
-const selection: Selection = { paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
+const selection: Selection = { selecting: false, begin: vi.fn(), done: vi.fn(), paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
 const labels = (items: MenuItem[]) => items.map((i) => (i.kind === "separator" ? "—" : i.label));
 
 describe("entry menu", () => {
   it("offers single-item actions for one item", () => {
-    const edit = ["Duplicate", "—", "Copy", "Cut"];
+    const edit = ["Duplicate", "—", "Copy", "Copy Path", "Cut"];
     expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual([
       "Open", "Open With…", "Download", "Get Info", "Previous Versions…", "Rename…", "—", edit[0], "Compress “a.txt”", ...edit.slice(1), "—", "Share Link…", "—", "Tags…", "—", "Move to Trash",
     ]);
@@ -58,7 +58,10 @@ describe("entry menu", () => {
   it("acts on the whole selection when the item is part of it", () => {
     const selected = [entry("a.txt"), entry("b.txt")];
     const items = entryItems(selected[0]!, selected, handlers);
-    expect(labels(items)).toEqual(["Download", "—", "Duplicate", "Compress 2 Items", "—", "Copy", "Cut", "—", "Tags…", "—", "Move to Trash"]);
+    expect(labels(items)).toEqual(["Download", "—", "Duplicate", "Compress 2 Items", "—", "Copy", "Copy Paths", "Cut", "—", "Tags…", "—", "Move to Trash"]);
+    const copyPaths = items.find((item) => item.kind !== "separator" && item.label === "Copy Paths");
+    if (copyPaths && copyPaths.kind !== "separator") copyPaths.onSelect();
+    expect(handlers.onCopyPaths).toHaveBeenCalledWith(selected);
     const trash = items.at(-1);
     if (trash && trash.kind !== "separator") trash.onSelect();
     expect(handlers.onTrash).toHaveBeenCalledWith(selected);

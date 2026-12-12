@@ -7,6 +7,7 @@ import { useAppHost } from "../host";
 import { DEFAULT_OPTIONS, storeInstalledCount, updatesByStoreId, type ListOptions } from "./filters";
 import { InstalledContext, SourcesContext, UpdatesContext } from "./installed";
 import { categoryName, installedByStoreId, searchTerm } from "./logic";
+import { SavedApps } from "./SavedApps";
 import { StoreSidebar } from "./StoreSidebar";
 import { useAppsOverview, useAppUpdates } from "@/lib/appJobs/useAppsOverview";
 import { useAsync } from "@/lib/useAsync";
@@ -23,6 +24,10 @@ import styles from "./Store.module.css";
  * field in the header and the category list on Discover.
  */
 export function Store() {
+  return <SavedApps><StorePanels /></SavedApps>;
+}
+
+function StorePanels() {
   const host = useAppHost();
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
@@ -116,7 +121,7 @@ export function Store() {
   );
 }
 
-const LIST_TITLES = { all: "apps.store.all", installed: "apps.store.installed", updates: "apps.store.updates", sources: "apps.store.sources", directory: "apps.store.directory", discover: "apps.store.discover" } as const;
+const LIST_TITLES = { all: "apps.store.all", saved: "apps.store.saved", installed: "apps.store.installed", updates: "apps.store.updates", sources: "apps.store.sources", directory: "apps.store.directory", discover: "apps.store.discover" } as const;
 
 /** The header title of a view. */
 function viewTitle(view: StoreView): string {

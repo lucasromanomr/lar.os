@@ -20,7 +20,7 @@ export function Toolbar({ leading, title, subtitle, actions, below }: ToolbarPro
         <div className={styles.leading}>{leading}</div>
         <div className={styles.titles}>
           {title}
-          {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+          {subtitle && <p className={styles.subtitle} role="status" aria-atomic="true">{subtitle}</p>}
         </div>
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

@@ -18,6 +18,23 @@ describe("useSelection", () => {
     expect(selected(result.current.paths)).toEqual(["Docs/a", "Docs/c"]);
   });
 
+  it("toggles repeated taps until Done or a change of folder", () => {
+    const { result, rerender } = renderHook(({ dir }) => useSelection(dir), { initialProps: { dir: "Docs" } });
+    act(() => result.current.begin());
+    act(() => result.current.click("Docs/a"));
+    act(() => result.current.click("Docs/b"));
+    expect(selected(result.current.paths)).toEqual(["Docs/a", "Docs/b"]);
+    act(() => result.current.click("Docs/a"));
+    expect(selected(result.current.paths)).toEqual(["Docs/b"]);
+    act(() => result.current.done());
+    expect(result.current.paths.size).toBe(0);
+    expect(result.current.selecting).toBe(false);
+    act(() => result.current.begin());
+    rerender({ dir: "Photos" });
+    rerender({ dir: "Docs" });
+    expect(result.current.selecting).toBe(false);
+  });
+
   it("right-click keeps a selection that holds the item and replaces one that does not", () => {
     const { result } = renderHook(() => useSelection("Docs"));
     act(() => result.current.click("Docs/a"));

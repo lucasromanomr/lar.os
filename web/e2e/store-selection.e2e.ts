@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import pt from "../src/i18n/pt-BR.json" with { type: "json" };
 import copy from "../src/i18n/store-selection.json" with { type: "json" };
 import directory from "../src/apps/store/directory.json" with { type: "json" };
@@ -41,12 +41,33 @@ async function openSelection(page: Page) {
   await page.goto("/?open=store");
 }
 
+async function savedRecipe({ page }: { page: Page }, info: TestInfo) {
+  await openSelection(page);
+  await page.getByRole("button", { name: /Excalidraw/ }).first().click();
+  const save = page.getByRole("button", { name: pt["apps.store.saved.add"], exact: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.press("Enter");
+  const saved = page.getByRole("button", { name: pt["apps.store.saved.on"], exact: true });
+  await expect(saved).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/?open=store");
+  await page.getByRole("button", { name: pt["apps.store.saved"] + " 1", exact: true }).click();
+  await expect(page.getByRole("listitem", { name: "Excalidraw" })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Memos" })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("saved.png") });
+  await page.getByRole("button", { name: /Excalidraw/ }).first().click();
+  await saved.click();
+  await page.getByRole("button", { name: pt["common.back"], exact: true }).click();
+  await expect(page.getByText(pt["apps.store.saved.empty"])).toBeVisible();
+}
+
 for (const viewport of [
   { width: 390, height: 844 }, { width: 768, height: 1024 },
   { width: 820, height: 1180 }, { width: 1440, height: 900 },
 ]) {
   test.describe(`Bundled store at ${viewport.width}px`, () => {
     test.use({ viewport, hasTouch: viewport.width < 1000, isMobile: viewport.width < 640, locale: "pt-BR", reducedMotion: "reduce" });
+
+    test("saves a built-in recipe, opens it after a reload and removes it without installing", savedRecipe);
 
     test("browses editorial picks and installable apps with working device guides", async ({ page }, info) => {
       await openSelection(page);

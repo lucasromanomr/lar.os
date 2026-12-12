@@ -1,29 +1,33 @@
 import { ArrowUp, Boxes, Container } from "@/design/icons";
 import type { AppUpdateDto } from "@/api/appJobs";
-import type { AppDto, AppsOverviewDto } from "@/api/apps";
+import type { ReactNode } from "react";
+import type { AppDto } from "@/api/apps";
+import type { AppResults } from "./filterInstalled";
 import { AppIcon, Badge, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
 import { AppMenuArea, type AppMenuContext } from "./menu/AppMenuArea";
 import { InstallRow } from "./InstallRow";
 import { JobIcon } from "@/lib/appJobs/PresenceIcon";
-import { activeJob, pendingInstalls, phaseKey, type JobsByApp } from "@/lib/appJobs/jobs";
+import { activeJob, phaseKey, type JobsByApp } from "@/lib/appJobs/jobs";
 import { presenceBadge } from "@/lib/appJobs/presence";
 import styles from "./Installed.module.css";
 
 type Props = {
-  data: AppsOverviewDto;
+  results: AppResults;
+  controls: ReactNode;
   menu: AppMenuContext;
   selected: { kind: "app"; id: string } | { kind: "other" } | null;
   onSelect: (selection: { kind: "app"; id: string } | { kind: "other" }) => void;
 };
 
 /** Every app with its state (or an "Update" badge) and its context menu, then the loose containers. */
-export function InstalledSidebar({ data, menu, selected, onSelect }: Props) {
+export function InstalledSidebar({ results, controls, menu, selected, onSelect }: Props) {
+  const { apps, pending, otherCount } = results;
   return (
-    <Sidebar label={t("apps.installed")}>
-      <SidebarSection title={t("installed.apps")}>
-        {pendingInstalls(menu.jobs, data.apps).map((job) => <InstallRow key={job.id} job={job} sidebar />)}
-        {data.apps.map((app, i) => (
+    <Sidebar label={t("apps.installed")} header={controls}>
+      {(apps.length > 0 || pending.length > 0) && <SidebarSection title={t("installed.apps")}>
+        {pending.map((job) => <InstallRow key={job.id} job={job} sidebar />)}
+        {apps.map((app, i) => (
           <AppMenuArea key={app.id} app={app} menu={menu} index={i}>
             <SidebarItem
               label={app.name}
@@ -34,13 +38,13 @@ export function InstalledSidebar({ data, menu, selected, onSelect }: Props) {
             />
           </AppMenuArea>
         ))}
-      </SidebarSection>
-      {data.otherContainers.length > 0 && (
+      </SidebarSection>}
+      {otherCount > 0 && (
         <SidebarSection title={t("installed.more")}>
           <SidebarItem
             label={t("installed.other")}
             icon={<AppIcon icon={Container} tone="graphite" size={28} />}
-            trailing={data.otherContainers.length}
+            trailing={otherCount}
             selected={selected?.kind === "other"}
             onSelect={() => onSelect({ kind: "other" })}
           />

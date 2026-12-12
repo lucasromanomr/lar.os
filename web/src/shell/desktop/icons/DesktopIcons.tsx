@@ -1,11 +1,10 @@
 import { Boxes } from "@/design/icons";
 import { type PointerEvent, useRef, useState } from "react";
 import type { AppDto } from "@/api/apps";
-import type { Link } from "@/api/links";
 import { AppIcon, ContextMenuArea, cx } from "@/design";
 import { t } from "@/i18n";
 import { RemoveDialog } from "@/apps/installed/manage/RemoveDialog";
-import { LinkDialog } from "../../common/links/LinkDialog";
+import { useLinkActions } from "../../common/links/useLinkActions";
 import { LinkPicture } from "../../common/links/LinkPicture";
 import { PresenceIcon } from "@/lib/appJobs/PresenceIcon";
 import { iconFacts } from "../../common/presence/useAppIcons";
@@ -33,7 +32,7 @@ export function DesktopIcons({ icons, target, drop, scale }: Props) {
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; cell: Cell | null } | null>(null);
   const { layer, release } = useSettle<HTMLDivElement>();
   const [removing, setRemoving] = useState<AppDto | null>(null);
-  const [editing, setEditing] = useState<Link | null>(null);
+  const links = useLinkActions();
   const dragged = useRef(false);
   const dock = useKept();
 
@@ -70,7 +69,7 @@ export function DesktopIcons({ icons, target, drop, scale }: Props) {
         const moving = drag?.id === icon.id;
         const { x, y } = cellToScreen(icon.cell, scale);
         return (
-          <ContextMenuArea key={icon.id} items={iconMenu(icon, dock, setRemoving, setEditing)}>
+          <ContextMenuArea key={icon.id} items={iconMenu(icon, dock, setRemoving, links.run)}>
             <button
               type="button"
               data-settle={icon.id}
@@ -86,7 +85,7 @@ export function DesktopIcons({ icons, target, drop, scale }: Props) {
           </ContextMenuArea>
         );
       })}
-      {editing && <LinkDialog link={editing} onClose={() => setEditing(null)} />}
+      {links.dialog}
       {removing && <RemoveDialog app={removing} open onOpenChange={(open) => !open && setRemoving(null)} />}
     </div>
   );

@@ -5,6 +5,7 @@ import { findApp } from "@/apps/registry";
 import { UpdateProgressProvider } from "@/lib/updateProgress/UpdateProgressProvider";
 import { PwaPrompts } from "@/pwa/PwaPrompts";
 import { ApprovalPrompt } from "./common/approvals/ApprovalPrompt";
+import { ShellToasts } from "./common/notifications/ShellToasts";
 import { ActivityProvider } from "./common/notifications/ActivityProvider";
 import { AppIconsProvider } from "./common/presence/useAppIcons";
 import { useServerSettings } from "./common/useServerSettings";
@@ -25,11 +26,14 @@ export function Shell(props: ShellProps) {
       <ApprovalPrompt />
     </AppIconsProvider>
   );
-  if (props.user.role !== "admin") return content;
   return (
-    <UpdateProgressProvider key={props.user.username}>
-      <ActivityProvider>{content}</ActivityProvider>
-    </UpdateProgressProvider>
+    <ShellToasts key={props.user.username}>
+      {props.user.role === "admin" ? (
+        <UpdateProgressProvider>
+          <ActivityProvider>{content}</ActivityProvider>
+        </UpdateProgressProvider>
+      ) : content}
+    </ShellToasts>
   );
 }
 

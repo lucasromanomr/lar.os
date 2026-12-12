@@ -35,7 +35,7 @@ export function ColumnView(props: ColumnViewProps) {
   }, [end]);
 
   const click = (entry: FileEntry, base: (event: MouseEvent) => void) => (event: MouseEvent) => {
-    if (entry.kind === "dir" && !(event.metaKey || event.ctrlKey || event.shiftKey)) {
+    if (!props.selection.selecting && entry.kind === "dir" && !(event.metaKey || event.ctrlKey || event.shiftKey)) {
       event.stopPropagation();
       handlers.onOpen(entry);
     } else base(event);

@@ -8,7 +8,8 @@ Put the web pages someone opens often next to the apps: the router, a printer, a
 - **iPhone and iPad**: the links follow the apps on the home screen in the same grid.
 - **Open**: a click (or tap) uses the selected mode in [Windows for shortcuts](shortcut-windows.md), without giving the page access back to LarOS (`noopener noreferrer`).
 - **Add**: the last tile on the desktop ("Add link"), or "Add link" in the account menu of the home screen. Each link has a name and an address. An address typed without a scheme, such as `router.local`, `localhost:3000` or `192.168.1.1:8080`, gets `https://` in front.
-- **Edit and remove**: right-click on the desktop or a long press on the home screen offers Open, the other opening modes for a single visit, Edit and Remove.
+- **Copy address** appears in the shortcut menu on right-click or long press. Copy the address the shortcut opens on this device, including the path, query and fragment. Show a confirmation without the URL. If the clipboard is unavailable, show a read-only field for manual copying.
+- **Edit and remove** share the same menu. Confirm removal by name. A failed request leaves the shortcut in place and offers another attempt. Only remove the shortcut from the account, leaving any installed app and its files intact.
 - Signing out forgets the list in the page. The next account loads its own.
 
 ## Opening from any address

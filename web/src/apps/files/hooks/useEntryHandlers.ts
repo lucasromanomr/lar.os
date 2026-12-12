@@ -8,6 +8,7 @@ import { useClip } from "../lib/clipboard";
 import { addPlace } from "../lib/sidebarPlaces";
 import { isAudio, isPdf, isPreviewable, isVideo } from "../lib/fileType";
 import { opensAsText } from "../lib/openWith";
+import { useCopyPaths } from "./useCopyPaths";
 import type { EntryOps } from "./useEntryOps";
 import type { FileActions } from "./useFileActions";
 import type { HistoryNav } from "./useHistoryNav";
@@ -24,6 +25,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
   const [preview, setPreview] = useState<string | null>(null);
   const [tagging, setTagging] = useState<FileEntry[] | null>(null);
   const clip = useClip();
+  const paths = useCopyPaths(onError);
 
   const places = useSidebarPlaces();
   const handlers: EntryHandlers = {
@@ -48,6 +50,7 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     onCompress: (group) => void ops.compress(group),
     onExtract: (entry) => void ops.extract(entry),
     onCopy: ops.copy,
+    onCopyPaths: paths.copyPaths,
     onCut: ops.cut,
     onAddToSidebar: (dir) => savePlaces(addPlace(places, dir.path), () => onError(t("files.sidebar.saveFailed"))),
     isPinned: (path) => places.includes(path),
@@ -57,5 +60,5 @@ export function useEntryHandlers(entries: readonly FileEntry[], nav: HistoryNav,
     },
     onPasteInto: clip ? (dir) => void ops.paste(dir.path) : undefined,
   };
-  return { handlers, sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste: clip !== null };
+  return { handlers, paths, sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste: clip !== null };
 }
