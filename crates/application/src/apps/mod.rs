@@ -21,6 +21,7 @@ mod install_env;
 mod install_store_app;
 mod job_board;
 mod job_handle;
+mod job_notification;
 mod list_apps;
 mod list_apps_usage;
 mod list_jobs;
@@ -31,6 +32,7 @@ mod remove_app;
 mod repair_app_permissions;
 mod reset_app_compose;
 mod rollback_app;
+mod rollback_images;
 mod runtime;
 mod runtime_failure;
 mod runtime_owner;
@@ -50,6 +52,8 @@ pub(crate) mod fakes;
 mod fakes_settings;
 #[cfg(test)]
 mod fakes_world;
+#[cfg(test)]
+mod image_tags_tests;
 #[cfg(test)]
 mod job_board_tests;
 

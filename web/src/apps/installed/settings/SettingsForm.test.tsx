@@ -5,9 +5,9 @@ import type { AppSettingsDto } from "@/api/appJobs";
 import { SettingsForm } from "./SettingsForm";
 
 const api = vi.hoisted(() => ({ saveSettings: vi.fn() }));
-vi.mock("@/api/appJobs", () => ({ jobsApi: api }));
+vi.mock("@/api/appJobs", () => ({ jobsApi: api, canStreamEvents: false }));
 
-const initial: AppSettingsDto = { autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", binds: ["/DATA/Media"],
+const initial: AppSettingsDto = { autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", imageTags: [], binds: ["/DATA/Media"],
   displayName: null, iconUrl: null, ports: [], env: [], volumes: [], labels: [], services: ["web"], filePorts: [], fileServices: [], notes: null };
 
 const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
@@ -75,7 +75,7 @@ describe("SettingsForm image updates", () => {
 });
 
 it("refreshes clean runtime fields after a rollback and keeps inherited read-only folders locked", () => {
-  const file = { service: "web", restart: null, memory: "128m", network: "default" as const, env: [], labels: [], binds: [{ index: 0, readOnly: true }] };
+  const file = { service: "web", imageTag: "latest", restart: null, memory: "128m", network: "default" as const, env: [], labels: [], binds: [{ index: 0, readOnly: true }] };
   const form = (memoryMib: number | null) => <SettingsForm appId="web" initial={{ ...initial, memoryMib, fileServices: [file] }} gpu={null} busy={false} />;
   const { rerender } = render(form(512));
   const memory = screen.getByLabelText("Memory limit") as HTMLInputElement;

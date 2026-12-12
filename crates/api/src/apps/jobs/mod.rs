@@ -60,7 +60,8 @@ pub use plan::{InstallPreviewDto, PlannedPortDto};
 pub use plan_env_dto::{EnvNeedDto, PlannedEnvDto};
 pub use repair_permissions::RepairPermissionsDto;
 pub use settings_advanced_dto::{
-    EnvOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto, VolumeOverrideDto,
+    EnvOverrideDto, ImageTagOverrideDto, LabelOverrideDto, PortOverrideDto, PortProtocolDto,
+    VolumeOverrideDto,
 };
 pub use settings_defaults_dto::{ServiceBindDto, ServiceDefaultsDto, ServiceNetworkDto};
 pub use settings_dto::{

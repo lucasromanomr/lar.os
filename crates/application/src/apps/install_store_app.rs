@@ -110,7 +110,7 @@ async fn check_store_images(rt: &AppsRuntime, file: &ComposeFile) -> Result<(), 
     Ok(())
 }
 
-async fn check_downloaded_images(rt: &AppsRuntime, file: &ComposeFile) -> Result<(), DomainError> {
+pub(super) async fn check_downloaded_images(rt: &AppsRuntime, file: &ComposeFile) -> Result<(), DomainError> {
     let platform = format!("linux/{}", rt.defaults.arch);
     for (_, image) in file.images() {
         if let Some(found) = rt

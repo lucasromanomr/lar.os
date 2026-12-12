@@ -5,10 +5,10 @@ import type { AppSettingsDto } from "@/api/appJobs";
 import { OverridesSection } from "./OverridesSection";
 
 const api = vi.hoisted(() => ({ saveSettings: vi.fn() }));
-vi.mock("@/api/appJobs", () => ({ jobsApi: api }));
+vi.mock("@/api/appJobs", () => ({ jobsApi: api, canStreamEvents: false }));
 
 const settings: AppSettingsDto = {
-  autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", binds: [],
+  autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", imageTags: [], binds: [],
   displayName: null, iconUrl: null, ports: [], env: [{ service: "web", name: "TOKEN", value: "s3cret" }], volumes: [], labels: [], services: ["web"], filePorts: [], fileServices: [], notes: null,
 };
 
@@ -52,7 +52,7 @@ describe("OverridesSection", () => {
 });
 
 describe("Compose entries", () => {
-  const file = { service: "web", restart: null, memory: null, network: "default" as const, env: ["TOKEN", "TZ"], labels: ["lar.id", "title"], binds: [{ index: 0, readOnly: true }] };
+  const file = { service: "web", imageTag: "latest", restart: null, memory: null, network: "default" as const, env: ["TOKEN", "TZ"], labels: ["lar.id", "title"], binds: [{ index: 0, readOnly: true }] };
   const port = { service: "web", hostPort: 8080, containerPort: 80, protocol: "tcp" as const };
   const initial = { ...settings, fileServices: [file], filePorts: [port], binds: ["/private"] };
 

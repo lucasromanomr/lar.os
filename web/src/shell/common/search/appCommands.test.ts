@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AppDto } from "@/api/apps";
 import type { Link } from "@/api/links";
+import { queuedJob } from "@/lib/appJobs/queued";
 import { installedCommands, linkCommands } from "./appCommands";
 import { rank } from "./rank";
 
@@ -34,6 +35,27 @@ describe("installedCommands", () => {
     const commands = installedCommands([app("jellyfin", "running")], spy);
     commands.find((c) => c.id === "logs:jellyfin")?.run();
     expect(spy.settings).toHaveBeenCalledWith("jellyfin", "logs");
+  });
+
+  it("shows the live log instead of offering conflicting actions while the app is busy", () => {
+    const spy = actions();
+    const jobs = new Map([["notes", queuedJob({ jobId: 42, appId: "notes" }, "reconfigure")]]);
+    const commands = installedCommands([app("notes", "running")], spy, jobs);
+    expect(commands).toHaveLength(1);
+    commands[0]?.run();
+    expect(spy.settings).toHaveBeenCalledWith("notes", "joblog");
+    expect(spy.open).not.toHaveBeenCalled();
+  });
+
+  it("finds an install by name and includes it only once after it joins the installed list", () => {
+    const spy = actions();
+    const job = queuedJob({ jobId: 4, appId: "notes" }, "install", { name: "Paper" });
+    const jobs = new Map([["notes", job]]);
+    const [hit] = rank(installedCommands([], spy, jobs), "paper");
+    expect(hit?.job).toBe(job);
+    hit?.run();
+    expect(spy.settings).toHaveBeenCalledWith("notes", "joblog");
+    expect(installedCommands([app("notes", "running")], spy, jobs)).toHaveLength(1);
   });
 
   it("cannot restart an app whose containers are gone", () => {

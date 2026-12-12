@@ -47,9 +47,9 @@ async fn reads_default_settings() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "binds": [],
+        json!({"autoUpdate": false, "restart": "file", "memoryMib": null, "readOnly": [], "network": "default", "gpu": "none", "imagePolicy": "follow", "imageTags": [], "binds": [],
             "displayName": null, "iconUrl": null, "openInWindow": false, "ports": [], "env": [], "volumes": [], "labels": [],
-            "fileServices": [{"service": "web", "restart": null, "memory": null, "network": "default", "env": ["TOKEN", "MODE"], "labels": [], "binds": []}],
+            "fileServices": [{"service": "web", "imageTag": "1", "restart": null, "memory": null, "network": "default", "env": ["TOKEN", "MODE"], "labels": [], "binds": []}],
             "services": ["web"], "filePorts": [{"service": "web", "containerPort": 80, "protocol": "tcp", "hostPort": 8080}], "notes": null})
     );
     let (status, _) = send(&app(&world), "GET", "/api/v1/apps/ghost/settings", None).await;
@@ -85,7 +85,7 @@ async fn settings_report_only_safe_fields_from_the_base_file() {
     assert_eq!(
         summary,
         &json!([{
-            "service": "web", "restart": "always", "memory": "128m", "network": "host",
+            "service": "web", "imageTag": "latest", "restart": "always", "memory": "128m", "network": "host",
             "env": ["TOKEN"], "labels": ["route"], "binds": [{"index": 0, "readOnly": true}]
         }])
     );
@@ -120,11 +120,41 @@ async fn patches_settings_and_starts_a_job_when_containers_change() {
 }
 
 #[tokio::test]
+async fn changes_one_tag_and_keeps_it_on_unrelated_patches() {
+    let world = World::new();
+    world.install("web");
+    let app = app(&world);
+    let uri = "/api/v1/apps/web/settings";
+    let tags = json!([{"service": "web", "tag": "1.5"}]);
+    let (status, saved) = send(&app, "PATCH", uri, Some(json!({"imageTags": tags}))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["job"]["appId"], "web");
+    assert_eq!(saved["settings"]["imageTags"], tags);
+    assert_eq!(saved["settings"]["fileServices"][0]["imageTag"], "1");
+    let task = world.tasks.lock().unwrap().pop().unwrap();
+    task.await;
+    let (_, body) = send(&app, "GET", "/api/v1/apps/web/versions", None).await;
+    assert_eq!(body["services"][0]["tag"], "1.5");
+    let (_, saved) = send(&app, "PATCH", uri, Some(json!({"autoUpdate": true}))).await;
+    assert_eq!(saved["settings"]["imageTags"], tags);
+    assert!(saved["job"].is_null());
+    let (status, reset) = send(&app, "PATCH", uri, Some(json!({"imageTags": []}))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reset["settings"]["imageTags"], json!([]));
+    assert_eq!(reset["settings"]["fileServices"][0]["imageTag"], "1");
+    assert_eq!(reset["job"]["appId"], "web");
+}
+
+#[tokio::test]
 async fn rejects_bad_settings() {
     let world = World::new();
     world.install("web");
     let app = app(&world);
     for (bad, code) in [
+        (
+            json!({"imageTags": [{"service": "web", "tag": "repo:tag"}]}),
+            "app_image_tag_invalid",
+        ),
         (json!({"memoryMib": 4}), "app_memory_limit_range"),
         (json!({"readOnly": ["/etc"]}), "app_folder_not_mounted"),
         (json!({"displayName": "   "}), "app_name_length"),

@@ -5,7 +5,9 @@ import { jobsApi, type AppUpdateDto } from "@/api/appJobs";
 import { Button } from "@/design";
 import { t } from "@/i18n";
 import { openAppSettings } from "../installed/openAppSettings";
-import { appAddress } from "@/lib/serverUrl/serverAddresses";
+import { appPage, openAppPage } from "@/lib/appMenu";
+import { noteStarted } from "@/lib/appJobs/appEvents";
+import { queuedJob } from "@/lib/appJobs/queued";
 import styles from "./GetButton.module.css";
 
 type Props = { app: AppDto; update: AppUpdateDto | undefined; size: "sm" | "md" | "lg"; onStarted: (jobId: number) => void };
@@ -16,24 +18,35 @@ type Props = { app: AppDto; update: AppUpdateDto | undefined; size: "sm" | "md" 
  */
 export function InstalledButton({ app, update, size, onStarted }: Props) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (update) {
     const start = () => {
       if (update.approvalRequired) return openAppSettings(app.id);
+      setFailed(false);
       setBusy(true);
       jobsApi.update(app.id).then(
-        (ticket) => onStarted(ticket.jobId),
-        () => setBusy(false),
+        (ticket) => {
+          noteStarted(queuedJob(ticket, "update", app));
+          onStarted(ticket.jobId);
+          setBusy(false);
+        },
+        () => (setBusy(false), setFailed(true)),
       );
     };
     return (
-      <Button size={size} variant="primary" className={styles.action} disabled={busy} icon={<RefreshCw aria-hidden="true" />} onClick={start}>
-        {t("apps.store.update")}
-      </Button>
+      <>
+        <Button size={size} variant="primary" className={styles.action} disabled={busy} title={failed ? t("installed.actionFailed") : undefined} icon={<RefreshCw aria-hidden="true" />} onClick={start}>
+          {t(failed ? "common.retry" : "apps.store.update")}
+        </Button>
+        {failed && <span role="alert" className="sr-only">{t("installed.actionFailed")}</span>}
+      </>
     );
   }
-  const url = appAddress(app);
+  if (!appPage(app)) {
+    return <Button size={size} className={styles.action} onClick={() => openAppSettings(app.id)}>{t("apps.store.manage")}</Button>;
+  }
   return (
-    <Button size={size} variant="secondary" className={styles.action} disabled={!url} icon={<ExternalLink aria-hidden="true" />} onClick={() => url && window.open(url, "_blank", "noopener")}>
+    <Button size={size} variant="secondary" className={styles.action} icon={<ExternalLink aria-hidden="true" />} onClick={() => openAppPage(app)}>
       {t("apps.store.open")}
     </Button>
   );

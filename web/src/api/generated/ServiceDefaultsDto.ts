@@ -18,4 +18,4 @@ env: Array<string>,
 /**
  * Keys only.
  */
-labels: Array<string>, binds: Array<ServiceBindDto>, };
+labels: Array<string>, binds: Array<ServiceBindDto>, imageTag: string | null, };

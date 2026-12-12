@@ -6,6 +6,7 @@ import { t } from "@/i18n";
 import { ComposeEntries } from "./ComposeEntries";
 import { RowFields } from "./RowFields";
 import { emptyRow, listPatch, listValid, MAX_ROWS, removeAt, replaceAt, rowError, rowsOf, type ListKind, type RowsOf } from "./rows";
+import { SaveFeedback } from "../SaveFeedback";
 import { useSaveSettings } from "./useSaveSettings";
 import styles from "./Advanced.module.css";
 
@@ -37,7 +38,7 @@ export function OverridesSection<K extends ListKind>({ appId, kind, settings, bu
   const rows = items.map((i) => i.row);
   const setRows = (list: RowsOf[K][]) => setItems(list.map((row, i) => ({ key: items[i]?.key ?? newKey(), row })));
   const [reveal, setReveal] = useState(false);
-  const { sending, error, save } = useSaveSettings(appId);
+  const { sending, state, save } = useSaveSettings(appId);
   const incoming = JSON.stringify(saved);
   const draft = JSON.stringify(rows);
   const changed = draft !== incoming;
@@ -57,7 +58,7 @@ export function OverridesSection<K extends ListKind>({ appId, kind, settings, bu
   const submit = () =>
     void save(listPatch(kind, rows)).then((next) => {
       if (!next) return;
-      setItems(keyed(rowsOf(next)[kind] as RowsOf[K][]));
+      setItems((current) => current === items ? keyed(rowsOf(next)[kind] as RowsOf[K][]) : current);
       onSaved(next);
     });
 
@@ -107,7 +108,7 @@ export function OverridesSection<K extends ListKind>({ appId, kind, settings, bu
         start={
           <>
             {changed && <span>{t("installed.settings.restartNote")}</span>}
-            {error && <span className={styles.error} role="alert">{error}</span>}
+            <SaveFeedback state={state} changed={changed} />
           </>
         }
       >

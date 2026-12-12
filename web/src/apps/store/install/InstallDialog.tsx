@@ -2,7 +2,7 @@ import { ShieldAlert, TriangleAlert } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type InstallPreviewDto } from "@/api/appJobs";
 import { apiErrorText } from "@/api/errorKey";
-import { Button, Sheet, SheetFooter, Skeleton } from "@/design";
+import { Button, Sheet, SheetFooter, Skeleton, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
@@ -23,7 +23,7 @@ type Props = {
   icon?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The install started as job `jobId`. */
+  /** Open the log only for a foreground installation. */
   onStarted?: (jobId: number) => void;
 };
 
@@ -62,13 +62,19 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   // Host-level power is installed only with the user's approval of exactly these permissions.
   const elevated = plan.permissions.elevated;
 
-  const install = () => {
+  const phone = useMediaQuery("(max-width: 640px)");
+  const blocked = !plan.supported || plan.installed || problem !== null || sending || (elevated && !allowed);
+  const install = (background: boolean) => {
     setSending(true);
     setError(null);
     const approval = elevated ? { approved: plan.permissions } : {};
     const request = { storeId: plan.appId, ports: changedChoices(plan.ports, choices), env: changedEnv(plan.env, env), ...approval };
     jobsApi.install(request).then(
-      (ticket) => (noteStarted(queuedJob(ticket, "install", { name, icon })), onOpenChange(false), onStarted?.(ticket.jobId)),
+      (ticket) => {
+        noteStarted(queuedJob(ticket, "install", { name, icon }));
+        onOpenChange(false);
+        if (!background) onStarted?.(ticket.jobId);
+      },
       (e: unknown) => (setSending(false), setError(apiErrorText(e, { conflict: "apps.store.install.conflict" }, "apps.store.install.failed"))),
     );
   };
@@ -76,6 +82,7 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   return (
     <Sheet open onOpenChange={onOpenChange} title={t("apps.store.install.title", { name })} description={t("apps.store.install.description")} closeLabel={t("common.close")}>
       <div className={`${styles.body} enter`}>
+        {plan.installed && <p className={styles.warning}>{t("apps.store.installed")}</p>}
         {!plan.supported && (
           <p className={styles.problem}>
             <TriangleAlert aria-hidden="true" /> {t("apps.store.install.unsupported")}
@@ -109,10 +116,13 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
         )}
       </div>
       <SheetFooter
-        cancel={t("common.cancel")}
+        cancel={phone ? undefined : t("common.cancel")}
         start={(problem || error) && <span className={styles.problemText} role="alert">{error ?? (problem && t(problem))}</span>}
       >
-        <Button variant="primary" disabled={!plan.supported || problem !== null || sending || (elevated && !allowed)} onClick={install}>
+        <Button variant="secondary" size={phone ? "sm" : "md"} disabled={blocked} onClick={() => install(true)}>
+          {t("apps.store.install.background")}
+        </Button>
+        <Button variant="primary" disabled={blocked} onClick={() => install(false)}>
           {t("apps.store.install.confirm")}
         </Button>
       </SheetFooter>

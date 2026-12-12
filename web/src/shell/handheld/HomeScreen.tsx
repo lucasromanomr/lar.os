@@ -81,7 +81,7 @@ export function HomeScreen({ summary, username, onOpen, onSignOut, hidden }: Pro
         ) : (
           <header className={styles.homeHeader}>
             <p className={styles.homeDate}>{today.format(now)}</p>
-            <span className={styles.headerActions}>
+            <span className={styles.headerActions} data-activity-controls={!hidden || undefined}>
               <button type="button" className={`${styles.searchButton} material`} aria-label={t("palette.open")} onClick={openGlobalSearch}>
                 <Search aria-hidden="true" />
               </button>

@@ -10,9 +10,10 @@ import { JobProgress } from "@/lib/appJobs/JobProgress";
 import { isFinished } from "@/lib/appJobs/jobs";
 import { jobPresence } from "@/lib/appJobs/presence";
 import { useAppEvents } from "@/lib/appJobs/useAppEvents";
-import { appAddress, useServerAddresses } from "@/lib/serverUrl/serverAddresses";
+import { appPage } from "@/lib/appMenu";
+import { useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import { LogViewer } from "./logs/LogViewer";
-import type { AppSettingsTarget } from "./openAppSettings";
+import { dismissJobLog, type AppSettingsTarget } from "./openAppSettings";
 import { useScrollToSection } from "./useScrollToSection";
 import { asPage, type SettingsPage } from "./settings/pages";
 import { SettingsLinks } from "./settings/SettingsLinks";
@@ -47,15 +48,18 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
   const page = requested ?? sheet.page;
   const showPage = (next: SettingsPage | null) => setSheet({ page: next, seq: target?.seq ?? 0 });
   // The job log, open by the person or by an `openAppSettings(id, "joblog")` request.
-  const [log, setLog] = useState({ open: false, seq: 0 });
-  const logOpen = (target?.section === "joblog" && target.seq > log.seq) || log.open;
-  const showLog = (open: boolean) => setLog({ open, seq: target?.seq ?? 0 });
+  const [log, setLog] = useState(false);
+  const logOpen = target?.section === "joblog" || log;
+  const showLog = (open: boolean) => {
+    setLog(open);
+    if (!open && target) dismissJobLog(target.seq);
+  };
   const job = useAppEvents().jobs.get(app.id);
   const running = job && !isFinished(job.phase) ? job : undefined;
   // A maintenance job (install, update, settings...) owns the app until it ends.
   const locked = busy !== null || running !== undefined || !dockerAvailable;
   useServerAddresses();
-  const url = appAddress(app);
+  const url = appPage(app);
   const refresh = `${job?.id ?? ""}:${job?.phase ?? ""}`;
 
   const act = (action: AppAction) => {
@@ -71,13 +75,13 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
     <div ref={pane} className={`${styles.pane} ${styles.forward}`}>
       <AppHeader
         app={app}
+        job={running}
         presence={running ? jobPresence(running.kind) : app.presence}
         url={url}
         locked={locked}
         onAct={act}
         onSettings={() => showPage("general")}
         update={update}
-        maintenanceBusy={running !== undefined || !dockerAvailable}
         onNotice={setNotice}
       />
       {running && <JobProgress job={running} />}
@@ -100,12 +104,12 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
       {failed && <p className={styles.error}>{t("installed.actionFailed")}</p>}
       {notice && <p className={styles.notice}>{t(notice)}</p>}
 
-      <RunningVersions appId={app.id} refresh={refresh} />
+      <RunningVersions appId={app.id} refresh={refresh} onTags={() => showPage("imageTags")} />
 
       <Usage appId={app.id} />
 
       <SettingsLinks onOpen={showPage} />
-      <SettingsSheet app={app} page={page} onPage={showPage} busy={running !== undefined} refresh={refresh} />
+      <SettingsSheet app={app} page={page} onPage={showPage} busy={running !== undefined || busy !== null} refresh={refresh} />
 
       <Section inset={false} title={t("installed.containers")}>
         <ListGroup>

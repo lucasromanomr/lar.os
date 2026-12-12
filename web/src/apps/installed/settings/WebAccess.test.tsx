@@ -8,7 +8,7 @@ import { WebAccess } from "./WebAccess";
 const app = { id: "photos", webPort: 8080, webScheme: "https" as const, webPath: "/photos" };
 const port = { service: "web", hostPort: 8080, containerPort: 80, protocol: "tcp" as const };
 const settings: AppSettingsDto = {
-  autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow",
+  autoUpdate: false, openInWindow: false, restart: "file", memoryMib: null, readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", imageTags: [],
   binds: [], displayName: null, iconUrl: null, env: [], volumes: [], labels: [], services: ["web"], notes: null, fileServices: [],
   filePorts: [port], ports: [{ ...port, hostPort: 9090 }],
 };

@@ -280,3 +280,48 @@
 .widget[data-style="clear"] svg {
   filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--ink) 30%, transparent));
 }
+
+/* A two-column home screen can leave just 100px of content in each card. */
+.widget:has(.storage) { container-type: inline-size; }
+.content:has(.gauges) { container-type: size; }
+
+@container (width < 132px) {
+  .widget:has(.storage) .head > :first-child { display: none; }
+  .widget:has(.storage) .title {
+    letter-spacing: normal;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .gauges { gap: var(--space-1); }
+  .gauge {
+    flex: 1;
+    min-inline-size: 0;
+    container-type: inline-size;
+  }
+
+  .gaugeRing,
+  .gaugeRing > svg {
+    max-inline-size: 100cqi;
+    max-block-size: 100cqi;
+  }
+
+  .gaugeValue { font-size: var(--text-caption); }
+}
+
+@container (width < 132px) and (height >= 156px) {
+  .gauges {
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-block: auto;
+  }
+
+  .gauge {
+    flex-direction: row;
+    gap: var(--space-3);
+    justify-content: flex-start;
+  }
+
+  .gaugeValue { font-size: var(--text-body); }
+  .gaugeLabel { font-size: var(--text-footnote); }
+}

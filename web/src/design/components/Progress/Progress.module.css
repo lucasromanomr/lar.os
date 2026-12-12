@@ -1,4 +1,5 @@
 .bar {
+  display: block;
   --c: var(--accent);
   height: 6px;
   border-radius: var(--corner-micro);
@@ -8,6 +9,7 @@
 }
 
 .fill {
+  display: block;
   height: 100%;
   border-radius: inherit;
   corner-shape: inherit;
@@ -17,7 +19,36 @@
 }
 
 @starting-style {
-  .fill { width: 0 !important; }
+  .bar:not(.overlay)[aria-valuenow] .fill { width: 0 !important; }
+}
+
+/* On an icon: keep the track visible and use a transform for frequent progress events. */
+.overlay {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 9%;
+  height: clamp(3px, 10%, 6px);
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 30%, transparent);
+}
+
+.overlay .fill {
+  background: var(--paper);
+  box-shadow: none;
+  transform-origin: left;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.bar:not([aria-valuenow]) .fill {
+  width: 45%;
+  transform: translateX(60%);
+  animation: waiting 1s var(--ease-in-out) 4 alternate;
+}
+
+@keyframes waiting {
+  from { transform: translateX(0); }
+  to { transform: translateX(122%); }
 }
 
 .normal { --c: var(--accent); }

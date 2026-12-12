@@ -56,6 +56,19 @@ describe("app events", () => {
     off();
   });
 
+  it("keeps a new install ticket over an older completed job received from /jobs", async () => {
+    const events = await load();
+    const answer = later<JobDto[]>();
+    api.jobs.mockReturnValue(answer.promise);
+    const off = events.subscribe(() => {});
+    api.handlers?.onOpen();
+    events.noteStarted(job(12, "queued"));
+    answer.resolve([job(11, "done", 1)]);
+    await flush();
+    expect(events.snapshot().jobs.get("web")).toMatchObject({ id: 12, phase: "queued" });
+    off();
+  });
+
   it("takes the /jobs answer when nothing came live meanwhile", async () => {
     const events = await load();
     api.jobs.mockResolvedValue([job(7, "starting", 0.8)]);
@@ -100,5 +113,35 @@ describe("app events", () => {
     answer.resolve([]);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(api.jobs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("shared activity", () => {
+  it("refreshes once at completion, never regresses to a late ticket, and refreshes after a direct save", async () => {
+    const events = await load();
+    const off = events.subscribe(() => {});
+    api.handlers?.onJob(job(11, "done", 1));
+    events.noteStarted(job(11, "queued"));
+    api.handlers?.onJob(job(11, "done", 1));
+    expect(events.snapshot().jobs.get("web")?.phase).toBe("done");
+    expect(events.snapshot().appsVersion).toBe(1);
+    events.notifyAppsChanged();
+    expect(events.snapshot().appsVersion).toBe(2);
+    off();
+  });
+
+  it("forgets a signed-out account's jobs and ignores its pending response", async () => {
+    const events = await load();
+    const late = later<JobDto[]>();
+    api.jobs.mockReturnValue(late.promise);
+    const off = events.subscribe(() => {});
+    api.handlers?.onOpen();
+    api.handlers?.onJob(job(3, "pulling", 0.3));
+    off();
+    const next = events.subscribe(() => {});
+    late.resolve([job(4, "pulling", 0.9)]);
+    await flush();
+    expect(events.snapshot().jobs.size).toBe(0);
+    next();
   });
 });

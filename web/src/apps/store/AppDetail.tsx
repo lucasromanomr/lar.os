@@ -1,6 +1,7 @@
 import { CircleAlert } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
-import { AppIcon, Badge, Button, Card, EmptyState, LoadingView, Section } from "@/design";
+import { StoreIcon } from "./StoreIcon";
+import { Badge, Button, Card, EmptyState, LoadingView, Section } from "@/design";
 import { t } from "@/i18n";
 import { useContext } from "react";
 import { DetailFacts } from "./DetailFacts";
@@ -29,7 +30,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
       <header className={`${styles.band} sq`} data-tone={glyph.tone}>
         <div className={styles.hero}>
           <span className={styles.icon}>
-            <AppIcon icon={glyph.icon} tone={glyph.tone} size={112} src={app.icon || null} className={styles.iconTile} />
+            <StoreIcon app={app} size={112} className={styles.iconTile} />
           </span>
           <div className={styles.heroText}>
             <h2 className={styles.name}>{app.name}</h2>

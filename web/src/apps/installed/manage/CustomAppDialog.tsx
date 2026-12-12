@@ -68,7 +68,7 @@ export function CustomAppDialog({ open, onOpenChange, onStarted }: Props) {
     setError(null);
     const approval = permissions?.elevated ? { approved: permissions } : {};
     jobsApi.custom({ ...toRequest(form), ...approval }).then(
-      (ticket) => (noteStarted(queuedJob(ticket, "install")), setSending(false), onStarted(ticket.appId), close(false)),
+      (ticket) => (noteStarted(queuedJob(ticket, "install", { name: form.name })), setSending(false), onStarted(ticket.appId), close(false)),
       (e: unknown) => (setSending(false), setError(failure(e))),
     );
   };

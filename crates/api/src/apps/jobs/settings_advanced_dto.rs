@@ -1,7 +1,8 @@
-//! DTOs of the ports, variables, folders and labels the user adds to an app.
+//! DTOs of the image tags, ports, variables, folders and labels the user adds to an app.
 
 use lar_domain::apps::{
-    AppOverrides, EnvOverride, LabelOverride, PortOverride, PortProtocol, ServicePort, VolumeOverride,
+    AppOverrides, EnvOverride, ImageTagOverride, LabelOverride, PortOverride, PortProtocol, ServicePort,
+    VolumeOverride,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
@@ -45,6 +46,24 @@ pub struct VolumeOverrideDto {
     pub host_path: String,
     pub container_path: String,
     pub read_only: bool,
+}
+
+/// A literal tag for the existing image repository of one service.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct ImageTagOverrideDto {
+    pub service: String,
+    pub tag: String,
+}
+
+impl From<ImageTagOverrideDto> for ImageTagOverride {
+    fn from(item: ImageTagOverrideDto) -> Self {
+        Self {
+            service: item.service,
+            tag: item.tag,
+        }
+    }
 }
 
 /// A label on `service`'s containers.
@@ -132,12 +151,13 @@ impl From<PortOverrideDto> for PortOverride {
     }
 }
 
-/// The four lists, as the settings DTO carries them.
+/// The override lists, as the settings DTO carries them.
 pub type OverrideLists = (
     Vec<PortOverrideDto>,
     Vec<EnvOverrideDto>,
     Vec<VolumeOverrideDto>,
     Vec<LabelOverrideDto>,
+    Vec<ImageTagOverrideDto>,
 );
 
 /// Splits the domain overrides into the DTO lists.
@@ -167,6 +187,13 @@ pub fn lists(o: AppOverrides) -> OverrideLists {
                 service: l.service,
                 key: l.key,
                 value: l.value,
+            })
+            .collect(),
+        o.image_tags
+            .into_iter()
+            .map(|item| ImageTagOverrideDto {
+                service: item.service,
+                tag: item.tag,
             })
             .collect(),
     )

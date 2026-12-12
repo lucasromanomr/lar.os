@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { AppDto } from "@/api/apps";
 import { jobsApi, type AppSettingsDto } from "@/api/appJobs";
 import { Button, Sheet, SheetPage, Spinner } from "@/design";
 import { t } from "@/i18n";
+import { useReloadAfterJob } from "./useReloadAfterJob";
 import { useAsync } from "@/lib/useAsync";
 import { AppNotes } from "@/apps/store/install/AppNotes";
 import { ComposeEditor } from "./advanced/ComposeEditor";
@@ -13,6 +14,7 @@ import { PAGE_ICONS } from "./pageIcons";
 import { pageTitle, SETTINGS_PAGES, type SettingsPage } from "./pages";
 import { WebAccess } from "./WebAccess";
 import { ServiceSummary } from "./ServiceSummary";
+import { ImageTagsSection } from "./ImageTagsSection";
 import { SettingsForm } from "./SettingsForm";
 import styles from "./AppSettings.module.css";
 
@@ -28,7 +30,7 @@ type Props = {
 };
 
 /**
- * Every setting of one app in a large sheet, one page per part (name, icon and folder permissions, runtime, ports,
+ * Every setting of one app in a large sheet, one page per part (name, icon and folder permissions, runtime, image tags, ports,
  * variables, folders, labels, compose file). Pages stay mounted while the sheet is open, so a
  * draft on one survives a look at another; each page saves on its own.
  */
@@ -73,14 +75,7 @@ function Pages({ app, page, busy, refresh, onRuntime }: PagesProps) {
   const [saved, setSaved] = useState<{ source: AppSettingsDto; value: AppSettingsDto } | null>(null);
   const [notes, setNotes] = useState(false);
 
-  // The job may have rolled back the last save or changed the base file.
-  const last = useRef(refresh);
-  const reload = loaded.reload;
-  useEffect(() => {
-    if (busy || last.current === refresh) return;
-    last.current = refresh;
-    reload();
-  }, [busy, refresh, reload]);
+  useReloadAfterJob(refresh, busy, loaded.reload);
 
   const source = loaded.data;
   if (!source) return loaded.failed ? (
@@ -108,6 +103,9 @@ function Pages({ app, page, busy, refresh, onRuntime }: PagesProps) {
       <VisitedPage active={page === "runtime"}>
         <ServiceSummary settings={settings} />
         <SettingsForm appId={appId} initial={settings} gpu={gpu.data ?? null} busy={busy} onSaved={setSettings} />
+      </VisitedPage>
+      <VisitedPage active={page === "imageTags"}>
+        <ImageTagsSection appId={appId} settings={settings} busy={busy} onSaved={setSettings} onRuntime={onRuntime} />
       </VisitedPage>
       {(["ports", "env", "volumes", "labels"] as const).map((kind) => (
         <VisitedPage key={kind} active={page === kind}>

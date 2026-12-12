@@ -120,6 +120,7 @@ impl World {
             secrets: me.clone(),
             tasks: me,
             catalog: self.catalog.clone(),
+            notifier: None,
             board: self.board.clone(),
             defaults: Arc::new(InstallDefaults {
                 arch: "arm64".into(),
@@ -369,12 +370,9 @@ impl AppFiles for World {
         });
         Ok(())
     }
-    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
+    async fn write_previous(&self, id: &AppId, yaml: &str) -> Result<(), DomainError> {
         self.call(format!("save-previous {id}"));
-        let current = self
-            .with(|m| m.bases.get(id.as_str()).cloned())
-            .or_else(|| self.compose_of(id.as_str()));
-        self.with(|m| current.map(|c| m.previous.insert(id.to_string(), c)));
+        self.previous(id.as_str(), yaml);
         Ok(())
     }
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError> {

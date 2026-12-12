@@ -2,23 +2,12 @@
 .action {
   min-width: 72px;
   justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
 
-/* A running job: the pill gives way to a ring (rows) or a bar (app page) with a springy entrance. */
-.ring,
+/* The icon carries the bar. The button opens the live log. */
 .progress {
   animation: morph var(--duration-base) var(--ease-spring);
-}
-
-.ring {
-  display: inline-grid;
-  place-items: center;
-  width: 72px;
-  height: var(--control-sm);
-}
-
-/* The app page: ring, phase and percent, then the link to the live log. */
-.progress {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;

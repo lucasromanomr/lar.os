@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AppSettingsDto } from "../src/api/generated/AppSettingsDto";
+import type { AppSettingsPatch } from "../src/api/generated/AppSettingsPatch";
 import type { AppsOverviewDto } from "../src/api/generated/AppsOverviewDto";
 import ptBR from "../src/i18n/pt-BR.json" with { type: "json" };
 import { mockAppLayoutApi } from "./appLayoutApi";
@@ -15,12 +16,12 @@ const overview: AppsOverviewDto = {
 
 const settings: AppSettingsDto = {
   displayName: null, iconUrl: null, autoUpdate: false, openInWindow: false, restart: "file", memoryMib: 512,
-  readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", binds: ["/files/photos"],
+  readOnly: [], network: "default", gpu: "none", imagePolicy: "follow", imageTags: [], binds: ["/files/photos"],
   ports: [], env: [], volumes: [], labels: [], services: ["web", "database"], notes: { en: "private-notes", ptBr: null },
   filePorts: [{ service: "web", hostPort: 8080, containerPort: 80, protocol: "tcp" }],
   fileServices: [
-    { service: "web", restart: "unless-stopped", memory: "256m", network: "default", env: ["TZ"], labels: [], binds: [{ index: 0, readOnly: true }] },
-    { service: "database", restart: "always", memory: "1g", network: "custom", env: ["DATABASE_PASSWORD"], labels: [], binds: [] },
+    { service: "web", imageTag: "latest", restart: "unless-stopped", memory: "256m", network: "default", env: ["TZ"], labels: [], binds: [{ index: 0, readOnly: true }] },
+    { service: "database", imageTag: "16-alpine", restart: "always", memory: "1g", network: "custom", env: ["DATABASE_PASSWORD"], labels: [], binds: [] },
   ],
 };
 
@@ -31,7 +32,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
     test("keeps service settings readable and only sends changed fields", async ({ page }, info) => {
       test.setTimeout(90_000);
       await mockAppLayoutApi(page);
-      const patches: unknown[] = [];
+      const patches: AppSettingsPatch[] = [];
+      let saved = settings;
       let editorRequests = 0;
       await page.route("**/api/v1/apps", (route) => route.fulfill({ json: overview }));
       await page.route("**/api/v1/apps/photos/compose", (route) => {
@@ -39,9 +41,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
         return route.fulfill({ json: { yaml: "", edited: false } });
       });
       await page.route("**/api/v1/apps/photos/settings", (route) => {
-        if (route.request().method() === "GET") return route.fulfill({ json: settings });
-        patches.push(route.request().postDataJSON());
-        return route.fulfill({ json: { settings: { ...settings, memoryMib: null }, job: null } });
+        if (route.request().method() === "GET") return route.fulfill({ json: saved });
+        const patch = route.request().postDataJSON() as AppSettingsPatch;
+        patches.push(patch);
+        saved = { ...saved, ...patch, memoryMib: null };
+        return route.fulfill({ json: { settings: saved, job: null } });
       });
       await page.goto("/?open=installed");
       if (viewport.width === 390) await page.getByRole("dialog", { name: ptBR["apps.installed"] }).getByRole("button", { name: "Photos", exact: true }).click();
@@ -65,6 +69,30 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
       await save.click();
       await expect(save).toBeDisabled();
       expect(patches).toEqual([{ memoryMib: 0 }]);
+      await expect(sheet.getByRole("status").filter({ hasText: ptBR["installed.settings.saved"] })).toBeVisible();
+      const tagsPage = nav.getByRole("button", { name: ptBR["installed.advanced.imageTags"] });
+      await tagsPage.press("Enter");
+      if (viewport.width === 390) {
+        await expect.poll(() => tagsPage.evaluate((button) => {
+          const bounds = button.getBoundingClientRect();
+          return Math.min(bounds.left, innerWidth - bounds.right);
+        })).toBeGreaterThanOrEqual(8);
+      }
+      const tag = sheet.getByRole("textbox", { name: ptBR["installed.tags.label"].replace("{service}", "web") });
+      await expect(tag).toHaveAttribute("placeholder", "latest");
+      await tag.fill("nginx:1.5");
+      await expect(save).toBeDisabled();
+      await tag.fill("1.5");
+      await expect(save).toBeInViewport({ ratio: 1 });
+      await sheet.screenshot({ path: info.outputPath("image-tags.png") });
+      await save.click();
+      await expect(sheet.getByRole("status").filter({ hasText: ptBR["installed.settings.saved"] })).toBeVisible();
+      expect(patches[1]).toEqual({ imageTags: [{ service: "web", tag: "1.5" }] });
+      await sheet.getByRole("button", { name: ptBR["installed.tags.restore"].replace("{service}", "web") }).click();
+      await expect(tag).toHaveValue("");
+      await save.click();
+      await expect(sheet.getByRole("status").filter({ hasText: ptBR["installed.settings.saved"] })).toBeVisible();
+      expect(patches[2]).toEqual({ imageTags: [] });
       await nav.getByRole("button", { name: ptBR["installed.advanced.env"] }).click();
       await expect(sheet.getByText("DATABASE_PASSWORD")).toBeVisible();
       await sheet.getByRole("button", { name: /DATABASE_PASSWORD/ }).click();

@@ -7,7 +7,7 @@ import { openInTab, openInWindow } from "@/apps/web/webWindows";
 import type { MenuItem } from "@/design";
 import { Activity, AppWindow, Code, Download, ExternalLink, FileText, KeyRound, Network, Play, RotateCw, Settings, Square, Trash2 } from "@/design/icons";
 import { t, type MessageKey } from "@/i18n";
-import { noteStarted, snapshot } from "@/lib/appJobs/appEvents";
+import { noteStarted, notifyAppsChanged, snapshot } from "@/lib/appJobs/appEvents";
 import { activeJob } from "@/lib/appJobs/jobs";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { type AppMenuAction, type AppMenuState, appMenuEntries } from "./appMenuEntries";
@@ -26,13 +26,14 @@ export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
 
 /** Address of the app's web page from this page's host (see `appOpenUrl`), or null when it has none. */
 export function appPage(app: AppDto): string | null {
-  return appAddress(app);
+  return app.status === "running" || app.status === "partial" ? appAddress(app) : null;
 }
 
 /** Opens the app's page: in a LarOS window when the app is set to, otherwise in a new tab. */
 export function openAppPage(app: AppDto): void {
+  if (activeJob(snapshot().jobs, app.id)) return openAppSettings(app.id, "joblog");
   const url = appPage(app);
-  if (!url) return;
+  if (!url) return openAppSettings(app.id);
   if (app.openInWindow) openInWindow(app, url);
   else openInTab(url);
 }
@@ -58,7 +59,7 @@ const ICONS: Partial<Record<MessageKey, ReactNode>> = {
 const ignore = () => undefined;
 
 export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[] {
-  const { onRemove, onChanged = ignore, onFailed = ignore } = handlers;
+  const { onRemove, onChanged = notifyAppsChanged, onFailed = ignore } = handlers;
   const url = appPage(app);
   const run = (action: AppMenuAction) => {
     switch (action.kind) {
@@ -81,7 +82,7 @@ export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[]
   };
   // Callers that do not say (the desktop) get the job from the shared feed.
   const job = handlers.job !== undefined ? handlers.job : activeJob(snapshot().jobs, app.id)?.kind;
-  const state = { url, updatable: handlers.updatable ?? false, locked: handlers.locked ?? false, job };
+  const state = { url, updatable: handlers.updatable ?? false, locked: Boolean(job) || (handlers.locked ?? false), job };
   return appMenuEntries(app, state).map((entry) =>
     entry === "separator"
       ? { kind: "separator" }

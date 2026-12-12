@@ -190,7 +190,7 @@ impl AppFiles for World {
     async fn write_original(&self, _: &AppId, _: Option<&str>) -> Result<(), DomainError> {
         unimplemented!()
     }
-    async fn save_previous(&self, _: &AppId) -> Result<(), DomainError> {
+    async fn write_previous(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
         unimplemented!()
     }
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError> {

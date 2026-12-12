@@ -16,28 +16,6 @@
   filter: grayscale(1);
 }
 
-.bar {
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  bottom: 9%;
-  height: 5px;
-  overflow: hidden;
-  border-radius: var(--corner-tiny);
-  corner-shape: squircle;
-  background: color-mix(in srgb, var(--ink) 35%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 30%, transparent);
-
-  & > span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    corner-shape: inherit;
-    background: var(--paper);
-    transition: width var(--duration-slow) var(--ease-out);
-  }
-}
-
 .badge {
   --c: var(--label-2);
   position: absolute;

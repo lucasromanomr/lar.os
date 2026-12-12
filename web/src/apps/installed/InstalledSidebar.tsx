@@ -4,7 +4,9 @@ import type { AppDto, AppsOverviewDto } from "@/api/apps";
 import { AppIcon, Badge, Sidebar, SidebarItem, SidebarSection } from "@/design";
 import { t } from "@/i18n";
 import { AppMenuArea, type AppMenuContext } from "./menu/AppMenuArea";
-import { activeJob, phaseKey, type JobsByApp } from "@/lib/appJobs/jobs";
+import { InstallRow } from "./InstallRow";
+import { JobIcon } from "@/lib/appJobs/PresenceIcon";
+import { activeJob, pendingInstalls, phaseKey, type JobsByApp } from "@/lib/appJobs/jobs";
 import { presenceBadge } from "@/lib/appJobs/presence";
 import styles from "./Installed.module.css";
 
@@ -20,11 +22,12 @@ export function InstalledSidebar({ data, menu, selected, onSelect }: Props) {
   return (
     <Sidebar label={t("apps.installed")}>
       <SidebarSection title={t("installed.apps")}>
+        {pendingInstalls(menu.jobs, data.apps).map((job) => <InstallRow key={job.id} job={job} sidebar />)}
         {data.apps.map((app, i) => (
           <AppMenuArea key={app.id} app={app} menu={menu} index={i}>
             <SidebarItem
               label={app.name}
-              icon={<AppIcon icon={Boxes} tone="indigo" size={28} src={app.icon ?? undefined} />}
+              icon={<JobIcon job={menu.jobs.get(app.id)}><AppIcon icon={Boxes} tone="indigo" size={28} src={app.icon} /></JobIcon>}
               trailing={<AppTrailing app={app} updates={menu.updates} jobs={menu.jobs} />}
               selected={selected?.kind === "app" && selected.id === app.id}
               onSelect={() => onSelect({ kind: "app", id: app.id })}

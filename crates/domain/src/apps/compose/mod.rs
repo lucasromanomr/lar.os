@@ -8,6 +8,7 @@ mod defaults;
 mod env_vars;
 mod fill_empty;
 mod gpu;
+mod image_tags;
 mod overrides;
 #[cfg(test)]
 mod overrides_tests;

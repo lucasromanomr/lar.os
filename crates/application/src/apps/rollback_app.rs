@@ -1,7 +1,7 @@
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, ComposeFile, JobKind, JobPhase};
 
-use super::update_app::restore;
+use super::rollback_images::restore;
 use super::{AppsRuntime, JobTicket};
 
 /// Use case: go back to the version an app ran before its last update.
@@ -23,7 +23,7 @@ impl RollbackApp {
             .read_previous(id)
             .await?
             .ok_or_else(|| DomainError::NotFound(format!("previous version of {id}")))?;
-        let previous = ComposeFile::parse(&text)?;
+        let (previous, backed_up) = ComposeFile::parse_rollback(&text)?;
         let label = self.rt.label_of(&record).await?;
         let job = self.rt.board.start(id, JobKind::Rollback, label)?;
         let ticket = JobTicket {
@@ -32,7 +32,7 @@ impl RollbackApp {
         };
         self.rt.run(job, move |rt, job| async move {
             job.phase(JobPhase::RollingBack, "going back to the previous version");
-            restore(&rt, &job, &previous).await?;
+            restore(&rt, &job, &previous, &backed_up).await?;
             record.version = previous.version_of(None);
             rt.repo.save(&record).await
         });

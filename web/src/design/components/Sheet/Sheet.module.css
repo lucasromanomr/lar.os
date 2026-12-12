@@ -225,9 +225,10 @@
     border-right: 0;
     border-bottom: 0.5px solid var(--separator);
     scrollbar-width: none;
+    scroll-padding-inline: calc(var(--space-3) + var(--safe-left)) calc(var(--space-3) + var(--safe-right));
   }
 
-  .navList { flex-direction: row; }
+  .navList { flex-direction: row; inline-size: max-content; }
   .navItem { white-space: nowrap; }
   .navItem { min-height: 36px; border-radius: var(--corner-md); corner-shape: squircle; }
 

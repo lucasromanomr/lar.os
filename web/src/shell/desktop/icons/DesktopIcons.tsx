@@ -7,7 +7,7 @@ import { t } from "@/i18n";
 import { RemoveDialog } from "@/apps/installed/manage/RemoveDialog";
 import { LinkDialog } from "../../common/links/LinkDialog";
 import { LinkPicture } from "../../common/links/LinkPicture";
-import { PresenceIcon } from "../../common/presence/PresenceIcon";
+import { PresenceIcon } from "@/lib/appJobs/PresenceIcon";
 import { iconFacts } from "../../common/presence/useAppIcons";
 import { hoverDock, dropOnDock } from "../dock/dockDrop";
 import { useKept } from "../dock/dockStore";

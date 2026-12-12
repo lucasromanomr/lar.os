@@ -6,7 +6,7 @@ import { RemoveDialog } from "@/apps/installed/manage/RemoveDialog";
 import { AppIcon, ContextMenuArea } from "@/design";
 import { t } from "@/i18n";
 import { appMenuItems, openAppPage } from "@/lib/appMenu";
-import { PresenceIcon } from "../../common/presence/PresenceIcon";
+import { PresenceIcon } from "@/lib/appJobs/PresenceIcon";
 import { type AppIconEntry, iconFacts } from "../../common/presence/useAppIcons";
 import edit from "./HomeEdit.module.css";
 import styles from "../Handheld.module.css";

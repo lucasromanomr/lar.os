@@ -55,7 +55,7 @@ pub async fn run(backup: Option<&Path>, config: &Config, db: SqlitePool) -> anyh
             lar_api::gateway::LarOrigin::default(),
             shutdown.clone(),
         ));
-        let wired = apps_wiring::build(config, db, catalog, trash, frames, &shutdown)?;
+        let wired = apps_wiring::build(config, db, catalog, trash, frames, None, &shutdown)?;
         let installer = JobInstaller::new(wired.jobs.custom, wired.jobs.jobs);
         let adopt = AdoptApp::new(legacy, Arc::new(installer));
         let plan = RunMigration::new(source, lar, adopt, create_share)

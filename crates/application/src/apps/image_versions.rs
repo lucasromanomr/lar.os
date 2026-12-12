@@ -4,9 +4,30 @@
 use std::collections::BTreeMap;
 
 use lar_domain::DomainError;
-use lar_domain::apps::{ComposeFile, ImagePolicy, ImageRef, LocalImage, ServiceImage};
+use lar_domain::apps::{AppSource, ComposeFile, ImagePolicy, ImageRef, LocalImage, ServiceImage};
 
-use super::AppsRuntime;
+use super::install_store_app::check_downloaded_images;
+use super::{AppsRuntime, JobHandle};
+
+/// Fetch missing images before replacing the running Compose file. Store
+/// apps follow the same architecture checks as their initial installation.
+pub(super) async fn prepare_tags(
+    rt: &AppsRuntime,
+    job: &JobHandle,
+    tagged: &ComposeFile,
+    source: &AppSource,
+) -> Result<(), DomainError> {
+    rt.pull_missing(job, tagged).await.map_err(|error| {
+        DomainError::conflict(
+            "app_image_tag_pull_failed",
+            format!("could not download the selected image: {error}"),
+        )
+    })?;
+    if matches!(source, AppSource::Store { .. }) {
+        check_downloaded_images(rt, tagged).await?;
+    }
+    Ok(())
+}
 
 /// What Docker knows about `image`; `None` when it is missing or Docker is down.
 async fn inspect(rt: &AppsRuntime, image: &ImageRef) -> Result<Option<LocalImage>, DomainError> {
@@ -39,8 +60,8 @@ pub(super) async fn describe(
 /// Pins every service of `base` to the build its tag points to on this
 /// machine. Services already on a digest, or whose image was built here and
 /// has no registry digest, are left out.
-// shortcut: the local tag is the build that runs, because only update jobs
-// pull and they recreate the containers right after.
+// shortcut: the local tag is the build that runs, because update and reconfigure
+// jobs pull and recreate the containers right after.
 pub(super) async fn pins_for(
     rt: &AppsRuntime,
     base: &ComposeFile,
