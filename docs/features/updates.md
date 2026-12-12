@@ -119,3 +119,21 @@ directories. The first exchange saves the bundled UI separately from full upgrad
 A later revision keeps that original available. Reverting works without a network check.
 An incompatible or damaged archive leaves the active files alone. The release publisher
 is trusted to ship executable browser code, just as for the full package.
+
+## Smaller full updates
+
+When upgrading from a matching version and processor, prefer a differential download
+for the entire release. This applies to both manual and scheduled updates. Keep the
+ordinary full release and its checksum mandatory. Existing updaters ignore extra assets.
+
+The publisher uses the previous release's server binary followed by its packaged web
+files in bytewise path order as the zstd reference. The target is the complete tar,
+including its installer. Publish the patch only when smaller, and verify an exact
+round trip before publishing. Check the reference hash before transferring the patch.
+Use the bundled interface as the reference after a web-only update.
+
+The client checks the patch digest, reconstructs the archive in private temporary
+storage with bounded sizes and time, then compares it to the ordinary release SHA-256.
+Only an exact match enters normal unpacking, installation and rollback. Missing tools
+(zstd and GNU gzip), a changed reference, unavailable patch or reconstruction failure
+fall back to the complete download. Never modify the installed tree during reconstruction.

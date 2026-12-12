@@ -49,6 +49,8 @@ change site/index.html
 check false false false true false false "$base"
 change crates/infrastructure/src/updates/web_directory.rs
 check false false false false false false "$base" true
+change scripts/package-delta.py
+check false false false false false false "$base" true
 change scripts/build-web-ota.sh
 check false false false false false false "$base" true
 change .github/workflows/ci.yml

@@ -89,7 +89,7 @@ pack() {
   install -m 644 docs/install.md "$stage/INSTALL.md"
   install -m 644 LICENSE.md LICENSING.md "$stage/"
   printf '%s %s\n' "$VERSION" "$COMMIT" >"$stage/VERSION"
-  COPYFILE_DISABLE=1 tar -C dist "${OWNER[@]}" -czf "dist/$name.tar.gz" "$name"
+  COPYFILE_DISABLE=1 tar -C dist "${OWNER[@]}" -cf - "$name" | gzip -n -6 > "dist/$name.tar.gz"
   (cd dist && "${SHA256[@]}" "$name.tar.gz" >"$name.tar.gz.sha256")
   rm -rf "$stage"
   ls -lh "dist/$name.tar.gz" "$bin" | awk '{print $5, $9}'

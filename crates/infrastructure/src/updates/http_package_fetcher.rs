@@ -1,5 +1,9 @@
 //! Adapter: downloads a release package to disk and checks its SHA-256.
 
+mod delta;
+#[cfg(test)]
+mod integration;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,6 +26,7 @@ pub struct HttpPackageFetcher {
     client: reqwest::Client,
     dir: PathBuf,
     max_bytes: u64,
+    prefix: PathBuf,
 }
 
 impl HttpPackageFetcher {
@@ -35,6 +40,7 @@ impl HttpPackageFetcher {
             client: client(Duration::from_secs(30 * 60))?,
             dir: dir.into(),
             max_bytes,
+            prefix: PathBuf::from("/opt/lar"),
         })
     }
 
@@ -109,6 +115,22 @@ impl PackageFetcher for HttpPackageFetcher {
             .map_err(|e| DomainError::external("update download", e))?;
         let part = self.dir.join(format!("{}.part", package.file_name));
         let done = self.dir.join(&package.file_name);
+        if let Some(patch) = &package.delta {
+            match self.try_delta(patch, &expected, progress).await {
+                Ok(rebuilt) => {
+                    progress.verifying().await?;
+                    tokio::fs::rename(rebuilt.path().join("release.gz"), &done)
+                        .await
+                        .map_err(|e| DomainError::external("update download", e))?;
+                    tracing::info!("verified differential update");
+                    return Ok(done);
+                }
+                Err(_) => {
+                    tracing::info!("delta unavailable or incompatible, downloading full package");
+                    progress.downloaded(0).await?;
+                }
+            }
+        }
         let res = self.get(&package.archive_url).await?;
         let actual = match self.save(res, &part, progress).await {
             Ok(hex) => hex,
@@ -141,7 +163,7 @@ mod tests {
     use super::*;
 
     #[derive(Default)]
-    struct Recorded {
+    pub(super) struct Recorded {
         percent: u8,
         verifying: bool,
     }
@@ -179,6 +201,7 @@ mod tests {
 
     fn package(base: &str) -> PackageRef {
         PackageRef {
+            delta: None,
             version: Version::parse("0.2.0").unwrap(),
             file_name: NAME.into(),
             top_dir: "lar-0.2.0-aarch64".into(),

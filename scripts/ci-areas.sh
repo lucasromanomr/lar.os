@@ -50,6 +50,7 @@ while IFS= read -r -d '' path; do
   esac
   case $path in
     crates/*/src/updates/* | crates/api/tests/updates.rs | crates/server/src/updates_wiring.rs | \
+    scripts/package-delta.py | scripts/release-deltas.sh | scripts/test-package-delta.sh | .github/workflows/release.yml | \
     scripts/build-web-ota.sh | scripts/build-release.sh | web/index.html | web/vite.config.ts | \
     web/sw/* | web/public/* | web/package*.json)
       web_ota=true ;;
