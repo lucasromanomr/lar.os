@@ -5,6 +5,9 @@ The policy is off by default. It applies to Store and custom updates, scheduled 
 updates and the image tag fields in app settings. Editing Compose by hand, changing
 files outside LarOS and operating Docker directly are outside this policy.
 
+If the safety copy for a recovery fails, its error identifies the failed check
+with a short, fixed label. It carries no command output, credentials or paths.
+
 ## Choosing protection
 
 - The app's settings show the paths a copy would include and the external mounts it

@@ -10,6 +10,9 @@ def exercise_protection(server, app, finished, docker):
     if not server.api("/api/v1/backups")["available"]:
         print("Skipping protected update because restic is unavailable in this Docker run")
         return
+    # A local alias can have the same image id as the original, and some Docker
+    # stores cannot report its registry digest. Exercise two published builds.
+    docker("pull", "docker.io/library/nginx:stable-alpine")
     route = f"/api/v1/apps/{app}"
     policy = route + "/protection"
     data = server.files / "AppData" / app
@@ -37,7 +40,7 @@ def exercise_protection(server, app, finished, docker):
         },
     })["plan"]["id"]
     server.request(policy, "PUT", {"required": True, "planId": plan})
-    tags = [{"service": "web", "tag": app}]
+    tags = [{"service": "web", "tag": "stable-alpine"}]
 
     def change():
         return server.api(route + "/settings", "PATCH", {"imageTags": tags})["job"]
@@ -57,15 +60,21 @@ def exercise_protection(server, app, finished, docker):
         absent.rename(root)
     finished(server, change())
     assert server.api(route + "/settings")["imageTags"] == tags
+    updated = docker("inspect", "-f", "{{.Image}}", app)
+    expected = docker("image", "inspect", "-f", "{{.Id}}", "nginx:stable-alpine")
+    assert updated == expected and updated != original
+    assert docker("image", "inspect", "-f", "{{len .RepoDigests}}", updated) != "0"
     proof = server.api(policy)
     point, = proof["points"]
     assert point["planId"] == plan and proof["canRestoreLatest"]
     document.write_text("two")
+    assert docker("exec", app, "cat", "/usr/share/nginx/html/proof.txt") == "two"
     finished(server, server.api(policy + "/recover", "POST", {
         "confirmed": True, "planId": plan, "snapshot": point["snapshot"],
     }))
     assert document.read_text() == "one"
     assert any(path.read_text() == "two" for path in data.parent.rglob("proof.txt"))
     assert docker("inspect", "-f", "{{.Image}}", app) == original
+    assert docker("exec", app, "cat", "/usr/share/nginx/html/proof.txt") == "one"
     assert server.api(route + "/settings")["imageTags"] == []
     print("Verified failed backup protection, image recovery and both document versions")

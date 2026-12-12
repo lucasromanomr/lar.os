@@ -43,7 +43,7 @@ impl AppProtection {
         let containers = project(rt, id).await?;
         if original.is_empty() || ids(&containers) != original {
             self.points.remember_running(id, &[]).await?;
-            return Err(unavailable());
+            return Err(unavailable().with("check", "container_identity"));
         }
         if containers.iter().any(|c| c.state == ContainerState::Exited) {
             rt.files.active_data(id).await?;
@@ -51,7 +51,7 @@ impl AppProtection {
         }
         let resumed = project(rt, id).await?;
         if ids(&resumed) != original || resumed.iter().any(|c| !c.state.is_running()) {
-            return Err(unavailable());
+            return Err(unavailable().with("check", "resumed_state"));
         }
         self.points.remember_running(id, &[]).await
     }

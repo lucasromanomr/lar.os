@@ -51,7 +51,7 @@ impl AppProtection {
                     .any(|path| path.starts_with(exclude) || exclude.starts_with(path))
             })
         {
-            return Err(unavailable());
+            return Err(unavailable().with("check", "coverage"));
         }
         self.deps.sources.verify_app_paths(id, &sources).await?;
         let repo = self.deps.repository(plan.id).await?;
@@ -89,7 +89,7 @@ impl AppProtection {
                 rt.engine.control(&id.project(), ContainerAction::Stop).await?;
             }
             if running_state(&project(rt, id).await?)? {
-                return Err(unavailable());
+                return Err(unavailable().with("check", "stop_for_copy"));
             }
             self.deps.sources.verify_app_paths(id, paths).await?;
             let stats = self
@@ -98,7 +98,7 @@ impl AppProtection {
                 .copy(repo, &subject, &paths.paths, &paths.excludes)
                 .await?;
             if running_state(&project(rt, id).await?)? {
-                return Err(unavailable());
+                return Err(unavailable().with("check", "stopped_during_copy"));
             }
             Ok(stats.snapshot)
         }
@@ -124,14 +124,16 @@ impl AppProtection {
             .await?
             .into_iter()
             .filter(|s| s.id.as_str().starts_with(id.as_str()));
-        let snap = found.next().ok_or_else(unavailable)?;
+        let snap = found
+            .next()
+            .ok_or_else(|| unavailable().with("check", "snapshot_missing"))?;
         if found.next().is_some()
             || &snap.subject != subject
             || snap.id.as_str().len() != 64
             || snap.paths.len() != paths.paths.len()
             || restorable_paths(&snap, &paths.paths) != paths.paths
         {
-            return Err(unavailable());
+            return Err(unavailable().with("check", "snapshot_identity"));
         }
         Ok(snap)
     }
@@ -149,11 +151,14 @@ pub(super) async fn project(rt: &AppsRuntime, id: &AppId) -> Result<Vec<AppConta
 }
 
 pub(super) fn running_state(containers: &[AppContainer]) -> Result<bool, DomainError> {
-    let state = containers.first().ok_or_else(unavailable)?.state;
+    let state = containers
+        .first()
+        .ok_or_else(|| unavailable().with("check", "project_missing"))?
+        .state;
     if !matches!(state, ContainerState::Running | ContainerState::Exited)
         || containers.iter().any(|c| c.state != state)
     {
-        return Err(unavailable());
+        return Err(unavailable().with("check", "project_state"));
     }
     Ok(state.is_running())
 }
@@ -170,24 +175,24 @@ async fn builds(
         let container = containers
             .iter()
             .find(|c| c.service.as_deref() == Some(&service))
-            .ok_or_else(unavailable)?;
+            .ok_or_else(|| unavailable().with("check", "service_missing"))?;
         let digest = rt
             .images
             .container_digest(&container.id, &image.repository)
             .await?
-            .ok_or_else(unavailable)?;
+            .ok_or_else(|| unavailable().with("check", "image_unidentified"))?;
         if !digest
             .strip_prefix("sha256:")
             .is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
             || image.digest.as_ref().is_some_and(|current| current != &digest)
         {
-            return Err(unavailable());
+            return Err(unavailable().with("check", "image_digest"));
         }
         image.digest = Some(digest);
         pins.insert(service, image);
     }
     if pins.len() != containers.len() || pins.len() != base.services().count() {
-        return Err(unavailable());
+        return Err(unavailable().with("check", "service_count"));
     }
     Ok(pins)
 }
