@@ -65,24 +65,27 @@ export function watchKeyboard(win: Window): () => void {
     win.clearTimeout(timer);
     const focused = isTyping(doc.activeElement) || frameFocused(doc);
     const zoomed = Math.abs((visual?.scale ?? 1) - 1) >= 0.01;
-    // Focus can move to a button before the keyboard has finished sliding away.
-    // Releasing the layout early would permanently shrink floating windows.
-    if (!focused && keyboardResized(doc) && !zoomed && width === win.innerWidth && win.innerHeight < height) {
-      restore();
-      timer = win.setTimeout(() => {
-        height = win.innerHeight;
-        style.removeProperty("--typing-height");
-      }, 450);
-      return;
-    }
-    if (!focused || width !== win.innerWidth || zoomed || win.innerHeight > height) {
+    const visible = visual?.height ?? win.innerHeight;
+    const shrinking = touch && !zoomed && width === win.innerWidth && win.innerHeight < height;
+    const hold = shrinking && (focused || keyboardResized(doc));
+    // A keyboard animation starts with small changes. Preserve the original
+    // height from the first frame, including when focus leaves before dismissal.
+    if (hold) {
+      style.setProperty("--typing-height", height + "px");
+      if (!focused || height - visible < MIN_KEYBOARD) {
+        restore();
+        // A small change that settles here was probably a browser toolbar.
+        timer = win.setTimeout(() => {
+          height = win.innerHeight;
+          style.removeProperty("--typing-height");
+        }, 450);
+        return;
+      }
+    } else {
       width = win.innerWidth;
       height = win.innerHeight;
+      style.removeProperty("--typing-height");
     }
-    const resized = touch && focused && !zoomed && height - win.innerHeight >= MIN_KEYBOARD;
-    if (resized) style.setProperty("--typing-height", height + "px");
-    else style.removeProperty("--typing-height");
-    const visible = visual?.height ?? win.innerHeight;
     if (!focused || zoomed || frameFocused(doc) || height - visible < MIN_KEYBOARD) {
       restore();
       return;

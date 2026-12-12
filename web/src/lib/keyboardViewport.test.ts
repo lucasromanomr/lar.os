@@ -52,6 +52,8 @@ describe("touch keyboard", () => {
   it("ignores small changes and releases the held height on rotation or Split View", () => {
     document.querySelector("input")!.focus();
     resize(820, 860);
+    expect(keyboardResized()).toBe(true);
+    vi.advanceTimersByTime(500);
     expect(keyboardResized()).toBe(false);
     resize(820, 480);
     expect(keyboardResized()).toBe(true);

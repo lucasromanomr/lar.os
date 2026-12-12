@@ -19,9 +19,11 @@ async function afterPaint(page: Page) {
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
 
-for (const width of [390, 820]) {
+for (const [width, height] of [[390, 844], [820, 844], [1024, 768]] as const) {
   test(`an installed app opened from its icon keeps its frame while typing at ${width}px`, async ({ page, baseURL }, info) => {
-    const viewport = { width, height: 844 };
+    test.setTimeout(60_000);
+    const viewport = { width, height };
+    if (width > height) await page.clock.install();
     await page.setViewportSize(viewport);
     const app: AppDto = {
       id: "reader", name: "Reader", icon: null, customName: false, customIcon: false, openInWindow: true,
@@ -56,13 +58,20 @@ for (const width of [390, 820]) {
     expect(await frame.boundingBox()).toEqual(bounds);
     await visualHeight(page, null);
     // Also cover browsers that ignore the hint and resize the entire layout.
+    if (width > height) {
+      // The first frames of an animated keyboard are smaller than a toolbar.
+      // Keep the simulated animation independent of the runner's rendering speed.
+      await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 2000));
+      for (const step of [30, 90]) {
+        await page.setViewportSize({ width, height: height - step });
+        await expect.poll(() => page.evaluate(() => window.innerHeight)).toBe(height - step);
+        await page.clock.runFor(48);
+        expect(await frame.boundingBox()).toEqual(bounds);
+      }
+    }
     await page.setViewportSize({ width, height: 460 });
-    await expect.poll(() => page.evaluate(() => ({
-      held: document.documentElement.style.getPropertyValue("--typing-height"),
-      width: innerWidth, height: innerHeight, scale: visualViewport?.scale,
-      focus: document.activeElement?.tagName, touchPoints: navigator.maxTouchPoints,
-      coarse: matchMedia("(pointer: coarse)").matches, touchEvents: "ontouchstart" in window,
-    }))).toMatchObject({ held: "844px", focus: "IFRAME" });
+    if (width > height) await page.clock.resume();
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--typing-height"))).toBe(height + "px");
     await afterPaint(page);
     await expect.poll(() => frame.boundingBox()).toEqual(bounds);
     await page.screenshot({ path: info.outputPath("keyboard.png") });
