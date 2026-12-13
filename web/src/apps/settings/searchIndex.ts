@@ -65,7 +65,6 @@ export const SECTION_KEYS: Readonly<Record<string, readonly MessageKey[]>> = {
   general: [
     "settings.thisServer",
     "settings.hardware",
-    "settings.general.update",
     "settings.general.timezone",
     "settings.language",
   ],

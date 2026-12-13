@@ -1,3 +1,5 @@
+import { openSettingsPage } from "@/apps/settings/navigation";
+import { requestOpenApp } from "@/apps/openRequests";
 import { useState } from "react";
 import { Toast } from "radix-ui";
 import { cx, IconButton } from "@/design";
@@ -9,18 +11,40 @@ import { ActivityRow, JobRow } from "./ActivityRow";
 import { useActivityCenter } from "./context";
 import { camelCode, notificationText } from "./notificationText";
 import { type Activity, useActivity } from "./useActivity";
+import { useUpdateOffer } from "./useUpdateOffer";
 import styles from "./Activity.module.css";
 
 export function ActivityBanner() {
   const activity = useActivity();
+  const offer = useUpdateOffer();
+  const update = useUpdateProgressActions();
   const [hidden, hide] = useState<string | null>(null);
-  if (!activity) return null;
+  const [dismissedOffers, setDismissedOffers] = useState<ReadonlySet<string>>(() => new Set());
+  const current = activity?.key !== hidden ? activity : null;
+  const version = offer && !dismissedOffers.has(offer) && !update?.running && !update?.open ? offer : null;
+  const displayed = current ?? (version ? null : activity);
+  if (!displayed && !version) return null;
+
+  function dismiss() {
+    if (current) hide(current.key);
+    else if (version) setDismissedOffers((previous) => new Set(previous).add(version));
+  }
+
+  function openUpdateSettings() {
+    dismiss();
+    openSettingsPage("updates");
+    requestOpenApp("settings");
+  }
   return (
     <Toast.Root
-      key={activity.key} type="background" className={cx(styles.banner, "material-thick sq")}
-      open={hidden !== activity.key} onOpenChange={(open) => !open && hide(activity.key)}
+      key={displayed?.key ?? `offer-${version}`} type="background" className={cx(styles.banner, "material-thick sq")}
+      open={Boolean(current || version)} duration={displayed ? undefined : 15_000}
+      onOpenChange={(open) => !open && dismiss()}
     >
-      <BannerContent activity={activity} onView={() => hide(activity.key)} />
+      {displayed ? <BannerContent activity={displayed} onView={dismiss} /> : (
+        <ActivityRow state="info" title={t("settings.version", { version: version ?? "" })}
+          subtitle={t("activity.updateAvailable")} onView={openUpdateSettings} />
+      )}
       <Toast.Close asChild>
         <IconButton size="sm" variant="ghost" label={t("activity.hide")}><X aria-hidden="true" /></IconButton>
       </Toast.Close>

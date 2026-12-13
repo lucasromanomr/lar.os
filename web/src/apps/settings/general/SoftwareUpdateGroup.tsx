@@ -17,7 +17,7 @@ import { useUpdates } from "./useUpdates";
  * "Software update": the running version, the channel, the newest version with its notes and
  * the buttons to check and install, and the nightly automatic install.
  */
-export function SoftwareUpdateGroup({ settings }: { settings: SettingsDto | null }) {
+export function SoftwareUpdateGroup({ settings, showTitle = true }: { settings: SettingsDto | null; showTitle?: boolean }) {
   const updates = useUpdates();
   const [saveError, setSaveError] = useState<string | null>(null);
   const { status } = updates;
@@ -32,7 +32,7 @@ export function SoftwareUpdateGroup({ settings }: { settings: SettingsDto | null
   const error = saveError ?? updates.error ?? statusError;
   const autoTitle = t("settings.update.auto");
   return (
-    <ListGroup anchor="settings.general.update" title={t("settings.general.update")} footer={error ? <span className={styles.error} role="alert">{error}</span> : t("settings.general.channel.hint")}>
+    <ListGroup anchor="settings.general.update" title={showTitle ? t("settings.general.update") : undefined} footer={error ? <span className={styles.error} role="alert">{error}</span> : t("settings.general.channel.hint")}>
       <ListRow leading={<AppIcon icon={Tag} tone="green" size={30} />} title={t("settings.update.current")} trailing={status?.currentVersion ?? __APP_VERSION__} />
       <UpdateChannelRow channel={settings?.updateChannel} onChange={(updateChannel) => save({ updateChannel })} />
       {status && <LatestVersionRow status={status} busy={updates.busy} onCheck={updates.check} onInstall={updates.install} />}

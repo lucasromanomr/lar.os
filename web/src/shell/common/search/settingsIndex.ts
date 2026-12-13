@@ -9,7 +9,8 @@ import type { Command } from "./commands";
 /** Option labels per Settings page id. */
 export const SETTING_OPTIONS: Readonly<Record<string, readonly MessageKey[]>> = {
   account: ["settings.account.name", "settings.account.photo", "settings.account.password.change", "settings.account.twoFactor", "settings.account.sessions"],
-  general: ["settings.general.name", "settings.general.timezone", "settings.language", "settings.general.update", "settings.general.channel"],
+  updates: ["settings.general.channel"],
+  general: ["settings.general.name", "settings.general.timezone", "settings.language"],
   network: ["settings.network.wifi", "settings.network.primary", "settings.network.connections", "settings.network.join.hiddenTitle"],
   remote: [
     "settings.remote.tailscale.title",

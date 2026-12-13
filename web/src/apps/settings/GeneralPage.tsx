@@ -7,11 +7,10 @@ import { useServerSettings } from "@/shell/common/useServerSettings";
 import { useSummary } from "@/shell/common/useSummary";
 import { ServerNameRow } from "./general/ServerNameRow";
 import { TimeZoneRow } from "./general/TimeZoneRow";
-import { SoftwareUpdateGroup } from "./general/SoftwareUpdateGroup";
 import { LanguageGroup } from "./LanguageGroup";
 import styles from "./Settings.module.css";
 
-/** Server name, version, uptime and hardware at a glance; name, time zone and update channel. */
+/** Server name, version, uptime and hardware at a glance; name and time zone. */
 export function GeneralPage() {
   const summary = useSummary();
   const settings = useServerSettings();
@@ -38,7 +37,6 @@ export function GeneralPage() {
         <TimeZoneRow timezone={settings?.timezone} locked={summary?.trial} />
       </ListGroup>
       <LanguageGroup />
-      <SoftwareUpdateGroup settings={settings} />
       <ListGroup anchor="settings.hardware" title={t("settings.hardware")}>
         <ListRow leading={<AppIcon icon={MemoryStick} tone="purple" size={30} />} title={t("monitor.memory")}
           subtitle={summary ? t("settings.inUse", { size: formatBytes(summary.memoryUsedBytes, locale) }) : undefined}
