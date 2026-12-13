@@ -1,14 +1,21 @@
 # lar-totp
 
-Time-based one-time passwords as described in RFC 6238 (HMAC-SHA1, 6 digits, 30-second
-steps), the format every authenticator app (Google Authenticator, 1Password, Aegis,
-Microsoft Authenticator...) reads from an `otpauth://` QR code.
+Generate and verify time-based one-time passwords for authenticator apps.
+The library implements [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) with
+HMAC-SHA-1, six digits, and 30-second steps. See
+[two-factor authentication in LarOS](../../docs/features/two-factor.md).
+[Project website](https://lucasromanomr.github.io/lar.os/)
 
-- `Secret`: the shared key, created from random bytes and shown as unpadded base32.
-- `code_at(secret, step)`: the code for one time step.
-- `verify(secret, code, unix_seconds, skew)`: the step a code matches, accepting `skew`
-  steps before and after to absorb clock drift. Comparison is constant time.
-- `otpauth_uri(secret, issuer, account)`: the text for the QR code.
+| API | Purpose |
+| --- | --- |
+| `Secret::from_bytes` and `Secret::from_base32` | Load a shared key with at least 16 bytes. `to_base32` produces unpadded text for enrollment. |
+| `step_at` and `code_at` | Map a Unix timestamp to a time step and generate its code. |
+| `verify` | Compare a code in constant time and return the matching step within the caller's clock-skew window. |
+| `otpauth_uri` | Create the URI to encode in an enrollment QR code. |
 
-The crate knows nothing about LarOS: no I/O, no randomness source (the caller passes the
-bytes), no storage. Callers keep the last accepted step to refuse a code used twice.
+The caller generates a fresh random secret, supplies the time, keeps keys
+private, and records the last accepted step to reject replayed codes.
+The library performs no I/O, storage, or QR rendering.
+
+Run `cargo test -p lar-totp` from the repository root. See the
+[library entry point](src/lib.rs) for signatures and error types.

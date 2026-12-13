@@ -1,14 +1,35 @@
-# Android ARM64 server experiment
+# LarOS for Android ARM64
 
-One evaluation APK for phones and tablets that run Android 9 or newer and
-support `arm64-v8a`. The launcher prepares a private Linux VM with LarOS
-0.3.4, Docker and Compose and opens the original Store on the device.
-No Android root, additional terminal app or remote server is required by
-the design. This is a prototype. Android device validation is pending.
+Run LarOS and Docker locally on an ARM64 phone or tablet. The launcher starts
+a private Linux VM and opens the LarOS dashboard in the device's browser.
+The test APK is designed for stock Android with no root, separate terminal
+app, or remote server. Validation on physical Android devices is pending.
+
+[Project website](https://lucasromanomr.github.io/lar.os/) · [0.4.1 test APK](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/laros-android-0.4.1-test-arm64.apk) · [SHA-256](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/laros-android-0.4.1-test-arm64.apk.sha256) · [Corresponding sources](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/laros-android-0.4.1-sources.tar)
+
+## Install and try
+
+1. Check for Android 9 or newer with a 64-bit Android system that supports
+   `arm64-v8a`, and at least 2 GiB free for initial setup. The guest uses
+   1–3 GiB of RAM and its virtual disk can grow to 12 GiB.
+2. Download the APK and checksum. Verify the hash before installing and
+   follow the [device installation guide](../docs/android.md) to allow
+   installation from your download app.
+3. Open **LarOS**, allow notifications, and select **Start server**. Once
+   startup completes, select **Open panel** and create the owner account
+   right away.
+4. Open **Store** and try installing an ARM64 app such as Memos. Use the
+   launcher or ongoing notification to stop the server. Start it manually
+   after a device restart.
+
+<img src="../docs/images/home-phone.webp" width="260" alt="LarOS dashboard in a phone-sized browser, showing app icons and compact widgets">
+
+The screenshot shows the browser dashboard. The [device guide](../docs/android.md)
+covers backup, APK upgrades, and troubleshooting.
 
 ## Build
 
-Use a fresh directory outside the repository. The build uses Debian 13
+Use a fresh build directory outside the repository. The build uses Debian 13
 with Docker, git, bash, apt, patchelf, binutils, coreutils, curl, dpkg, cpio, kmod, e2fsprogs with
 tar input, gzip, xz-utils, Python 3, zip, rustup, Node 22 with npm, JDK 17 or 21 and the Android SDK
 (platform 36 and build-tools 36.0.0). Set ANDROID_HOME or supply ANDROID_JAR
@@ -24,12 +45,18 @@ python3 -B android/tests/guest.py "$work"
 android/package.sh "$work"
 ```
 
-The output is `$work/laros-arm64-test.apk`. The generated evaluation key
-is local to this directory and uses a well-known test password. Keep it
-private and never use it for a release. No production signing or publishing
-is part of this experiment. For a Linux-only emulator test see
-[runtime/README.md](runtime/README.md). The GNU loader is for development
-and may terminate under Android syscall restrictions.
+The output is `$work/laros-arm64-test.apk`. Without release credentials, packaging uses a local evaluation key with a
+well-known password. Use that APK for development only. The [Android CI
+workflow](../.github/workflows/android.yml) builds and tests the guest and
+APK. Public test releases use a separate release signing process. See the
+[runtime guide](runtime/README.md) for the Android build and Linux-only smoke
+test.
+
+For a release build, check out the matching release commit. Put both Linux
+release archives and their `.sha256` files in a directory and run
+`python3 scripts/prepare-hosts.py android /path/to/release-assets` in that
+checkout before the build. This updates the guest pins to the verified
+release packages. The checked-in pins can target an older version for tests.
 
 ## What to verify on a phone
 
@@ -52,7 +79,7 @@ USB, GPUs and host network settings require separate work. Android controls
 its own kernel and devices. Do not assume features intended for a dedicated
 Linux machine work inside this guest. Online updates of the guest OS and
 in-place guest migrations are not implemented. Back up externally before
-uninstalling. Uninstalling removes the server and all its data.
+uninstalling or clearing the app storage. Both remove the private server disk.
 
 ## Source and license handling
 
@@ -65,8 +92,8 @@ QEMU and the guest run as separate programs. The emulator is built from source a
 are resolved from the authenticated Termux index at build time. Retain that
 build's hashes and notices. Before redistributing any APK, supply all
 corresponding sources and build scripts and verify the applicable notices,
-relinking rights and licenses for the selected components. CI does not
-publish an APK.
+relinking rights and licenses for the selected components. Release assets
+include a corresponding source bundle.
 
 The package download list is larger than the set of ELF objects shipped.
 `runtime-notices/inventory.json` records each included ELF, its checksum,
