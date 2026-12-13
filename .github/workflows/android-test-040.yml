@@ -1,0 +1,81 @@
+name: Publish verified 0.4.0 Android test build
+on:
+  push:
+    branches: ['chore/android-signature-0.4.0']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: ${{ !github.event.repository.private && github.repository == 'lucasromanomr/lar.os' && github.actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      RELEASE_REVISION: 9d42d2ef5f2c761af2b53d83827918fd272fac0a
+      APK: laros-android-0.4.0-test-arm64.apk
+      SRC: laros-android-0.4.0-sources.tar
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Validate release inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(git rev-parse HEAD^)" = "$RELEASE_REVISION"
+          test "$(gh api "$repo/commits/v0.4.0" -q .sha)" = "$RELEASE_REVISION"
+          gh api "$repo/releases/479983785" > stage.json
+          jq -e '.draft and .name=="Android 0.4.0 signing workspace"' stage.json
+          asset=$(jq -er '.assets[]|select(.name=="android-040-aligned.zip")|.id' stage.json)
+          gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$asset" > aligned.zip
+          gh api "$repo/releases/479927467" > previous.json
+          while read -r hash file; do
+            id=$(jq -er --arg n "$file" '.assets[]|select(.name==$n)|.id' previous.json)
+            gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$id" > "$file"
+          done < offline/source-pins.sha256
+          sha256sum -c offline/source-pins.sha256
+          gh release download v0.4.0 -p 'lar-0.4.0-*.tar.gz*' -D packages
+      - name: Verify public APK signature, signer and inventory
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          # Normalize ZIP alignment and directory entries with the same Android
+          # tools used offline. Discard the ephemeral signature before applying
+          # the public signature. Both the payload and final SHA-256 must match.
+          keytool -genkeypair -keystore "$RUNNER_TEMP/local.p12" -storepass android -alias local -keyalg RSA -keysize 3072 -dname 'CN=Local alignment' -validity 1
+          "$tools/apksigner" sign --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true --v4-signing-enabled false --ks "$RUNNER_TEMP/local.p12" --ks-pass pass:android --out normalized.apk aligned.zip
+          python3 offline/signature.py apply normalized.apk "$APK" offline/signature.json
+          "$tools/apksigner" verify --verbose --print-certs "$APK" |tee signature.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 237b2cec1f761108a39a08427f8e028d43adfc0536a226031c2e1ca56676e384' signature.txt
+          "$tools/zipalign" -P 16 -c 4 "$APK"
+          "$tools/aapt" dump badging "$APK" > badging.txt
+          grep "^package: .*versionName='0.4.0-test'" badging.txt
+          python3 -B android/tests/apk.py "$APK"
+          unzip -q "$APK" 'assets/runtime-notices/*' 'assets/guest-notices/*'
+      - name: Bundle corresponding archives, build instructions and notices
+        run: |
+          cat android-upstream.tar.part-* > upstream.tar
+          python3 offline/check-sources.py
+          git worktree add --detach laros "$RELEASE_REVISION"
+          (cd laros && python3 scripts/prepare-hosts.py android ../packages)
+          cp offline/SOURCE-README.md .
+          tar --exclude=.git -cf "$SRC" SOURCE-README.md laros upstream.tar UPSTREAM.txt termux-recipes.tar.gz novnc-1.7.0.tgz assets
+          tar -tf "$SRC" > manifest
+          grep '^laros/android/guest/build.sh$' manifest
+          sha256sum "$SRC" > "$SRC.sha256"
+          sha256sum "$APK" > "$APK.sha256"
+          cat "$APK.sha256" "$SRC.sha256"
+      - name: Provide sources before the signed test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v0.4.0 "$SRC" "$SRC.sha256"
+          gh release upload v0.4.0 "$APK" "$APK.sha256"
+      - name: Check the public release page and test label
+        continue-on-error: true
+        run: |
+          curl --proto '=https' -fsSL --retry 2 https://lucasromanomr.github.io/lar.os/releases.html -o site-check.html
+          grep -q '"v0.4.0".*Android ARM64 em testes' site-check.html
+          echo 'Verified Portuguese 0.4.0 release text on GitHub Pages'
