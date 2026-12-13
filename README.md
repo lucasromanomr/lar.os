@@ -19,6 +19,9 @@ Then open the address it prints. Check compatibility before installing and learn
 how to update or remove LarOS in the [installation guide](docs/install.md).
 See screenshots on the [project site](https://lucasromanomr.github.io/lar.os/).
 
+On Windows 11, try the [Windows launcher and installation guide](windows/README.md).
+It uses a dedicated WSL 2 distribution and includes Docker setup.
+
 ## Develop
 
 ```sh
@@ -40,6 +43,7 @@ crates/
   api/             HTTP routes (axum) and DTOs
   server/          `lar` binary: wires everything together and serves it
 deploy/            one-line installer, systemd unit, installer and uninstaller
+windows/           Windows launcher, WSL 2 setup and integration tests
 docs/adr/          architecture decisions
 .claude/           skills and plugins (ponytail, rust-analyzer) for agents
 ```

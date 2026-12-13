@@ -1,0 +1,82 @@
+name: Windows launcher
+on:
+  push:
+    tags: ['windows-*']
+  pull_request:
+    paths:
+      - 'windows/**'
+      - 'web/src/i18n/windows.json'
+      - 'web/public/icon-192.png'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build, render both languages and exercise the server in WSL 2
+        run: ./windows/build.ps1 -Layout -Smoke
+      - name: Exercise the shipping executable from the Windows desktop
+        run: ./windows/tests/Desktop.ps1
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-layout
+          path: windows/*.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-launcher
+          path: windows/LarOS.exe
+          if-no-files-found: error
+
+  images:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify both pinned Ubuntu images
+        run: |
+          bash -n windows/start.sh
+          while read -r arch url sha; do
+            curl --proto '=https' --proto-redir '=https' -fSL --retry 2 -o "$arch.tar.gz" "$url"
+            echo "$sha  $arch.tar.gz" | sha256sum -c -
+            tar -tf "$arch.tar.gz" > "$arch.files"
+            grep -Eq '(^|/)usr/lib/systemd/systemd$' "$arch.files"
+          done < windows/images.txt
+
+  publish:
+    needs: [windows, images]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/windows-') && !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-launcher
+          path: dist
+      - name: Publish the tested launcher and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^\[assembly: AssemblyInformationalVersion\("([0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+)"\)\]$/\1/p' windows/Launcher.cs)
+          [[ -n "$version" && "$GITHUB_REF_NAME" == "windows-$version" ]]
+          cd dist
+          exe="LarOS-Windows-$version.exe"
+          mv LarOS.exe "$exe"
+          sha256sum "$exe" > "$exe.sha256"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+            --title "LarOS for Windows · $version" --notes-file ../windows/README.md "$exe" "$exe.sha256"
