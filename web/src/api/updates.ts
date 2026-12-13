@@ -8,7 +8,7 @@ const BASE = "/v1/updates";
 /** Typed calls of the updates feature. */
 export const updatesApi = {
   /** What runs, what is newest on the channel and what the updater is doing. */
-  status: () => request<UpdateStatusDto>("GET", BASE),
+  status: (signal?: AbortSignal) => request<UpdateStatusDto>("GET", BASE, undefined, signal),
   /** The last attempt and its log, even after the server restarts. */
   progress: (signal?: AbortSignal) => request<UpdateProgressDto | null>("GET", `${BASE}/progress`, undefined, signal),
   /** Asks GitHub now; fails with `update_check_failed` when it cannot. */

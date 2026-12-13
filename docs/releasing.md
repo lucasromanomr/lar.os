@@ -5,7 +5,7 @@
 | Channel | Versions | Who gets them |
 |---|---|---|
 | **Stable** | `1.2.3` | everyone by default |
-| **Beta** | `1.3.0-beta.1`, `1.3.0-beta.2`, … | servers set to Beta in Settings › General; they also get stable versions, whichever is newer |
+| **Beta** | `1.3.0-beta.1`, `1.3.0-beta.2`, … | servers set to Beta in Settings › Software update; they also get stable versions, whichever is newer |
 
 Versions follow [semver](https://semver.org): a beta is lower than the stable version it leads to (`1.3.0-beta.2` < `1.3.0`). The version lives in one place, `[workspace.package] version` in `Cargo.toml` (also copied to `web/package.json`); the running server reports it, and the updater compares it with the releases.
 

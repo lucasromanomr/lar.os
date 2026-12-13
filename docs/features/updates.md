@@ -1,7 +1,7 @@
 # Software updates
 
 ## Goal
-LarOS updates itself from its own GitHub releases. The owner sees in Settings › General › Software update which version runs, which one is newest on the chosen channel and what changed, and installs it with one button, or lets the server install it on its own at night.
+LarOS updates itself from its own GitHub releases. The owner sees in Settings › Software update which version runs, which one is newest on the chosen channel and what changed, and installs it with one button, or lets the server install it on its own at night.
 
 ## Where releases come from
 - The repository is `LAR_UPDATE_REPO` (`owner/name`, default `lucasromanomr/lar.os`). An empty value turns updates off: the status still answers (with `enabled: false`), while checking and installing answer 503 `updates_disabled`, and the screen says updates are off.
@@ -34,7 +34,7 @@ Both files must have HTTPS download URLs.
 Download or unpack failures leave the state `failed` with their code; the running version is never touched before step 6.
 
 ## Checking on its own and installing at night
-- A background task checks 2 minutes after start and then every 6 hours. Failures are logged and shown as `update_check_failed`.
+- A background task checks 2 minutes after start and then every 30 minutes. Failures are logged and shown as `update_check_failed`.
 - **Install automatically** (`autoInstallUpdates` in the settings, default off) lives with `updateChannel` in `/api/v1/settings`. When it is on and the channel has a newer version, the task installs it between 03:00 and 05:00 local time (the machine's time zone). The task looks every 10 minutes, using what the last check found, so the night window is never missed between two checks.
 - The task ends with the server (cancellation token).
 
@@ -83,7 +83,14 @@ Status body:
 | `update_install_failed` | — (status) | `systemd-run` failed, or LarOS did not restart in 15 minutes |
 
 ## Screen
-Settings › General › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress sheet, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
+Settings › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress sheet, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
+
+The signed-in administrator gets an activity banner for a newer server version.
+The shell reads the cached status on entry, once a minute while visible, and
+when the tab returns to the foreground. Only the server polls the release feed.
+The banner opens the Software update section. Dismissing it, opening it, or
+letting it close hides that version for the current shell session. Activity
+from a running install takes precedence.
 
 The progress sheet opens for a running install when the shell loads. Settings and the dashboard widget can reopen the latest result. The sheet polls once a second, retains its log while the API is unreachable, and offers a page reload after success to load the new web files.
 

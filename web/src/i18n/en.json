@@ -1192,6 +1192,7 @@
   "activity.failed.rollback": "Could not restore the previous version",
   "activity.failed.reconfigure": "Could not apply settings",
   "activity.failed.remove": "Could not remove the app",
+  "activity.updateAvailable": "New version",
   "activity.updateRestored": "Update failed. Previous version restored.",
   "activity.updateDone": "LarOS updated",
   "activity.new": "New notification",

@@ -17,7 +17,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
         return route.fulfill({ json: 2 });
       });
       await page.goto("/?open=settings");
-      if (viewport.width === 390) await page.getByRole("button", { name: "General", exact: true }).press("Enter");
+      await page.getByRole("button", { name: "Software update", exact: true }).press("Enter");
       const apply = page.getByRole("button", { name: "Update to r2" });
       await expect(apply).toBeVisible({ timeout: 15_000 });
       await apply.scrollIntoViewIfNeeded();
