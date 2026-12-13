@@ -14,3 +14,11 @@ check its health from Windows, and open the browser only when ready. Leave
 the owner in control of starting and stopping the server. Report failures
 including missing virtualization, unavailable local ports and failed downloads.
 Keep Linux updates separate from Windows launcher releases.
+
+### Unified release packaging
+
+A version shared with Linux must refer to the exact server revision for
+both CPUs. Before packaging Windows or the Android test build, verify the
+downloaded server archives against the supplied hashes, the checked-out
+release revision and the version in the repository. Embed those hashes in
+the host installers. The APK must keep an explicit test suffix.

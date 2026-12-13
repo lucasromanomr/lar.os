@@ -131,3 +131,22 @@ Never replace an existing revision. Repositories with immutable releases must us
 a full release. Confirm that Check now offers the interface update, test Reload page,
 then restore the original in Settings. If the interface cannot open, an authenticated
 `POST /api/v1/updates/web/0` also restores it. Recheck the server version and session.
+
+## Windows and Android packages
+
+Use fresh, disposable checkouts of the exact stable tag. Download the two
+Linux tarballs and their checksum files from that release into a separate
+folder and verify their SHA-256 against GitHub's asset digests. Run
+`python3 scripts/prepare-hosts.py windows FOLDER` before the Windows build or
+`python3 scripts/prepare-hosts.py android FOLDER` before the Android build.
+The script checks both archives against the source revision and embeds
+their hashes for the release. It changes the disposable checkout only.
+The standalone host CI fixtures keep their previous known-good pins.
+
+On a clean Windows runner run `./windows/build.ps1 -Layout -Smoke` and
+`./windows/tests/Desktop.ps1`. For Android follow the build and distribution
+instructions under `android/`, verify the signed package and provide the
+corresponding source files alongside it. Use an explicit test label in the
+APK version and filename. Publish the host packages with SHA-256 checksums.
+Never change Linux package names or republish a Linux tarball with different
+bytes after a launcher has pinned its hash.
