@@ -16,13 +16,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Inspect runner support for WSL 2
+      - name: Inspect virtualization and test a disposable WSL import
         shell: pwsh
         run: |
-          Get-CimInstance Win32_Processor | Select-Object Name,VirtualizationFirmwareEnabled,SecondLevelAddressTranslationExtensions
-          Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
-          Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux
           wsl.exe --version
+          (Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform).State
+          $data = (Get-Content windows/images.txt)[0].Split(' ')
+          $archive = "$env:RUNNER_TEMP\image.tar.gz"
+          curl.exe -fLsS --retry 2 $data[1] -o $archive
+          if ((Get-FileHash $archive).Hash -ne $data[2]) { throw 'Unexpected WSL image hash' }
+          wsl.exe --import LarOS "$env:RUNNER_TEMP\Linux" $archive --version 2
+          if ($LASTEXITCODE -eq 0) {
+            wsl.exe -d LarOS -u root --cd / --exec /usr/bin/id
+            wsl.exe -d LarOS -u root --cd / --exec /bin/cat /etc/wsl.conf
+            Get-ChildItem HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Lxss | Get-ItemProperty | Select-Object DistributionName,BasePath,Version
+          }
           exit 0
   images:
     if: ${{ !github.event.repository.private }}
