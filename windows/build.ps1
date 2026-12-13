@@ -20,7 +20,7 @@ if ($Layout) {
     if ($LASTEXITCODE) { throw 'Layout test failed' }
 }
 if ($Smoke) {
-    & $csc @common /out:smoke.exe Host.cs GuestImage.cs .\tests\Smoke.cs
+    & $csc @common /r:System.Web.Extensions.dll /out:smoke.exe Host.cs GuestImage.cs .\tests\Smoke.cs
     if ($LASTEXITCODE) { throw 'Compiler failed' }
     .\smoke.exe
     if ($LASTEXITCODE) { throw 'Test failed' }

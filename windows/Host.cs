@@ -18,6 +18,7 @@ namespace LarOS {
         string Marker { get { return Path.Combine(home, "imported"); } }
         string Configured { get { return Path.Combine(home, "configured"); } }
         Process keeper;
+        string instance;
         internal string Phase = "check";
         internal Action<string, int> Progress = delegate {};
         internal bool Active { get { return keeper != null && !keeper.HasExited; } }
@@ -63,8 +64,10 @@ namespace LarOS {
 
         static Process Launch(string args, string script) {
             // The framework can otherwise write a UTF-8 BOM before bash input.
-            if (Console.InputEncoding.GetPreamble().Length != 0)
-                Console.InputEncoding = new UTF8Encoding(false);
+            if (Console.InputEncoding.GetPreamble().Length != 0) {
+                try { Console.InputEncoding = new UTF8Encoding(false); }
+                catch (IOException) { /* A desktop process can have no console. */ }
+            }
             var info = new ProcessStartInfo(Wsl, args) {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
                 RedirectStandardOutput = true, RedirectStandardError = true
@@ -142,7 +145,10 @@ namespace LarOS {
             }
             Stage("services");
             if (!Active) keeper = Launch(Guest + "/bin/sleep infinity", null);
-            Run(Guest + "/bin/bash -s", 1200, Read("start.sh"));
+            // Verify the forwarded port belongs to this guest, even if another
+            // local service also returns "ok" at /api/health.
+            instance = Guid.NewGuid().ToString("N");
+            Run(Guest + "/bin/bash -s", 1200, "instance=" + instance + "\n" + Read("start.sh"));
             Stage("forward");
             for (int i = 0; i < 45; i++) {
                 if (Active && Healthy()) { Stage("ready"); return; }
@@ -151,17 +157,26 @@ namespace LarOS {
             throw new TimeoutException();
         }
 
-        internal static bool Healthy() {
-            var request = (HttpWebRequest)WebRequest.Create(Panel + "api/health");
+        internal bool Healthy() {
+            return instance != null && Matches("api/health", "ok") && Matches("windows-instance.txt", instance);
+        }
+
+        static bool Matches(string path, string expected) {
+            var request = (HttpWebRequest)WebRequest.Create(Panel + path);
+            request.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
             request.Proxy = null;
             request.AllowAutoRedirect = false;
             request.Timeout = request.ReadWriteTimeout = 2000;
             try {
                 using (var response = (HttpWebResponse)request.GetResponse())
                 using (var reader = new StreamReader(response.GetResponseStream()))
-                    return response.StatusCode == HttpStatusCode.OK && reader.Read() == 'o'
-                        && reader.Read() == 'k' && reader.Read() == -1;
+                {
+                    if (response.StatusCode != HttpStatusCode.OK) return false;
+                    foreach (char c in expected) if (reader.Read() != c) return false;
+                    return reader.Read() == -1;
+                }
             } catch (WebException) { return false; }
+            catch (IOException) { return false; }
         }
 
         internal void Stop() {

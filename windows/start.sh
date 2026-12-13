@@ -59,7 +59,9 @@ ENV
     docker compose version
     systemctl start lar.service
     for i in {1..45}; do
-        if systemctl is-active --quiet lar && [[ $(curl -q -fsS --max-time 2 http://127.0.0.1:3100/api/health) == ok ]]; then
+        if systemctl is-active --quiet lar && [[ $(curl -q -fs --max-time 2 http://127.0.0.1:3100/api/health) == ok ]]; then
+            [[ $instance =~ ^[0-9a-f]{32}$ ]]
+            printf '%s' "$instance" > /opt/lar/web/windows-instance.txt
             touch /etc/lar/windows-ready
             return
         fi

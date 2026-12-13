@@ -21,7 +21,7 @@ namespace LarOS {
                     var root = (FrameworkElement)window.Content;
                     if (root.ActualHeight > 560 || root.ActualHeight < 180) throw new Exception("Unexpected height");
                     var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                    bitmap.Render(root);
+                    bitmap.Render(window);
                     var png = new PngBitmapEncoder();
                     png.Frames.Add(BitmapFrame.Create(bitmap));
                     using (var file = File.Create(language + "-" + state + ".png")) png.Save(file);

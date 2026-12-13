@@ -24,6 +24,8 @@ jobs:
           path: windows/*.png
       - name: Install and restart in a dedicated WSL 2 guest
         run: ./windows/build.ps1 -Smoke
+      - name: Exercise the shipping executable from the Windows desktop
+        run: ./windows/tests/Desktop.ps1
   images:
     if: ${{ !github.event.repository.private && github.event_name != 'push' }}
     runs-on: ubuntu-24.04

@@ -69,6 +69,10 @@ namespace LarOS {
             stop.Content = text["stopButton"];
             primary.Click += async delegate {
                 if (ready) {
+                    if (!await Task.Run(() => host.Healthy()) || !ready) {
+                        if (ready) Display("failed", "error_forward", "retry");
+                        return;
+                    }
                     try { Process.Start(new ProcessStartInfo(Host.Panel) { UseShellExecute = true }); }
                     catch (Exception) { hint.Text = text["browser"]; }
                 } else if (missing) await InstallWsl();
@@ -99,7 +103,7 @@ namespace LarOS {
             timer.Tick += async delegate {
                 if (!ready || busy || polling) return;
                 polling = true;
-                bool ok = host.Active && await Task.Run(() => Host.Healthy());
+                bool ok = host.Active && await Task.Run(() => host.Healthy());
                 if (!ok && ready && !busy) Display("failed", "error_ready", "retry");
                 polling = false;
             };
