@@ -1,0 +1,142 @@
+name: Package 0.4.1 hosts
+on:
+  push:
+    branches: ['chore/package-0.4.1']
+permissions:
+  contents: read
+env:
+  RELEASE_REVISION: 82e38ba3db794fe1e5d813247e7869d7c2a50ddd
+  TAG: v0.4.1
+jobs:
+  packages:
+    if: ${{ !github.event.repository.private && github.repository == 'lucasromanomr/lar.os' && github.actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Verify server build and transfer both Linux packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          for i in {1..100}; do
+            if gh api "$repo/releases/tags/$TAG" > data.json 2>/dev/null &&
+               jq -e '(.draft == false and .prerelease == false) and ([.assets[]|select(.name|test("^lar-0[.]4[.]1-(aarch64|x86_64)[.]tar[.]gz([.]sha256)?$"))]|length==4)' data.json; then
+               break
+            fi
+            sleep 18
+          done
+          test "$(gh api "$repo/commits/$TAG" -q .sha)" = "$RELEASE_REVISION"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" --pattern 'lar-0.4.1-*.tar.gz*' -D packages
+          jq -r '.assets[]|select(.name|test("^lar-0[.]4[.]1-(aarch64|x86_64)[.]tar[.]gz([.]sha256)?$"))|(.digest|ltrimstr("sha256:"))+"  "+.name' data.json > checked
+          test "$(wc -l < checked)" -eq 4
+          cd packages
+          sha256sum --check ../checked
+          sha256sum --check *.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-archives
+          path: packages/*
+  windows:
+    needs: packages
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_REVISION }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-archives
+          path: packages
+      - name: Embed published Windows pins
+        run: python scripts/prepare-hosts.py windows packages
+      - name: Test first installation, restart, owner login and the Store
+        run: ./windows/build.ps1 -Layout -Smoke
+      - name: Start and stop the server through the shipping desktop app
+        run: ./windows/tests/Desktop.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-host
+          path: windows/LarOS.exe
+          if-no-files-found: error
+  publish-windows:
+    needs: windows
+    runs-on: ubuntu-24.04
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-host
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          exe=LarOS-Windows-0.4.1.exe
+          mv LarOS.exe "$exe"
+          sha256sum "$exe" > "$exe.sha256"
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$exe" "$exe.sha256"
+  android:
+    if: ${{ !github.event.repository.private && github.repository == 'lucasromanomr/lar.os' && github.actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_REVISION }}
+          persist-credentials: false
+      - name: Check launcher and cross-compile ARM64 runtime
+        run: |
+          android/test.sh
+          android/runtime/minimal.sh "$RUNNER_TEMP/android"
+          sudo apt-get update -qq
+          sudo apt-get install -y patchelf
+          android/runtime/termux.sh "$RUNNER_TEMP/android"
+      - name: Wait for verified Linux archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..110}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name' |grep -qx linux-archives; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-archives
+          path: packages
+      - name: Embed pins and run the Linux guest twice with Docker
+        run: |
+          python3 scripts/prepare-hosts.py android packages
+          cp packages/lar-0.4.1-aarch64.tar.gz "$RUNNER_TEMP/android/lar.tar.gz"
+          docker run --rm -v "$PWD/android:/src:ro" -v "$RUNNER_TEMP/android:/work" debian:trixie-slim bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y --no-install-recommends binutils binutils-aarch64-linux-gnu libarchive13t64 ca-certificates curl python3 cpio kmod e2fsprogs xz-utils qemu-system-arm
+            /src/runtime/test.sh
+            /src/guest/build.sh /work
+            python3 -B /src/tests/guest.py /work
+          '
+      - name: Verify test signing and preserve unsigned aligned build for offline signature
+        run: |
+          work="$RUNNER_TEMP/android"
+          android/test.sh "$work/assets/disk.gz"
+          android/package.sh "$work"
+          cp "$work"/package.*/aligned.apk "$RUNNER_TEMP/android-041-aligned.zip"
+          python3 -B android/tests/apk.py "$RUNNER_TEMP/android-041-aligned.zip"
+      - name: Stage only in the temporary offline signing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          draft=480029989
+          gh api "$repo/releases/$draft" |jq -e '.draft and .prerelease and .name=="Android 0.4.1 signing workspace"'
+          path="$RUNNER_TEMP/android-041-aligned.zip"
+          sha256sum "$path"
+          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' \
+            --data-binary "@$path" "https://uploads.github.com/$repo/releases/$draft/assets?name=android-041-aligned.zip" |jq -e .digest
