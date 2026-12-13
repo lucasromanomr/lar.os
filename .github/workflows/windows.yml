@@ -1,0 +1,43 @@
+name: Windows launcher
+on:
+  push:
+    branches: [feature/windows-launcher]
+  pull_request:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Inspect runner support for WSL 2
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name,VirtualizationFirmwareEnabled,SecondLevelAddressTranslationExtensions
+          Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform
+          Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux
+          wsl.exe --version
+          exit 0
+  images:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify image pins and inspect boot configuration
+        run: |
+          while read -r arch url sha; do
+            curl --proto '=https' -fSL --retry 2 -o "$arch.tar.gz" "$url"
+            echo "$sha  $arch.tar.gz" | sha256sum -c -
+            file "$arch.tar.gz"
+            tar -tf "$arch.tar.gz" | grep -E 'etc/wsl|/systemd$|^etc/os-release' | head -40
+            tar -xOf "$arch.tar.gz" --wildcards '*etc/wsl*.conf' || true
+          done < windows/images.txt
