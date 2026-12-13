@@ -1,6 +1,6 @@
 # Reviewing a public Android test build
 
-Public binary distribution is pending. CI builds and checks a local evaluation
+Pull request CI builds and checks a local evaluation
 APK and discards it. A passing check does not clear the package for distribution.
 
 ## Check the exact candidate
@@ -39,12 +39,33 @@ included QEMU → JACK → Berkeley DB 18.1.40-6. The [database recipe](https://
 declares AGPL-3.0-only. Other paths included OpenSSL 3 via curl and SSH.
 The server does not need these emulator features. Do not distribute that
 build. The [reduced build](https://github.com/lucasromanomr/lar.os/actions/runs/49035195607)
-contains nine native ELF files, down from 70. The remaining GLib dependency
-on libandroid-support 29-1 requires a file-level license check. Its
-[upstream notice](https://github.com/termux/libandroid-support/blob/v29/LICENSE.txt)
-contains Apache 2.0 and MIT terms. Inspect the compiled musl files and
-the separate wcwidth source. Package-level license names alone cannot establish
-compatibility of the linked files.
+contains nine native ELF files, down from 70. The packaging script now checks the SHA-256 of both GLib and
+libandroid-support, compares GLib imports with the latter's exports and
+removes the unused dependency with patchelf. Only the resulting eight
+ELF objects ship. The runtime inventory hashes the modified GLib and
+identifies its original package. The ARM64 setjmp code carries its own
+BSD-style notices alongside its sources. The launcher communicates with
+the separate emulator over process and socket interfaces.
+
+## Replace a library in a private build
+
+Extract the APK as a ZIP. Replace the desired file under lib/arm64-v8a
+with a compatible ARM64 library using the same filename, SONAME and
+16 KiB page alignment. Remove old signatures and repack the contents.
+For example, in the extracted directory, with Android build tools on PATH,
+use the following commands with your own private key.
+
+```sh
+zip -q -r ../local.apk . -x 'META-INF/*'
+zipalign -P 16 -f 4 ../local.apk ../aligned.apk
+apksigner sign --ks /path/to/local.keystore --out ../local-signed.apk ../aligned.apk
+apksigner verify --verbose ../local-signed.apk
+```
+
+Use a separate test device or profile. Android requires the same certificate
+for an in-place update. Uninstallation erases the private disk. Inventories in
+a public build describe that original build only and do not enforce an app
+startup check on locally changed libraries.
 
 ## Primary references
 

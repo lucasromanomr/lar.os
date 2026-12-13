@@ -24,3 +24,10 @@ Use a ZIP reader to open the APK and inspect the following directories.
 An inventory can include development tools, macros or other material absent
 from the final executable. A package's declared license can differ from the
 license of a particular file. See the individual copyright and license texts.
+
+GLib 2.90.2 from the Termux package is modified for LarOS on 2026-12-13.
+The packaging step removes the unused dependency on libandroid-support
+from the shared object's dynamic section. GLib remains under LGPL 2.1 or
+later. The exact transformation is in android/runtime/trim_glib.py.
+You may replace third-party libraries and debug your modifications in
+accordance with their licenses. See android/DISTRIBUTION.md.

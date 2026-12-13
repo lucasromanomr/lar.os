@@ -27,7 +27,10 @@ jobs:
       - name: Compile the minimal ARM64 system emulator
         run: android/runtime/minimal.sh "$RUNNER_TEMP/android"
       - name: Fetch signed Android ARM64 runtime libraries
-        run: android/runtime/termux.sh "$RUNNER_TEMP/android"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y patchelf
+          android/runtime/termux.sh "$RUNNER_TEMP/android"
       - name: Build the Linux guest and verify Docker and Store after a restart
         run: |
           mkdir -p "$RUNNER_TEMP/android"

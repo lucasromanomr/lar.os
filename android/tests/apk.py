@@ -27,6 +27,8 @@ def verify(apk):
             expected[name] = digest
         if 'libloader.so' not in expected:
             inventory = json.loads(archive.read(runtime + 'inventory.json'))
+            if "libandroid-support.so" in expected or any("libandroid-support.so" in e["needed"] for e in inventory):
+                raise ValueError("Unexpected Android support library")
             server = json.loads(archive.read(runtime + 'laros/inventory.json'))
             if not server or any(not item['source'] or not item['license'] for item in server.values()):
                 raise ValueError('Incomplete LarOS notices')

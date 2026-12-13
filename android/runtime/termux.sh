@@ -53,5 +53,6 @@ cp "$work"/output/laros-qemu_*_aarch64.deb archives/
         dpkg-deb --extract "$package" ../unpacked
     done
 )
+python3 -B "$src/trim_glib.py" "$work/termux/unpacked"
 python3 -B "$src/termux_stage.py" "$work"
 python3 -B "$src/source_index.py" "$work"

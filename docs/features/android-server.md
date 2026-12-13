@@ -33,3 +33,11 @@ user-mode networking and a monitor socket. Build only the ARM64 system
 emulator for this workload. Exclude audio, remote displays, SSH and HTTP
 disk clients. Check the resulting dependency graph before packaging.
 Distributing a test build requires review of the exact resulting files.
+
+### Public test packaging
+
+Only package the checked dependency closure. Remove the unused Android support
+dependency from the pinned GLib build after verifying there are no imported
+symbols from it. Fail on changes to either input or to the resulting graph.
+Retain third-party notices and source archives. Support replacing a library
+and signing a local APK independently. Keep test signing material private.
