@@ -16,22 +16,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Inspect virtualization and test a disposable WSL import
-        shell: pwsh
-        run: |
-          wsl.exe --version
-          (Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform).State
-          $data = (Get-Content windows/images.txt)[0].Split(' ')
-          $archive = "$env:RUNNER_TEMP\image.tar.gz"
-          curl.exe -fLsS --retry 2 $data[1] -o $archive
-          if ((Get-FileHash $archive).Hash -ne $data[2]) { throw 'Unexpected WSL image hash' }
-          wsl.exe --import LarOS "$env:RUNNER_TEMP\Linux" $archive --version 2
-          if ($LASTEXITCODE -eq 0) {
-            wsl.exe -d LarOS -u root --cd / --exec /usr/bin/id
-            wsl.exe -d LarOS -u root --cd / --exec /bin/cat /etc/wsl.conf
-            Get-ChildItem HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Lxss | Get-ItemProperty | Select-Object DistributionName,BasePath,Version
-          }
-          exit 0
+      - name: Install and restart in a dedicated WSL 2 guest
+        run: ./windows/build.ps1 -Smoke
   images:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
