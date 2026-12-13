@@ -133,7 +133,7 @@ to preview the switch and keep a recovery path.
 
 ## Update
 
-- **From the web**: Settings › General › Software update shows the current version and the newest one on your channel. Choose **Update now**, or turn on **Install automatically** to update between 3 and 5 a.m.
+- **From the web**: Settings › Software update shows the current version and the newest one on your channel. In 0.4.0 and earlier, find it under General. Choose **Update now**, or turn on **Install automatically** to update between 3 and 5 a.m.
 - **Channel**: **Stable** gets only tested releases; **Beta** also gets pre-releases, such as `0.3.0-beta.1`. Switching back to Stable keeps the version you have until a newer stable one comes out.
 - **From the terminal**: run the install command again. On a machine with LarOS it upgrades in place.
 

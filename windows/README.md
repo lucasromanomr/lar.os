@@ -1,9 +1,9 @@
-## LarOS for Windows 0.4.0
+## LarOS for Windows 0.4.1
 
-[Download the Windows launcher](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.0/LarOS-Windows-0.4.0.exe) · [SHA-256](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.0/LarOS-Windows-0.4.0.exe.sha256)
+[Download the Windows launcher](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/LarOS-Windows-0.4.1.exe) · [SHA-256](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/LarOS-Windows-0.4.1.exe.sha256)
 
 This is a Windows release for a personal Windows 11 PC. The native
-Windows launcher runs the LarOS 0.4.0 server, Docker Engine and Compose inside
+Windows launcher runs the LarOS 0.4.1 server, Docker Engine and Compose inside
 a dedicated Ubuntu 24.04 distribution on WSL 2. Docker Desktop is unnecessary.
 The integration test runs on Windows Server 2025 x64. ARM64 is experimental
 and has only had its installation image verified.
@@ -15,7 +15,7 @@ and has only had its installation image verified.
    Use a current version of [WSL 2](https://learn.microsoft.com/windows/wsl/install).
 2. Download the EXE and its checksum from the same release. The EXE is
    unsigned and SmartScreen may warn you. In PowerShell in your download
-   folder, run `Get-FileHash .\LarOS-Windows-0.4.0.exe -Algorithm SHA256`.
+   folder, run `Get-FileHash .\LarOS-Windows-0.4.1.exe -Algorithm SHA256`.
    Compare the hash with the text in the `.sha256` file. Stop on a mismatch.
 3. Open the EXE as your regular Windows user. If prompted, choose **Install WSL**
    and approve the Windows elevation prompt for WSL. Restart if requested
