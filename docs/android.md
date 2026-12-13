@@ -1,4 +1,4 @@
-# LarOS for Android ARM64 · 0.4.0 test
+# LarOS for Android ARM64 · 0.4.1 test
 
 This is an experimental test build. It has not been tested on a physical Android device. Use a spare device and test data.
 
@@ -10,7 +10,7 @@ The app checks for at least 2 GiB free before setting up storage. Leave addition
 
 ## Install and start
 
-1. Download the ARM64 APK and its checksum. Compare SHA-256 with the release value before opening the file. On a computer, run `sha256sum laros-android-0.4.0-test-arm64.apk` or use PowerShell `Get-FileHash .\laros-android-0.4.0-test-arm64.apk`.
+1. Download the ARM64 APK and its checksum. Compare SHA-256 with the release value before opening the file. On a computer, run `sha256sum laros-android-0.4.1-test-arm64.apk` or use PowerShell `Get-FileHash .\laros-android-0.4.1-test-arm64.apk`.
 2. Open the APK from Downloads. If prompted, allow this particular browser or file manager to install unknown apps. Choose **Install**. Revoke that permission afterward. Keep Play Protect enabled. Stop if Android reports a security warning or a signature mismatch.
 3. Open **LarOS**, permit notifications for the ongoing service and tap **Start server**. Keep the device powered. Initial storage preparation and Linux startup can take several minutes.
 4. When you see **Server running**, tap **Open panel**. Create the owner account immediately with a unique password. Other apps on the same device can reach the local port.
