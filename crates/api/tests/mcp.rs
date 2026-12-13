@@ -3,7 +3,7 @@
 use axum::body::Body;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, Request, StatusCode, header};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use http_body_util::BodyExt;
 use lar_api::ApiError;
@@ -34,6 +34,41 @@ fn api() -> Router {
                     Ok(Json(json!({ "id": id, "action": action })))
                 },
             ),
+        )
+        .route(
+            "/api/v1/files/download",
+            get(
+                |h: HeaderMap, Query(q): Query<HashMap<String, String>>| async move {
+                    signed(&h)?;
+                    let bytes = match q["path"].as_str() {
+                        "too-big" => vec![b'a'; 48 * 1024 + 1],
+                        "binary" => vec![0, 128],
+                        _ => b"{\"setting\":true}\r\n".to_vec(),
+                    };
+                    Ok::<_, ApiError>(([("x-lar-modified", "2026-12-13T00:00:00Z")], bytes))
+                },
+            ),
+        )
+        .route(
+            "/api/v1/files/text",
+            put(
+                |h: HeaderMap, Query(q): Query<HashMap<String, String>>, body: String| async move {
+                    signed(&h)?;
+                    Ok::<_, ApiError>(Json(json!({
+                        "path": q["path"], "expected": q.get("expected"), "body": body,
+                        "approval": h.get("x-lar-approval").and_then(|v| v.to_str().ok()),
+                    })))
+                },
+            ),
+        )
+        .route(
+            "/api/v1/apps/{id}/settings",
+            get(|h: HeaderMap| async move {
+                signed(&h)?;
+                Ok::<_, ApiError>(Json(
+                    json!({ "memoryMib": 512, "env": ["private"], "labels": ["private"] }),
+                ))
+            }),
         )
         .route(
             "/api/v1/files/list",
@@ -92,6 +127,10 @@ async fn introduces_itself_and_lists_its_tools() {
         "list_files",
         "control_app",
         "uninstall_app",
+        "get_app_details",
+        "save_text_file",
+        "repair_app_permissions",
+        "run_backup",
     ] {
         assert!(names.contains(&name), "{name}");
     }
@@ -156,4 +195,63 @@ async fn speaks_only_json_rpc_over_post_from_this_host() {
         app().oneshot(get).await.unwrap().status(),
         StatusCode::METHOD_NOT_ALLOWED
     );
+}
+
+#[tokio::test]
+async fn text_tools_keep_bytes_timestamp_and_approval_id() {
+    let path = "Config/notes & settings.json";
+    let result = call("read_text_file", json!({"path":path})).await;
+    let file = &result["structuredContent"];
+    assert_eq!(file["text"], "{\"setting\":true}\r\n");
+    assert_eq!(file["modified"], "2026-12-13T00:00:00Z");
+    let saved = call(
+        "save_text_file",
+        json!({
+            "path":path, "text":file["text"], "expected_modified":file["modified"], "approval_id":23
+        }),
+    )
+    .await;
+    assert_eq!(
+        saved["structuredContent"],
+        json!({
+            "body":file["text"], "expected":file["modified"], "path":path, "approval":"23"
+        })
+    );
+    let empty = call("save_text_file", json!({"path":"empty.txt","text":""})).await;
+    assert_eq!(empty["structuredContent"]["body"], "");
+    assert!(empty["structuredContent"]["expected"].is_null());
+}
+
+#[tokio::test]
+async fn refuses_binary_large_and_unversioned_overwrite_requests() {
+    for path in ["too-big", "binary"] {
+        assert_eq!(
+            call("read_text_file", json!({"path":path})).await["isError"],
+            true
+        );
+    }
+    let result = call(
+        "save_text_file",
+        json!({"path":"config.ini","text":"x","expected_modified":""}),
+    )
+    .await;
+    assert_eq!(result["isError"], true);
+    let result = call(
+        "save_text_file",
+        json!({"path":"config.ini","text":"x".repeat(48 * 1024 + 1)}),
+    )
+    .await;
+    assert_eq!(result["isError"], true);
+}
+
+#[tokio::test]
+async fn operational_app_settings_leave_out_secret_overrides() {
+    let settings = call("get_app_settings", json!({"app":"jellyfin"})).await;
+    assert_eq!(settings["structuredContent"], json!({"memoryMib":512}));
+    let bad = call(
+        "update_app_settings",
+        json!({"app":"jellyfin","settings":{"memoryMiB":128}}),
+    )
+    .await;
+    assert_eq!(bad["isError"], true);
 }

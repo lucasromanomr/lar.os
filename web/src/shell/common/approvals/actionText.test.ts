@@ -14,6 +14,12 @@ describe("describeAction", () => {
     expect(act("DELETE", "/api/v1/vms/win%2011")).toEqual({ key: "approvals.action.deleteVm", vars: { vm: "win 11" } });
   });
 
+  it("names the app, plan and decoded file in MCP approvals", () => {
+    expect(act("PUT", "/api/v1/files/text?path=Config%2Fnotes%20%26%20settings.ini", "value=1")).toEqual({ key: "approvals.action.saveText", vars: { path: "Config/notes & settings.ini" } });
+    expect(act("PATCH", "/api/v1/apps/jellyfin/settings")).toEqual({ key: "approvals.action.appSettings", vars: { app: "jellyfin" } });
+    expect(act("POST", "/api/v1/backups/plans/2/run")).toEqual({ key: "approvals.action.backupRun", vars: { plan: "2" } });
+  });
+
   it("falls back to the area and survives odd bodies", () => {
     expect(act("PUT", "/api/v1/network/dns", "{broken")).toEqual({ key: "approvals.action.change", vars: { area: "network" } });
     expect(act("DELETE", "/api/v1/power/wol/devices/3")).toEqual({ key: "approvals.action.deleteIn", vars: { area: "power" } });

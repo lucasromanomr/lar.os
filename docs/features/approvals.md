@@ -23,7 +23,8 @@ A change made with a token waits for approval when it is **sensitive**:
 - any change under members' app access, automations (they run changes later), power, system (restart LarOS), disks, network, SSH, updates, Cloudflare,
   Tailscale, WireGuard, gateway, certificates, shares, shared folders, share links, file requests, remote mounts, cloud drives,
   backups, settings, migration, Docker space, virtual machines and Store sources;
-- changing an app's dependencies or backup protection, recovering a previous app version
+- saving a text file through the API, changing an app's settings or permissions, rolling
+  back an app update, changing its dependencies or backup protection, recovering a previous app version
   with its data, or moving the app to another disk;
 - installing an app, adding a custom one or editing an app's compose file: these decide what
   runs on the machine (a compose can ask for `privileged` or mount `/`), and their consent to

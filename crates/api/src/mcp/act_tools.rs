@@ -13,7 +13,9 @@ const APPROVAL: &str = "Only when repeating a change that LarOS held for the own
 
 /// The tools that act; each takes an optional `approval_id`.
 pub fn tools() -> Vec<Tool> {
-    acting().into_iter().map(with_approval).collect()
+    let mut all = acting();
+    all.extend(super::manage_tools::actions());
+    all.into_iter().map(with_approval).collect()
 }
 
 fn with_approval(mut tool: Tool) -> Tool {
@@ -109,17 +111,13 @@ pub fn request(name: &str, args: &Value) -> Option<Result<Call, String>> {
                 &format!("/api/v1/apps/{}", enc(app)),
                 &[("deleteData", Some(delete.to_string()))],
             );
-            Call {
-                method: "DELETE",
-                uri,
-                body: None,
-            }
+            Call::new("DELETE", uri, None)
         }),
         "create_folder" => text(args, "path")
             .map(|path| Call::post("/api/v1/files/mkdir".into(), Some(json!({ "path": path })))),
         "move_to_trash" => text(args, "path")
             .map(|path| Call::post("/api/v1/files/trash".into(), Some(json!({ "path": path })))),
-        _ => return None,
+        _ => return super::manage_tools::action(name, args),
     })
 }
 
