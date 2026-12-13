@@ -40,6 +40,11 @@ space every 10 minutes, weather every 15 minutes. They reuse the existing routes
 - **Wide**: two squares side by side (352 x 168 px; the whole row, 2 high).
 - **Large**: four squares (352 x 352 px; 4 x 4 cells, clamped to the screen).
 
+On the phone home screen, widgets keep their grid spans and saved positions.
+Shorter rows, smaller gaps and tighter card padding leave more room for
+icons. Storage and network charts use less height while keeping their
+values visible. The tablet and desktop use their regular layout.
+
 ## Looks
 
 - **Glass** (default): blurred wallpaper behind, a coloured icon tile and a faint glow of the colour.
