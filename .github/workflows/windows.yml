@@ -19,7 +19,7 @@ jobs:
       - name: Install and restart in a dedicated WSL 2 guest
         run: ./windows/build.ps1 -Smoke
   images:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && github.event_name != 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
