@@ -1,0 +1,24 @@
+
+TERMUX_PKG_DEPENDS="dtc, glib, libandroid-shmem, libandroid-sysv-semaphore, libiconv, libpixman, libslirp, zlib"
+TERMUX_PKG_BUILD_IN_SRC=true
+
+termux_step_configure() {
+    termux_setup_ninja
+    CFLAGS+=" $CPPFLAGS"
+    CXXFLAGS+=" $CPPFLAGS"
+    LDFLAGS+=" -landroid-shmem -llog"
+    ./configure --prefix="$TERMUX_PREFIX" --cross-prefix="${TERMUX_HOST_PLATFORM}-" \
+        --host-cc=gcc --cc="$CC" --cxx="$CXX" --objcc="$CC" \
+        --disable-stack-protector --disable-werror --enable-trace-backends=nop \
+        --without-default-features --enable-tcg --enable-fdt=system --enable-slirp \
+        --enable-pixman --enable-iconv --disable-docs --disable-tools \
+        --target-list=aarch64-softmmu
+}
+
+termux_step_make() {
+    ninja -C build -j "$TERMUX_PKG_MAKE_PROCESSES" qemu-system-aarch64
+}
+
+termux_step_make_install() {
+    install -Dm755 build/qemu-system-aarch64 "$TERMUX_PREFIX/bin/qemu-system-aarch64"
+}
