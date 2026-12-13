@@ -7,7 +7,7 @@ import type { SystemMetricsDto } from "../src/api/generated/SystemMetricsDto";
 
 export const backupFolder = "Volumes/Backup Disk/LarOS/scheduled-copies-for-the-whole-household";
 
-const metrics: SystemMetricsDto = {
+export const metrics: SystemMetricsDto = {
   cpu: { totalPercent: 1, perCorePercent: [1] },
   memory: { totalBytes: 8_000_000, usedBytes: 1_000_000, swapUsedBytes: 0, swapTotalBytes: 0 },
   disks: [{ device: "/dev/sda1", mountPoint: "/mnt/archive", fsType: "ext4", totalBytes: 8_000_000, usedBytes: 6_720_000 }],

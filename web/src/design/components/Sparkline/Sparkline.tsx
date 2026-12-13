@@ -44,7 +44,7 @@ export function Sparkline({ series, label, height = 48, fill = true, className }
       {/* The dot is HTML so it stays round while the chart stretches. */}
       {series.map((s) => {
         const p = lastPoint(s.values, WIDTH, h, max);
-        return p && <span key={`d${s.color}`} className={styles.dot} style={{ left: `${(p.x / WIDTH) * 100}%`, top: p.y, color: s.color }} />;
+        return p && <span key={`d${s.color}`} className={styles.dot} style={{ left: `${(p.x / WIDTH) * 100}%`, top: `${(p.y / height) * 100}%`, color: s.color }} />;
       })}
     </div>
   );

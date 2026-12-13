@@ -14,7 +14,7 @@ export function StorageWidget({ metrics }: { metrics: SystemMetrics | null }) {
   return (
     <Widget icon={HardDrive} tone="orange" title={t("widgets.storage")}>
       <div className={styles.storage}>
-        <Ring percent={percent} label={t("widgets.storage")} size={72} thickness={8} color="var(--swatch-orange)">
+        <Ring className={styles.storageRing} percent={percent} label={t("widgets.storage")} size={72} thickness={8} color="var(--swatch-orange)">
           <span className={styles.ringValue}>
             {disk ? Math.round(percent) : "—"}
             <small>%</small>

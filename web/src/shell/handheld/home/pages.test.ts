@@ -9,6 +9,10 @@ describe("gridFor", () => {
     expect(gridFor(724, 900, 12)).toEqual({ cols: 6, rows: 8 });
   });
 
+  it("fits another row onto a compact phone page", () => {
+    expect(gridFor(350, 560, 8, 1, true)).toEqual({ cols: 4, rows: 6 });
+  });
+
   it("fits fewer, bigger cells for bigger icons", () => {
     expect(gridFor(350, 560, 12, 1.3)).toEqual({ cols: 4, rows: 4 });
     expect(gridFor(724, 900, 12, 1.3)).toEqual({ cols: 6, rows: 6 });

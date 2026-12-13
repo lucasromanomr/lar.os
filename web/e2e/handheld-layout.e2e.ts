@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { metrics } from "./appLayoutApi";
+
 const apps = ["files", "store", "installed", "monitor", "settings", "terminal", "about", "vms"];
 
 test.use({ hasTouch: true, isMobile: true, reducedMotion: "reduce" });
@@ -17,6 +19,8 @@ async function openHome(page: Page, density: string, iconSize: string) {
   }, { density, iconSize, apps });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/system/metrics") return route.fulfill({ json: metrics });
+    if (path === "/api/v1/account/approvals") return route.fulfill({ json: [] });
     if (path === "/api/v1/auth/status") {
       return route.fulfill({ json: { setupRequired: false, user: { username: "lar-owner", role: "admin" } } });
     }
@@ -59,7 +63,7 @@ test("contains large home and Dock icons on a narrow phone", async ({ page }) =>
   }))).toBe(true);
 });
 
-test("keeps compact Dock buttons finger-sized and lays out widgets on a 390px phone", async ({ page }) => {
+test("keeps compact Dock buttons finger-sized and fits shorter widgets on a 390px phone", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const dock = await openHome(page, "smallest", "xsmall");
   await expectDockFits(dock, 4);
@@ -67,7 +71,16 @@ test("keeps compact Dock buttons finger-sized and lays out widgets on a 390px ph
   const system = page.locator('[data-home-item="widget:system"]');
   await expect(storage).toBeInViewport({ ratio: 1 });
   await expect(system).toBeInViewport({ ratio: 1 });
+  await expect(storage.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "84");
   await expect((await storage.boundingBox())?.y).toEqual((await system.boundingBox())?.y);
+  const network = page.locator('[data-home-item="widget:network"]');
+  for (const item of [storage, system, network]) {
+    const box = await item.boundingBox();
+    expect(box?.height).toBeLessThan(180);
+    await expect(item.getByRole("region")).toBeVisible();
+    expect(await item.evaluate((cell) => cell.scrollHeight <= cell.clientHeight + 1)).toBe(true);
+  }
+  await page.screenshot({ path: testInfo.outputPath("compact-widgets.png") });
 });
 
 test("keeps the Dock above the safe area after rotation and scrolls short pages by keyboard", async ({ page }) => {
@@ -97,4 +110,7 @@ test("fits eight large Dock icons in an inset tablet view", async ({ page }) => 
   const dock = await openHome(page, "large", "xlarge");
   await page.addStyleTag({ content: ":root { --safe-left: 44px; --safe-right: 44px; --safe-bottom: 21px; }" });
   await expectDockFits(dock, 8, { left: 44, right: 44, bottom: 21 });
+  const storage = page.locator('[data-home-item="widget:storage"]');
+  await expect(storage).toBeVisible();
+  expect((await storage.boundingBox())?.height).toBeGreaterThan(185);
 });

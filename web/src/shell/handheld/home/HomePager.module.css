@@ -21,7 +21,7 @@
   flex: 0 0 100%;
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rows), minmax(var(--row-min), 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(var(--row-min), var(--row-max)));
   gap: var(--gap);
   padding-inline: var(--home-pad-left) var(--home-pad-right);
   overflow: hidden auto;
