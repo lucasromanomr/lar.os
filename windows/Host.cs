@@ -62,6 +62,9 @@ namespace LarOS {
         }
 
         static Process Launch(string args, string script) {
+            // The framework can otherwise write a UTF-8 BOM before bash input.
+            if (Console.InputEncoding.GetPreamble().Length != 0)
+                Console.InputEncoding = new UTF8Encoding(false);
             var info = new ProcessStartInfo(Wsl, args) {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
                 RedirectStandardOutput = true, RedirectStandardError = true
@@ -134,6 +137,7 @@ namespace LarOS {
                 Run(Guest + "/bin/bash -s", 120, "set -e\ncat > /etc/wsl.conf <<'END'\n" +
                     GuestImage.Config + "END\nsync\n");
                 Run("--terminate LarOS", 90);
+                Thread.Sleep(2000);
                 File.WriteAllText(Configured, "1");
             }
             Stage("services");

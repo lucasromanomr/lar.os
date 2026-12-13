@@ -21,10 +21,12 @@ install_server() (
 )
 
 main() {
-    [[ $EUID == 0 && $(cat /proc/1/comm) == systemd ]]
+    echo "Guest init: $(cat /proc/1/comm) / $(uname -m) / $(uname -r)"
+    [[ $EUID == 0 && $(cat /proc/1/comm) == systemd ]] || { echo "WSL systemd required"; exit 1; }
     grep -qi microsoft /proc/sys/kernel/osrelease
     [[ $(. /etc/os-release; echo "$VERSION_CODENAME") == noble ]]
-    [[ ! -e /mnt/c/Windows && ! -e /proc/sys/fs/binfmt_misc/WSLInterop ]]
+    [[ ! -e /mnt/c/Windows ]] || { echo "Windows drive automount still active"; exit 1; }
+    grep -qx 'enabled=false' /etc/wsl.conf
     if [[ ! -f /etc/lar/windows-ready ]]; then
         # Use Ubuntu's signed archives in this fresh distribution. Never
         # configure a daemon supplied by Desktop integration or another guest.
