@@ -518,3 +518,15 @@ async fn reads_and_validates_startup_dependencies_without_invoking_docker() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert!(engine.calls.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn selects_one_installed_app_without_unrelated_containers() {
+    let (app, _) = app_with(true);
+    let (status, _, body) = send(&app, "GET", "/api/v1/apps?id=jellyfin").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["apps"].as_array().unwrap().len(), 1);
+    assert_eq!(body["apps"][0]["id"], "jellyfin");
+    assert_eq!(body["otherContainers"], serde_json::json!([]));
+    let (status, _, _) = send(&app, "GET", "/api/v1/apps?id=missing-app").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

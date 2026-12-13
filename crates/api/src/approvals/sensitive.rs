@@ -47,14 +47,20 @@ fn app_setup(path: &str) -> bool {
         || rest.split_once('/').is_some_and(|(_, action)| {
             matches!(
                 action,
-                "compose" | "dependencies" | "protection" | "protection/recover"
+                "compose"
+                    | "dependencies"
+                    | "protection"
+                    | "protection/recover"
+                    | "settings"
+                    | "repair-permissions"
+                    | "rollback"
             ) || action.starts_with("move-data/")
         })
 }
 
 /// Whether a token's request needs its owner's approval: any deletion (an app with its
 /// data, a file for good, a VM...), any change in [`AREAS`] and app configuration or
-/// data changes ([`app_setup`]). Reads never do.
+/// data changes ([`app_setup`]) and text editor saves. Reads never do.
 pub fn sensitive(method: &Method, path: &str) -> bool {
     if method == Method::GET || method == Method::HEAD {
         return false;
@@ -62,7 +68,8 @@ pub fn sensitive(method: &Method, path: &str) -> bool {
     if method == Method::DELETE {
         return true;
     }
-    app_setup(path)
+    path == "/api/v1/files/text"
+        || app_setup(path)
         || AREAS
             .iter()
             .any(|area| path == *area || path.strip_prefix(area).is_some_and(|rest| rest.starts_with('/')))
@@ -89,6 +96,11 @@ mod tests {
     #[test]
     fn sharing_and_app_data_changes_require_approval_while_reads_stay_open() {
         for (method, path) in [
+            (Method::PUT, "/api/v1/files/text"),
+            (Method::PATCH, "/api/v1/apps/music/settings"),
+            (Method::POST, "/api/v1/apps/music/repair-permissions"),
+            (Method::POST, "/api/v1/apps/music/rollback"),
+            (Method::POST, "/api/v1/backups/plans/4/run"),
             (Method::PUT, "/api/v1/apps/music/dependencies"),
             (Method::PUT, "/api/v1/apps/music/protection"),
             (Method::POST, "/api/v1/apps/music/protection/recover"),

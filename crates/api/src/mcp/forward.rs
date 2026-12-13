@@ -8,9 +8,10 @@ use lar_mcp::{Tool, ToolHost, ToolResult};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use super::args::Call;
-use super::{act_tools, read_tools};
+use super::args::{Call, Payload, Reply};
+use super::{act_tools, manage_tools, read_tools};
 use crate::approvals::APPROVAL_HEADER;
+use crate::files::download::MODIFIED_HEADER;
 
 /// Biggest API answer handed to the model; more would flood its context anyway.
 const MAX_ANSWER: usize = 512 * 1024;
@@ -51,9 +52,13 @@ impl LarTools {
             }
         }
         let body = match call.body {
-            Some(json) => {
+            Some(Payload::Json(value)) => {
                 request = request.header(CONTENT_TYPE, "application/json");
-                Body::from(json.to_string())
+                Body::from(value.to_string())
+            }
+            Some(Payload::Text(text)) => {
+                request = request.header(CONTENT_TYPE, "text/plain; charset=utf-8");
+                Body::from(text)
             }
             None => Body::empty(),
         };
@@ -62,13 +67,41 @@ impl LarTools {
         };
         let Ok(response) = self.api.clone().oneshot(request).await;
         let status = response.status();
+        if status.is_success() && call.reply == Reply::TextFile {
+            let modified = response.headers().get(MODIFIED_HEADER).cloned();
+            let Ok(bytes) = axum::body::to_bytes(response.into_body(), manage_tools::TEXT_LIMIT).await else {
+                return ToolResult::error("the file is larger than 48 KiB; open it in Files");
+            };
+            let Ok(text) = std::str::from_utf8(&bytes) else {
+                return ToolResult::error("the file is not UTF-8 text");
+            };
+            if text.contains('\0') {
+                return ToolResult::error("the file contains binary data");
+            }
+            let modified = modified.as_ref().and_then(|header| header.to_str().ok());
+            return ToolResult::json(json!({ "text": text, "modified": modified }));
+        }
         let Ok(bytes) = axum::body::to_bytes(response.into_body(), MAX_ANSWER).await else {
             return ToolResult::error(
                 "the answer is too large; narrow the request (a smaller folder, fewer lines)",
             );
         };
-        let answer: Value = serde_json::from_slice(&bytes)
+        let mut answer: Value = serde_json::from_slice(&bytes)
             .unwrap_or_else(|_| json!({ "text": String::from_utf8_lossy(&bytes) }));
+        if status.is_success()
+            && call.reply == Reply::AppSettings
+            && let Some(settings) = answer.as_object_mut()
+        {
+            let values = if call.method == "PATCH" {
+                settings.get_mut("settings").and_then(Value::as_object_mut)
+            } else {
+                Some(settings)
+            };
+            if let Some(values) = values {
+                values.remove("env");
+                values.remove("labels");
+            }
+        }
         outcome(status, answer)
     }
 }
