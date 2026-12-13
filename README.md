@@ -21,6 +21,7 @@ See screenshots on the [project site](https://lucasromanomr.github.io/lar.os/).
 
 On Windows 11, try the [Windows launcher and installation guide](windows/README.md).
 It uses a dedicated WSL 2 distribution and includes Docker setup.
+On Android, see the [ARM64 test build](docs/android.md) for phones and tablets.
 
 ## Develop
 
