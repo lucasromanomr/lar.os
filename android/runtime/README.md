@@ -1,14 +1,20 @@
-# Experimental ARM64 emulator
+# Android ARM64 emulator runtime
 
 This is an isolated command-line program for a Linux guest. The launcher never
-loads its libraries into the Android process. Two builds share the same
-output layout. Use a fresh directory for each. Passing the Linux smoke
-test does not establish compatibility with an Android device.
+loads its libraries into the Android process. Both builds use the same output
+layout. Use a fresh directory for each variant.
+
+| Build | Purpose |
+| --- | --- |
+| Android-native | Runs under Bionic on ARM64 Android and ships in the test APK. |
+| Debian GNU/Linux | Boots the guest in the Linux smoke test. It uses the GNU loader and glibc. |
+
+[Android downloads and build guide](../README.md) · [Device installation](../../docs/android.md) · [Project website](https://lucasromanomr.github.io/lar.os/)
 
 ## Native Android build
 
-On a clean Linux x86_64 Docker host with git, apt, curl, binutils, dpkg
-and Python 3, use the two runtime build steps in [the build guide](../README.md).
+On a clean Linux x86_64 Docker host with git, apt, curl, binutils, dpkg,
+patchelf, and Python 3, use the two runtime build steps in [the build guide](../README.md).
 Run them as a regular user. Provide enough space for the cross compiler,
 build tree and builder image. No privileged container or FUSE mounts are needed.
 
@@ -35,7 +41,9 @@ emulator. It does not cover the Android runtime or Linux guest.
 The Android executable uses `/system/bin/linker64`. It is staged as
 `libqemu.so`. Unversioned libraries keep their names, even if they omit DT_SONAME.
 Versioned dependencies use `libdep_<SONAME>.so`. For example, `libz.so.1` becomes `libdep_libz.so.1.so`.
-No binary is edited. The child process sets `LD_LIBRARY_PATH` to the
+The build uses `trim_glib.py` to remove an unused GLib dependency after
+checking the input hashes and verifying that GLib imports none of its symbols.
+The child process sets `LD_LIBRARY_PATH` to the
 extracted native library directory and `LD_PRELOAD` to the sorted names of
 the dependencies joined with colons. Bionic can then resolve their original
 SONAMEs. See [the Android linker](https://android.googlesource.com/platform/bionic/+/refs/heads/main/linker/linker_main.cpp).
@@ -43,9 +51,7 @@ Do not include a GNU loader with this variant. Test the packaging rules
 offline with `android/runtime/test.sh` and `binutils-aarch64-linux-gnu`.
 This synthetic graph test does not execute an Android binary.
 
-## GNU/Linux build for the Cloud boot test
-
-These Debian GNU/Linux binaries are **not Android NDK builds**.
+## Debian GNU/Linux build for the boot test
 
 Use a fresh work directory on Debian with Python 3, binutils and dpkg installed.
 
@@ -92,10 +98,11 @@ and relinking rights. Run `android/runtime/sources.sh "$work/runtime-source"`
 to download and verify the source archives. The lock and links alone do
 not satisfy this obligation. Guest and launcher obligations are separate.
 
-## Android validation gate
+## Physical-device validation
 
 Android app processes inherit a syscall allowlist. An ARM64 Linux trace of
-this build includes glibc's `set_robust_list` and probes for `io_uring_setup`.
+the GNU/Linux build includes glibc's `set_robust_list` and probes for
+`io_uring_setup`.
 Both are missing from the [AOSP app policy inputs](https://android.googlesource.com/platform/bionic/+/refs/heads/main/libc/).
 A device can terminate the child with SIGSYS before startup. Emulation on
 Linux returns ENOSYS for some of these probes and cannot validate Android

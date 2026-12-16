@@ -1,18 +1,25 @@
 # lar-mcp
 
-The server side of the [Model Context Protocol](https://modelcontextprotocol.io) for tools,
-with no knowledge of LarOS or of HTTP.
+Server-side JSON-RPC dispatch for the [Model Context Protocol](https://modelcontextprotocol.io/).
+The library implements the tool protocol. A host supplies tools, permissions,
+and a transport. For setup, tool capabilities, and scopes, see the
+[LarOS MCP guide](../../docs/features/mcp.md).
+[Project website](https://lucasromanomr.github.io/lar.os/)
 
-- `handle(message, host, info)` takes one JSON-RPC message (already parsed) and answers the
-  JSON-RPC reply, or `None` for a notification.
-- Methods: `initialize` (protocol version negotiation), `ping`, `tools/list`, `tools/call`.
-  Everything else is `-32601 method not found`; notifications are accepted and ignored.
-- The caller implements `ToolHost`: the list of `Tool`s (name, description, JSON Schema of the
-  arguments, hints) and `call(name, arguments)`, which answers a `ToolResult`.
-- Tool failures are results with `isError: true` (the model sees them); protocol errors are
-  JSON-RPC errors.
+| API | Responsibility |
+| --- | --- |
+| `handle(message, host, info).await` | Dispatch one parsed JSON-RPC message and return the reply. Notifications yield `None`. |
+| `ToolHost` | List tools and implement `call(name, arguments)`. |
+| `Tool` | Describe a tool, its JSON Schema argument contract, and annotations. |
+| `ToolResult` | Return a successful tool result or mark a tool failure with `isError: true`. |
 
-Transport (Streamable HTTP, `stdio`) is up to the caller. LarOS serves it over HTTP `POST` with
-JSON replies only (`crates/api/src/mcp`).
+The dispatcher handles `initialize`, `ping`, `tools/list`, and `tools/call`.
+Unsupported request methods return JSON-RPC error `-32601`. Tool failures
+appear in the result so clients can present them to the model.
 
-Tests: `cargo test -p lar-mcp`.
+LarOS serves `POST /api/v1/mcp` with JSON responses. The HTTP integration
+checks [API tokens](../../docs/features/api-tokens.md) and applies the
+operation's permissions. See the [API integration](../../crates/api/src/mcp/)
+and the [library entry point](src/lib.rs).
+
+Run `cargo test -p lar-mcp` from the repository root.
