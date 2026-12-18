@@ -2884,6 +2884,7 @@
   "notifications.now": "Agora",
   "notifications.unread": "Não lida",
   "notifications.dismiss": "Dispensar",
+  "notifications.action.open": "Abrir {place}",
   "settings.notifications": "Notificações",
   "settings.notifications.channels": "Enviar para",
   "settings.notifications.channelsHint": "As notificações sempre aparecem no sino. Adicione Telegram, e-mail ou um webhook para recebê-las também no celular.",
