@@ -34,6 +34,7 @@ struct Row {
     scope: String,
     simulate: bool,
     confirm_all: bool,
+    skip_approval: bool,
     hint: String,
     created_at: i64,
     expires_at: Option<i64>,
@@ -53,6 +54,7 @@ impl TryFrom<Row> for ApiToken {
             options: ApiTokenOptions {
                 simulate: row.simulate,
                 confirm_all: row.confirm_all,
+                skip_approval: row.skip_approval,
             },
             hint: row.hint,
             created_at: time(row.created_at),
@@ -73,7 +75,7 @@ fn db(e: sqlx::Error) -> DomainError {
 /// The columns of [`Row`], as a literal so queries stay `&'static str`.
 macro_rules! columns {
     () => {
-        "id, name, scope, simulate, confirm_all, hint, created_at, expires_at, last_used_at"
+        "id, name, scope, simulate, confirm_all, skip_approval, hint, created_at, expires_at, last_used_at"
     };
 }
 
@@ -84,8 +86,8 @@ impl ApiTokenStore for SqliteApiTokenStore {
         // The count and the insert are one statement, so two requests cannot both pass the limit.
         let row: Option<Row> = sqlx::query_as(concat!(
             "INSERT INTO api_tokens
-                 (user_id, name, scope, secret_hash, hint, created_at, expires_at, simulate, confirm_all)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10
+                 (user_id, name, scope, secret_hash, hint, created_at, expires_at, simulate, confirm_all, skip_approval)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10, ?11
              WHERE (SELECT count(*) FROM api_tokens WHERE user_id = ?1) < ?8
              RETURNING ",
             columns!()
@@ -100,6 +102,7 @@ impl ApiTokenStore for SqliteApiTokenStore {
         .bind(limit)
         .bind(new.options.simulate)
         .bind(new.options.confirm_all)
+        .bind(new.options.skip_approval)
         .fetch_optional(&self.pool)
         .await
         .map_err(db)?;
@@ -133,11 +136,12 @@ impl ApiTokenStore for SqliteApiTokenStore {
         options: ApiTokenOptions,
     ) -> Result<ApiToken, DomainError> {
         let row: Option<Row> = sqlx::query_as(concat!(
-            "UPDATE api_tokens SET simulate = ?, confirm_all = ? WHERE id = ? AND user_id = ? RETURNING ",
+            "UPDATE api_tokens SET simulate = ?, confirm_all = ?, skip_approval = ? WHERE id = ? AND user_id = ? RETURNING ",
             columns!()
         ))
         .bind(options.simulate)
         .bind(options.confirm_all)
+        .bind(options.skip_approval)
         .bind(id)
         .bind(user_id)
         .fetch_optional(&self.pool)
@@ -166,8 +170,8 @@ impl ApiTokenStore for SqliteApiTokenStore {
         now: SystemTime,
     ) -> Result<Option<(User, ApiTokenGrant)>, DomainError> {
         let now = unix(now);
-        let row: Option<(i64, String, String, i64, String, bool, bool)> = sqlx::query_as(
-            "SELECT u.id, u.username, u.role, t.id, t.scope, t.simulate, t.confirm_all FROM api_tokens t
+        let row: Option<(i64, String, String, i64, String, bool, bool, bool)> = sqlx::query_as(
+            "SELECT u.id, u.username, u.role, t.id, t.scope, t.simulate, t.confirm_all, t.skip_approval FROM api_tokens t
              JOIN auth_users u ON u.id = t.user_id
              WHERE t.secret_hash = ? AND (t.expires_at IS NULL OR t.expires_at > ?)",
         )
@@ -176,7 +180,8 @@ impl ApiTokenStore for SqliteApiTokenStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(db)?;
-        let Some((user_id, username, role, token_id, scope, simulate, confirm_all)) = row else {
+        let Some((user_id, username, role, token_id, scope, simulate, confirm_all, skip_approval)) = row
+        else {
             return Ok(None);
         };
         sqlx::query(
@@ -199,6 +204,7 @@ impl ApiTokenStore for SqliteApiTokenStore {
             options: ApiTokenOptions {
                 simulate,
                 confirm_all,
+                skip_approval,
             },
             scope: ApiTokenScope::parse(&scope)
                 .map_err(|e| DomainError::external("stored token scope", e))?,
@@ -280,6 +286,7 @@ mod tests {
         let options = ApiTokenOptions {
             simulate: true,
             confirm_all: true,
+            skip_approval: true,
         };
         assert_eq!(
             store.set_options(user, made.id, options).await.unwrap().options,

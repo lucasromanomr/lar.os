@@ -32,14 +32,19 @@ A change made with a token waits for approval when it is **sensitive**:
 
 Reads never wait. Browser sessions never wait: the person is the one clicking.
 
-Per token, the owner can turn on:
+Per token, the owner can change:
 
-- **Ask before every change**: every change waits, not only the sensitive ones.
+- **Ask before sensitive changes** (on by default): the sensitive changes above wait. The
+  owner can turn it off for a token they trust; that token then makes them at once, like
+  any other change. Stored as `skip_approval` (off by default, so older tokens and requests
+  that leave it out keep asking).
+- **Ask before every change**: every change waits, not only the sensitive ones. It wins over
+  turning off the sensitive question.
 - **Simulation**: no change is made. LarOS answers `200` with
   `{ simulated: true, method, path, body, needsApproval }` and does nothing. Simulation wins
   over asking.
 
-Both are off for new tokens, set in the *New token* dialog (for tokens that act) or later by
+Asking before every change and simulation are off for new tokens, set in the *New token* dialog (for tokens that act) or later by
 tapping a token in Settings › Agents & API.
 
 ### The flow
@@ -85,7 +90,7 @@ Answers to a repeated request:
 - Application: `HoldAction` (notifies new requests), `UseApproval`, `ListApprovals`,
   `DecideApproval`; `SetApiTokenOptions`.
 - Infrastructure: `SqliteApprovalStore`, table `approvals_requests`; columns `simulate`,
-  `confirm_all` on `api_tokens`.
+  `confirm_all` and `skip_approval` on `api_tokens`.
 - API: `approvals::hold_sensitive` layer and `sensitive()` list; routes `GET /`,
   `POST /{id}/approve`, `POST /{id}/deny` under `/api/v1/account/approvals`;
   `PATCH /api/v1/account/api-tokens/{id}` for the options.

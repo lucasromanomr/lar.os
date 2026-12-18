@@ -1,7 +1,8 @@
 import { Check, Copy, ShareIos } from "@/design/icons";
-import { useState } from "react";
+import { type MouseEvent, useState } from "react";
 import { Button, TextField } from "@/design";
 import { t } from "@/i18n";
+import { copyText } from "@/lib/clipboard/copyText";
 import styles from "./Share.module.css";
 
 /** The new link's address with a Copy button. It is shown only now: the server keeps a hash. */
@@ -18,21 +19,17 @@ export function ShareResult({ url, note }: { url: string; note?: string }) {
     }
   };
   const copied = copy === "copied";
-  const onCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setSharing("idle");
-      setCopy("copied");
-    } catch {
-      // No clipboard over plain HTTP on some browsers: ask to copy from the field by hand.
-      setCopy("failed");
-    }
+  const onCopy = async (event: MouseEvent<HTMLButtonElement>) => {
+    // When even the fallback fails, the screen asks to copy from the field by hand.
+    const ok = await copyText(url, event.currentTarget);
+    if (ok) setSharing("idle");
+    setCopy(ok ? "copied" : "failed");
   };
   return (
     <div className={styles.form}>
       <div className={styles.copyRow}>
         <TextField label={t("files.share.link")} hideLabel readOnly value={url} onFocus={(event) => event.currentTarget.select()} className={styles.url} />
-        <Button variant="primary" icon={copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />} onClick={() => void onCopy()}>
+        <Button variant="primary" icon={copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />} onClick={(event) => void onCopy(event)}>
           {copied ? t("files.share.copied") : t("files.share.copy")}
         </Button>
       </div>

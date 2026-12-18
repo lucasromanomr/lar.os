@@ -87,6 +87,8 @@ pub struct ApiTokenDto {
     pub simulate: bool,
     /// Every change waits for approval, not only the sensitive ones.
     pub confirm_all: bool,
+    /// Sensitive changes need no approval (`confirm_all` wins over it).
+    pub skip_approval: bool,
     /// Last four characters of the secret.
     pub hint: String,
     pub created_at: String,
@@ -104,6 +106,7 @@ impl From<ApiToken> for ApiTokenDto {
             scope: t.scope.into(),
             simulate: t.options.simulate,
             confirm_all: t.options.confirm_all,
+            skip_approval: t.options.skip_approval,
             hint: t.hint,
             created_at: rfc3339(t.created_at),
             expires_at: t.expires_at.map(rfc3339),

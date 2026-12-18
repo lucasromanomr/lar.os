@@ -3,7 +3,7 @@ import { Button, useElementWidth, useMediaQuery } from "@/design";
 import { ArrowDown } from "@/design/icons";
 import { t } from "@/i18n";
 import { useStickToBottom } from "@/lib/appJobs/useStickToBottom";
-import { copyText } from "@/lib/copyText";
+import { copyText } from "@/lib/clipboard/copyText";
 import type { LogFeed, ViewLine } from "./logFeed";
 import { LogFeedRows } from "./LogFeedRows";
 import { cleanLogText, groupLines, matchesFilters, type LogFilters } from "./logRows";

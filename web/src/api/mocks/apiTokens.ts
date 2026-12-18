@@ -9,8 +9,8 @@ const DAY = 86_400_000;
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
 
 const START: ApiTokenDto[] = [
-  { id: 2, name: "Claude Desktop", scope: "act", simulate: false, confirmAll: false, hint: "Q7xk", createdAt: at(-3 * DAY), expiresAt: at(87 * DAY), lastUsedAt: at(-2 * 3_600_000) },
-  { id: 1, name: "Home Assistant", scope: "read", simulate: false, confirmAll: false, hint: "m2Pz", createdAt: at(-40 * DAY), expiresAt: null, lastUsedAt: null },
+  { id: 2, name: "Claude Desktop", scope: "act", simulate: false, confirmAll: false, skipApproval: false, hint: "Q7xk", createdAt: at(-3 * DAY), expiresAt: at(87 * DAY), lastUsedAt: at(-2 * 3_600_000) },
+  { id: 1, name: "Home Assistant", scope: "read", simulate: false, confirmAll: false, skipApproval: false, hint: "m2Pz", createdAt: at(-40 * DAY), expiresAt: null, lastUsedAt: null },
 ];
 
 let tokens = START;
@@ -27,7 +27,7 @@ function create(body: CreateApiTokenDto): Response {
   if (!name) return failure(400, "api_token_name_empty", "token name is empty");
   const secret = `lar_mock${String(next).padStart(3, "0")}AbCdEfGhIjKlMnOpQrStUvWxYz0123456`;
   const token: ApiTokenDto = {
-    id: next++, name, scope: body.scope, simulate: body.simulate ?? false, confirmAll: body.confirmAll ?? false, hint: secret.slice(-4), createdAt: at(0),
+    id: next++, name, scope: body.scope, simulate: body.simulate ?? false, confirmAll: body.confirmAll ?? false, skipApproval: body.skipApproval ?? false, hint: secret.slice(-4), createdAt: at(0),
     expiresAt: body.days ? at(body.days * DAY) : null, lastUsedAt: null,
   };
   tokens = [token, ...tokens];

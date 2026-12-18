@@ -25,6 +25,9 @@ pub struct CreateApiTokenDto {
     /// Every change waits for approval. Off when left out.
     #[serde(default)]
     pub confirm_all: bool,
+    /// Sensitive changes need no approval. Off when left out.
+    #[serde(default)]
+    pub skip_approval: bool,
 }
 
 /// A token just made. `secret` is shown this once and cannot be read again.
@@ -57,6 +60,7 @@ pub async fn handle(
         options: ApiTokenOptions {
             simulate: body.simulate,
             confirm_all: body.confirm_all,
+            skip_approval: body.skip_approval,
         },
     };
     let made = state.create.execute(user.id, request).await?;

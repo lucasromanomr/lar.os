@@ -34,8 +34,9 @@ pub struct SimulatedDto {
 }
 
 /// Middleware inside the token limits: browser sessions and reads pass untouched; a
-/// token's change is described (simulation), held until allowed (sensitive, or every
-/// change for a token that asks first) or let through.
+/// token's change is described (simulation), held until allowed (sensitive, unless the
+/// owner lets this token skip that, or every change for a token that asks first) or let
+/// through.
 pub async fn hold_sensitive(
     State(state): State<ApprovalsState>,
     req: Request,
@@ -48,7 +49,8 @@ pub async fn hold_sensitive(
     if method == Method::GET || method == Method::HEAD {
         return Ok(next.run(req).await);
     }
-    let needs_approval = grant.options.confirm_all || sensitive(&method, req.uri().path());
+    let needs_approval =
+        grant.options.confirm_all || (!grant.options.skip_approval && sensitive(&method, req.uri().path()));
     if !grant.options.simulate && !needs_approval {
         return Ok(next.run(req).await);
     }

@@ -289,7 +289,7 @@ async fn simulation_describes_changes_and_never_runs_them() {
     let (state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
     let options = ApiTokenOptions {
         simulate: true,
-        confirm_all: false,
+        ..ApiTokenOptions::default()
     };
     let (status, body) = send(api(&state, Some(options), runs.clone()), remove(None)).await;
     assert_eq!(status, StatusCode::OK);
@@ -305,8 +305,8 @@ async fn simulation_describes_changes_and_never_runs_them() {
 async fn a_token_that_asks_first_waits_for_every_change() {
     let (state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
     let options = ApiTokenOptions {
-        simulate: false,
         confirm_all: true,
+        ..ApiTokenOptions::default()
     };
     let (status, body) = send(api(&state, Some(options), runs.clone()), restart()).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
@@ -336,4 +336,36 @@ async fn app_recovery_confirmation_does_not_replace_the_owners_approval() {
     assert_eq!(send(token(), request(Some(id))).await.0, StatusCode::OK);
     assert_eq!(send(token(), request(Some(id))).await.0, StatusCode::FORBIDDEN);
     assert_eq!(runs.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_token_allowed_to_skip_approval_makes_sensitive_changes_at_once() {
+    let (state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
+    let options = ApiTokenOptions {
+        skip_approval: true,
+        ..ApiTokenOptions::default()
+    };
+    let (status, _) = send(api(&state, Some(options), runs.clone()), remove(None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
+    let simulated = ApiTokenOptions {
+        simulate: true,
+        ..options
+    };
+    let (_, body) = send(api(&state, Some(simulated), runs.clone()), remove(None)).await;
+    assert_eq!(body["needsApproval"], false);
+}
+
+#[tokio::test]
+async fn asking_before_every_change_wins_over_skipping_approval() {
+    let (state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
+    let options = ApiTokenOptions {
+        confirm_all: true,
+        skip_approval: true,
+        ..ApiTokenOptions::default()
+    };
+    let (status, body) = send(api(&state, Some(options), runs.clone()), remove(None)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "approval_pending");
+    assert_eq!(runs.load(Ordering::SeqCst), 0);
 }

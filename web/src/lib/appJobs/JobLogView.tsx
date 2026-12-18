@@ -4,7 +4,7 @@ import type { JobLogLineDto } from "@/api/appJobs";
 import { apiErrorText, ruleError } from "@/api/errorKey";
 import { Button, IconButton } from "@/design";
 import { locale, t } from "@/i18n";
-import { copyText } from "@/lib/copyText";
+import { copyText } from "@/lib/clipboard/copyText";
 import { logText } from "./jobLog";
 import type { JobLogState } from "./useJobLog";
 import { useStickToBottom } from "./useStickToBottom";
@@ -40,7 +40,7 @@ export function LogConsole({ lines, state, status }: { lines: readonly JobLogLin
   const [copied, setCopied] = useState(false);
 
   const copy = () => {
-    void copyText(logText(lines), ref.current?.parentElement ?? document.body).then((ok) => {
+    void copyText(logText(lines), ref.current).then((ok) => {
       if (!ok) {
         if (ref.current) window.getSelection()?.selectAllChildren(ref.current);
         return;
