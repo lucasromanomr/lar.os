@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="canvas">#F3F4F8</color>
+    <color name="label">#1D1D1F</color>
+    <color name="secondary">#53545C</color>
+    <color name="accent">#0A6CF5</color>
+    <color name="fill">#E3E5EC</color>
+    <color name="brand_start">#F6B26B</color>
+    <color name="brand_end">#D4583A</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="ripple">#40000000</color>
+    <dimen name="space_sm">8dp</dimen>
+    <dimen name="space_md">16dp</dimen>
+    <dimen name="space_lg">24dp</dimen>
+    <dimen name="space_xl">32dp</dimen>
+    <style name="SystemTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Launcher" parent="SystemTheme">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:statusBarColor">@color/canvas</item>
+        <item name="android:navigationBarColor">@color/canvas</item>
+    </style>
+    <style name="Content">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/label</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="Content.Note">
+        <item name="android:layout_marginTop">@dimen/space_md</item>
+        <item name="android:textColor">@color/secondary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="Action" parent="Content">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:paddingHorizontal">@dimen/space_lg</item>
+        <item name="android:paddingVertical">@dimen/space_sm</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:background">@drawable/action</item>
+        <item name="android:textColor">@color/on_accent</item>
+        <item name="android:layout_marginTop">@dimen/space_lg</item>
+    </style>
+    <style name="Action.Stop">
+        <item name="android:background">@drawable/stop</item>
+        <item name="android:textColor">@color/label</item>
+        <item name="android:layout_marginTop">@dimen/space_md</item>
+    </style>
+    <style name="Column">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+    </style>
+</resources>

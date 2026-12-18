@@ -1,5 +1,6 @@
-//! The restic engine against the real program; skipped where restic is missing.
+//! Integration tests against real restic (`scripts/ci.sh backups`).
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use lar_domain::apps::AppId;
@@ -8,44 +9,67 @@ use lar_domain::files::RelativePath;
 
 use super::ResticEngine;
 
+#[path = "restic_single_file_tests.rs"]
+mod single_file;
+
+#[path = "restic_protection_tests.rs"]
+mod protection;
+
 fn rel(p: &str) -> RelativePath {
     RelativePath::parse(p).unwrap()
 }
 
-fn repo(folder: &str, password: &str) -> BackupRepo {
+fn repo(folder: &str) -> BackupRepo {
+    let mut secret = [0; 16];
+    getrandom::fill(&mut secret).unwrap();
+    let password = format!("{:032x}", u128::from_be_bytes(secret));
     BackupRepo {
         folder: rel(folder),
-        password: BackupPassword::parse(password).unwrap(),
+        password: BackupPassword::parse(&password).unwrap(),
     }
 }
 
-async fn engine(root: &Path) -> Option<ResticEngine> {
+fn restic_program() -> PathBuf {
+    let search = std::env::var_os("PATH").expect("the restic tests need PATH");
+    std::env::split_paths(&search)
+        .map(|dir| dir.join("restic"))
+        .find(|candidate| {
+            candidate
+                .metadata()
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
+        .expect("install restic before running the backup integration tests")
+        .canonicalize()
+        .expect("resolve the restic executable")
+}
+
+async fn engine(root: &Path) -> ResticEngine {
     let engine = ResticEngine::new(
-        "restic".into(),
+        restic_program(),
         root.to_path_buf(),
         root.join(".cache"),
         root.join(".scratch"),
     );
-    engine.available().await.then_some(engine)
+    assert!(engine.available().await, "restic version must succeed");
+    engine
 }
 
 #[tokio::test]
+#[ignore = "requires restic"]
 async fn creates_opens_and_refuses_folders() {
     let dir = tempfile::tempdir().unwrap();
-    let Some(engine) = engine(dir.path()).await else {
-        return;
-    };
-    let good = repo("Backups", "a long secret phrase");
+    let engine = engine(dir.path()).await;
+    let good = repo("Backups");
     assert_eq!(engine.open_or_init(&good).await.unwrap(), RepoOpening::Created);
     assert_eq!(engine.open_or_init(&good).await.unwrap(), RepoOpening::Opened);
-    let wrong = repo("Backups", "another long phrase");
+    let wrong = repo("Backups");
     assert_eq!(
         engine.open_or_init(&wrong).await.unwrap_err().code(),
         Some("backup_wrong_password")
     );
     std::fs::create_dir_all(dir.path().join("Photos")).unwrap();
     std::fs::write(dir.path().join("Photos/a.jpg"), "x").unwrap();
-    let busy = repo("Photos", "a long secret phrase");
+    let busy = repo("Photos");
     assert_eq!(
         engine.open_or_init(&busy).await.unwrap_err().code(),
         Some("backup_folder_not_empty")
@@ -53,13 +77,57 @@ async fn creates_opens_and_refuses_folders() {
 }
 
 #[tokio::test]
+#[ignore = "requires restic"]
+async fn prepares_a_verified_settings_copy_outside_the_files_root() {
+    let program = restic_program();
+    let dir = tempfile::tempdir().unwrap();
+    let files = dir.path().join("files");
+    let data = dir.path().join("old server");
+    let cache = dir.path().join("new-server/cache");
+    std::fs::create_dir(&files).unwrap();
+    std::fs::create_dir_all(data.join("backup-staging")).unwrap();
+    std::fs::write(data.join("backup-staging/lar.db"), "consistent backup").unwrap();
+    std::fs::write(data.join("other-secret"), "not needed").unwrap();
+    let engine = ResticEngine::new(
+        program.clone(),
+        files.clone(),
+        cache.join("restic"),
+        cache.join("restore-test"),
+    );
+    assert!(engine.available().await, "restic version must succeed");
+    let r = repo("Backups");
+    engine.open_or_init(&r).await.unwrap();
+    engine.copy(&r, &Subject::System, &[data], &[]).await.unwrap();
+    let snapshot = engine.snapshots(&r).await.unwrap().pop().unwrap();
+    let prepared = engine.prepare_settings_recovery(&r, &snapshot).await.unwrap();
+    assert!(prepared.starts_with(cache.join("recovery")));
+    assert!(!prepared.starts_with(&files));
+    assert_eq!(std::fs::read_to_string(&prepared).unwrap(), "consistent backup");
+    assert_eq!(
+        std::fs::metadata(&prepared).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(std::fs::read_dir(prepared.parent().unwrap()).unwrap().count(), 1);
+    let exposed = ResticEngine::new(
+        program,
+        files.clone(),
+        cache.join("restic"),
+        files.join("restore-test"),
+    );
+    let failure = exposed
+        .prepare_settings_recovery(&r, &snapshot)
+        .await
+        .unwrap_err();
+    assert_eq!(failure.code(), Some("backup_recovery_private_folder"));
+}
+
+#[tokio::test]
+#[ignore = "requires restic"]
 async fn copies_lists_thins_and_restores() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
-    let Some(engine) = engine(&root).await else {
-        return;
-    };
-    let r = repo("Backups", "a long secret phrase");
+    let engine = engine(&root).await;
+    let r = repo("Backups");
     engine.open_or_init(&r).await.unwrap();
     let app_dir: PathBuf = root.join("AppData/a");
     std::fs::create_dir_all(app_dir.join("cache")).unwrap();
@@ -91,6 +159,9 @@ async fn copies_lists_thins_and_restores() {
 
     // Into a folder of Files: nothing else changes.
     let target = rel("Restored/a");
+    let missing = SnapshotId::parse("00000000").unwrap();
+    assert!(engine.restore_to(&r, &missing, &target).await.is_err());
+    assert_eq!(std::fs::read_dir(root.join("Restored")).unwrap().count(), 0);
     engine.restore_to(&r, &first.snapshot, &target).await.unwrap();
     let restored = root.join("Restored/a").join(app_dir.strip_prefix("/").unwrap());
     assert_eq!(std::fs::read_to_string(restored.join("db.txt")).unwrap(), "v1");
@@ -115,13 +186,12 @@ async fn copies_lists_thins_and_restores() {
 }
 
 #[tokio::test]
+#[ignore = "requires restic"]
 async fn tests_restores_and_finds_damage() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
-    let Some(engine) = engine(&root).await else {
-        return;
-    };
-    let r = repo("Backups", "a long secret phrase");
+    let engine = engine(&root).await;
+    let r = repo("Backups");
     engine.open_or_init(&r).await.unwrap();
     let docs = root.join("Docs");
     std::fs::create_dir_all(&docs).unwrap();
@@ -140,7 +210,11 @@ async fn tests_restores_and_finds_damage() {
         let mut bytes = std::fs::read(&pack).unwrap();
         let middle = bytes.len() / 2;
         bytes[middle] ^= 0xff;
+        // Restic can write read-only packs. Make the test fixture writable before injecting damage.
+        let permissions = std::fs::metadata(&pack).unwrap().permissions();
+        std::fs::set_permissions(&pack, std::fs::Permissions::from_mode(permissions.mode() | 0o200)).unwrap();
         std::fs::write(&pack, bytes).unwrap();
+        std::fs::set_permissions(&pack, permissions).unwrap();
     }
     let err = engine.check(&r, 100).await.unwrap_err();
     assert_eq!(err.code(), Some("backup_repository_damaged"));
@@ -157,4 +231,37 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
         }
     }
     files
+}
+
+#[test]
+fn exclude_patterns_quote_glob_characters() {
+    assert_eq!(
+        super::literal_pattern(std::path::Path::new("/DATA/backup[1]*?")),
+        r"/DATA/backup\[1\]\*\?"
+    );
+}
+
+#[path = "replica_integration.rs"]
+mod replica_integration;
+
+#[tokio::test]
+async fn availability_uses_the_backup_environment_and_requires_a_successful_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let fake = root.join("restic");
+    let engine = ResticEngine::new(
+        fake.clone(),
+        root.to_owned(),
+        root.join("cache"),
+        root.join("scratch"),
+    );
+    assert!(!engine.available().await);
+    let script = r#"#!/bin/sh
+test "$1" = version && test "$PATH" = /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin && test -z "$RESTIC_PASSWORD"
+"#;
+    std::fs::write(&fake, script).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(engine.available().await);
+    std::fs::write(&fake, "#!/bin/sh\nexit 1\n").unwrap();
+    assert!(!engine.available().await);
 }

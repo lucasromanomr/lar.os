@@ -16,7 +16,7 @@ export function AlertsGroup({ alerts, busy, onDismiss }: AlertsGroupProps) {
   const open = alerts.filter((a) => !a.dismissed);
   if (open.length === 0) return null;
   return (
-    <ListGroup title={t("settings.storage.alerts")}>
+    <ListGroup anchor="settings.storage.alerts" title={t("settings.storage.alerts")}>
       {open.map((alert) => (
         <ListRow
           key={alert.id}

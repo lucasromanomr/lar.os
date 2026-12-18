@@ -9,7 +9,7 @@ use lar_domain::DomainError;
 
 /// Largest single file read; anything bigger is skipped.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
-/// Largest uncompressed `.tar.gz` stream. The whole CasaOS repository,
+/// Largest uncompressed `.tar.gz` stream. The whole Compose repository,
 /// images included, is about 300 MB.
 const MAX_UNPACKED_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 /// Most files kept from one archive, and their total size. Stores have a few

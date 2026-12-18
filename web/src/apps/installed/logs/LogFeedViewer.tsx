@@ -8,6 +8,7 @@ import type { LogFeed, ViewLine } from "./logFeed";
 import { LogFeedRows } from "./LogFeedRows";
 import { cleanLogText, groupLines, matchesFilters, type LogFilters } from "./logRows";
 import { matchingLines, services, stepMatch } from "./logSearch";
+import { defaultLogDates } from "./logTime";
 import { LogToolbar } from "./LogToolbar";
 import { saveFile } from "./saveFile";
 import { useLogFeed } from "./useLogFeed";
@@ -24,7 +25,8 @@ export function LogFeedViewer({ feed }: { feed: LogFeed }) {
   const width = useElementWidth(frame);
   const touch = useMediaQuery("(hover: none), (pointer: coarse)");
   const { ref: box, following, onScroll, jump } = useStickToBottom<HTMLDivElement>();
-  const groups = useMemo(() => groupLines(lines).filter(({ line }) => matchesFilters(line, filters)), [lines, filters]);
+  const dates = feed.dates ?? defaultLogDates;
+  const groups = useMemo(() => groupLines(lines, dates.day).filter(({ line }) => matchesFilters(line, filters)), [lines, dates, filters]);
   const hits = useMemo(() => matchingLines(groups.map(({ line }) => line), query), [groups, query]);
   const at = hits.length === 0 ? -1 : Math.min(current, hits.length - 1);
   const target = hits[at];
@@ -62,7 +64,7 @@ export function LogFeedViewer({ feed }: { feed: LogFeed }) {
         onCopy={() => copy(visible())} onDownload={download}
       />
       <div className={styles.frame}>
-        <LogFeedRows box={box} groups={groups} base={base} query={query} target={target} touch={touch} onScroll={onScroll}
+        <LogFeedRows box={box} groups={groups} base={base} query={query} target={target} touch={touch} formatTime={dates.time} onScroll={onScroll}
           onCopy={(group) => copy([group.line])} />
         {!following && (
           <Button size="sm" variant="secondary" className={styles.latest} icon={<ArrowDown aria-hidden="true" />} onClick={jump}>

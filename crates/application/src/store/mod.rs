@@ -19,7 +19,7 @@ pub use get_store_app::GetStoreApp;
 pub use get_store_home::{GetStoreHome, StoreHome};
 pub use list_categories::ListCategories;
 pub use list_store_apps::{ListStoreApps, ListedApp, StoreAppFilter, StoreSort};
-pub use list_store_sources::{ListStoreSources, SourceSummary};
+pub use list_store_sources::{ListStoreSources, SourceList, SourceSummary};
 pub use refresh_catalog::{RefreshCatalog, RefreshOutcome};
 pub use remove_store_source::RemoveStoreSource;
 pub use set_store_source_enabled::SetStoreSourceEnabled;

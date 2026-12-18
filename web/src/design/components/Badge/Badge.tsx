@@ -12,7 +12,7 @@ export type BadgeProps = {
   className?: string;
 };
 
-/** Small tinted pill for statuses and counts. */
+/** Small tinted badge for statuses and counts. */
 export function Badge({ tone = "neutral", dot, children, className }: BadgeProps) {
   return (
     <span className={cx(styles.badge, styles[tone], className)}>

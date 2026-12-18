@@ -78,6 +78,7 @@ pub(super) struct Machine {
     users: HashMap<String, String>,
     owned: Vec<(Vec<DataFolder>, bool)>,
     taken: BTreeSet<u16>,
+    moved: HashSet<AppId>,
     fail_up: bool,
     fail_pull: Option<String>,
     calls: Vec<String>,
@@ -105,6 +106,7 @@ impl World {
     pub fn runtime(&self) -> AppsRuntime {
         let me = Arc::new(self.clone());
         AppsRuntime {
+            protection: Default::default(),
             repo: me.clone(),
             settings: me.clone(),
             networks: me.clone(),
@@ -120,6 +122,7 @@ impl World {
             secrets: me.clone(),
             tasks: me,
             catalog: self.catalog.clone(),
+            notifier: None,
             board: self.board.clone(),
             defaults: Arc::new(InstallDefaults {
                 arch: "arm64".into(),
@@ -144,6 +147,10 @@ impl World {
         while let Some(task) = self.with(|m| m.tasks.pop()) {
             task.await;
         }
+    }
+
+    pub fn interrupt_tasks(&self) {
+        drop(self.with(|m| std::mem::take(&mut m.tasks)));
     }
 
     pub fn taken(&self, ports: &[u16]) {
@@ -244,6 +251,9 @@ impl AppRepository for World {
 
 #[async_trait]
 impl ImageStore for World {
+    async fn container_digest(&self, _: &str, _: &str) -> Result<Option<String>, DomainError> {
+        Ok(Some(format!("sha256:{}", "a".repeat(64))))
+    }
     async fn pull(
         &self,
         image: &ImageRef,
@@ -335,6 +345,13 @@ impl ComposeRunner for World {
 
 #[async_trait]
 impl AppFiles for World {
+    async fn private_data_folder(&self, id: &AppId, path: &Path) -> bool {
+        path == Path::new(&self.data_dir(id))
+    }
+    async fn verify_library(&self, folder: &lar_domain::files::RelativePath) -> Result<(), DomainError> {
+        AppLibrary::check_folder(folder)
+    }
+
     async fn write_compose(&self, id: &AppId, yaml: &str) -> Result<PathBuf, DomainError> {
         self.with(|m| m.composes.insert(id.to_string(), yaml.into()));
         Ok(self.compose_path(id))
@@ -369,16 +386,39 @@ impl AppFiles for World {
         });
         Ok(())
     }
-    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError> {
+    async fn write_previous(&self, id: &AppId, yaml: &str) -> Result<(), DomainError> {
         self.call(format!("save-previous {id}"));
-        let current = self
-            .with(|m| m.bases.get(id.as_str()).cloned())
-            .or_else(|| self.compose_of(id.as_str()));
-        self.with(|m| current.map(|c| m.previous.insert(id.to_string(), c)));
+        self.previous(id.as_str(), yaml);
         Ok(())
     }
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError> {
         Ok(self.with(|m| m.previous.get(id.as_str()).cloned()))
+    }
+    async fn active_data(&self, id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(self.with(|m| {
+            m.moved
+                .contains(id)
+                .then(|| "/files/Volumes/SSD/app/data".to_owned())
+        }))
+    }
+    async fn check_data_move(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn move_data(&self, id: &AppId, uuid: &str) -> Result<(), DomainError> {
+        self.call("copy".into());
+        if uuid == "bad" {
+            return Err(DomainError::Unavailable("disk"));
+        }
+        self.with(|m| m.moved.insert(id.clone()));
+        Ok(())
+    }
+    async fn restore_location(&self, id: &AppId) -> Result<(), DomainError> {
+        self.with(|m| {
+            m.moved.remove(id);
+            m.fail_up = false;
+        });
+        self.call("restore".into());
+        Ok(())
     }
     async fn ensure_data_dir(&self, id: &AppId) -> Result<bool, DomainError> {
         Ok(!self.with(|m| m.data.insert(id.to_string())))
@@ -408,6 +448,8 @@ impl AppFiles for World {
         repair: bool,
     ) -> Result<OwnershipReport, DomainError> {
         self.with(|m| m.owned.push((folders.to_vec(), repair)));
+        // Give cancellation tests a point inside the ownership operation.
+        tokio::task::yield_now().await;
         let fixed = if repair { folders.len() as u32 } else { 0 };
         Ok(OwnershipReport { created: 0, fixed })
     }

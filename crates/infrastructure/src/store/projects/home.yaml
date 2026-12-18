@@ -1,0 +1,220 @@
+mealie:
+  name: Mealie
+  category: Home
+  port: 18520
+  developer: Mealie
+  version: 3.32.0
+  readiness:
+    target: 9000
+    redirects:
+    - /login
+  icon: https://raw.githubusercontent.com/mealie-recipes/mealie/43922816a2b8a06c232a7c290e3f9bf58caa831b/frontend/public/icons/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/mealie-recipes/mealie/43922816a2b8a06c232a7c290e3f9bf58caa831b/frontend/public/screenshots/home-wide.png
+  - https://raw.githubusercontent.com/mealie-recipes/mealie/43922816a2b8a06c232a7c290e3f9bf58caa831b/frontend/public/screenshots/editor-wide.png
+  compose: |
+    services:
+      mealie:
+        image: ghcr.io/mealie-recipes/mealie:v3.32.0
+        restart: unless-stopped
+        ports:
+        - 18520:9000
+        environment:
+          TZ: $TZ
+          PUID: $PUID
+          PGID: $PGID
+          DB_ENGINE: sqlite
+          ALLOW_SIGNUP: 'false'
+          MEALIE_ADMIN_PASSWORD: ''
+        volumes:
+        - /DATA/AppData/$AppID/data:/app/data
+        entrypoint:
+        - /opt/mealie/bin/python
+        - -c
+        command:
+        - |
+          import http.client, json, os, pathlib, subprocess, time, urllib.parse
+          data = pathlib.Path('/app/data')
+          marker = data / '.laros-user-ready'
+          password = os.environ.pop('MEALIE_ADMIN_PASSWORD')
+          if not (marker.is_file() and (data / 'mealie.db').is_file()):
+              if len(password) < 12:
+                  raise SystemExit('Choose an administrator password of at least 12 characters')
+              process = subprocess.Popen(['/app/run.sh'], env=dict(os.environ, API_HOST='127.0.0.1', API_PORT='19000', WORKERS='1'))
+              def api(method, route, body=None, headers=None):
+                  conn = http.client.HTTPConnection('127.0.0.1', 19000, timeout=10)
+                  try:
+                      conn.request(method, '/api/' + route, body=body, headers=headers or {})
+                      res = conn.getresponse()
+                      return res.status, res.read()
+                  finally:
+                      conn.close()
+              try:
+                  for i in range(120):
+                      if process.poll() is not None:
+                          raise SystemExit('Private first start failed')
+                      try:
+                          if api('GET', 'app/about')[0] == 200:
+                              break
+                      except OSError:
+                          pass
+                      time.sleep(1)
+                  else:
+                      raise SystemExit('Private first start timed out')
+                  from mealie.core.config import get_app_settings
+                  cfg = get_app_settings()
+                  if password == cfg._DEFAULT_PASSWORD:
+                      raise SystemExit('Choose a unique password')
+                  def sign_in(value):
+                      return api('POST', 'auth/token', urllib.parse.urlencode({'username':cfg._DEFAULT_EMAIL,'password':value}), {'Content-Type':'application/x-www-form-urlencoded'})
+                  status, body = sign_in(cfg._DEFAULT_PASSWORD)
+                  if status == 200:
+                      headers = {'Authorization':'Bearer ' + json.loads(body)['access_token'], 'Content-Type':'application/json'}
+                      change = json.dumps({'currentPassword':cfg._DEFAULT_PASSWORD,'newPassword':password})
+                      if api('PUT', 'users/password', change, headers)[0] != 200:
+                          raise SystemExit('Administrator setup failed')
+                  if sign_in(password)[0] != 200:
+                      raise SystemExit('Administrator login could not be verified')
+                  marker.touch(mode=0o600)
+              finally:
+                  process.terminate()
+                  process.wait(timeout=30)
+          os.execv('/app/run.sh', ['/app/run.sh'])
+homeassistant:
+  name: Home Assistant
+  category: Home
+  port: 18521
+  developer: Open Home Foundation
+  version: 2026.12.2
+  readiness:
+    target: 8123
+    redirects:
+    - /onboarding.html
+    - /onboarding
+    - /auth/authorize
+  icon: https://raw.githubusercontent.com/home-assistant/home-assistant.io/f0090161c9147b33c5e4ce2eeb2902ac7c6d09d3/source/images/favicon-192x192.png
+  screenshots:
+  - https://raw.githubusercontent.com/home-assistant/home-assistant.io/f0090161c9147b33c5e4ce2eeb2902ac7c6d09d3/source/images/blog/2025-09/home-dashboard.png
+  - https://raw.githubusercontent.com/home-assistant/home-assistant.io/f0090161c9147b33c5e4ce2eeb2902ac7c6d09d3/source/images/blog/2025-09/home-dashboard-area.png
+  compose: |
+    services:
+      homeassistant:
+        image: ghcr.io/home-assistant/home-assistant:2026.12.2
+        restart: unless-stopped
+        ports:
+        - 18521:8123
+        environment:
+          TZ: $TZ
+        volumes:
+        - /DATA/AppData/$AppID/config:/config
+homebox:
+  name: Homebox
+  category: Home
+  port: 18522
+  developer: SysAdmins Media
+  version: 0.27.1
+  readiness:
+    target: 7745
+    redirects:
+    - /login
+    - /login/
+    - /setup
+    - /dashboard
+  icon: https://raw.githubusercontent.com/sysadminsmedia/homebox/b31a44079b9023a4186a278d5da7605da1852551/frontend/public/favicon.svg
+  screenshots:
+  - https://raw.githubusercontent.com/sysadminsmedia/homebox/b31a44079b9023a4186a278d5da7605da1852551/.github/screenshots/2.png
+  - https://raw.githubusercontent.com/sysadminsmedia/homebox/b31a44079b9023a4186a278d5da7605da1852551/.github/screenshots/3.png
+  compose: |
+    services:
+      homebox:
+        image: ghcr.io/sysadminsmedia/homebox:0.27.1
+        restart: unless-stopped
+        ports:
+        - 18522:7745
+        environment:
+          TZ: $TZ
+          HBOX_AUTH_API_KEY_PEPPER: LAROS_RANDOM_KEY
+        volumes:
+        - /DATA/AppData/$AppID/data:/data
+nodered:
+  name: Node-RED
+  category: Home
+  port: 18523
+  developer: OpenJS Foundation
+  version: 5.0.10
+  readiness:
+    target: 1880
+    redirects:
+    - /red
+    - /red/
+  icon: https://raw.githubusercontent.com/node-red/node-red.github.io/6e22a07a7121c227cc6fc027894ade8bf7804ae5/about/resources/media/node-red-icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/node-red/node-red.github.io/6e22a07a7121c227cc6fc027894ade8bf7804ae5/images/node-red-screenshot.png
+  - https://raw.githubusercontent.com/node-red/node-red.github.io/6e22a07a7121c227cc6fc027894ade8bf7804ae5/docs/user-guide/editor/images/editor-diff-flow.png
+  compose: |
+    services:
+      nodered:
+        image: nodered/node-red:5.0.10
+        restart: unless-stopped
+        ports:
+        - 18523:1880
+        environment:
+          TZ: $TZ
+          NODE_RED_ADMIN_PASSWORD: ''
+          NODE_RED_CREDENTIAL_SECRET: LAROS_RANDOM_SECRET
+        volumes:
+        - /DATA/AppData/$AppID/flows:/data
+        user: 1000:1000
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - |
+          node <<'BOOT'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const pwd = process.env.NODE_RED_ADMIN_PASSWORD
+          if (!pwd || pwd.length < 12 || Buffer.byteLength(pwd) > 72) throw Error('Choose 12 characters or more, up to 72 bytes')
+          const bcrypt = require(require.resolve('bcryptjs', {paths:[process.cwd(),path.resolve('node_modules/@node-red/editor-api')]}))
+          const hash = bcrypt.hashSync(pwd, 12)
+          const settings = {
+            credentialSecret: process.env.NODE_RED_CREDENTIAL_SECRET,
+            adminAuth: {type:'credentials',users:[{username:'admin',password:hash,permissions:'*'}]},
+            httpNodeAuth: {user:'admin',pass:hash},
+            uiPort:1880
+          }
+          fs.writeFileSync('/tmp/laros-settings.js','module.exports = '+JSON.stringify(settings),{mode:0o600})
+          BOOT
+          unset NODE_RED_ADMIN_PASSWORD NODE_RED_CREDENTIAL_SECRET
+          exec ./entrypoint.sh --settings /tmp/laros-settings.js
+donetick:
+  name: Donetick
+  category: Home
+  port: 18524
+  developer: Donetick
+  version: 0.1.91
+  readiness:
+    target: 2021
+    redirects:
+    - /login
+    - /signup
+    - /home
+  icon: https://raw.githubusercontent.com/donetick/donetick/d899231e2100030183e5ac2ffa60fd6fab5a36f6/assets/icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/donetick/donetick/d899231e2100030183e5ac2ffa60fd6fab5a36f6/assets/screenshot.png
+  - https://raw.githubusercontent.com/donetick/frontend/9c2c38dd4006e55146de56eef8c09c8971a619a7/src/assets/screenshot-my-chore-dark.png
+  compose: |
+    services:
+      donetick:
+        image: donetick/donetick:v0.1.91
+        restart: unless-stopped
+        ports:
+        - 18524:2021
+        environment:
+          TZ: $TZ
+          DT_ENV: selfhosted
+          DT_SQLITE_PATH: /donetick-data/donetick.db
+          DT_JWT_SECRET: LAROS_RANDOM_SECRET
+        volumes:
+        - /DATA/AppData/$AppID/data:/donetick-data
+        - /DATA/AppData/$AppID/config:/config

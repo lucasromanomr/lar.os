@@ -5,7 +5,7 @@
  */
 export type StoreAppSummaryDto = { id: string, 
 /**
- * The source the app comes from (`casaos`, or an added store's id).
+ * Identifier of the catalog that provides the app.
  */
 storeId: string, name: string, tagline: string, category: string, developer: string, icon: string, thumbnail: string | null, architectures: Array<string>, version: string, webPort: number | null, 
 /**

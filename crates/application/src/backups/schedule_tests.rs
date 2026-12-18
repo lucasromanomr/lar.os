@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 use lar_domain::apps::AppId;
 use lar_domain::backups::*;
 use lar_domain::files::RelativePath;
-use lar_domain::power::{Repeat, TimeOfDay};
+use lar_domain::power::TimeOfDay;
 
 use super::fakes::{FakeEngine, NOW, World, world};
 use super::*;
@@ -19,6 +19,7 @@ fn now() -> SystemTime {
 /// A plan made 40 days ago, with a daily 03:00 schedule when `scheduled`.
 async fn old_plan(w: &World, scheduled: bool) -> BackupPlan {
     let mut settings = PlanSettings {
+        profile: lar_domain::backups::BackupProfile::Legacy,
         name: "Nightly".into(),
         system: true,
         apps: AppSelection::All,
@@ -30,7 +31,7 @@ async fn old_plan(w: &World, scheduled: bool) -> BackupPlan {
     };
     settings.schedule = BackupSchedule {
         enabled: scheduled,
-        repeat: Repeat::Daily,
+        repeat: BackupRepeat::Daily,
         time: TimeOfDay::new(3, 0).unwrap(),
     };
     let new = NewPlan {

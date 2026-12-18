@@ -29,7 +29,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  background: black; /* a screen is black around its picture in both themes */
+  background: var(--ink); /* a screen is black around its picture in both themes */
 }
 
 /* noVNC sizes its own canvas inside this element and scales it to fit. */

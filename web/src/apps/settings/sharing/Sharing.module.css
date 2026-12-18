@@ -83,7 +83,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  margin-top: 1px;
+  margin-top: var(--space-0-25);
 }
 
 .setupActions {

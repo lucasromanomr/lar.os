@@ -37,7 +37,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  border-radius: var(--radius-xs);
+  border-radius: var(--corner-xs);
+  corner-shape: squircle;
   background: var(--fill);
   color: var(--label-2);
   padding: var(--space-1) var(--space-2);
@@ -45,7 +46,13 @@
   font-size: var(--text-caption);
 }
 .field strong { color: var(--label); font-weight: var(--weight-medium); }
-.hit { border-radius: var(--radius-xs); background: color-mix(in srgb, var(--warning) 38%, transparent); color: inherit; }
+.hit {
+  border-radius: var(--corner-tiny);
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: inherit;
+}
+.row[data-current] .hit { background: color-mix(in srgb, var(--warning) 70%, transparent); }
 
 .copy { opacity: 0; }
 .row:hover .copy, .row:focus-within .copy { opacity: 1; }

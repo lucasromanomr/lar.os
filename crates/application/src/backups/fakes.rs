@@ -150,6 +150,7 @@ pub struct FakeEngine {
     pub opening: Option<RepoOpening>,
     /// `check` answers this code as a broken rule.
     pub check_fails: Option<&'static str>,
+    pub trial_failure: Option<TrialFailure>,
 }
 
 impl FakeEngine {
@@ -219,9 +220,21 @@ impl BackupEngine for FakeEngine {
             None => Ok(()),
         }
     }
+    async fn test_memos(&self, _: &BackupRepo, copy: &MemosCopy<'_>) -> Result<(), TrialFailure> {
+        self.log(format!("test_memos {}", copy.snapshot()));
+        self.trial_failure.map_or(Ok(()), Err)
+    }
     async fn test_restore(&self, _: &BackupRepo, s: &SnapshotId) -> Result<(), DomainError> {
         self.log(format!("test restore {s}"));
         Ok(())
+    }
+    async fn prepare_settings_recovery(
+        &self,
+        _: &BackupRepo,
+        snapshot: &Snapshot,
+    ) -> Result<PathBuf, DomainError> {
+        self.log(format!("prepare settings {}", snapshot.id));
+        Ok("/var/lib/lar/cache/recovery/.test/settings.db".into())
     }
 }
 
@@ -253,8 +266,11 @@ pub struct Sources;
 impl BackupSources for Sources {
     async fn paths(&self, subject: &Subject) -> Result<SourcePaths, DomainError> {
         let paths = match subject {
+            Subject::AppList => vec![],
             Subject::System => vec![PathBuf::from("/data")],
-            Subject::App(id) => vec![PathBuf::from(format!("/DATA/AppData/{id}"))],
+            Subject::Files => vec![PathBuf::from("/DATA")],
+            Subject::AppSettings(id) => vec![PathBuf::from(format!("/data/apps/{id}/docker-compose.yml"))],
+            Subject::App(id) | Subject::AppUpdate(id) => vec![PathBuf::from(format!("/DATA/AppData/{id}"))],
             Subject::Folder(p) => vec![PathBuf::from(format!("/DATA/{p}"))],
         };
         Ok(SourcePaths {
@@ -291,6 +307,7 @@ pub fn world(engine: FakeEngine) -> World {
     let notices = Arc::new(Notices::default());
     let plans = Arc::new(Plans::default());
     let deps = BackupDeps {
+        replica: None,
         plans: plans.clone(),
         runs: runs.clone(),
         engine: engine.clone(),

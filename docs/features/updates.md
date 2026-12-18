@@ -1,7 +1,7 @@
 # Software updates
 
 ## Goal
-LarOS updates itself from its own GitHub releases. The owner sees in Settings › General › Software update which version runs, which one is newest on the chosen channel and what changed, and installs it with one button, or lets the server install it on its own at night.
+LarOS updates itself from its own GitHub releases. The owner sees in Settings › Software update which version runs, which one is newest on the chosen channel and what changed, and installs it with one button, or lets the server install it on its own at night.
 
 ## Where releases come from
 - The repository is `LAR_UPDATE_REPO` (`owner/name`, default `lucasromanomr/lar.os`). An empty value turns updates off: the status still answers (with `enabled: false`), while checking and installing answer 503 `updates_disabled`, and the screen says updates are off.
@@ -42,12 +42,12 @@ Both files must have HTTPS download URLs.
 Download or unpack failures leave the state `failed` with their code; the running version is never touched before step 6.
 
 ## Checking on its own and installing at night
-- A background task checks 2 minutes after start and then every 6 hours. Other check failures are logged and shown as `update_check_failed`.
+- A background task checks 2 minutes after start and then every 30 minutes. Failures other than rate limits are logged and shown as `update_check_failed`.
 - **Install automatically** (`autoInstallUpdates` in the settings, default off) lives with `updateChannel` in `/api/v1/settings`. When it is on and the channel has a newer version, the task installs it between 03:00 and 05:00 local time (the machine's time zone). The task looks every 10 minutes, using what the last check found, so the night window is never missed between two checks.
 - The task ends with the server (cancellation token).
 
 ## Trial mode
-Updates replace LarOS's own program, not anything Home io uses, so checking and installing stay allowed under `LAR_TRIAL`.
+Updates replace LarOS's own program, not anything the previous installation uses, so checking and installing stay allowed under `LAR_TRIAL`.
 
 ## API
 Every route needs a session.
@@ -93,7 +93,14 @@ Status body:
 | `update_install_failed` | — (status) | `systemd-run` failed, or LarOS did not restart in 15 minutes |
 
 ## Screen
-Settings › General › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress sheet, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
+Settings › Software update shows the running version, the channel switch, the newest version on the channel with its notes ("What's new", Markdown shown as plain paragraphs and lists), **Check now**, **Update now** with a progress sheet, and the **Install automatically** switch. Errors are worded from their codes in English and Portuguese.
+
+The signed-in administrator gets an activity banner for a newer server version.
+The shell reads the cached status on entry, once a minute while visible, and
+when the tab returns to the foreground. Only the server polls the release feed.
+The banner opens the Software update section. Dismissing it, opening it, or
+letting it close hides that version for the current shell session. Activity
+from a running install takes precedence.
 
 The progress sheet opens for a running install when the shell loads. Settings and the dashboard widget can reopen the latest result. The sheet polls once a second, retains its log while the API is unreachable, and offers a page reload after success to load the new web files.
 
@@ -106,3 +113,44 @@ keeps the database the new one may already have migrated. The server therefore r
 with `ignore_missing` (`infrastructure/src/db.rs`): an older binary starts on a newer schema.
 That only holds while migrations keep the old columns working, so a migration never drops or
 renames a column an older release still reads; a table rebuild keeps the same columns.
+
+## Optional web-only OTA
+
+Settings offers a separate interface update when the newest release on the selected channel
+matches the running server and carries a higher web revision. A full update takes precedence.
+Revision zero means the interface bundled with that server. A web update never runs an
+installer, restarts LarOS, changes the database or follows the nightly automatic install switch.
+
+The regular check discovers the highest complete HTTPS pair
+`lar-<server version>-web.<revision>.tar.gz` and its `.sha256`. There is no second polling loop.
+The optional `web` field in the status gives the active revision and the available revision
+(or null). An authenticated `POST /api/v1/updates/web/<revision>` accepts only that exact
+offer or zero to restore the bundled interface. It holds the full updater's install slot,
+including during download. It answers with the revision after the swap. The user chooses
+when to reload, so opening Settings never discards work.
+
+Only the standard Linux installation with a matching web version marker supports OTA.
+The server verifies the SHA-256, extracts bounded regular files into a private sibling of
+the active directory, verifies the version, worker and entry assets and atomically exchanges
+directories. The first exchange saves the bundled UI separately from full upgrade rollback.
+A later revision keeps that original available. Reverting works without a network check.
+An incompatible or damaged archive leaves the active files alone. The release publisher
+is trusted to ship executable browser code, just as for the full package.
+
+## Smaller full updates
+
+When upgrading from a matching version and processor, prefer a differential download
+for the entire release. This applies to both manual and scheduled updates. Keep the
+ordinary full release and its checksum mandatory. Existing updaters ignore extra assets.
+
+The publisher uses the previous release's server binary followed by its packaged web
+files in bytewise path order as the zstd reference. The target is the complete tar,
+including its installer. Publish the patch only when smaller, and verify an exact
+round trip before publishing. Check the reference hash before transferring the patch.
+Use the bundled interface as the reference after a web-only update.
+
+The client checks the patch digest, reconstructs the archive in private temporary
+storage with bounded sizes and time, then compares it to the ordinary release SHA-256.
+Only an exact match enters normal unpacking, installation and rollback. Missing tools
+(zstd and GNU gzip), a changed reference, unavailable patch or reconstruction failure
+fall back to the complete download. Never modify the installed tree during reconstruction.

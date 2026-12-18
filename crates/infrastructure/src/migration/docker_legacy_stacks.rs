@@ -170,7 +170,7 @@ fn first_name(c: &ContainerSummary) -> Option<&str> {
     c.names.as_ref()?.first().map(|n| n.trim_start_matches('/'))
 }
 
-/// `jellyfin.homeio-parked.unless-stopped`, or `db.homeio-parked.on-failure.5`
+/// the original name, parking marker, policy and optional retry limit
 /// when the policy has a retry limit.
 fn parked_name(name: &str, policy: Policy) -> String {
     match policy.retries {

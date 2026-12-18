@@ -1,6 +1,9 @@
+//! Public source metadata for the built-in selection and downloadable stores.
+
 use axum::Json;
 use axum::extract::State;
 use lar_application::store::SourceSummary;
+use lar_domain::store::LAROS_STORE;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -12,15 +15,15 @@ use crate::error::ApiError;
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct StoreSourceDto {
-    /// Short name, also the id prefix of the source's apps (`bigbear-jellyfin`).
+    /// Source identifier. The built-in selection uses `laros.local`.
     pub id: String,
     pub name: String,
-    /// Address of the archive (`.zip` or `.tar.gz`).
+    /// Archive URL, empty for the bundled selection.
     pub url: String,
-    /// Layout of the archive: `casaos`.
+    /// Catalog format, including `bundled` for the read-only selection.
     pub kind: String,
     pub enabled: bool,
-    /// The store LarOS ships with: it can be turned off but not removed.
+    /// Built-in sources cannot be removed. Only downloadable stores can be turned off.
     pub builtin: bool,
     /// Apps it adds to the store now (0 when off or never read).
     pub app_count: u32,
@@ -40,8 +43,21 @@ impl From<&SourceSummary> for StoreSourceDto {
     }
 }
 
-/// `GET /api/v1/store/sources`: the built-in source first, then the added ones.
+/// `GET /api/v1/store/sources`: the LarOS selection first, then downloadable stores.
 pub async fn handle(State(state): State<StoreState>) -> Result<Json<Vec<StoreSourceDto>>, ApiError> {
     let list = state.list_sources.execute().await?;
-    Ok(Json(list.iter().map(Into::into).collect()))
+    let mut sources = Vec::with_capacity(list.sources.len() + 1);
+    if list.bundled_count > 0 {
+        sources.push(StoreSourceDto {
+            id: LAROS_STORE.into(),
+            name: "LarOS".into(),
+            url: String::new(),
+            kind: "bundled".into(),
+            enabled: true,
+            builtin: true,
+            app_count: u32::try_from(list.bundled_count).unwrap_or(u32::MAX),
+        });
+    }
+    sources.extend(list.sources.iter().map(StoreSourceDto::from));
+    Ok(Json(sources))
 }

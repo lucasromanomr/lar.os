@@ -1,15 +1,18 @@
 import { ShieldAlert, TriangleAlert } from "@/design/icons";
 import { useState } from "react";
 import { jobsApi, type InstallPreviewDto } from "@/api/appJobs";
+import type { InstallLibraryDto } from "@/api/generated/InstallLibraryDto";
 import { apiErrorText } from "@/api/errorKey";
-import { Button, Sheet, SheetFooter, Skeleton } from "@/design";
+import { Button, Sheet, SheetFooter, Skeleton, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { useAsync } from "@/lib/useAsync";
 import { AppNotes } from "./AppNotes";
-import { changedEnv, initialEnv, type EnvChoices } from "./env";
+import { InstallResources } from "./InstallResources";
+import { changedEnv, isStillMissing, suggestedEnv, type EnvChoices } from "./env";
 import { EnvFields } from "./EnvFields";
+import { LibraryField } from "./LibraryField";
 import { PermissionConsent } from "./PermissionConsent";
 import { PermissionList } from "./PermissionList";
 import { PortFields } from "./PortFields";
@@ -23,7 +26,7 @@ type Props = {
   icon?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The install started as job `jobId`. */
+  /** Open the log only for a foreground installation. */
   onStarted?: (jobId: number) => void;
 };
 
@@ -54,21 +57,39 @@ type PlanProps = Pick<Props, "name" | "icon" | "onOpenChange" | "onStarted"> & {
 
 function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   const [choices, setChoices] = useState<PortChoices>(() => initialChoices(plan.ports));
-  const [env, setEnv] = useState<EnvChoices>(() => initialEnv(plan.env));
+  const [edits, setEdits] = useState<EnvChoices>({});
+  const port = plan.webPort && (choices[String(plan.webPort)] ?? plan.webPort);
+  const env = { ...suggestedEnv(plan.env, plan.appId, port, window.location), ...edits };
+  const setEnv = (next: EnvChoices) => {
+    const changes = Object.entries(next).filter(([key, value]) => value !== env[key]);
+    setEdits((old) => ({ ...old, ...Object.fromEntries(changes) }));
+  };
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [library, setLibrary] = useState<InstallLibraryDto>();
   const [allowed, setAllowed] = useState(false);
   const problem = choicesProblem(plan.ports, choices);
   // Host-level power is installed only with the user's approval of exactly these permissions.
   const elevated = plan.permissions.elevated;
 
-  const install = () => {
+  const phone = useMediaQuery("(max-width: 640px)");
+  const bundled = plan.appId.startsWith("laros--");
+  const needsInput = bundled && plan.env.some((row, i) => isStillMissing(row, env[String(i)]));
+  const blocked = needsInput || !plan.supported || plan.installed || problem !== null || sending || (elevated && !allowed);
+  const install = (background: boolean) => {
     setSending(true);
     setError(null);
     const approval = elevated ? { approved: plan.permissions } : {};
-    const request = { storeId: plan.appId, ports: changedChoices(plan.ports, choices), env: changedEnv(plan.env, env), ...approval };
+    const request = {
+      storeId: plan.appId, ports: changedChoices(plan.ports, choices), env: changedEnv(plan.env, env), ...approval,
+      ...(library && plan.libraryService === library.service && { library }),
+    };
     jobsApi.install(request).then(
-      (ticket) => (noteStarted(queuedJob(ticket, "install", { name, icon })), onOpenChange(false), onStarted?.(ticket.jobId)),
+      (ticket) => {
+        noteStarted(queuedJob(ticket, "install", { name, icon }));
+        onOpenChange(false);
+        if (!background) onStarted?.(ticket.jobId);
+      },
       (e: unknown) => (setSending(false), setError(apiErrorText(e, { conflict: "apps.store.install.conflict" }, "apps.store.install.failed"))),
     );
   };
@@ -76,6 +97,7 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
   return (
     <Sheet open onOpenChange={onOpenChange} title={t("apps.store.install.title", { name })} description={t("apps.store.install.description")} closeLabel={t("common.close")}>
       <div className={`${styles.body} enter`}>
+        {plan.installed && <p className={styles.warning}>{t("apps.store.installed")}</p>}
         {!plan.supported && (
           <p className={styles.problem}>
             <TriangleAlert aria-hidden="true" /> {t("apps.store.install.unsupported")}
@@ -86,6 +108,7 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
             <ShieldAlert aria-hidden="true" /> {t("apps.store.install.elevated")}
           </p>
         )}
+        <InstallResources id={plan.appId} />
         {plan.notes && <AppNotes notes={plan.notes} />}
         <div className={styles.columns}>
           <section>
@@ -100,19 +123,25 @@ function PlanDialog({ plan, name, icon, onOpenChange, onStarted }: PlanProps) {
             </section>
           )}
         </div>
+        {plan.libraryService && plan.supported && !plan.installed && (
+          <LibraryField service={plan.libraryService} selected={library} onChange={setLibrary} />
+        )}
         {plan.env.length > 0 && (
           <section className={styles.envSection}>
             <h3 className={styles.heading}>{t("apps.store.env.title")}</h3>
             <p className={styles.detail}>{t("apps.store.env.hint")}</p>
-            <EnvFields rows={plan.env} choices={env} onChange={setEnv} />
+            <EnvFields required={bundled} rows={plan.env} choices={env} onChange={setEnv} />
           </section>
         )}
       </div>
       <SheetFooter
-        cancel={t("common.cancel")}
+        cancel={phone ? undefined : t("common.cancel")}
         start={(problem || error) && <span className={styles.problemText} role="alert">{error ?? (problem && t(problem))}</span>}
       >
-        <Button variant="primary" disabled={!plan.supported || problem !== null || sending || (elevated && !allowed)} onClick={install}>
+        <Button variant="secondary" size={phone ? "sm" : "md"} disabled={blocked} onClick={() => install(true)}>
+          {t("apps.store.install.background")}
+        </Button>
+        <Button variant="primary" disabled={blocked} onClick={() => install(false)}>
           {t("apps.store.install.confirm")}
         </Button>
       </SheetFooter>

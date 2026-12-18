@@ -47,6 +47,11 @@ pub trait ComposeRunner: Send + Sync {
 /// the app's own data folder.
 #[async_trait]
 pub trait AppFiles: Send + Sync {
+    /// Refuse a library unless the adapter can verify it on the local disk.
+    async fn verify_library(&self, _folder: &crate::files::RelativePath) -> Result<(), DomainError> {
+        Err(super::library_error())
+    }
+
     /// Writes the compose file the app runs from and returns its path.
     async fn write_compose(&self, id: &AppId, yaml: &str) -> Result<PathBuf, DomainError>;
     /// The app's current compose file, if it has one.
@@ -68,15 +73,34 @@ pub trait AppFiles: Send + Sync {
     async fn read_original(&self, id: &AppId) -> Result<Option<String>, DomainError>;
     /// Keeps `yaml` as the file the app came with, or forgets it (`None`).
     async fn write_original(&self, id: &AppId, yaml: Option<&str>) -> Result<(), DomainError>;
-    /// Keeps a copy of the original compose file (or, without one, the
-    /// running one) as the previous version.
-    async fn save_previous(&self, id: &AppId) -> Result<(), DomainError>;
+    /// Saves the original file with its rollback metadata as the previous version.
+    async fn write_previous(&self, id: &AppId, yaml: &str) -> Result<(), DomainError>;
     /// The previous version's compose file, if one was kept.
     async fn read_previous(&self, id: &AppId) -> Result<Option<String>, DomainError>;
+    /// Verified physical location when this app was moved to another disk.
+    async fn active_data(&self, _id: &AppId) -> Result<Option<String>, DomainError> {
+        Ok(None)
+    }
+    /// Verify the requested disk, source and free space before interrupting the app.
+    async fn check_data_move(&self, _id: &AppId, _uuid: &str) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app data move"))
+    }
+    /// Copy and verify a stopped app's managed tree, then persist its new location.
+    async fn move_data(&self, _id: &AppId, _uuid: &str) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app data move"))
+    }
+    /// Forget the move without touching either copy.
+    async fn restore_location(&self, _id: &AppId) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app data move"))
+    }
     /// Creates the app's data folder; `true` when it already existed.
     async fn ensure_data_dir(&self, id: &AppId) -> Result<bool, DomainError>;
     /// The app's data folder, as a host path for compose files.
     fn data_dir(&self, id: &AppId) -> String;
+    /// Whether a managed data directory can be swapped without following a symlink.
+    async fn private_data_folder(&self, _id: &AppId, _path: &Path) -> bool {
+        false
+    }
     /// Deletes the app's compose files (not its data).
     async fn remove_app(&self, id: &AppId) -> Result<(), DomainError>;
     /// Deletes the app's data folder.
@@ -114,9 +138,32 @@ pub struct PullProgress {
     pub total: u64,
 }
 
+/// Independent observations made before an install. Missing data remains unknown.
+#[derive(Debug, Default)]
+pub struct ImageStorage {
+    /// Free space on Docker's data filesystem.
+    pub free_bytes: Option<u64>,
+    /// Configuration digests of local images.
+    pub local_configs: Option<BTreeSet<String>>,
+    /// The index currently served for a reviewed tag.
+    pub registry_digest: Option<String>,
+}
+
 /// Port: container images.
 #[async_trait]
 pub trait ImageStore: Send + Sync {
+    /// Immutable registry digest for the image that created this container, independent of tags.
+    async fn container_digest(
+        &self,
+        _container: &str,
+        _repository: &str,
+    ) -> Result<Option<String>, DomainError> {
+        Ok(None)
+    }
+    /// Best-effort local storage and registry check for a reviewed image.
+    async fn storage(&self, _reviewed: Option<&ImageRef>) -> ImageStorage {
+        ImageStorage::default()
+    }
     /// Downloads `image`, reporting progress as layers arrive.
     async fn pull(
         &self,

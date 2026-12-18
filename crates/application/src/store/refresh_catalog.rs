@@ -60,20 +60,14 @@ impl RefreshCatalog {
         }
     }
 
+    /// Refreshes downloadable sources while keeping the bundled selection available.
     pub async fn execute(&self) -> Result<RefreshOutcome, DomainError> {
         let _running = self.running.lock().await;
-        // After a restart the memory is empty: read the disk first, so the
-        // store works offline while the sources are asked.
-        if self.cache.current().is_none() {
+        // On startup the local selection is ready before the disk cache.
+        if self.cache.current().is_none_or(|c| c.downloaded_at().is_none()) {
             self.cache.load().await?;
         }
-        let enabled: Vec<StoreSource> = self
-            .sources
-            .list()
-            .await?
-            .into_iter()
-            .filter(|s| s.enabled)
-            .collect();
+        let enabled = self.enabled_sources().await?;
         let mut parts = Vec::new();
         let mut changed = false;
         let mut failed = Vec::new();
@@ -98,10 +92,19 @@ impl RefreshCatalog {
                 }
             }
         }
+        // A missing aggregate can still be reconstructed from individual
+        // archives, including when every upstream is offline or unchanged.
+        let current = self
+            .cache
+            .current()
+            .filter(|c| parts.is_empty() || c.downloaded_at().is_some());
         if let Some(e) = first_error.filter(|_| failed.len() == enabled.len()) {
+            if current.is_none() && !parts.is_empty() {
+                self.save_merged(&parts).await?;
+            }
             return Err(e);
         }
-        let catalog = match self.cache.current() {
+        let catalog = match current {
             Some(c) if !changed => c,
             _ => self.save_merged(&parts).await?,
         };
@@ -112,19 +115,18 @@ impl RefreshCatalog {
     /// without downloading: after a source is added, turned on or off, or removed.
     pub async fn rebuild(&self) -> Result<RefreshOutcome, DomainError> {
         let _running = self.running.lock().await;
-        let enabled: Vec<StoreSource> = self
-            .sources
-            .list()
-            .await?
-            .into_iter()
-            .filter(|s| s.enabled)
-            .collect();
+        let enabled = self.enabled_sources().await?;
         let mut parts = Vec::new();
         for source in &enabled {
             parts.extend(self.saved.load(&source.id).await?.map(|c| (source, c)));
         }
         let catalog = self.save_merged(&parts).await?;
         Ok(outcome(false, &catalog, Vec::new()))
+    }
+
+    async fn enabled_sources(&self) -> Result<Vec<StoreSource>, DomainError> {
+        let sources = self.sources.list().await?;
+        Ok(sources.into_iter().filter(|s| s.enabled).collect())
     }
 
     /// Joins the enabled sources' saved catalogs and makes the result the store's.
@@ -138,7 +140,7 @@ fn outcome(changed: bool, catalog: &Catalog, failed: Vec<SourceId>) -> RefreshOu
     RefreshOutcome {
         changed,
         app_count: catalog.apps().len(),
-        fetched_at: (!catalog.apps().is_empty()).then(|| catalog.fetched_at()),
+        fetched_at: catalog.downloaded_at(),
         failed,
     }
 }

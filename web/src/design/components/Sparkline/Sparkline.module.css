@@ -37,8 +37,8 @@
   position: absolute;
   width: 7px;
   height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border-radius: 50%;
+  translate: -50% -50%;
+  border-radius: var(--radius-circle);
   background: currentColor;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--surface) 85%, transparent);
   transition: top var(--duration-slow) var(--ease-out);
@@ -48,7 +48,7 @@
   content: "";
   position: absolute;
   inset: -3px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: currentColor;
   opacity: 0.35;
   animation: pulse 2.4s var(--ease-out) infinite;

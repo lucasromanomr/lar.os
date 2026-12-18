@@ -4,6 +4,7 @@ import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode
 import { cx } from "../../lib/cx";
 import { holdToOpen } from "../../lib/holdToOpen";
 import { MENU_PADDING, type MenuPlacement, fitMenu, placementOf, pointerPlacement } from "../../lib/menuPlacement";
+import { Tooltip, type TooltipProps } from "../Tooltip/Tooltip";
 import styles from "./Menu.module.css";
 
 /**
@@ -94,6 +95,8 @@ export function Menu({ trigger, items, align = "start", side = "bottom" }: MenuP
 }
 
 export type ContextMenuAreaProps = {
+  /** Keeps the hint outside scrollable containers, on the same trigger as the menu. */
+  tooltip?: Omit<TooltipProps, "children">;
   items: MenuItem[];
   children: ReactNode;
   /** No menu at all (right-click and long press do nothing), e.g. while the area is being edited. */
@@ -117,26 +120,29 @@ function openFromKeyboard(event: KeyboardEvent<HTMLElement>): void {
  * `children`. A mouse menu opens at the pointer; a held finger puts it above or below what was
  * pressed (see `menuPlacement`), which lifts slightly while the menu is open.
  */
-export function ContextMenuArea({ items, children, disabled = false }: ContextMenuAreaProps) {
+export function ContextMenuArea({ items, children, disabled = false, tooltip }: ContextMenuAreaProps) {
   const [placement, setPlacement] = useState<MenuPlacement>(() => pointerPlacement(0, 0));
   const [open, setOpen] = useState(false);
   // Fit before scrolling: as the menu mounts it is measured and may move to where it is whole.
   const measure = (menu: HTMLDivElement | null) => {
     if (menu) setPlacement((now) => fitMenu(now, { width: menu.offsetWidth, height: menuHeight(menu) }, visibleView()));
   };
+  const trigger = (
+    <ContextMenu.Trigger
+      asChild
+      disabled={disabled}
+      data-menu-area=""
+      data-menu-lifted={(open && placement.lift) || undefined}
+      onContextMenu={(event: MouseEvent) => setPlacement(placementOf(event.nativeEvent))}
+      onKeyDown={openFromKeyboard}
+      onPointerDownCapture={disabled ? undefined : holdToOpen}
+    >
+      {children}
+    </ContextMenu.Trigger>
+  );
   return (
     <ContextMenu.Root onOpenChange={setOpen}>
-      <ContextMenu.Trigger
-        asChild
-        disabled={disabled}
-        data-menu-area=""
-        data-menu-lifted={(open && placement.lift) || undefined}
-        onContextMenu={(event: MouseEvent) => setPlacement(placementOf(event.nativeEvent))}
-        onKeyDown={openFromKeyboard}
-        onPointerDownCapture={disabled ? undefined : holdToOpen}
-      >
-        {children}
-      </ContextMenu.Trigger>
+      {tooltip ? <Tooltip {...tooltip}>{trigger}</Tooltip> : trigger}
       <ContextMenu.Portal>
         <ContextMenu.Content ref={measure} className={cx(styles.menu, "material-thick")} side={placement.side} align={placement.align} sideOffset={2 + (placement.offset ?? 0)} collisionPadding={MENU_PADDING} data-touch={placement.side !== "right" || undefined}>
           <div className={styles.body}>

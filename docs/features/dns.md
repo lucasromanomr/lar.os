@@ -3,8 +3,7 @@
 ## Goal
 Let the owner choose, from Settings > Advanced, which DNS servers the server itself asks for
 names: the ones each connection gets from the router, Cloudflare, Google, or their own list (for
-example a Pi-hole on the home network). umbrelOS has a similar "Cloudflare DNS" switch; ZimaOS and
-CasaOS leave it to the operating system.
+example a Pi-hole on the home network).
 
 This only changes the server's own lookups (apps, updates, the Store, certificates). Devices on the
 home network keep whatever their router tells them.

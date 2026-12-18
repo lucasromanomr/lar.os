@@ -62,7 +62,7 @@ export function SplitView({ sidebar, sidebarVisible = true, sidebarWidth = 240, 
       </div>
       <main className={cx(styles.panel, "sq")}>{children}</main>
       {sidebarToggle && slot && createPortal(
-        <IconButton label={sidebarVisible ? sidebarToggle.label : sidebarToggle.showLabel} variant="ghost" size="md" pressed={sidebarVisible} onClick={sidebarToggle.onToggle}>
+        <IconButton label={sidebarVisible ? sidebarToggle.label : sidebarToggle.showLabel} variant="ghost" size="window" pressed={sidebarVisible} onClick={sidebarToggle.onToggle}>
           <PanelLeft aria-hidden="true" />
         </IconButton>,
         slot,

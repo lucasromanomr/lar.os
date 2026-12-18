@@ -14,6 +14,14 @@ pub fn arch_name(rust_arch: &str) -> Option<&'static str> {
     }
 }
 
+/// A full-package patch for the installed version and processor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeltaRef {
+    pub file_name: String,
+    pub url: String,
+    pub checksum_url: String,
+}
+
 /// Everything needed to fetch and unpack one release for one processor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackageRef {
@@ -23,10 +31,35 @@ pub struct PackageRef {
     /// `lar-<version>-<arch>`: the archive's only top folder.
     pub top_dir: String,
     pub archive_url: String,
+    pub delta: Option<DeltaRef>,
     pub checksum_url: String,
 }
 
 impl PackageRef {
+    /// Only a complete pair for this exact upgrade can supplement the mandatory archive.
+    pub fn for_upgrade(release: &Release, arch: &str, current: &Version) -> Result<Self, DomainError> {
+        let mut package = Self::for_release(release, arch)?;
+        let name = format!("{}.from-{current}.zst", package.top_dir);
+        let url = |file: &str| {
+            release
+                .assets
+                .iter()
+                .find(|asset| asset.name == file && asset.url.starts_with("https://"))
+                .map(|asset| asset.url.clone())
+        };
+        if release.version > *current
+            && arch_name(arch).is_some()
+            && let (Some(url), Some(checksum_url)) = (url(&name), url(&format!("{name}.sha256")))
+        {
+            package.delta = Some(DeltaRef {
+                file_name: name,
+                url,
+                checksum_url,
+            });
+        }
+        Ok(package)
+    }
+
     /// The archive and checksum of `release` for `arch`; both must be listed,
     /// over `https`.
     pub fn for_release(release: &Release, arch: &str) -> Result<Self, DomainError> {
@@ -48,6 +81,7 @@ impl PackageRef {
             file_name,
             top_dir,
             archive_url,
+            delta: None,
             checksum_url,
         })
     }
@@ -122,6 +156,31 @@ mod tests {
         let mut r = with_assets(&["lar-0.2.0-x86_64.tar.gz", "lar-0.2.0-x86_64.tar.gz.sha256"]);
         r.assets[0].url = "http://dl.test/x".into();
         assert!(PackageRef::for_release(&r, "x86_64").is_err());
+    }
+
+    #[test]
+    fn patch_requires_both_https_assets_for_the_exact_source_and_cpu() {
+        let mut r = with_assets(&[
+            "lar-0.2.0-x86_64.tar.gz",
+            "lar-0.2.0-x86_64.tar.gz.sha256",
+            "lar-0.2.0-x86_64.from-0.1.0.zst",
+            "lar-0.2.0-x86_64.from-0.1.0.zst.sha256",
+            "lar-0.2.0-aarch64.tar.gz",
+            "lar-0.2.0-aarch64.tar.gz.sha256",
+        ]);
+        let available = |r: &Release, arch, from: &str| {
+            PackageRef::for_upgrade(r, arch, &Version::parse(from).unwrap())
+                .unwrap()
+                .delta
+                .is_some()
+        };
+        assert!(available(&r, "x86_64", "0.1.0"));
+        assert!(!available(&r, "aarch64", "0.1.0"));
+        assert!(!available(&r, "x86_64", "0.1.1"));
+        r.assets[3].url = "http://example.test/patch".into();
+        assert!(!available(&r, "x86_64", "0.1.0"));
+        r.assets.remove(3);
+        assert!(!available(&r, "x86_64", "0.1.0"));
     }
 
     #[test]

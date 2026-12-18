@@ -3,15 +3,21 @@
 import type { Link } from "@/api/links";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
-import { serverUrl } from "@/lib/serverUrl/serverAddresses";
-import { removeLink } from "./linksStore";
+import { linkOpening, modes } from "./linkOpening";
+import { linkAddress, openLink } from "./openLink";
+import type { LinkAction } from "./useLinkActions";
 
-export function linkMenuItems(link: Link, onEdit: (link: Link) => void): MenuItem[] {
+export function linkMenuItems(link: Link, run: LinkAction): MenuItem[] {
+  const selected = linkOpening(link);
   return [
-    { label: t("links.open"), onSelect: () => window.open(serverUrl(link.url), "_blank", "noopener,noreferrer") },
-    { label: t("links.edit"), onSelect: () => onEdit(link) },
+    { label: t("links.open"), onSelect: () => openLink(link) },
+    ...modes.filter((mode) => mode !== selected).map((mode) => ({
+      label: t(`links.once.${mode}`), onSelect: () => openLink(link, mode),
+    })),
     { kind: "separator" },
-    // shortcut: removal shows no error if it fails; the tile simply stays.
-    { label: t("links.remove"), danger: true, onSelect: () => void removeLink(link.id).catch(() => undefined) },
+    { label: t("links.copy"), disabled: !linkAddress(link), onSelect: () => run(link, "copy") },
+    { label: t("links.edit"), onSelect: () => run(link, "edit") },
+    { kind: "separator" },
+    { label: t("links.remove"), danger: true, onSelect: () => run(link, "remove") },
   ];
 }

@@ -1,4 +1,4 @@
-//! Home io keeps `salt:hash`: scrypt with Node's defaults (N=2^14, r=8, p=1),
+//! the previous installation keeps `salt:hash`: scrypt with Node's defaults (N=2^14, r=8, p=1),
 //! a 64-byte key, and the hex salt used as text rather than decoded.
 
 use base64::Engine as _;

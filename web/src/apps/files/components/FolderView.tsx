@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ContextMenuArea, SearchField, useMediaQuery } from "@/design";
+import { Button, ContextMenuArea, Dialog, TextArea, SearchField, useMediaQuery } from "@/design";
 import { filesApi } from "@/api/files";
 import type { NewImport } from "@/api/imports";
 import { t } from "@/i18n";
@@ -15,9 +15,12 @@ import type { HistoryNav } from "../hooks/useHistoryNav";
 import { isReadOnlyPath } from "@/api/spaces";
 import { canImportFrom } from "../lib/imports";
 import { readOnlyHandlers } from "../lib/readOnly";
+import { selectionSummary } from "../lib/selection";
 import { countText } from "../lib/messages";
 import { isFavorite } from "../lib/places";
 import { EntrySheets } from "./EntrySheets";
+import { canConfigureRules } from "./uploadTags/rules";
+import { UploadTagsSheet } from "./uploadTags/UploadTagsSheet";
 import { FolderActions } from "./FolderActions";
 import type { DropInto } from "../hooks/useDropInto";
 import { FolderBody } from "./FolderBody";
@@ -74,6 +77,7 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const readOnly = isReadOnlyPath(path);
   const handlers = readOnly ? readOnlyHandlers(entry.handlers) : entry.handlers;
   const { sheet, setSheet, preview, setPreview, tagging, setTagging, canPaste } = entry;
+  const [editingRules, setEditingRules] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
   const recents = collection?.kind === "recents";
@@ -81,12 +85,14 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
   const columnsFit = roomForColumns && !collection;
   // The column strip stays mounted across folders so it can slide instead of fading in again.
   const columns = columnsFit && folder.view === "columns";
-  const background = readOnly ? { onRefresh: folder.listing.reload } : collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? () => { clearRecents(); folder.listing.reload(); } : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
+  const background = readOnly ? { onRefresh: folder.listing.reload } : collection ? { onRefresh: folder.listing.reload, onClearRecents: recents ? clearRecents : undefined } : { onNewFolder: () => actions.setDialog({ mode: "newFolder" }), onNewText: () => actions.setDialog({ mode: "newText" }), onUpload: onPickFiles, onUploadFolder: onPickFolder, onRefresh: folder.listing.reload,
+    onUploadTags: canConfigureRules(path) ? () => setEditingRules(path) : undefined,
     onImport: canImportFrom(path) ? () => setImporting(true) : undefined, onPaste: canPaste ? () => void ops.paste() : undefined };
   const { selection, selected, total } = folder;
+  const narrow = compact || tapOpens;
   const shown = folder.deep.active && folder.deep.entries ? folder.entries.length : total;
-  const counted = selected.length > 0 ? t("files.count.selected", { n: selected.length, total: shown }) : countText(shown);
-  const subtitle = ops.busy ?? counted;
+  const counted = selected.length || selection.selecting ? selectionSummary(selected, folder.entries.length, narrow) : countText(shown);
+  const subtitle = ops.busy ?? entry.paths.copied ?? counted;
   const createMissing = isFavorite(path) && path ? () => void filesApi.mkdir(path).then(folder.listing.reload, () => onNotice(t("files.error.generic"))) : undefined;
 
   return (
@@ -95,10 +101,10 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
         leading={leading}
         title={<PathTitle path={path} title={title} nav={nav} />}
         subtitle={folder.listing.items ? subtitle : undefined}
-        actions={<FolderActions folder={folder} narrow={compact} columnsFit={columnsFit} {...background} />}
-        below={compact || folder.query ? (
+        actions={<FolderActions folder={folder} entries={handlers} narrow={narrow} columnsFit={columnsFit} {...background} />}
+        below={narrow || folder.query ? (
           <>
-            {compact && <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} />}
+            {narrow && <SearchField value={folder.query} onChange={folder.setQuery} placeholder={t("files.search")} clearLabel={t("files.clearSearch")} />}
             {folder.query && !collection && <SearchBar folder={folder} />}
           </>
         ) : undefined}
@@ -110,12 +116,20 @@ export function FolderView({ path, title, nav, refreshKey, compact, leading, onP
           <FolderBody folder={folder} tapOpens={tapOpens} handlers={handlers} leaving={actions.leaving} drop={drop} onCreateMissing={createMissing} onOpenDir={columnsFit ? (to) => nav.go({ kind: "dir", path: to }) : undefined} />
         </section>
       </ContextMenuArea>
+      {entry.paths.manual && (
+        <Dialog open onOpenChange={entry.paths.dismiss} title={t("files.selection.paths")} description={t("files.selection.manual")}
+          actions={<Button variant="primary" onClick={entry.paths.dismiss}>{t("common.close")}</Button>}>
+          <TextArea label={t("files.selection.paths")} hideLabel readOnly value={entry.paths.manual} onFocus={(event) => event.currentTarget.select()} />
+        </Dialog>
+      )}
       {notice && <Notice text={notice} onDismiss={() => onNotice(null)} />}
       {actions.confirmTrash && <TrashConfirm {...actions.confirmTrash} />}
       {actions.dialog && <NameDialog state={actions.dialog} onClose={() => actions.setDialog(null)} onSubmit={actions.submitName} />}
       {tagging && <TagsDialog entries={tagging} onClose={() => setTagging(null)} onError={onNotice} />}
       <EntrySheets sheet={sheet ?? (actions.created && { kind: "text", entry: actions.created })} handlers={handlers}
         onClose={() => { setSheet(null); actions.clearCreated(); }} onSaved={folder.listing.reload} />
+      {editingRules !== null && <UploadTagsSheet path={editingRules} onClose={() => setEditingRules(null)}
+        onSaved={() => { setEditingRules(null); onNotice(t("files.autoTags.saved")); }} />}
       {importing && <ImportDialog source={path} sourceName={title} onStart={onStartImport} onClose={() => setImporting(false)} />}
       <MediaViewer entries={folder.entries} path={preview} onPath={setPreview} onDownload={(e) => actions.download([e])} />
     </>

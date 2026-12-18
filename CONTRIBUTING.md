@@ -19,11 +19,11 @@ Every pull request must accept the [Contributor License Agreement](CLA.md) by ti
 
 ## 3. Clean-room rule (important)
 
-LarOS is inspired by Home io (AGPL-3.0) and CasaOS/ZimaOS, but it must not inherit the AGPL. So:
+Follow the clean-room rule for the projects listed in [Credits](CREDITS.md).
 
-- **Never** copy, translate line by line or adapt code, CSS, UI text, translations, icons, images or tests from Home io or its forks. Looking at how a feature *behaves* is fine; reusing its source is not.
+- **Never** copy, translate line by line or adapt code, CSS, UI text, translations, icons, images or tests from the AGPL-3.0 project or its forks. Describe behavior in your own words.
 - New features start with a description in your own words in `docs/features/<feature>.md`; the code is written from that text.
-- CasaOS code (Apache-2.0) may be reused with its copyright notice kept and a line added to [CREDITS.md](CREDITS.md).
+- Code licensed under Apache-2.0 may be reused with its copyright notice kept and a line added to [CREDITS.md](CREDITS.md).
 - New dependencies must be MIT, Apache-2.0, BSD, ISC, Zlib, Unicode or MPL-2.0. Nothing GPL, LGPL or AGPL in the binary or the web bundle.
 
 Pull requests that break this rule are closed.

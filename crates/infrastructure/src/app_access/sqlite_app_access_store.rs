@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 /// Grants kept in `app_access_grants`.
 #[derive(Debug, Clone)]
 pub struct SqliteAppAccessStore {
-    pool: SqlitePool,
+    pub(super) pool: SqlitePool,
 }
 
 impl SqliteAppAccessStore {
@@ -17,7 +17,7 @@ impl SqliteAppAccessStore {
     }
 }
 
-fn db(e: sqlx::Error) -> DomainError {
+pub(super) fn db(e: sqlx::Error) -> DomainError {
     DomainError::external("database", e)
 }
 
@@ -30,6 +30,19 @@ impl AppAccessStore for SqliteAppAccessStore {
             .await
             .map_err(db)?;
         GrantedApps::parse(ids.iter().map(String::as_str))
+    }
+
+    async fn effective(&self, user_id: i64) -> Result<GrantedApps, DomainError> {
+        let ids: Vec<String> = sqlx::query_scalar(
+            "SELECT app_id FROM app_access_grants WHERE user_id=? UNION
+             SELECT g.app_id FROM app_group_grants g JOIN app_group_members m USING(group_id) WHERE m.user_id=?",
+        )
+        .bind(user_id).bind(user_id).fetch_all(&self.pool).await.map_err(db)?;
+        let mut result = GrantedApps::default();
+        for batch in ids.chunks(lar_domain::app_access::MAX_GRANTS) {
+            result.extend(GrantedApps::parse(batch.iter().map(String::as_str))?);
+        }
+        Ok(result)
     }
 
     async fn replace(&self, user_id: i64, apps: &GrantedApps) -> Result<(), DomainError> {

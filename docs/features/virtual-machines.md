@@ -2,8 +2,7 @@
 
 ## Goal
 Run whole operating systems next to the apps: Home Assistant OS with its add-ons, a Windows or
-Linux desktop, a router appliance. Home io 2.0, umbrelOS and ZimaOS all offer it; the benchmark
-lists it under "Apps and Store". The owner should get Home Assistant OS running in a few clicks,
+Linux desktop, a router appliance. The owner should get Home Assistant OS running in a few clicks,
 on a Raspberry Pi 5 (arm64) and on an x86 PC alike, and never be left guessing why something does
 not work on their hardware.
 
@@ -67,7 +66,7 @@ A **Virtual Machines** app (admins only):
   gets its own address from the router, but the server itself cannot reach it that way (a macvtap
   limit). "Private" is libvirt's `default` NAT network, started only when a machine needs it and
   never set to start at boot, because its DNS server can collide with Pi-hole or AdGuard on port 53.
-- Trial mode (`LAR_TRIAL`) refuses every change: libvirt is shared with Home io on that machine.
+- Trial mode (`LAR_TRIAL`) refuses every change: libvirt is shared with the previous installation on that machine.
 
 ### Raspberry Pi 5 notes
 - Guests must be arm64 (`haos_generic-aarch64-*.qcow2.xz`, not the x86 `ova` image).

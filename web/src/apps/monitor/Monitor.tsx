@@ -8,6 +8,8 @@ import { Disks } from "./Disks";
 import { healthOf } from "./health";
 import { Overview } from "./Overview";
 import { Processes } from "./Processes";
+import { ServerHealth } from "./ServerHealth";
+import styles from "./Monitor.module.css";
 
 type Tab = "overview" | "apps" | "processes" | "disks";
 
@@ -33,6 +35,7 @@ export function Monitor() {
         }
         actions={
           <Segmented
+            className={styles.tabs}
             label={t("apps.monitor")}
             value={tab}
             onChange={setTab}
@@ -45,6 +48,7 @@ export function Monitor() {
           />
         }
       />
+      {tab === "overview" && <ServerHealth disks={failing ? undefined : metrics?.disks} loadingStorage={!metrics && !failing} />}
       {!metrics && failing ? (
         <EmptyState icon={CloudOff} title={t("monitor.unreachable")} description={t("monitor.retrying")} />
       ) : !metrics ? (

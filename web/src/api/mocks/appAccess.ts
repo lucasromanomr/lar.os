@@ -9,6 +9,7 @@ export function resetAppAccessMock(): void {
 }
 
 export const appAccessMock: MockRoute = (method, url, body) => {
+  if (url.pathname === "/api/v1/app-access/groups" && method === "GET") return json(200, []);
   const match = /^\/api\/v1\/app-access\/users\/(\d+)$/.exec(url.pathname);
   if (!match) return undefined;
   const id = Number(match[1]);

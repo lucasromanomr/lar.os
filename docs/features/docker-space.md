@@ -15,18 +15,18 @@ The rules live in the domain and decide every removal, whether in the preview, t
 
 **Containers** (only those that are exited, created or dead; running, paused and restarting containers are never touched):
 - A container of an installed LarOS app (Compose project `lar-<id>` of an app in the apps list) stays.
-- A container of the old system stays: a container parked by the migration (name with the parking marker), or one whose name, project or labels mention Home io, CasaOS, ZimaOS or umbrel.
+- A container of the old system stays: a container parked by the migration (name with the parking marker), or one whose name, project or labels mention a recognized legacy system.
 
 **Images** (an image is removed only when nothing below keeps it):
 - Used by any container that stays, running or stopped. Containers removed in the same cleanup do not count, so an image freed by them goes too.
 - Named by an installed app: the image references of its current, original and previous Compose files and its pinned digests. Names are compared after Docker Hub normalisation (`nginx` = `docker.io/library/nginx:latest`), digests by value.
 - Tagged `lar-rollback/…`: the previous version kept for a rollback after an update.
-- A tag that mentions Home io, CasaOS, ZimaOS or umbrel.
+- A tag that mentions a recognized legacy system.
 - An image with several tags is removed tag by tag without force, so Docker itself refuses a tag still in use.
 
 **Volumes** (the most careful category):
 - Mounted by any container that stays: kept.
-- Name or labels mentioning Home io, CasaOS, ZimaOS or umbrel, or belonging to a Compose project of the old system: kept.
+- Name or labels mentioning a recognized legacy system, or belonging to a Compose project of the old system: kept.
 - Belonging to an installed app's project: kept.
 - Belonging to a Compose project that still has containers: kept.
 - Anonymous volumes and volumes without labels, with no container: removed.
@@ -40,7 +40,7 @@ Other rules:
 - One cleanup at a time; a second one answers `409`, code `docker_cleanup_running`.
 - A failed removal (Docker refuses, the item vanished) is reported and the cleanup goes on with the rest.
 - Every cleanup is logged at INFO: what, how many, how many bytes.
-- Trial mode refuses the cleanup and the weekly switch, and the weekly job does not run, because Docker is shared with Home io there.
+- Trial mode refuses the cleanup and the weekly switch, and the weekly job does not run, because Docker is shared with the previous installation there.
 
 ## API
 | Method | Path | Answer |

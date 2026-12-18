@@ -11,7 +11,7 @@ export function SettingsTransferGroup() {
   const close = () => setOpen("none");
   return (
     <>
-      <ListGroup title={t("settings.advanced.transfer")} footer={t("settings.advanced.transfer.hint")}>
+      <ListGroup anchor="settings.advanced.transfer" title={t("settings.advanced.transfer")} footer={t("settings.advanced.transfer.hint")}>
         <ListRow leading={<AppIcon icon={Download} tone="blue" size={30} />}
           title={t("settings.advanced.transfer.exportRow")}
           subtitle={t("settings.advanced.transfer.exportSubtitle")}

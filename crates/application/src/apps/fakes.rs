@@ -58,6 +58,7 @@ impl AppRepository for Repo {
 pub struct Engine {
     pub containers: Option<Vec<AppContainer>>,
     pub usage: Vec<ContainerUsage>,
+    pub binds: Mutex<std::collections::HashMap<String, Vec<std::path::PathBuf>>>,
     pub calls: Mutex<Vec<String>>,
 }
 
@@ -75,11 +76,33 @@ impl ContainerEngine for Engine {
     async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError> {
         self.containers.clone().ok_or(DomainError::Unavailable("docker"))
     }
+    async fn project_bind_sources(
+        &self,
+        project: &ComposeProject,
+    ) -> Result<Vec<std::path::PathBuf>, DomainError> {
+        Ok(self
+            .binds
+            .lock()
+            .unwrap()
+            .get(project.as_str())
+            .cloned()
+            .unwrap_or_default())
+    }
     async fn control(&self, project: &ComposeProject, action: ContainerAction) -> Result<(), DomainError> {
         self.up()?;
         self.calls.lock().unwrap().push(format!("{action:?} {project}"));
         Ok(())
     }
+    async fn prepare_dependency(
+        &self,
+        project: &ComposeProject,
+        remaining: std::time::Duration,
+    ) -> Result<bool, DomainError> {
+        assert!(!remaining.is_zero() && remaining.as_secs() <= 30);
+        self.calls.lock().unwrap().push(format!("prepare {project}"));
+        Ok(self.containers.is_some())
+    }
+
     async fn logs(&self, project: &ComposeProject, query: LogQuery) -> Result<LogLines, DomainError> {
         self.up()?;
         self.calls

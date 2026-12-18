@@ -21,6 +21,12 @@ use lar_domain::files::RelativePath;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+#[path = "backups/file_versions.rs"]
+mod file_versions;
+
+#[path = "backups/app_trial.rs"]
+mod app_trial;
+
 const T: Duration = Duration::from_secs(1_765_400_000);
 
 struct Fixed;
@@ -123,13 +129,25 @@ impl BackupEngine for World {
         unimplemented!()
     }
     async fn snapshots(&self, _: &BackupRepo) -> Result<Vec<Snapshot>, DomainError> {
-        Ok(vec![Snapshot {
-            id: SnapshotId::parse("abcdef0123456789").unwrap(),
-            subject: Subject::System,
-            time: SystemTime::UNIX_EPOCH + T,
-            paths: vec!["/var/lib/lar".into()],
-            size_bytes: Some(42),
-        }])
+        Ok(vec![
+            Snapshot {
+                id: SnapshotId::parse("abcdef0123456789").unwrap(),
+                subject: Subject::System,
+                time: SystemTime::UNIX_EPOCH + T,
+                paths: vec!["/var/lib/lar".into()],
+                size_bytes: Some(42),
+            },
+            Snapshot {
+                id: SnapshotId::parse("aabbccddeeff0011")?,
+                subject: Subject::App(AppId::parse("laros--memos")?),
+                time: SystemTime::UNIX_EPOCH + T,
+                paths: vec!["/DATA/AppData/laros--memos/data".into()],
+                size_bytes: None,
+            },
+        ])
+    }
+    async fn test_memos(&self, _: &BackupRepo, _: &MemosCopy<'_>) -> Result<(), TrialFailure> {
+        Ok(())
     }
     async fn thin(&self, _: &BackupRepo, _: &Retention) -> Result<(), DomainError> {
         Ok(())
@@ -139,6 +157,9 @@ impl BackupEngine for World {
     }
     async fn check(&self, _: &BackupRepo, _: u8) -> Result<(), DomainError> {
         Ok(())
+    }
+    async fn prepare_settings_recovery(&self, _: &BackupRepo, _: &Snapshot) -> Result<PathBuf, DomainError> {
+        Ok("/var/lib/lar/cache/recovery/.test/settings.db".into())
     }
     async fn test_restore(&self, _: &BackupRepo, _: &SnapshotId) -> Result<(), DomainError> {
         Ok(())
@@ -212,9 +233,35 @@ impl lar_domain::power::LocalOffset for World {
     }
 }
 
+#[derive(Debug)]
+struct Export;
+
+#[async_trait]
+impl SnapshotExporter for Export {
+    async fn download(&self, _: &BackupRepo, _: &SnapshotId) -> Result<ExportFile, DomainError> {
+        let stream = futures_util::stream::once(async { Ok(bytes::Bytes::from_static(b"archive")) });
+        Ok(ExportFile {
+            size: 7,
+            body: lar_domain::files::ByteStream::new(stream),
+        })
+    }
+    async fn upload(&self, _: &BackupRepo, id: &SnapshotId, drive: i64) -> Result<String, DomainError> {
+        assert_eq!(drive, 3);
+        Ok(format!("LarOS Backups/{id}.tar"))
+    }
+}
+
+#[path = "backups/replica.rs"]
+mod replica;
+
 fn app() -> Router {
+    let drive = Arc::new(replica::Drive::default());
     let w = Arc::new(World::default());
     let deps = BackupDeps {
+        replica: Some(ReplicaPorts {
+            store: drive.clone(),
+            target: drive,
+        }),
         plans: w.clone(),
         runs: w.clone(),
         engine: w.clone(),
@@ -228,6 +275,8 @@ fn app() -> Router {
         offset: w.clone(),
     };
     let state = BackupsState {
+        replica: ManageReplica(deps.clone()),
+        export: ExportSnapshot::new(deps.clone(), Arc::new(Export)),
         get: GetBackups::new(deps.clone()),
         create: CreatePlan::new(deps.clone()),
         update: UpdatePlan::new(deps.clone()),
@@ -235,7 +284,9 @@ fn app() -> Router {
         start: StartBackup::new(deps.clone()),
         runs: ListRuns::new(deps.clone()),
         snapshots: ListSnapshots::new(deps.clone()),
+        trial: lar_application::backups::TestBackupApp::new(deps.clone()),
         restore: RestoreSnapshot::new(deps.clone()),
+        versions: FileVersions::new(deps.clone(), w),
         test: StartRestoreTest::new(deps),
     };
     Router::new().nest("/api/v1/backups", backups::routes(state))
@@ -374,7 +425,10 @@ async fn restores_into_a_folder_and_forgets_plans() {
     .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(started["state"], "running");
-    assert_eq!(started["folder"], "Restored/LarOS 2025-12-10 20.53");
+    assert_eq!(
+        started["folder"],
+        "Restored/LarOS 2025-12-10 20.53-abcdef0123456789"
+    );
     let in_place = Some(json!({ "to": "app" }));
     let (status, _) = call(
         &app,
@@ -391,6 +445,46 @@ async fn restores_into_a_folder_and_forgets_plans() {
 }
 
 #[tokio::test]
+async fn opens_existing_copies_and_stages_system_settings_without_a_plan() {
+    let app = app();
+    let credentials = json!({ "folder": "Old", "password": "a long secret phrase" });
+    let (status, copies) = call(
+        &app,
+        "POST",
+        "/api/v1/backups/recovery/snapshots",
+        Some(credentials.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(copies[0]["subject"]["kind"], "system");
+    assert!(!copies.to_string().contains("secret"));
+
+    let (status, running) = call(
+        &app,
+        "POST",
+        "/api/v1/backups/recovery/snapshots/abcdef01/restore",
+        Some(credentials),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(running["state"], "running");
+    assert_eq!(running["planId"], Value::Null);
+    assert_eq!(running["folder"], Value::Null);
+    assert_eq!(running["settingsFile"], Value::Null);
+    let (_, overview) = call(&app, "GET", "/api/v1/backups", None).await;
+    assert_eq!(overview["plans"], json!([]));
+
+    let (_, error) = call(
+        &app,
+        "POST",
+        "/api/v1/backups/recovery/snapshots",
+        Some(json!({ "folder": "", "password": "a long secret phrase" })),
+    )
+    .await;
+    assert_eq!(error["code"], "backup_folder_is_root");
+}
+
+#[tokio::test]
 async fn deletes_a_plan() {
     let app = app();
     let body = json!({ "settings": settings(), "folder": "B", "password": "a long secret phrase" });
@@ -399,4 +493,36 @@ async fn deletes_a_plan() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (status, _) = call(&app, "DELETE", "/api/v1/backups/plans/1", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn exports_only_existing_copies_and_releases_the_plan() {
+    let app = app();
+    let body = json!({ "settings": settings(), "folder": "Old", "password": "a long secret phrase" });
+    let (status, _) = call(&app, "POST", "/api/v1/backups/plans", Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let snapshots = "/api/v1/backups/plans/1/snapshots";
+    let (status, _) = call(&app, "GET", &format!("{snapshots}/deadbeef/download"), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let copy = format!("{snapshots}/abcdef0123456789");
+    let request = Request::get(format!("{copy}/download"))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()[header::CACHE_CONTROL], "private, no-store");
+    assert_eq!(res.headers()[header::CONTENT_LENGTH], "7");
+    assert_eq!(
+        res.headers()[header::CONTENT_DISPOSITION],
+        "attachment; filename=\"lar-backup-abcdef0123456789.tar\""
+    );
+    assert_eq!(res.into_body().collect().await.unwrap().to_bytes(), "archive");
+
+    let (status, name) = call(&app, "POST", &format!("{copy}/drive/3"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(name, "LarOS Backups/abcdef0123456789.tar");
+    let (status, _) = call(&app, "POST", "/api/v1/backups/plans/1/run", None).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let (status, _) = call(&app, "POST", &format!("{copy}/drive/3"), None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
 }

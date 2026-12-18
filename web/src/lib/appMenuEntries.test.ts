@@ -9,7 +9,7 @@ const find = (entries: AppMenuEntry[], key: string) => entries.find((e) => e !==
 describe("app context menu", () => {
   it("offers stop for a running app and start for a stopped one", () => {
     expect(keys(appMenuEntries(app("running"), { url: "http://x", updatable: false, locked: false }))).toEqual([
-      "installed.open", "appMenu.openInWindow", "installed.stop", "installed.restart", "installed.menu.settings", "installed.menu.compose", "appMenu.ports", "appMenu.env", "installed.logs", "installed.menu.uninstall",
+      "installed.open", "appMenu.openInWindow", "webPage.openInBrowser", "installed.stop", "installed.restart", "installed.menu.settings", "installed.menu.compose", "appMenu.ports", "appMenu.env", "installed.logs", "installed.menu.uninstall",
     ]);
     expect(keys(appMenuEntries(app("stopped"), { url: null, updatable: false, locked: false }))).toContain("installed.start");
   });
@@ -26,10 +26,12 @@ describe("app context menu", () => {
     expect(find(entries, "installed.menu.settings")).toMatchObject({ disabled: false });
     expect(find(entries, "installed.open")).toMatchObject({ disabled: true });
     expect(find(entries, "appMenu.openInWindow")).toMatchObject({ disabled: true });
+    expect(find(entries, "webPage.openInBrowser")).toMatchObject({ disabled: true });
   });
 
   it("offers the running job's log, named after an install or any other job", () => {
-    const base = { url: null, updatable: false, locked: true };
+    const base = { url: "http://x", updatable: false, locked: true };
+    expect(find(appMenuEntries(app("running"), { ...base, job: "remove" }), "installed.open")).toMatchObject({ disabled: true });
     expect(find(appMenuEntries(app("running"), { ...base, job: "install" }), "appMenu.installLog")).toMatchObject({ action: { kind: "settings", section: "joblog" }, disabled: false });
     expect(find(appMenuEntries(app("running"), { ...base, job: "update" }), "appMenu.jobLog")).toBeTruthy();
     expect(keys(appMenuEntries(app("running"), { ...base, job: null }))).not.toContain("appMenu.jobLog");
@@ -39,5 +41,6 @@ describe("app context menu", () => {
     const entries = appMenuEntries(always, { url: "http://x", updatable: false, locked: false });
     expect(find(entries, "appMenu.openInTab")).toMatchObject({ action: { kind: "tab" }, disabled: false });
     expect(find(entries, "appMenu.openInWindow")).toBeUndefined();
+    expect(find(entries, "webPage.openInBrowser")).toMatchObject({ action: { kind: "browser" }, disabled: false });
   });
 });

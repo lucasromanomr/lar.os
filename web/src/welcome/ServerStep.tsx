@@ -9,7 +9,7 @@ import styles from "./Welcome.module.css";
 
 type Props = {
   settings: Settings | null;
-  /** Trial mode (`LAR_TRIAL`): the machine's time zone belongs to Home io, so it is only shown. */
+  /** Trial mode (`LAR_TRIAL`): the machine's time zone belongs to the existing installation, so it is only shown. */
   trialMode: boolean;
   /** The step was saved before: the stored zone is the user's choice, even UTC. */
   saved: boolean;

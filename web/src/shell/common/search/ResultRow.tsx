@@ -1,4 +1,5 @@
 import { AppIcon } from "@/design";
+import { JobIcon } from "@/lib/appJobs/PresenceIcon";
 import { t } from "@/i18n";
 import type { Command } from "./commands";
 import styles from "./CommandPalette.module.css";
@@ -11,7 +12,7 @@ export function ResultRow({ id, command, selected, onHover, onRun }: Props) {
     // Pointer only: the keyboard drives the list from the input (aria-activedescendant).
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
     <div id={id} role="option" tabIndex={-1} aria-selected={selected} className={styles.row} onPointerMove={onHover} onClick={onRun}>
-      <AppIcon icon={command.icon} tone={command.tone} src={command.src} size={28} />
+      <JobIcon job={command.job}><AppIcon icon={command.icon} tone={command.tone} src={command.src} size={28} /></JobIcon>
       <span className={styles.text}>
         <span className={styles.title}>{command.title}</span>
         {command.subtitle && <span className={styles.subtitle}>{command.subtitle}</span>}

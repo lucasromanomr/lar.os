@@ -26,6 +26,34 @@ pub struct InstalledApp {
     pub notes: LocalizedText,
 }
 
+/// A bundled app's own endpoint after install-time port overrides.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionEndpoint {
+    /// The owning Compose project.
+    pub project: super::ComposeProject,
+    /// The reviewed service name, independent of the user-visible title.
+    pub service: String,
+    /// Expected host-side TCP port.
+    pub port: u16,
+}
+
+impl InstalledApp {
+    /// Custom apps and remote catalogs cannot opt into server-side probes.
+    pub fn selection_endpoint(&self) -> Option<SelectionEndpoint> {
+        let AppSource::Store { store_id } = &self.source else {
+            return None;
+        };
+        if store_id != self.id.as_str() || self.web_scheme != WebScheme::Http {
+            return None;
+        }
+        Some(SelectionEndpoint {
+            project: self.id.project(),
+            service: store_id.strip_prefix("laros--")?.to_owned(),
+            port: self.web_port.filter(|p| *p != 0)?,
+        })
+    }
+}
+
 /// An app described by its own Compose file instead of a store entry: what the
 /// user pastes, or what a migration hands over.
 #[derive(Debug, Clone, PartialEq)]

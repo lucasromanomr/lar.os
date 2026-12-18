@@ -5,6 +5,6 @@
  */
 export type AddStoreSourceRequest = { name: string, 
 /**
- * `https://` address of a CasaOS-layout `.zip` or `.tar.gz`.
+ * `https://` address of a compatible `.zip` or `.tar.gz`.
  */
 url: string, };

@@ -54,7 +54,7 @@
 
 .body {
   display: grid;
-  gap: 3px;
+  gap: var(--space-0-75);
   flex: 1;
   min-width: 0;
 }

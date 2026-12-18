@@ -22,11 +22,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-0-75);
   min-width: 0;
   color: inherit;
   text-decoration: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   outline-offset: 2px;
   transition: scale var(--duration-fast) var(--ease-spring);
 }

@@ -18,12 +18,12 @@
 }
 
 .select {
-  --sq-r: var(--radius-sm);
+  --sq-r: var(--radius-field);
   appearance: none;
   width: 100%;
   min-width: 0;
   height: var(--control-md);
-  padding: 0 calc(var(--space-3) + 18px) 0 var(--space-3);
+  padding: 0 calc(var(--space-3) + var(--control-chevron) + var(--space-1)) 0 var(--space-3);
   border: 0;
   background: var(--fill);
   color: var(--label);
@@ -45,8 +45,12 @@
 .icon {
   position: absolute;
   right: var(--space-2);
-  width: 14px;
-  height: 14px;
+  width: var(--control-chevron);
+  height: var(--control-chevron);
   color: var(--label-2);
   pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .select { min-block-size: var(--tap); }
 }

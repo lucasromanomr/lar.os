@@ -10,19 +10,15 @@
 }
 
 .hint {
+  white-space: normal;
   font-size: var(--text-footnote);
   color: var(--label-2);
 }
 
 .error {
+  overflow-wrap: anywhere;
   font-size: var(--text-footnote);
   color: var(--danger);
-}
-
-/* Five restart choices do not fit a phone's width: scroll them sideways there. */
-.scroll {
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .memory {
@@ -41,7 +37,8 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: var(--sq-r);
+  border-radius: calc(var(--sq-r) * var(--sq-scale));
+  corner-shape: squircle;
   background: var(--accent-soft);
 }
 

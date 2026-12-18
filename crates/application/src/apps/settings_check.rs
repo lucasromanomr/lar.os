@@ -23,6 +23,26 @@ pub(super) fn check_settings(
         .check(base, &[rt.defaults.files_root.as_str(), data.as_str()])
 }
 
+/// A client never sees or replaces the credentials shared by bundled services.
+pub(super) fn retain_recipe_fields(
+    base: &ComposeFile,
+    previous: &AppSettings,
+    next: &mut AppSettings,
+) -> Result<(), DomainError> {
+    let managed = base.managed_fields();
+    let private = |e: &lar_domain::apps::EnvOverride| managed.contains(&(e.service.clone(), e.name.clone()));
+    if next.overrides.env.iter().any(private) {
+        return Err(DomainError::invalid(
+            "app_env_managed",
+            "this value is managed by LarOS",
+        ));
+    }
+    next.overrides
+        .env
+        .extend(previous.overrides.env.iter().filter(|e| private(e)).cloned());
+    base.with_settings(next, &GpuDevices::default()).check_recipe()
+}
+
 /// Fails when `base` with `settings` would publish a host port twice
 /// (`Invalid`) or one that something else already uses (`Conflict`). Ports
 /// the app publishes now are its own and stay allowed.

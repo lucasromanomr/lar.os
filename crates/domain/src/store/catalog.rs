@@ -1,9 +1,14 @@
+//! Store snapshots combining downloaded catalogs with the local selection.
+
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::SystemTime;
 
 use super::search_text::fold;
 use super::{AppId, StoreApp};
+
+/// Reserved source id. A downloadable source id cannot contain a dot.
+pub const LAROS_STORE: &str = "laros.local";
 
 /// A group of apps in the store, such as `Media`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,12 +44,57 @@ impl Catalog {
         fetched_at: SystemTime,
         source_etag: Option<String>,
     ) -> Self {
-        let mut seen = HashSet::new();
-        let mut apps: Vec<Arc<StoreApp>> = apps
+        let apps = apps.into_iter().map(Arc::new);
+        Self::from_shared(apps, categories, featured, recommended, fetched_at, source_etag)
+    }
+
+    /// The release's selection in editorial order, available before the first download.
+    pub fn bundled(mut apps: Vec<StoreApp>) -> Self {
+        for app in &mut apps {
+            LAROS_STORE.clone_into(&mut app.store_id);
+        }
+        let featured = apps.iter().take(5).map(|a| a.id.clone()).collect();
+        Self::new(apps, vec![], featured, vec![], SystemTime::UNIX_EPOCH, None)
+    }
+
+    /// Overlay the selection on a downloaded snapshot without copying Compose files.
+    pub fn with_selection(self, selection: &Self) -> Self {
+        // Also reject stale or forged entries from an old on-disk cache.
+        let external = |id: &AppId| !id.as_str().starts_with("laros--");
+        let remote = self
+            .apps
             .into_iter()
-            .filter(|a| seen.insert(a.id.clone()))
-            .map(Arc::new)
-            .collect();
+            .filter(|a| a.store_id != LAROS_STORE && external(&a.id));
+        let mut featured = selection.featured.clone();
+        featured.extend(self.featured.into_iter().filter(external));
+        Self::from_shared(
+            selection.apps.iter().cloned().chain(remote),
+            self.categories,
+            featured,
+            self.recommended.into_iter().filter(external).collect(),
+            self.fetched_at,
+            self.source_etag,
+        )
+    }
+
+    /// The selection alone does not imply a successful catalog download.
+    pub fn downloaded_at(&self) -> Option<SystemTime> {
+        self.apps
+            .iter()
+            .any(|a| a.store_id != LAROS_STORE)
+            .then_some(self.fetched_at)
+    }
+
+    fn from_shared(
+        apps: impl Iterator<Item = Arc<StoreApp>>,
+        categories: Vec<StoreCategory>,
+        featured: Vec<AppId>,
+        recommended: Vec<AppId>,
+        fetched_at: SystemTime,
+        source_etag: Option<String>,
+    ) -> Self {
+        let mut seen = HashSet::new();
+        let mut apps: Vec<_> = apps.filter(|a| seen.insert(a.id.clone())).collect();
         apps.sort_by_cached_key(|a| (fold(&a.name), a.id.clone()));
         let known = |ids: Vec<AppId>| -> Vec<AppId> {
             let mut once = HashSet::new();
@@ -170,6 +220,43 @@ mod tests {
             SystemTime::UNIX_EPOCH,
             Some("\"v1\"".into()),
         )
+    }
+
+    #[test]
+    fn bundled_source_owns_its_ids_and_keeps_editorial_order() {
+        assert!(super::super::SourceId::parse(LAROS_STORE).is_err());
+        assert_eq!(AppId::normalize("laros--notes").unwrap(), id("laros-notes"));
+        let selection = Catalog::bundled(vec![
+            app("laros--notes", "Notes", "Tools"),
+            app("laros--draw", "Draw", "Tools"),
+        ]);
+        assert_eq!(selection.downloaded_at(), None);
+        let mut forged = app("fake", "Fake", "Tools");
+        forged.store_id = LAROS_STORE.into();
+        let remote = Catalog::new(
+            vec![
+                app("laros--notes", "Spoof", "Media"),
+                forged,
+                app("notes", "Notes", "Tools"),
+            ],
+            vec![],
+            vec![id("notes"), id("laros--notes")],
+            vec![id("laros--notes"), id("fake")],
+            SystemTime::UNIX_EPOCH,
+            None,
+        );
+        let merged = remote.with_selection(&selection);
+        assert_eq!(
+            merged.featured(),
+            [id("laros--notes"), id("laros--draw"), id("notes")]
+        );
+        assert!(merged.recommended().is_empty());
+        assert_eq!(merged.apps().len(), 3);
+        assert_eq!(merged.apps()[0].name, "Draw");
+        assert_eq!(merged.app(&id("laros--notes")).unwrap().name, "Notes");
+        assert_eq!(merged.categories().len(), 1);
+        assert_eq!(merged.categories()[0].count, 3);
+        assert_eq!(merged.downloaded_at(), Some(SystemTime::UNIX_EPOCH));
     }
 
     #[test]

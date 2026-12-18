@@ -1,0 +1,14 @@
+#!/bin/busybox sh
+set -e
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+insmod /virtio_blk.ko
+until test -b /dev/vda; do sleep 1; done
+mount -t ext4 /dev/vda /root
+umount /sys
+umount /proc
+umount /dev
+exec switch_root /root /sbin/lar-init

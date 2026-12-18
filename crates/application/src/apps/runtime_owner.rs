@@ -23,7 +23,12 @@ impl AppsRuntime {
             gid: self.defaults.pgid,
         };
         let mut folders = Vec::new();
-        for mount in file.data_mounts(&self.files.data_dir(id)) {
+        let data = self
+            .files
+            .active_data(id)
+            .await?
+            .unwrap_or_else(|| self.files.data_dir(id));
+        for mount in file.data_mounts(&data) {
             let compose = ContainerUser::parse(mount.user.as_deref());
             let image = match (&compose, &mount.image) {
                 (ContainerUser::Unset, Some(image)) => {

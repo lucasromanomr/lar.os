@@ -5,7 +5,7 @@ import type { ListOptions } from "./filters";
 import type { StoreView } from "./view";
 
 type Props = {
-  view: Exclude<StoreView, { kind: "discover" } | { kind: "sources" }>;
+  view: Exclude<StoreView, { kind: "discover" | "sources" | "directory" | "saved" }>;
   options: ListOptions;
   onOptions: (options: ListOptions) => void;
   installed: ReadonlyMap<string, AppDto>;

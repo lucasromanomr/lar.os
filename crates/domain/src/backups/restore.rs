@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use time::OffsetDateTime;
 
 use super::Snapshot;
+use crate::files::FileName;
 
 /// The snapshot paths an in-place restore may write: only those the item
 /// uses on this machine now. A repository on a share could be tampered with,
@@ -20,19 +21,23 @@ pub fn restorable_paths(snapshot: &Snapshot, current: &[PathBuf]) -> Vec<PathBuf
         .collect()
 }
 
-/// `<subject> <YYYY-MM-DD HH.MM>`: the folder under `Restored/` a snapshot
-/// is restored into (no `:`, which SMB clients refuse).
+/// Gives each snapshot its own folder under `Restored/`, with a date readable
+/// in SMB clients and the full snapshot ID to distinguish copies of one item.
 pub fn restore_folder_name(snapshot: &Snapshot) -> String {
     let t = OffsetDateTime::from(snapshot.time);
-    format!(
-        "{} {:04}-{:02}-{:02} {:02}.{:02}",
-        snapshot.subject,
+    let suffix = format!(
+        " {:04}-{:02}-{:02} {:02}.{:02}-{}",
         t.year(),
         u8::from(t.month()),
         t.day(),
         t.hour(),
-        t.minute()
-    )
+        t.minute(),
+        snapshot.id
+    );
+    let mut subject = snapshot.subject.to_string();
+    subject.truncate(subject.floor_char_boundary(FileName::MAX_BYTES - suffix.len()));
+    subject.push_str(&suffix);
+    subject
 }
 
 #[cfg(test)]
@@ -63,7 +68,21 @@ mod tests {
     }
 
     #[test]
-    fn names_the_folder_after_subject_and_time() {
-        assert_eq!(restore_folder_name(&snap(&[])), "LarOS 2025-12-10 20.53");
+    fn distinguishes_snapshots_with_the_same_subject_minute_and_prefix() {
+        let mut copy = snap(&[]);
+        let first = restore_folder_name(&copy);
+        assert_eq!(first, "LarOS 2025-12-10 20.53-abcdef12");
+        copy.id = SnapshotId::parse("abcdef1234").unwrap();
+        assert_eq!(restore_folder_name(&copy), "LarOS 2025-12-10 20.53-abcdef1234");
+    }
+
+    #[test]
+    fn leaves_space_for_the_id_after_a_long_multibyte_subject() {
+        let mut copy = snap(&[]);
+        copy.subject = Subject::Folder(crate::files::RelativePath::parse(&"á".repeat(127)).unwrap());
+        copy.id = SnapshotId::parse(&"a".repeat(64)).unwrap();
+        let name = restore_folder_name(&copy);
+        assert!(name.ends_with(copy.id.as_str()));
+        assert!(FileName::parse(&name).is_ok());
     }
 }

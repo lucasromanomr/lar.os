@@ -6,8 +6,8 @@ use std::sync::{Mutex, PoisonError};
 
 use lar_domain::DomainError;
 use lar_domain::apps::{
-    AppId, AppSource, AvailableImage, ComposeFile, ImageRef, InstalledApp, ServiceImage, UpdateKind,
-    short_digest,
+    AppId, AppSource, AvailableImage, ComposeFile, ImageRef, ImageTagOverride, InstalledApp, ServiceImage,
+    UpdateKind, short_digest,
 };
 
 use super::image_versions::describe;
@@ -69,9 +69,11 @@ impl CheckUpdates {
             Err(DomainError::NotFound(_)) => return Ok(None),
             Err(e) => return Err(e),
         };
-        let policy = self.rt.settings.get(&app.id).await?.image_policy;
-        let mut services = describe(&self.rt, &file, &policy).await?;
-        let store = self.store_images(app);
+        let settings = self.rt.settings.get(&app.id).await?;
+        let tags = &settings.overrides.image_tags;
+        let file = file.with_image_tags(tags);
+        let mut services = describe(&self.rt, &file, &settings.image_policy).await?;
+        let store = self.store_images(app, tags);
         let mut newer_images = Vec::new();
         for (s, (_, image)) in services.iter_mut().zip(file.images()) {
             let fresh = store
@@ -87,7 +89,7 @@ impl CheckUpdates {
                     digest: None,
                 });
             } else if image.is_moving()
-                && !policy.is_pinned()
+                && !settings.image_policy.is_pinned()
                 && let Some(remote) = self.moved(&image).await
             {
                 newer_images.push(image.to_string());
@@ -128,7 +130,11 @@ impl CheckUpdates {
     }
 
     /// The store's version, when newer, and the images its file names by service.
-    fn store_images(&self, app: &InstalledApp) -> Option<(String, Option<BTreeMap<String, ImageRef>>)> {
+    fn store_images(
+        &self,
+        app: &InstalledApp,
+        tags: &[ImageTagOverride],
+    ) -> Option<(String, Option<BTreeMap<String, ImageRef>>)> {
         let AppSource::Store { store_id } = &app.source else {
             return None;
         };
@@ -141,7 +147,7 @@ impl CheckUpdates {
         let render = self.rt.defaults.store_render(&app.id, BTreeMap::new());
         let images = ComposeFile::render(&store.compose, &render)
             .ok()
-            .map(|f| f.images().into_iter().collect());
+            .map(|f| f.with_image_tags(tags).images().into_iter().collect());
         Some((store.version.clone(), images))
     }
 

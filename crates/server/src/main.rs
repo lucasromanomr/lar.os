@@ -32,6 +32,7 @@ mod network_watch;
 mod notifications_wiring;
 mod passkeys_wiring;
 mod power_schedule;
+mod recover_settings;
 mod remote_mounts_boot;
 mod settings_transfer_wiring;
 mod shares_wiring;
@@ -214,6 +215,9 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     } else {
         tracing.init();
     }
+    if let cli::Command::RecoverSettings { prepared } = command {
+        return recover_settings::apply(prepared).await;
+    }
     let config = config::Config::from_env()?;
     if config.trial {
         tracing::info!("trial mode: network, power, Samba and time-zone changes are refused");
@@ -221,6 +225,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
 
     std::fs::create_dir_all(&config.data_dir)
         .with_context(|| format!("create {}", config.data_dir.display()))?;
+    let _instance = recover_settings::lock_data_dir(&config.data_dir)?;
     factory_reset_wiring::apply_at_boot(&config)?;
     let db = lar_infrastructure::db::open(&config.data_dir.join("lar.db")).await?;
 
@@ -243,6 +248,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     };
     let file_index = file_index_wiring::build(db.clone(), &config.files_root)?;
     let files_shared = files_wiring::Shared {
+        files_root: config.files_root.clone(),
+        apps_dir: config.data_dir.join("apps"),
         db: db.clone(),
         trash: trash.clone(),
         uploads: Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?),
@@ -307,7 +314,17 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         },
         shutdown.clone(),
     ));
-    let apps = apps_wiring::build(&config, db.clone(), catalog, trash, frames, &shutdown)?;
+    let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
+    let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
+    let apps = apps_wiring::build(
+        &config,
+        db.clone(),
+        catalog,
+        trash,
+        frames,
+        Some(notifier.clone()),
+        &shutdown,
+    )?;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
     tokio::spawn(network_watch::keep_primary_link(
@@ -422,15 +439,18 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         watch: WatchImport::new(import_deps.clone()),
     };
 
-    let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
-    let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
     let activity_store = Arc::new(lar_infrastructure::activity::SqliteActivityStore::new(db.clone()));
-    let (automations, check_automations) =
-        automations_wiring::build(db.clone(), &apps.state, notifier.clone());
+    let (automations, check_automations) = automations_wiring::build(
+        db.clone(),
+        &apps.state,
+        notifier.clone(),
+        &files_root,
+        &config.data_dir,
+    );
     let backups = backups_wiring::build(
         &config,
         db.clone(),
-        &apps.runtime,
+        &apps,
         Arc::new(SystemClock),
         notifier.clone(),
         shutdown.child_token(),
@@ -458,6 +478,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let (updates, updates_loop) = updates_wiring::build(
         config.update_repo.as_ref(),
         &config.data_dir,
+        &config.web_dir,
         settings_store,
         shutdown.child_token(),
     )?;
@@ -529,7 +550,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     };
     // Rewrites Samba's include file from the database once at start (nothing without Samba)
     // and, outside trial mode, adds its include line to smb.conf when missing, so installs
-    // and updates need no manual step. In trial mode Home io serves from the same smb.conf.
+    // and updates need no manual step. In trial mode the previous installation serves from the same smb.conf.
     // Cancelling midway is safe: both files are swapped in by a single rename.
     let sync_shares = if config.trial {
         SyncShares::new(share_changes)
@@ -608,6 +629,15 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
     let tokens = Arc::new(OsTokenSource);
+    let file_requests = lar_api::file_requests::FileRequestsState::new(
+        Arc::new(lar_infrastructure::file_requests::SqliteFileRequests::new(
+            db.clone(),
+            &files_root,
+        )),
+        clock.clone(),
+        tokens.clone(),
+        notifier.clone(),
+    );
     let (two_factor, second_factor) = two_factor_wiring::build(
         db.clone(),
         hasher.clone(),
@@ -621,6 +651,16 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let passkeys = passkeys_wiring::build(db.clone(), sessions.clone(), clock.clone(), tokens.clone());
     let app_access_store = Arc::new(SqliteAppAccessStore::new(db.clone()));
     let app_access = GetAppAccess::new(app_access_store.clone());
+    let usage = lar_application::app_access::HomeUsage::new(
+        app_access_store.clone(),
+        files.info.clone(),
+        notifier.clone(),
+    );
+    let measurements = usage.clone();
+    spawn_every("member space", HOUR, shutdown.clone(), move || {
+        let job = measurements.clone();
+        async move { job.scan().await }
+    });
     let transfer_db = db.clone();
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
     let (factory_reset, restart) =
@@ -723,6 +763,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         shared_folders,
         app_access: lar_api::app_access::AppAccessState {
             get: app_access.clone(),
+            usage,
+            groups: lar_application::app_access::ManageGroups::new(app_access_store.clone()),
             set: SetAppAccess::new(app_access_store),
         },
         system: SystemState {
@@ -773,6 +815,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             }
         },
         share_links,
+        file_requests,
         volumes: volumes_state,
         wireguard,
         vms: vms_wiring::build(&config, &shutdown)?,

@@ -12,7 +12,7 @@ export function PlayerGroup() {
   const prefs = useFilesPrefs();
   const label = t("files.prefs.arrowKeys");
   return (
-    <ListGroup title={t("files.prefs.player")} footer={t("files.prefs.shortcuts")}>
+    <ListGroup anchor="files.prefs.player" title={t("files.prefs.player")} footer={t("files.prefs.shortcuts")}>
       <ListRow leading={<AppIcon icon={Keyboard} tone="graphite" size={30} />} title={label}
         trailing={<Segmented label={label} value={prefs.arrowKeys} onChange={(arrowKeys) => setFilesPrefs({ arrowKeys })}
           options={[{ value: "videos", label: t("files.prefs.arrowKeys.videos") }, { value: "seek", label: t("files.prefs.arrowKeys.seek") }]} />} />

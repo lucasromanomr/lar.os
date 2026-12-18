@@ -3,6 +3,7 @@
 // Built from the app registry, the Settings page list and the shell's own stores, so new apps,
 // pages and links show up alone.
 
+import type { JobDto } from "@/api/appJobs";
 import type { IconComponent } from "@/design/icons";
 import { LogOut, Moon, PanelsTopLeft, Sun, SunMoon } from "@/design/icons";
 import { visibleApps } from "@/apps/registry";
@@ -23,6 +24,8 @@ export type Command = Searchable & {
   tone: Tone;
   /** A picture (an app's logo) shown instead of the glyph when it loads. */
   src?: string | null;
+  /** An active job to show over the app icon. */
+  job?: JobDto;
   /** A second line: the Settings page of an option, the folder of a file, a link's address. */
   subtitle?: string;
   run: () => void;

@@ -1,0 +1,18 @@
+.notice,
+.address {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.address {
+  display: inline-block;
+  color: var(--accent);
+  font-size: var(--text-body);
+  text-decoration: underline;
+  user-select: text;
+}
+
+.address:focus-visible {
+  outline: medium solid var(--focus-ring);
+  outline-offset: var(--space-1);
+}

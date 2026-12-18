@@ -2,10 +2,11 @@
 // in the feature's own folder) and one entry here.
 
 import type { IconComponent } from "@/design/icons";
-import { Archive, BellRing, Bot, History, Container, Folder, FolderSync, Globe, HardDrive, Info, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
+import { Archive, BellRing, Bot, History, Container, Download, Folder, FolderSync, Globe, HardDrive, Info, NotebookPen, Palette, UserCircle, Users, Wifi, Wrench, Zap } from "@/design/icons";
 import { type ComponentType, lazy } from "react";
 import type { Tone } from "@/design";
 import { isAdmin } from "@/auth/currentUser";
+import type { Destination } from "./settingSearch";
 import type { MessageKey } from "@/i18n";
 
 export type SettingsPage = {
@@ -17,7 +18,7 @@ export type SettingsPage = {
   section: "account" | "system" | "personal";
   /** Only administrators see it: these pages change the whole server. */
   adminOnly?: boolean;
-  Component: ComponentType;
+  Component: ComponentType<{ target?: Destination | null }>;
 };
 
 export const PAGES: readonly SettingsPage[] = [
@@ -25,6 +26,10 @@ export const PAGES: readonly SettingsPage[] = [
     Component: lazy(() => import("./account/AccountPage").then((m) => ({ default: m.AccountPage }))) },
   { id: "general", titleKey: "settings.general", icon: Info, tone: "graphite", section: "system", adminOnly: true,
     Component: lazy(() => import("./GeneralPage").then((m) => ({ default: m.GeneralPage }))) },
+  { id: "updates", titleKey: "settings.general.update", icon: Download, tone: "blue", section: "system", adminOnly: true,
+    Component: lazy(() => import("./general/SoftwareUpdatePage").then((m) => ({ default: m.SoftwareUpdatePage }))) },
+  { id: "tutorials", titleKey: "tutorials.title", icon: NotebookPen, tone: "teal", section: "system",
+    Component: lazy(() => import("./tutorials/TutorialsPage").then((m) => ({ default: m.TutorialsPage }))) },
   { id: "network", titleKey: "settings.network", icon: Wifi, tone: "blue", section: "system", adminOnly: true,
     Component: lazy(() => import("./network/NetworkPage").then((m) => ({ default: m.NetworkPage }))) },
   { id: "remote", titleKey: "settings.remote", icon: Globe, tone: "blue", section: "system", adminOnly: true,

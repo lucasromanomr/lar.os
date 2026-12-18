@@ -10,30 +10,51 @@ const KEEP: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~');
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum Payload {
+    Json(Value),
+    Text(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Reply {
+    #[default]
+    Json,
+    TextFile,
+    AppSettings,
+}
+
 /// One REST call a tool makes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Call {
     pub method: &'static str,
     /// Path and query, already encoded.
     pub uri: String,
-    pub body: Option<Value>,
+    pub body: Option<Payload>,
+    pub reply: Reply,
 }
 
 impl Call {
     pub fn get(uri: String) -> Self {
-        Self {
-            method: "GET",
-            uri,
-            body: None,
-        }
+        Self::new("GET", uri, None)
     }
 
     pub fn post(uri: String, body: Option<Value>) -> Self {
+        Self::new("POST", uri, body.map(Payload::Json))
+    }
+
+    pub fn new(method: &'static str, uri: String, body: Option<Payload>) -> Self {
         Self {
-            method: "POST",
+            method,
             uri,
             body,
+            reply: Reply::Json,
         }
+    }
+
+    pub fn replying(mut self, reply: Reply) -> Self {
+        self.reply = reply;
+        self
     }
 }
 
@@ -43,6 +64,17 @@ pub fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
         .and_then(Value::as_str)
         .filter(|v| !v.is_empty())
         .ok_or_else(|| format!("argument `{name}` is required and must be text"))
+}
+
+pub fn id(args: &Value, name: &str) -> Result<i64, String> {
+    args.get(name)
+        .and_then(Value::as_i64)
+        .filter(|id| *id > 0)
+        .ok_or_else(|| format!("argument `{name}` must be a positive integer"))
+}
+
+pub fn path_query(base: &str, path: &str) -> String {
+    with_query(base, &[("path", Some(path.to_owned()))])
 }
 
 /// An optional text argument; empty counts as missing.

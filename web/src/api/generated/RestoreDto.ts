@@ -5,8 +5,16 @@ import type { SubjectDto } from "./SubjectDto";
 /**
  * A restore and its outcome.
  */
-export type RestoreDto = { planId: number, snapshot: string, subject: SubjectDto, 
+export type RestoreDto = { 
+/**
+ * The saved plan, absent when restoring through recovery mode.
+ */
+planId: number | null, snapshot: string, subject: SubjectDto, 
 /**
  * The folder of Files it goes to; absent for an app restored in place.
  */
-folder: string | null, startedAt: string, state: RestoreStateDto, code: string | null, };
+folder: string | null, 
+/**
+ * A database in the private cache to apply with the offline CLI.
+ */
+settingsFile: string | null, startedAt: string, state: RestoreStateDto, code: string | null, };

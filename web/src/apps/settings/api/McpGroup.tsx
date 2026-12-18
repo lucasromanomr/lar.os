@@ -8,7 +8,7 @@ import { mcpUrl } from "./tokenText";
 export function McpGroup() {
   const url = mcpUrl(window.location.origin);
   return (
-    <ListGroup title={t("settings.api.mcp")} footer={t("settings.api.mcp.hint")}>
+    <ListGroup anchor="settings.api.mcp" title={t("settings.api.mcp")} footer={t("settings.api.mcp.hint")}>
       <ListRow leading={<AppIcon icon={Sparkles} tone="purple" size={30} />} title={t("settings.api.mcp.address")} subtitle={url}
         trailing={<CopyButton text={url} label={t("settings.api.mcp.copy")} />} />
     </ListGroup>

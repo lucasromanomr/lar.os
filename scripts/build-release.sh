@@ -13,8 +13,9 @@
 #   lar.service        systemd unit
 #   lar.env.example    trial-mode settings
 #   install.sh         installer (run on the Pi as root)
+#   prepare-docker.sh  optional first-install setup for the Store
 #   uninstall.sh       remover
-#   backup-homeio.sh   Home io backup, required before installing next to it
+#   backup-legacy.sh   verified backup before migration
 #   INSTALL.md         docs/install.md
 #   LICENSE.md         license, with LICENSING.md
 #   VERSION            version and git commit
@@ -83,12 +84,13 @@ pack() {
   mkdir -p "$stage/bin"
   install -m 755 "$bin" "$stage/bin/lar"
   cp -R web/dist "$stage/web"
+  printf '%s 0\n' "$VERSION" >"$stage/web/lar-web-version.txt"
   install -m 644 deploy/lar.service deploy/lar.env.example "$stage/"
-  install -m 755 deploy/install.sh deploy/uninstall.sh scripts/backup-homeio.sh "$stage/"
+  install -m 755 deploy/install.sh deploy/prepare-docker.sh deploy/uninstall.sh scripts/backup-legacy.sh "$stage/"
   install -m 644 docs/install.md "$stage/INSTALL.md"
   install -m 644 LICENSE.md LICENSING.md "$stage/"
   printf '%s %s\n' "$VERSION" "$COMMIT" >"$stage/VERSION"
-  COPYFILE_DISABLE=1 tar -C dist "${OWNER[@]}" -czf "dist/$name.tar.gz" "$name"
+  COPYFILE_DISABLE=1 tar -C dist "${OWNER[@]}" -cf - "$name" | gzip -n -6 > "dist/$name.tar.gz"
   (cd dist && "${SHA256[@]}" "$name.tar.gz" >"$name.tar.gz.sha256")
   rm -rf "$stage"
   ls -lh "dist/$name.tar.gz" "$bin" | awk '{print $5, $9}'

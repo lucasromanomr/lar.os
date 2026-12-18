@@ -1,0 +1,194 @@
+freshrss:
+  name: FreshRSS
+  developer: FreshRSS
+  category: Reading
+  port: 18515
+  version: 1.31.0
+  readiness:
+    target: 80
+    redirects:
+    - /i/
+    - /i/index.php
+    - /p/
+    - /p/i/
+    - /p/i/index.php
+    - /p/i
+  icon: https://raw.githubusercontent.com/FreshRSS/FreshRSS/971e68444c367971de12ea96835d5255e40aac3e/p/themes/icons/favicon-512-padding.png
+  screenshots:
+  - https://raw.githubusercontent.com/FreshRSS/freshrss.org/31c509982e42fafd5dc7ec08f4d1d6a9a39ade11/static/images/screenshot.webp
+  - https://raw.githubusercontent.com/FreshRSS/freshrss.org/31c509982e42fafd5dc7ec08f4d1d6a9a39ade11/static/images/dark-screenshort.webp
+  compose: |
+    services:
+      freshrss:
+        image: freshrss/freshrss:1.31.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/var/www/FreshRSS/data
+        - /DATA/AppData/$AppID/extensions:/var/www/FreshRSS/extensions
+        environment:
+          TZ: $TZ
+          CRON_MIN: 1,31
+        ports:
+        - 18515:80
+linkding:
+  name: linkding
+  developer: Sascha Ißbrücker
+  category: Reading
+  port: 18516
+  version: 1.47.0
+  readiness:
+    target: 9090
+    redirects:
+    - /login/
+    - /login/?next=/
+    - /bookmarks
+    - /bookmarks/
+    - /bookmarks/unread
+    - /login/?next=%2F
+  icon: https://raw.githubusercontent.com/sissbruecker/linkding/33a9c58f57225a81d820ebd47bae653264fcbc59/bookmarks/static/logo-512.png
+  screenshots:
+  - https://raw.githubusercontent.com/sissbruecker/linkding/33a9c58f57225a81d820ebd47bae653264fcbc59/docs/public/linkding-screenshot.png
+  - https://raw.githubusercontent.com/sissbruecker/linkding/33a9c58f57225a81d820ebd47bae653264fcbc59/docs/public/linkding-screenshot-dark.png
+  compose: |
+    services:
+      linkding:
+        image: sissbruecker/linkding:1.47.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/etc/linkding/data
+        environment:
+          LD_SUPERUSER_NAME: admin
+          LD_SUPERUSER_PASSWORD: ''
+        ports:
+        - 18516:9090
+karakeep:
+  name: Karakeep
+  developer: Karakeep
+  category: Reading
+  port: 18517
+  version: 0.36.0
+  readiness:
+    target: 3000
+    redirects:
+    - /signin
+    - /dashboard
+    - /sign-in
+    - /auth/signin
+    - /api/auth/signin
+  icon: https://raw.githubusercontent.com/karakeep-app/karakeep/7e5d87b0fb374492f11983385f5d2826f45cbf48/apps/web/public/icons/logo-512.png
+  screenshots:
+  - https://raw.githubusercontent.com/karakeep-app/karakeep/7e5d87b0fb374492f11983385f5d2826f45cbf48/apps/landing/public/screenshots/dashboard-light.webp
+  - https://raw.githubusercontent.com/karakeep-app/karakeep/7e5d87b0fb374492f11983385f5d2826f45cbf48/apps/landing/public/screenshots/reader-view.webp
+  compose: |
+    services:
+      karakeep:
+        image: ghcr.io/karakeep-app/karakeep:0.36.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/data
+        environment:
+          NEXTAUTH_URL: ''
+          NEXTAUTH_SECRET: LAROS_RANDOM_SECRET
+          MEILI_ADDR: http://search:7700
+          MEILI_MASTER_KEY: LAROS_RANDOM_KEY
+          BROWSER_WEB_URL: http://browser:9222
+          DATA_DIR: /data
+        depends_on:
+        - browser
+        - search
+        ports:
+        - 18517:3000
+      browser:
+        image: ghcr.io/karakeep-app/karakeep-chrome:158.0.8127.88-r2
+        restart: unless-stopped
+        init: true
+        command:
+        - --disable-gpu
+        - --disable-dev-shm-usage
+        - --hide-scrollbars
+        - --window-size=1440,900
+      search:
+        image: getmeili/meilisearch:v1.55.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/index:/meili_data
+        environment:
+          MEILI_MASTER_KEY: LAROS_RANDOM_KEY
+          MEILI_NO_ANALYTICS: 'true'
+          MEILI_ENV: production
+kavita:
+  name: Kavita
+  developer: Kavita
+  category: Reading
+  port: 18518
+  version: 0.9.1
+  readiness:
+    target: 5000
+    redirects:
+    - /login
+    - /setup
+    - /register
+    - /library
+  icon: https://raw.githubusercontent.com/Kareadita/Kavita/74db992657720ef6d0ba4895575fab9cdf0e5a14/UI/Web/src/assets/icons/android-chrome-256x256.png
+  screenshots:
+  - https://raw.githubusercontent.com/Kareadita/Wiki-Nextra/ddd8c71ad4a76113719621063805024c31bf2075/public/homepage-dark2.webp
+  - https://raw.githubusercontent.com/Kareadita/Wiki-Nextra/ddd8c71ad4a76113719621063805024c31bf2075/public/homepage-light3.webp
+  compose: |
+    services:
+      kavita:
+        image: jvmilazz0/kavita:0.9.1
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/config:/kavita/config
+        - /DATA/AppData/$AppID/books:/books:ro
+        - /DATA/AppData/$AppID/comics:/comics:ro
+        environment:
+          TZ: $TZ
+        ports:
+        - 18518:5000
+wallabag:
+  name: wallabag
+  developer: wallabag
+  category: Reading
+  port: 18519
+  version: 2.6.19
+  readiness:
+    target: 80
+    redirects:
+    - /login
+    - /login/
+    - /register/
+    - /unread/list
+    - /unread/list/1
+  icon: https://raw.githubusercontent.com/wallabag/wallabag/fa36fe0d158315f28c9d70712d8340f47707f45c/web/img/appicon/apple-touch-icon-512.png
+  screenshots:
+  - https://raw.githubusercontent.com/wallabag/wallabag/fa36fe0d158315f28c9d70712d8340f47707f45c/.github/images/screenshot.png
+  compose: |
+    services:
+      wallabag:
+        image: wallabag/wallabag:2.6.19
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/data:/var/www/wallabag/data
+        - /DATA/AppData/$AppID/images:/var/www/wallabag/web/assets/images
+        environment:
+          SYMFONY__ENV__DOMAIN_NAME: ''
+          SYMFONY__ENV__SECRET: LAROS_RANDOM_SECRET
+          SYMFONY__ENV__DATABASE_DRIVER: pdo_sqlite
+          SYMFONY__ENV__FOSUSER_REGISTRATION: 'false'
+          WALLABAG_PASSWORD: ''
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - |-
+          if [ ! -f data/.owner-ready ]; then
+            test "$${#WALLABAG_PASSWORD}" -ge 12
+            /entrypoint.sh migrate
+            printf '%s\n' "$$WALLABAG_PASSWORD" | su -s /bin/sh -c 'php bin/console fos:user:change-password wallabag --env=prod' nobody
+            touch data/.owner-ready
+          fi
+          unset WALLABAG_PASSWORD
+          exec /entrypoint.sh wallabag
+        ports:
+        - 18519:80

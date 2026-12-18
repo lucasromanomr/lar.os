@@ -1,16 +1,20 @@
+import { lazy, Suspense } from "react";
 import { CircleAlert } from "@/design/icons";
 import type { AppDto, StoreHomeDto, StoreSourceDto } from "@/api/apps";
 import type { AppUpdateDto } from "@/api/appJobs";
-import { Button, EmptyState } from "@/design";
+import { Button, EmptyState, LoadingView } from "@/design";
 import { t } from "@/i18n";
 import type { Async } from "@/lib/useAsync";
 import { AppDetail } from "./AppDetail";
 import { DiscoverPage } from "./DiscoverPage";
 import type { ListOptions } from "./filters";
 import { ListPage } from "./ListPage";
+import { SavedPage } from "./SavedPage";
 import { Skeleton } from "./Skeleton";
 import { SourcesPage } from "./sources/SourcesPage";
 import type { StoreView } from "./view";
+
+const AppDirectory = lazy(() => import("./AppDirectory").then((module) => ({ default: module.AppDirectory })));
 
 type Props = {
   view: StoreView;
@@ -34,6 +38,14 @@ type Props = {
 /** The Store's content panel: an app's page, Discover, Sources or a list. */
 export function StoreContent(p: Props) {
   if (p.detail) return <AppDetail id={p.detail} onOpenApp={p.onOpenApp} />;
+  if (p.view.kind === "saved") return <SavedPage onOpenApp={p.onOpenApp} onNavigate={p.onNavigate} />;
+  if (p.view.kind === "directory") {
+    return (
+      <Suspense fallback={<LoadingView label={t("common.loading")} />}>
+        <AppDirectory view={p.view} onNavigate={p.onNavigate} onOpenApp={p.onOpenApp} />
+      </Suspense>
+    );
+  }
   if (p.view.kind === "sources") return <SourcesPage sources={p.sources} onChanged={p.onSourcesChanged} />;
   if (p.view.kind !== "discover") {
     return <ListPage view={p.view} options={p.options} onOptions={p.onOptions} installed={p.installed} updates={p.updates} onOpenApp={p.onOpenApp} onManageSources={() => p.onNavigate({ kind: "sources" })} />;

@@ -1,0 +1,78 @@
+memos:
+  name: "Memos"
+  developer: "Memos"
+  category: "Productivity"
+  version: "26.11.3"
+  port: 5230
+  readiness: {target: 5230, redirects: []}
+  compose: |
+    services:
+      memos:
+        image: neosmemo/memos:26.11.3
+        restart: unless-stopped
+        ports: ['5230:5230']
+        volumes: ['/DATA/AppData/$AppID/data:/var/opt/memos']
+kuma:
+  name: "Uptime Kuma"
+  developer: "Louis Lam"
+  category: "Networking"
+  version: "2.5.13"
+  port: 3001
+  readiness: {target: 3001, redirects: ['/dashboard', '/setup', '/setup-database', '/login']}
+  compose: |
+    services:
+      kuma:
+        image: louislam/uptime-kuma:2.5.13-slim
+        restart: unless-stopped
+        ports: ['3001:3001']
+        volumes: ['/DATA/AppData/$AppID/data:/app/data']
+excalidraw:
+  name: "Excalidraw"
+  developer: "Excalidraw"
+  category: "Productivity"
+  version: "f7ee194addd6"
+  port: 8181
+  readiness: {target: 80, redirects: []}
+  compose: |
+    services:
+      excalidraw:
+        image: excalidraw/excalidraw@sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9
+        restart: unless-stopped
+        ports: ['8181:80']
+        healthcheck:
+          test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1/']
+          interval: 30s
+          timeout: 5s
+          retries: 3
+omni:
+  name: "OmniTools"
+  developer: "iib0011"
+  category: "Utilities"
+  version: "0.7.0"
+  port: 8182
+  readiness: {target: 80, redirects: []}
+  compose: |
+    services:
+      omni:
+        image: iib0011/omni-tools:0.7.0
+        restart: unless-stopped
+        ports: ['8182:80']
+gitea:
+  name: "Gitea"
+  developer: "Gitea"
+  category: "Developer"
+  version: "28.4.0"
+  port: 3030
+  readiness: {target: 3000, redirects: ['/install', '/user/login']}
+  compose: |
+    services:
+      gitea:
+        image: gitea/gitea:28.4.0-rootless
+        restart: unless-stopped
+        ports: ['3030:3000']
+        volumes:
+          - /DATA/AppData/$AppID/data:/var/lib/gitea
+          - /DATA/AppData/$AppID/config:/etc/gitea
+        environment:
+          GITEA__server__DISABLE_SSH: 'true'
+          GITEA__service__DISABLE_REGISTRATION: 'true'

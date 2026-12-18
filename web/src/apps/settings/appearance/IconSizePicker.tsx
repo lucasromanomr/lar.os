@@ -29,7 +29,7 @@ export function IconSizePicker() {
   const [desk, setDesk] = useIconSize();
   const [dock, setDock] = useDockIconSize();
   return (
-    <ListGroup title={t("settings.appearance.iconSize")} footer={t("settings.appearance.iconSize.hint")}>
+    <ListGroup anchor="settings.appearance.iconSize" title={t("settings.appearance.iconSize")} footer={t("settings.appearance.iconSize.hint")}>
       <SizeCards label={t("settings.appearance.iconSize.desktop")} icon={LayoutGrid} size={desk} onChange={setDesk} />
       <SizeCards label={t("settings.appearance.iconSize.dock")} icon={PanelBottom} size={dock} onChange={setDock} />
     </ListGroup>

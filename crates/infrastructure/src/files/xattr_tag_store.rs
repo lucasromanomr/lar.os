@@ -11,7 +11,7 @@ use lar_domain::files::{RelativePath, SearchResult, TagColor, TagStore, Tags};
 use super::jail::{Jail, io_error};
 use super::tree_walk::walk_tree;
 
-const ATTRIBUTE: &str = "user.lar.tags";
+pub(super) const ATTRIBUTE: &str = "user.lar.tags";
 
 /// Reads and writes tags on the disk under the files root.
 #[derive(Debug, Clone)]
@@ -29,7 +29,7 @@ impl XattrTagStore {
 }
 
 /// The tags stored on `path`, without following a link; none when unset or unsupported.
-fn read(path: &Path) -> Tags {
+pub(super) fn read(path: &Path) -> Tags {
     match xattr::get(path, ATTRIBUTE) {
         Ok(Some(bytes)) => Tags::from_stored(&String::from_utf8_lossy(&bytes)),
         _ => Tags::default(),

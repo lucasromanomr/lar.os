@@ -1,5 +1,5 @@
 //! Refuses to apply a migration without a finished backup of the old system,
-//! as written by `scripts/backup-homeio.sh`.
+//! as written by `scripts/backup-legacy.sh`.
 
 use std::io::Read;
 use std::path::Path;
@@ -7,8 +7,9 @@ use std::path::Path;
 use anyhow::{Context, bail};
 use sha2::{Digest, Sha256};
 
-const HEADER: &str = "lar-backup homeio 1";
-/// Files a usable Home io backup cannot lack; their checksums are verified.
+const HEADER: &str = "lar-backup legacy 1";
+const PREVIOUS_HEADER: &str = "lar-backup homeio 1";
+/// Required files in a migration backup; their checksums are verified.
 /// `volumes.txt` is only written once Docker answered, so app volumes were copied.
 const REQUIRED: [&str; 3] = ["./database.dump", "./config.tar.gz", "./system/volumes.txt"];
 
@@ -20,9 +21,9 @@ pub fn verify(dir: &Path) -> anyhow::Result<()> {
             dir.display()
         )
     })?;
-    if manifest.lines().next() != Some(HEADER) {
+    if !matches!(manifest.lines().next(), Some(HEADER | PREVIOUS_HEADER)) {
         bail!(
-            "{} is not a Home io backup made by scripts/backup-homeio.sh",
+            "{} is not a migration backup made by backup-legacy.sh",
             dir.display()
         );
     }
@@ -87,6 +88,7 @@ mod tests {
     #[test]
     fn accepts_a_complete_backup() {
         verify(backup(HEADER).path()).unwrap();
+        verify(backup(PREVIOUS_HEADER).path()).unwrap();
     }
 
     #[test]

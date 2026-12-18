@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { desktopApi } from "@/api/desktop";
-import { loadLayout, resetLayout, setPart, useLayout } from "./layoutStore";
+import { loadLayout, moveItem, resetLayout, useLayout } from "./layoutStore";
 
 beforeEach(() => resetLayout());
 afterEach(() => {
@@ -28,25 +28,28 @@ describe("layoutStore", () => {
     expect(result.current?.size).toBe(0);
   });
 
-  it("replaces only its own part, rounds and clamps, then saves the whole layout once", async () => {
+  it("preserves active positions, drops removed items of the same kind, and saves one rounded update", async () => {
     vi.useFakeTimers();
     vi.spyOn(desktopApi, "layout").mockResolvedValue({
       items: [
         { id: "app:files", x: 0, y: 0 },
         { id: "app:old", x: 1, y: 1 },
+        { id: "app:offscreen", x: 480, y: 600 },
         { id: "widget:clock", x: 5, y: 5 },
       ],
     });
     const save = vi.spyOn(desktopApi, "saveLayout").mockResolvedValue({ items: [] });
     await loadLayout();
-    setPart("app:", [["app:files", { x: 3.6, y: -8 }]]);
-    setPart("app:", [["app:files", { x: 4.4, y: 2 }]]);
+    const active = ["app:files", "app:offscreen"];
+    moveItem("app:files", { x: 3.6, y: -8 }, active);
+    moveItem("app:files", { x: 4.4, y: 2 }, active);
     expect(save).not.toHaveBeenCalled();
     vi.advanceTimersByTime(300);
     expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0]?.[0].items).toEqual([
-      { id: "widget:clock", x: 5, y: 5 },
       { id: "app:files", x: 4, y: 2 },
+      { id: "app:offscreen", x: 480, y: 600 },
+      { id: "widget:clock", x: 5, y: 5 },
     ]);
   });
 
@@ -56,7 +59,7 @@ describe("layoutStore", () => {
     vi.spyOn(desktopApi, "saveLayout").mockRejectedValue(new Error("offline"));
     const { result } = renderHook(() => useLayout());
     await act(() => loadLayout());
-    act(() => setPart("widget:", [["widget:a", { x: 1, y: 2 }]]));
+    act(() => moveItem("widget:a", { x: 1, y: 2 }, ["widget:a"]));
     await act(async () => void vi.advanceTimersByTime(300));
     expect(result.current?.get("widget:a")).toEqual({ x: 1, y: 2 });
   });

@@ -17,10 +17,11 @@
 
 .line {
   height: 10px;
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-tiny);
+  corner-shape: squircle;
 }
 
 .circle {
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }

@@ -38,6 +38,23 @@ describe("useWindowManager", () => {
     expect(loadGeometry().files?.rect).toEqual(rect);
   });
 
+  it("hands focus back immediately and cancels a close or minimize on reactivation", () => {
+    const { result } = renderHook(() => useWindowManager(bounds));
+    act(() => result.current.open("files"));
+    act(() => result.current.open("terminal"));
+    act(() => result.current.close("terminal"));
+    expect(result.current.top?.id).toBe("files");
+    act(() => result.current.open("terminal"));
+    act(() => result.current.settle("terminal"));
+    expect(result.current.top?.id).toBe("terminal");
+    act(() => result.current.minimize("terminal"));
+    act(() => result.current.focus("terminal"));
+    act(() => vi.advanceTimersByTime(600));
+    expect(result.current.top?.id).toBe("terminal");
+    expect(result.current.leaving.size).toBe(0);
+    expect(ids(result)).toEqual(["files", "terminal"]);
+  });
+
   it("reopens a window where it was left", () => {
     const first = renderHook(() => useWindowManager(bounds));
     act(() => first.result.current.open("files"));

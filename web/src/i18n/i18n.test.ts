@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import en from "./en.json";
 import ptBR from "./pt-BR.json";
 import { parseLanguagePreference, pickLocale, translate } from "./index";
@@ -37,6 +37,21 @@ describe("translate", () => {
 describe("catalogs", () => {
   it("pt-BR has every English key", () => {
     expect(Object.keys(ptBR).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it("uses Brazilian Portuguese and still recognizes dynamic keys on entry", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => "pt-BR" });
+    vi.resetModules();
+    try {
+      const { isMessageKey, locale, t } = await import("./index");
+      expect(locale).toBe("pt-BR");
+      expect(t("auth.signin.title")).toBe(ptBR["auth.signin.title"]);
+      expect(isMessageKey("apps.store.cat.media")).toBe(true);
+      expect(isMessageKey("missing.key")).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 });
 

@@ -23,7 +23,12 @@ export function usePullDown(ref: RefObject<HTMLElement | null>, enabled: () => b
     if (!element) return;
     let start: { x: number; y: number; id: number } | null = null;
     const down = (event: PointerEvent) => {
-      start = event.pointerType === "touch" && event.isPrimary ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+      start = null;
+      if (event.pointerType !== "touch" || !event.isPrimary) return;
+      const page = event.target instanceof Element ? event.target.closest("[data-home-page]") : null;
+      // On a short screen the same gesture scrolls the page to its top.
+      if (page && page.scrollHeight > page.clientHeight) return;
+      start = { x: event.clientX, y: event.clientY, id: event.pointerId };
     };
     const move = (event: PointerEvent) => {
       if (!start || event.pointerId !== start.id) return;

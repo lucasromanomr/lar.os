@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 
-use super::{BackupPassword, Retention, Snapshot, SnapshotId, Subject};
+use super::{BackupPassword, MemosCopy, Retention, Snapshot, SnapshotId, Subject, TrialFailure};
 use crate::DomainError;
 use crate::files::RelativePath;
 
@@ -59,6 +59,12 @@ pub trait BackupEngine: Send + Sync {
         snapshot: &SnapshotId,
         target: &RelativePath,
     ) -> Result<(), DomainError>;
+    /// Prepares the database from a settings copy in a private cache folder for offline recovery.
+    async fn prepare_settings_recovery(
+        &self,
+        repo: &BackupRepo,
+        snapshot: &Snapshot,
+    ) -> Result<PathBuf, DomainError>;
     /// Puts `paths` of the snapshot back where they were; each current path is
     /// kept beside it as `<name>.before-restore-<stamp>`.
     async fn restore_in_place(
@@ -68,6 +74,11 @@ pub trait BackupEngine: Send + Sync {
         paths: &[PathBuf],
         stamp: &str,
     ) -> Result<(), DomainError>;
+    /// Rehearses the fixed Memos recipe in isolation. Engines without a
+    /// sandbox must skip it and never fall back to the installed app.
+    async fn test_memos(&self, _repo: &BackupRepo, _copy: &MemosCopy<'_>) -> Result<(), TrialFailure> {
+        Err(TrialFailure::Isolation)
+    }
     /// Checks the repository's structure and reads back `read_percent` of its
     /// data; damage is `backup_repository_damaged`.
     async fn check(&self, repo: &BackupRepo, read_percent: u8) -> Result<(), DomainError>;

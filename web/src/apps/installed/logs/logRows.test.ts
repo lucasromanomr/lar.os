@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ViewLine } from "./logFeed";
 import { cleanLogText, groupLines, matchesFilters, type LevelFilter } from "./logRows";
-import { logDay, localIso } from "./logTime";
+import { defaultLogDates, localIso } from "./logTime";
 import { stripAnsi } from "./stripAnsi";
 
 const line: ViewLine = {
@@ -24,10 +24,10 @@ describe("log rows", () => {
     const changed = { ...line, fields: [{ key: "apps", value: "267" }] };
     const tomorrow = { ...line, at: "2026-12-12T12:00:30Z" };
     expect(groupLines([line, repeat, changed, line, tomorrow])).toEqual([
-      { line, start: 0, end: 2, lastAt, day: logDay(line.at) },
-      { line: changed, start: 2, end: 3, day: logDay(line.at) },
-      { line, start: 3, end: 4, day: logDay(line.at) },
-      { line: tomorrow, start: 4, end: 5, day: logDay(tomorrow.at) },
+      { line, start: 0, end: 2, lastAt, day: defaultLogDates.day(line.at) },
+      { line: changed, start: 2, end: 3, day: defaultLogDates.day(line.at) },
+      { line, start: 3, end: 4, day: defaultLogDates.day(line.at) },
+      { line: tomorrow, start: 4, end: 5, day: defaultLogDates.day(tomorrow.at) },
     ]);
   });
 

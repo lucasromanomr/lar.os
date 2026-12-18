@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">LarOS</string>
+    <string name="heading">Server on this device</string>
+    <string name="start">Start server</string>
+    <string name="retry">Try again</string>
+    <string name="stop">Stop server</string>
+    <string name="open">Open panel</string>
+    <string name="stopped">Server stopped</string>
+    <string name="stopped_hint">Start LarOS here and open the panel in your browser. The first start may take several minutes.</string>
+    <string name="preparing">Preparing storage…</string>
+    <string name="preparing_hint">LarOS is preparing its private disk. You can leave the app while it works.</string>
+    <string name="booting">Starting server…</string>
+    <string name="booting_hint">Waiting for the panel to respond. You can come back when the server is ready.</string>
+    <string name="ready">Server running</string>
+    <string name="ready_hint">Open the panel in your browser on this device. Android may stop the server if memory runs low.</string>
+    <string name="stopping">Stopping server…</string>
+    <string name="stopping_hint">Wait until the server stops before turning off the device or copying its data.</string>
+    <string name="failed">Server interrupted</string>
+    <string name="failed_hint">Check available storage and memory, then try again.</string>
+    <string name="blocked">Android could not start the service. Keep LarOS open and try again.</string>
+    <string name="browser_error">Could not open the panel. Check that a web browser is installed.</string>
+    <string name="battery">Running the server uses battery. Keep the device plugged in for longer sessions.</string>
+    <string name="backup">Uninstalling deletes the local disk. Save an external backup before stopping the server.</string>
+    <string name="notifications_off">Notifications are off. Return to this app to stop the server.</string>
+    <string name="channel">Local server</string>
+    <string name="notification_hint">Tap to view server controls.</string>
+</resources>

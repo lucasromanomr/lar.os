@@ -41,7 +41,7 @@ KillSignal=SIGINT
 TimeoutStopSec=20
 
 # Memory guard. At rest the server needs well under 60 MB; past MemoryHigh the
-# kernel reclaims and slows LarOS down instead of letting it starve Home io or
+# kernel reclaims and slows LarOS down instead of letting it starve the previous installation or
 # the apps. MemoryMax is the hard stop. Terminal sessions are children of LarOS
 # and count against these limits too.
 MemoryHigh=200M

@@ -1,6 +1,6 @@
-//! Turns a Runtipi dynamic compose file (`docker-compose.json`, schema
-//! version 2: a list of services in Runtipi's own field names) into a Compose
-//! file LarOS installs like a CasaOS store file. Pure: no I/O.
+//! Turns a JSON dynamic compose file (`docker-compose.json`, schema
+//! version 2: a list of services in the source format) into a Compose
+//! file LarOS installs like a Compose store file. Pure: no I/O.
 
 use serde_json::{Map, Value, json};
 
@@ -170,7 +170,7 @@ fn convert_service(s: &Value) -> Result<Value, String> {
     Ok(out)
 }
 
-/// Fills Runtipi's variables in every string. An environment value that is
+/// Fills catalog variables in every string. An environment value that is
 /// exactly one form variable (or `${APP_DOMAIN}`) becomes the form's default
 /// or blank, so the install dialog asks for it; anything else LarOS cannot
 /// give leaves the app out.
@@ -220,11 +220,11 @@ fn rewrite(s: &str, port: Option<u16>) -> Result<String, String> {
         "APP_DOMAIN" => Ok(format!("localhost:{}", port.unwrap_or(80))),
         "NETWORK_INTERFACE" => Ok("0.0.0.0".into()),
         n if LAR_VARS.contains(&n) || has_default => Ok(whole.into()),
-        n => Err(format!("uses the Runtipi variable {n}")),
+        n => Err(format!("uses the unsupported variable {n}")),
     })?;
     let text = filled.replace("/DATA/runtipi/media", "/DATA/Media");
     if text.contains("/DATA/runtipi") {
-        return Err("uses Runtipi's own folders".into());
+        return Err("uses source-specific folders".into());
     }
     Ok(text)
 }

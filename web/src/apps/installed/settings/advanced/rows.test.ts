@@ -21,6 +21,7 @@ describe("checks", () => {
   it("accepts ports from 1 to 65535 and refuses a host port used twice", () => {
     expect(parsePortNumber("65535")).toBe(65535);
     expect([parsePortNumber("0"), parsePortNumber("70000"), parsePortNumber("8a")]).toEqual([null, null, null]);
+    expect(rowError("ports", [port("9000"), port("9001")], 1)).toBe("installed.advanced.error.twice");
     const rows = [port("9000"), port("9000"), port("9000", "udp")];
     expect(rows.map((_, i) => rowError("ports", rows, i))).toEqual([null, "installed.advanced.error.portTwice", null]);
     expect(rowError("ports", [port("")], 0)).toBe("installed.advanced.error.port");

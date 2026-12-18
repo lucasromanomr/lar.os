@@ -21,6 +21,7 @@ impl RepairAppPermissions {
     /// Works from the compose file the app runs from, so folders the user
     /// added in its settings are included.
     pub async fn execute(&self, id: &AppId) -> Result<OwnershipReport, DomainError> {
+        let _reservation = self.rt.board.reserve(id)?;
         super::require(self.rt.repo.as_ref(), id).await?;
         let text = self
             .rt
@@ -37,6 +38,7 @@ impl RepairAppPermissions {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::FutureExt;
     use lar_domain::apps::{DataFolder, FolderOwner};
 
     use super::super::fakes::{World, installed_store_app};
@@ -87,6 +89,35 @@ mod tests {
                 true
             )]
         );
+    }
+
+    #[tokio::test]
+    async fn repair_honors_app_reservations_even_without_a_visible_job() {
+        let world = World::new(vec![]);
+        world.install(installed_store_app("web"), FILE);
+        let rt = world.runtime();
+        let repair = RepairAppPermissions::new(rt.clone());
+        let reservation = rt.board.reserve(&id()).unwrap();
+        assert_eq!(repair.execute(&id()).await.unwrap_err().code(), Some("app_busy"));
+        assert!(world.owned().is_empty());
+        drop(reservation);
+        repair.execute(&id()).await.unwrap();
+        assert!(rt.board.reserve(&id()).is_ok());
+    }
+
+    #[tokio::test]
+    async fn repair_holds_the_reservation_until_cancelled() {
+        let world = World::new(vec![]);
+        world.install(installed_store_app("web"), FILE);
+        let rt = world.runtime();
+        let repair = RepairAppPermissions::new(rt.clone());
+        let app = id();
+        let mut pending = Box::pin(repair.execute(&app));
+        assert!(pending.as_mut().now_or_never().is_none());
+        assert_eq!(world.owned().len(), 1);
+        assert!(rt.board.reserve(&app).is_err());
+        drop(pending);
+        assert!(rt.board.reserve(&app).is_ok());
     }
 
     #[tokio::test]

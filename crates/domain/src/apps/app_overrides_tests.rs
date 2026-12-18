@@ -43,6 +43,10 @@ fn label(key: &str) -> LabelOverride {
 #[test]
 fn accepts_ordinary_entries() {
     let o = AppOverrides {
+        image_tags: vec![ImageTagOverride {
+            service: "db".into(),
+            tag: "16".into(),
+        }],
         ports: vec![port("web", 80, 8081), port("db", 5432, 15432)],
         env: vec![env("TZ"), env("_UNDER_1")],
         volumes: vec![volume("/files/Media", "/media"), volume("/files", "/all")],

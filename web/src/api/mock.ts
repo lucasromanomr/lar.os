@@ -54,9 +54,10 @@ import { jobsMockRoute } from "./mockJobs";
 const GiB = 1024 ** 3;
 const USER_KEY = "lar.mock.user";
 const startedAt = Date.now();
+let demoUsername: string | null = null;
 
 function storedUser(): string | null {
-  return globalThis.sessionStorage?.getItem(USER_KEY) ?? null;
+  return globalThis.sessionStorage?.getItem(USER_KEY) ? demoUsername ?? "lucas" : null;
 }
 
 /** `sessionStorage["lar.mock.role"] = "member"` shows what a member sees. */
@@ -65,8 +66,10 @@ function mockRole(): "admin" | "member" {
 }
 
 function setUser(username: string | null): void {
+  demoUsername = username;
   if (username === null) globalThis.sessionStorage?.removeItem(USER_KEY);
-  else globalThis.sessionStorage?.setItem(USER_KEY, username);
+  // Retain only the demo session flag across reloads. The entered name stays in memory.
+  else globalThis.sessionStorage?.setItem(USER_KEY, "signed-in");
 }
 
 function json(status: number, body: unknown): Response {
@@ -173,7 +176,7 @@ function route(method: string, url: URL, body: unknown): Response {
   }
   if (path.startsWith("/api/v1/links")) return mockLinks(method, path, body);
   if (trialMode() && method === "PATCH" && path === "/api/v1/settings" && typeof body === "object" && body !== null && "timezone" in body) {
-    return json(403, { error: "disabled in trial mode while Home io runs on this machine", code: "trial_mode" });
+    return json(403, { error: "disabled in trial mode to protect the existing installation", code: "trial_mode" });
   }
   for (const mock of FEATURE_MOCKS) {
     const response = mock(method, url, body);

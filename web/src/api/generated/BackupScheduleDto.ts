@@ -3,11 +3,15 @@
 /**
  * When a plan runs by itself, in the server's time zone.
  */
-export type BackupScheduleDto = { enabled: boolean, repeat: "daily" | "weekly", 
+export type BackupScheduleDto = { enabled: boolean, repeat: "daily" | "weekly" | "monthly", 
 /**
  * Lowercase English weekday (`sunday`); required when `repeat` is `weekly`.
  */
 weekday?: string, 
+/**
+ * Day of month, from 1 to 31.
+ */
+dayOfMonth?: number, 
 /**
  * `HH:MM`, 24 hours.
  */

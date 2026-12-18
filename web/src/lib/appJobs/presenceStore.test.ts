@@ -3,7 +3,7 @@ import type { AppPresenceDto, EventHandlers, JobDto, PresenceOverviewDto } from 
 
 const api = vi.hoisted(() => ({
   jobs: vi.fn<() => Promise<JobDto[]>>(),
-  presence: vi.fn<() => Promise<PresenceOverviewDto>>(),
+  presence: vi.fn<(signal?: AbortSignal) => Promise<PresenceOverviewDto>>(),
   handlers: null as EventHandlers | null,
 }));
 
@@ -60,5 +60,28 @@ describe("presence store", () => {
     expect(api.presence).toHaveBeenCalledTimes(2);
     expect(store.snapshot().apps[0]?.presence).toBe("stopped");
     off();
+  });
+
+  it("clears icons and discards pending replies after the last listener leaves", async () => {
+    const store = await load();
+    let complete: (answer: PresenceOverviewDto) => void = () => {};
+    const late = new Promise<PresenceOverviewDto>((resolve) => { complete = resolve; });
+    api.presence.mockResolvedValueOnce(overview(entry("old-ghost", "installing")))
+      .mockReturnValueOnce(late)
+      .mockResolvedValueOnce(overview(entry("current", "running")));
+    const endFirst = store.subscribe(() => {});
+    await flush();
+    api.handlers?.onApp({ appId: "old-ghost", action: "die" });
+    const signal = api.presence.mock.calls[1]?.[0];
+
+    endFirst();
+    expect(signal?.aborted).toBe(true);
+    expect(store.snapshot()).toMatchObject({ apps: [], loaded: false });
+    const endSecond = store.subscribe(() => {});
+    await flush();
+    complete(overview(entry("old-ghost", "installing")));
+    await flush();
+    expect(store.snapshot().apps.map((app) => app.appId)).toEqual(["current"]);
+    endSecond();
   });
 });

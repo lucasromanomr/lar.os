@@ -2,8 +2,12 @@
 
 //! Routes under `/api/v1/updates` over fake ports: status, check, install.
 
+#[path = "support/no_session.rs"]
+mod no_session;
 #[path = "updates/support.rs"]
 mod support;
+#[path = "updates/web.rs"]
+mod web;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -177,7 +181,11 @@ async fn without_a_repository_updates_are_off() {
     let (status, body) = call(&s.app, "GET", "/api/v1/updates").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["enabled"], false);
-    for path in ["/api/v1/updates/check", "/api/v1/updates/install"] {
+    for path in [
+        "/api/v1/updates/check",
+        "/api/v1/updates/install",
+        "/api/v1/updates/web/1",
+    ] {
         let (status, body) = call(&s.app, "POST", path).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
         assert_eq!(body["code"], "updates_disabled");

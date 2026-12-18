@@ -38,7 +38,7 @@ export function TimeMachineGroup({ value, taken, onSave }: Props) {
   };
 
   return (
-    <ListGroup title={t("settings.sharing.tm")} footer={t("settings.sharing.tm.hint")}>
+    <ListGroup anchor="settings.sharing.tm" title={t("settings.sharing.tm")} footer={t("settings.sharing.tm.hint")}>
       <ListRow
         leading={<AppIcon icon={History} tone="green" size={30} />}
         title={t("settings.sharing.tm.enabled")}

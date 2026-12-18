@@ -22,7 +22,7 @@ their taste.
 | Updates | Whether a newer LarOS is out (download progress while it runs) and the version running | none | none |
 | Remote access | Tailscale's state and the server's tailnet name; with room, the devices, online first, and how many are online | none | none |
 | Power | What the server draws now, measured or estimated; with room, a chart of the last five minutes | none | none |
-| Shortcuts | Link icons (4 small, 8 wide, 16 large) that open in a new tab | none | which links (all until one is turned off) |
+| Shortcuts | Link icons (4 small, 8 wide, 16 large) that use each shortcut’s opening preference | none | which links (all until one is turned off) |
 | Now playing | The song playing from Files with play/pause; with room, skip buttons and the time | none | none |
 | Docker space | Everything Docker holds on disk and what a cleanup could free; with room, each category | none | none |
 | Weather | The temperature and sky now at a chosen city with today's high and low; wide, the next hours; large, also the next six days with the chance of rain ([weather.md](weather.md)) | next hours, next days, feels like/humidity/wind (off by default) | the city |
@@ -39,6 +39,11 @@ space every 10 minutes, weather every 15 minutes. They reuse the existing routes
 - **Small**: a square (168 px on the desktop; 2 x 2 cells on the home screen).
 - **Wide**: two squares side by side (352 x 168 px; the whole row, 2 high).
 - **Large**: four squares (352 x 352 px; 4 x 4 cells, clamped to the screen).
+
+On the phone home screen, widgets keep their grid spans and saved positions.
+Shorter rows, smaller gaps and tighter card padding leave more room for
+icons. Storage and network charts use less height while keeping their
+values visible. The tablet and desktop use their regular layout.
 
 ## Looks
 

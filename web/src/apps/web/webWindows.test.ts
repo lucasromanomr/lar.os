@@ -29,12 +29,12 @@ describe("page windows", () => {
     expect(webTarget("files")).toBeUndefined();
   });
 
-  it("goes straight to a new tab once no window can show the page", async () => {
+  it("preserves an explicit window request after a known refusal", async () => {
     framing.mockResolvedValue({ framing: "blocked" });
     await pageSource("movies", "http://pi:8096/");
-    expect(knownSource("movies")).toEqual({ kind: "tab" });
+    expect(knownSource("movies", "http://pi:8096/")).toEqual({ kind: "tab" });
     openInWindow(app, "http://pi:8096/");
-    expect(window.open).toHaveBeenCalledWith("http://pi:8096/", "_blank", "noopener,noreferrer");
-    expect(requestOpenApp).not.toHaveBeenCalled();
+    expect(window.open).not.toHaveBeenCalled();
+    expect(requestOpenApp).toHaveBeenCalledWith("web:movies");
   });
 });

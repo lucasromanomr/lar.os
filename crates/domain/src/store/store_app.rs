@@ -4,7 +4,7 @@ use super::{AppId, LocalizedText, SearchText};
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoreApp {
     pub id: AppId,
-    /// Which catalog the app came from, such as `casaos`.
+    /// Which catalog the app came from.
     pub store_id: String,
     /// The app's id inside that catalog (`org.icewhale.jellyfin`), kept to match
     /// apps installed by the original system.
@@ -14,7 +14,7 @@ pub struct StoreApp {
     pub description: LocalizedText,
     pub release_notes: LocalizedText,
     /// What the user needs before and right after installing: default
-    /// sign-in details and first-run steps (CasaOS `tips.before_install`).
+    /// sign-in details and first-run steps (`tips.before_install`).
     /// Plain text where `` `code` `` marks values to copy; empty when none.
     pub notes: LocalizedText,
     pub category: String,
@@ -33,7 +33,7 @@ pub struct StoreApp {
     pub web_port: Option<u16>,
     /// Path of the web page on that port, always starting with one `/`.
     pub web_path: String,
-    /// Whether the web page answers HTTP or HTTPS (CasaOS `scheme`).
+    /// Whether the web page answers HTTP or HTTPS (`scheme`).
     pub web_scheme: crate::apps::WebScheme,
     pub version: String,
     /// When the catalog last changed the app, as the catalog wrote it (usually `YYYY-MM-DD`).

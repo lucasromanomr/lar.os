@@ -20,7 +20,7 @@ You keep the copyright in your Contributions. This agreement does not stop you f
 ## 5. What you promise
 1. The Contribution is your original work, or you have the right to submit it under this agreement, and you state the origin and license of anything that is not your own.
 2. If your employer or anyone else has rights in what you create, you have their permission to submit it, or they have waived those rights.
-3. The Contribution does not copy code, text, images or other material from projects whose license does not allow it. In particular, nothing is copied, translated or adapted from Home io (AGPL-3.0); see the clean-room rule in [AGENTS.md](AGENTS.md).
+3. The Contribution does not copy code, text, images or other material from projects whose license does not allow it. In particular, nothing is copied, translated or adapted from the AGPL-3.0 project listed in [Credits](CREDITS.md) or its forks. See the clean-room rule in [AGENTS.md](AGENTS.md).
 4. You will tell the Owner if you learn that any of these promises is no longer true.
 
 ## 6. No warranty

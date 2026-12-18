@@ -1,4 +1,4 @@
-//! Smoke test of real store apps on the real Docker daemon: the CasaOS
+//! Smoke test of real store apps on the real Docker daemon: the Compose
 //! catalog zip goes through the real download, converter, plan and install,
 //! then every app must be running without restarts and answer HTTP on its
 //! web port. Images Docker Hub refuses with 429 are skipped, not failed.

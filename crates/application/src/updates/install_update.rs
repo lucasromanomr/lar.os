@@ -39,7 +39,7 @@ impl InstallUpdate {
             .as_ref()
             .filter(|_| before.update_available)
             .ok_or_else(UpdateError::not_available)?;
-        let package = PackageRef::for_release(latest, &self.deps.arch)?;
+        let package = PackageRef::for_upgrade(latest, &self.deps.arch, &self.deps.current)?;
         self.deps.installer.ensure_installable().await?;
         self.deps.tracker.begin_install()?;
         let now = self.deps.clock.now();

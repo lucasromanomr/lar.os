@@ -2,14 +2,18 @@
 # Every check a PR must pass. Run it locally before opening a PR; GitHub Actions
 # runs the same script (.github/workflows/ci.yml) once the repository is public.
 #
-#   scripts/ci.sh          server, then web (the default)
+#   scripts/ci.sh          server, web and installer fixtures (the default)
 #   scripts/ci.sh server   Rust: cargo-deny, fmt, clippy, tests, architecture, migrations, generated types
-#   scripts/ci.sh web      web UI: npm ci, typecheck, lint, tests with coverage floor, build
+#   scripts/ci.sh web      TypeScript, lint, UI coverage and production build
+#   scripts/ci.sh backups  integration tests against real restic and local rclone
+#   scripts/ci.sh backup-recovery  HTTP recovery between two trials with real restic
+#   scripts/ci.sh docker   install, settings, failed image tag, rollback and removal on real Docker
+#   scripts/ci.sh installer  installer and site fixtures (after installing web dependencies)
+#   scripts/ci.sh uploads  HTTP uploads and a non-root reader on real Docker
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part=${1:-all}
-case $part in all | server | web) ;; *) echo "usage: $0 [all|server|web]" >&2; exit 2 ;; esac
 
 server() {
   if command -v cargo-deny >/dev/null; then
@@ -24,6 +28,7 @@ server() {
   cargo clippy --all-targets --locked -- -D warnings
   cargo test --locked
   scripts/check-architecture.sh
+  bash scripts/check-ci-areas.sh
   # Two branches can pick the same migration timestamp; sqlx then refuses to start.
   local dupes
   dupes=$(ls crates/infrastructure/migrations | cut -d_ -f1 | sort | uniq -d)
@@ -36,9 +41,50 @@ server() {
 }
 
 web() {
+  python3 -B scripts/check-public-copy.py
+  python3 -B scripts/test-store-directory.py
   (cd web && npm ci --no-audit --no-fund && npm run check && npm run build)
 }
 
-[[ $part == web ]] || server
-[[ $part == server ]] || web
+installer() {
+  bash scripts/check-docker-preparation.sh
+  bash scripts/check-trial-installer.sh
+  bash scripts/check-install-readiness.sh
+  node scripts/check-site-markdown.mjs
+  node --test scripts/check-site-install-prompt.mjs
+}
+
+http_integration() {
+  cargo build --locked -p lar-server
+  python3 -B "scripts/$1" "${CARGO_TARGET_DIR:-target}/debug/lar"
+}
+
+case $part in
+  all) server; web; installer ;;
+  server) server ;;
+  web) web ;;
+  installer) installer ;;
+  uploads)
+    http_integration smoke-household.py
+    http_integration smoke-http-uploads.py
+    ;;
+  backups)
+    restic version
+    rclone version
+    umask 077
+    cargo test --locked -p lar-infrastructure --lib backups:: -- --ignored
+    ;;
+  backup-recovery)
+    restic version
+    http_integration smoke-backup-recovery.py
+    ;;
+  docker)
+    docker info --format '{{.ServerVersion}}'
+    docker compose version
+    cargo test --locked -p lar-infrastructure --lib bundled_compose_config -- --ignored
+    cargo test --locked -p lar-server --test apps_docker --test apps_advanced_docker -- --ignored
+    http_integration smoke-app-activity.py
+    ;;
+  *) echo "usage: $0 [all|server|web|backups|backup-recovery|docker|installer|uploads]" >&2; exit 2 ;;
+esac
 echo "✓ all checks passed ($part)"

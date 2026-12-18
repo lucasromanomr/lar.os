@@ -23,6 +23,11 @@ impl Jail {
         Ok(Self { root })
     }
 
+    /// Whether this resolved location has no symlink aliases in its supplied path.
+    pub(super) fn is_literal(&self, dir: &RelativePath, real: &Path) -> bool {
+        self.root.join(dir.as_str()) == real
+    }
+
     // shortcut: checks then acts, so a symlink swapped in between could slip through;
     // only someone already writing inside the root could race it. Use openat2(RESOLVE_BENEATH) if that changes.
     /// The real location of `path`, every symlink followed. Outside the root is `Forbidden`.

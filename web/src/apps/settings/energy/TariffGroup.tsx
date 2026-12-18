@@ -36,7 +36,7 @@ export function TariffGroup({ onSaved }: { onSaved: () => void }) {
   };
 
   return (
-    <ListGroup title={t("settings.energy.tariff")} footer={<span className={action.error ? styles.error : undefined}>{action.error ?? t("settings.energy.tariff.hint")}</span>}>
+    <ListGroup anchor="settings.energy.tariff" title={t("settings.energy.tariff")} footer={<span className={action.error ? styles.error : undefined}>{action.error ?? t("settings.energy.tariff.hint")}</span>}>
       <ListRow leading={<AppIcon icon={Receipt} tone="green" size={30} />} title={t("settings.energy.tariff.price")}
         trailing={<TextField label={t("settings.energy.tariff.price")} hideLabel className={styles.numberField} inputMode="decimal" value={tariff}
           error={tariff && price === null ? t("settings.energy.tariff.priceError") : undefined} onChange={(e) => setTariff(e.target.value)} />} />

@@ -14,6 +14,8 @@ pub struct InstallPreview {
     /// Whether the app has an image for this server's processor.
     pub supported: bool,
     pub installed: bool,
+    /// Main service that can be granted one extra library.
+    pub library_service: Option<String>,
     pub permissions: Permissions,
     /// Ports as the store file publishes them.
     pub ports: Vec<ServicePort>,
@@ -31,7 +33,7 @@ pub struct InstallPreview {
 /// Use case: preview a store install (permissions, ports, compatibility).
 #[derive(Clone, Debug)]
 pub struct PlanInstall {
-    rt: AppsRuntime,
+    pub(super) rt: AppsRuntime,
 }
 
 impl PlanInstall {
@@ -56,13 +58,20 @@ impl PlanInstall {
             name: app.name.clone(),
             supported: app.supports(&defaults.arch),
             installed: self.rt.repo.get(&app.id).await?.is_some(),
+            library_service: file
+                .accepts_library(&app.main_service)
+                .then(|| app.main_service.clone()),
             permissions: Permissions::of(&file, &data, &defaults.files_root),
             web_port: app.web_port.map(|p| plan.final_port(p)),
             ports,
             moves: plan.moves,
             conflicts: plan.conflicts,
             notes: app.notes.clone(),
-            env: file.env_vars(),
+            env: if app.store_id == lar_domain::store::LAROS_STORE {
+                file.recipe_inputs()
+            } else {
+                file.env_vars()
+            },
         })
     }
 }

@@ -4,7 +4,7 @@ import { locale, t } from "@/i18n";
 import type { LevelFilter, LogGroup } from "./logRows";
 import { logTarget, viewLevel } from "./logRows";
 import { highlight } from "./logSearch";
-import { logTime } from "./logTime";
+import type { LogDates } from "./logTime";
 import styles from "./LogRow.module.css";
 
 const LEVELS: Record<Exclude<LevelFilter, "all">, { tone: BadgeTone; Icon: IconComponent }> = {
@@ -23,12 +23,13 @@ function marked(text: string, query: string) {
 }
 
 /** A timestamped output row, with metadata and a count when adjacent entries repeat. */
-export function LogRow({ group, index, query, current, touch, onCopy }: {
-  group: LogGroup; index: number; query: string; current: boolean; touch: boolean; onCopy: () => void;
+export function LogRow({ group, index, query, current, touch, formatTime, onCopy }: {
+  group: LogGroup; index: number; query: string; current: boolean; touch: boolean;
+  formatTime: LogDates["time"]; onCopy: () => void;
 }) {
   const { line, start, end, lastAt } = group;
-  const at = logTime(line.at);
-  const last = logTime(lastAt);
+  const at = formatTime(line.at);
+  const last = formatTime(lastAt);
   const level = viewLevel(line);
   const { tone, Icon } = LEVELS[level];
   const target = logTarget(line);

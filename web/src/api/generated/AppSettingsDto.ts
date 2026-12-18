@@ -3,10 +3,12 @@ import type { AppNetworkDto } from "./AppNetworkDto";
 import type { EnvOverrideDto } from "./EnvOverrideDto";
 import type { GpuModeDto } from "./GpuModeDto";
 import type { ImagePolicyDto } from "./ImagePolicyDto";
+import type { ImageTagOverrideDto } from "./ImageTagOverrideDto";
 import type { LabelOverrideDto } from "./LabelOverrideDto";
 import type { LocalizedTextDto } from "./LocalizedTextDto";
 import type { PortOverrideDto } from "./PortOverrideDto";
 import type { RestartPolicyDto } from "./RestartPolicyDto";
+import type { ServiceDefaultsDto } from "./ServiceDefaultsDto";
 import type { VolumeOverrideDto } from "./VolumeOverrideDto";
 
 /**
@@ -58,10 +60,14 @@ labels: Array<LabelOverrideDto>,
  */
 services: Array<string>, 
 /**
+ * Defaults in the installed Compose file, before applying overrides.
+ */
+fileServices: Array<ServiceDefaultsDto>, 
+/**
  * Ports the app's file publishes, before the user's changes.
  */
 filePorts: Array<PortOverrideDto>, 
 /**
  * The catalog's install notes (default sign-in, first steps).
  */
-notes: LocalizedTextDto | null, };
+notes: LocalizedTextDto | null, imageTags: Array<ImageTagOverrideDto>, };

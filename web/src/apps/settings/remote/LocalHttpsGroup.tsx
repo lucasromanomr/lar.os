@@ -35,7 +35,7 @@ export function LocalHttpsGroup() {
   );
 
   return (
-    <ListGroup title={t("settings.remote.local")} footer={footer}>
+    <ListGroup anchor="settings.remote.local" title={t("settings.remote.local")} footer={footer}>
       <ListRow
         leading={<AppIcon icon={House} tone="green" size={30} />}
         title={t("settings.remote.local.title")}

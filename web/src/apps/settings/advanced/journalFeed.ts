@@ -3,6 +3,7 @@ import { canFollowLogs } from "@/api/apps";
 import { followJournal, journalApi, type JournalEntryDto, type JournalPriorityDto, type JournalSource } from "@/api/journal";
 import type { LogFeed, ViewLine } from "@/apps/installed/logs/logFeed";
 import type { LogLevel } from "@/apps/installed/logs/logLevel";
+import { logDates } from "@/apps/installed/logs/logTime";
 
 const LEVEL: Record<JournalPriorityDto, LogLevel> = { error: "error", warning: "warn", notice: "info", info: "info", debug: "debug" };
 
@@ -21,11 +22,12 @@ export function journalLine(entry: JournalEntryDto): ViewLine {
   };
 }
 
-/** The journal of the selected source as a tail or live feed. */
-export function journalFeed(source: JournalSource): LogFeed {
+/** The journal of the selected source as a tail or live feed, with localized dates. */
+export function journalFeed(source: JournalSource, locale: string): LogFeed {
   return {
     fileName: "laros-" + source + "-log.txt",
     journal: true,
+    dates: logDates(locale),
     load: async (tail) => (await journalApi.read(source, tail)).map(journalLine),
     ...(canFollowLogs && {
       follow: (tail, onLine, onError) => followJournal(source, tail, (e) => onLine(journalLine(e)), onError),

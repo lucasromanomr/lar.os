@@ -1,10 +1,5 @@
 .overWallpaper {
-  position: fixed;
-  inset: 0 0 var(--screen-bottom);
   z-index: 1;
-  display: grid;
-  place-items: center;
-  padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
 }
 
 /* A glass card keeps the text readable over the picture. */

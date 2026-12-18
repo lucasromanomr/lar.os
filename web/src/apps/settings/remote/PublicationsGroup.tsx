@@ -34,7 +34,7 @@ export function PublicationsGroup({ routes, apiTokenConfigured }: Props) {
   const hint = !apiTokenConfigured ? "settings.remote.publications.needsToken" : list.length === 0 ? "settings.remote.publications.empty" : "settings.remote.publications.footer";
 
   return (
-    <ListGroup title={title}
+    <ListGroup anchor="settings.remote.publications" title={title}
       footer={<>{t(hint)}{action.error && <span className={styles.error} role="alert"> {action.error}</span>}</>}>
       {list.map((p) => (
         <ListRow key={p.id} leading={<AppIcon icon={RadioTower} tone="orange" size={30} />}

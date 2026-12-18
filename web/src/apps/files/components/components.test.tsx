@@ -12,23 +12,25 @@ import { UploadRow } from "./UploadRow";
 
 const entry = (name: string, kind: FileEntry["kind"] = "file"): FileEntry => ({ name, path: `Docs/${name}`, kind, sizeBytes: 2048, modified: "2026-12-10T12:00:00Z" });
 const handlers: EntryHandlers = {
-  onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onOpenWith: vi.fn(), onTags: vi.fn(), onDuplicate: vi.fn(),
-  onCompress: vi.fn(), onExtract: vi.fn(), onCopy: vi.fn(), onCut: vi.fn(), onShareNetwork: vi.fn(),
+  onOpen: vi.fn(), onDownload: vi.fn(), onRename: vi.fn(), onTrash: vi.fn(), onShare: vi.fn(), onInfo: vi.fn(), onVersions: vi.fn(), onOpenWith: vi.fn(), onTags: vi.fn(), onDuplicate: vi.fn(),
+  onCompress: vi.fn(), onExtract: vi.fn(), onCopy: vi.fn(), onCopyPaths: vi.fn(), onCut: vi.fn(), onShareNetwork: vi.fn(),
   onAddToSidebar: vi.fn(), isPinned: (path) => path === "Docs/Pinned",
   stopNetworkFor: (path) => (path === "Docs/Shared" ? vi.fn() : undefined),
 };
-const selection: Selection = { paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
+const selection: Selection = { selecting: false, begin: vi.fn(), done: vi.fn(), paths: new Set(), click: vi.fn(), ensure: vi.fn(), clear: vi.fn() };
 const labels = (items: MenuItem[]) => items.map((i) => (i.kind === "separator" ? "—" : i.label));
 
 describe("entry menu", () => {
   it("offers single-item actions for one item", () => {
-    const edit = ["Duplicate", "—", "Copy", "Cut"];
+    const edit = ["Duplicate", "—", "Copy", "Copy Path", "Cut"];
     expect(labels(entryItems(entry("a.txt"), [], handlers))).toEqual([
-      "Open", "Open With…", "Download", "Get Info", "Rename…", "—", edit[0], "Compress “a.txt”", ...edit.slice(1), "—", "Share Link…", "—", "Tags…", "—", "Move to Trash",
+      "Open", "Open With…", "Download", "Get Info", "Previous Versions…", "Rename…", "—", edit[0], "Compress “a.txt”", ...edit.slice(1), "—", "Share Link…", "—", "Tags…", "—", "Move to Trash",
     ]);
     expect(labels(entryItems(entry("Photos", "dir"), [], { ...handlers, onPasteInto: vi.fn() }))).toEqual([
       "Open", "Get Info", "Rename…", "—", edit[0], "Compress “Photos”", ...edit.slice(1), "Paste into Folder", "—", "Share Link…", "Share on Network…", "Add to Sidebar", "—", "Tags…", "—", "Move to Trash",
     ]);
+    expect(labels(entryItems({ ...entry("a.txt"), path: "::1/a.txt" }, [], handlers))).not.toContain("Previous Versions…");
+    expect(labels(entryItems(entry("shortcut", "symlink"), [], handlers))).not.toContain("Previous Versions…");
     expect(labels(entryItems(entry("Pinned", "dir"), [], handlers))).not.toContain("Add to Sidebar");
     expect(labels(entryItems(entry("Shared", "dir"), [], handlers))).toContain("Stop Sharing on Network");
     expect(labels(entryItems(entry("Photos", "dir"), [], handlers))).not.toContain("Stop Sharing on Network");
@@ -38,6 +40,7 @@ describe("entry menu", () => {
     setCurrentUser({ username: "ana", role: "member" });
     try {
       expect(labels(entryItems(entry("a.txt"), [], handlers))).not.toContain("Share Link…");
+      expect(labels(entryItems(entry("a.txt"), [], handlers))).not.toContain("Previous Versions…");
       const dir = labels(entryItems(entry("Photos", "dir"), [], handlers));
       expect(dir).toContain("Add to Sidebar");
       expect(dir).not.toContain("Share on Network…");
@@ -55,7 +58,10 @@ describe("entry menu", () => {
   it("acts on the whole selection when the item is part of it", () => {
     const selected = [entry("a.txt"), entry("b.txt")];
     const items = entryItems(selected[0]!, selected, handlers);
-    expect(labels(items)).toEqual(["Download", "—", "Duplicate", "Compress 2 Items", "—", "Copy", "Cut", "—", "Tags…", "—", "Move to Trash"]);
+    expect(labels(items)).toEqual(["Download", "—", "Duplicate", "Compress 2 Items", "—", "Copy", "Copy Paths", "Cut", "—", "Tags…", "—", "Move to Trash"]);
+    const copyPaths = items.find((item) => item.kind !== "separator" && item.label === "Copy Paths");
+    if (copyPaths && copyPaths.kind !== "separator") copyPaths.onSelect();
+    expect(handlers.onCopyPaths).toHaveBeenCalledWith(selected);
     const trash = items.at(-1);
     if (trash && trash.kind !== "separator") trash.onSelect();
     expect(handlers.onTrash).toHaveBeenCalledWith(selected);

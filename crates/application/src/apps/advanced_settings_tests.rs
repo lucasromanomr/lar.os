@@ -88,6 +88,9 @@ async fn applies_ports_variables_and_folders() {
     assert!(running.contains("source: /files/AppData/web/extra"), "{running}");
     let view = GetAppSettings::new(world.runtime()).execute(&id).await.unwrap();
     assert_eq!(view.services, ["web"]);
+    assert_eq!(view.file_services[0].service, "web");
+    assert!(view.file_services[0].env.is_empty());
+    assert!(view.file_services[0].binds.is_empty());
     assert_eq!(view.file_ports[0].published, 8080);
 }
 

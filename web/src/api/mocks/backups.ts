@@ -1,4 +1,6 @@
 // Mock of `/api/v1/backups`: one daily plan on an external disk with a finished run and a few copies.
+import type { BackupReplicaDto } from "../generated/BackupReplicaDto";
+import type { EnableReplicaDto } from "../generated/EnableReplicaDto";
 import type { BackupsDto } from "../generated/BackupsDto";
 import type { NewPlanDto } from "../generated/NewPlanDto";
 import type { PlanDto } from "../generated/PlanDto";
@@ -11,7 +13,7 @@ const MiB = 1024 ** 2;
 const day = (n: number) => new Date(Date.UTC(2026, 11, 11 - n, 3, 0)).toISOString();
 
 const settings: PlanSettingsDto = {
-  name: "Diário", system: true, allApps: true, apps: [], folders: ["Documents"], stopApps: true,
+  profile: "legacy", name: "Diário", system: true, allApps: true, apps: [], folders: ["Documents"], stopApps: true,
   retention: { last: 3, daily: 7, weekly: 4, monthly: 6 },
   schedule: { enabled: true, repeat: "daily", time: "03:00" }, restoreTest: true,
 };
@@ -38,9 +40,11 @@ const state: BackupsDto = {
 
 const snapshots: SnapshotDto[] = [0, 1, 2].flatMap((n) => [
   { id: `aa11bb2${n}`, subject: { kind: "system", name: "" }, time: day(n), paths: ["/var/lib/lar"], sizeBytes: 40 * MiB },
+  { id: `aa55bb6${n}`, subject: { kind: "app", name: "laros--memos" }, time: day(n), paths: ["/DATA/AppData/laros--memos/data"], sizeBytes: 2 * MiB },
   { id: `bb22cc3${n}`, subject: { kind: "app", name: "jellyfin" }, time: day(n), paths: ["/DATA/AppData/jellyfin"], sizeBytes: 2100 * MiB },
 ]);
 
+const replicas = new Map<number, BackupReplicaDto>();
 const PLAN = /^\/api\/v1\/backups\/plans\/(\d+)(\/run|\/test|\/runs|\/snapshots|\/snapshots\/([0-9a-f]+)\/restore)?$/;
 
 function create(body: NewPlanDto): Response {
@@ -56,6 +60,34 @@ function create(body: NewPlanDto): Response {
 export const backupsMock: MockRoute = (method, url, body) => {
   if (url.pathname === "/api/v1/backups" && method === "GET") return json(200, state);
   if (url.pathname === "/api/v1/backups/plans" && method === "POST") return create(body as NewPlanDto);
+  if (method === "POST" && url.pathname === "/api/v1/backups/recovery/snapshots") return json(200, snapshots);
+  const trial = /^\/api\/v1\/backups\/plans\/(\d+)\/snapshots\/([0-9a-f]+)\/test-app$/.exec(url.pathname);
+  if (method === "POST" && trial && state.plans.some((p) => p.id === Number(trial[1]))) {
+    const found = snapshots.find((s) => s.id === trial[2]);
+    return found?.subject.name === "laros--memos" ? noContent() : failure(400, "backup_trial_unsupported", "Unsupported copy");
+  }
+  const recovery = /^\/api\/v1\/backups\/recovery\/snapshots\/([0-9a-f]+)\/restore$/.exec(url.pathname);
+  const copy = recovery && snapshots.find((snapshot) => snapshot.id === recovery[1]);
+  if (method === "POST" && copy) {
+    const systemCopy = copy.subject.kind === "system";
+    state.restore = {
+      planId: null, snapshot: copy.id, subject: copy.subject, startedAt: new Date().toISOString(), state: "done", code: null,
+      folder: systemCopy ? null : "Restored/jellyfin 2026-12-11 03.00",
+      settingsFile: systemCopy ? "/var/lib/lar/cache/recovery/.example/settings.db" : null,
+    };
+    return json(202, state.restore);
+  }
+  const replica = /^\/api\/v1\/backups\/plans\/(\d+)\/replica$/.exec(url.pathname);
+  if (replica) {
+    const id = Number(replica[1]);
+    if (method === "GET") return json(200, replicas.get(id) ?? null);
+    if (method === "DELETE") replicas.delete(id);
+    if (method === "PUT") {
+      replicas.set(id, { ...body as EnableReplicaDto, driveName: "Drive", folder: "LarOS Backups/replica-example",
+        pending: 0, sent: 0, missed: 0, sending: false, retryAt: null, lastSent: null });
+    }
+    return noContent();
+  }
   const match = PLAN.exec(url.pathname);
   const plan = match && state.plans.find((p) => p.id === Number(match[1]));
   if (!match || !plan) return undefined;
@@ -75,6 +107,7 @@ export const backupsMock: MockRoute = (method, url, body) => {
   state.restore = {
     planId: plan.id, snapshot: found.id, subject: found.subject, startedAt: new Date().toISOString(), state: "done", code: null,
     folder: to === "folder" ? "Restored/LarOS 2026-12-11 03.00" : null,
+    settingsFile: null,
   };
   return json(202, state.restore);
 };

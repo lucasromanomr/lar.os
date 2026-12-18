@@ -14,3 +14,8 @@ export function setCurrentUser(user: AuthUser | null): void {
 export function isAdmin(): boolean {
   return current?.role !== "member";
 }
+
+/** Identifies the signed-in account for browser-local preferences. */
+export function currentUsername(): string | undefined {
+  return current?.username;
+}

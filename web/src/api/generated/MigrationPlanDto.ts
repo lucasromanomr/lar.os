@@ -3,6 +3,6 @@ import type { PlanItemDto } from "./PlanItemDto";
 import type { SourceDto } from "./SourceDto";
 
 /**
- * Wire format of `GET /api/v1/migration/homeio`: one line per item of the old system.
+ * Wire format of `GET /api/v1/migration/legacy`: one line per item of the old system.
  */
 export type MigrationPlanDto = { source: SourceDto, items: Array<PlanItemDto>, };

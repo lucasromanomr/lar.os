@@ -4,10 +4,9 @@
 use std::sync::Arc;
 
 use lar_api::backups::BackupsState;
-use lar_application::apps::AppsRuntime;
 use lar_application::backups::{
-    Activity, BackupDeps, CreatePlan, DeletePlan, GetBackups, ListRuns, ListSnapshots, RestoreSnapshot,
-    RunScheduled, StartBackup, StartRestoreTest, UpdatePlan,
+    BackupDeps, CreatePlan, DeletePlan, GetBackups, ListRuns, ListSnapshots, RestoreSnapshot, RunScheduled,
+    StartBackup, StartRestoreTest, UpdatePlan,
 };
 use lar_domain::auth::Clock;
 use lar_domain::backups::RunStore;
@@ -27,7 +26,7 @@ use crate::config::Config;
 pub async fn build(
     config: &Config,
     db: SqlitePool,
-    apps: &AppsRuntime,
+    apps: &crate::apps_wiring::Apps,
     clock: Arc<dyn Clock>,
     notifier: Arc<dyn Notifier>,
     cancel: CancellationToken,
@@ -47,30 +46,50 @@ pub async fn build(
         // restic's cache and the restore test's scratch folder live here.
         cache: config.data_dir.join("cache"),
     };
+    let engine = Arc::new(ResticEngine::new(
+        "restic".into(),
+        config.files_root.clone(),
+        cache,
+        config.data_dir.join("cache").join("restore-test"),
+    ));
+    let exporter = lar_infrastructure::backups::PortableSnapshots::new(
+        engine.clone(),
+        lar_infrastructure::cloud_drives::RcloneConfigDir::new(config.data_dir.join("cloud-drives")),
+        lar_infrastructure::cloud_drives::SqliteCloudDriveRepository::new(db.clone()),
+    );
+    let points = Arc::new(lar_infrastructure::apps::SqliteUpdatePoints(db.clone()));
+    let exporter = Arc::new(exporter);
+    let backup_activity = apps.backup_activity.clone();
+    let apps = &apps.runtime;
     let deps = BackupDeps {
+        replica: Some(lar_application::backups::ReplicaPorts {
+            store: Arc::new(lar_infrastructure::backups::SqliteReplicaStore(db.clone())),
+            target: exporter.clone(),
+        }),
         plans: Arc::new(SqlitePlanStore::new(db.clone())),
         runs,
-        engine: Arc::new(ResticEngine::new(
-            "restic".into(),
-            config.files_root.clone(),
-            cache,
-            config.data_dir.join("cache").join("restore-test"),
-        )),
+        engine: engine.clone(),
         sources: Arc::new(LocalBackupSources::new(layout, db)),
         apps: apps.repo.clone(),
         containers: apps.engine.clone(),
         tasks: apps.tasks.clone(),
         clock,
-        activity: Arc::new(Activity::default()),
+        activity: backup_activity,
         notifier,
         offset: Arc::new(DateOffset::system()),
     };
+    apps.protection
+        .get_or_init(|| lar_application::apps::AppProtection::new(deps.clone(), points))
+        .resume_interrupted(apps)
+        .await;
     crate::backups_schedule::spawn(
         RunScheduled::new(deps.clone()),
         crate::backups_schedule::BOOT_GRACE,
         cancel,
     );
     BackupsState {
+        replica: lar_application::backups::ManageReplica(deps.clone()),
+        export: lar_application::backups::ExportSnapshot::new(deps.clone(), exporter),
         get: GetBackups::new(deps.clone()),
         create: CreatePlan::new(deps.clone()),
         update: UpdatePlan::new(deps.clone()),
@@ -78,7 +97,9 @@ pub async fn build(
         start: StartBackup::new(deps.clone()),
         runs: ListRuns::new(deps.clone()),
         snapshots: ListSnapshots::new(deps.clone()),
+        trial: lar_application::backups::TestBackupApp::new(deps.clone()),
         restore: RestoreSnapshot::new(deps.clone()),
+        versions: lar_application::backups::FileVersions::new(deps.clone(), engine),
         test: StartRestoreTest::new(deps),
     }
 }

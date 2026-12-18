@@ -54,7 +54,7 @@ export function ScheduleGroup() {
   const days = WEEKDAYS.map((value) => ({ value, label: weekdayName(value, locale) }));
 
   return (
-    <ListGroup title={t("settings.energy.schedule")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
+    <ListGroup anchor="settings.energy.schedule" title={t("settings.energy.schedule")} footer={<span className={action.error ? styles.error : undefined}>{footer}</span>}>
       <ListRow leading={<AppIcon icon={CalendarClock} tone="purple" size={30} />} title={t("settings.energy.schedule.repeat")}
         trailing={form ? <Segmented label={t("settings.energy.schedule.repeat")} options={modes} value={form.mode} onChange={(mode) => save({ mode })} /> : "…"} />
       {form && form.mode !== "off" && (

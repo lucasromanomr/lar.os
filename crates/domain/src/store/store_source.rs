@@ -1,4 +1,4 @@
-//! Where the store's apps come from: the built-in CasaOS catalog and the
+//! Where the store's apps come from: the built-in Compose catalog and the
 //! outside stores the user adds by address.
 
 use std::fmt;
@@ -63,11 +63,11 @@ impl fmt::Display for SourceId {
 /// The layout of a source's archive, which says how it is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
-    /// CasaOS / ZimaOS store: `Apps/<Name>/docker-compose.yml` with `x-casaos`.
+    /// Compose catalog: `Apps/<Name>/docker-compose.yml` with `x-casaos`.
     Casaos,
-    /// umbrelOS community store: `<app-id>/umbrel-app.yml` next to its `docker-compose.yml`.
+    /// manifest-based community store: `<app-id>/umbrel-app.yml` next to its `docker-compose.yml`.
     Umbrel,
-    /// Runtipi store: `apps/<id>/config.json` next to a dynamic `docker-compose.json`.
+    /// JSON store: `apps/<id>/config.json` next to a dynamic `docker-compose.json`.
     Runtipi,
 }
 

@@ -15,6 +15,7 @@
     language: "Idioma do site",
     copy: "Copiar",
     copied: "Copiado",
+    copyManually: "A área de transferência não está disponível. Copie o texto manualmente.",
     ...JSON.parse(page?.textContent ?? "{}"),
   };
 
@@ -58,11 +59,31 @@
   }
 
   for (const button of document.querySelectorAll("[data-copy]")) {
+    const target = document.getElementById(button.dataset.copy);
+    const status = document.getElementById(button.dataset.copyStatus ?? "");
     const [copy, copied] = button.children;
     let reset;
+    button.hidden = false;
+    if (status) document.addEventListener("laros-language-change", () => { status.textContent = ""; });
     button.addEventListener("click", async () => {
-      const text = document.getElementById(button.dataset.copy).textContent;
-      try { await navigator.clipboard.writeText(text); } catch { return; }
+      try {
+        await navigator.clipboard.writeText(target.textContent);
+      } catch {
+        target.closest("details")?.setAttribute("open", "");
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        if (status) status.textContent = document.documentElement.lang === "pt-BR"
+          ? portuguese.copyManually
+          : "Clipboard unavailable. Copy the text manually.";
+        return;
+      }
+      if (status) {
+        status.textContent = copied.textContent;
+        return;
+      }
       copy.hidden = true;
       copied.hidden = false;
       clearTimeout(reset);

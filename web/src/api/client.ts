@@ -66,7 +66,7 @@ export async function request<T>(method: string, path: string, body?: unknown, s
 
   if (!response.ok) {
     const error = await readError(response);
-    if (response.status === 401 && !path.startsWith("/v1/auth/")) onUnauthorized();
+    if (response.status === 401 && !signal?.aborted && !path.startsWith("/v1/auth/")) onUnauthorized();
     throw error;
   }
   // 204, and 202 from the power actions, carry no body.

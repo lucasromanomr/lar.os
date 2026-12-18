@@ -1,6 +1,6 @@
 import type { ViewLine } from "./logFeed";
 import { logLevel, type LogLevel } from "./logLevel";
-import { localIso, logDay } from "./logTime";
+import { defaultLogDates, localIso } from "./logTime";
 import { stripAnsi } from "./stripAnsi";
 
 /** A severity threshold, except debug, which shows debug entries only. */
@@ -42,10 +42,10 @@ function repeats(first: ViewLine, next: ViewLine): boolean {
 }
 
 /** Group adjacent repeats while keeping the boundary between local calendar days. */
-export function groupLines(lines: readonly ViewLine[]): LogGroup[] {
+export function groupLines(lines: readonly ViewLine[], formatDay = defaultLogDates.day): LogGroup[] {
   const groups: LogGroup[] = [];
   for (const [index, line] of lines.entries()) {
-    const day = logDay(line.at);
+    const day = formatDay(line.at);
     const previous = groups.at(-1);
     if (previous && previous.day === day && repeats(previous.line, line)) {
       previous.end = index + 1;

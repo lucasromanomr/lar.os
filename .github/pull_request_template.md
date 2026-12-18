@@ -18,4 +18,4 @@
 ## Out of scope / risks
 
 ## Agreement
-- [ ] I have read and agree to the [Contributor License Agreement](https://github.com/lucasromanomr/lar.os/blob/main/CLA.md), and nothing in this pull request is copied or adapted from Home io or any project whose license does not allow it.
+- [ ] I have read and agree to the [Contributor License Agreement](https://github.com/lucasromanomr/lar.os/blob/main/CLA.md), and nothing in this pull request is copied or adapted from the AGPL project listed in [Credits](https://github.com/lucasromanomr/lar.os/blob/main/CREDITS.md), its forks or any project whose license does not allow it.

@@ -1,7 +1,8 @@
 import {
-  AppWindow, ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FolderOpen, FolderOutput, FolderPin, FolderShared, Info, Link2, Link2Off, Pencil, Scissors, Tag, Trash2,
+  AppWindow, ClipboardPaste, Copy, CopyPlus, Download, FileArchive, FileText, FolderOpen, FolderOutput, FolderPin, FolderShared, History, Info, Link2, Link2Off, Pencil, Scissors, Tag, Trash2,
 } from "@/design/icons";
 import type { MenuItem } from "@/design";
+import { splitSpace } from "@/api/spaces";
 import { isAdmin } from "@/auth/currentUser";
 import type { FileEntry } from "@/api/files";
 import { t } from "@/i18n";
@@ -13,12 +14,14 @@ export type EntryHandlers = {
   onRename: (entry: FileEntry) => void;
   onTrash: (entries: FileEntry[]) => void;
   onShare: (entry: FileEntry) => void;
+  onVersions: (entry: FileEntry) => void;
   onInfo: (entry: FileEntry) => void;
   onOpenWith: (entry: FileEntry) => void;
   onTags: (entries: FileEntry[]) => void;
   onDuplicate: (entries: FileEntry[]) => void;
   onCompress: (entries: FileEntry[]) => void;
   onExtract: (entry: FileEntry) => void;
+  onCopyPaths: (entries: FileEntry[]) => void;
   onCopy: (entries: FileEntry[]) => void;
   onCut: (entries: FileEntry[]) => void;
   /** Present when the clipboard holds something: pastes into the folder `dir`. */
@@ -48,9 +51,19 @@ function openItems(entry: FileEntry, single: boolean, files: FileEntry[], h: Ent
   if (files.length > 0) items.push({ label: t("files.download"), icon: icon(Download), onSelect: () => h.onDownload(files) });
   if (single) {
     items.push({ label: t("files.info.menu"), icon: icon(Info), shortcut: modKey("I"), onSelect: () => h.onInfo(entry) });
+    if (entry.kind === "file" && !h.readOnly && isAdmin() && splitSpace(entry.path).space === null) {
+      items.push({ label: t("files.versions.menu"), icon: icon(History), onSelect: () => h.onVersions(entry) });
+    }
     if (!h.readOnly) items.push({ label: t("files.rename"), icon: icon(Pencil), onSelect: () => h.onRename(entry) });
   }
   return items;
+}
+
+function copyItems(group: FileEntry[], h: EntryHandlers): MenuItem[] {
+  return [
+    { label: t("files.copy"), icon: icon(Copy), shortcut: modKey("C"), onSelect: () => h.onCopy(group) },
+    { label: t(group.length === 1 ? "files.selection.copy" : "files.selection.copyMany"), icon: icon(FileText), onSelect: () => h.onCopyPaths(group) },
+  ];
 }
 
 /** Duplicate, Compress, Extract, Copy, Cut, Paste: the editing block. */
@@ -63,7 +76,7 @@ function editItems(entry: FileEntry, group: FileEntry[], h: EntryHandlers): Menu
   if (single && canExtract(entry)) items.push({ label: t("files.extract"), icon: icon(FolderOutput), onSelect: () => h.onExtract(entry) });
   items.push(
     { kind: "separator" },
-    { label: t("files.copy"), icon: icon(Copy), shortcut: modKey("C"), onSelect: () => h.onCopy(group) },
+    ...copyItems(group, h),
     { label: t("files.cut"), icon: icon(Scissors), shortcut: modKey("X"), onSelect: () => h.onCut(group) },
   );
   const paste = h.onPasteInto;
@@ -98,7 +111,7 @@ export function entryItems(entry: FileEntry, selected: FileEntry[], handlers: En
     return [
       ...openItems(entry, single, files, handlers),
       { kind: "separator" },
-      { label: t("files.copy"), icon: icon(Copy), shortcut: modKey("C"), onSelect: () => handlers.onCopy(group) },
+      ...copyItems(group, handlers),
       ...shareItems(entry, single, handlers),
     ];
   }

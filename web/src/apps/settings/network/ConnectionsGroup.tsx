@@ -29,7 +29,7 @@ function details(iface: NetworkInterfaceDto): string {
 /** Every network adapter with its state, address and gateway; the primary one is marked. */
 export function ConnectionsGroup({ interfaces }: { interfaces: readonly NetworkInterfaceDto[] }) {
   return (
-    <ListGroup title={t("settings.network.connections")}>
+    <ListGroup anchor="settings.network.connections" title={t("settings.network.connections")}>
       {interfaces.map((iface) => {
         const kind = KIND[iface.kind];
         return (

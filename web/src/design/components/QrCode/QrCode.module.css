@@ -4,6 +4,7 @@
   width: 100%;
   max-width: 200px;
   aspect-ratio: 1;
-  border-radius: var(--radius-lg);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
   box-shadow: 0 0 0 0.5px var(--border);
 }

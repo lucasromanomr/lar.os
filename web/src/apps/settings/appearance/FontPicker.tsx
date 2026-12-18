@@ -6,7 +6,7 @@ import styles from "./ChoiceCards.module.css";
 export function FontPicker() {
   const [font, setFont] = useFont();
   return (
-    <ListGroup title={t("settings.appearance.font")} footer={t("settings.appearance.font.hint")}>
+    <ListGroup anchor="settings.appearance.font" title={t("settings.appearance.font")} footer={t("settings.appearance.font.hint")}>
       <div className={styles.cards} role="radiogroup" aria-label={t("settings.appearance.font")}>
         {FONTS.map((f) => (
           <button key={f} type="button" role="radio" aria-checked={font === f} className={styles.option} data-font-sample={f} onClick={() => setFont(f)}>

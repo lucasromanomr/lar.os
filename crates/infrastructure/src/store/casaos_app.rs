@@ -1,4 +1,4 @@
-//! Turns one CasaOS-format `docker-compose.yml` (with its `x-casaos` metadata)
+//! Turns one standard `docker-compose.yml` (with its `x-casaos` metadata)
 //! into a [`StoreApp`]. Pure: no I/O.
 
 use lar_domain::apps::WebScheme;

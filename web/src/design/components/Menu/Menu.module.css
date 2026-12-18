@@ -1,8 +1,9 @@
 .menu {
   min-width: 196px;
-  padding: 4px;
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 0 0.5px var(--separator), 0 12px 32px -8px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.08);
+  padding: var(--space-1);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
+  box-shadow: 0 0 0 0.5px var(--separator), 0 12px 32px -8px color-mix(in srgb, var(--ink) 28%, transparent), 0 2px 6px color-mix(in srgb, var(--ink) 8%, transparent);
   z-index: 10000;
   animation: appear var(--duration-base) var(--ease-out);
   /* Radix never slides a context menu sideways, so one opened near the right edge would
@@ -61,10 +62,11 @@
 .item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5);
   height: 28px;
-  padding-inline: 8px 10px;
-  border-radius: calc(var(--radius-md) - 4px);
+  padding-inline: var(--space-2) var(--space-2-5);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   font-size: var(--text-body);
   outline: none;
   user-select: none;
@@ -93,14 +95,14 @@
 
 .danger[data-highlighted] {
   background: var(--danger);
-  color: #fff;
+  color: var(--paper);
 }
 
 .check {
   display: inline-grid;
   place-items: center;
   width: 14px;
-  margin-inline-end: -4px;
+  margin-inline-end: calc(-1 * var(--space-1));
 }
 
 .check svg,
@@ -141,19 +143,19 @@
 
 .separator {
   height: 0.5px;
-  margin: 4px 10px;
+  margin: var(--space-1) var(--space-2-5);
   background: var(--separator);
 }
 
 @media (pointer: coarse) {
-  .menu { min-width: 232px; max-width: calc(100vw - 24px); padding: 5px; border-radius: var(--radius-lg); }
-  .item { height: 44px; gap: 12px; padding-inline: 12px; font-size: var(--text-callout); border-radius: calc(var(--radius-lg) - 5px); }
+  .menu { min-width: 232px; max-width: calc(100vw - 24px); padding: var(--space-1); border-radius: var(--corner-lg); corner-shape: squircle; }
+  .item { height: var(--tap); gap: var(--space-3); padding-inline: var(--space-3); font-size: var(--text-callout); border-radius: var(--corner-md); corner-shape: squircle; }
   .item[data-highlighted] { background: var(--fill); color: inherit; }
   .danger[data-highlighted] { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
   .item[data-highlighted] .icon { color: var(--accent); }
   .danger[data-highlighted] .icon { color: inherit; }
   .icon svg { width: 18px; height: 18px; }
-  .separator { margin-inline: 12px; }
+  .separator { margin-inline: var(--space-3); }
 }
 
 
@@ -163,5 +165,5 @@
 }
 
 @keyframes menu-lift {
-  to { scale: 1.05; filter: drop-shadow(0 14px 24px rgb(0 0 0 / 0.28)); }
+  to { scale: 1.05; filter: drop-shadow(0 14px 24px color-mix(in srgb, var(--ink) 28%, transparent)); }
 }

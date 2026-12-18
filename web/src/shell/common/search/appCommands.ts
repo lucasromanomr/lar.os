@@ -7,7 +7,8 @@ import type { openAppSettings } from "@/apps/installed/openAppSettings";
 import { primaryAction } from "@/apps/installed/status";
 import { Box, FileText, Link2, Play, RotateCw, Settings, Square } from "@/design/icons";
 import { t } from "@/i18n";
-import { serverUrl } from "@/lib/serverUrl/serverAddresses";
+import { type JobsByApp, activeJob, pendingInstalls, phaseKey } from "@/lib/appJobs/jobs";
+import { openLink } from "@/shell/common/links/openLink";
 import { hostOf, toneFor } from "../links/linkVisual";
 import type { Command } from "./commands";
 
@@ -19,18 +20,28 @@ export type AppActions = {
 };
 
 /** Open first for every app, then each app's actions, so an app's name ranks its page first. */
-export function installedCommands(apps: readonly AppDto[], actions: AppActions): Command[] {
-  const opens = apps.map<Command>((app) => ({
-    id: `installed:${app.id}`,
-    kind: "installed",
-    title: app.name,
-    keywords: [app.id],
-    icon: Box,
-    tone: "graphite",
-    src: app.icon,
-    run: () => actions.open(app),
+export function installedCommands(apps: readonly AppDto[], actions: AppActions, jobs: JobsByApp = new Map()): Command[] {
+  const opens = apps.map<Command>((app) => {
+    const job = activeJob(jobs, app.id);
+    return {
+      id: `installed:${app.id}`,
+      kind: "installed",
+      title: app.name,
+      keywords: [app.id],
+      icon: Box,
+      tone: "graphite",
+      src: app.icon,
+      job,
+      subtitle: job ? t(phaseKey(job.phase)) : t(`presence.${app.presence}`),
+      run: () => job ? actions.settings(app.id, "joblog") : actions.open(app),
+    };
+  });
+  const installing = pendingInstalls(jobs, apps).map<Command>((job) => ({
+    id: `installed:${job.appId}`, kind: "installed", title: job.appName, keywords: [job.appId],
+    icon: Box, tone: "graphite", src: job.appIcon, job, subtitle: t(phaseKey(job.phase)),
+    run: () => actions.settings(job.appId, "joblog"),
   }));
-  return [...opens, ...apps.flatMap((app) => appActionCommands(app, actions))];
+  return [...opens, ...installing, ...apps.flatMap((app) => activeJob(jobs, app.id) ? [] : appActionCommands(app, actions))];
 }
 
 function appActionCommands(app: AppDto, actions: AppActions): Command[] {
@@ -57,7 +68,7 @@ function appActionCommands(app: AppDto, actions: AppActions): Command[] {
   return list;
 }
 
-/** One command per link shortcut; it opens the address in a new tab, like the tile. */
+/** One command per link shortcut; it follows the opening choice on the tile. */
 export function linkCommands(links: readonly Link[]): Command[] {
   return links.map((link) => ({
     id: `link:${link.id}`,
@@ -68,6 +79,6 @@ export function linkCommands(links: readonly Link[]): Command[] {
     icon: Link2,
     tone: toneFor(link.url),
     src: link.icon === "image" ? link.iconUrl : null,
-    run: () => void window.open(serverUrl(link.url), "_blank", "noopener,noreferrer"),
+    run: () => openLink(link),
   }));
 }

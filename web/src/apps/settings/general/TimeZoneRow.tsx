@@ -9,7 +9,7 @@ import styles from "./General.module.css";
 
 type Props = {
   timezone: string | undefined;
-  /** Trial mode (`LAR_TRIAL`): the machine's zone belongs to Home io, so it is only shown. */
+  /** Trial mode (`LAR_TRIAL`): the machine's zone belongs to the existing installation, so it is only shown. */
   locked?: boolean;
 };
 

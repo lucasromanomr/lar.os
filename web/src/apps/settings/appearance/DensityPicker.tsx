@@ -10,7 +10,7 @@ const SCALE: Record<Density, number> = { large: 1.35, default: 1, compact: 0.75,
 export function DensityPicker() {
   const [density, setDensity] = useDensity();
   return (
-    <ListGroup title={t("settings.appearance.density")} footer={t("settings.appearance.density.hint")}>
+    <ListGroup anchor="settings.appearance.density" title={t("settings.appearance.density")} footer={t("settings.appearance.density.hint")}>
       <div className={styles.cards} role="radiogroup" aria-label={t("settings.appearance.density")}>
         {DENSITY_ORDER.map((d) => (
           <button key={d} type="button" role="radio" aria-checked={density === d} className={styles.option} onClick={() => setDensity(d)}>

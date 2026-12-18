@@ -11,7 +11,7 @@ use lar_domain::backups::{
 use lar_domain::files::RelativePath;
 
 use super::restic_command::{Restic, wrong_password};
-use super::{restic_json, restic_verify, swap};
+use super::{restic_json, restic_recovery, restic_restore_folder, restic_verify, swap};
 
 /// Short commands (version, key check, listing); copies, restores and
 /// pruning have no limit.
@@ -23,8 +23,8 @@ const HOST: &str = "laros";
 #[derive(Debug, Clone)]
 pub struct ResticEngine {
     program: PathBuf,
-    files_root: PathBuf,
-    cache: PathBuf,
+    pub(super) files_root: PathBuf,
+    pub(super) cache: PathBuf,
     scratch: PathBuf,
 }
 
@@ -41,7 +41,7 @@ impl ResticEngine {
         }
     }
 
-    fn restic<'a>(&'a self, repo: &'a BackupRepo, dir: PathBuf) -> Restic<'a> {
+    pub(super) fn restic<'a>(&'a self, repo: &'a BackupRepo, dir: PathBuf) -> Restic<'a> {
         Restic {
             program: &self.program,
             cache: &self.cache,
@@ -71,9 +71,21 @@ impl ResticEngine {
         Ok(real)
     }
 
-    async fn repo_dir(&self, repo: &BackupRepo) -> Result<PathBuf, DomainError> {
+    pub(super) async fn repo_dir(&self, repo: &BackupRepo) -> Result<PathBuf, DomainError> {
         self.real(&repo.folder, false).await
     }
+}
+
+/// Restic treats exclude arguments as glob patterns; quote metacharacters in paths.
+pub(super) fn literal_pattern(path: &Path) -> String {
+    let mut pattern = String::new();
+    for ch in path.to_string_lossy().chars() {
+        if matches!(ch, '\\' | '*' | '?' | '[' | ']') {
+            pattern.push('\\');
+        }
+        pattern.push(ch);
+    }
+    pattern
 }
 
 /// Whether a folder holds nothing (a missing folder counts as empty).
@@ -91,13 +103,14 @@ async fn is_empty(dir: &Path) -> Result<bool, DomainError> {
 #[async_trait]
 impl BackupEngine for ResticEngine {
     async fn available(&self) -> bool {
-        tokio::process::Command::new(&self.program)
+        let mut probe = super::restic_command::system_command(&self.program);
+        let status = probe
             .arg("version")
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
-            .status()
-            .await
-            .is_ok_and(|s| s.success())
+            .status();
+        matches!(tokio::time::timeout(Duration::from_secs(10), status).await, Ok(Ok(exit)) if exit.success())
     }
 
     async fn open_or_init(&self, repo: &BackupRepo) -> Result<RepoOpening, DomainError> {
@@ -137,16 +150,20 @@ impl BackupEngine for ResticEngine {
             .iter()
             .map(|s| (*s).to_owned())
             .collect();
+        if matches!(subject, Subject::Files | Subject::AppSettings(_)) {
+            args.push("--one-file-system".into());
+        }
         for exclude in excludes {
             args.push("--exclude".into());
-            args.push(exclude.display().to_string());
+            args.push(literal_pattern(exclude));
         }
         args.push("--".into());
         args.extend(paths.iter().map(|p| p.display().to_string()));
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let out = self.restic(repo, dir).run(&args, None).await?;
         // Exit 3: a snapshot was made, but some files could not be read.
-        if out.code == Some(3) {
+        // An app snapshot may gate an update. A partial snapshot can never authorize it.
+        if out.code == Some(3) && !matches!(subject, Subject::App(_) | Subject::AppUpdate(_)) {
             tracing::warn!(item = %tag, "backup: some files could not be read");
         } else if !out.ok() {
             return Err(out.error());
@@ -196,18 +213,7 @@ impl BackupEngine for ResticEngine {
         let parent = target.parent().unwrap_or_default();
         let parent = self.real(&parent, true).await?;
         let name = target.name().ok_or(DomainError::Forbidden)?;
-        let target = parent.join(name);
-        tokio::fs::create_dir(&target).await.map_err(|e| match e.kind() {
-            std::io::ErrorKind::AlreadyExists => {
-                DomainError::conflict("backup_restore_exists", format!("{name} already exists"))
-            }
-            _ => DomainError::external("restore folder", e),
-        })?;
-        let target = target.display().to_string();
-        self.restic(repo, dir)
-            .ok(&["restore", snapshot.as_str(), "--target", &target], None)
-            .await?;
-        Ok(())
+        restic_restore_folder::restore(&self.restic(repo, dir), snapshot, parent, name).await
     }
 
     async fn restore_in_place(
@@ -246,9 +252,34 @@ impl BackupEngine for ResticEngine {
         Ok(())
     }
 
+    async fn prepare_settings_recovery(
+        &self,
+        repo: &BackupRepo,
+        snapshot: &Snapshot,
+    ) -> Result<PathBuf, DomainError> {
+        let dir = self.repo_dir(repo).await?;
+        let cache = self.scratch.parent().ok_or(DomainError::Forbidden)?;
+        let files = tokio::fs::canonicalize(&self.files_root)
+            .await
+            .map_err(|e| DomainError::external("files root", e))?;
+        restic_recovery::prepare(&self.restic(repo, dir), snapshot, &cache.join("recovery"), &files).await
+    }
+
     async fn check(&self, repo: &BackupRepo, read_percent: u8) -> Result<(), DomainError> {
         let dir = self.repo_dir(repo).await?;
         restic_verify::check(&self.restic(repo, dir), read_percent).await
+    }
+
+    async fn test_memos(
+        &self,
+        repo: &BackupRepo,
+        copy: &lar_domain::backups::MemosCopy<'_>,
+    ) -> Result<(), lar_domain::backups::TrialFailure> {
+        let dir = self
+            .repo_dir(repo)
+            .await
+            .map_err(|_| lar_domain::backups::TrialFailure::Data)?;
+        super::app_trial::run(&self.restic(repo, dir), copy).await
     }
 
     async fn test_restore(&self, repo: &BackupRepo, snapshot: &SnapshotId) -> Result<(), DomainError> {

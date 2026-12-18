@@ -32,7 +32,8 @@
 
 ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-xs);
+  corner-shape: squircle;
   background: color-mix(in srgb, var(--label-3) 70%, transparent) padding-box;
 }
 

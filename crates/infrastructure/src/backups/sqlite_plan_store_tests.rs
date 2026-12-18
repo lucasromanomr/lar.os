@@ -1,11 +1,13 @@
 #![allow(clippy::unwrap_used)]
 
+use lar_domain::backups::BackupRepeat;
+
 use std::time::Duration;
 
 use lar_domain::apps::AppId;
 use lar_domain::backups::{AppSelection, BackupPassword, BackupSchedule, Retention};
 use lar_domain::files::RelativePath;
-use lar_domain::power::{Repeat, TimeOfDay};
+use lar_domain::power::TimeOfDay;
 use time::Weekday;
 
 use super::*;
@@ -14,6 +16,7 @@ use crate::db;
 fn plan() -> NewPlan {
     NewPlan {
         settings: PlanSettings {
+            profile: lar_domain::backups::BackupProfile::Legacy,
             name: "Daily".into(),
             system: true,
             apps: AppSelection::Only(vec![AppId::parse("jellyfin").unwrap()]),
@@ -44,10 +47,12 @@ async fn keeps_plans() {
     settings.retention = Retention::new(1, 0, 0, 0).unwrap();
     settings.schedule = BackupSchedule {
         enabled: true,
-        repeat: Repeat::Weekly(Weekday::Sunday),
+        repeat: BackupRepeat::Weekly(Weekday::Sunday),
         time: TimeOfDay::new(2, 30).unwrap(),
     };
     settings.restore_test = false;
+    settings.profile = lar_domain::backups::BackupProfile::Full;
+    settings.schedule.repeat = BackupRepeat::Monthly(31);
     let since = at + Duration::from_secs(50);
     store.update(saved.id, &settings, since).await.unwrap();
     let got = store.get(saved.id).await.unwrap().unwrap();

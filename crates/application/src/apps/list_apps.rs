@@ -83,6 +83,20 @@ impl ListApps {
             let failed = latest.is_some_and(|j| j.phase == JobPhase::Failed);
             view.presence = AppPresence::of(view.status, view.job.as_ref(), failed);
         }
+        // Only bundled pages with a running container are checked. Probe in
+        // parallel so a slow page cannot delay each subsequent app in turn.
+        let checks = overview.apps.iter_mut().filter_map(|view| {
+            if view.presence != AppPresence::Running {
+                return None;
+            }
+            let endpoint = view.app.selection_endpoint()?;
+            Some(async move {
+                if !self.engine.page_ready(&endpoint, false).await {
+                    view.presence = AppPresence::Unavailable;
+                }
+            })
+        });
+        futures_util::future::join_all(checks).await;
         Ok(overview)
     }
 
@@ -212,6 +226,34 @@ mod tests {
         let o = list.execute().await.unwrap();
         assert_eq!(o.apps[1].presence, AppPresence::Error);
         assert!(o.apps[1].job.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_running_container_does_not_mean_the_bundled_page_is_ready() {
+        let selected = super::super::fakes::installed_store_app("laros--notes");
+        let custom = app("laros--custom");
+        assert!(custom.selection_endpoint().is_none());
+        let engine = Engine {
+            containers: Some(vec![
+                container("notes", Some("lar-laros--notes"), Running),
+                container("custom", Some("lar-laros--custom"), Running),
+            ]),
+            ..Default::default()
+        };
+        let list = ListApps::new(
+            Arc::new(Repo(vec![selected, custom])),
+            Arc::new(engine),
+            Arc::new(World::new(vec![])),
+            board(),
+        );
+        let apps = list.execute().await.unwrap().apps;
+        let notes = apps
+            .iter()
+            .find(|app| app.app.id.as_str() == "laros--notes")
+            .unwrap();
+        assert_eq!(notes.status, AppStatus::Running);
+        assert_eq!(notes.presence, AppPresence::Unavailable);
+        assert!(apps.iter().any(|app| app.presence == AppPresence::Running));
     }
 
     #[tokio::test]

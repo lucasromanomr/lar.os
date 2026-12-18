@@ -5,7 +5,7 @@
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppSettings, ComposeFile, ImagePolicy, JobKind, JobPhase};
 
-use super::image_versions::pins_for;
+use super::image_versions::{pins_for, prepare_tags};
 use super::settings_check::{check_settings, ensure_free_ports};
 use super::update_app::current_file;
 use super::{AppsRuntime, JobTicket};
@@ -27,15 +27,25 @@ impl UpdateAppSettings {
     pub async fn execute(&self, id: &AppId, next: AppSettings) -> Result<Option<JobTicket>, DomainError> {
         let record = super::require(self.rt.repo.as_ref(), id).await?;
         let base = current_file(&self.rt, id).await?;
-        check_settings(&self.rt, id, &next, &base)?;
         let previous = self.rt.settings.get(id).await?;
+        let mut next = next;
+        if record.selection_endpoint().is_some() {
+            super::settings_check::retain_recipe_fields(&base, &previous, &mut next)?;
+        }
+        check_settings(&self.rt, id, &next, &base)?;
+        let tags_changed = next.overrides.image_tags != previous.overrides.image_tags;
+        if tags_changed && (previous.image_policy.is_pinned() || next.image_policy.is_pinned()) {
+            return Err(DomainError::invalid(
+                "app_image_tag_pinned",
+                "unpin the current builds before changing image tags",
+            ));
+        }
         let next = AppSettings {
-            image_policy: self
-                .pins(&base, &previous.image_policy, &next.image_policy)
-                .await?,
+            image_policy: self.pins(&base, &previous.image_policy, &next).await?,
             ..next
         };
         if next.same_containers(&previous) {
+            let _reservation = self.rt.board.reserve(id)?;
             self.rt.settings.save(id, &next).await?;
             return Ok(None);
         }
@@ -46,10 +56,32 @@ impl UpdateAppSettings {
             job_id: job.id(),
             app_id: id.clone(),
         };
-        // Saved now so the answer shows them; the job puts the old ones back on failure.
-        self.rt.settings.save(id, &next).await?;
+        // A protected tag change must keep the old settings until the copy commits.
+        let plan = if tags_changed {
+            self.rt.protection_plan(id).await?
+        } else {
+            None
+        };
+        if plan.is_none() {
+            self.rt.settings.save(id, &next).await?;
+        }
         self.rt.run(job, move |rt, job| async move {
             let id = job.app().clone();
+            let _protected = rt.protect(&job, plan).await?;
+            if plan.is_some() {
+                rt.settings.save(&id, &next).await?;
+            }
+            if tags_changed {
+                let tagged = base.with_image_tags(&next.overrides.image_tags);
+                if let Err(error) = prepare_tags(&rt, &job, &tagged, &record.source).await {
+                    job.phase(
+                        JobPhase::RollingBack,
+                        "restoring settings after image preparation failed",
+                    );
+                    rt.settings.save(&id, &previous).await?;
+                    return Err(error);
+                }
+            }
             let applied = async {
                 // Apps installed before settings existed get their original file now.
                 rt.files.write_base(&id, &base.to_yaml()?).await?;
@@ -79,13 +111,14 @@ impl UpdateAppSettings {
         &self,
         base: &ComposeFile,
         previous: &ImagePolicy,
-        asked: &ImagePolicy,
+        next: &AppSettings,
     ) -> Result<ImagePolicy, DomainError> {
-        match (asked, previous) {
+        match (&next.image_policy, previous) {
             (ImagePolicy::Follow, _) => Ok(ImagePolicy::Follow),
             (ImagePolicy::Pinned(_), ImagePolicy::Pinned(_)) => Ok(previous.clone()),
             (ImagePolicy::Pinned(_), ImagePolicy::Follow) => {
-                let pins = pins_for(&self.rt, base).await?;
+                let tagged = base.with_image_tags(&next.overrides.image_tags);
+                let pins = pins_for(&self.rt, &tagged).await?;
                 if pins.is_empty() {
                     return Err(DomainError::invalid(
                         "app_nothing_to_pin",

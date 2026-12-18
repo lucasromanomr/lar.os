@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useOpenAppRequests } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
+import { openSettingsPage } from "@/apps/settings/navigation";
 import { t } from "@/i18n";
 import { Isolate } from "../common/Isolate";
 import { Wallpaper } from "../common/Wallpaper";
@@ -10,10 +11,9 @@ import type { ShellProps } from "../Shell";
 import { overviewLayout } from "../wm/overview";
 import type { DragPreview } from "../wm/snapBar";
 import { ClockPill } from "./ClockPill";
+import { DesktopItems } from "./DesktopItems";
 import { Dock } from "./dock/Dock";
 import { Launcher } from "./launcher/Launcher";
-import { DesktopIcons } from "./icons/DesktopIcons";
-import { DesktopLinks } from "./links/DesktopLinks";
 import { useLinks } from "../common/links/linksStore";
 import { GlobalSearch } from "../common/search/GlobalSearch";
 import { MissionControl } from "./mission/MissionControl";
@@ -27,7 +27,6 @@ import { useWorkspaceBounds } from "./useWorkspaceBounds";
 import { Grabber } from "./immersive/Grabber";
 import { useImmersive } from "./immersive/useImmersive";
 import { DesktopBackdrop } from "./widgets/DesktopBackdrop";
-import { Widgets } from "./widgets/Widgets";
 import { Window } from "./window/Window";
 import styles from "./Desktop.module.css";
 
@@ -70,16 +69,22 @@ export function Desktop({ user, onSignOut }: ShellProps) {
     <div className={styles.desktop} data-immersive={immersive.active ? "" : undefined} data-dock-shown={immersive.dockShown ? "" : undefined}>
       <Wallpaper />
       <DesktopBackdrop />
-      <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
-      <Isolate name="links">
-        <DesktopLinks />
-      </Isolate>
-      <Isolate name="icons">
-        <DesktopIcons bounds={bounds} links={links} />
-      </Isolate>
-      <Isolate name="widgets">
-        <Widgets summary={summary} />
-      </Isolate>
+      <div className={styles.topBar} inert={immersive.active}>
+        <StatusPill hostname={settings?.name ?? summary?.hostname ?? ""} online={summary !== null} />
+        <Isolate name="clock">
+          <ClockPill
+            username={user.username}
+            onAbout={() => open("about")}
+            onSettings={() => open("settings")}
+            onRemoteAccess={() => {
+              openSettingsPage("remote");
+              open("settings");
+            }}
+            onSignOut={onSignOut}
+          />
+        </Isolate>
+      </div>
+      <DesktopItems links={links} summary={summary} />
       <div ref={workspace} className={styles.workspace} aria-label={t("shell.desktop")} onPointerDownCapture={immersive.dockShown ? immersive.hideDock : undefined}>
         {bounds && <SnapPreview zone={preview?.zone ?? null} bounds={bounds} />}
         {bounds && <SnapBar bounds={bounds} visible={preview?.bar ?? false} active={preview?.cell ?? null} />}
@@ -107,18 +112,17 @@ export function Desktop({ user, onSignOut }: ShellProps) {
             ) : null;
           })}
       </div>
-      <Isolate name="dock">
-        <Dock
-          wm={wm}
-          launcherOpen={launcher}
-          onLauncher={() => setLauncher((v) => !v)}
-          missionOpen={mission.active}
-          onMission={mission.toggle}
-        />
-      </Isolate>
-      <Isolate name="clock">
-        <ClockPill username={user.username} onAbout={() => open("about")} onSettings={() => open("settings")} onSignOut={onSignOut} />
-      </Isolate>
+      <div className={styles.bottomBar}>
+        <Isolate name="dock">
+          <Dock
+            wm={wm}
+            launcherOpen={launcher}
+            onLauncher={() => setLauncher((v) => !v)}
+            missionOpen={mission.active}
+            onMission={mission.toggle}
+          />
+        </Isolate>
+      </div>
       {immersive.active && !immersive.dockShown && !launcher && <Grabber onShow={immersive.showDock} />}
       {launcher && <Launcher onOpen={open} onClose={() => setLauncher(false)} />}
       <GlobalSearch openApp={open} showMissionControl={mission.show} signOut={onSignOut} />

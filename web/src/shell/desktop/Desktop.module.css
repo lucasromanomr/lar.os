@@ -1,4 +1,6 @@
 .desktop {
+  --dock-offset: calc(var(--safe-bottom) + var(--space-1));
+  --dock-clearance: calc(84px * var(--density) * var(--dock-icon-scale) + var(--dock-offset));
   position: fixed;
   inset: 0 0 var(--screen-bottom);
   overflow: hidden;
@@ -9,6 +11,14 @@
   user-select: text;
 }
 
+/* Icons and widgets measure this same area and use the same coordinate origin. */
+.items {
+  position: absolute;
+  inset: var(--safe-top) var(--safe-right) var(--dock-clearance) var(--safe-left);
+  z-index: 4;
+  pointer-events: none;
+}
+
 /* Windows live here: everything above the Dock. */
 .workspace {
   position: absolute;
@@ -16,9 +26,18 @@
      home indicator; plus a small gap where the screen's corners are rounder than a window's
      (lib/displayCorners.ts), so maximized windows keep their own corners clear of the curve. */
   --gap: var(--display-gap, 0px);
-  inset: calc(var(--safe-top) + var(--gap)) calc(var(--safe-right) + var(--gap)) calc(84px * var(--density) * var(--dock-icon-scale) + var(--safe-bottom)) calc(var(--safe-left) + var(--gap));
+  --workspace-top: calc(var(--safe-top) + var(--gap));
+  --workspace-left: calc(var(--safe-left) + var(--gap));
+  --workspace-right: calc(var(--safe-right) + var(--gap));
+  inset: var(--workspace-top) var(--workspace-right) var(--dock-clearance) var(--workspace-left);
   z-index: 10;
   pointer-events: none;
+}
+
+.desktop[data-immersive] .workspace [data-window][data-zone="maximize"] {
+  /* Keep workspace bounds stable to avoid a second layout of every other window. */
+  inset: calc(-1 * var(--workspace-top)) calc(-1 * var(--workspace-right))
+    calc(-1 * var(--dock-clearance)) calc(-1 * var(--workspace-left));
 }
 
 .workspace > * {
@@ -45,24 +64,46 @@
   from { opacity: 0; scale: 0.97; }
 }
 
-.statusPill {
+.topBar {
   position: absolute;
-  /* Above the desktop's context-menu backdrop (z 1), so the search button takes clicks. */
-  z-index: 2;
-  top: calc(20px + var(--safe-top));
-  left: calc(20px + var(--safe-left));
+  top: calc(var(--safe-top) + var(--space-4));
+  inset-inline: calc(var(--safe-left) + var(--space-4)) calc(var(--safe-right) + var(--space-4));
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.pill {
+  --sq-r: var(--radius-xl);
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
-  padding: 0 6px 0 16px;
-  border-radius: var(--radius-full);
+  min-block-size: max(var(--tap), var(--control-lg));
+  padding-inline: var(--space-4) var(--space-2);
+  pointer-events: auto;
+}
+
+/* The activity banner fits between these controls when the available gap permits. */
+.statusPill { anchor-name: --activity-start; }
+.clockPill { anchor-name: --activity-end; }
+
+.statusPill,
+.statusHost {
+  min-inline-size: 0;
+}
+
+.statusPill > :not(.statusHost),
+.clockPill {
+  flex: none;
 }
 
 .statusDot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--orange);
 }
 
@@ -73,25 +114,20 @@
 .statusHost {
   font-weight: var(--weight-semibold);
   font-size: var(--text-callout);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-/*
- * Sits on the Dock's centre line and is always shorter than it: the Dock is 72 px tall 12 px
- * above the safe area, so its centre is 48 px up; this pill is 56 px, so its bottom is 20 px up.
- * Both scale with Settings > Appearance > Density through the same zoom, so they stay aligned.
- */
-.clockPill {
-  --sq-r: var(--radius-xl);
+/* Empty space around the Dock stays part of the desktop background. */
+.bottomBar {
   position: absolute;
-  right: calc(12px + var(--safe-right));
-  bottom: calc(20px + var(--safe-bottom));
-  z-index: 5000;
+  inset-inline: calc(var(--safe-left) + var(--space-3)) calc(var(--safe-right) + var(--space-3));
+  bottom: var(--dock-offset);
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: 56px;
-  padding: 0 8px 0 18px;
-  zoom: var(--density);
+  justify-content: center;
+  z-index: 5000;
+  pointer-events: none;
 }
 
 .clock {
@@ -121,9 +157,15 @@
 .pillButton {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-lg);
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
+}
+
+.tailscaleButton {
+  width: auto;
+  min-inline-size: var(--tap);
 }
 
 .pillButton:hover,
@@ -134,6 +176,11 @@
 .pillButton svg {
   width: 22px;
   height: 22px;
+}
+
+.tailscaleButton svg {
+  width: var(--space-4);
+  height: var(--space-4);
 }
 
 .popover {
@@ -179,7 +226,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   padding: var(--space-3) var(--space-2);
   background: var(--fill-2);
   font-size: var(--text-footnote);
@@ -205,8 +252,8 @@
   background: var(--swatch);
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.15);
+  border-radius: var(--radius-circle);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 15%, transparent);
 }
 
 .swatch[aria-checked="true"] {
@@ -228,7 +275,8 @@
   gap: var(--space-3);
   height: 34px;
   padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   font-weight: var(--weight-medium);
   text-align: start;
 }
@@ -243,41 +291,26 @@
   color: var(--label-2);
 }
 
-/* Narrow desktops (tablets upright, opened foldables): the pill keeps only the time, so it and
-   the Dock fit side by side. */
+/* Keep the right pill compact on tablets and opened foldables. */
 @media (max-width: 1199px) {
   .clockDate {
     display: none;
   }
-
-  .clockPill {
-    padding-left: 14px;
-  }
 }
 
-/*
- * Full screen when maximized (Settings > Appearance, touch devices): the workspace takes the
- * whole screen, so a maximized window covers everything, and the Dock and clock slide away
- * until the grabber brings the Dock back. The window keeps its content inside the safe areas
- * (window/Window.module.css).
- */
-.desktop[data-immersive] .workspace {
-  inset: 0;
-  --gap: 0px;
-}
-
-.desktop[data-immersive] :is([data-dock], .clockPill) {
+/* Keep transitions in both directions, including the return from full screen. */
+.desktop :is([data-dock], .topBar) {
   transition: translate var(--duration-base) var(--ease-spring), opacity var(--duration-base) var(--ease-out);
 }
 
 .desktop[data-immersive]:not([data-dock-shown]) [data-dock] {
-  translate: -50% calc(100% + 24px + var(--safe-bottom));
+  translate: 0 calc(100% + 24px + var(--safe-bottom));
   opacity: 0;
   pointer-events: none;
 }
 
-.desktop[data-immersive] .clockPill {
-  translate: 0 calc(100% + 24px + var(--safe-bottom));
+.desktop[data-immersive] .topBar {
+  translate: 0 calc(-100% - 24px - var(--safe-top));
   opacity: 0;
   pointer-events: none;
 }

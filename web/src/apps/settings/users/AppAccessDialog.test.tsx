@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AppIconsProvider } from "@/shell/common/presence/useAppIcons";
 import { setTransport } from "@/api/client";
 import type { UserDto } from "@/api/generated/UserDto";
 import { appsMockRoute } from "@/api/mockApps";
@@ -28,7 +29,7 @@ afterEach(() => setTransport(() => Promise.reject(new Error("no network in tests
 describe("AppAccessDialog", () => {
   it("shows the granted apps switched on and saves the new choice", async () => {
     let closed = false;
-    render(<AppAccessDialog user={ana} onClose={() => (closed = true)} />);
+    render(<AppAccessDialog user={ana} onClose={() => (closed = true)} />, { wrapper: AppIconsProvider });
     const movie = await screen.findByRole("switch", { name: "Movie Night" });
     expect(movie.getAttribute("aria-checked")).toBe("true");
     const dns = screen.getByRole("switch", { name: "DNS Shield" });

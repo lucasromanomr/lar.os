@@ -28,7 +28,7 @@ export function TokensGroup() {
   };
   const footer = action.error ?? (tokens.failed ? t("settings.api.loadFailed") : t("settings.api.hint"));
   return (
-    <ListGroup title={t("settings.api.tokens")} footer={footer}>
+    <ListGroup anchor="settings.api.tokens" title={t("settings.api.tokens")} footer={footer}>
       {tokens.data?.map((token) => (
         <TokenRow key={token.id} token={token} now={now} busy={action.busy !== null} onRevoke={() => setRevoking(token)}
           onEdit={token.scope === "act" ? () => setEditing(token) : undefined} />

@@ -21,6 +21,7 @@ import type { ImagePolicyDto } from "./generated/ImagePolicyDto";
 import type { ConvertRequest } from "./generated/ConvertRequest";
 import type { ConvertedAppDto } from "./generated/ConvertedAppDto";
 import type { CustomAppRequest } from "./generated/CustomAppRequest";
+import type { InstallCostDto } from "./generated/InstallCostDto";
 import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
 import type { InstallRequest } from "./generated/InstallRequest";
 import type { AppPresenceDto } from "./generated/AppPresenceDto";
@@ -48,6 +49,7 @@ export type { GpuDto, GpuModeDto, AppFormDto, AppNetworkDto, AppSettingsDto, App
 const app = (id: string) => `/v1/apps/${encodeURIComponent(id)}`;
 
 export const jobsApi = {
+  installCost: (id: string) => request<InstallCostDto>("GET", `${app(id)}/install-cost`),
   plan: (storeId: string) => request<InstallPreviewDto>("GET", `/v1/apps/plan?storeId=${encodeURIComponent(storeId)}`),
   install: (body: InstallRequest) => request<JobTicketDto>("POST", "/v1/apps/install", body),
   custom: (body: CustomAppRequest) => request<JobTicketDto>("POST", "/v1/apps/custom", body),
@@ -62,11 +64,13 @@ export const jobsApi = {
   saveCompose: (id: string, yaml: string) => request<JobTicketDto>("PUT", `${app(id)}/compose`, { yaml }),
   resetCompose: (id: string) => request<JobTicketDto>("DELETE", `${app(id)}/compose`),
   rollback: (id: string) => request<JobTicketDto>("POST", `${app(id)}/rollback`),
+  dataLocation: (id: string) => request<string | null>("GET", `${app(id)}/data-location`),
+  moveData: (id: string, uuid: string) => request<JobTicketDto>("POST", `${app(id)}/move-data/${encodeURIComponent(uuid)}`),
   repairPermissions: (id: string) => request<RepairPermissionsDto>("POST", `${app(id)}/repair-permissions`),
   remove: (id: string, deleteData: boolean) => request<JobTicketDto>("DELETE", `${app(id)}?deleteData=${deleteData}`),
   jobs: () => request<JobDto[]>("GET", "/v1/apps/jobs"),
   jobLog: (jobId: number) => request<JobLogDto>("GET", `/v1/apps/jobs/${jobId}/log`),
-  presence: () => request<PresenceOverviewDto>("GET", "/v1/apps/presence"),
+  presence: (signal?: AbortSignal) => request<PresenceOverviewDto>("GET", "/v1/apps/presence", undefined, signal),
   updates: () => request<AppUpdateDto[]>("GET", "/v1/apps/updates"),
   versions: (id: string) => request<AppVersionsDto>("GET", `${app(id)}/versions`),
 };

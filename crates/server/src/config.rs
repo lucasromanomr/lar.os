@@ -17,7 +17,7 @@ pub struct Config {
     pub https_addr: Option<SocketAddr>,
     /// `LAR_FILES_ROOT`, default `./data/files`. Everything the files feature can reach; production uses `/DATA`.
     pub files_root: PathBuf,
-    /// `LAR_STORE_URL`, default the CasaOS app store release zip. A `.zip` or `.tar.gz` in the CasaOS format.
+    /// `LAR_STORE_URL`, default the Compose app store release zip. A `.zip` or `.tar.gz` in the Compose format.
     pub store_url: String,
     /// `LAR_APPS_PUID` and `LAR_APPS_PGID`, default `1000`: the user and group
     /// apps write their files as (`$PUID`/`$PGID` in compose files).
@@ -26,10 +26,10 @@ pub struct Config {
     /// `LAR_SAMBA_CONF`, default `./data/samba/lar.conf`. LarOS's Samba include file,
     /// rewritten from the database; production uses `/etc/samba/lar.conf`.
     pub samba_conf: PathBuf,
-    /// `LAR_HOMEIO_ENV`, default `/opt/home-server/.env`. Where a Home io install to migrate from keeps its settings.
+    /// `LAR_LEGACY_ENV`, default `/opt/home-server/.env`. Where an existing install to migrate from keeps its settings.
     pub homeio_env: PathBuf,
     /// `LAR_TRIAL`, default off; `1` or `true` turns it on. LarOS runs next to
-    /// Home io, so actions that change the whole machine are refused.
+    /// the previous installation, so actions that change the whole machine are refused.
     pub trial: bool,
     /// `LAR_VMS_DIR`, default `/var/lib/libvirt/images/lar`. Where LarOS keeps
     /// virtual machine disks: under libvirt's own images folder, whose
@@ -76,7 +76,9 @@ impl Config {
                 .parse()
                 .context("LAR_APPS_PGID must be a number")?,
             samba_conf: var("LAR_SAMBA_CONF", "./data/samba/lar.conf").into(),
-            homeio_env: var("LAR_HOMEIO_ENV", "/opt/home-server/.env").into(),
+            homeio_env: lookup("LAR_LEGACY_ENV")
+                .unwrap_or_else(|| var("LAR_HOMEIO_ENV", "/opt/home-server/.env"))
+                .into(),
             trial: is_on(&var("LAR_TRIAL", "")),
             vms_dir: var("LAR_VMS_DIR", "/var/lib/libvirt/images/lar").into(),
             update_repo: UpdateRepo::parse(&var("LAR_UPDATE_REPO", "lucasromanomr/lar.os"))

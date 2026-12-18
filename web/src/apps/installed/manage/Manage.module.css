@@ -54,7 +54,8 @@
   gap: var(--space-1);
   margin: 0;
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-6);
-  border-radius: var(--radius-sm);
+  border-radius: var(--corner-sm);
+  corner-shape: squircle;
   background: var(--fill-2);
   font-size: var(--text-footnote);
   color: var(--label-2);

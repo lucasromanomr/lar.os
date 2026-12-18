@@ -1,0 +1,378 @@
+ntfy:
+  name: ntfy
+  category: Communication
+  port: 18535
+  developer: Philipp C. Heckel
+  version: 2.38.4
+  readiness:
+    target: 80
+    redirects:
+    - /login
+    - /app
+    - /app/
+    - /app/login
+  icon: https://raw.githubusercontent.com/binwiederhier/ntfy/fe2078596747f3afb19732bc42f091343062dd99/web/public/static/images/ntfy.png
+  screenshots:
+  - https://raw.githubusercontent.com/binwiederhier/ntfy/fe2078596747f3afb19732bc42f091343062dd99/.github/images/screenshot-web-detail.png
+  - https://raw.githubusercontent.com/binwiederhier/ntfy/fe2078596747f3afb19732bc42f091343062dd99/docs/static/img/web-markdown.png
+  compose: |
+    services:
+      ntfy:
+        image: binwiederhier/ntfy:v2.38.4
+        restart: unless-stopped
+        ports:
+        - 18535:80
+        environment:
+          TZ: $TZ
+          NTFY_BASE_URL: ''
+          NTFY_AUTH_FILE: /var/lib/ntfy/users.db
+          NTFY_AUTH_DEFAULT_ACCESS: deny-all
+          NTFY_CACHE_FILE: /var/lib/ntfy/messages.db
+          NTFY_ENABLE_SIGNUP: 'false'
+          NTFY_ENABLE_LOGIN: 'true'
+          NTFY_REQUIRE_LOGIN: 'true'
+          NTFY_PASSWORD: ''
+        volumes:
+        - /DATA/AppData/$AppID/data:/var/lib/ntfy
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - |
+          umask 077
+          if [ ! -f /var/lib/ntfy/administrator-ready ] || [ ! -s /var/lib/ntfy/users.db ]; then
+            touch /var/lib/ntfy/users.db
+            ntfy user add --role=admin admin
+            touch /var/lib/ntfy/administrator-ready
+          fi
+          unset NTFY_PASSWORD
+          exec ntfy serve
+gotify:
+  name: Gotify
+  category: Communication
+  port: 18536
+  developer: Gotify
+  version: 3.2.0
+  readiness:
+    target: 80
+    redirects:
+    - /login
+    - /login/
+  icon: https://raw.githubusercontent.com/gotify/logo/25c1d2c08894fcb0ed39c36a2816316a161c0e57/gotify-logo.png
+  screenshots:
+  - https://raw.githubusercontent.com/gotify/server/e6a147d78d0c297d94a39fbe44e87b9d6091064d/ui.png
+  compose: |
+    services:
+      gotify:
+        image: gotify/server:3.2.0
+        restart: unless-stopped
+        ports:
+        - 18536:80
+        environment:
+          TZ: $TZ
+          GOTIFY_DEFAULTUSER_NAME: admin
+          GOTIFY_DEFAULTUSER_PASS: ''
+          GOTIFY_REGISTRATION: 'false'
+        volumes:
+        - /DATA/AppData/$AppID/data:/app/data
+synapse:
+  name: Synapse
+  category: Communication
+  port: 18537
+  developer: Element
+  version: 1.167.0
+  readiness:
+    target: 8008
+    redirects:
+    - /_matrix/static
+    - /_matrix/static/
+  icon: https://raw.githubusercontent.com/matrix-org/synapse/f19dd39dfc04d3533198d8a52fab6ed49e6d5066/docs/favicon.png
+  screenshots:
+  - /images/store/synapse-welcome.png
+  compose: |
+    services:
+      synapse:
+        image: matrixdotorg/synapse:v1.167.0
+        restart: unless-stopped
+        ports:
+        - 18537:8008
+        environment:
+          SYNAPSE_SERVER_NAME: ''
+          SYNAPSE_REPORT_STATS: 'no'
+          SYNAPSE_ADMIN_PASSWORD: ''
+        volumes:
+        - /DATA/AppData/$AppID/server:/data
+        entrypoint:
+        - python
+        - -c
+        command:
+        - |
+          import os, pathlib, re, subprocess, tempfile, time, http.client
+          name = os.environ['SYNAPSE_SERVER_NAME']
+          if len(name) > 253 or any(not re.fullmatch('[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?', label) for label in name.split('.')):
+              raise SystemExit('Use a DNS name without a scheme, port or path')
+          password = os.environ.pop('SYNAPSE_ADMIN_PASSWORD')
+          config = pathlib.Path('/data/homeserver.yaml')
+          ready = pathlib.Path('/data/.laros-user-ready')
+          if not config.is_file():
+              subprocess.run(['/start.py','generate'], check=True)
+          if not ready.is_file():
+              if len(password) < 12 or password.strip() != password:
+                  raise SystemExit('Choose at least 12 characters without leading or trailing whitespace')
+              process = subprocess.Popen(['/start.py','run'])
+              try:
+                  for i in range(120):
+                      if process.poll() is not None:
+                          raise SystemExit('Cannot start the homeserver')
+                      try:
+                          conn = http.client.HTTPConnection('127.0.0.1',8008,timeout=5)
+                          conn.request('GET','/_matrix/client/versions')
+                          if conn.getresponse().status == 200:
+                              break
+                      except OSError:
+                          pass
+                      finally:
+                          conn.close()
+                      time.sleep(1)
+                  else:
+                      raise SystemExit('Homeserver was not ready')
+                  with tempfile.NamedTemporaryFile() as f:
+                      f.write(password.encode())
+                      f.flush()
+                      subprocess.run(['register_new_matrix_user','-c',str(config),'--user','admin','--admin','--exists-ok','--password-file',f.name,'http://127.0.0.1:8008'],check=True)
+                  ready.touch(mode=0o600)
+              finally:
+                  process.terminate()
+                  process.wait(timeout=30)
+          os.execv('/start.py',['/start.py','run'])
+zulip:
+  name: Zulip
+  category: Communication
+  port: 18538
+  developer: Zulip
+  version: 13.5-0
+  readiness:
+    target: 80
+    redirects:
+    - /login/
+    - /login
+    - /accounts/login/
+    - /new/
+  icon: https://raw.githubusercontent.com/zulip/zulip/4d376a1052729fb4af4e44a8791a8d250a200f49/static/images/logo/zulip-icon-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/zulip/zulip/4d376a1052729fb4af4e44a8791a8d250a200f49/static/images/landing-page/hello/original/try-zulip-screenshot.png
+  - https://raw.githubusercontent.com/zulip/zulip/4d376a1052729fb4af4e44a8791a8d250a200f49/static/images/landing-page/engineers/inbox.png
+  compose: |
+    services:
+      zulip:
+        image: ghcr.io/zulip/zulip-server:13.5-0
+        restart: unless-stopped
+        ports:
+        - 18538:80
+        environment:
+          SETTING_EXTERNAL_HOST: ''
+          SETTING_ZULIP_ADMINISTRATOR: ''
+          LOADBALANCER_IPS: ''
+          SETTING_EMAIL_HOST: ''
+          SETTING_EMAIL_HOST_USER: ''
+          SETTING_EMAIL_PORT: '587'
+          SETTING_EMAIL_USE_TLS: 'True'
+          SETTING_EMAIL_USE_SSL: 'False'
+          SECRETS_email_password: ''
+          SETTING_REMOTE_POSTGRES_HOST: database
+          SETTING_MEMCACHED_LOCATION: memcached:11211
+          SETTING_REDIS_HOST: redis
+          SETTING_RABBITMQ_HOST: rabbitmq
+          SECRETS_postgres_password: LAROS_RANDOM_DB
+          SECRETS_memcached_password: LAROS_RANDOM_BASE64
+          SECRETS_redis_password: LAROS_RANDOM_32
+          SECRETS_rabbitmq_password: LAROS_RANDOM_KEY
+          SECRETS_secret_key: LAROS_RANDOM_SECRET
+        volumes:
+        - /DATA/AppData/$AppID/server:/data
+        depends_on:
+          database:
+            condition: service_healthy
+          rabbitmq:
+            condition: service_healthy
+          redis:
+            condition: service_healthy
+          memcached:
+            condition: service_started
+        ulimits:
+          nofile:
+            soft: 1000000
+            hard: 1048576
+      database:
+        image: zulip/zulip-postgresql:14
+        restart: unless-stopped
+        environment:
+          POSTGRES_DB: zulip
+          POSTGRES_USER: zulip
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -h
+          - 127.0.0.1
+          - -U
+          - zulip
+          - -d
+          - zulip
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+      memcached:
+        image: memcached:1.6-alpine
+        restart: unless-stopped
+        environment:
+          SASL_CONF_PATH: /tmp/memcached.conf
+          MEMCACHED_SASL_PWDB: /tmp/zulip-users
+          CACHE_PASSWORD: LAROS_RANDOM_BASE64
+        hostname: memcached
+        command:
+        - sh
+        - -ec
+        - |
+          umask 077
+          printf '%s\n' 'mech_list: plain' > "$$SASL_CONF_PATH"
+          printf 'zulip@memcached:%s\nzulip@localhost:%s\n' "$$CACHE_PASSWORD" "$$CACHE_PASSWORD" > "$$MEMCACHED_SASL_PWDB"
+          unset CACHE_PASSWORD
+          exec memcached -S
+      redis:
+        image: redis:8-alpine
+        restart: unless-stopped
+        environment:
+          REDISCLI_AUTH: LAROS_RANDOM_32
+        volumes:
+        - /DATA/AppData/$AppID/redis:/data
+        healthcheck:
+          test:
+          - CMD
+          - redis-cli
+          - ping
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"
+      rabbitmq:
+        image: rabbitmq:4.2
+        restart: unless-stopped
+        environment:
+          RABBITMQ_DEFAULT_USER: zulip
+          RABBITMQ_DEFAULT_PASS: LAROS_RANDOM_KEY
+        volumes:
+        - /DATA/AppData/$AppID/queue:/var/lib/rabbitmq
+        healthcheck:
+          test:
+          - CMD
+          - rabbitmq-diagnostics
+          - -q
+          - ping
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+        hostname: rabbitmq
+rocketchat:
+  name: Rocket.Chat
+  category: Communication
+  port: 18539
+  developer: Rocket.Chat
+  version: 9.1.0
+  readiness:
+    target: 3000
+    redirects:
+    - /setup-wizard
+    - /setup-wizard/
+    - /login
+    - /home
+  icon: https://raw.githubusercontent.com/RocketChat/Rocket.Chat/cc7df0ba4bc80855901897dd708c218d8096d037/apps/meteor/_public/images/logo/android-chrome-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/RocketChat/docs/22db3da53e494fd5b89e0278047256f8de6f6f3c/.gitbook/assets/Federation_Create%20Channel.png
+  - https://raw.githubusercontent.com/RocketChat/docs/22db3da53e494fd5b89e0278047256f8de6f6f3c/.gitbook/assets/Omnichannel%20Current%20Chats.png
+  compose: |
+    services:
+      rocketchat:
+        image: rocketchat/rocket.chat:9.1.0
+        restart: unless-stopped
+        ports:
+        - 18539:3000
+        environment:
+          ROOT_URL: ''
+          PORT: '3000'
+          DEPLOY_METHOD: docker
+          DEPLOY_PLATFORM: compose
+          MONGO_URL: mongodb://rocket:LAROS_RANDOM_DB@database:27017/rocketchat?authSource=rocketchat&replicaSet=rs0
+          TRANSPORTER: monolith+nats://rocket:LAROS_RANDOM_32@nats:4222
+        depends_on:
+          database:
+            condition: service_healthy
+          nats:
+            condition: service_started
+      database:
+        image: mongo:8.2
+        restart: unless-stopped
+        environment:
+          MONGO_INITDB_ROOT_USERNAME: dbadmin
+          MONGO_INITDB_ROOT_PASSWORD: LAROS_RANDOM_SECRET
+          REPLICA_SECRET: LAROS_RANDOM_KEY
+          CHAT_DB_PASSWORD: LAROS_RANDOM_DB
+        volumes:
+        - /DATA/AppData/$AppID/database:/data/db
+        - /DATA/AppData/$AppID/metadata:/data/configdb
+        healthcheck:
+          test:
+          - CMD
+          - mongosh
+          - --norc
+          - --quiet
+          - --eval
+          - |
+            const admin = db.getSiblingDB('admin')
+            admin.auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD)
+            const status = admin.runCommand({replSetGetStatus:1})
+            if (!status.ok) {
+              if (status.code === 94) admin.runCommand({replSetInitiate:{_id:'rs0',members:[{_id:0,host:'database:27017'}]}})
+              quit(1)
+            }
+            if (status.myState !== 1) quit(1)
+            const chat = db.getSiblingDB('rocketchat')
+            if (!chat.getUser('rocket')) {
+              chat.createUser({user:'rocket',pwd:process.env.CHAT_DB_PASSWORD,roles:[{role:'readWrite',db:'rocketchat'}]})
+            }
+            quit(0)
+          interval: 10s
+          timeout: 5s
+          retries: 18
+          start_period: 15s
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - |
+          umask 077
+          printf '%s' "$$REPLICA_SECRET" >/tmp/replica-key
+          chown mongodb:mongodb /tmp/replica-key
+          chmod 400 /tmp/replica-key
+          unset REPLICA_SECRET
+          exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /tmp/replica-key --bind_ip_all
+      nats:
+        image: nats:2.11-alpine
+        restart: unless-stopped
+        environment:
+          NATS_PASSWORD: LAROS_RANDOM_32
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - exec nats-server --user rocket --pass "$$NATS_PASSWORD"

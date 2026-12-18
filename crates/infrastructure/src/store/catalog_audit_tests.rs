@@ -1,4 +1,4 @@
-//! Audit of a whole extracted CasaOS catalog through the real converter and
+//! Audit of a whole extracted Compose catalog through the real converter and
 //! renderer. Not part of the normal run: point `LAR_AUDIT_CATALOG` at an
 //! `Apps/` folder and run
 //! `cargo test -p lar-infrastructure catalog_audit -- --ignored --nocapture`.

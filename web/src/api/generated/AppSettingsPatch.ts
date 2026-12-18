@@ -3,6 +3,7 @@ import type { AppNetworkDto } from "./AppNetworkDto";
 import type { EnvOverrideDto } from "./EnvOverrideDto";
 import type { GpuModeDto } from "./GpuModeDto";
 import type { ImagePolicyDto } from "./ImagePolicyDto";
+import type { ImageTagOverrideDto } from "./ImageTagOverrideDto";
 import type { LabelOverrideDto } from "./LabelOverrideDto";
 import type { PortOverrideDto } from "./PortOverrideDto";
 import type { RestartPolicyDto } from "./RestartPolicyDto";
@@ -43,4 +44,4 @@ volumes?: Array<VolumeOverrideDto>,
 /**
  * Replaces the whole list.
  */
-labels?: Array<LabelOverrideDto>, };
+labels?: Array<LabelOverrideDto>, imageTags?: Array<ImageTagOverrideDto>, };

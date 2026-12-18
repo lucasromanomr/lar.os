@@ -3,4 +3,4 @@
 /**
  * Where a job is; `done` and `failed` are final.
  */
-export type JobPhaseDto = "queued" | "pulling" | "starting" | "rollingBack" | "removing" | "done" | "failed";
+export type JobPhaseDto = "queued" | "pulling" | "starting" | "preparing" | "rollingBack" | "removing" | "done" | "failed";

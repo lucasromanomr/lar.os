@@ -38,6 +38,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Select integration checks
+        id: areas
+        env:
+          LAR_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci-areas.sh "$LAR_CI_BASE" >> "$GITHUB_OUTPUT"
       # rustup is preinstalled; it reads rust-toolchain.toml on the first cargo call.
       - name: Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
@@ -54,6 +61,33 @@ jobs:
         run: cargo install cargo-deny --locked
       - name: Server checks
         run: scripts/ci.sh server
+      - uses: actions/setup-node@v7
+        if: steps.areas.outputs.web_ota == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Web OTA package, install and restore
+        if: steps.areas.outputs.web_ota == 'true'
+        run: |
+          bash scripts/test-package-delta.sh
+          scripts/build-web-ota.sh 1
+          cargo test --locked -p lar-infrastructure --lib install_built_interface_and_restore -- --ignored
+      - name: Install restic
+        if: steps.areas.outputs.backups == 'true'
+        run: sudo apt-get update && sudo apt-get install -y restic rclone
+      - name: Backup integration
+        if: steps.areas.outputs.backups == 'true'
+        run: scripts/ci.sh backups
+      - name: Backup recovery over HTTP
+        if: steps.areas.outputs.backups == 'true'
+        run: scripts/ci.sh backup-recovery
+      - name: Docker integration
+        if: steps.areas.outputs.docker == 'true'
+        run: scripts/ci.sh docker
+      - name: HTTP uploads and Docker file access
+        if: steps.areas.outputs.uploads == 'true'
+        run: scripts/ci.sh uploads
 
   web:
     if: ${{ !github.event.repository.private }}
@@ -61,6 +95,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Select web checks
+        id: areas
+        env:
+          LAR_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci-areas.sh "$LAR_CI_BASE" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -68,3 +109,27 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Web checks
         run: scripts/ci.sh web
+      - name: Installer and site integration
+        if: steps.areas.outputs.installer == 'true'
+        run: scripts/ci.sh installer
+      - name: Design system check
+        if: steps.areas.outputs.design == 'true'
+        env:
+          LAR_CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm --prefix web run lint:design -- "${LAR_CI_BASE:-HEAD}"
+      - name: Install Chromium for browser integration
+        if: steps.areas.outputs.browser == 'true'
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Browser integration
+        if: steps.areas.outputs.browser == 'true'
+        run: npm --prefix web run test:browser
+      - name: Upload browser diagnostics
+        if: always() && steps.areas.outputs.browser == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-diagnostics
+          path: |
+            web/playwright-report/
+            web/test-results/
+          if-no-files-found: ignore

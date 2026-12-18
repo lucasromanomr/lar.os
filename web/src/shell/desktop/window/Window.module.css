@@ -8,7 +8,7 @@
   isolation: isolate;
   box-shadow: var(--shadow-window-inactive);
   outline: none;
-  animation: open var(--duration-slow) var(--ease-spring);
+  animation: open var(--duration-base) var(--ease-out);
   transition: box-shadow var(--duration-base);
 }
 
@@ -40,16 +40,15 @@
   box-shadow: var(--shadow-window);
 }
 
-/* Snapping animates into place; free dragging must follow the pointer with no lag. */
-.snapped {
-  transition: transform var(--duration-slow) var(--ease-spring), width var(--duration-slow) var(--ease-spring),
-    height var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
+.window[data-adjusting] {
+  will-change: translate;
+  transition: none;
 }
 
 /* Entering and leaving Mission Control: every window glides between its place and its tile. */
 .gliding {
   transform-origin: 0 0;
-  transition: transform var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
+  transition: translate var(--duration-slow) var(--ease-spring), transform var(--duration-slow) var(--ease-spring), box-shadow var(--duration-base);
 }
 
 /* Covers the shrunk window so a click anywhere on it picks it. */
@@ -58,6 +57,7 @@
   inset: 0;
   z-index: 10;
   border-radius: inherit;
+  corner-shape: inherit;
   cursor: pointer;
 }
 
@@ -79,27 +79,22 @@
 }
 
 .window[data-leaving="close"] {
-  animation: open var(--duration-base) var(--ease-out) reverse forwards;
-}
-
-.window[data-leaving="minimize"] {
-  transform-origin: 50% 100%;
-  animation: minimize var(--duration-slow) var(--ease-in-out) forwards;
-}
-
-@keyframes minimize {
-  to { opacity: 0; scale: 0.2; translate: 0 60vh; }
+  animation: close var(--duration-fast) var(--ease-out) forwards;
 }
 
 @keyframes open {
-  from { opacity: 0; scale: 0.94; }
+  from { opacity: 0; transform: translateY(var(--window-lift, 0)) scale(0.94); }
+}
+
+@keyframes close {
+  to { opacity: 0; transform: translateY(var(--window-lift, 0)) scale(0.96); }
 }
 
 .titleBar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: calc(60px * var(--density));
+  height: var(--header-height);
   flex: none;
   padding: 0 var(--space-4) 0 var(--space-5);
   user-select: none;
@@ -118,6 +113,12 @@
 
 .window:not(.focused) .title {
   color: var(--label-2);
+}
+
+/* Keep the entire button target above the window's resize strips. */
+.controls,
+.accessory {
+  z-index: 3;
 }
 
 .controls {
@@ -165,6 +166,9 @@
 
 /* Touch (iPad in windowed mode): finger-sized grab areas and a visible corner grabber. */
 @media (pointer: coarse) {
+  .window { --window-lift: var(--space-6); }
+  .window[data-leaving="close"] { animation-duration: var(--duration-base); }
+
   .handle[data-edge="n"] { top: -12px; left: 28px; right: 28px; height: 24px; }
   .handle[data-edge="s"] { bottom: -12px; left: 28px; right: 28px; height: 24px; }
   .handle[data-edge="e"] { right: -12px; top: 28px; bottom: 28px; width: 24px; }
@@ -181,15 +185,15 @@
 :global([data-immersive]) .window[data-zone="maximize"] {
   /* The maximize zone keeps a margin for the desktop; here the window meets the screen edges.
      !important beats the geometry the window manager writes inline. */
-  transform: none !important;
-  width: 100% !important;
-  height: 100% !important;
+  translate: 0 0 !important;
+  width: auto !important;
+  height: auto !important;
   --sq-r: 0px;
   border-radius: 0;
   padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 :global([data-immersive]) .window[data-zone="maximize"] .titleBar {
-  height: calc(60px * var(--density) + var(--safe-top));
+  height: calc(var(--header-height) + var(--safe-top));
   padding-top: var(--safe-top);
 }

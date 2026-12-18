@@ -81,6 +81,7 @@ impl World {
 
     pub fn runtime(self: &Arc<Self>) -> AppsRuntime {
         AppsRuntime {
+            protection: Default::default(),
             repo: self.clone(),
             settings: self.clone(),
             networks: self.clone(),
@@ -93,6 +94,7 @@ impl World {
             tasks: self.clone(),
             secrets: self.clone(),
             catalog: self.clone(),
+            notifier: None,
             board: JobBoard::new(self.clone(), self.clone()),
             defaults: Arc::new(InstallDefaults {
                 arch: "arm64".into(),
@@ -203,6 +205,10 @@ impl ComposeRunner for World {
 
 #[async_trait]
 impl AppFiles for World {
+    async fn verify_library(&self, folder: &lar_domain::files::RelativePath) -> Result<(), DomainError> {
+        lar_domain::apps::AppLibrary::check_folder(folder)
+    }
+
     async fn write_compose(&self, id: &AppId, _: &str) -> Result<PathBuf, DomainError> {
         Ok(self.compose_path(id))
     }
@@ -232,7 +238,7 @@ impl AppFiles for World {
         *self.original.lock().unwrap() = yaml.map(str::to_owned);
         Ok(())
     }
-    async fn save_previous(&self, _: &AppId) -> Result<(), DomainError> {
+    async fn write_previous(&self, _: &AppId, _: &str) -> Result<(), DomainError> {
         Ok(())
     }
     async fn read_previous(&self, _: &AppId) -> Result<Option<String>, DomainError> {

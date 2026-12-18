@@ -1,25 +1,32 @@
-import { ClipboardPaste, Columns, Eraser, FilePlus, FolderPlus, FolderUp, HardDriveDownload, LayoutGrid, List, RefreshCw, Upload } from "@/design/icons";
+import { ClipboardPaste, Columns, Eraser, FilePlus, FolderPlus, FolderUp, HardDriveDownload, LayoutGrid, List, RefreshCw, Tag, Upload } from "@/design/icons";
 import type { ReactNode } from "react";
 import type { MenuItem } from "@/design";
 import { t } from "@/i18n";
 import type { Folder, ViewMode } from "../hooks/useFolder";
 import { modKey } from "../lib/shortcut";
-import { nextSort, type SortKey } from "../lib/sort";
-
-export const SORT_KEYS: readonly SortKey[] = ["name", "modified", "size", "type"];
+import { nextSort, SORT_KEYS } from "../lib/sort";
 
 /** Sort options with a check on the current one; picking it again flips the direction. */
 export function sortItems(folder: Folder): MenuItem[] {
-  return [
+  const { sort, setSort } = folder;
+  const recents = folder.collection?.kind === "recents";
+  const options: MenuItem[] = [
     ...SORT_KEYS.map((key) => ({
       label: t(`files.sort.${key}`),
-      checked: folder.sort.key === key,
-      onSelect: () => folder.setSort(nextSort(folder.sort, key)),
+      checked: sort?.key === key,
+      onSelect: () => setSort(nextSort(sort, key)),
     })),
-    { kind: "separator" },
-    { label: t("files.sort.ascending"), checked: folder.sort.ascending, onSelect: () => folder.setSort({ ...folder.sort, ascending: true }) },
-    { label: t("files.sort.descending"), checked: !folder.sort.ascending, onSelect: () => folder.setSort({ ...folder.sort, ascending: false }) },
   ];
+  if (sort) options.push(
+    { kind: "separator" },
+    { label: t("files.sort.ascending"), checked: sort.ascending, onSelect: () => setSort({ ...sort, ascending: true }) },
+    { label: t("files.sort.descending"), checked: !sort.ascending, onSelect: () => setSort({ ...sort, ascending: false }) },
+  );
+  options.push(
+    { kind: "separator" },
+    { label: t(recents ? "files.sort.lastOpened" : "files.sort.default"), checked: !folder.hasSavedSort, onSelect: () => setSort(null) },
+  );
+  return options;
 }
 
 /** View choices; `columnsFit` is false where columns would show as a list (phones, Recents, tags). */
@@ -40,6 +47,7 @@ export type BackgroundHandlers = {
   onNewText?: () => void;
   onUpload?: () => void;
   onUploadFolder?: () => void;
+  onUploadTags?: () => void;
   onRefresh: () => void;
   /** Present only in folders an import can start from (a volume or a folder in one). */
   onImport?: () => void;
@@ -50,7 +58,7 @@ export type BackgroundHandlers = {
 };
 
 /** Menu for the empty space of a folder (and the "more" button on narrow windows). */
-export function backgroundItems({ onNewFolder, onNewText, onUpload, onUploadFolder, onRefresh, onImport, onPaste, onClearRecents }: BackgroundHandlers): MenuItem[] {
+export function backgroundItems({ onNewFolder, onNewText, onUpload, onUploadFolder, onUploadTags, onRefresh, onImport, onPaste, onClearRecents }: BackgroundHandlers): MenuItem[] {
   return [
     ...(onPaste ? [{ label: t("files.paste"), icon: <ClipboardPaste aria-hidden="true" />, shortcut: modKey("V"), onSelect: onPaste }, { kind: "separator" as const }] : []),
     ...(onImport ? [{ label: t("files.import.menu"), icon: <HardDriveDownload aria-hidden="true" />, onSelect: onImport }] : []),
@@ -58,6 +66,7 @@ export function backgroundItems({ onNewFolder, onNewText, onUpload, onUploadFold
     ...(onNewText ? [{ label: t("files.newTextFile"), icon: <FilePlus aria-hidden="true" />, onSelect: onNewText }] : []),
     ...(onUpload ? [{ label: t("files.uploadFiles"), icon: <Upload aria-hidden="true" />, onSelect: onUpload }] : []),
     ...(onUploadFolder ? [{ label: t("files.uploadFolder"), icon: <FolderUp aria-hidden="true" />, onSelect: onUploadFolder }] : []),
+    ...(onUploadTags ? [{ label: t("files.autoTags.menu"), icon: <Tag aria-hidden="true" />, onSelect: onUploadTags }] : []),
     ...(onUpload || onUploadFolder ? [{ kind: "separator" as const }] : []),
     { label: t("files.refresh"), icon: <RefreshCw aria-hidden="true" />, onSelect: onRefresh },
     ...(onClearRecents ? [{ label: t("files.recents.clear"), icon: <Eraser aria-hidden="true" />, onSelect: onClearRecents }] : []),

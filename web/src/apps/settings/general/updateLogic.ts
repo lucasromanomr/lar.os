@@ -1,6 +1,6 @@
 // Pure rules of the Software update group: what the latest-version row says, when to look
 // again and how a failure code is worded.
-import { ruleError } from "@/api/errorKey";
+import { apiErrorKey, ruleError } from "@/api/errorKey";
 import { ApiError } from "@/api/client";
 import type { UpdateStatusDto } from "@/api/generated/UpdateStatusDto";
 import { locale, t, type MessageKey, type Vars } from "@/i18n";
@@ -35,7 +35,7 @@ export function headline(status: UpdateStatusDto): { key: MessageKey; version?: 
 
 const retryClock = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
 
-/** Key for a failed update call or a failure stored on the server. */
+/** Key for a failed update call. */
 export function updateErrorKey(error: unknown): MessageKey {
   if (error instanceof ApiError && error.code === "update_rate_limited" && !retryTime(error.params.retryAt)) {
     return "errors.updateCheckFailed";
@@ -55,6 +55,12 @@ export function updateErrorParams(error: ApiError): Vars {
 
 /** Translated failure left in the status by a check or install. */
 export function statusErrorText(code: string, retryAt: string | null): string {
-  const error = ruleError(code, retryAt ? { retryAt } : {});
-  return t(updateErrorKey(error), updateErrorParams(error));
+  const time = code === "update_rate_limited" ? retryTime(retryAt ?? undefined) : undefined;
+  return t(statusErrorKey(code, time), time === undefined ? undefined : { time });
+}
+
+/** Key for a failure recorded in the server status. */
+export function statusErrorKey(code: string, time?: string): MessageKey {
+  if (code === "update_rate_limited" && !time) return "errors.updateCheckFailed";
+  return apiErrorKey(ruleError(code, {}), {}, "settings.error.generic");
 }

@@ -93,7 +93,7 @@ async fn trial_mode_refuses_machine_wide_writes() {
         assert_eq!(body["code"], "trial_mode", "{method} {uri}");
         assert_eq!(
             body["error"],
-            "disabled in trial mode while Home io runs on this machine"
+            "disabled in trial mode to protect the existing installation"
         );
     }
 }

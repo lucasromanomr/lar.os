@@ -1,0 +1,40 @@
+.guide, .builder, .address {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  line-height: var(--leading);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.builder, .address {
+  gap: var(--space-2);
+}
+
+.builder > button { align-self: flex-start; }
+
+.address { align-items: center; }
+
+.fields, .links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.fields > * {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.step, .address {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+button.launch {
+  height: auto;
+  min-height: max(var(--control-sm), var(--control-min));
+  padding-block: var(--space-1);
+  white-space: normal;
+}

@@ -1,0 +1,75 @@
+{
+  "dtc": {
+    "version": "1.8.1",
+    "recipe": "dtc",
+    "license": "GPL-2.0",
+    "archives": {
+      "https://git.kernel.org/pub/scm/utils/dtc/dtc.git/snapshot/dtc-1.8.1.tar.gz": "74b50bb19134f6562490afea53e59953dd6c4afb17e5ccb60be32221262d3390"
+    }
+  },
+  "glib": {
+    "version": "2.90.2",
+    "recipe": "glib",
+    "license": "LGPL-2.1",
+    "archives": {
+      "https://download.gnome.org/sources/glib/2.90/glib-2.90.2.tar.xz": "edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd"
+    }
+  },
+  "laros-qemu": {
+    "version": "1:11.1.4",
+    "recipe": "qemu-system-x86-64-headless",
+    "license": "GPL-2.0",
+    "archives": {
+      "https://download.qemu.org/qemu-11.1.4.tar.xz": "2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458"
+    }
+  },
+  "libandroid-support": {
+    "version": "29-1",
+    "recipe": "libandroid-support",
+    "license": "Apache-2.0, MIT",
+    "archives": {
+      "https://github.com/termux/libandroid-support/archive/refs/tags/v29.tar.gz": "8f74ce0f9cf70ec29f548696c248cac0ba560a2d8916a0fe1cf9316d5f167a80",
+      "https://github.com/termux/wcwidth/archive/refs/tags/v4.tar.gz": "08489e00f797ffb3b71f9c1894c83e5ebe12c90a2ee0e1f9dc7c6eb29a2ff1a8"
+    }
+  },
+  "libiconv": {
+    "version": "1.19.1",
+    "recipe": "libiconv",
+    "license": "LGPL-2.1, GPL-3.0",
+    "archives": {
+      "https://mirrors.kernel.org/gnu/libiconv/libiconv-1.19.1.tar.gz": "9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab"
+    }
+  },
+  "libpixman": {
+    "version": "0.46.4-1",
+    "recipe": "libpixman",
+    "license": "MIT",
+    "archives": {
+      "https://cairographics.org/releases/pixman-0.46.4.tar.gz": "d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c"
+    }
+  },
+  "libslirp": {
+    "version": "4.9.7",
+    "recipe": "libslirp",
+    "license": "BSD 3-Clause, MIT",
+    "archives": {
+      "https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v4.9.7/libslirp-v4.9.7.tar.gz": "d2567fa06a6357c7755d61c67293b2c0bf069b3f2173bde6b76cf768529a1938"
+    }
+  },
+  "pcre2": {
+    "version": "10.49",
+    "recipe": "pcre2",
+    "license": "BSD 3-Clause",
+    "archives": {
+      "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2": "53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384"
+    }
+  },
+  "zlib": {
+    "version": "1.4",
+    "recipe": "zlib",
+    "license": "ZLIB",
+    "archives": {
+      "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz": "4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c"
+    }
+  }
+}

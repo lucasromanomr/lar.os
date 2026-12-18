@@ -29,14 +29,15 @@ export function pressProps(entry: FileEntry, { selection, selected, tapOpens, ha
     ...dropTargetProps(entry.kind === "dir" ? drop?.folder(entry.path) : undefined),
     onClick: (event: MouseEvent) => {
       event.stopPropagation();
-      if (tapOpens && !(event.metaKey || event.ctrlKey)) handlers.onOpen(entry);
+      if (tapOpens && !selection.selecting && !(event.metaKey || event.ctrlKey)) handlers.onOpen(entry);
       else selection.click(entry.path, event);
     },
-    onDoubleClick: () => !tapOpens && handlers.onOpen(entry),
+    onDoubleClick: () => !tapOpens && !selection.selecting && handlers.onOpen(entry),
     onKeyDown: (event: KeyboardEvent) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      handlers.onOpen(entry);
+      if (selection.selecting) selection.click(entry.path);
+      else handlers.onOpen(entry);
     },
     onContextMenu: (event: MouseEvent) => {
       event.stopPropagation();

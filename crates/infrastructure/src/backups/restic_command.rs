@@ -1,5 +1,5 @@
 //! Runs restic: separate arguments, no shell, a clean environment, and the
-//! password only in `RESTIC_PASSWORD`.
+//! password only in restic's password environment variables.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -7,6 +7,21 @@ use std::time::Duration;
 
 use lar_domain::DomainError;
 use tokio::process::Command;
+
+/// Use the same executable lookup for the availability probe and the work it enables.
+pub(super) fn system_command(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    command
+        .env_clear()
+        .env(
+            "PATH",
+            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        )
+        .env("HOME", "/root")
+        .env("LC_ALL", "C")
+        .kill_on_drop(true);
+    command
+}
 
 /// What a finished restic printed.
 #[derive(Debug)]
@@ -57,27 +72,57 @@ impl Restic<'_> {
     /// Runs `restic <args>`; `limit` kills it after that long (long copies and
     /// restores pass `None`).
     pub async fn run(&self, args: &[&str], limit: Option<Duration>) -> Result<Output, DomainError> {
-        let child = Command::new(self.program)
+        self.invoke(args, limit, None, None).await
+    }
+
+    /// Copy a single snapshot into this fresh repository with the same password.
+    pub(super) async fn copy_from(
+        &self,
+        source: &Path,
+        id: &lar_domain::backups::SnapshotId,
+    ) -> Result<(), DomainError> {
+        let out = self
+            .invoke(&["copy", id.as_str()], None, Some(source), None)
+            .await?;
+        if out.ok() { Ok(()) } else { Err(out.error()) }
+    }
+
+    /// Build a process with the same private repository settings for streaming commands.
+    pub(super) fn command(&self, args: &[&str]) -> Command {
+        let mut command = system_command(self.program);
+        command
             .args(args)
-            .env_clear()
-            .env(
-                "PATH",
-                "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            )
-            .env("HOME", "/root")
-            .env("LC_ALL", "C")
             .env("RESTIC_REPOSITORY", &self.repo)
             .env("RESTIC_PASSWORD", self.password)
             .env("RESTIC_CACHE_DIR", self.cache)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|e| match e.kind() {
-                std::io::ErrorKind::NotFound => DomainError::Unavailable("restic"),
-                _ => DomainError::external("restic", e),
-            })?;
+            .stderr(Stdio::piped());
+        command
+    }
+
+    pub(super) async fn invoke(
+        &self,
+        args: &[&str],
+        limit: Option<Duration>,
+        source: Option<&Path>,
+        rclone: Option<&Path>,
+    ) -> Result<Output, DomainError> {
+        let mut command = self.command(args);
+        if let Some(config) = rclone {
+            command
+                .env("RCLONE_CONFIG", config)
+                .args(["--no-cache", "--quiet"]);
+        }
+        if let Some(path) = source {
+            command
+                .env("RESTIC_FROM_REPOSITORY", path)
+                .env("RESTIC_FROM_PASSWORD", self.password);
+        }
+        let child = command.spawn().map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => DomainError::Unavailable("restic"),
+            _ => DomainError::external("restic", e),
+        })?;
         let wait = child.wait_with_output();
         let out = match limit {
             Some(limit) => tokio::time::timeout(limit, wait).await.map_err(|_| {

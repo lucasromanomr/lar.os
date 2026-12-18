@@ -38,7 +38,7 @@ pub enum KeepReason {
     AppImage,
     /// A `lar-rollback/…` image, kept for rolling an update back.
     Rollback,
-    /// It belongs to the old system (Home io, CasaOS…), parked or not.
+    /// It belongs to the old system, parked or not.
     Legacy,
     /// It belongs to an installed app's Compose project.
     InstalledApp,

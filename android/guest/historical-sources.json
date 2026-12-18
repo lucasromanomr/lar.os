@@ -1,0 +1,162 @@
+[
+  {
+    "source": "containerd",
+    "version": "1.7.24~ds1-4",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "docker-buildx",
+    "version": "0.13.1+ds1-2",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-1.24",
+    "version": "1.24.1-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-fsnotify",
+    "version": "1.8.0-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-github-fxamacker-cbor",
+    "version": "2.7.0-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-github-go-openapi-jsonpointer",
+    "version": "1:0.21.0-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-github-go-openapi-swag",
+    "version": "1:0.23.0-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-golang-x-net",
+    "version": "1:0.27.0-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-google-grpc",
+    "version": "1.64.0-6",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-k8s-api",
+    "version": "0.31.4-2",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-k8s-apimachinery",
+    "version": "0.31.4-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-k8s-client-go",
+    "version": "0.31.4-2",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-k8s-kube-openapi",
+    "version": "0.0~git20231214.ab13479-3",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-k8s-sigs-structured-merge-diff",
+    "version": "4.4.1+ds1-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-k8s-utils",
+    "version": "0.0~git20241210.24370be-1",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  },
+  {
+    "source": "golang-opentelemetry-otel",
+    "version": "1.31.0-3",
+    "required_by": [
+      [
+        "docker-compose",
+        "Static-Built-Using"
+      ]
+    ]
+  }
+]

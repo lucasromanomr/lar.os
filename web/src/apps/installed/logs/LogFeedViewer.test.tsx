@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { t } from "@/i18n";
 import type { ViewLine } from "./logFeed";
 import { cleanLogText } from "./logRows";
-import { logDay, logTime } from "./logTime";
+import { defaultLogDates } from "./logTime";
 import { LogFeedViewer } from "./LogFeedViewer";
 import { saveFile } from "./saveFile";
 
@@ -31,15 +31,15 @@ it("shows one clock, dated rows, fields, origins and a repeat badge, and copies 
     const log = await screen.findByRole("region", { name: t("installed.logs") });
     const row = (await within(log).findByText(first.text)).closest("li");
     if (!row) throw new Error("Missing log row");
-    const at = logTime(first.at);
-    const last = logTime(repeat.at);
+    const at = defaultLogDates.time(first.at);
+    const last = defaultLogDates.time(repeat.at);
     expect(within(row).getByText(at?.clock ?? "").getAttribute("datetime")).toBe(first.at);
     expect(within(row).getByTitle(first.target ?? "").textContent).toBe("store_wiring");
     expect(within(row).getByText(t("installed.logsLevel.info"))).toBeTruthy();
     expect(within(row).getByText("266")).toBeTruthy();
     expect(within(row).getByTitle(t("installed.logsRange", { first: at?.full ?? "", last: last?.full ?? "" })).textContent).toBe("×2");
-    expect(within(log).getByText(logDay(first.at) ?? "")).toBeTruthy();
-    expect(within(log).getByText(logDay(system.at) ?? "")).toBeTruthy();
+    expect(within(log).getByText(defaultLogDates.day(first.at) ?? "")).toBeTruthy();
+    expect(within(log).getByText(defaultLogDates.day(system.at) ?? "")).toBeTruthy();
     expect(within(log).getByText(t("installed.logsSystem"))).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: t("installed.logsCopy") }));

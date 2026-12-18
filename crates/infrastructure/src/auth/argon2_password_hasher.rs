@@ -8,7 +8,7 @@ use tokio::sync::Semaphore;
 
 /// Argon2id with the library's default parameters, run off the async threads.
 /// Also checks scrypt PHC strings (`$scrypt$...`), the format accounts imported
-/// from Home io arrive in (see `docs/features/migration.md`).
+/// from the previous installation arrive in (see `docs/features/migration.md`).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Argon2PasswordHasher;
 

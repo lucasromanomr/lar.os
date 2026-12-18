@@ -1,4 +1,4 @@
-//! Trial mode (`LAR_TRIAL`): LarOS runs next to Home io on the same machine, so
+//! Trial mode (`LAR_TRIAL`): LarOS runs next to an existing installation on the same machine, so
 //! every request that would change the machine itself is refused with
 //! `403 { "code": "trial_mode" }`. Changes that stay inside LarOS's own data
 //! (files, apps installed through LarOS, settings other than the time zone,
@@ -39,19 +39,19 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 /// - **Power**: restart, shut down and the power schedule act on the machine.
 ///   Wake-on-LAN devices and energy prices are LarOS's own records.
 /// - **Shares**: every write. Share changes rewrite LarOS's include file and
-///   make Samba reload its whole configuration (Home io's included); the SMB
-///   password route writes the system Samba user database Home io shares; and
-///   `POST /api/v1/shares/setup` edits the `smb.conf` Home io serves from.
+///   make Samba reload its whole configuration (the previous installation's included); the SMB
+///   password route writes the system Samba user database the previous installation shares; and
+///   `POST /api/v1/shares/setup` edits the `smb.conf` the previous installation serves from.
 /// - **Tailscale**: every write. The client and its `serve` config belong to
-///   the machine, and Home io can drive the same `tailscaled`.
+///   the machine, and the previous installation can drive the same `tailscaled`.
 /// - **SSH**: every write. Starting, stopping or limiting `sshd` changes how
-///   everyone reaches the machine, Home io's owner included.
+///   everyone reaches the machine, the previous installation's owner included.
 /// - **WireGuard**: every write. LarOS's VPN adds an interface, firewall
 ///   rules and IP forwarding to the machine.
 /// - **Virtual machines**: every write. libvirt's system connection is shared
-///   with Home io, whose machines LarOS lists next to its own.
+///   with the previous installation, whose machines LarOS lists next to its own.
 /// - **Docker space**: the cleanup and the weekly cleanup switch. Docker is
-///   shared with Home io, whose stopped containers and images LarOS cannot
+///   shared with the previous installation, whose stopped containers and images LarOS cannot
 ///   tell apart from leftovers. The preview only reads, so it stays allowed.
 /// - **UPS**: the setup installs NUT and rewrites `/etc/nut`. Its settings are
 ///   LarOS's own record, so they stay allowed.

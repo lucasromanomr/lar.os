@@ -1,0 +1,10 @@
+{
+  "en": {
+    "app.unreachable": "LarOS could not start. Try loading it again.",
+    "common.retry": "Try again"
+  },
+  "pt-BR": {
+    "app.unreachable": "Não foi possível iniciar o LarOS. Tente carregá-lo de novo.",
+    "common.retry": "Tentar de novo"
+  }
+}

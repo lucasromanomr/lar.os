@@ -1,6 +1,7 @@
 import { Boxes, LayoutGrid } from "@/design/icons";
 import { AppIcon } from "@/design";
 import { t } from "@/i18n";
+import { PresenceIcon } from "@/lib/appJobs/PresenceIcon";
 import type { WidgetSize } from "../../../handheld/home/widgetModel";
 import { type AppIconEntry, iconFacts, useAppIcons } from "../../../common/presence/useAppIcons";
 import { Widget } from "../Widget";
@@ -14,7 +15,9 @@ function Row({ entry }: { entry: AppIconEntry }) {
   const facts = iconFacts(entry);
   return (
     <li className={styles.row}>
-      <AppIcon icon={Boxes} tone="indigo" size={22} src={facts.src} />
+      <PresenceIcon compact presence={facts.presence} progress={facts.progress} ghost={facts.ghost}>
+        <AppIcon icon={Boxes} tone="indigo" size={22} src={facts.src} />
+      </PresenceIcon>
       <span className={styles.rowName}>{facts.name}</span>
       <span className={styles.status}>
         <span className={styles.rowValue}>{t(`presence.${facts.presence}`)}</span>

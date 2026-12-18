@@ -14,7 +14,7 @@ export function JobProgress({ job, compact }: { job: JobDto; compact?: boolean }
       : "";
   return (
     <div className={compact ? styles.compact : styles.progress}>
-      <ProgressBar percent={percent(job)} label={phase} kind="accent" />
+      <ProgressBar percent={job.progress > 0 ? percent(job) : null} label={phase} kind="accent" />
       <p className={styles.text}>
         <span>{phase}</span>
         {!compact && bytes && <span className={styles.muted}>{bytes}</span>}

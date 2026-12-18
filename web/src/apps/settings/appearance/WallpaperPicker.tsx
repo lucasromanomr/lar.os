@@ -61,7 +61,7 @@ export function WallpaperPicker({ selected }: { selected: WallpaperDto }) {
   const selectedId = selected.kind === "builtin" ? selected.id : null;
 
   return (
-    <ListGroup title={t("wallpaper.title")} footer={error ? <span role="alert" className={styles.error}>{error}</span> : t("wallpaper.hint")}>
+    <ListGroup anchor="wallpaper.title" title={t("wallpaper.title")} footer={error ? <span role="alert" className={styles.error}>{error}</span> : t("wallpaper.hint")}>
       <div className={styles.picker}>
         {CATEGORIES.map((category) => (
           <WallpaperRow key={category} title={t(TITLES[category])}>

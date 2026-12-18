@@ -22,7 +22,7 @@ const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
 const FIRST_CHECK: Duration = Duration::from_secs(10 * 60);
 
 /// The feature's state and its background loop. In trial mode the loop is
-/// not started: Docker is shared with Home io there.
+/// not started: Docker is shared with the previous installation there.
 pub fn build(
     rt: &AppsRuntime,
     db: SqlitePool,

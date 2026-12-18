@@ -35,8 +35,9 @@ impl GetAppVersions {
     pub async fn execute(&self, id: &AppId) -> Result<AppVersions, DomainError> {
         super::require(self.rt.repo.as_ref(), id).await?;
         let base = current_file(&self.rt, id).await?;
-        let policy = self.rt.settings.get(id).await?.image_policy;
-        let mut services = describe(&self.rt, &base, &policy).await?;
+        let settings = self.rt.settings.get(id).await?;
+        let tagged = base.with_image_tags(&settings.overrides.image_tags);
+        let mut services = describe(&self.rt, &tagged, &settings.image_policy).await?;
         let found = self.check.last().into_iter().find(|u| &u.app_id == id);
         for s in &mut services {
             s.available = found
@@ -46,7 +47,7 @@ impl GetAppVersions {
                 .and_then(|f| f.available.clone());
         }
         Ok(AppVersions {
-            pinned: policy.is_pinned(),
+            pinned: settings.image_policy.is_pinned(),
             services,
         })
     }

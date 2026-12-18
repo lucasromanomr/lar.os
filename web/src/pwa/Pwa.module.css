@@ -32,7 +32,7 @@
   display: grid;
   flex: 1;
   min-width: 0;
-  font-size: var(--text-subheadline);
+  font-size: var(--text-callout);
 }
 
 .hint {

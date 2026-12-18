@@ -1,8 +1,14 @@
-import { CircleAlert } from "@/design/icons";
+import { Screenshots } from "./Screenshots";
+import { StoreVerification } from "./StoreVerification";
+import { StoreGuide } from "./StoreGuide";
+import { SELECTION, selectionGuide } from "./selection";
+import { sameRecipe, useSavedApps } from "./SavedApps";
+import { CircleAlert, FolderPin, Check } from "@/design/icons";
 import { storeApi, type StoreAppDto } from "@/api/apps";
-import { AppIcon, Badge, Button, Card, EmptyState, LoadingView, Section } from "@/design";
+import { StoreIcon } from "./StoreIcon";
+import { Badge, Button, Card, EmptyState, LoadingView, Section } from "@/design";
 import { t } from "@/i18n";
-import { useContext } from "react";
+import { lazy, Suspense, useContext } from "react";
 import { DetailFacts } from "./DetailFacts";
 import { SourcesContext } from "./installed";
 import { SimilarApps } from "./SimilarApps";
@@ -10,6 +16,8 @@ import { GetButton } from "./GetButton";
 import { appGlyph, categoryName, paragraphs } from "./logic";
 import { useAsync } from "@/lib/useAsync";
 import styles from "./Detail.module.css";
+
+const DirectoryLinks = lazy(() => import("./DirectoryLinks").then((module) => ({ default: module.DirectoryLinks })));
 
 /** Product page of one app: header band, screenshots, description, what's new, facts and similar apps. */
 export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: string) => void }) {
@@ -22,24 +30,35 @@ export function AppDetail({ id, onOpenApp }: { id: string; onOpenApp: (id: strin
 }
 
 function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: string) => void }) {
+  const { items, toggle, temporary } = useSavedApps();
+  const saved = items.some((item) => sameRecipe(item, app));
   const glyph = appGlyph(app.category);
+  const guide = selectionGuide(app);
+  const images = app.screenshots.length || !app.thumbnail ? app.screenshots : [app.thumbnail];
   const thirdParty = useContext(SourcesContext).get(app.storeId)?.builtin === false;
   return (
     <article className={styles.detail}>
       <header className={`${styles.band} sq`} data-tone={glyph.tone}>
         <div className={styles.hero}>
           <span className={styles.icon}>
-            <AppIcon icon={glyph.icon} tone={glyph.tone} size={112} src={app.icon || null} className={styles.iconTile} />
+            <StoreIcon app={app} size={112} className={styles.iconTile} />
           </span>
           <div className={styles.heroText}>
             <h2 className={styles.name}>{app.name}</h2>
             <p className={styles.tagline}>{app.tagline}</p>
             <p className={styles.developer}>
               {app.developer || app.author}
+              {app.storeId === SELECTION && <Badge className={styles.sourceBadge}>{t("apps.store.selection")}</Badge>}
               {thirdParty && <Badge className={styles.sourceBadge}>{t("apps.store.sources.thirdParty")}</Badge>}
             </p>
             <div className={styles.heroActions}>
               <GetButton app={app} size="md" />
+              <Button aria-pressed={saved} title={t(saved ? "apps.store.saved.removeNamed" : "apps.store.saved.addHint", { name: app.name })}
+                variant={saved ? "plain" : "secondary"} icon={saved ? <Check className={styles.saved} aria-hidden="true" /> : <FolderPin aria-hidden="true" />}
+                onClick={() => toggle(app)}>
+                {t(saved ? "apps.store.saved.on" : "apps.store.saved.add")}
+              </Button>
+              {temporary && <span role="status">{t("apps.store.saved.temporary")}</span>}
             </div>
           </div>
         </div>
@@ -50,15 +69,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
         </dl>
       </header>
 
-      {app.screenshots.length > 0 && (
-        <ul className={styles.shots} aria-label={t("apps.store.screenshots")}>
-          {app.screenshots.map((src) => (
-            <li key={src} className={`${styles.shot} sq`}>
-              <img src={src} alt="" loading="lazy" />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Screenshots images={images} name={app.name} captions={guide?.captions} />
 
       {app.description && (
         <Section inset={false} title={t("apps.store.about")}>
@@ -70,6 +81,13 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
         </Section>
       )}
 
+      {guide && <StoreGuide guide={guide} />}
+      {app.storeId === SELECTION && !guide && (
+        <Suspense fallback={null}>
+          <DirectoryLinks app={app} onOpenApp={onOpenApp} />
+        </Suspense>
+      )}
+
       {app.releaseNotes && (
         <Section inset={false} title={t("apps.store.whatsNew")}>
           <Card>
@@ -79,6 +97,7 @@ function DetailBody({ app, onOpenApp }: { app: StoreAppDto; onOpenApp: (id: stri
         </Section>
       )}
 
+      <StoreVerification app={app} />
       <DetailFacts app={app} />
       <SimilarApps app={app} onOpenApp={onOpenApp} />
     </article>

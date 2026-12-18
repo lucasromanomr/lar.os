@@ -4,7 +4,7 @@
 - Date: 2026-12-10
 
 ## Context
-Lucas asked whether parts of LarOS should become separate, reusable modules, while keeping one monorepo. Several pieces solve general problems that have nothing to do with LarOS's domain: reading `/proc`, parsing the CasaOS store format, rendering Docker Compose files, talking to the Docker Engine, the reverse-proxy core, reading Home io / CasaOS / umbrelOS data for migration. Today they live inside `lar-infrastructure`, mixed with LarOS-specific adapters. That crate will keep growing with every feature, which slows builds and makes these pieces hard to reuse or test alone.
+Lucas asked whether parts of LarOS should become separate, reusable modules, while keeping one monorepo. Several pieces solve general problems that have nothing to do with LarOS's domain: reading `/proc`, parsing catalog archives, rendering Docker Compose files, talking to the Docker Engine, the reverse-proxy core, reading external data for migration. Today they live inside `lar-infrastructure`, mixed with LarOS-specific adapters. That crate will keep growing with every feature, which slows builds and makes these pieces hard to reuse or test alone.
 
 ## Decision
 1. **One monorepo, two kinds of crates.**
@@ -29,9 +29,9 @@ Lucas asked whether parts of LarOS should become separate, reusable modules, whi
 |---|---|---|
 | `lar-procfs` | `/proc` readers for CPU, memory, network, processes | system monitor, future LarOS usage card |
 | `lar-compose` | Compose YAML model, variable substitution, path and port rewriting | apps install, custom apps, migration |
-| `lar-casaos-store` | CasaOS AppStore archive and `x-casaos` parser | store, CasaOS migration |
+| `lar-store-archive` | Compose archive and metadata parser | store and migration |
 | `lar-docker` | Docker Engine client wrapper (containers, stats, logs, events) | apps, migration (adopting containers) |
-| `lar-importers` | Readers for Home io, CasaOS, umbrelOS and ZimaOS data | migration |
+| `lar-importers` | Readers for existing installations | migration |
 | `lar-proxy` | Host-based reverse proxy core and forward-auth hook | gateway |
 | `lar-totp` | RFC 6238 one-time codes, base32 keys, `otpauth://` URIs | two-factor sign-in |
 | `lar-webauthn` | WebAuthn registration and assertion checks, minimal CBOR, COSE keys (ring) | passkeys |

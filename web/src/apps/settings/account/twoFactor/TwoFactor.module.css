@@ -33,7 +33,8 @@
   gap: var(--space-1) var(--space-4);
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: var(--fill);
   font-family: var(--font-mono);
   font-size: var(--text-callout);

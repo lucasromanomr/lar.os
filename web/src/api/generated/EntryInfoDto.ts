@@ -11,4 +11,4 @@ folders: number, bytes: number,
 /**
  * The walk stopped early; the numbers are a lower bound.
  */
-truncated: boolean, };
+truncated: boolean, mountedBy?: Array<string>, };

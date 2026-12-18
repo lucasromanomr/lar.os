@@ -7,18 +7,17 @@
 /** Cell size and where the grid starts, in CSS px; matches the link column. */
 export const CELL = { w: 96, h: 104 };
 export const ORIGIN = { x: 16, y: 76 };
-/** Space kept free under the grid for the Dock. */
-const BOTTOM = 100;
+export const ADD_LINK_CELL = { col: 0, row: 0 };
 
 export type Point = { x: number; y: number };
 export type Cell = { col: number; row: number };
 export type Grid = { cols: number; rows: number };
 
-/** How many cells of `scale` times the base size fit on a desktop of this size (at least one of each). */
+/** Counts whole scaled cells in the measured desktop area, which already excludes the Dock. */
 export function gridFor(width: number, height: number, scale = 1): Grid {
   return {
-    cols: Math.max(1, Math.floor((width - ORIGIN.x) / (CELL.w * scale))),
-    rows: Math.max(1, Math.floor((height - ORIGIN.y - BOTTOM * scale) / (CELL.h * scale))),
+    cols: Math.max(0, Math.floor((width - ORIGIN.x) / (CELL.w * scale))),
+    rows: Math.max(0, Math.floor((height - ORIGIN.y) / (CELL.h * scale))),
   };
 }
 
@@ -27,6 +26,17 @@ export const cellToPoint = ({ col, row }: Cell): Point => ({ x: ORIGIN.x + col *
 
 /** Where a cell starts on screen, with cells `scale` times the base size. */
 export const cellToScreen = ({ col, row }: Cell, scale: number): Point => ({ x: ORIGIN.x + col * CELL.w * scale, y: ORIGIN.y + row * CELL.h * scale });
+
+/** The whole cell, including its gutter, in the same coordinates as desktop widgets. */
+export const cellBounds = (cell: Cell, scale: number) => ({ ...cellToScreen(cell, scale), w: CELL.w * scale, h: CELL.h * scale });
+
+/** Cells touched by a widget are unavailable to icons at any icon size. */
+export function coveredCells(grid: Grid, scale: number, boxes: readonly (Point & { w: number; h: number })[]): Cell[] {
+  return firstCells(grid.cols * grid.rows, grid).filter((cell) => {
+    const { x, y, w, h } = cellBounds(cell, scale);
+    return boxes.some((box) => x < box.x + box.w && box.x < x + w && y < box.y + box.h && box.y < y + h);
+  });
+}
 
 /** A point on screen (cells `scale` times the base size) in the unscaled pixels of `pointToCell`. */
 export const screenToPoint = ({ x, y }: Point, scale: number): Point => ({ x: ORIGIN.x + (x - ORIGIN.x) / scale, y: ORIGIN.y + (y - ORIGIN.y) / scale });

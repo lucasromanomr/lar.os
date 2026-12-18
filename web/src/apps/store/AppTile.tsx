@@ -1,35 +1,59 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { StoreAppSummaryDto } from "@/api/apps";
-import { AppIcon } from "@/design";
+import { Card } from "@/design";
 import { ShieldAlert } from "@/design/icons";
 import { t } from "@/i18n";
 import { GetButton } from "./GetButton";
-import { appGlyph } from "./logic";
+import { categoryName } from "./logic";
+import { SELECTION } from "./selection";
+import { StoreIcon } from "./StoreIcon";
 import styles from "./Tile.module.css";
 
-/** One app in a list or grid: logo, name (with a shield when it asks for system access), tagline and the Get/Open button. */
-export function AppTile({ app, index, onOpen }: { app: StoreAppSummaryDto; index: number; onOpen: (id: string) => void }) {
-  const glyph = appGlyph(app.category);
+type Props = {
+  app: StoreAppSummaryDto;
+  index: number;
+  onOpen: (id: string) => void;
+  /** Optional setup guide alongside the standard install action. */
+  children?: ReactNode;
+};
+
+/** One catalog entry. Opening the product page and starting a job are independent actions. */
+export function AppTile({ app, index, onOpen, children }: Props) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const preview = app.thumbnail && app.thumbnail !== failed ? app.thumbnail : null;
   return (
-    <li className={`${styles.tile} sq enter-stagger`} style={{ "--i": index } as CSSProperties}>
+    <Card as="li" padding="sm" aria-label={app.name} className={`${styles.tile} enter-stagger`} style={{ "--i": index } as CSSProperties}>
       <button type="button" className={styles.main} onClick={() => onOpen(app.id)}>
-        <span className={styles.icon}>
-          <AppIcon icon={glyph.icon} tone={glyph.tone} size={56} src={app.icon || null} />
-        </span>
-        <span className={styles.text}>
-          <span className={styles.nameRow}>
-            <span className={styles.name}>{app.name}</span>
-            {app.systemAccess && (
-              <span className={styles.access} role="img" aria-label={t("apps.store.systemAccess.badge")} title={t("apps.store.systemAccess.badge")}>
-                <ShieldAlert aria-hidden="true" />
-              </span>
-            )}
+        {preview && (
+          <span className={`${styles.preview} sq`}>
+            <img src={preview} loading="lazy" decoding="async" alt="" referrerPolicy="no-referrer" onError={() => setFailed(preview)} />
           </span>
-          <span className={styles.tagline}>{app.tagline || app.developer}</span>
+        )}
+        <span className={styles.identity}>
+          <StoreIcon app={app} size={44} />
+          <span className={styles.text}>
+            <span className={styles.nameRow}>
+              <span className={styles.name}>{app.name}</span>
+              {app.systemAccess && (
+                <span className={styles.access} role="img" aria-label={t("apps.store.systemAccess.badge")} title={t("apps.store.systemAccess.badge")}>
+                  <ShieldAlert aria-hidden="true" />
+                </span>
+              )}
+            </span>
+            {app.developer && <span className={styles.developer}>{t("apps.store.by", { developer: app.developer })}</span>}
+          </span>
         </span>
+        {app.tagline && <span className={styles.tagline}>{app.tagline}</span>}
       </button>
-      <GetButton app={app} />
-    </li>
+      <div className={styles.actions}>
+        <span className={styles.meta}>
+          <strong>{[app.storeId === SELECTION && t("apps.store.selection.short"), categoryName(app.category)].filter(Boolean).join(" · ")}</strong>
+          {app.version && t("apps.store.versionN", { version: app.version })}
+        </span>
+        <GetButton app={app} />
+      </div>
+      {children}
+    </Card>
   );
 }
 

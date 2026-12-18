@@ -3,6 +3,8 @@
 ## Goal
 Show, in the LarOS interface, how the server is doing right now: how much processor and memory is in use, how much space is left on each disk, how much traffic goes through each network interface, the board temperature and which processes are running. The target is the Raspberry Pi 5, so collection has to be cheap.
 
+In app views up to 480 px wide, the Overview, Apps, Processes and Disks controls use two columns. The keyboard arrow keys move through the sections in reading order.
+
 ## Routes
 All live under `/api/v1/system` and, like the rest of `/api/v1`, require a session once login exists.
 
@@ -94,6 +96,8 @@ The Monitor's Apps tab lists every installed app with its CPU, memory and networ
 
 ### History
 The Overview has a period switch: **Live** (the last samples of this session, as before), **1 hour**, **1 day** and **1 week**. With a period chosen, each card's chart and its "average · peak" line cover that period; the big numbers stay live. A fifth card, **LarOS itself**, shows how much CPU and memory the LarOS process uses, so the owner can see what the server software costs the Pi.
+
+**Server health** brings three checks together with links to the related Settings pages. Storage highlights the fullest measured filesystem at 80% usage or more, and the critical level starts at 90%. Backups flag unavailable tooling, no plans or runs, unsuccessful runs or tests, and scheduled plans whose last successful run is at least two days old for daily plans or eight days old for weekly plans. Public access counts LarOS-managed Cloudflare publications and Tailscale Funnel entries. The count is a configuration check. Actual reachability can depend on DNS and other network settings. Missing and failed readings are labeled, and readings are refreshed only while the Overview is open.
 - A background task records one point a minute in the `system_history` table: CPU share, memory used (as a share of the total), the highest temperature (or none), download and upload of all interfaces together (loopback excluded), and LarOS's own CPU share and resident memory.
 - The task has its own metrics probe, so each point is the average of the whole minute and not of the time since some screen last asked. The first tick only primes the probes; the first point is stored a minute later.
 - LarOS's own CPU share is its jiffies (`/proc/self/stat`) over the machine's (`/proc/stat`) since the previous reading, the same rule the Processes tab uses: one full core on a 4-core Pi is 25%. Memory is `VmRSS` from `/proc/self/status`.

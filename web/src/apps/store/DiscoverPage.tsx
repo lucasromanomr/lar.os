@@ -1,5 +1,7 @@
+import { SourcesContext } from "./installed";
+import { editorialPick, SELECTION } from "./selection";
 import { CloudOff, RefreshCw } from "@/design/icons";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { storeApi, type StoreHomeDto } from "@/api/apps";
 import { Button, EmptyState, Section } from "@/design";
 import { t } from "@/i18n";
@@ -25,11 +27,29 @@ const PHONE_RECENT = 6;
 
 /** Front page: on phones the lists and categories as chips, then featured cards, recommended and recently updated apps. */
 export function DiscoverPage({ home, counts, onOpenApp, onNavigate, onRefreshed, showCategories }: Props) {
-  if (home.fetchedAt === null) return <NeverFetched onRefreshed={onRefreshed} />;
+  const sources = useContext(SourcesContext);
+  const local = home.featured.filter(editorialPick);
+  const highlights = local.filter((app) => app.id === "laros--excalidraw" || app.id === "laros--memos");
+  const more = local.filter((app) => !highlights.includes(app));
+  const community = home.featured.filter((app) => app.storeId !== SELECTION);
+  const waiting = home.fetchedAt === null && [...sources.values()].some((s) => s.enabled && s.id !== SELECTION);
   return (
     <div className={styles.page}>
       {showCategories && <CategoryChips categories={home.categories} counts={counts} onNavigate={onNavigate} />}
-      {home.featured.length > 0 && <FeaturedShelf apps={home.featured} onOpen={onOpenApp} />}
+      {local.length > 0 && (
+        <Section inset={false} title={t("apps.store.selection")} action={
+          <Button variant="plain" size="sm" onClick={() => onNavigate({ kind: "directory", category: "", query: "" })}>{t("apps.store.directory")}</Button>
+        }>
+          {highlights.length > 0 && <FeaturedShelf apps={highlights} onOpen={onOpenApp} />}
+          {more.length > 0 && <AppGrid apps={more} onOpen={onOpenApp} />}
+        </Section>
+      )}
+      {community.length > 0 && (
+        <Section inset={false} title={t("apps.store.known.builtin")}>
+          <FeaturedShelf apps={community} onOpen={onOpenApp} />
+        </Section>
+      )}
+      {(waiting || (home.fetchedAt === null && !local.length)) && <NeverFetched onRefreshed={onRefreshed} />}
       {home.recommended.length > 0 && (
         <Section inset={false} title={t("apps.store.recommended")}>
           <AppGrid apps={home.recommended} onOpen={onOpenApp} />
@@ -51,7 +71,7 @@ function NeverFetched({ onRefreshed }: { onRefreshed: () => void }) {
   const refresh = () => {
     setBusy(true);
     storeApi.refresh().then(
-      () => onRefreshed(),
+      () => (setBusy(false), onRefreshed()),
       () => (setFailed(true), setBusy(false)),
     );
   };

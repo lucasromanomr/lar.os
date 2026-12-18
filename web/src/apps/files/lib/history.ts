@@ -36,3 +36,17 @@ export function back(history: History): History {
 export function forward(history: History): History {
   return history.index < history.stack.length - 1 ? { ...history, index: history.index + 1 } : history;
 }
+
+/** Remove hidden Recents visits, staying at the current place or the previous visible one. */
+export function withoutRecents(history: History): History {
+  if (!history.stack.some((location) => location.kind === "recents")) return history;
+  const stack: Location[] = [];
+  let index = 0;
+  history.stack.forEach((location, position) => {
+    if (location.kind === "recents") return;
+    const last = stack.at(-1);
+    if (!last || !sameLocation(last, location)) stack.push(location);
+    if (position <= history.index) index = stack.length - 1;
+  });
+  return stack.length ? { stack, index } : startHistory();
+}

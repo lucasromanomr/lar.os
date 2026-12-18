@@ -5,3 +5,8 @@ import { snapshot, subscribe, type AppEventsState } from "./appEvents";
 export function useAppEvents(): AppEventsState {
   return useSyncExternalStore(subscribe, snapshot);
 }
+
+/** Subscribe just to this app, so a transfer does not redraw the entire catalog. */
+export function useAppJob(appId: string) {
+  return useSyncExternalStore(subscribe, () => snapshot().jobs.get(appId));
+}

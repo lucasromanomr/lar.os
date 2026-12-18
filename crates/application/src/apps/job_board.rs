@@ -43,7 +43,23 @@ impl std::fmt::Debug for JobBoard {
     }
 }
 
+/// Excludes a control action or a policy write from running concurrently with an app job.
+pub(super) struct AppReservation(Arc<JobBoard>, AppId);
+
+impl Drop for AppReservation {
+    fn drop(&mut self) {
+        self.0.lock().busy.remove(&self.1);
+    }
+}
+
 impl JobBoard {
+    pub(super) fn reserve(self: &Arc<Self>, app: &AppId) -> Result<AppReservation, DomainError> {
+        if !self.lock().busy.insert(app.clone()) {
+            return Err(DomainError::conflict("app_busy", "an app job is in progress").with("app", app));
+        }
+        Ok(AppReservation(self.clone(), app.clone()))
+    }
+
     /// A board that announces jobs on `events` and their log lines on `logs`.
     pub fn new(events: Arc<dyn AppEvents>, logs: Arc<dyn JobLogFeed>) -> Arc<Self> {
         Arc::new(Self {

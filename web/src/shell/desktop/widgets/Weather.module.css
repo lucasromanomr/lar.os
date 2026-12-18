@@ -41,7 +41,7 @@
 .summary {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--space-0-25);
   min-width: 0;
 }
 
@@ -68,7 +68,7 @@
 .details {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: 11px;
   font-weight: var(--weight-medium);
   color: var(--label-2);
@@ -84,7 +84,7 @@
 .hours {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 2px;
+  gap: var(--space-0-5);
   margin: 0;
   padding: var(--space-2) 0 0;
   list-style: none;
@@ -95,7 +95,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-0-75);
   font-size: 11px;
 }
 
@@ -117,7 +117,7 @@
 .days {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
   padding: var(--space-2) 0 0;
   list-style: none;
@@ -156,5 +156,5 @@
 .min {
   color: var(--label-2);
   font-weight: var(--weight-medium);
-  margin-right: 6px;
+  margin-right: var(--space-1-5);
 }

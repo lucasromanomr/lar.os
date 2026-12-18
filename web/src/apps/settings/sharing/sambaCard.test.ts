@@ -34,7 +34,7 @@ describe("samba card state", () => {
     });
   });
 
-  it("in trial mode explains Home io instead of offering setup", () => {
+  it("in trial mode explains the existing installation instead of offering setup", () => {
     expect(sambaCardState(needs, true, idle)).toEqual({ kind: "trial" });
     expect(sambaCardState(needs, true, { kind: "failed", reason: "generic" })).toEqual({ kind: "trial" });
     expect(sambaCardState(running, true, idle)).toEqual({ kind: "running" });

@@ -1,0 +1,4 @@
+interface:
+  display_name: "LarOS UI"
+  short_description: "Match LarOS components, tokens and responsive layouts"
+  default_prompt: "Use $laros-ui to update this screen consistently with the rest of LarOS."

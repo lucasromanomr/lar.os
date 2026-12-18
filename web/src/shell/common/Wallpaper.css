@@ -7,17 +7,17 @@
  * The colour under the picture is the colour along its top (wallpaperTint.ts).
  */
 :root[data-wallpaper="default"] {
-  background: url("/wallpapers/lar-day.svg") center / cover no-repeat, var(--wallpaper-tint, #e9b88f);
+  background: url("/wallpapers/lar-day.svg") center / cover no-repeat, var(--wallpaper-tint, var(--wallpaper-day));
 }
 
 @media (prefers-color-scheme: dark) {
   :root[data-wallpaper="default"]:not([data-theme="light"]) {
-    background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, #141a2e);
+    background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, var(--wallpaper-night));
   }
 }
 
 :root[data-wallpaper="default"][data-theme="dark"] {
-  background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, #141a2e);
+  background: url("/wallpapers/lar-night.svg") center / cover no-repeat, var(--wallpaper-tint, var(--wallpaper-night));
 }
 
 /*
@@ -25,5 +25,5 @@
  * only match the default, so the system's dark mode under Auto can't win over the choice.
  */
 :root[data-wallpaper="custom"] {
-  background: var(--wallpaper-image) center / cover no-repeat, var(--wallpaper-tint, #1c2230);
+  background: var(--wallpaper-image) center / cover no-repeat, var(--wallpaper-tint, var(--wallpaper-custom));
 }

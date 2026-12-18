@@ -20,7 +20,7 @@ export function AccountPage() {
   return (
     <div className={shared.page}>
       <ProfileHero profile={profile} action={action} />
-      <ListGroup title={t("settings.account.profile")} footer={action.error ?? undefined}>
+      <ListGroup anchor="settings.account.profile" title={t("settings.account.profile")} footer={action.error ?? undefined}>
         <NameRow profile={profile} action={action} />
       </ListGroup>
       {/* A new password signs out every other browser, so the list reloads. */}

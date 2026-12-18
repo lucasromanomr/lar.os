@@ -13,6 +13,6 @@ describe("TimeZoneRow", () => {
     render(<TimeZoneRow timezone="America/Sao_Paulo" locked />);
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByText("America/Sao Paulo")).toBeTruthy();
-    expect(screen.getByText("Set by Home io while LarOS runs in trial mode.")).toBeTruthy();
+    expect(screen.getByText("The server controls the time zone during the trial.")).toBeTruthy();
   });
 });

@@ -2,7 +2,8 @@
   --sq-r: var(--radius-md);
   margin: 0;
   padding: var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: var(--fill);
   font-family: var(--font-mono);
   font-size: var(--text-footnote);

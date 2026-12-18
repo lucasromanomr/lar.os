@@ -1,8 +1,7 @@
 # Testing
 
-Every layer of LarOS has unit tests, and both suites run locally with one command before a PR
-(the repository has no CI service; see AGENTS.md section 9). This page says where tests live,
-how to run them, what coverage looks like today and the rules for new code.
+Every layer of LarOS has unit tests. Run both suites locally before a PR. GitHub Actions
+runs the same `server` and `web` checks on every PR (see AGENTS.md section 9).
 
 ## How tests are organised
 
@@ -17,6 +16,7 @@ how to run them, what coverage looks like today and the rules for new code.
 | Web logic | `*.test.ts` next to the file | Pure functions and stores with Vitest. |
 | Web hooks | `*.test.ts` next to the hook | `renderHook` from Testing Library; the network is faked with `setTransport` (`web/src/api/client.ts`), `vi.spyOn(<feature>Api, ...)` or `vi.mock`. |
 | Web components | `*.test.tsx` next to the component | Testing Library: what the user sees and does (roles, labels, keyboard), with text looked up through `t(...)`. |
+| Web browser | `web/e2e/*.e2e.ts` | Chromium checks first-run keyboard use and layout at 390, 820 and 1440 px, language selection, and retry after a failed language asset request. |
 
 Tests that need a browser DOM start with `// @vitest-environment happy-dom`; the rest run in Node.
 happy-dom does no layout, so tests stub `getBoundingClientRect` or `ResizeObserver` when a
@@ -27,7 +27,13 @@ component measures itself.
 | Command | What it runs | When |
 |---|---|---|
 | `scripts/test.sh` | `cargo test --workspace`, then `npm test` in `web/` | While working: fast feedback, no fmt, clippy or build. Extra arguments go to `cargo test` (`scripts/test.sh files::`). |
-| `scripts/ci.sh` | fmt, clippy `-D warnings`, all Rust tests, architecture and migration checks, generated types, web typecheck, lint, tests with the coverage floor, build | Before every PR; the result goes in the PR description. |
+| `scripts/ci.sh` | fmt, clippy `-D warnings`, default Rust tests, architecture and migration checks, generated types, web typecheck, lint, coverage, build and installer fixtures | Before every PR; the result goes in the PR description. |
+| `scripts/ci.sh backups` | Real restic integration tests, including a verified settings copy | Backup, file storage or settings-transfer changes. |
+| `scripts/ci.sh backup-recovery` | Recovery across two trial servers, retry after a failed restore and an offline settings import | Run with restic installed in the system executable path. |
+| `scripts/ci.sh docker` | App install, settings and Compose edits, failed tag and update, rollback and removal on real Docker. An HTTP trial verifies active image tags, reset and notification history without an open browser. | Apps, Store or Compose changes. Run against a disposable daemon. |
+| `scripts/ci.sh uploads` | Member isolation, group revisions, send-only links, direct and resumed HTTP uploads and a non-root Docker reader | Files, request or app access changes. Use a disposable daemon with access to the test's temporary directory. |
+| `scripts/ci.sh installer` | Readiness report, release availability fixtures and the site's bilingual prompt | Installer or site changes. Run `npm ci --prefix web` first. |
+| `npm --prefix web run lint:design -- origin/main` | Design tokens, colors, continuous corners, fields and spacing | Web source, design check and package changes. |
 | `scripts/coverage.sh` | Both suites with coverage | When checking what a change leaves untested. Slow (the server is rebuilt with instrumentation). |
 | `cd web && npm run coverage` | Web tests with coverage and the floor | Web only. |
 
@@ -43,6 +49,46 @@ server (`<target>` is `CARGO_TARGET_DIR`, or `target`), and in `web/coverage/` f
 (git-ignored). Route tests, `tests/` folders and fake ports (`fake.rs`, `fakes*.rs`) are left out
 of the server numbers; the development fake backend (`web/src/api/mock*`) is left out of the web
 numbers.
+
+## Targeted checks in pull requests
+
+The required `server` and `web` jobs always run. They use `scripts/ci-areas.sh` to select
+additional steps from the net changes against the PR base. Shared Rust dependencies,
+migrations and server wiring select both real integrations. A partial checkout that cannot
+compare the base selects the extra checks. Design checks always scan the whole web app.
+
+- The backup step installs restic and rclone. It exercises encrypted downloads and uses a local rclone alias for uploads without cloud credentials.
+- The Docker step needs a reachable daemon and Compose. It runs the app rollback fixture.
+  When restic is available on the server path, the HTTP test also disconnects a backup
+  destination before a tag change, retries the change, recovers a document and checks
+  that the newer version survived. Changes to protected update handling select both
+  the Docker and backup jobs. The Store plan check reports recorded install and restore
+  dates by architecture in the job summary.
+  Tests that install a mutable third-party catalog remain available separately.
+- Changes to the updater, package scripts or Vite entry files and static resources run a web OTA integration.
+  Run `bash scripts/test-package-delta.sh` with zstd, gzip and Python 3.11+ to test the differential
+  download, including modified files and corrupt patches. The interface test builds revision 1,
+  downloads it over loopback, verifies the checksum and restores the original UI
+  in a temporary directory. See [releasing.md](releasing.md#optional-interface-revisions) for the commands.
+- The installer and site step exercises both standalone flags, required backups, the current and
+  previous manifest headers, checksum failures, package availability and the browser clipboard.
+- The web job runs `python3 -B scripts/check-public-copy.py` on every PR. It checks documentation,
+  website content and both translation catalogs against the product names listed in Credits.
+  API identifiers, compatibility aliases and user-provided data are separate from this check.
+- The design step runs on changes to web sources, the checker or the package files.
+  It scans all stylesheets and parses TS/TSX with Vite. It checks static variable references
+  against DS definitions, local declarations, inherited properties and runtime assignments.
+  Color literals belong under `src/design/tokens`. Application forms use public DS fields.
+  File upload controls, hidden inputs and range sliders keep their native semantics.
+  It rejects fixed nonzero spacing outside the token definitions, missing tokens and rounded
+  boxes without a matching continuous corner. Only true circles and square edges are exempt.
+- The browser step runs when the built app or its browser tests change. From `web/`, run
+  `npm ci`, `npx playwright install --with-deps chromium`, `npm run build` and `npm run test:browser`.
+  Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use an installed Chromium. The suite starts Vite
+  preview on `127.0.0.1:4173`. HTML reports are in `web/playwright-report/`, and failed test
+  screenshots and traces are in `web/test-results/`. The app lifecycle test keeps Store and
+  Apps open together and follows one app through download, completion and removal in both
+  windows and the Dock. It uses a controlled event stream without a Docker dependency.
 
 ## Coverage today
 

@@ -37,7 +37,7 @@ describe("page source", () => {
     expect(source).toEqual({ kind: "frame", src: "https://pi.local:41000/web/" });
     expect(frame).toHaveBeenCalledWith("movies", true);
     expect(check.mock.calls[0]?.[0]).toBe("https://pi.local:41000/.lar/frame-check");
-    expect(knownSource("movies")).toEqual(source);
+    expect(knownSource("movies", "http://pi.local:8096/web/", 0)).toEqual(source);
   });
 
   it("falls back to the app's own address when the listener doesn't answer", async () => {
@@ -51,6 +51,17 @@ describe("page source", () => {
     expect(await pageSource("movies", "http://pi.local:8096/", 0, https)).toEqual({ kind: "tab" });
     framing.mockResolvedValue({ framing: "blocked" });
     expect(await pageSource("dns", "https://pi.local:3000/", 0, https)).toEqual({ kind: "tab" });
+  });
+
+  it("keeps distinct paths and fragments when a shortcut shares an app listener", async () => {
+    frame.mockResolvedValue({ port: 41000 });
+    check.mockResolvedValue({ status: 204 });
+    const first = "http://pi.local:8096/a";
+    const second = "http://pi.local:8096/b?q=1#sec";
+    await pageSource("movies", first, 0, https);
+    expect(knownSource("movies", second, 5)).toBeUndefined();
+    expect(await pageSource("movies", second, 10, https)).toEqual({ kind: "frame", src: "https://pi.local:41000/b?q=1#sec" });
+    expect(knownSource("movies", second, 60_011)).toBeUndefined();
   });
 
   it("asks again after a minute only", async () => {

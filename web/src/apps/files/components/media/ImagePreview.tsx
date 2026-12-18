@@ -53,7 +53,7 @@ export function ImagePreview({ images, index, onIndex, onClose, onDownload }: Im
               <Download aria-hidden="true" />
             </IconButton>
           </header>
-          <div className={styles.stage} data-allow-zoom>
+          <div className={styles.stage}>
             {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- zoom is a pointer extra; the image stays fully visible without it */}
             <img key={image.path} className={cx(styles.image, zoomed && styles.zoomed)} style={zoomed ? { transformOrigin: zoom.origin } : undefined}
               src={downloadUrl(image.path, true)} alt={image.name} onDoubleClick={toggleZoom} />

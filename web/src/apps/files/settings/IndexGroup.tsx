@@ -41,7 +41,7 @@ export function IndexGroup() {
   if (hidden) return null;
   const title = t("files.prefs.index");
   return (
-    <ListGroup title={t("files.prefs.search")} footer={t("files.prefs.index.footer")}>
+    <ListGroup anchor="files.prefs.search" title={t("files.prefs.search")} footer={t("files.prefs.index.footer")}>
       <ListRow leading={<AppIcon icon={Search} tone="blue" size={30} />} title={title} subtitle={index ? indexStatus(index) : t("files.prefs.checking")}
         trailing={<Toggle label={title} checked={index?.enabled ?? false} disabled={!index || busy} onChange={change} />} />
       {index?.enabled && (

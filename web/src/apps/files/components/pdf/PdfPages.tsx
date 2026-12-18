@@ -37,7 +37,7 @@ export function PdfPages({ doc, zoom, onPage }: PdfPagesProps) {
   };
   const pages = Array.from({ length: doc.numPages }, (_, i) => i + 1);
   return (
-    <div ref={scroller} className={styles.scroller} onScroll={onScroll} data-allow-zoom>
+    <div ref={scroller} className={styles.scroller} onScroll={onScroll}>
       {first && width > 0 && pages.map((n) => (
         <PdfPage key={n} doc={doc} number={n} width={width} zoom={zoom} first={first} scroller={scroller} />
       ))}

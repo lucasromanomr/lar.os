@@ -1,5 +1,5 @@
-//! Container changes the user adds on top of an app's compose file: host
-//! ports, environment variables, extra folders and labels. They are applied
+//! Container changes the user adds on top of an app's compose file:
+//! image tags, host ports, variables, folders and labels. They are applied
 //! when the file is rendered, so the file itself never changes.
 
 use std::collections::BTreeSet;
@@ -10,10 +10,18 @@ use crate::DomainError;
 /// The user's additions to an app's services. The default adds nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppOverrides {
+    pub image_tags: Vec<ImageTagOverride>,
     pub ports: Vec<PortOverride>,
     pub env: Vec<EnvOverride>,
     pub volumes: Vec<VolumeOverride>,
     pub labels: Vec<LabelOverride>,
+}
+
+/// A literal Docker tag for one service in the app's original repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageTagOverride {
+    pub service: String,
+    pub tag: String,
 }
 
 /// Publishes a container port of `service` on another host port (or adds it).
@@ -80,6 +88,7 @@ impl AppOverrides {
     /// inside one of `roots` (the files root and the app's data folder).
     pub fn check(&self, file: &ComposeFile, roots: &[&str]) -> Result<(), DomainError> {
         let lens = [
+            self.image_tags.len(),
             self.ports.len(),
             self.env.len(),
             self.volumes.len(),
@@ -105,6 +114,7 @@ impl AppOverrides {
                 return Err(DomainError::invalid("app_service_unknown", text).with("service", service));
             }
         }
+        file.check_image_tags(&self.image_tags)?;
         self.check_ports()?;
         self.check_env()?;
         self.check_volumes(roots)?;
@@ -178,8 +188,7 @@ impl AppOverrides {
     fn check_labels(&self) -> Result<(), DomainError> {
         let mut seen = BTreeSet::new();
         for l in &self.labels {
-            let fine = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '/');
-            if l.key.is_empty() || l.key.len() > 256 || !l.key.chars().all(fine) {
+            if !is_label_key(&l.key) {
                 let text = format!("{} is not a valid label", l.key);
                 return Err(DomainError::invalid("app_label_invalid", text).with("key", &l.key));
             }
@@ -199,11 +208,17 @@ impl AppOverrides {
 }
 
 /// `[A-Za-z_][A-Za-z0-9_]*`, at most 256 characters.
-fn is_env_name(name: &str) -> bool {
+pub(super) fn is_env_name(name: &str) -> bool {
     let mut chars = name.chars();
     name.len() <= 256
         && chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Label syntax, including reserved names which are read-only in settings.
+pub(super) fn is_label_key(key: &str) -> bool {
+    let fine = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '/');
+    !key.is_empty() && key.len() <= 256 && key.chars().all(fine)
 }
 
 fn check_value(value: &str) -> Result<(), DomainError> {

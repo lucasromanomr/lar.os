@@ -8,7 +8,13 @@ export function UpdateProgressProvider({ children }: { children: ReactNode }) {
   const { state, show, follow, openChanged, opener } = useUpdateMonitor();
   const hasAttempt = state.attempt !== null;
   const running = state.requesting || state.attempt?.outcome === "running";
-  const actions = useMemo(() => ({ hasAttempt, running, show, follow }), [hasAttempt, running, show, follow]);
+  const startedAt = state.attempt?.startedAt;
+  const outcome = state.attempt?.outcome;
+  const open = state.open;
+  const actions = useMemo(
+    () => ({ hasAttempt, running, show, follow, startedAt, outcome, open }),
+    [hasAttempt, running, show, follow, startedAt, outcome, open],
+  );
   return (
     <UpdateProgressContext.Provider value={actions}>
       {children}

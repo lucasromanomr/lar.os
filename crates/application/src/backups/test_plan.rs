@@ -48,12 +48,12 @@ async fn run_checks(deps: &BackupDeps, plan: &BackupPlan, at: SystemTime) -> Res
         }
     };
     if let Some(pick) = pick_test_snapshot(&snapshots) {
-        test.restored = Some(pick.subject.clone());
         if let Err(e) = deps.engine.test_restore(&repo, &pick.id).await {
             tracing::warn!(error = %e, plan = plan.id.0, "backup: test restore failed");
             test.outcome = fail(failure_code(&e));
             return test;
         }
+        test.restored = Some(pick.subject.clone());
     }
     let expected = subjects(deps, plan).await.unwrap_or_default();
     test.stale = stale_items(&expected, &snapshots, at, plan.settings.schedule.max_age());

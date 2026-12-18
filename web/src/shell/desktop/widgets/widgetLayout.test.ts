@@ -35,6 +35,7 @@ describe("widget layout", () => {
     const storage = spots.find((s) => s.id === "widget:storage");
     const target = dropSpot("widget:uptime", storage?.spot ?? { x: 0, y: 0 }, spots, 1440, 900);
     const others = boxesOf(spots.filter((s) => s.id !== "widget:uptime"));
+    if (!target) throw new Error("Expected a drop target for the uptime widget");
     for (const other of others) expect(touching({ ...target, w: 168, h: 168 }, other)).toBe(false);
   });
 
@@ -43,6 +44,25 @@ describe("widget layout", () => {
     const added = spots.at(-1);
     const others = boxesOf(spots.slice(0, -1));
     for (const other of others) expect(touching({ ...(added?.spot ?? { x: 0, y: 0 }), w: 168, h: 168 }, other)).toBe(false);
-    expect(added?.spot).toEqual({ x: 880, y: 24 });
+    expect(added?.spot).toEqual({ x: 880, y: 76 });
+  });
+
+  it("fits only the widgets with room and avoids the first icon cell", () => {
+    const addTile = { x: 16, y: 76, w: 96, h: 104 };
+    const narrow = widgetSpots(WIDGETS, new Map(), 470, 270, [addTile]);
+    expect(narrow.map(({ id }) => id)).toEqual(["widget:storage"]);
+    for (const box of boxesOf(narrow)) {
+      expect(touching(box, addTile)).toBe(false);
+      expect(box.x + box.w).toBeLessThan(470);
+      expect(box.y + box.h).toBeLessThan(270);
+    }
+    expect(widgetSpots(WIDGETS, new Map(), 1440, 900)).toHaveLength(4);
+  });
+
+  it("keeps the current spot when no other cell clears the icon", () => {
+    const row = widgetSpots(WIDGETS.slice(0, 1), new Map(), 420, 270);
+    const icon = { x: 230, y: 76, w: 96, h: 104 };
+    const shifted = dropSpot("widget:storage", icon, row, 420, 270, [icon]);
+    expect(shifted).toEqual(row[0]?.spot);
   });
 });

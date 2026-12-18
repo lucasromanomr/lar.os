@@ -5,7 +5,7 @@
 #   sudo /opt/lar/uninstall.sh --purge    # also deletes settings and data
 #   /opt/lar/uninstall.sh --dry-run       # print every action, change nothing
 #
-# Never touches Home io, Docker apps or anything outside the paths above. With
+# Never touches the previous installation, Docker apps or anything outside the paths above. With
 # the trial settings, the Files root is /var/lib/lar/files, so --purge deletes
 # what was uploaded through LarOS; with LAR_FILES_ROOT=/DATA it does not touch /DATA.
 set -euo pipefail

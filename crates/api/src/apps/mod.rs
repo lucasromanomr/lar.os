@@ -1,5 +1,6 @@
 mod app;
 mod control;
+mod dependencies;
 mod frame;
 mod framing;
 mod jobs;
@@ -7,6 +8,7 @@ mod list;
 mod logs;
 mod logs_download;
 mod presence_dto;
+mod set_dependencies;
 mod stats;
 mod usage;
 
@@ -19,21 +21,23 @@ use lar_application::apps::{
 };
 
 pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDto, PortDto};
+pub use dependencies::{AppDependenciesDto, AppDependencyDto};
 pub use frame::{FrameDto, FrameRequest};
 pub use framing::{AppFramingDto, FramingDto};
 pub use jobs::{
-    AppComposeDto, ComposeCheckDto, ComposeRequest, EnvOverrideDto, LabelOverrideDto, PortOverrideDto,
-    PortProtocolDto, VolumeOverrideDto,
+    AppComposeDto, ComposeCheckDto, ComposeRequest, EnvOverrideDto, ImageTagOverrideDto, LabelOverrideDto,
+    PortOverrideDto, PortProtocolDto, VolumeOverrideDto,
 }; // the compose editor and the user's additions to an app
 pub use jobs::{
     AppFormDto, AppJobsState, AppNetworkDto, AppSettingsDto, AppSettingsPatch, AppSettingsSaved,
     AppUpdateDto, AppVersionsDto, ContainerEventDto, ConvertRequest, ConvertedAppDto, CustomAppRequest,
-    EnvVarDto, FormPortDto, FormVolumeDto, GpuDto, GpuModeDto, ImagePolicyDto, InstallPreviewDto,
-    InstallRequest, JobDto, JobKindDto, JobLogDto, JobLogLevelDto, JobLogLineDto, JobPhaseDto, JobTicketDto,
-    PermissionsDto, PlannedPortDto, RepairPermissionsDto, RestartPolicyDto, ServiceImageDto, UpdateKindDto,
-    UpdateRequest, job_routes,
+    EnvVarDto, FormPortDto, FormVolumeDto, GpuDto, GpuModeDto, ImagePolicyDto, InstallCostDto,
+    InstallPreviewDto, InstallRequest, JobDto, JobKindDto, JobLogDto, JobLogLevelDto, JobLogLineDto,
+    JobPhaseDto, JobTicketDto, PermissionsDto, PlannedPortDto, RepairPermissionsDto, RestartPolicyDto,
+    ServiceImageDto, UpdateKindDto, UpdateRequest, job_routes,
 };
 pub use jobs::{EnvNeedDto, LocalizedTextDto, PlannedEnvDto}; // install notes and variables
+pub use jobs::{ServiceBindDto, ServiceDefaultsDto, ServiceNetworkDto};
 pub use list::AppsOverviewDto;
 pub use logs::{LogLineDto, LogSourceDto};
 pub use presence_dto::{AppPresenceDto, PresenceDto, PresenceEventDto, PresenceOverviewDto};
@@ -64,6 +68,10 @@ pub fn routes(state: AppsState) -> Router {
         .route("/{id}/logs/download", get(logs_download::handle))
         .route("/{id}/stats", get(stats::handle))
         .route("/{id}/framing", get(framing::handle))
+        .route(
+            "/{id}/dependencies",
+            get(dependencies::handle).put(set_dependencies::handle),
+        )
         .route("/{id}/frame", post(frame::handle))
         .route("/{id}/{action}", post(control::handle))
         .with_state(state)

@@ -36,7 +36,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   background: var(--fill-2);
   color: var(--label-2);
   cursor: pointer;
@@ -69,7 +69,7 @@
   grid-auto-columns: min(188px, calc((100% - 2 * var(--space-3)) / 2.4));
   gap: var(--space-3);
   margin-inline: calc(-1 * var(--space-5));
-  padding: 6px var(--space-5) var(--space-2);
+  padding: var(--space-1-5) var(--space-5) var(--space-2);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -175,9 +175,9 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-full);
-  background: rgb(0 0 0 / 0.45);
-  color: #fff;
+  border-radius: var(--radius-circle);
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+  color: var(--paper);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 0;
@@ -210,13 +210,27 @@
   position: absolute;
   top: 6px;
   left: 6px;
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-  background: rgb(0 0 0 / 0.45);
-  color: #fff;
+  padding: var(--space-0-25) var(--space-2);
+  border-radius: var(--corner-xs);
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+  color: var(--paper);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .expand {
+    top: calc(62.5cqw - var(--tap));
+    right: 0;
+    width: var(--tap);
+    height: var(--tap);
+    border: var(--space-2) solid transparent;
+    background-clip: padding-box;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }

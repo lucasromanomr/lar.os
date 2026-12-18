@@ -6,36 +6,50 @@ export type Leaving = "close" | "minimize";
 const FALLBACK_MS = 600;
 
 /**
- * Windows playing their closing or minimizing animation. The real change (`apply`) waits for
- * the window to report the animation's end (`settle`), or for a short timer when nothing
- * animates (hidden tab, animations off in an odd browser).
+ * Windows playing their closing or minimizing animation. The real change waits for the
+ * animation's end or a short timer. Reopening a window cancels both.
  */
 export function useLeaving(apply: (id: string, kind: Leaving) => void) {
-  // The ref answers synchronously (no double close); the state re-renders the windows.
-  const pending = useRef(new Map<string, Leaving>());
+  const timers = useRef(new Map<string, { kind: Leaving; timer: ReturnType<typeof setTimeout> }>());
   const [leaving, setLeaving] = useState<ReadonlyMap<string, Leaving>>(new Map());
   const applyRef = useRef(apply);
   useEffect(() => {
     applyRef.current = apply;
   }, [apply]);
+  useEffect(() => {
+    const active = timers.current;
+    return () => {
+      active.forEach(({ timer }) => clearTimeout(timer));
+      active.clear();
+    };
+  }, []);
+
+  const cancel = useCallback((id: string) => {
+    const pending = timers.current.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    timers.current.delete(id);
+    setLeaving((current) => {
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
+    return pending.kind;
+  }, []);
 
   const settle = useCallback((id: string) => {
-    const kind = pending.current.get(id);
-    if (!kind) return;
-    pending.current.delete(id);
-    setLeaving(new Map(pending.current));
-    applyRef.current(id, kind);
-  }, []);
+    const kind = cancel(id);
+    if (kind) applyRef.current(id, kind);
+  }, [cancel]);
 
   const start = useCallback(
     (id: string, kind: Leaving) => {
-      if (pending.current.has(id)) return;
-      pending.current.set(id, kind);
-      setLeaving(new Map(pending.current));
-      setTimeout(() => settle(id), FALLBACK_MS);
+      if (timers.current.has(id)) return;
+      timers.current.set(id, { kind, timer: setTimeout(() => settle(id), FALLBACK_MS) });
+      setLeaving((current) => new Map(current).set(id, kind));
     },
     [settle],
   );
 
-  return { leaving, start, settle };
+  return { leaving, start, cancel, settle };
 }

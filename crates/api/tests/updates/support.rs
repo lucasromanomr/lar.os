@@ -11,7 +11,8 @@ use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use lar_api::updates::{self, UpdatesState};
 use lar_application::updates::{
-    CheckForUpdates, GetInstallProgress, GetUpdateStatus, InstallUpdate, UpdateTracker, UpdatesDeps,
+    CheckForUpdates, GetInstallProgress, GetUpdateStatus, InstallUpdate, InstallWeb, UpdateTracker,
+    UpdatesDeps,
 };
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
@@ -19,45 +20,16 @@ use lar_domain::power::LocalOffset;
 use lar_domain::settings::{Settings, SettingsPatch, SettingsStore};
 use lar_domain::updates::{
     InstallJournal, InstallLogLine, InstallProgress, PackageFetcher, PackageRef, PackageUnpacker, Progress,
-    Release, ReleaseAsset, ReleaseFeed, UpdateError, UpdateInstaller, Version,
+    ReleaseFeed, UpdateError, UpdateInstaller, Version, WebInstaller,
 };
 use serde_json::Value;
 use time::UtcOffset;
 use tower::ServiceExt;
 
-#[derive(Default)]
-pub(super) struct Feed {
-    pub(super) error: Mutex<Option<DomainError>>,
-}
+#[path = "feed.rs"]
+mod feed;
 
-fn release(tag: &str, prerelease: bool) -> Release {
-    let version = Version::parse(tag).unwrap();
-    let assets = ["", ".sha256"]
-        .map(|ext| format!("lar-{version}-aarch64.tar.gz{ext}"))
-        .map(|name| ReleaseAsset {
-            url: format!("https://dl.test/{name}"),
-            name,
-        })
-        .to_vec();
-    Release {
-        version,
-        prerelease,
-        published_at: Some("2026-12-01T10:00:00Z".into()),
-        notes_url: format!("https://github.test/{tag}"),
-        notes: "## Fixes\n- faster".into(),
-        assets,
-    }
-}
-
-#[async_trait]
-impl ReleaseFeed for Feed {
-    async fn releases(&self) -> Result<Vec<Release>, DomainError> {
-        if let Some(error) = self.error.lock().unwrap().take() {
-            return Err(error);
-        }
-        Ok(vec![release("0.2.0", false), release("0.3.0-beta.1", true)])
-    }
-}
+use feed::Feed;
 
 /// Fetches, unpacks and installs in memory; `installable` false acts like a development run.
 pub(super) struct Machine {
@@ -151,7 +123,11 @@ pub(super) struct Setup {
 }
 
 pub(super) fn setup(enabled: bool, installable: bool) -> Setup {
-    let feed = Arc::new(Feed::default());
+    with_web(enabled, installable, None)
+}
+
+pub(super) fn with_web(enabled: bool, installable: bool, web: Option<Arc<dyn WebInstaller>>) -> Setup {
+    let feed = Arc::new(Feed::new(web.is_some()));
     let machine = Arc::new(Machine {
         installable,
         started: Mutex::default(),
@@ -160,6 +136,7 @@ pub(super) fn setup(enabled: bool, installable: bool) -> Setup {
     let journal = Arc::new(Journal::default());
     let deps = UpdatesDeps {
         feed: enabled.then(|| feed.clone() as Arc<dyn ReleaseFeed>),
+        web,
         fetcher: machine.clone(),
         unpacker: machine.clone(),
         installer: machine.clone(),
@@ -175,6 +152,7 @@ pub(super) fn setup(enabled: bool, installable: bool) -> Setup {
         status: GetUpdateStatus::new(deps.clone()),
         check: CheckForUpdates::new(deps.clone()),
         progress: GetInstallProgress::new(deps.clone()),
+        web: InstallWeb::new(deps.clone()),
         install: InstallUpdate::new(deps),
     };
     let app = Router::new().nest("/api/v1/updates", updates::routes(state));

@@ -1,15 +1,15 @@
 import { ChevronLeft, PanelLeft } from "@/design/icons";
 import { useMemo, useState } from "react";
-import { appsApi, storeApi } from "@/api/apps";
-import { jobsApi } from "@/api/appJobs";
+import { storeApi } from "@/api/apps";
 import { IconButton, PageHeader, SearchField, SplitView, useMediaQuery, useSidebarOpen, useTitleSlot } from "@/design";
 import { t } from "@/i18n";
 import { useAppHost } from "../host";
 import { DEFAULT_OPTIONS, storeInstalledCount, updatesByStoreId, type ListOptions } from "./filters";
 import { InstalledContext, SourcesContext, UpdatesContext } from "./installed";
 import { categoryName, installedByStoreId, searchTerm } from "./logic";
+import { SavedApps } from "./SavedApps";
 import { StoreSidebar } from "./StoreSidebar";
-import { useReloadOnAppChanges } from "@/lib/appJobs/useReloadOnAppChanges";
+import { useAppsOverview, useAppUpdates } from "@/lib/appJobs/useAppsOverview";
 import { useAsync } from "@/lib/useAsync";
 import { useDebounced } from "@/lib/useDebounced";
 import { pageKey, type StoreView } from "./view";
@@ -24,6 +24,10 @@ import styles from "./Store.module.css";
  * field in the header and the category list on Discover.
  */
 export function Store() {
+  return <SavedApps><StorePanels /></SavedApps>;
+}
+
+function StorePanels() {
   const host = useAppHost();
   const phone = useMediaQuery("(max-width: 640px)");
   const stacked = host.layout === "screen" && phone;
@@ -37,15 +41,13 @@ export function Store() {
   const term = searchTerm(useDebounced(search, 300));
 
   const home = useAsync("home", storeApi.home);
-  const installed = useAsync("installed", appsApi.overview);
-  const updates = useAsync("updates", jobsApi.updates);
+  const installed = useAppsOverview();
+  const updates = useAppUpdates();
   const sources = useAsync("sources", storeApi.sources);
   // Bumped when the sources change, so open lists ask the server again.
   const [catalogRound, setCatalogRound] = useState(0);
   const onSourcesChanged = () => (sources.reload(), home.reload(), setCatalogRound((n) => n + 1));
   const sourceMap = useMemo(() => sourcesById(sources.data ?? []), [sources.data]);
-  useReloadOnAppChanges(installed.reload);
-  useReloadOnAppChanges(updates.reload);
   const installedApps = installed.data?.apps;
   const installedMap = useMemo(() => installedByStoreId(installedApps ?? []), [installedApps]);
   const updateMap = useMemo(() => updatesByStoreId(installedApps ?? [], updates.data ?? []), [installedApps, updates.data]);
@@ -66,7 +68,7 @@ export function Store() {
   // The global search asks for an app's page: show it over whatever list is picked.
   storeAppRequests.useRequests(setDetail);
   const back = () => (detail ? setDetail(null) : navigate({ kind: "discover" }));
-  const canGoBack = detail !== null || (stacked && view.kind !== "discover");
+  const canGoBack = detail !== null || view.kind === "directory" || (stacked && view.kind !== "discover");
 
   const leading = canGoBack ? (
     <IconButton label={t("common.back")} onClick={back}>
@@ -90,9 +92,10 @@ export function Store() {
       <SplitView sidebar={sidebar} sidebarVisible={!stacked && sidebarOpen}
       onDismiss={() => setSidebarOpen(false)} dismissLabel={t("apps.store.toggleSidebar")} sidebarToggle={stacked ? undefined : { label: t("common.hideSidebar"), showLabel: t("common.showSidebar"), onToggle: toggleSidebar }}>
         <PageHeader
+          className={canGoBack ? styles.navigation : undefined}
           leading={leading}
           title={detail ? "" : title}
-          actions={stacked && !detail ? <SearchField value={search} onChange={onSearch} placeholder={t("apps.store.search")} clearLabel={t("common.clear")} className={styles.headerSearch} /> : undefined}
+          actions={stacked && !detail && view.kind !== "directory" ? <SearchField value={search} onChange={onSearch} placeholder={t("apps.store.search")} clearLabel={t("common.clear")} className={styles.headerSearch} /> : undefined}
         />
         <div key={detail ? `app:${detail}` : `${pageKey(view)}:${catalogRound}`} className={detail ? styles.forward : styles.back}>
           <StoreContent
@@ -118,7 +121,7 @@ export function Store() {
   );
 }
 
-const LIST_TITLES = { all: "apps.store.all", installed: "apps.store.installed", updates: "apps.store.updates", sources: "apps.store.sources", discover: "apps.store.discover" } as const;
+const LIST_TITLES = { all: "apps.store.all", saved: "apps.store.saved", installed: "apps.store.installed", updates: "apps.store.updates", sources: "apps.store.sources", directory: "apps.store.directory", discover: "apps.store.discover" } as const;
 
 /** The header title of a view. */
 function viewTitle(view: StoreView): string {

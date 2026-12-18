@@ -6,4 +6,6 @@
 /web/dist
 /dist
 /web/coverage
+/web/playwright-report
+/web/test-results
 /node_modules

@@ -1,3 +1,4 @@
+import { SELECTION, sourceName } from "../selection";
 import { Layers, Trash2 } from "@/design/icons";
 import { useState } from "react";
 import { storeApi, type StoreSourceDto } from "@/api/apps";
@@ -19,13 +20,20 @@ export function SourceRow({ source, onChanged, onError }: Props) {
       (e: unknown) => (setBusy(false), onError(apiErrorText(e, {}, "apps.store.sources.failed"))),
     );
   };
+  const name = sourceName(source);
+  if (source.id === SELECTION) {
+    return (
+      <ListRow leading={<AppIcon icon={Layers} tone="indigo" size={32} />} title={name}
+        subtitle={t("apps.store.selection.included", { count: source.appCount })} />
+    );
+  }
   const host = hostOf(source.url);
   return (
     <ListRow
       leading={<AppIcon icon={Layers} tone={source.builtin ? "blue" : "graphite"} size={32} />}
       title={
         <span className={styles.title}>
-          {source.name}
+          {name}
           {!source.builtin && <Badge>{t("apps.store.sources.thirdParty")}</Badge>}
           {source.kind === "umbrel" && <Badge>{t("apps.store.sources.umbrel")}</Badge>}
           {source.kind === "runtipi" && <Badge>{t("apps.store.sources.runtipiKind")}</Badge>}
@@ -39,11 +47,11 @@ export function SourceRow({ source, onChanged, onError }: Props) {
               <Trash2 aria-hidden="true" />
             </IconButton>
           )}
-          <Toggle label={t("apps.store.sources.enabled", { name: source.name })} checked={source.enabled} disabled={busy} onChange={(on) => run(() => storeApi.setSourceEnabled(source.id, on))} />
+          <Toggle label={t("apps.store.sources.enabled", { name })} checked={source.enabled} disabled={busy} onChange={(on) => run(() => storeApi.setSourceEnabled(source.id, on))} />
           <Dialog
             open={confirming}
             onOpenChange={setConfirming}
-            title={t("apps.store.sources.removeTitle", { name: source.name })}
+            title={t("apps.store.sources.removeTitle", { name })}
             description={t("apps.store.sources.removeHint")}
             actions={
               <>

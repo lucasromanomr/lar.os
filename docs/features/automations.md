@@ -3,8 +3,7 @@
 ## Goal
 Let the owner tell the server "when this happens, do that" without a script: restart an app every
 night, get told when the CPU stays hot or a disk fills up, restart an app when it stops. Covers
-benchmark items L21 (scheduled tasks) and D8 ("when, then" automations). CasaOS and umbrelOS have
-neither; ZimaOS and Cosmos offer cron-like jobs that need a command line.
+benchmark items L21 (scheduled tasks) and D8 ("when, then" automations).
 
 ## What the owner sees
 **Settings > Automations** (admins only) lists every automation with its rule in words

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useReducer, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
 import { findApp } from "@/apps/registry";
 import type { Bounds, Rect } from "../wm/geometry";
 import type { SnapZone } from "../wm/snap";
 import * as wm from "../wm/windows";
 import { loadGeometry, saveGeometry } from "./persistence";
+import { useFrameMotion } from "./window/frameMotion";
 import { useLeaving } from "./useLeaving";
 
 type Action =
@@ -48,7 +49,7 @@ export type WindowManager = ReturnType<typeof useWindowManager>;
 export function useWindowManager(bounds: Bounds | null) {
   const [state, dispatch] = useReducer(reducer, wm.emptyWm);
   const stateRef = useRef(state);
-  useEffect(() => {
+  useLayoutEffect(() => {
     stateRef.current = state;
   }, [state]);
 
@@ -63,26 +64,47 @@ export function useWindowManager(bounds: Bounds | null) {
   }, [state]);
 
   // Close and minimize animate first; the state changes when the animation ends.
-  const { leaving, start, settle } = useLeaving((id, kind) => {
+  const { leaving, start, cancel, settle } = useLeaving((id, kind) => {
     if (kind === "close") saveGeometry(stateRef.current);
     dispatch({ type: kind, id });
   });
 
+  const prepare = useFrameMotion(settle);
   const actions = useMemo(() => {
     const b = () => bounds ?? { width: window.innerWidth, height: window.innerHeight };
+    function raise(id: string) {
+      if (cancel(id) || stateRef.current.windows.some((win) => win.id === id && win.minimized)) prepare(id, "restore");
+    }
     return {
-      open: (id: string) => dispatch({ type: "open", id, bounds: b() }),
-      focus: (id: string) => dispatch({ type: "focus", id }),
-      close: (id: string) => start(id, "close"),
-      minimize: (id: string) => start(id, "minimize"),
+      open: (id: string) => {
+        raise(id);
+        dispatch({ type: "open", id, bounds: b() });
+      },
+      focus: (id: string) => {
+        raise(id);
+        dispatch({ type: "focus", id });
+      },
+      close: (id: string) => { prepare(id, "close"); start(id, "close"); },
+      minimize: (id: string) => { prepare(id, "minimize"); start(id, "minimize"); },
       /** Called by a window when its closing or minimizing animation ends. */
       settle,
       move: (id: string, rect: Rect) => dispatch({ type: "rect", id, rect, bounds: b() }),
-      snap: (id: string, zone: SnapZone) => dispatch({ type: "snap", id, zone, bounds: b() }),
-      unsnap: (id: string, rect?: Rect) => dispatch({ type: "unsnap", id, bounds: b(), rect }),
-      toggleMaximize: (id: string) => dispatch({ type: "maximize", id, bounds: b() }),
+      snap: (id: string, zone: SnapZone) => {
+        prepare(id, "place");
+        dispatch({ type: "snap", id, zone, bounds: b() });
+      },
+      unsnap: (id: string, rect?: Rect) => {
+        if (!rect) prepare(id, "place");
+        dispatch({ type: "unsnap", id, bounds: b(), rect });
+      },
+      toggleMaximize: (id: string) => {
+        prepare(id, "place");
+        dispatch({ type: "maximize", id, bounds: b() });
+      },
     };
-  }, [bounds, start, settle]);
+  }, [bounds, start, cancel, settle, prepare]);
 
-  return { state, top: wm.topWindow(state), leaving, ...actions };
+  // Release focus and the Dock button immediately, while the outgoing frame is still visible.
+  const interactive = leaving.size ? { ...state, windows: state.windows.filter((win) => !leaving.has(win.id)) } : state;
+  return { state, top: wm.topWindow(interactive), leaving, ...actions };
 }

@@ -54,14 +54,14 @@ export function AuthScreen({ mode, onDone }: Props) {
   };
   if (challenge) {
     return (
-      <main className={styles.screen}>
+      <main className="centered-screen">
         <Wallpaper />
         <CodeStep challenge={challenge} onDone={onDone} onRestart={restart} />
       </main>
     );
   }
   return (
-    <main className={styles.screen}>
+    <main className="centered-screen">
       <Wallpaper />
       <form className={`${styles.card} material-thick sq`} onSubmit={submit}>
         <Logo size={72} />

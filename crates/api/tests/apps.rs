@@ -460,6 +460,8 @@ async fn every_route_needs_a_session() {
         ("GET", "/api/v1/apps/jellyfin/logs?follow=true"),
         ("GET", "/api/v1/apps/jellyfin/stats"),
         ("GET", "/api/v1/apps/jellyfin/framing"),
+        ("GET", "/api/v1/apps/jellyfin/dependencies"),
+        ("PUT", "/api/v1/apps/jellyfin/dependencies"),
         ("POST", "/api/v1/apps/jellyfin/frame"),
         ("GET", "/api/v1/apps/usage"),
         ("GET", "/api/v1/apps/jellyfin/logs/download"),
@@ -495,4 +497,36 @@ async fn members_only_see_the_apps_granted_to_them() {
     let member = body(as_user(Role::Member).await.unwrap()).await;
     assert_eq!(member["apps"].as_array().unwrap().len(), 0);
     assert_eq!(member["otherContainers"].as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn reads_and_validates_startup_dependencies_without_invoking_docker() {
+    let (app, engine) = app_with(true);
+    let path = "/api/v1/apps/jellyfin/dependencies";
+    let (status, _, body) = send(&app, "GET", path).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, serde_json::json!({"links": [], "waitingFor": null}));
+    let request = Request::builder()
+        .method("PUT")
+        .uri(path)
+        .header("content-type", "application/json")
+        .body(Body::from(
+            r#"[{"id":"jellyfin","required":true,"approved":true}]"#,
+        ))
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert!(engine.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn selects_one_installed_app_without_unrelated_containers() {
+    let (app, _) = app_with(true);
+    let (status, _, body) = send(&app, "GET", "/api/v1/apps?id=jellyfin").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["apps"].as_array().unwrap().len(), 1);
+    assert_eq!(body["apps"][0]["id"], "jellyfin");
+    assert_eq!(body["otherContainers"], serde_json::json!([]));
+    let (status, _, _) = send(&app, "GET", "/api/v1/apps?id=missing-app").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

@@ -28,6 +28,7 @@ mod start_upload;
 mod trash_entry;
 mod upload_file;
 mod upload_status;
+mod upload_tags;
 
 #[cfg(test)]
 mod fake;
@@ -64,3 +65,4 @@ pub use start_upload::StartUpload;
 pub use trash_entry::TrashEntry;
 pub use upload_file::UploadFile;
 pub use upload_status::UploadStatus;
+pub use upload_tags::ManageUploadTags;

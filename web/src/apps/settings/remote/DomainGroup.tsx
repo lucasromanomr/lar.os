@@ -40,7 +40,7 @@ export function DomainGroup() {
   );
 
   return (
-    <ListGroup title={t("settings.remote.domain")} footer={footer}>
+    <ListGroup anchor="settings.remote.domain" title={t("settings.remote.domain")} footer={footer}>
       <ListRow leading={<AppIcon icon={Globe} tone="blue" size={30} />}
         title={t("settings.remote.domain.title")}
         subtitle={settings?.domain ?? t("settings.remote.domain.none")}

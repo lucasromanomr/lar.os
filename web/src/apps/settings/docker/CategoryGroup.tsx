@@ -17,7 +17,7 @@ export type CategoryGroupProps = {
 export function CategoryGroup({ space, scope, onChange }: CategoryGroupProps) {
   const footer = isEmptyScope(scope) ? t("settings.docker.chooseOne") : scope.volumes ? t("settings.docker.volumesHint") : undefined;
   return (
-    <ListGroup title={t("settings.docker.choose")} footer={footer}>
+    <ListGroup anchor="settings.docker.choose" title={t("settings.docker.choose")} footer={footer}>
       {CATEGORIES.map((category) => {
         const usage = usageOf(space, category);
         const name = t(`settings.docker.category.${category.usage}`);

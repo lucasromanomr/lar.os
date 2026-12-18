@@ -88,6 +88,30 @@ async fn loads_the_disk_before_asking_and_keeps_it_when_unchanged() {
 }
 
 #[tokio::test]
+async fn a_bundled_selection_does_not_hide_a_saved_catalog_or_prevent_recovery() {
+    let local = || {
+        Catalog::bundled(vec![super::super::fakes::app(
+            "laros--test",
+            "Test",
+            "Tools",
+            &[],
+        )])
+    };
+    let w = World::new(Ok(None));
+    *w.cache.memory.lock().unwrap() = Some(Arc::new(local()));
+    w.refresh().execute().await.unwrap();
+    assert_eq!(w.cache.current().unwrap().source_etag(), Some("v1"));
+
+    for reply in [Ok(None), Err("offline")] {
+        let mut w = World::new(reply);
+        w.cache = Arc::new(FakeCache::with(local()));
+        let result = w.refresh().execute().await;
+        assert_eq!(result.is_err(), reply.is_err());
+        assert!(w.store_ids().contains(&"plex".to_string()));
+    }
+}
+
+#[tokio::test]
 async fn first_run_fetches_without_etag() {
     let w = World::new(Ok(Some("v1")));
     w.saved.0.lock().unwrap().clear();

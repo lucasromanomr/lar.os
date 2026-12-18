@@ -7,6 +7,7 @@
  * closing windows and sheets finish). The spinner keeps turning: it shows that work goes on.
  */
 :root[data-motion="off"] {
+  --app-press-scale: 1;
   --duration-fast: 0ms;
   --duration-base: 0ms;
   --duration-slow: 0ms;

@@ -43,14 +43,14 @@
   transition: none;
   animation: none;
   scale: 1.06;
-  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.3));
+  filter: drop-shadow(0 12px 24px color-mix(in srgb, var(--ink) 30%, transparent));
 }
 
 /* The cell a held item would land in, outlined while it moves. */
 .target {
   --sq-r: var(--radius-2xl);
-  border: 2px dashed color-mix(in srgb, white 70%, transparent);
-  background: color-mix(in srgb, white 14%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--paper) 70%, transparent);
+  background: color-mix(in srgb, var(--paper) 14%, transparent);
   pointer-events: none;
   animation: pop var(--duration-fast) var(--ease-spring);
 }
@@ -58,26 +58,35 @@
 .overlay {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--corner-2xl);
+  corner-shape: squircle;
 }
 
 .remove {
   position: absolute;
-  top: -8px;
-  left: -8px;
+  top: calc(-1 * var(--space-3));
+  left: calc(-1 * var(--space-3));
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--label) 70%, transparent);
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--radius-circle);
   color: var(--canvas);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
   animation: pop var(--duration-base) var(--ease-spring);
 
-  & svg { width: 16px; height: 16px; }
+  &::before {
+    content: "";
+    grid-area: 1 / 1;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-circle);
+    background: color-mix(in srgb, var(--label) 70%, transparent);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(12px);
+  }
+
+  & svg { grid-area: 1 / 1; z-index: 1; width: 16px; height: 16px; }
 }
 
 @keyframes pop {
@@ -86,10 +95,13 @@
 
 .bar {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 44px;
+  min-height: var(--tap);
+
+  & > button { min-height: var(--tap); }
 }
 
 .settings {
@@ -110,11 +122,10 @@
 /* An app icon while editing: the badge sits on the icon's corner, not the cell's. */
 .tile {
   position: relative;
-  justify-self: center;
   align-self: start;
+  min-width: 0;
 
   & > .remove {
-    top: -6px;
-    left: calc(50% - 31px - 10px);
+    left: calc(max(0px, (100% - var(--home-icon-edge)) / 2) - var(--space-3));
   }
 }

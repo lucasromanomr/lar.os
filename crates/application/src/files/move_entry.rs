@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::files::{Entry, FileStore, RelativePath};
+use lar_domain::files::{Entry, FileStore, FolderBindings, RelativePath};
 
 /// Use case: move an item into another folder, keeping its name.
 #[derive(Clone)]
 pub struct MoveEntry {
+    bindings: Option<Arc<dyn FolderBindings>>,
     store: Arc<dyn FileStore>,
 }
 
@@ -17,12 +18,24 @@ impl std::fmt::Debug for MoveEntry {
 
 impl MoveEntry {
     pub fn new(store: Arc<dyn FileStore>) -> Self {
-        Self { store }
+        Self {
+            store,
+            bindings: None,
+        }
+    }
+
+    /// Include installed apps in path checks for this Files view.
+    pub fn with_bindings(mut self, bindings: Arc<dyn FolderBindings>) -> Self {
+        self.bindings = Some(bindings);
+        self
     }
 
     pub async fn execute(&self, from: &RelativePath, to_dir: &RelativePath) -> Result<Entry, DomainError> {
         if from.is_root() {
             return Err(DomainError::Invalid("the files root cannot be moved".into()));
+        }
+        if let Some(bindings) = &self.bindings {
+            bindings.require_unbound(from).await?;
         }
         self.store.move_into(from, to_dir).await
     }

@@ -1,6 +1,6 @@
 import { Layers, Maximize2, PanelBottom, Sparkles } from "@/design/icons";
-import type { CSSProperties } from "react";
-import { ACCENTS, AppIcon, ListGroup, ListRow, THEMES, Toggle, cx, radioGroupItems, useAnimations, useAppearance, useMediaQuery } from "@/design";
+import { type CSSProperties, useState } from "react";
+import { ACCENTS, AppIcon, ChoiceField, ListGroup, ListRow, THEMES, Toggle, cx, radioGroupItems, useAnimations, useAppearance, useMediaQuery } from "@/design";
 import { t } from "@/i18n";
 import { useFullscreenMaximize } from "@/shell/common/fullscreenMaximize";
 import { changeAppearance } from "@/shell/common/serverSettings";
@@ -11,25 +11,57 @@ import { DensityPicker } from "./appearance/DensityPicker";
 import { IconSizePicker } from "./appearance/IconSizePicker";
 import { IconPackPicker } from "./appearance/IconPackPicker";
 import { FontPicker } from "./appearance/FontPicker";
+import type { Destination } from "./settingSearch";
 import styles from "./Settings.module.css";
 
-/**
- * Theme, accent colour, wallpaper, reduced transparency and Dock magnification. Applies instantly and is
- * stored on the server, so every device follows. Animations and, on touch devices, full screen
- * when maximized are the exceptions: they apply to this device only.
- */
-export function AppearancePage() {
+const views = ["style", "wallpaper", "layout", "icons", "desktop"] as const;
+type View = (typeof views)[number];
+
+function viewFor(target?: Destination | null): View {
+  switch (target?.anchor) {
+    case "wallpaper.title": return "wallpaper";
+    case "settings.appearance.font":
+    case "settings.appearance.density": return "layout";
+    case "settings.appearance.iconPack":
+    case "settings.appearance.iconSize": return "icons";
+    case "settings.appearance.motion":
+    case "settings.appearance.desktop": return "desktop";
+    default: return "style";
+  }
+}
+
+/** Select a group without writing preferences or loading every preview at once. */
+export function AppearancePage({ target }: { target?: Destination | null }) {
+  const [selection, setSelection] = useState({ target, view: viewFor(target) });
+  const view = target === selection.target ? selection.view : viewFor(target);
+  if (target !== selection.target) setSelection({ target, view });
+  return (
+    <div className={styles.page}>
+      <ChoiceField label={t("settings.appearance.group")} options={views.map((value) => ({
+        value, label: t(`settings.appearance.view.${value}`),
+      }))} value={view} onChange={(next) => setSelection({ target, view: next })} />
+      {view === "style" && <Style />}
+      {view === "wallpaper" && <Wallpaper />}
+      {view === "layout" && <><FontPicker /><DensityPicker /></>}
+      {view === "icons" && <><IconSizePicker /><IconPackPicker /></>}
+      {view === "desktop" && <Desktop />}
+    </div>
+  );
+}
+
+function Wallpaper() {
   const settings = useServerSettings();
+  return <WallpaperPicker selected={settings?.wallpaper ?? DEFAULT_WALLPAPER} />;
+}
+
+function Style() {
   const [appearance] = useAppearance();
-  const [animations, setAnimations] = useAnimations();
-  const [fullscreen, setFullscreen] = useFullscreenMaximize();
-  const touch = useMediaQuery("(any-pointer: coarse)");
   const setAppearance = changeAppearance;
   const themeItem = radioGroupItems(THEMES, appearance.theme, (theme) => setAppearance({ theme }));
   const accentItem = radioGroupItems(ACCENTS, appearance.accent, (accent) => setAppearance({ accent }));
   return (
-    <div className={styles.page}>
-      <ListGroup title={t("settings.appearance.theme")}>
+    <>
+      <ListGroup anchor="settings.appearance.theme" title={t("settings.appearance.theme")}>
         <div className={styles.themes} role="radiogroup" aria-label={t("settings.appearance.theme")}>
           {THEMES.map((theme) => (
             <button key={theme} type="button" {...themeItem(theme)} className={styles.themeOption}>
@@ -43,7 +75,7 @@ export function AppearancePage() {
           ))}
         </div>
       </ListGroup>
-      <ListGroup title={t("settings.appearance.accent")}>
+      <ListGroup anchor="settings.appearance.accent" title={t("settings.appearance.accent")}>
         <div className={styles.swatches} role="radiogroup" aria-label={t("settings.appearance.accent")}>
           {ACCENTS.map((accent) => (
             <button key={accent} type="button" {...accentItem(accent)}
@@ -52,12 +84,19 @@ export function AppearancePage() {
           ))}
         </div>
       </ListGroup>
-      <WallpaperPicker selected={settings?.wallpaper ?? DEFAULT_WALLPAPER} />
-      <FontPicker />
-      <DensityPicker />
-      <IconSizePicker />
-      <IconPackPicker />
-      <ListGroup title={t("settings.appearance.desktop")}>
+    </>
+  );
+}
+
+function Desktop() {
+  const [appearance] = useAppearance();
+  const [animations, setAnimations] = useAnimations();
+  const [fullscreen, setFullscreen] = useFullscreenMaximize();
+  const touch = useMediaQuery("(any-pointer: coarse)");
+  const setAppearance = changeAppearance;
+  return (
+    <>
+      <ListGroup anchor="settings.appearance.desktop" title={t("settings.appearance.desktop")}>
         <ListRow leading={<AppIcon icon={Layers} tone="teal" size={30} />} title={t("settings.appearance.reduceTransparency")}
           subtitle={t("settings.appearance.reduceTransparency.hint")}
           trailing={<Toggle label={t("settings.appearance.reduceTransparency")} checked={appearance.reduceTransparency} onChange={(v) => setAppearance({ reduceTransparency: v })} />} />
@@ -69,11 +108,11 @@ export function AppearancePage() {
             trailing={<Toggle label={t("settings.appearance.fullscreenMaximize")} checked={fullscreen} onChange={setFullscreen} />} />
         )}
       </ListGroup>
-      <ListGroup title={t("settings.appearance.motion")}>
+      <ListGroup anchor="settings.appearance.motion" title={t("settings.appearance.motion")}>
         <ListRow leading={<AppIcon icon={Sparkles} tone="pink" size={30} />} title={t("settings.appearance.animations")}
           subtitle={t("settings.appearance.animations.hint")}
           trailing={<Toggle label={t("settings.appearance.animations")} checked={animations} onChange={setAnimations} />} />
       </ListGroup>
-    </div>
+    </>
   );
 }

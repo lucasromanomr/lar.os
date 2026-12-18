@@ -1,4 +1,4 @@
-//! Reading Home io's `.env` file and filling `${VAR}` references the way Compose would.
+//! Reading the previous installation's `.env` file and filling `${VAR}` references the way Compose would.
 
 use std::collections::HashMap;
 

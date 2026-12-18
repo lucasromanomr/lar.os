@@ -1,0 +1,53 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="LarOS"
+        WindowStartupLocation="CenterScreen" Width="480" SizeToContent="Height"
+        ResizeMode="CanMinimize" Background="{DynamicResource surface}"
+        Foreground="{DynamicResource label}" FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True">
+  <Window.Resources>
+    <SolidColorBrush x:Key="surface" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="label" Color="#1D1D1F"/>
+    <SolidColorBrush x:Key="secondary" Color="#AD1D1D1F"/>
+    <SolidColorBrush x:Key="fill" Color="#20767680"/>
+    <SolidColorBrush x:Key="accent" Color="#0A6CF5"/>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="20,0"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="MinWidth" Value="144"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Path Fill="{TemplateBinding Background}" Stretch="Fill" Data="M 20 0 L 140 0 C 157 0 160 3 160 20 C 160 37 157 40 140 40 L 20 40 C 3 40 0 37 0 20 C 0 3 3 0 20 0 Z"/>
+              <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.88"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.72"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <StackPanel Margin="28,24,28,24">
+    <DockPanel>
+      <Image Name="Logo" Width="48" Height="48" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock FontWeight="SemiBold" FontSize="22" Text="LarOS"/>
+        <TextBlock Name="Subtitle" Foreground="{DynamicResource secondary}" FontSize="13"/>
+      </StackPanel>
+    </DockPanel>
+    <Border Background="{DynamicResource fill}" Height="1" Margin="0,20"/>
+    <TextBlock Name="Status" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="17" AutomationProperties.LiveSetting="Polite"/>
+    <TextBlock Name="Hint" TextWrapping="Wrap" Margin="0,8,0,0" MinHeight="66" LineHeight="22" Foreground="{DynamicResource secondary}"/>
+    <ProgressBar Name="Progress" Height="4" Margin="0,12,0,0" Background="{DynamicResource fill}"
+                 Foreground="{StaticResource accent}" BorderThickness="0" Visibility="Collapsed"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+      <Button Name="Stop" Margin="0,0,8,0" Background="{DynamicResource fill}" Foreground="{DynamicResource label}"/>
+      <Button Name="Primary" Background="{StaticResource accent}" Foreground="White" IsDefault="True"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

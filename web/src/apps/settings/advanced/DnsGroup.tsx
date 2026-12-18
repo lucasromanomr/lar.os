@@ -31,7 +31,7 @@ export function DnsGroup() {
   const inUse = data?.inUse.length ? formatServerList(data.inUse) : t("settings.advanced.dns.none");
   const footer = action.error ?? (dns.failed ? t("settings.advanced.dns.loadFailed") : t("settings.advanced.dns.hint"));
   return (
-    <ListGroup title={t("settings.advanced.dns")} footer={footer}>
+    <ListGroup anchor="settings.advanced.dns" title={t("settings.advanced.dns")} footer={footer}>
       <ListRow leading={<AppIcon icon={Globe} tone="cyan" size={30} />} title={title}
         subtitle={data ? t("settings.advanced.dns.inUse", { servers: inUse }) : undefined}
         trailing={<Select label={title} hideLabel value={provider} disabled={busy} onChange={choose}

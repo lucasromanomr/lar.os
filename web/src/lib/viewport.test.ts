@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { relayout, resetZoom, settleViewport, watchViewport } from "./viewport";
+import { relayout, settleViewport, watchViewport } from "./viewport";
 
 function scrollBy(y: number) {
   Object.defineProperty(window, "scrollY", { configurable: true, value: y });
@@ -106,41 +106,34 @@ describe("returning to the app", () => {
   });
 });
 
-describe("resetZoom", () => {
+describe("native page zoom", () => {
   beforeEach(() => {
-    document.head.innerHTML = '<meta name="viewport" content="width=device-width, maximum-scale=1">';
-    document.body.innerHTML = "<input id=field>";
+    vi.useFakeTimers();
+    window.scrollTo = vi.fn(() => scrollBy(0)) as unknown as typeof window.scrollTo;
   });
   afterEach(() => {
-    Object.defineProperty(window, "visualViewport", { configurable: true, value: undefined });
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    scrollBy(0);
   });
 
-  const zoom = (scale: number) => Object.defineProperty(window, "visualViewport", { configurable: true, value: { scale } });
+  it("preserves a zoomed pan across resume and settles again at normal scale", () => {
+    const viewport = Object.assign(new EventTarget(), { scale: 2, offsetLeft: 50, offsetTop: 60 });
+    vi.stubGlobal("visualViewport", viewport);
+    const stop = watchViewport();
+    scrollBy(60);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+    viewport.dispatchEvent(new Event("scroll"));
+    vi.runAllTimers();
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(window.scrollY).toBe(60);
+    expect(document.documentElement.dataset.relayout).toBeUndefined();
 
-  it("rewrites the viewport tag when the page is zoomed, keeping its content", () => {
-    zoom(1.8);
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-    const writes: string[] = [];
-    if (meta) {
-      const proto = Object.getOwnPropertyDescriptor(HTMLMetaElement.prototype, "content");
-      Object.defineProperty(meta, "content", {
-        configurable: true,
-        get: () => proto?.get?.call(meta) as string,
-        set: (v: string) => {
-          writes.push(v);
-          proto?.set?.call(meta, v);
-        },
-      });
-    }
-    expect(resetZoom()).toBe(true);
-    expect(writes).toEqual(["width=device-width, maximum-scale=1, minimum-scale=1", "width=device-width, maximum-scale=1"]);
-  });
-
-  it("does nothing at scale 1 or while typing", () => {
-    zoom(1);
-    expect(resetZoom()).toBe(false);
-    zoom(2);
-    document.getElementById("field")?.focus();
-    expect(resetZoom()).toBe(false);
+    viewport.scale = 1;
+    viewport.dispatchEvent(new Event("resize"));
+    vi.runAllTimers();
+    expect(window.scrollY).toBe(0);
+    stop();
   });
 });

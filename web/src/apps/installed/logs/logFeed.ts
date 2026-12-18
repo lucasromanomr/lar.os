@@ -2,6 +2,7 @@
 import { appsApi, canFollowLogs, followLogs, logsDownloadUrl, type LogLineDto } from "@/api/apps";
 import type { LogFieldDto } from "@/api/generated/LogFieldDto";
 import type { LogLevel } from "./logLevel";
+import type { LogDates } from "./logTime";
 import { stripAnsi } from "./stripAnsi";
 
 /** An output line with optional metadata supplied by its source. */
@@ -17,6 +18,7 @@ export type ViewLine = LogLineDto & {
 export type LogFeed = {
   fileName: string;
   journal?: boolean;
+  dates?: LogDates;
   load: (tail: number) => Promise<ViewLine[]>;
   /** Address of a server-made download of one service or all; without it the lines on screen are saved. */
   downloadUrl?: (service: string | null) => string;

@@ -48,7 +48,7 @@ export function FolderBody({ folder, onCreateMissing, onOpenDir, ...view }: Fold
   }
   if (folder.view === "icons") return <IconGrid {...props} />;
   if (folder.view === "columns" && onOpenDir && !folder.collection) {
-    return <ColumnView {...props} path={folder.path} sort={folder.sort} onOpenDir={onOpenDir} />;
+    return <ColumnView {...props} path={folder.path} onOpenDir={onOpenDir} />;
   }
   return (
     <FileList {...props} sort={folder.sort} onSort={(key) => folder.setSort(nextSort(folder.sort, key))} />

@@ -14,6 +14,7 @@ mod info;
 mod list;
 mod list_trash;
 mod move_entry;
+mod preview_upload_tags;
 mod rename;
 mod restore_from_trash;
 mod resumable;
@@ -21,10 +22,12 @@ mod save_text;
 mod search;
 mod set_sidebar;
 mod set_tags;
+mod set_upload_tags;
 mod tagged;
 mod thumbnail;
 mod trash;
 mod upload;
+mod upload_tags;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -57,6 +60,7 @@ pub use search::SearchResultDto;
 pub use set_sidebar::SetSidebarRequest;
 pub use set_tags::SetTagsRequest;
 pub use trash::{TrashRequest, TrashedDto};
+pub use upload_tags::UploadTagRuleDto;
 
 /// Use cases of the files feature.
 #[derive(Debug, Clone)]
@@ -83,6 +87,7 @@ pub struct FilesState {
     pub set_index: SetFileIndex,
     pub folder_tags: ListFolderTags,
     pub set_tags: SetTags,
+    pub upload_tags: lar_application::files::ManageUploadTags,
     pub find_tagged: FindTagged,
     pub get_sidebar: GetSidebar,
     pub set_sidebar: SetSidebar,
@@ -123,6 +128,11 @@ pub fn routes(state: FilesState) -> Router {
         .route("/index", get(index::get).put(index::put))
         .route("/index/refresh", post(index::refresh))
         .route("/tags", get(folder_tags::handle).put(set_tags::handle))
+        .route(
+            "/upload-tags",
+            get(upload_tags::handle).put(set_upload_tags::handle),
+        )
+        .route("/upload-tags/preview", post(preview_upload_tags::handle))
         .route("/tagged", get(tagged::handle))
         .route("/sidebar", get(get_sidebar::handle).put(set_sidebar::handle))
         .route("/trash", post(trash::handle).get(list_trash::handle))

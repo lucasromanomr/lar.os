@@ -65,6 +65,66 @@ async fn settings_move_and_sessions_stay_behind() {
 }
 
 #[tokio::test]
+async fn recovers_settings_from_a_consistent_copy_only_on_a_fresh_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = server(dir.path(), "source").await;
+    sqlx::query("INSERT INTO auth_users (id, username, password_hash) VALUES (1, 'previous', 'hash')")
+        .execute(&source.pool)
+        .await
+        .unwrap();
+    let app = "INSERT INTO apps_installed (id, name, source_kind, installed_at) VALUES ('demo', 'Demo', 'custom', 0)";
+    sqlx::query(app).execute(&source.pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO backups_plans (name, folder, password, system, apps_all, apps, folders, keep_last, keep_daily, keep_weekly, keep_monthly, stop_apps, created_at, schedule_enabled)
+         VALUES ('Daily', 'Disk/Backup', 'a secret phrase', 1, 1, '[]', '[]', 3, 7, 4, 6, 1, 0, 1)",
+    )
+    .execute(&source.pool)
+    .await
+    .unwrap();
+    let copy = dir.path().join("copy with ? and #.db");
+    sqlx::query("VACUUM INTO ?")
+        .bind(copy.to_str().unwrap())
+        .execute(&source.pool)
+        .await
+        .unwrap();
+    let before = std::fs::read(&copy).unwrap();
+
+    let fresh = server(dir.path(), "fresh").await;
+    let report = fresh.recover(&copy).await.unwrap();
+    assert!(report.tables >= 2);
+    assert_eq!(
+        count(
+            &fresh.pool,
+            "SELECT COUNT(*) FROM auth_users WHERE username = 'previous'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(count(&fresh.pool, "SELECT COUNT(*) FROM apps_installed").await, 0);
+    assert_eq!(
+        count(
+            &fresh.pool,
+            "SELECT COUNT(*) FROM backups_plans WHERE schedule_enabled = 0"
+        )
+        .await,
+        1
+    );
+    assert_eq!(std::fs::read(&copy).unwrap(), before);
+
+    let in_use = server(dir.path(), "in-use").await;
+    sqlx::query(app).execute(&in_use.pool).await.unwrap();
+    assert_eq!(
+        in_use.recover(&copy).await.unwrap_err().code(),
+        Some("backup_recovery_server_in_use")
+    );
+    assert_eq!(count(&in_use.pool, "SELECT COUNT(*) FROM auth_users").await, 0);
+    assert_eq!(
+        count(&in_use.pool, "SELECT COUNT(*) FROM apps_installed").await,
+        1
+    );
+}
+
+#[tokio::test]
 async fn refuses_other_files() {
     let dir = tempfile::tempdir().unwrap();
     let s = server(dir.path(), "x").await;

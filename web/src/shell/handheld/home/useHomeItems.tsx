@@ -1,7 +1,7 @@
 import { EyeOff, PanelBottom } from "@/design/icons";
 import { type RefObject, useEffect } from "react";
 import type { SystemSummaryDto } from "@/api/generated/SystemSummaryDto";
-import type { Link } from "@/api/links";
+import type { LinkAction } from "../../common/links/useLinkActions";
 import { findApp, visibleApps } from "@/apps/registry";
 import type { AppManifest } from "@/apps/types";
 import { t } from "@/i18n";
@@ -27,7 +27,7 @@ type Options = {
   onOpen: (id: string) => void;
   onEditHome: () => void;
   onCustomize: (id: string) => void;
-  onEditLink: (link: Link) => void;
+  onLinkAction: LinkAction;
   pager: RefObject<GridControl | null>;
   /** How many apps the Dock holds on this screen. */
   dockMax: number;
@@ -45,7 +45,7 @@ const apps = (ids: readonly string[]) => ids.map(findApp).filter((app): app is A
  * drags to any cell of any page and stays exactly where it is dropped.
  */
 export function useHomeItems(options: Options): { items: PagerItem[]; target: (Pin & { w: number; h: number }) | null; dock: AppManifest[] } {
-  const { summary, editing, onOpen, onEditHome, onCustomize, onEditLink, pager, dockMax } = options;
+  const { summary, editing, onOpen, onEditHome, onCustomize, onLinkAction, pager, dockMax } = options;
   const layout = useHomeLayout();
   const metrics = useMetrics();
   const playing = currentTrack(usePlayer()) !== undefined;
@@ -112,7 +112,7 @@ export function useHomeItems(options: Options): { items: PagerItem[]; target: (P
       const id = installedId(entry.appId);
       return { id, w: 1, h: 1, node: <InstalledTile entry={entry} editing={editing} onEditHome={onEditHome} onHide={() => updateHome((l) => hideApp(l, id))} />, drag: drag(id) };
     }),
-    ...links.map((link) => ({ id: `link:${link.id}`, w: 1, h: 1, node: <LinkTile link={link} onEdit={onEditLink} />, drag: drag(`link:${link.id}`) })),
+    ...links.map((link) => ({ id: `link:${link.id}`, w: 1, h: 1, node: <LinkTile link={link} onAction={onLinkAction} />, drag: drag(`link:${link.id}`) })),
   ];
   return { items, target: grid.target, dock: apps(dock) };
 }

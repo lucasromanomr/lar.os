@@ -7,7 +7,8 @@ sits next to the other windows, snaps, minimises to the Dock and shows in Missio
 ## Behaviour
 - The context menu of an installed app (desktop icon, iPhone/iPad home tile, Apps list; right
   click or long press) has **Open in Window** right under **Open**. It is disabled when the app
-  has no web page.
+  has no web page. **Open in Browser Window** requests a separate browser window on a user
+  gesture, preserving the original app address and leaving the app preference unchanged.
 - **Always Open in a Window** (app settings, Runtime section; `openInWindow` in the app's settings,
   saved on the server and sent with every app in `GET /api/v1/apps`) makes the app's normal
   open (double click, tap, Dock, **Open**) use a window. The menu then offers **Open in New Tab**
@@ -62,10 +63,10 @@ The browser does not tell the page why a frame stayed blank, so the server asks:
   browser then shows its refusal in the window).
 - A page that does not answer is `unreachable`; the window still tries the frame.
 
-The UI remembers each answer for a minute. While the first answer is pending the window shows
-a spinner. When the page is blocked, the window says so and offers **Open in New Tab**; the next
-time within the minute the menu goes straight to a new tab. An `http:` page while LarOS itself is
-on `https:` would be mixed content, so without a frame listener it opens in a new tab.
+The UI remembers each answer for a minute for that app and page. While the first answer is
+pending the window shows a spinner. On a known refusal or mixed content, the window explains
+the restriction. A [browser window or tab](shortcut-windows.md) remains available without
+losing the LarOS window, including when an embedded sign-in does not work.
 
 ## Limits
 - Page windows are not restored after a reload: the list of open pages lives in memory.

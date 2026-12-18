@@ -24,9 +24,9 @@ export const mockRemoved = new Set<string>();
 export const mockUpdated = new Set<string>();
 
 /** Starts a fake job that runs with the clock. */
-export function startMockJob(appId: string, kind: JobKindDto): { jobId: number; appId: string } {
+export function startMockJob(appId: string, kind: JobKindDto, pullImages = kind !== "remove" && kind !== "reconfigure"): { jobId: number; appId: string } {
   const id = nextId++;
-  const bytesTotal = kind === "remove" || kind === "reconfigure" ? 0 : 180 * MiB;
+  const bytesTotal = pullImages ? 180 * MiB : 0;
   started.push({ job: { id, appId, appName: seedName(appId), appIcon: null, kind, bytesTotal }, at: Date.now() });
   return { jobId: id, appId };
 }
@@ -34,7 +34,7 @@ export function startMockJob(appId: string, kind: JobKindDto): { jobId: number; 
 /** Where a fake job is now: pulling for 70% of its time, then starting, then done. */
 export function snapshot({ job, at }: Started, now = Date.now()): JobDto {
   const progress = Math.min(1, (now - at) / RUN_MS);
-  const phase = progress >= 1 ? "done" : job.kind === "remove" ? "removing" : job.kind === "reconfigure" ? "starting" : progress < 0.7 ? "pulling" : "starting";
+  const phase = progress >= 1 ? "done" : job.kind === "remove" ? "removing" : job.bytesTotal > 0 && progress < 0.7 ? "pulling" : "starting";
   if (phase === "done" && job.kind === "install") mockInstalled.add(job.appId);
   if (phase === "done" && job.kind === "remove") {
     mockInstalled.delete(job.appId);
@@ -112,6 +112,9 @@ function jobLog(id: number): JobLogDto | undefined {
 /** Answers job paths, or `undefined` for anything else. */
 export function jobsMockRoute(method: string, url: URL, body: unknown): unknown {
   const path = url.pathname;
+  if (/^\/api\/v1\/apps\/[^/]+\/install-cost$/.test(path)) {
+    return { arch: "amd64", freeBytes: null, downloadBytes: null, cachedBytes: null };
+  }
   if (path === "/api/v1/apps/plan") return plan(url.searchParams.get("storeId") ?? "");
   if (path === "/api/v1/apps/jobs") return started.map((s) => snapshot(s));
   const log = path.match(/^\/api\/v1\/apps\/jobs\/(\d+)\/log$/);

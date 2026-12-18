@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AppVersionsDto, ServiceImageDto } from "@/api/appJobs";
 import { RunningVersions } from "./RunningVersions";
@@ -31,6 +31,14 @@ describe("RunningVersions", () => {
     show({ pinned: false, services: [{ ...base, kind: "newBuild", availableDigest: "sha256:9f8e7d6c" }] });
     expect(await screen.findByText("latest · build sha256:ab12cd34")).toBeTruthy();
     expect(screen.getByText("New build of latest available (sha256:9f8e7d6c)")).toBeTruthy();
+  });
+
+  it("opens image tag settings from the running version", async () => {
+    api.versions.mockResolvedValue({ pinned: false, services: [base] });
+    const onTags = vi.fn();
+    render(<RunningVersions appId="web" refresh="" onTags={onTags} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Image tags" }));
+    expect(onTags).toHaveBeenCalledOnce();
   });
 
   it("shows a fixed version, the version on offer and pins", async () => {

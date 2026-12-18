@@ -1,0 +1,75 @@
+name: Android ARM64
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check launcher, disk handling and port validation
+        run: android/test.sh
+      - name: Compile the minimal ARM64 system emulator
+        run: android/runtime/minimal.sh "$RUNNER_TEMP/android"
+      - name: Fetch signed Android ARM64 runtime libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y patchelf
+          android/runtime/termux.sh "$RUNNER_TEMP/android"
+      - name: Build the Linux guest and verify Docker and Store after a restart
+        run: |
+          mkdir -p "$RUNNER_TEMP/android"
+          docker run --rm -v "$PWD/android:/src:ro" -v "$RUNNER_TEMP/android:/work" debian:trixie-slim bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y --no-install-recommends binutils binutils-aarch64-linux-gnu libarchive13t64 ca-certificates curl python3 cpio kmod e2fsprogs xz-utils qemu-system-arm
+            /src/runtime/test.sh
+            /src/guest/build.sh /work
+            python3 -B /src/tests/guest.py /work
+          '
+      - name: Verify native APK and private disk extraction
+        run: |
+          android/test.sh "$RUNNER_TEMP/android/assets/disk.gz"
+          android/package.sh "$RUNNER_TEMP/android"
+  sources:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+      - name: Recover historical Compose sources from the signed Debian archive
+        run: |
+          docker run --rm -v "$PWD/android:/src:ro" debian:trixie-slim bash -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends ca-certificates curl python3 sqv debian-archive-keyring
+            python3 -B /src/guest/historical.py /tmp/review
+          '
+
+      - name: Verify all pinned downloads when source lists change
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] &&
+             git diff --quiet HEAD^ HEAD -- android/collect_sources.py android/guest/*.sha256 android/runtime/source-packages.json; then
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/review/runtime-notices"
+          cp android/runtime/source-packages.json "$RUNNER_TEMP/review/runtime-notices/"
+          python3 -B android/collect_sources.py "$RUNNER_TEMP/review" "$RUNNER_TEMP/archives"

@@ -32,14 +32,17 @@ export function startPointerDrag(
     clientY: e.clientY,
     altKey: e.altKey,
   });
-  const move = (e: PointerEvent) => onMove(toMove(e));
+  const move = (e: PointerEvent) => { if (e.pointerId === pointerId) onMove(toMove(e)); };
   const end = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    target.removeEventListener("lostpointercapture", end);
     target.removeEventListener("pointermove", move);
     target.removeEventListener("pointerup", end);
     target.removeEventListener("pointercancel", end);
-    onEnd({ ...toMove(e), cancelled: e.type === "pointercancel" });
+    onEnd({ ...toMove(e), cancelled: e.type !== "pointerup" });
   };
   target.addEventListener("pointermove", move);
   target.addEventListener("pointerup", end);
   target.addEventListener("pointercancel", end);
+  target.addEventListener("lostpointercapture", end);
 }

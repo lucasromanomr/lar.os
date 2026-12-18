@@ -12,8 +12,8 @@
   width: 2.25rem;
   height: 2.25rem;
   border: 0;
-  border-radius: var(--radius-full);
-  color: #fff; /* the check mark sits on a saturated colour in both themes */
+  border-radius: var(--radius-circle);
+  color: var(--paper); /* the check mark sits on a saturated colour in both themes */
   background: linear-gradient(180deg, var(--tone-a), var(--tone-b));
   cursor: pointer;
   transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast) var(--ease-out);

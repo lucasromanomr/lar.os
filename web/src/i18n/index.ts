@@ -1,12 +1,10 @@
-import en from "./en.json";
-import ptBR from "./pt-BR.json";
+import type en from "./en.json";
+import startupCatalogs from "./startup.json";
 
 export type MessageKey = keyof typeof en;
 export type Locale = "pt-BR" | "en";
 export type Catalog = Partial<Record<string, string>>;
 export type Vars = Record<string, string | number>;
-
-const catalogs: Record<Locale, Catalog> = { "pt-BR": ptBR, en };
 
 /** Portuguese for any `pt*` browser language, English otherwise. */
 export function pickLocale(language: string | undefined): Locale {
@@ -45,6 +43,18 @@ export const languagePreference: LanguagePreference = parseLanguagePreference(re
 export const locale: Locale =
   languagePreference === "auto" ? pickLocale(globalThis.navigator?.language) : languagePreference;
 
+// Every screen reads its strings synchronously. Wait for just the chosen catalog before the
+// importing modules start. Production folds the English fallback into the Portuguese chunk.
+const selectedCatalog = await (locale === "pt-BR" ? import("./pt-BR.json") : import("./en.json")).catch((error: unknown) => {
+  console.error("Could not load the language catalog", error);
+  return null;
+});
+export const catalogUnavailable = selectedCatalog === null;
+const catalog: Catalog = selectedCatalog?.default ?? startupCatalogs[locale];
+const fallback: Catalog = import.meta.env.DEV && selectedCatalog && locale === "pt-BR"
+  ? await import("./en.json").then((module) => module.default, () => ({}))
+  : {};
+
 /** Saves the preference for the next load; false when the browser refuses storage. */
 export function rememberLanguage(preference: LanguagePreference): boolean {
   try {
@@ -64,9 +74,9 @@ export function setLanguagePreference(preference: LanguagePreference): void {
 
 /** Whether the catalog has `key`, for keys built at run time (such as error codes). */
 export function isMessageKey(key: string): key is MessageKey {
-  return key in en;
+  return Object.hasOwn(catalog, key) || Object.hasOwn(fallback, key);
 }
 
 export function t(key: MessageKey, vars?: Vars): string {
-  return translate(catalogs[locale], catalogs.en, key, vars);
+  return translate(catalog, fallback, key, vars);
 }

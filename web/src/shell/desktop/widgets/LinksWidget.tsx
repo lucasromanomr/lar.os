@@ -1,7 +1,8 @@
 import { Link2 } from "@/design/icons";
 import type { Link } from "@/api/links";
 import { t } from "@/i18n";
-import { serverUrl, useServerAddresses } from "@/lib/serverUrl/serverAddresses";
+import { followLink, linkAddress } from "../../common/links/openLink";
+import { useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import type { HomeWidget, WidgetSize } from "../../handheld/home/widgetModel";
 import { LinkPicture } from "../../common/links/LinkPicture";
 import { useLinks } from "../../common/links/linksStore";
@@ -17,7 +18,7 @@ export function shownLinks(widget: HomeWidget, links: readonly Link[]): Link[] {
   return picked.slice(0, FITS[widget.size]);
 }
 
-/** A grid of link shortcuts with their icons; a tap or click opens the address in a new tab. */
+/** A grid of link shortcuts with their icons; a tap or click follows the saved choice. */
 export function LinksWidget({ widget }: { widget: HomeWidget }) {
   useServerAddresses();
   const { links } = useLinks();
@@ -30,7 +31,7 @@ export function LinksWidget({ widget }: { widget: HomeWidget }) {
         <ul className={styles.grid} data-size={widget.size}>
           {shown.map((link) => (
             <li key={link.id}>
-              <a className={styles.link} href={serverUrl(link.url)} target="_blank" rel="noopener noreferrer" draggable={false}>
+              <a className={styles.link} href={linkAddress(link)} onClick={(event) => followLink(event, link)} target="_blank" rel="noopener noreferrer" draggable={false}>
                 <LinkPicture link={link} size={widget.size === "small" ? 36 : 40} />
                 <span className={styles.label}>{link.title}</span>
               </a>

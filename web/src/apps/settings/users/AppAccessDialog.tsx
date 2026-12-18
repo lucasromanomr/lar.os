@@ -1,6 +1,9 @@
+import { accessGroups } from "@/api/accessGroups";
 import { useCallback, useState } from "react";
 import { appAccessApi } from "@/api/appAccess";
-import { appsApi } from "@/api/apps";
+import { JobIcon } from "@/lib/appJobs/PresenceIcon";
+import { useAppEvents } from "@/lib/appJobs/useAppEvents";
+import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
 import type { UserDto } from "@/api/generated/UserDto";
 import { AppIcon, Button, Dialog, ListGroup, ListRow, Toggle } from "@/design";
 import { Boxes } from "@/design/icons";
@@ -12,7 +15,14 @@ import styles from "../account/Account.module.css";
 
 /** Picks the installed apps a member may see on the desktop and open; the rest stay hidden. */
 export function AppAccessDialog({ user, onClose }: { user: UserDto; onClose: () => void }) {
-  const apps = useResource(useCallback(() => appsApi.overview(), []));
+  const apps = useAppsOverview();
+  const groups = useResource(accessGroups.list);
+  const inherited = (app: string) => {
+    if (groups.failed) return t("groups.unknown");
+    const names = groups.data?.filter((g) => g.members.includes(user.id) && g.apps.includes(app)).map((g) => g.name);
+    return names?.length ? t("groups.inherited", { names: names.join(", ") }) : undefined;
+  };
+  const { jobs } = useAppEvents();
   const granted = useResource(useCallback(() => appAccessApi.get(user.id), [user.id]));
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const action = useAction();
@@ -36,7 +46,7 @@ export function AppAccessDialog({ user, onClose }: { user: UserDto; onClose: () 
       </>}>
       <ListGroup footer={failed ? t("settings.users.apps.loadFailed") : list.length === 0 && apps.data ? t("settings.users.apps.none") : undefined}>
         {shown && list.map((app) => (
-          <ListRow key={app.id} leading={<AppIcon icon={Boxes} tone="indigo" size={30} src={app.icon ?? undefined} />} title={app.name}
+          <ListRow key={app.id} leading={<JobIcon job={jobs.get(app.id)}><AppIcon icon={Boxes} tone="indigo" size={30} src={app.icon} /></JobIcon>} title={app.name} subtitle={inherited(app.id)}
             trailing={<Toggle label={app.name} checked={shown.has(app.id)} onChange={(on) => toggle(app.id, on)} />} />
         ))}
       </ListGroup>

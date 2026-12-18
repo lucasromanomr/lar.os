@@ -16,7 +16,8 @@
 .grabber span {
   width: 120px;
   height: 5px;
-  border-radius: var(--radius-full);
+  border-radius: var(--corner-micro);
+  corner-shape: squircle;
   background: var(--label);
   opacity: 0.35;
   transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);

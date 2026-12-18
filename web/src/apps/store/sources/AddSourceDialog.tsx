@@ -7,7 +7,7 @@ import styles from "./Sources.module.css";
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; onAdded: () => void };
 
-/** Name and address of a CasaOS-layout store; the server reads it before keeping it. */
+/** Name and address of a Compose store; the server reads it before keeping it. */
 export function AddSourceDialog({ open, onOpenChange, onAdded }: Props) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");

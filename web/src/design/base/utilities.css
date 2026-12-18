@@ -8,6 +8,22 @@
   white-space: nowrap;
 }
 
+/* Public screens keep their cards inside the safe area and scroll taller content from the top. */
+.centered-screen {
+  position: fixed;
+  inset: 0 0 var(--screen-bottom);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: safe center;
+  padding:
+    calc(var(--safe-top) + var(--space-4))
+    calc(var(--safe-right) + var(--space-4))
+    calc(var(--safe-bottom) + var(--space-4))
+    calc(var(--safe-left) + var(--space-4));
+  overflow: auto;
+  scroll-padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
 /*
  * Translucent material that blurs what is behind it. The glass is painted by a pseudo-element
  * behind the content, not by the element itself: Safari drops the rounded clip of a

@@ -1,6 +1,6 @@
 //! End to end against the real Docker daemon: a dangling image, an unused
 //! image with two tags, an installed app's image, a `lar-rollback/…` image,
-//! an image and a volume used by a running container, and unused, Home io and
+//! an image and a volume used by a running container, and unused, the previous installation and
 //! foreign volumes. The preview and the cleanup must remove exactly the
 //! dangling and unused images and the unused volume, checked with the CLI.
 //!

@@ -23,7 +23,7 @@ const UNDEFINED_COLUMN: &str = "42703";
 const DEFAULT_STACKS_ROOT: &str = "/var/lib/home-server/stacks";
 const DEFAULT_FILES_ROOT: &str = "/DATA";
 
-/// Reads a native Home io 2.0 install: its `.env`, its Postgres database (read-only
+/// Reads an existing native installation: its `.env`, its Postgres database (read-only
 /// session) and the compose files of its apps.
 #[derive(Debug, Clone)]
 pub struct HomeioSource {
@@ -40,18 +40,18 @@ impl HomeioSource {
 
     async fn connect(&self, env: &HashMap<String, String>) -> Result<PgConnection, DomainError> {
         let url = env.get("DATABASE_URL").ok_or_else(|| DomainError::Read {
-            what: "Home io settings",
+            what: "migration source settings",
             reason: "DATABASE_URL is missing".into(),
         })?;
         let options = PgConnectOptions::from_str(url)
-            .map_err(|e| DomainError::external("Home io database", e))?
+            .map_err(|e| DomainError::external("migration source database", e))?
             // Every statement of this session is refused if it tries to write.
             .options([("default_transaction_read_only", "on")])
             .disable_statement_logging();
         tokio::time::timeout(CONNECT_TIMEOUT, options.connect())
             .await
-            .map_err(|_| DomainError::Unavailable("Home io database"))?
-            .map_err(|e| DomainError::external("Home io database", e))
+            .map_err(|_| DomainError::Unavailable("migration source database"))?
+            .map_err(|e| DomainError::external("migration source database", e))
     }
 }
 
@@ -65,11 +65,11 @@ impl MigrationSource for HomeioSource {
         let text = match tokio::fs::read_to_string(&self.env_file).await {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(DomainError::Unavailable("Home io"));
+                return Err(DomainError::Unavailable("the previous installation"));
             }
             Err(e) => {
                 return Err(DomainError::Read {
-                    what: "Home io settings",
+                    what: "migration source settings",
                     reason: e.to_string(),
                 });
             }
@@ -232,14 +232,14 @@ async fn read_snapshot(
 }
 
 fn failed(e: sqlx::Error) -> DomainError {
-    DomainError::external("Home io database", e)
+    DomainError::external("migration source database", e)
 }
 
 /// One app, with its compose found on disk (or in the database) and adapted for LarOS.
 /// `None` (with a warning) when its id has nothing LarOS can use, like `___`.
 async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
     let Ok(id) = AppId::normalize(&row.app_id) else {
-        tracing::warn!(app = %row.app_id, "Home io app id has no letters or digits; skipped");
+        tracing::warn!(app = %row.app_id, "imported app id has no letters or digits; skipped");
         return None;
     };
     let recorded = PathBuf::from(&row.compose_path);
@@ -252,7 +252,7 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         }
     }
 
-    // The stack's `.env` first, then the values Home io stored, which win.
+    // The stack's `.env` first, then the values the previous installation stored, which win.
     let mut vars = HashMap::new();
     if let Some((_, Some(dir))) = &found
         && let Ok(text) = tokio::fs::read_to_string(dir.join(".env")).await
@@ -272,7 +272,7 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
     }
 
     // Relative paths in the file pointed at its old folder; a compose kept only in
-    // the database is anchored to the folder Home io would have written it to.
+    // the database is anchored to the folder the previous installation would have written it to.
     let base = found
         .as_ref()
         .and_then(|(_, dir)| dir.clone())
@@ -282,7 +282,7 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         match homeio_compose::adapt(&text, &row.stack_name, &vars, Some(&base)) {
             Ok(compose) => Some(compose),
             Err(e) => {
-                tracing::warn!(app = %row.app_id, error = %e, "Home io compose file could not be adapted");
+                tracing::warn!(app = %row.app_id, error = %e, "imported Compose file could not be adapted");
                 None
             }
         }
@@ -293,7 +293,7 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         id,
         // LarOS names have at most 64 characters.
         name: name.trim().chars().take(64).collect(),
-        // LarOS only keeps web links; Home io also stores paths inside its own interface.
+        // LarOS only keeps web links; the previous installation also stores paths inside its own interface.
         icon: row
             .icon_url
             .filter(|icon| icon.starts_with("https://") || icon.starts_with("http://")),
@@ -305,7 +305,7 @@ async fn app(row: AppRow, stacks_root: &Path) -> Option<SourceApp> {
         compose,
     })
 }
-/// Home io keeps a share's folder relative to its Files root (`Download/torrents`);
+/// the previous installation keeps a share's folder relative to its Files root (`Download/torrents`);
 /// older rows may hold an absolute path. Either way, the absolute folder.
 fn share_folder(files_root: &Path, path: &str) -> String {
     if path.starts_with('/') {

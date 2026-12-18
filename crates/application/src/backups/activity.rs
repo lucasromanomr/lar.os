@@ -19,11 +19,14 @@ pub enum RestoreState {
 /// The last restore started since LarOS started.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestoreStatus {
-    pub plan: PlanId,
+    /// The plan, when restoring through a saved plan.
+    pub plan: Option<PlanId>,
     pub snapshot: SnapshotId,
     pub subject: Subject,
-    /// The folder of Files it goes to; `None` for an app restored in place.
+    /// The folder of Files it goes to, when restoring to Files.
     pub folder: Option<String>,
+    /// The private file ready to apply offline, when recovering settings.
+    pub settings_file: Option<String>,
     pub started_at: SystemTime,
     pub state: RestoreState,
 }
@@ -34,6 +37,7 @@ pub struct Activity {
     busy: AtomicBool,
     restore: Mutex<Option<RestoreStatus>>,
     testing: Mutex<Option<PlanId>>,
+    sending: Mutex<Option<PlanId>>,
 }
 
 /// Holds the feature busy until dropped; owned, so a background task can keep it.
@@ -42,13 +46,16 @@ pub struct BusyGuard(Arc<Activity>);
 
 impl Drop for BusyGuard {
     fn drop(&mut self) {
+        if let Ok(mut slot) = self.0.sending.lock() {
+            *slot = None;
+        }
         self.0.busy.store(false, Ordering::Release);
     }
 }
 
 impl Activity {
     /// Claims the feature, or `backup_already_running`.
-    pub(super) fn claim(this: &Arc<Self>) -> Result<BusyGuard, DomainError> {
+    pub(crate) fn claim(this: &Arc<Self>) -> Result<BusyGuard, DomainError> {
         if this.busy.swap(true, Ordering::AcqRel) {
             return Err(DomainError::conflict(
                 "backup_already_running",
@@ -72,6 +79,16 @@ impl Activity {
         self.testing.lock().map(|t| *t).unwrap_or_default()
     }
 
+    pub(super) fn sending(&self, id: PlanId) -> bool {
+        self.sending.lock().is_ok_and(|slot| *slot == Some(id))
+    }
+
+    pub(super) fn set_sending(&self, id: PlanId) {
+        if let Ok(mut slot) = self.sending.lock() {
+            *slot = Some(id);
+        }
+    }
+
     pub(super) fn set_testing(&self, plan: Option<PlanId>) {
         if let Ok(mut slot) = self.testing.lock() {
             *slot = plan;
@@ -84,11 +101,12 @@ impl Activity {
         }
     }
 
-    pub(super) fn end_restore(&self, state: RestoreState) {
+    pub(super) fn end_restore(&self, state: RestoreState, settings_file: Option<String>) {
         if let Ok(mut slot) = self.restore.lock()
             && let Some(status) = slot.as_mut()
         {
             status.state = state;
+            status.settings_file = settings_file;
         }
     }
 }

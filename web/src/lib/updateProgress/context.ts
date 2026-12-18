@@ -1,8 +1,12 @@
 import { createContext, useContext } from "react";
+import type { UpdateOutcomeDto } from "@/api/generated/UpdateOutcomeDto";
 import type { UpdateStatusDto } from "@/api/generated/UpdateStatusDto";
 
 type UpdateProgressActions = {
   hasAttempt: boolean;
+  startedAt?: string;
+  outcome?: UpdateOutcomeDto;
+  open: boolean;
   running: boolean;
   show: () => void;
   follow: (request: Promise<UpdateStatusDto>) => void;

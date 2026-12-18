@@ -40,7 +40,7 @@ export function PositionMenu({ zone, onSnap, onRestore }: Props) {
       align="end"
       items={items}
       trigger={
-        <IconButton label={t("window.position")} size="md">
+        <IconButton label={t("window.position")} size="window">
           <LayoutGrid aria-hidden="true" />
         </IconButton>
       }

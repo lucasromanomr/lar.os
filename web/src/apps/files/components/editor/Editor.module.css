@@ -14,7 +14,8 @@
   flex: 1;
   min-height: 0;
   margin: 0 var(--space-4) var(--space-4);
-  border-radius: var(--radius-md);
+  border-radius: var(--corner-md);
+  corner-shape: squircle;
   background: var(--panel);
   border: 1px solid var(--separator);
   overflow: hidden;

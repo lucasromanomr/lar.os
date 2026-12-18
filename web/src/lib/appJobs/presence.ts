@@ -1,9 +1,11 @@
 // Pure rules for app presence as icons show it: the badge of each presence, and how live
 // `presence` events and `/presence` answers fold into the list of icons.
+import type { JobPhaseDto } from "@/api/generated/JobPhaseDto";
 import type { AppPresenceDto, PresenceDto, PresenceEventDto } from "@/api/appJobs";
 import type { JobKindDto } from "@/api/generated/JobKindDto";
 import type { BadgeTone } from "@/design";
 import type { MessageKey } from "@/i18n";
+import { isFinished, type JobsByApp } from "./jobs";
 
 /** Name of a glyph exported by `@/design/icons`. */
 export type PresenceIcon = "Download" | "RefreshCw" | "SlidersHorizontal" | "Trash2" | "CircleCheck" | "Square" | "RotateCw" | "TriangleAlert" | "CircleAlert" | "Info";
@@ -22,6 +24,8 @@ const BADGES: Record<PresenceDto, Omit<PresenceBadge, "labelKey">> = {
   updating: { tone: "accent", icon: "RefreshCw", busy: true },
   reconfiguring: { tone: "accent", icon: "SlidersHorizontal", busy: true },
   removing: { tone: "warning", icon: "Trash2", busy: true },
+  preparing: { tone: "accent", icon: "RefreshCw", busy: true },
+  unavailable: { tone: "warning", icon: "TriangleAlert", busy: false },
   running: { tone: "success", icon: "CircleCheck", busy: false },
   stopped: { tone: "neutral", icon: "Square", busy: false },
   restarting: { tone: "warning", icon: "RotateCw", busy: true },
@@ -36,7 +40,8 @@ export function presenceBadge(presence: PresenceDto): PresenceBadge {
 }
 
 /** The presence of an app while a job of `kind` runs on it, as the server words it. */
-export function jobPresence(kind: JobKindDto): PresenceDto {
+export function jobPresence(kind: JobKindDto, phase?: JobPhaseDto): PresenceDto {
+  if (phase === "preparing") return "preparing";
   if (kind === "install") return "installing";
   if (kind === "remove") return "removing";
   if (kind === "reconfigure") return "reconfiguring";
@@ -69,4 +74,24 @@ export function mergePresence(current: readonly AppPresenceDto[], answer: readon
 /** Progress of an entry in percent, 0 to 100, or `null` without a running job. */
 export function presencePercent(entry: AppPresenceDto): number | null {
   return entry.progress === null ? null : Math.round(Math.min(1, Math.max(0, entry.progress)) * 100);
+}
+
+/** Overlay fresh tickets and jobs before the matching icon events arrive. */
+export function activePresence(entries: readonly AppPresenceDto[], jobs: JobsByApp, refreshing: boolean) {
+  const live = new Map(entries.map((entry) => [entry.appId, entry]));
+  for (const job of jobs.values()) {
+    const current = live.get(job.appId);
+    if (current && current.jobId !== null && current.jobId > job.id) continue;
+    if (isFinished(job.phase)) {
+      if (current?.jobId === job.id && (job.phase === "failed" || !refreshing)) live.delete(job.appId);
+      continue;
+    }
+    if (job.phase === "queued" && current?.jobId === job.id) continue;
+    live.set(job.appId, {
+      appId: job.appId, appName: job.appName, appIcon: job.appIcon,
+      presence: jobPresence(job.kind, job.phase), ghost: job.kind === "install", progress: job.progress,
+      jobId: job.id, jobKind: job.kind, jobPhase: job.phase,
+    });
+  }
+  return live;
 }

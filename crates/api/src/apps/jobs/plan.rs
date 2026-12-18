@@ -56,6 +56,10 @@ pub struct InstallPreviewDto {
     pub notes: Option<LocalizedTextDto>,
     /// The store file's environment variables.
     pub env: Vec<PlannedEnvDto>,
+    // A service eligible for the optional media folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub library_service: Option<String>,
 }
 
 impl From<InstallPreview> for InstallPreviewDto {
@@ -85,6 +89,7 @@ impl From<InstallPreview> for InstallPreviewDto {
             name: p.name,
             supported: p.supported,
             installed: p.installed,
+            library_service: p.library_service,
             permissions: p.permissions.into(),
             ports,
             web_port: p.web_port,

@@ -12,7 +12,7 @@ export function FactoryResetGroup() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <ListGroup title={t("settings.advanced.factoryReset")} footer={t("settings.advanced.factoryReset.hint")}>
+      <ListGroup anchor="settings.advanced.factoryReset" title={t("settings.advanced.factoryReset")} footer={t("settings.advanced.factoryReset.hint")}>
         <ListRow leading={<AppIcon icon={Eraser} tone="red" size={30} />}
           title={t("settings.advanced.factoryReset.row")}
           trailing={<Button size="sm" variant="danger" onClick={() => setOpen(true)}>{t("settings.advanced.factoryReset.start")}</Button>} />

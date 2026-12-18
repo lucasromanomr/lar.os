@@ -19,6 +19,8 @@ use super::job_board::JobBoard;
 /// The ports and settings app jobs work with, built once by the server.
 #[derive(Clone)]
 pub struct AppsRuntime {
+    /// The backup service joins after the app ports are ready, before the server accepts requests.
+    pub protection: Arc<std::sync::OnceLock<super::AppProtection>>,
     pub repo: Arc<dyn AppRepository>,
     pub settings: Arc<dyn AppSettingsRepository>,
     pub networks: Arc<dyn AppNetworks>,
@@ -32,6 +34,7 @@ pub struct AppsRuntime {
     /// Random values for the secrets an install fills in.
     pub secrets: Arc<dyn SecretSource>,
     pub catalog: Arc<dyn CatalogCache>,
+    pub notifier: Option<Arc<dyn lar_domain::notifications::Notifier>>,
     pub board: Arc<JobBoard>,
     pub defaults: Arc<InstallDefaults>,
 }
@@ -91,6 +94,7 @@ impl AppsRuntime {
         F: Future<Output = Result<(), DomainError>> + Send + 'static,
     {
         let rt = self.clone();
+        let report = self.notifier.clone().zip(self.board.get(job.id()));
         self.tasks.spawn(Box::pin(async move {
             let job = Arc::new(job);
             let outcome = work(rt, job.clone()).await;
@@ -98,7 +102,15 @@ impl AppsRuntime {
                 tracing::warn!(app = %job.app(), error = %e, "app job failed");
             }
             match Arc::try_unwrap(job) {
-                Ok(job) => job.finish(outcome),
+                Ok(job) => {
+                    let success = outcome.is_ok();
+                    job.finish(outcome);
+                    if let Some((notifier, snapshot)) = report {
+                        notifier
+                            .notify(super::job_notification::completed(&snapshot, success))
+                            .await;
+                    }
+                }
                 // The work kept a clone alive: the handle's drop marks the job failed.
                 Err(_) => tracing::error!("app job handle still shared at the end"),
             }
@@ -144,7 +156,32 @@ impl AppsRuntime {
             GpuMode::Auto => self.gpu.detect().await?,
             GpuMode::None => GpuDevices::default(),
         };
-        let file = base.with_settings(settings, &gpu);
+        for mount in &settings.overrides.volumes {
+            if mount.container_path == lar_domain::apps::LIBRARY_TARGET {
+                if !base.accepts_library(&mount.service) {
+                    return Err(DomainError::conflict(
+                        "app_library_changed",
+                        "the service can no longer mount this library",
+                    ));
+                }
+                // A disk may have disappeared or a link replaced the folder during a long pull.
+                let relative = mount
+                    .host_path
+                    .strip_prefix(self.defaults.files_root.trim_end_matches('/'))
+                    .and_then(|suffix| suffix.strip_prefix('/'))
+                    .ok_or_else(lar_domain::apps::library_error)?;
+                self.files
+                    .verify_library(&lar_domain::files::RelativePath::parse(relative)?)
+                    .await?;
+            }
+        }
+        let mut file = base.with_settings(settings, &gpu);
+        if id.as_str().starts_with("laros--") {
+            file.check_recipe()?;
+        }
+        if let Some(target) = self.files.active_data(id).await? {
+            file.relocate_data(&self.files.data_dir(id), &target)?;
+        }
         let path = self.files.write_compose(id, &file.to_yaml()?).await?;
         self.prepare_data(job, &file, repair).await;
         job.phase(JobPhase::Starting, "starting containers");

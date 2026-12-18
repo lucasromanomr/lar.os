@@ -112,6 +112,7 @@ export const Package = glyph("Package", H.PackageIcon);
 export const Palette = glyph("Palette", H.PaintBoardIcon);
 export const PanelBottom = glyph("PanelBottom", H.LayoutBottomIcon);
 export const PanelLeft = glyph("PanelLeft", H.SidebarLeftIcon);
+export const PanelTop = glyph("PanelTop", H.LayoutTopIcon);
 export const PanelsTopLeft = glyph("PanelsTopLeft", H.DashboardBrowsingIcon);
 export const Pause = glyph("Pause", H.PauseIcon);
 export const PdfFile = glyph("PdfFile", H.Pdf02Icon);

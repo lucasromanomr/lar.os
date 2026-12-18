@@ -1,5 +1,5 @@
 //! Composition of LarOS's own updates: the GitHub feed, the package adapters,
-//! the use cases, and the loop that checks every 6 hours and installs at night.
+//! the use cases, and the loop that checks every 30 minutes and installs at night.
 
 use std::future::Future;
 use std::path::Path;
@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 /// First check after start, once the network is surely up.
 pub const FIRST_CHECK: Duration = Duration::from_secs(2 * 60);
 /// Between two checks of GitHub.
-pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
+pub const CHECK_EVERY: Duration = Duration::from_secs(30 * 60);
 /// Between two looks at the night window; no network involved.
 pub const LOOK_EVERY: Duration = Duration::from_secs(10 * 60);
 
@@ -34,6 +34,7 @@ pub const LOOK_EVERY: Duration = Duration::from_secs(10 * 60);
 pub fn build(
     repo: Option<&UpdateRepo>,
     data_dir: &Path,
+    web_dir: &Path,
     settings: Arc<dyn SettingsStore>,
     shutdown: CancellationToken,
 ) -> anyhow::Result<(UpdatesState, JoinHandle<()>)> {
@@ -45,6 +46,8 @@ pub fn build(
     let dir = data_dir.join("updates");
     let deps = UpdatesDeps {
         feed,
+        web: lar_infrastructure::updates::WebDirectory::system(web_dir, env!("CARGO_PKG_VERSION"))
+            .map(|web| Arc::new(web) as Arc<dyn lar_domain::updates::WebInstaller>),
         fetcher: Arc::new(HttpPackageFetcher::new(dir.clone())?),
         journal: Arc::new(FileInstallJournal::new(dir)),
         unpacker: Arc::new(TarPackageUnpacker),
@@ -62,6 +65,7 @@ pub fn build(
         status: GetUpdateStatus::new(deps.clone()),
         check: CheckForUpdates::new(deps.clone()),
         progress: GetInstallProgress::new(deps.clone()),
+        web: lar_application::updates::InstallWeb::new(deps.clone()),
         install: InstallUpdate::new(deps.clone()),
     };
     if !enabled {
@@ -140,7 +144,7 @@ mod tests {
     use super::*;
 
     #[tokio::test(start_paused = true)]
-    async fn checks_after_two_minutes_then_every_six_hours() {
+    async fn checks_after_two_minutes_then_every_thirty_minutes() {
         let checks = Arc::new(AtomicUsize::new(0));
         let looks = Arc::new(AtomicUsize::new(0));
         let (c, l) = (checks.clone(), looks.clone());
@@ -163,13 +167,13 @@ mod tests {
             (checks.load(Ordering::SeqCst), looks.load(Ordering::SeqCst)),
             (1, 1)
         );
-        // An hour later: six looks more, no new check.
-        tokio::time::sleep(Duration::from_secs(3600)).await;
+        // Two more looks at the night window before the next network check.
+        tokio::time::sleep(CHECK_EVERY - LOOK_EVERY - Duration::from_secs(2)).await;
         assert_eq!(
             (checks.load(Ordering::SeqCst), looks.load(Ordering::SeqCst)),
-            (1, 7)
+            (1, 2)
         );
-        tokio::time::sleep(CHECK_EVERY).await;
+        tokio::time::sleep(LOOK_EVERY + Duration::from_secs(2)).await;
         assert_eq!(checks.load(Ordering::SeqCst), 2);
         shutdown.cancel();
         task.await.unwrap();

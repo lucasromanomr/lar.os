@@ -3,7 +3,7 @@
 //! compose file that cannot start goes back to the previous one; a good edit
 //! applies, and "back to the original" restores the file the app came with.
 //!
-//! Needs Docker and root: `cargo test -p lar-server --test apps_advanced_docker -- --ignored`.
+//! Needs access to a Docker daemon and Compose: `scripts/ci.sh docker`.
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
 #[allow(dead_code)] // shared with apps_docker.rs, which uses every field
@@ -14,11 +14,12 @@ mod support {
 use std::time::SystemTime;
 
 use lar_application::apps::{
-    EditAppCompose, GetAppCompose, InstallCustomApp, RemoveApp, ResetAppCompose, UpdateAppSettings,
+    EditAppCompose, GetAppCompose, GetAppSettings, InstallCustomApp, RemoveApp, ResetAppCompose,
+    UpdateAppSettings,
 };
 use lar_domain::apps::{
-    AppId, AppOverrides, AppSettings, AppSource, CustomApp, EnvOverride, JobPhase, LabelOverride,
-    PortOverride, PortProtocol,
+    AppId, AppOverrides, AppSettings, AppSource, CustomApp, EnvOverride, ImageTagOverride, JobPhase,
+    LabelOverride, PortOverride, PortProtocol,
 };
 use lar_domain::store::Catalog;
 use serde_json::Value;
@@ -27,7 +28,7 @@ use support::real_docker::RealDocker;
 const NAME: &str = "lar-e2e-advanced";
 const FILE: &str = "services:
   web:
-    image: public.ecr.aws/docker/library/nginx:alpine
+    image: docker.io/library/nginx:alpine
     container_name: lar-e2e-advanced
     ports: ['18095:80']
     environment:
@@ -61,7 +62,7 @@ fn host_port(c: &Value) -> String {
 }
 
 #[tokio::test]
-#[ignore = "needs Docker and root"]
+#[ignore = "needs a Docker daemon and Compose"]
 async fn advanced_settings_and_compose_edits() {
     let docker = RealDocker::new(Catalog::new(
         vec![],
@@ -91,6 +92,7 @@ async fn advanced_settings_and_compose_edits() {
 
     let settings = AppSettings {
         overrides: AppOverrides {
+            image_tags: vec![],
             ports: vec![PortOverride {
                 service: "web".into(),
                 container_port: 80,
@@ -112,7 +114,7 @@ async fn advanced_settings_and_compose_edits() {
         ..AppSettings::default()
     };
     let ticket = UpdateAppSettings::new(rt.clone())
-        .execute(&id, settings)
+        .execute(&id, settings.clone())
         .await
         .unwrap()
         .unwrap();
@@ -127,6 +129,23 @@ async fn advanced_settings_and_compose_edits() {
     );
     assert!(vars.contains(&"FROM_FILE=original".to_owned()), "{vars:?}");
     assert_eq!(c["Config"]["Labels"]["example.owner"], "lucas");
+
+    // A bad tag fails before Compose runs, leaving the very same container.
+    let mut bad = settings.clone();
+    bad.overrides.image_tags.push(ImageTagOverride {
+        service: "web".into(),
+        tag: "no-such-tag-lar".into(),
+    });
+    let ticket = UpdateAppSettings::new(rt.clone())
+        .execute(&id, bad)
+        .await
+        .unwrap()
+        .unwrap();
+    let job = docker.finished(ticket.job_id).await;
+    assert_eq!(job.phase, JobPhase::Failed, "missing image: {job:?}");
+    assert_eq!(inspect().await["Id"], c["Id"]);
+    let saved = GetAppSettings::new(rt.clone()).execute(&id).await.unwrap();
+    assert_eq!(saved.settings, settings);
 
     // An image that does not exist: the job fails and the previous file runs again.
     let broken = FILE.replace("nginx:alpine", "nginx:no-such-tag-lar");

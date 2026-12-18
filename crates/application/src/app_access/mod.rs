@@ -1,10 +1,14 @@
 //! Use cases of the app access feature: which installed apps each member may use.
 
 mod get_app_access;
+mod groups;
 mod set_app_access;
+mod usage;
 
 pub use get_app_access::GetAppAccess;
+pub use groups::ManageGroups;
 pub use set_app_access::SetAppAccess;
+pub use usage::HomeUsage;
 
 #[cfg(test)]
 pub(crate) mod fakes {

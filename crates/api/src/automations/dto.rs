@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, ContainerAction};
 use lar_domain::automations::{
-    Action, Automation, AutomationName, Metric, NewAutomation, Outcome, Trigger, Weekdays,
+    Action, ArchiveRule, Automation, AutomationName, Metric, NewAutomation, Outcome, Trigger, Weekdays,
 };
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -36,11 +36,24 @@ pub struct AutomationTriggerDto {
     pub app: Option<String>,
 }
 
-/// What an automation does: `notify`, or `start`/`stop`/`restart` with `app`.
+/// Copy eligible files to an external disk, retaining the originals.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct ArchiveRuleDto {
+    pub source: String,
+    pub volume: String,
+    pub uuid: String,
+    pub days: u16,
+}
+
+/// An automation action and the parameters for that kind.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct AutomationActionDto {
+    #[ts(optional)]
+    pub archive: Option<ArchiveRuleDto>,
     pub kind: String,
     #[ts(optional)]
     pub app: Option<String>,
@@ -141,6 +154,10 @@ impl From<Trigger> for AutomationTriggerDto {
 
 impl AutomationActionDto {
     fn into_domain(self) -> Result<Action, DomainError> {
+        if self.kind == "archive" {
+            let r = self.archive.ok_or_else(|| missing("archive"))?;
+            return ArchiveRule::new(&r.source, &r.volume, &r.uuid, r.days).map(Action::Archive);
+        }
         if self.kind == "notify" {
             return Ok(Action::Notify);
         }
@@ -155,7 +172,18 @@ impl AutomationActionDto {
 impl From<Action> for AutomationActionDto {
     fn from(a: Action) -> Self {
         match a {
+            Action::Archive(r) => Self {
+                kind: "archive".into(),
+                archive: Some(ArchiveRuleDto {
+                    source: r.source().into(),
+                    volume: r.volume().into(),
+                    uuid: r.uuid().into(),
+                    days: r.days(),
+                }),
+                app: None,
+            },
             Action::Notify => Self {
+                archive: None,
                 kind: "notify".into(),
                 app: None,
             },
@@ -166,6 +194,7 @@ impl From<Action> for AutomationActionDto {
                     ContainerAction::Restart => "restart",
                 };
                 Self {
+                    archive: None,
                     kind: kind.into(),
                     app: Some(app.as_str().into()),
                 }
@@ -176,6 +205,9 @@ impl From<Action> for AutomationActionDto {
 
 impl NewAutomationDto {
     pub(super) fn into_domain(self) -> Result<NewAutomation, DomainError> {
+        if self.action.kind == "archive" && !matches!(self.trigger.kind.as_str(), "daily" | "every") {
+            return Err(DomainError::Invalid("archives require a time or interval".into()));
+        }
         Ok(NewAutomation {
             name: AutomationName::new(&self.name)?,
             trigger: self.trigger.into_domain()?,

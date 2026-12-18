@@ -25,7 +25,7 @@ impl ComposeFile {
     // shortcut: restart, memory, network and GPU apply to all services alike;
     // a per-service choice can come if an app needs it.
     pub fn with_settings(&self, settings: &AppSettings, gpu: &GpuDevices) -> Self {
-        let mut file = self.clone();
+        let mut file = self.with_image_tags(&settings.overrides.image_tags).into_owned();
         file.apply_overrides(&settings.overrides);
         for (name, s) in file.services_mut() {
             pin(name, s, &settings.image_policy);

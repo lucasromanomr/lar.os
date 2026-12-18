@@ -109,6 +109,7 @@ export const CONCEPTS = {
   Palette: ["palette", "color-palette", "color", "paint-bucket", "brush"],
   PanelBottom: ["panel-bottom", "layout-bottombar", "dock-bottom", "dock-to-bottom", "panel-bottom-contract", "layout-bottom", "board", "panel-bottom-expand", "app-window"],
   PanelLeft: ["panel-left", "sidebar", "layout-sidebar", "sidebar-simple", "dock-to-right", "side-navigation", "panel-left-expand", "layout-left"],
+  PanelTop: ["panel-top", "layout-top", "layout-navbar", "web-asset", "browser", "toolbar"],
   PanelsTopLeft: ["panels-top-left", "layout-dashboard", "layout", "dashboard", "browser", "space-dashboard", "app-window", "layout-4"],
   Pause: ["pause"],
   PdfFile: ["file-type-pdf", "file-pdf", "picture-as-pdf", "document-pdf", "pdf", "file-text"],

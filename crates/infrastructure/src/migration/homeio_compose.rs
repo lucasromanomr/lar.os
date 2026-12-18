@@ -1,4 +1,4 @@
-//! Making a Home io compose file run under LarOS's own project name without losing data.
+//! Making a previous installation compose file run under LarOS's own project name without losing data.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -58,7 +58,7 @@ pub fn adapt(
 }
 
 /// `./config:/config` → `<base>/config:/config`, in bind mounts and `env_file`.
-/// shortcut: `build`, `configs` and `secrets` paths are left relative; Home io apps use images.
+/// shortcut: `build`, `configs` and `secrets` paths are left relative; imported apps use images.
 fn anchor_paths(service: &mut Value, base: &Path) {
     if let Some(volumes) = service.get_mut("volumes").and_then(Value::as_array_mut) {
         for volume in volumes {

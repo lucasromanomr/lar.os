@@ -32,8 +32,8 @@ pub enum DomainError {
     #[error("too many attempts, try again later")]
     RateLimited,
     /// The action changes the whole machine, and LarOS runs in trial mode
-    /// (`LAR_TRIAL`) next to Home io, which shares that machine.
-    #[error("disabled in trial mode while Home io runs on this machine")]
+    /// (`LAR_TRIAL`) next to the previous installation, which shares that machine.
+    #[error("disabled in trial mode to protect the existing installation")]
     TrialMode,
     #[error("{0} is not available on this machine")]
     Unavailable(&'static str),

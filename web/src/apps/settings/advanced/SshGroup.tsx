@@ -26,7 +26,7 @@ export function SshGroup() {
   const tailnetTitle = t("settings.advanced.ssh.tailnet");
   const footer = action.error ?? (ssh.failed ? t("settings.advanced.ssh.loadFailed") : t("settings.advanced.ssh.hint"));
   return (
-    <ListGroup title={t("settings.advanced.ssh")} footer={footer}>
+    <ListGroup anchor="settings.advanced.ssh" title={t("settings.advanced.ssh")} footer={footer}>
       <ListRow leading={<AppIcon icon={TerminalSquare} tone="graphite" size={30} />} title={title}
         subtitle={data ? t(sshStateKey(data)) : undefined}
         trailing={<Toggle label={title} checked={data?.enabled ?? false} disabled={busy || !data?.installed}

@@ -2,7 +2,7 @@
   flex: none;
   width: var(--avatar-size);
   height: var(--avatar-size);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   object-fit: cover;
   box-shadow: 0 0 0 0.5px var(--border);
 }
@@ -10,7 +10,7 @@
 .initials {
   display: grid;
   place-items: center;
-  background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 70%, white), var(--accent));
+  background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 70%, var(--paper)), var(--accent));
   color: var(--label-on-accent);
   font-family: var(--font-display);
   font-size: calc(var(--avatar-size) * 0.4);
@@ -21,7 +21,7 @@
 .photo {
   position: relative;
   flex: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
 }
 
 .photoButton {
@@ -33,7 +33,7 @@
   width: 30px;
   height: 30px;
   border: 2px solid var(--canvas);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-circle);
   background: var(--fill-strong);
   color: var(--label);
   backdrop-filter: blur(var(--blur-regular));
@@ -75,7 +75,8 @@
   gap: var(--space-3);
   width: 100%;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-lg);
+  border-radius: var(--corner-lg);
+  corner-shape: squircle;
   text-align: start;
 }
 
@@ -109,4 +110,11 @@
   margin: 0;
   color: var(--label-2);
   font-size: var(--text-footnote);
+}
+
+@media (pointer: coarse) {
+  .photoButton {
+    width: var(--tap);
+    height: var(--tap);
+  }
 }

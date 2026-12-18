@@ -1,3 +1,4 @@
+mod app_protection;
 mod auto_update_apps;
 mod check_app_compose;
 mod check_app_framing;
@@ -16,21 +17,25 @@ mod get_app_versions;
 mod get_gpu;
 mod get_job_log;
 mod image_versions;
+mod install_cost;
 mod install_custom_app;
 mod install_env;
 mod install_store_app;
 mod job_board;
 mod job_handle;
+mod job_notification;
 mod list_apps;
 mod list_apps_usage;
 mod list_jobs;
 mod list_presence;
+mod move_app_data;
 mod open_app_frame;
 mod plan_install;
 mod remove_app;
 mod repair_app_permissions;
 mod reset_app_compose;
 mod rollback_app;
+mod rollback_images;
 mod runtime;
 mod runtime_failure;
 mod runtime_owner;
@@ -51,8 +56,11 @@ mod fakes_settings;
 #[cfg(test)]
 mod fakes_world;
 #[cfg(test)]
+mod image_tags_tests;
+#[cfg(test)]
 mod job_board_tests;
 
+pub use app_protection::{AppProtection, ProtectionView};
 pub use auto_update_apps::{AutoUpdateApps, AutoUpdateRound};
 pub use check_app_compose::{CheckAppCompose, ComposeCheck, ComposeProblem};
 pub use check_app_framing::CheckAppFraming;
@@ -70,6 +78,7 @@ pub use get_app_stats::{AppUsage, GetAppStats};
 pub use get_app_versions::{AppVersions, GetAppVersions};
 pub use get_gpu::GetGpu;
 pub use get_job_log::GetJobLog;
+pub use install_cost::InstallCost;
 pub use install_custom_app::InstallCustomApp;
 pub use install_store_app::InstallStoreApp;
 pub use job_board::{JobBoard, JobHandle};
@@ -77,6 +86,7 @@ pub use list_apps::{AppView, AppsOverview, ListApps};
 pub use list_apps_usage::{AppUsageEntry, ListAppsUsage};
 pub use list_jobs::ListJobs;
 pub use list_presence::{ListPresence, PresenceChange, PresenceEntry, PresenceOverview};
+pub use move_app_data::MoveAppData;
 pub use open_app_frame::OpenAppFrame;
 pub use plan_install::{InstallPreview, PlanInstall};
 pub use remove_app::RemoveApp;

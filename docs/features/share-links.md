@@ -3,6 +3,12 @@
 Public links to one file or one folder of the files root, so someone without a
 LarOS account can download it from a browser.
 
+When the new address is visible, browsers with Web Share can open the
+device share sheet. The owner chooses the destination. LarOS passes only
+the public URL after a click and never includes the password or local path.
+Cancelling keeps the address visible. Copy and manual selection remain
+available when sharing is absent or fails.
+
 ## Goal
 
 The owner picks an item in Files, chooses how long the link lives, whether it

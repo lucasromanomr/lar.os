@@ -1,3 +1,4 @@
+import { sourceName } from "./selection";
 import { useContext } from "react";
 import { Segmented, Select, Toggle } from "@/design";
 import { t } from "@/i18n";
@@ -35,8 +36,8 @@ export function ListOptionsBar({ options, onChange, hideArch, onManageSources }:
             hideLabel
             className={styles.sourceSelect}
             value={enabled.some((s) => s.id === options.source) ? options.source : ""}
-            options={[{ value: "", label: t("apps.store.sources.all") }, ...enabled.map((s) => ({ value: s.id, label: s.name }))]}
-            onChange={(source) => onChange({ ...options, source })}
+            options={[{ value: "", label: t("apps.store.sources.all") }, ...enabled.map((s) => ({ value: s.id, label: sourceName(s) }))]}
+            onChange={(source) => onChange({ ...options, source, origin: "all" })}
           />
         )}
         <FiltersMenu options={options} onChange={onChange} installedList={hideArch} onManageSources={onManageSources} />

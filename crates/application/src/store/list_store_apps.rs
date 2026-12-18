@@ -22,7 +22,7 @@ pub struct StoreAppFilter {
     /// Category name, ignoring case.
     pub category: Option<String>,
     pub query: Option<SearchText>,
-    /// Only apps of this source (`casaos`, or an added store's id).
+    /// Only apps of this source.
     pub source: Option<String>,
     /// Also list apps made for other architectures (marked as not running here).
     pub all_architectures: bool,

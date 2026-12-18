@@ -58,7 +58,7 @@ impl AppsQuery {
 #[ts(export)]
 pub struct StoreAppSummaryDto {
     pub id: String,
-    /// The source the app comes from (`casaos`, or an added store's id).
+    /// Identifier of the catalog that provides the app.
     pub store_id: String,
     pub name: String,
     pub tagline: String,

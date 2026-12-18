@@ -73,7 +73,9 @@ export function rowError<K extends ListKind>(kind: K, rows: readonly RowsOf[K][]
       const p = row as PortRow;
       if (parsePortNumber(p.containerPort) === null || parsePortNumber(p.hostPort) === null) return "installed.advanced.error.port";
       const same = (o: PortRow) => parsePortNumber(o.hostPort) === parsePortNumber(p.hostPort) && o.protocol === p.protocol;
-      return (earlier as PortRow[]).some(same) ? "installed.advanced.error.portTwice" : null;
+      if ((earlier as PortRow[]).some(same)) return "installed.advanced.error.portTwice";
+      const target = (o: PortRow) => o.service === p.service && parsePortNumber(o.containerPort) === parsePortNumber(p.containerPort) && o.protocol === p.protocol;
+      return (earlier as PortRow[]).some(target) ? "installed.advanced.error.twice" : null;
     }
     case "env": {
       const e = row as EnvRow;

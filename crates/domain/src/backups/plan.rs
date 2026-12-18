@@ -28,10 +28,45 @@ impl AppSelection {
     }
 }
 
+/// The source selection for a plan. Legacy preserves plans created before profiles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BackupProfile {
+    #[default]
+    Legacy,
+    System,
+    AppSettings,
+    Full,
+    Custom,
+}
+
+impl BackupProfile {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Legacy => "legacy",
+            Self::System => "system",
+            Self::AppSettings => "appSettings",
+            Self::Full => "full",
+            Self::Custom => "custom",
+        }
+    }
+    pub fn parse(value: &str) -> Result<Self, DomainError> {
+        match value {
+            "legacy" => Ok(Self::Legacy),
+            "system" => Ok(Self::System),
+            "appSettings" => Ok(Self::AppSettings),
+            "full" => Ok(Self::Full),
+            "custom" => Ok(Self::Custom),
+            _ => Err(DomainError::Invalid("invalid backup profile".into())),
+        }
+    }
+}
+
 /// What a plan copies and keeps; everything but its folder and password,
 /// which are fixed once the repository exists.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanSettings {
+    /// Source profile; legacy keeps the original API semantics.
+    pub profile: BackupProfile,
     pub name: String,
     /// Whether the LarOS settings are copied.
     pub system: bool,
@@ -68,7 +103,10 @@ impl PlanSettings {
                     .with("max", Self::MAX_FOLDERS),
             );
         }
-        let nothing = !self.system && self.folders.is_empty() && self.apps == AppSelection::Only(Vec::new());
+        let nothing = matches!(self.profile, BackupProfile::Legacy | BackupProfile::Custom)
+            && !self.system
+            && self.folders.is_empty()
+            && self.apps == AppSelection::Only(Vec::new());
         if nothing {
             return Err(DomainError::invalid(
                 "backup_plan_empty",
@@ -140,6 +178,7 @@ mod tests {
 
     fn settings(folders: &[&str]) -> PlanSettings {
         PlanSettings {
+            profile: BackupProfile::Legacy,
             name: "Daily".into(),
             system: true,
             apps: AppSelection::All,

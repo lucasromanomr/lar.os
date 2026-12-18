@@ -5,19 +5,19 @@
  */
 export type StoreSourceDto = { 
 /**
- * Short name, also the id prefix of the source's apps (`bigbear-jellyfin`).
+ * Source identifier. The built-in selection uses `laros.local`.
  */
 id: string, name: string, 
 /**
- * Address of the archive (`.zip` or `.tar.gz`).
+ * Archive URL, empty for the bundled selection.
  */
 url: string, 
 /**
- * Layout of the archive: `casaos`.
+ * Catalog format, including `bundled` for the read-only selection.
  */
 kind: string, enabled: boolean, 
 /**
- * The store LarOS ships with: it can be turned off but not removed.
+ * Built-in sources cannot be removed. Only downloadable stores can be turned off.
  */
 builtin: boolean, 
 /**

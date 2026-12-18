@@ -2,7 +2,7 @@
 //! to an image that does not exist (the update must roll back on its own),
 //! roll back by hand, then remove it with its data.
 //!
-//! Needs Docker and root: `cargo test -p lar-server --test apps_docker -- --ignored`.
+//! Needs access to a Docker daemon and Compose: `scripts/ci.sh docker`.
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
 mod support {
@@ -15,8 +15,8 @@ use lar_domain::store::{Catalog, CatalogCache};
 use lar_infrastructure::apps::BollardEngine;
 use support::real_docker::{RealDocker, one_app_catalog};
 
-const IMAGE: &str = "public.ecr.aws/docker/library/nginx:alpine";
-const MISSING: &str = "public.ecr.aws/docker/library/nginx:lar-e2e-does-not-exist";
+const IMAGE: &str = "docker.io/library/nginx:alpine";
+const MISSING: &str = "docker.io/library/nginx:lar-e2e-does-not-exist";
 
 fn compose(image: &str) -> String {
     format!(
@@ -40,7 +40,7 @@ async fn running_images(engine: &BollardEngine) -> Vec<String> {
 }
 
 #[tokio::test]
-#[ignore = "needs Docker and root"]
+#[ignore = "needs a Docker daemon and Compose"]
 async fn install_update_with_rollback_and_remove() {
     let docker = RealDocker::new(catalog(IMAGE, "1")).await;
     let (rt, engine, cache, files_root) = (&docker.rt, &docker.engine, &docker.cache, &docker.files_root);

@@ -3,8 +3,7 @@
 ## Goal
 Let the owner reach the home network from a phone or laptop through a WireGuard VPN that LarOS runs
 itself, without installing an app: create a device, scan a QR code with the WireGuard app, done.
-Benchmark item L25; no competitor ships one built in (Home io, umbrelOS and ZimaOS offer wg-easy as an
-app). It sits in Settings > Remote access next to Tailscale and Cloudflare Tunnel.
+Benchmark item L25. It sits in Settings > Remote access next to Tailscale and Cloudflare Tunnel.
 
 ## What the owner sees
 A **WireGuard** group in Settings > Remote access:
@@ -20,7 +19,7 @@ A **WireGuard** group in Settings > Remote access:
   download the `.conf` file, turn it off and on, remove it. The QR code is drawn in the browser
   from the `.conf` text (the design system's `QrCode`), always dark on white.
 - **Notices** about other WireGuard servers on this machine, for example the wg-easy app that
-  LarOS took over from Home io: its name and its port. LarOS never stops or changes it; the two run
+  LarOS took over from the previous installation: its name and its port. LarOS never stops or changes it; the two run
   side by side on different ports and networks.
 
 ## Behaviour

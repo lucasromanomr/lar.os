@@ -25,4 +25,4 @@ Every contribution is accepted under the [Contributor License Agreement](CLA.md)
 
 ## Third-party code
 
-LarOS uses third-party libraries under their own permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0). Those licenses keep applying to those libraries. Code reused from CasaOS (Apache-2.0) keeps its notice in the file and is listed in [CREDITS.md](CREDITS.md).
+LarOS uses third-party libraries under their own permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode, MPL-2.0). Those licenses keep applying to those libraries. Material reused under Apache-2.0 keeps its notice in the file and is listed in [CREDITS.md](CREDITS.md).

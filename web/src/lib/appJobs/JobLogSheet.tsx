@@ -1,5 +1,5 @@
 import type { JobKindDto } from "@/api/generated/JobKindDto";
-import { Badge, Sheet, SheetFooter } from "@/design";
+import { Badge, Button, Sheet, SheetFooter } from "@/design";
 import { t, type MessageKey } from "@/i18n";
 import { JobLogView } from "./JobLogView";
 import { JobProgress } from "./JobProgress";
@@ -25,9 +25,9 @@ export function jobLogTitle(kind: JobKindDto | undefined): MessageKey {
 export function JobLogSheet({ jobId, appName, open, onOpenChange }: Props) {
   const log = useJobLog(open ? jobId : null);
   const live = [...useAppEvents().jobs.values()].find((j) => j.id === jobId);
-  const job = live ?? log.job ?? undefined;
+  const job = log.ended && log.job ? log.job : live ?? log.job ?? undefined;
   const name = job?.appName ?? appName;
-  const running = job && !isFinished(job.phase) ? job : undefined;
+  const running = !log.ended && job && !isFinished(job.phase) ? job : undefined;
   const phase = job && <Badge tone={job.phase === "failed" ? "danger" : running ? "accent" : "success"} dot>{t(phaseKey(job.phase))}</Badge>;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} size="lg" title={t(jobLogTitle(job?.kind), { name })} description={t("joblog.description")} closeLabel={t("common.close")} accessory={phase}>
@@ -35,7 +35,11 @@ export function JobLogSheet({ jobId, appName, open, onOpenChange }: Props) {
         {running && <JobProgress job={running} />}
         <JobLogView log={log} />
       </div>
-      <SheetFooter cancel={t("common.close")} />
+      {running ? (
+        <SheetFooter start={t("joblog.backgroundHint")}>
+          <Button variant="primary" onClick={() => onOpenChange(false)}>{t("joblog.background")}</Button>
+        </SheetFooter>
+      ) : <SheetFooter cancel={t("common.close")} />}
     </Sheet>
   );
 }

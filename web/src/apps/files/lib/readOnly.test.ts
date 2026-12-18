@@ -8,8 +8,8 @@ const entry = { name: "a.txt", path: "::1/a.txt", kind: "file", sizeBytes: 1, mo
 function handlers(): EntryHandlers {
   const f = vi.fn();
   return {
-    onOpen: f, onDownload: f, onRename: f, onTrash: f, onShare: f, onInfo: f, onOpenWith: f, onTags: f, onDuplicate: f, onCompress: f,
-    onExtract: f, onCopy: f, onCut: f, onPasteInto: f, onShareNetwork: f, onAddToSidebar: f, isPinned: () => false, stopNetworkFor: () => undefined,
+    onOpen: f, onDownload: f, onRename: f, onTrash: f, onShare: f, onInfo: f, onVersions: f, onOpenWith: f, onTags: f, onDuplicate: f, onCompress: f,
+    onExtract: f, onCopy: f, onCopyPaths: f, onCut: f, onPasteInto: f, onShareNetwork: f, onAddToSidebar: f, isPinned: () => false, stopNetworkFor: () => undefined,
   };
 }
 
@@ -20,6 +20,8 @@ describe("readOnlyHandlers", () => {
     const labels = entryItems(entry, [], locked).flatMap((item) => ("label" in item ? [item.label] : []));
     expect(labels).toContain("Download");
     expect(labels).toContain("Copy");
+    expect(labels).toContain("Copy Path");
+    expect(labels).not.toContain("Previous Versions…");
     expect(labels).not.toContain("Rename…");
     expect(labels).not.toContain("Move to Trash");
     expect(locked.onPasteInto).toBeUndefined();

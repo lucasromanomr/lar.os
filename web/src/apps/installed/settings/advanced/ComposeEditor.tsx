@@ -4,34 +4,47 @@ import { apiErrorText, ruleError } from "@/api/errorKey";
 import { PermissionList } from "@/apps/store/install/PermissionList";
 import { Badge, Button, Section, SheetFooter, TextArea } from "@/design";
 import { t } from "@/i18n";
+import { useReloadAfterJob } from "../useReloadAfterJob";
 import { useAsync } from "@/lib/useAsync";
-import { failureText, noteJob } from "./useSaveSettings";
+import { SaveFeedback } from "../SaveFeedback";
+import { failureText, useSaveSettings } from "./useSaveSettings";
 import styles from "./Advanced.module.css";
 
 type Props = { appId: string; busy: boolean; /** Changes when a job of the app moves, to reload the file. */ refresh: string };
 
 /** The app's compose file, editable: check it, save it (the app restarts) or go back to the original. */
 export function ComposeEditor({ appId, busy, refresh }: Props) {
-  const loaded = useAsync(`compose:${appId}:${refresh}`, () => jobsApi.compose(appId));
-  return loaded.data ? <ComposeForm key={`${loaded.data.edited}:${loaded.data.yaml}`} appId={appId} initial={loaded.data} busy={busy} /> : null;
+  const loaded = useAsync(`compose:${appId}`, () => jobsApi.compose(appId));
+  const saving = useSaveSettings(appId);
+  useReloadAfterJob(refresh, busy, loaded.reload);
+  if (!loaded.data) return loaded.failed ? <p role="alert">{t("common.loadFailed")}</p> : <p role="status">{t("common.loading")}</p>;
+  return <ComposeForm key={`${loaded.data.edited}:${loaded.data.yaml}`} appId={appId} initial={loaded.data} busy={busy || loaded.loading} saving={saving} />;
 }
 
-type FormProps = { appId: string; initial: AppComposeDto; busy: boolean };
+type FormProps = { appId: string; initial: AppComposeDto; busy: boolean; saving: ReturnType<typeof useSaveSettings> };
 
-function ComposeForm({ appId, initial, busy }: FormProps) {
+function ComposeForm({ appId, initial, busy, saving }: FormProps) {
   const [yaml, setYaml] = useState(initial.yaml);
   const [check, setCheck] = useState<ComposeCheckDto | null>(null);
-  const [sending, setSending] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = <T,>(call: () => Promise<T>, done: (answer: T) => void) => {
-    setSending(true);
+  const sending = checking || saving.sending;
+  const validate = async () => {
+    setChecking(true);
     setError(null);
-    call().then(
-      (answer) => (setSending(false), done(answer)),
-      (e: unknown) => (setSending(false), setError(failureText(e))),
-    );
+    try {
+      setCheck(await jobsApi.checkCompose(appId, yaml));
+    } catch (e) {
+      setError(failureText(e));
+    } finally {
+      setChecking(false);
+    }
   };
-  const edit = (text: string) => (setYaml(text), setCheck(null));
+  const submit = (file: string | null) => {
+    setError(null);
+    void saving.saveCompose(file);
+  };
+  const edit = (text: string) => (setYaml(text), setCheck(null), setError(null));
 
   return (
     <Section inset={false} title={t("installed.advanced.compose")} action={initial.edited ? <Badge tone="warning">{t("installed.advanced.edited")}</Badge> : undefined}>
@@ -44,6 +57,7 @@ function ComposeForm({ appId, initial, busy }: FormProps) {
         rows={20}
         wrap="off"
         value={yaml}
+        disabled={sending || busy}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
@@ -67,18 +81,18 @@ function ComposeForm({ appId, initial, busy }: FormProps) {
         start={
           <>
             {initial.edited && (
-              <Button size="sm" disabled={sending || busy} onClick={() => run(() => jobsApi.resetCompose(appId), noteJob)}>
+              <Button size="sm" disabled={sending || busy} onClick={() => submit(null)}>
                 {t("installed.advanced.reset")}
               </Button>
             )}
-            {error && <span className={styles.error} role="alert">{error}</span>}
+            {error ? <span className={styles.error} role="alert">{error}</span> : <SaveFeedback state={saving.state} changed={yaml !== initial.yaml} />}
           </>
         }
       >
-        <Button disabled={sending} onClick={() => run(() => jobsApi.checkCompose(appId, yaml), setCheck)}>
+        <Button disabled={sending || busy} onClick={() => void validate()}>
           {t("installed.advanced.check")}
         </Button>
-        <Button variant="primary" disabled={yaml === initial.yaml || sending || busy} onClick={() => run(() => jobsApi.saveCompose(appId, yaml), noteJob)}>
+        <Button variant="primary" disabled={yaml === initial.yaml || sending || busy} onClick={() => submit(yaml)}>
           {t("installed.settings.save")}
         </Button>
       </SheetFooter>

@@ -62,6 +62,21 @@ describe("request", () => {
     expect(handler).toHaveBeenCalledOnce();
   });
 
+  it("ignores an unauthorized response from a canceled request", async () => {
+    const handler = vi.fn();
+    const controller = new AbortController();
+    const reply = new Response(null, { status: 401 });
+    vi.spyOn(reply, "json").mockImplementation(async () => {
+      controller.abort();
+      return { code: "unauthorized" };
+    });
+    setUnauthorizedHandler(handler);
+    setTransport(async () => reply);
+
+    await expect(request("GET", "/v1/apps", undefined, controller.signal)).rejects.toMatchObject({ status: 401 });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("leaves a wrong password to the sign-in form", async () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);

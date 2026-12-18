@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { appsApi } from "@/api/apps";
+import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
 import { backupsApi } from "@/api/backups";
 import { ApiError } from "@/api/client";
 import type { PlanDto } from "@/api/generated/PlanDto";
@@ -33,7 +33,7 @@ async function attempt(work: () => Promise<unknown>, after: () => Promise<void>)
  */
 export function useBackups() {
   const overview = useResource(useCallback(() => backupsApi.overview(), []));
-  const apps = useResource(useCallback(() => appsApi.overview(), []));
+  const apps = useAppsOverview();
   const running = somethingRuns(overview.data);
   const reload = overview.reload;
   useEffect(() => {

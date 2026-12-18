@@ -7,7 +7,7 @@ import styles from "./Sharing.module.css";
 
 type Props = {
   status: SambaStatusDto;
-  /** LarOS runs next to Home io (`LAR_TRIAL`), which still serves the shares; `null` while unknown. */
+  /** LarOS runs next to the existing installation (`LAR_TRIAL`), which still serves the shares; `null` while unknown. */
   trial: boolean | null;
   attempt: SetupAttempt;
   /** Runs "Set up automatically" (also "Try again"). */
@@ -69,7 +69,7 @@ export function SambaGroup({ status, trial, attempt, onSetUp }: Props) {
   const state = sambaCardState(status, trial, attempt);
   const badge = BADGES[state.kind];
   return (
-    <ListGroup footer={footer(state)}>
+    <ListGroup anchor="settings.sharing.samba" footer={footer(state)}>
       <ListRow
         leading={<AppIcon icon={Server} tone="indigo" size={30} />}
         title={t("settings.sharing.samba")}

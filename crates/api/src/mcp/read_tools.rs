@@ -5,20 +5,20 @@ use serde_json::{Value, json};
 
 use super::args::{Call, enc, opt_text, text, with_query};
 
-fn none() -> Value {
+pub(super) fn none() -> Value {
     json!({ "type": "object", "properties": {}, "additionalProperties": false })
 }
 
-fn one(name: &str, about: &str) -> Value {
+pub(super) fn one(name: &str, about: &str) -> Value {
     json!({ "type": "object", "properties": { name: { "type": "string", "description": about } }, "required": [name] })
 }
 
-const APP: &str = "The app id, as list_apps shows it";
+pub(super) const APP: &str = "The app id, as list_apps shows it";
 
 /// The read tools.
 pub fn tools() -> Vec<Tool> {
     let read = |name, title, about, schema| Tool::new(name, title, about, schema, true, false);
-    vec![
+    let mut all = vec![
         read(
             "get_system_summary",
             "System summary",
@@ -112,7 +112,9 @@ pub fn tools() -> Vec<Tool> {
             "Connections, addresses and Wi-Fi.",
             none(),
         ),
-    ]
+    ];
+    all.extend(super::manage_tools::reads());
+    all
 }
 
 /// The REST call of read tool `name`, or `None` when it is not one of these.
@@ -170,6 +172,6 @@ pub fn request(name: &str, args: &Value) -> Option<Result<Call, String>> {
                 ],
             ))
         })),
-        _ => None,
+        _ => super::manage_tools::read(name, args),
     }
 }

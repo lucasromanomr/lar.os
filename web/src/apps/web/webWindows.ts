@@ -1,42 +1,58 @@
-// Installed apps' pages opened inside a LarOS window: which page each `web:<appId>` window
-// shows. Where the window loads it from is decided in `pageSource.ts`.
+// Live web windows. Only an installed app has an appId. A shortcut keeps its own window
+// and URL even when it points at the same service as an app or another shortcut.
 import { requestOpenApp } from "../openRequests";
+import { shortcutWindowId, webWindowId } from "./windowIds";
+import { resetAddressBars } from "./addressBar";
+import { webAddress } from "./destinations";
 import { resetFramings } from "./framing";
-import { knownSource, pageSource, resetPageSources } from "./pageSource";
+import { pageSource, resetPageSources } from "./pageSource";
 
-/** What a page window shows. */
-export type WebTarget = { appId: string; name: string; url: string; icon: string | null };
+export type WebTarget = { appId?: string; name: string; url: string; icon: string | null };
 
-const PREFIX = "web:";
 const targets = new Map<string, WebTarget>();
+const listeners = new Set<() => void>();
 
-/** The window id of app `appId`'s page. */
-export const webWindowId = (appId: string) => `${PREFIX}${appId}`;
+export { shortcutWindowId, webWindowId } from "./windowIds";
 
-/** The page window `id` shows, if it is one that was opened in this visit. */
 export function webTarget(id: string): WebTarget | undefined {
-  return id.startsWith(PREFIX) ? targets.get(id) : undefined;
+  return targets.get(id);
 }
 
-/** Opens `url` in a new browser tab. */
+export function subscribeWindows(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function show(id: string, target: WebTarget): void {
+  const previous = targets.get(id);
+  if (!previous || previous.url !== target.url || previous.name !== target.name || previous.icon !== target.icon) {
+    targets.set(id, target);
+    for (const notify of listeners) notify();
+  }
+  requestOpenApp(id);
+}
+
 export function openInTab(url: string): void {
-  window.open(url, "_blank", "noopener,noreferrer");
+  if (webAddress(url)) window.open(url, "_blank", "noopener,noreferrer");
 }
 
-/**
- * Opens the app's page in a LarOS window, or straight in a new tab when it is already known
- * that no window can show it. The window itself handles an answer that comes later.
- */
+/** An explicit window always opens, including a known refusal with browser alternatives. */
 export function openInWindow(app: { id: string; name: string; icon: string | null }, url: string): void {
-  if (knownSource(app.id)?.kind === "tab") return openInTab(url);
-  void pageSource(app.id, url);
-  targets.set(webWindowId(app.id), { appId: app.id, name: app.name, url, icon: app.icon });
-  requestOpenApp(webWindowId(app.id));
+  const address = webAddress(url);
+  if (!address) return;
+  if (address.origin !== location.origin) void pageSource(app.id, url);
+  show(webWindowId(app.id), { appId: app.id, name: app.name, url, icon: app.icon });
 }
 
-/** Forgets every page and answer; for tests. */
+export function openShortcutWindow(id: number, name: string, url: string, icon: string | null): void {
+  if (webAddress(url)) show(shortcutWindowId(id), { name, url, icon });
+}
+
+/** A retry should not revive a URL from the previous account. */
 export function resetWebWindows(): void {
   targets.clear();
+  resetAddressBars();
   resetPageSources();
   resetFramings();
+  for (const notify of listeners) notify();
 }

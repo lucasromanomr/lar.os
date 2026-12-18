@@ -1,0 +1,327 @@
+immich:
+  name: Immich
+  developer: Immich
+  category: Photos
+  port: 18505
+  version: 3.4.2
+  readiness:
+    target: 2283
+    redirects:
+    - /auth/login
+    - /auth/register
+    - /auth/login?continue=%2F
+    - /photos
+    - /welcome
+  icon: https://raw.githubusercontent.com/immich-app/immich/4ffb74c5d41d7fa1929941229b255db7dee31960/design/immich-logo.png
+  screenshots:
+  - https://raw.githubusercontent.com/immich-app/immich/4ffb74c5d41d7fa1929941229b255db7dee31960/docs/static/img/screenshot-light.webp
+  - https://raw.githubusercontent.com/immich-app/immich/4ffb74c5d41d7fa1929941229b255db7dee31960/docs/docs/features/img/folder-view-1.webp
+  compose: |
+    services:
+      immich:
+        image: ghcr.io/immich-app/immich-server:v3.4.2
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/library:/data
+        environment:
+          DB_HOSTNAME: database
+          DB_USERNAME: immich
+          DB_DATABASE_NAME: immich
+          DB_PASSWORD: LAROS_RANDOM_DB
+          REDIS_HOSTNAME: redis
+        depends_on:
+          database:
+            condition: service_healthy
+          redis:
+            condition: service_healthy
+        ports:
+        - 18505:2283
+      immich-machine-learning:
+        image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/models:/cache
+        environment:
+          MACHINE_LEARNING_MODEL_REVISION: v2
+      redis:
+        image: valkey/valkey:9.2.2-alpine
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/queue:/data
+        healthcheck:
+          test:
+          - CMD
+          - valkey-cli
+          - ping
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+      database:
+        image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql/data
+        environment:
+          POSTGRES_USER: immich
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+          POSTGRES_DB: immich
+          POSTGRES_INITDB_ARGS: --data-checksums
+        shm_size: 256mb
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -U
+          - immich
+          - -d
+          - immich
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+photoprism:
+  name: PhotoPrism
+  developer: PhotoPrism
+  category: Photos
+  port: 18506
+  version: '261029'
+  readiness:
+    target: 2342
+    redirects:
+    - /library/login
+    - /library/browse
+    - /library/
+    - /library/setup
+  icon: https://raw.githubusercontent.com/photoprism/photoprism/a17e8bca43a6de815e8d37955d7e3d098e3c3826/assets/static/icons/logo.svg
+  screenshots:
+  - https://raw.githubusercontent.com/photoprism/photoprism-docs/ef75e8ed2f2817592b4eca080952a81410365daa/docs/img/desktop-search.jpg
+  - https://raw.githubusercontent.com/photoprism/photoprism-docs/ef75e8ed2f2817592b4eca080952a81410365daa/docs/user-guide/organize/img/albums-section-light.jpg
+  compose: |
+    services:
+      photoprism:
+        image: photoprism/photoprism:261029
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/originals:/photoprism/originals
+        - /DATA/AppData/$AppID/storage:/photoprism/storage
+        - /DATA/AppData/$AppID/import:/photoprism/import
+        environment:
+          PHOTOPRISM_ADMIN_PASSWORD: ''
+          PHOTOPRISM_SITE_URL: ''
+          PHOTOPRISM_DATABASE_DRIVER: mysql
+          PHOTOPRISM_DATABASE_SERVER: database:3306
+          PHOTOPRISM_DATABASE_NAME: photoprism
+          PHOTOPRISM_DATABASE_USER: photoprism
+          PHOTOPRISM_DATABASE_PASSWORD: LAROS_RANDOM_DB
+          PHOTOPRISM_WORKERS: '2'
+          PHOTOPRISM_AUTH_MODE: password
+        depends_on:
+          database:
+            condition: service_healthy
+        ports:
+        - 18506:2342
+      database:
+        image: mariadb:11.8.10
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/mysql
+        environment:
+          MARIADB_USER: photoprism
+          MARIADB_DATABASE: photoprism
+          MARIADB_PASSWORD: LAROS_RANDOM_DB
+          MARIADB_ROOT_PASSWORD: LAROS_RANDOM_KEY
+        healthcheck:
+          test:
+          - CMD
+          - healthcheck.sh
+          - --connect
+          - --innodb_initialized
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+lychee:
+  name: Lychee
+  developer: LycheeOrg
+  category: Photos
+  port: 18507
+  version: 7.13.1
+  readiness:
+    target: 8000
+    redirects:
+    - /install
+    - /setup
+    - /gallery
+    - /login
+  icon: https://raw.githubusercontent.com/LycheeOrg/Lychee/954fd2f0d09e49bc6234f52f9148dfc26fae8bc5/public/img/logo4.svg
+  screenshots:
+  - https://raw.githubusercontent.com/LycheeOrg/LycheeOrg.github.io/72835997c53e0593b92cb161ef42a789fe0e5bf6/src/assets/images/showcase/0.jpg
+  - https://raw.githubusercontent.com/LycheeOrg/LycheeOrg.github.io/72835997c53e0593b92cb161ef42a789fe0e5bf6/src/assets/images/showcase/1.jpg
+  compose: |
+    services:
+      lychee:
+        image: ghcr.io/lycheeorg/lychee:v7.13.1
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/uploads:/app/public/uploads
+        - /DATA/AppData/$AppID/logs:/app/storage/logs
+        - /DATA/AppData/$AppID/temporary:/app/storage/tmp
+        environment:
+          PUID: $PUID
+          PGID: $PGID
+          APP_KEY: base64:LAROS_RANDOM_BASE64
+          APP_ENV: production
+          APP_URL: ''
+          APP_TIMEZONE: $TZ
+          DB_CONNECTION: mysql
+          DB_HOST: database
+          DB_PORT: '3306'
+          DB_DATABASE: lychee
+          DB_USERNAME: lychee
+          DB_PASSWORD: LAROS_RANDOM_DB
+          SESSION_DRIVER: file
+          QUEUE_CONNECTION: sync
+          AI_VISION_ENABLED: 'false'
+        depends_on:
+          database:
+            condition: service_healthy
+        ports:
+        - 18507:8000
+      database:
+        image: mariadb:11.8.10
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/mysql
+        environment:
+          MARIADB_USER: lychee
+          MARIADB_DATABASE: lychee
+          MARIADB_PASSWORD: LAROS_RANDOM_DB
+          MARIADB_ROOT_PASSWORD: LAROS_RANDOM_KEY
+        healthcheck:
+          test:
+          - CMD
+          - healthcheck.sh
+          - --connect
+          - --innodb_initialized
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+librephotos:
+  name: LibrePhotos
+  developer: LibrePhotos
+  category: Photos
+  port: 18508
+  version: 1.8.0
+  readiness:
+    target: 8001
+    redirects:
+    - /login
+    - /signup
+    - /setup
+  icon: https://raw.githubusercontent.com/LibrePhotos/librephotos/e650649df27efc90cb5c0232b2881d008f8dd325/apps/frontend/public/icons/icon-512x512.png
+  screenshots:
+  - https://raw.githubusercontent.com/LibrePhotos/librephotos/e650649df27efc90cb5c0232b2881d008f8dd325/apps/docs/static/img/shots/timeline-light.webp
+  - https://raw.githubusercontent.com/LibrePhotos/librephotos/e650649df27efc90cb5c0232b2881d008f8dd325/apps/docs/static/img/shots/albums-dark.webp
+  compose: |
+    services:
+      librephotos:
+        image: reallibrephotos/librephotos-unified:1.8.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/photos:/data
+        - /DATA/AppData/$AppID/previews:/protected_media
+        - /DATA/AppData/$AppID/logs:/logs
+        - /DATA/AppData/$AppID/cache:/root/.cache
+        environment:
+          SECRET_KEY: LAROS_RANDOM_SECRET
+          BACKEND_HOST: librephotos
+          DB_BACKEND: postgresql
+          DB_NAME: librephotos
+          DB_USER: librephotos
+          DB_PASS: LAROS_RANDOM_DB
+          DB_HOST: database
+          DB_PORT: '5432'
+          ALLOW_UPLOAD: 'true'
+          WEB_CONCURRENCY: '1'
+          WORKER_CONCURRENCY: '1'
+          CSRF_TRUSTED_ORIGINS: ''
+          DEBUG: '0'
+        depends_on:
+          database:
+            condition: service_healthy
+        init: true
+        stop_grace_period: 35s
+        ports:
+        - 18508:8001
+      database:
+        image: pgautoupgrade/pgautoupgrade:18-alpine
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/database:/var/lib/postgresql
+        environment:
+          POSTGRES_USER: librephotos
+          POSTGRES_PASSWORD: LAROS_RANDOM_DB
+          POSTGRES_DB: librephotos
+        shm_size: 256mb
+        healthcheck:
+          test:
+          - CMD
+          - pg_isready
+          - -U
+          - librephotos
+          - -d
+          - librephotos
+          interval: 10s
+          timeout: 5s
+          retries: 12
+          start_period: 20s
+pigallery2:
+  name: PiGallery2
+  developer: Patrik J. Braun
+  category: Photos
+  port: 18509
+  version: 3.8.0
+  readiness:
+    target: 80
+    redirects:
+    - /login
+    - /gallery
+    - /en/
+    - /en/login
+  icon: https://raw.githubusercontent.com/bpatrik/pigallery2/a1a31190739949ad7a065a694b34ce09c28bbd20/docs/assets/icon.png
+  screenshots:
+  - https://raw.githubusercontent.com/bpatrik/pigallery2/a1a31190739949ad7a065a694b34ce09c28bbd20/docs/assets/main_page.png
+  - https://raw.githubusercontent.com/bpatrik/pigallery2/a1a31190739949ad7a065a694b34ce09c28bbd20/docs/assets/map.png
+  compose: |
+    services:
+      pigallery2:
+        image: bpatrik/pigallery2:3.8.0
+        restart: unless-stopped
+        volumes:
+        - /DATA/AppData/$AppID/config:/app/data/config
+        - /DATA/AppData/$AppID/database:/app/data/db
+        - /DATA/AppData/$AppID/images:/app/data/images:ro
+        - /DATA/AppData/$AppID/temporary:/app/data/tmp
+        environment:
+          NODE_ENV: production
+          GALLERY_ADMIN_PASSWORD: ''
+        entrypoint:
+        - /bin/sh
+        - -ec
+        command:
+        - |-
+          node -e '
+          const fs = require("node:fs");
+          const path = "/app/data/config/config.json";
+          if (!fs.existsSync(path)) {
+            const password = process.env.GALLERY_ADMIN_PASSWORD;
+            if (!password || password.length < 12) throw Error("Use at least 12 characters for the gallery administrator");
+            const user = {name:"admin", role:"Admin", password};
+            fs.writeFileSync(path, JSON.stringify({Users:{enforcedUsers:[user]}}), {mode:0o600, flag:"wx"});
+          }'
+          unset GALLERY_ADMIN_PASSWORD
+          exec node --expose-gc ./src/backend/index --config-path=/app/data/config/config.json
+        ports:
+        - 18509:80

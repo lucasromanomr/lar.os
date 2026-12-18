@@ -9,14 +9,8 @@
  *   why it is opt-in.
  */
 .sq {
-  border-radius: var(--sq-r, var(--radius-md));
-}
-
-@supports (corner-shape: squircle) {
-  .sq {
-    corner-shape: squircle;
-    border-radius: calc(var(--sq-r, var(--radius-md)) * 1.6);
-  }
+  border-radius: calc(var(--sq-r, var(--radius-md)) * var(--sq-scale));
+  corner-shape: squircle;
 }
 
 @supports not (corner-shape: squircle) {

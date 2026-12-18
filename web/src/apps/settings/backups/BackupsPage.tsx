@@ -8,6 +8,7 @@ import { DeletePlanDialog, RestoreDialog } from "./ConfirmDialogs";
 import { PlanDialog } from "./PlanDialog";
 import { PlanSheet } from "./PlanSheet";
 import { PlansGroup } from "./PlansGroup";
+import { RecoveryGroup } from "./RecoveryGroup";
 import { RestoreGroup } from "./RestoreGroup";
 import type { RestoreChoice } from "./SnapshotList";
 import { useBackups } from "./useBackups";
@@ -47,6 +48,8 @@ export function BackupsPage() {
             subtitle={t("errors.backupEngineMissing")} />
         </ListGroup>
       )}
+      <RecoveryGroup available={data.available} busy={data.busy} appNames={appNames}
+        onStarted={() => void overview.reload()} />
       <PlansGroup plans={data.plans} busy={data.busy} available={data.available}
         onAdd={() => setOpen({ kind: "edit", plan: null })} onOpen={(plan) => setOpen({ kind: "sheet", plan })}
         onEdit={(plan) => setOpen({ kind: "edit", plan })} onDelete={(plan) => setOpen({ kind: "delete", plan })}
@@ -61,8 +64,8 @@ export function BackupsPage() {
         <DeletePlanDialog plan={open.plan} onCancel={close} onConfirm={() => closeOnSuccess(remove(open.plan))} />
       )}
       {open.kind === "sheet" && (
-        <PlanSheet plan={current(open.plan)} busy={data.busy} testing={data.testingPlanId === open.plan.id} appNames={appNames} onClose={close}
-          onRestore={(choice) => setOpen({ kind: "restore", plan: open.plan, choice })} />
+        <PlanSheet plan={current(open.plan)} busy={data.busy} testing={data.testingPlanId === open.plan.id} appNames={appNames} onClose={close} available={data.available}
+          onRun={() => { close(); void run(open.plan).then(setRunError); }} onRestore={(choice) => setOpen({ kind: "restore", plan: open.plan, choice })} />
       )}
       {open.kind === "restore" && (
         <RestoreDialog choice={open.choice} appNames={appNames} onCancel={close}

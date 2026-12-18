@@ -7,8 +7,9 @@ use ts_rs::TS;
 
 use super::localized_dto::LocalizedTextDto;
 use super::settings_advanced_dto::{
-    Change, EnvOverrideDto, LabelOverrideDto, PortOverrideDto, VolumeOverrideDto, lists,
+    Change, EnvOverrideDto, ImageTagOverrideDto, LabelOverrideDto, PortOverrideDto, VolumeOverrideDto, lists,
 };
+use super::settings_defaults_dto::ServiceDefaultsDto;
 
 /// When Docker restarts the app's containers; `file` keeps what the app's file says.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
@@ -86,10 +87,14 @@ pub struct AppSettingsDto {
     pub labels: Vec<LabelOverrideDto>,
     /// Services of the app's file, the targets of the lists above.
     pub services: Vec<String>,
+    /// Defaults in the installed Compose file, before applying overrides.
+    pub file_services: Vec<ServiceDefaultsDto>,
     /// Ports the app's file publishes, before the user's changes.
     pub file_ports: Vec<PortOverrideDto>,
     /// The catalog's install notes (default sign-in, first steps).
     pub notes: Option<LocalizedTextDto>,
+    // Explicit per-service tags. Other services inherit their Compose tags.
+    pub image_tags: Vec<ImageTagOverrideDto>,
 }
 
 /// Body of `PATCH /api/v1/apps/{id}/settings`: only the fields to change.
@@ -135,6 +140,9 @@ pub struct AppSettingsPatch {
     /// Replaces the whole list.
     #[ts(optional)]
     pub labels: Option<Vec<LabelOverrideDto>>,
+    // Replaces all tag choices. An empty list restores the Compose tags.
+    #[ts(optional)]
+    pub image_tags: Option<Vec<ImageTagOverrideDto>>,
 }
 
 impl AppSettingsPatch {
@@ -169,6 +177,7 @@ impl AppSettingsPatch {
             icon_url: self.icon_url.apply(current.icon_url),
             open_in_window: self.open_in_window.unwrap_or(current.open_in_window),
             overrides: AppOverrides {
+                image_tags: pick(self.image_tags, current.overrides.image_tags),
                 ports: pick(self.ports, current.overrides.ports),
                 env: pick(self.env, current.overrides.env),
                 volumes: pick(self.volumes, current.overrides.volumes),
@@ -186,7 +195,7 @@ fn pick<D: Into<T>, T>(sent: Option<Vec<D>>, current: Vec<T>) -> Vec<T> {
 impl From<AppSettingsView> for AppSettingsDto {
     fn from(v: AppSettingsView) -> Self {
         let s = v.settings;
-        let (ports, env, volumes, labels) = lists(s.overrides);
+        let (ports, env, volumes, labels, image_tags) = lists(s.overrides);
         Self {
             auto_update: s.auto_update,
             restart: s.restart.map_or(RestartPolicyDto::File, RestartPolicyDto::from),
@@ -202,6 +211,7 @@ impl From<AppSettingsView> for AppSettingsDto {
             } else {
                 ImagePolicyDto::Follow
             },
+            image_tags,
             binds: v.binds,
             display_name: s.display_name,
             icon_url: s.icon_url,
@@ -211,6 +221,7 @@ impl From<AppSettingsView> for AppSettingsDto {
             volumes,
             labels,
             services: v.services,
+            file_services: v.file_services.into_iter().map(Into::into).collect(),
             file_ports: v.file_ports.into_iter().map(Into::into).collect(),
             notes: LocalizedTextDto::of(v.notes),
         }

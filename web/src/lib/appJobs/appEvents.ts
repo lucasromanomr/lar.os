@@ -14,6 +14,7 @@ let stop: (() => void) | null = null;
 // When each app last got a live job update, on a counter that moves with every update: a `/jobs`
 // answer must not undo updates that arrived while it was on its way.
 let clock = 0;
+let lastRead = 0;
 const updatedAt = new Map<string, number>();
 
 function publish(next: AppEventsState): void {
@@ -21,17 +22,26 @@ function publish(next: AppEventsState): void {
   for (const listener of listeners) listener();
 }
 
+/** Refreshes shared app data after a change that has no background job. */
+export function notifyAppsChanged(): void {
+  publish({ ...state, appsVersion: state.appsVersion + 1 });
+}
+
 function onJob(job: JobDto): void {
+  const jobs = applyJob(state.jobs, job);
+  if (jobs === state.jobs) return;
   updatedAt.set(job.appId, ++clock);
   const before = state.jobs.get(job.appId);
   const finishedNow = isFinished(job.phase) && (!before || before.id !== job.id || !isFinished(before.phase));
-  publish({ jobs: applyJob(state.jobs, job), appsVersion: state.appsVersion + (finishedNow ? 1 : 0) });
+  publish({ jobs, appsVersion: state.appsVersion + (finishedNow ? 1 : 0) });
 }
 
 async function reloadJobs(): Promise<void> {
+  const ticket = ++lastRead;
   const since = clock;
   try {
     const answer = fromList(await jobsApi.jobs());
+    if (ticket !== lastRead) return;
     const touched = new Set([...updatedAt].filter(([, at]) => at > since).map(([appId]) => appId));
     const next = mergeList(state.jobs, answer, touched);
     const wasActive = [...state.jobs.values()].filter((job) => !isFinished(job.phase));
@@ -50,14 +60,14 @@ function connectStream(): () => void {
   const open = () => {
     closeSource = streamAppEvents({
       onJob,
-      onApp: () => publish({ ...state, appsVersion: state.appsVersion + 1 }),
+      onApp: notifyAppsChanged,
       onPresence: (event) => {
         for (const listener of presenceListeners) listener(event);
       },
       onOpen: () => {
         delay = 1_000;
         // After a break, containers may have changed unseen: installed apps reload too.
-        if (opened) publish({ ...state, appsVersion: state.appsVersion + 1 });
+        if (opened) notifyAppsChanged();
         opened = true;
         void reloadJobs();
       },
@@ -99,6 +109,9 @@ export function subscribe(listener: () => void): () => void {
     if (listeners.size === 0 && stop) {
       stop();
       stop = null;
+      lastRead += 1;
+      updatedAt.clear();
+      state = { jobs: new Map(), appsVersion: 0 };
     }
   };
 }

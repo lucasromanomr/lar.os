@@ -60,7 +60,7 @@ impl BollardEngine {
     }
 
     /// Containers of one Compose project, oldest first (Compose creates dependencies first).
-    async fn project_containers(
+    pub(super) async fn project_containers(
         &self,
         project: &ComposeProject,
     ) -> Result<Vec<ContainerSummary>, DomainError> {
@@ -81,6 +81,10 @@ impl BollardEngine {
 
 #[async_trait]
 impl ContainerEngine for BollardEngine {
+    async fn page_ready(&self, endpoint: &lar_domain::apps::SelectionEndpoint, wait: bool) -> bool {
+        super::readiness::check(self, endpoint, wait).await
+    }
+
     async fn list_containers(&self) -> Result<Vec<AppContainer>, DomainError> {
         let options = ListContainersOptionsBuilder::new().all(true).build();
         let list = self
@@ -89,6 +93,24 @@ impl ContainerEngine for BollardEngine {
             .await
             .map_err(map_err)?;
         Ok(list.into_iter().filter_map(to_container).collect())
+    }
+
+    async fn project_bind_sources(
+        &self,
+        project: &ComposeProject,
+    ) -> Result<Vec<std::path::PathBuf>, DomainError> {
+        self.project_containers(project)
+            .await?
+            .into_iter()
+            .flat_map(|container| container.mounts.unwrap_or_default())
+            .filter(|mount| mount.typ.as_deref() == Some("bind"))
+            .map(|mount| {
+                mount
+                    .source
+                    .map(std::path::PathBuf::from)
+                    .ok_or(DomainError::Unavailable("container bind mounts"))
+            })
+            .collect()
     }
 
     async fn control(&self, project: &ComposeProject, action: ContainerAction) -> Result<(), DomainError> {
@@ -125,7 +147,15 @@ impl ContainerEngine for BollardEngine {
             };
             result.map_err(map_err)?;
         }
-        Ok(())
+        super::docker_control::confirm(self, project, &ids, action).await
+    }
+
+    async fn prepare_dependency(
+        &self,
+        project: &ComposeProject,
+        remaining: std::time::Duration,
+    ) -> Result<bool, DomainError> {
+        super::docker_dependency::prepare(self, project, remaining).await
     }
 
     async fn logs(&self, project: &ComposeProject, query: LogQuery) -> Result<LogLines, DomainError> {

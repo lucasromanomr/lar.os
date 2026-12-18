@@ -5,12 +5,6 @@ One place for the low-level tools a person reaches for when something goes wrong
 tuning: logs, diagnostics, remote shell access, DNS and a factory reset. Everyday pages stay
 simple; anything that needs care lives here.
 
-## What other systems offer (December 2026)
-- umbrelOS: Settings > Troubleshoot shows the system log and each app's log; Advanced settings
-  has the beta program, Cloudflare DNS on/off and factory reset.
-- ZimaOS: Settings > Developer mode turns SSH and the web terminal on and off and joins the beta.
-- Home io 2.0 and CasaOS: logs per app and a terminal; no single advanced page.
-
 ## Page layout
 The page (`web/src/apps/settings/advanced/AdvancedPage.tsx`) is a column of groups, each a
 component in the same folder with no props, rendered in this order:
@@ -18,9 +12,10 @@ component in the same folder with no props, rendered in this order:
 1. **App logs** (`AppLogsGroup`): one row per installed app. A row opens the Apps window at that
    app's logs (`openAppSettings(id, "logs")`), which already reads, follows, filters and
    downloads them. Nothing is duplicated here.
-2. **System logs** (`SystemLogsGroup`): a switch between **LarOS** (the `lar.service` unit),
-   **Kernel** and **Whole system**, over the same viewer the app logs use. It shows a local
-   timestamp, severity, target and structured fields. Date markers divide local days.
+2. **System logs** (`SystemLogsGroup`): choose **LarOS** (the `lar.service` unit),
+   **Kernel** or **Whole system** in the same viewer the app logs use. Narrow panes show a picker.
+   Search in Settings can jump directly to this group. Rows show a local timestamp, severity,
+   target and structured fields. Date markers divide local days in the interface language.
    Consecutive identical entries from the same origin on the same day share a row with a count
    and a time range. Entries from systemd and the kernel carry a System label.
    The viewer follows new entries, can pause, and searches with next and previous controls.

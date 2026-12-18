@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JournalEntryDto } from "@/api/journal";
-import { journalLine } from "./journalFeed";
+import { journalFeed, journalLine } from "./journalFeed";
 
 const entry: JournalEntryDto = {
   at: "2026-12-11T00:05:00Z", priority: "info", identifier: "lar", message: "listening",
@@ -21,4 +21,9 @@ describe("journalLine", () => {
     expect(journalLine({ ...entry, priority: "notice", identifier: "smbd" })).toMatchObject({ level: "info", origin: "app" });
     expect(journalLine({ ...entry, priority: "debug" }).level).toBe("debug");
   });
+});
+
+it("formats journal days in the feed's requested language", () => {
+  const day = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(new Date(entry.at));
+  expect(journalFeed("lar", "pt-BR").dates?.day(entry.at)).toBe(day);
 });

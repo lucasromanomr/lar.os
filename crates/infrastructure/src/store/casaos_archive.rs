@@ -1,4 +1,4 @@
-//! Turns the files of a CasaOS-format store archive into a [`Catalog`]:
+//! Turns the files of a standard store archive into a [`Catalog`]:
 //! `Apps/<dir>/docker-compose.yml` with `x-casaos`, plus the store-wide lists.
 
 use std::time::SystemTime;
@@ -12,7 +12,7 @@ use super::store_archive::parts;
 
 const WHAT: &str = "app catalog";
 
-/// Whether a CasaOS store needs the file at `path`.
+/// Whether a Compose store needs the file at `path`.
 pub(crate) fn wants(path: &str) -> bool {
     app_dir(path).is_some() || list_name(path).is_some()
 }
@@ -201,8 +201,8 @@ pub(crate) mod tests {
         assert!(read(truncated).is_err());
     }
 
-    /// Measures the parser against a real checkout of the CasaOS store:
-    /// `LAR_CASAOS_STORE_DIR=/path/to/CasaOS-AppStore cargo test -p lar-infrastructure real_store -- --ignored --nocapture`
+    /// Measures the parser against a real checkout of the Compose store:
+    /// `LAR_CASAOS_STORE_DIR=/path/to/catalog cargo test -p lar-infrastructure real_store -- --ignored --nocapture`
     #[test]
     #[ignore = "needs a local CasaOS-AppStore checkout"]
     fn real_store() {

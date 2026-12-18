@@ -42,3 +42,17 @@ files, without seeing anyone else's or anything of the server.
   single (the cache is keyed by real path, so homes never mix entries).
 - `lar_infrastructure::files::HomeTrash` is the member's filter over the shared trash.
 - The member allow list (`auth::member_may`) lets every `/api/v1/files/*` request through.
+
+## Personal space reminders
+
+Settings → Users lets an administrator enter a warning threshold in MiB per member,
+or clear it. An hourly background pass estimates the logical size of each private home
+without following links. It uses the same 200,000-item limit as Get Info. A partial
+measurement is marked as a lower bound. This includes writes via SMB, counts each
+directory entry of a hard link and excludes the separate Trash. No disk quota is
+enforced. A warning is sent to the administrative notification center on crossing the
+threshold. A smaller complete measurement rearms the warning.
+
+The read-only estimate is cached. Members can read only their own summary in File
+settings. Only administrators can configure alerts or list the summaries of others.
+No file names or credentials appear in the alert. A failed scan keeps the last reading.

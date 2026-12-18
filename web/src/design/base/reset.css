@@ -6,12 +6,10 @@
 }
 
 html {
-  /* No double-tap zoom: a stray zoom left after rotating looks like the app slid into a corner. */
-  touch-action: manipulation;
   /* If the page ever shows past its edge, it is the wallpaper's colour, never a white band.
      Safari also paints the strip behind the status bar with it: a chosen photo sets
      --wallpaper-tint to the colour along its top (shell/common/wallpaperTint.ts). */
-  background-color: var(--wallpaper-tint, light-dark(#e9b88f, #141a2e));
+  background-color: var(--wallpaper-tint, light-dark(var(--wallpaper-day), var(--wallpaper-night)));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -45,6 +43,7 @@ body {
 body {
   position: fixed;
   inset: 0 0 var(--screen-bottom);
+  height: var(--typing-height, 100%);
   width: 100%;
 }
 
@@ -89,19 +88,6 @@ button, input, select, textarea {
   letter-spacing: inherit;
 }
 
-/*
- * touch-action is not inherited past a scrolling panel, so html's `manipulation` alone leaves
- * double-tap zoom alive inside every list. Every element opts out (zero specificity, so drag
- * handles that set `none` still win); only an image viewer marked data-allow-zoom keeps pinch.
- */
-:where(*) {
-  touch-action: manipulation;
-}
-
-:where([data-allow-zoom], [data-allow-zoom] *) {
-  touch-action: auto;
-}
-
 /* iOS zooms into any field under 16 px when it gets focus; fields on touch screens never are. */
 @media (pointer: coarse) {
   input, select, textarea {
@@ -133,4 +119,9 @@ img, svg {
 
 ::selection {
   background: var(--accent-soft);
+}
+
+/* Opposite margins pan a fixed or absolute surface without changing its size. */
+[data-keyboard-lift] {
+  margin-block: calc(0px - var(--keyboard-lift)) var(--keyboard-lift);
 }

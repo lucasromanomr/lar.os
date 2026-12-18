@@ -4,7 +4,7 @@ import { appTitle, findApp } from "@/apps/registry";
 import { openAppSettings } from "@/apps/installed/openAppSettings";
 import { AppIcon } from "@/design";
 import { openAppPage } from "@/lib/appMenu";
-import { PresenceIcon } from "../../common/presence/PresenceIcon";
+import { PresenceIcon } from "@/lib/appJobs/PresenceIcon";
 import { type AppIconEntry, iconFacts, useAppIcons } from "../../common/presence/useAppIcons";
 import { INSTALLED } from "./dockStore";
 

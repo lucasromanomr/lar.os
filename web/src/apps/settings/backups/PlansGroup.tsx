@@ -24,14 +24,14 @@ function planSubtitle(plan: PlanDto): string {
   const last = run
     ? t("settings.backups.lastRun", { when: formatWhen(run.startedAt, locale), state: runStateText(run) })
     : t("settings.backups.neverRun");
-  const next = plan.nextRun ? ` · ${t("settings.backups.nextRun", { when: formatNext(plan.nextRun, locale) })}` : "";
+  const next = plan.nextRun ? ` · ${t("settings.backups.nextRun", { when: formatNext(plan.nextRun, locale) })}` : !plan.settings.schedule.enabled ? ` · ${t("settings.backups.form.repeat.off")}` : "";
   return `${plan.folder} · ${last}${next}`;
 }
 
 /** Every backup plan: the row opens its copies; its menu backs up or tests now, edits or forgets it. */
 export function PlansGroup({ plans, busy, available, onAdd, onRun, onTest, onOpen, onEdit, onDelete }: Props) {
   return (
-    <ListGroup title={t("settings.backups.plans")} footer={t("settings.backups.plansHint")}>
+    <ListGroup anchor="settings.backups.plans" title={t("settings.backups.plans")} footer={t("settings.backups.plansHint")}>
       {plans.map((plan) => (
         <ListRow key={plan.id} leading={<AppIcon icon={Archive} tone="green" size={30} />}
           title={plan.settings.name} subtitle={planSubtitle(plan)} onClick={() => onOpen(plan)}
