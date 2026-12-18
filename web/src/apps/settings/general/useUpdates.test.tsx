@@ -7,7 +7,7 @@ import { useUpdates } from "./useUpdates";
 
 const IDLE: UpdateStatusDto = {
   enabled: true, currentVersion: "0.1.0", channel: "stable", latest: null, updateAvailable: false, autoInstall: false,
-  lastCheckedAt: null, state: "idle", progress: null, errorCode: null,
+  lastCheckedAt: null, state: "idle", progress: null, errorCode: null, retryAt: null,
 };
 
 function json(status: number, body: unknown): Response {

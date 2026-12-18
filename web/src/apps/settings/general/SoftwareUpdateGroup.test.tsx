@@ -65,17 +65,44 @@ describe("SoftwareUpdateGroup", () => {
   it("shows the failure the server recorded", async () => {
     const failed: UpdateStatusDto = {
       enabled: true, currentVersion: "0.1.0", channel: "stable", latest: null, updateAvailable: false, autoInstall: false,
-      lastCheckedAt: null, state: "failed", progress: null, errorCode: "update_checksum_mismatch",
+      lastCheckedAt: null, state: "failed", progress: null, errorCode: "update_checksum_mismatch", retryAt: null,
     };
     serve([], (path) => (path === "/api/v1/updates" ? json(200, failed) : undefined));
     render(<SoftwareUpdateGroup settings={settings()} />);
     expect((await screen.findByRole("alert")).textContent).toBe("The downloaded update was damaged and was discarded. Try again.");
   });
 
+  it("shows the GitHub retry time for both a manual check and the saved status", async () => {
+    const retryAt = "2026-12-11T13:30:00Z";
+    const time = new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(new Date(retryAt));
+    const message = "GitHub is limiting requests from your network right now. LarOS will try again after " + time + ".";
+    let limited = false;
+    serve([], (path) => {
+      if (path === "/api/v1/updates/check") {
+        limited = true;
+        return json(429, { error: "quota", code: "update_rate_limited", params: { retryAt } });
+      }
+      if (limited && path === "/api/v1/updates") {
+        const status: UpdateStatusDto = {
+          enabled: true, currentVersion: "0.1.0", channel: "stable", latest: null, updateAvailable: false,
+          autoInstall: false, lastCheckedAt: null, state: "failed", progress: null, errorCode: "update_rate_limited", retryAt,
+        };
+        return json(200, status);
+      }
+      return undefined;
+    });
+    const mounted = render(<SoftwareUpdateGroup settings={settings()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Check now" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    mounted.unmount();
+    render(<SoftwareUpdateGroup settings={settings()} />);
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+  });
+
   it("says when updates are off and locks the switch", async () => {
     const off: UpdateStatusDto = {
       enabled: false, currentVersion: "0.1.0", channel: "stable", latest: null, updateAvailable: false, autoInstall: false,
-      lastCheckedAt: null, state: "idle", progress: null, errorCode: null,
+      lastCheckedAt: null, state: "idle", progress: null, errorCode: null, retryAt: null,
     };
     serve([], (path) => (path === "/api/v1/updates" ? json(200, off) : undefined));
     render(<SoftwareUpdateGroup settings={settings()} />);

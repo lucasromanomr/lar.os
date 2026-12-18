@@ -8,7 +8,7 @@ import { useUpdateOffer } from "./useUpdateOffer";
 it("refreshes the cached offer every minute and stops polling while the page is hidden", async () => {
   const status = {
     enabled: true, channel: "stable", state: "idle", currentVersion: "0.4.0", latest: null,
-    updateAvailable: false, autoInstall: false, progress: null, errorCode: null, lastCheckedAt: null,
+    updateAvailable: false, autoInstall: false, progress: null, errorCode: null, retryAt: null, lastCheckedAt: null,
   } satisfies UpdateStatusDto;
   vi.useFakeTimers();
   const read = vi.spyOn(updatesApi, "status").mockResolvedValue(status);

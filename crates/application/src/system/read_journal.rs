@@ -45,6 +45,8 @@ mod tests {
                 priority: JournalPriority::Info,
                 identifier: format!("{:?}", query.source),
                 message: format!("{} entries", query.tail.get()),
+                target: None,
+                fields: vec![],
             };
             Ok(JournalEntries::new(stream::iter([Ok(entry)])))
         }

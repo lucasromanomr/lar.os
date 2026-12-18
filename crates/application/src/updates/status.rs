@@ -35,6 +35,8 @@ pub struct UpdateStatus {
     pub state: UpdateState,
     pub progress: Option<f64>,
     pub error_code: Option<&'static str>,
+    /// RFC 3339 UTC if GitHub is limiting checks.
+    pub retry_at: Option<String>,
 }
 
 /// Reads the settings and the tracker into one status.
@@ -82,5 +84,8 @@ pub(super) async fn read(deps: &UpdatesDeps) -> Result<UpdateStatus, DomainError
         state,
         progress,
         error_code,
+        retry_at: activity
+            .retry_at
+            .filter(|_| error_code == Some("update_rate_limited")),
     })
 }

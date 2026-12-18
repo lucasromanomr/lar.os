@@ -68,6 +68,7 @@ impl InstallUpdate {
         before.state = UpdateState::Downloading;
         before.progress = Some(0.0);
         before.error_code = None;
+        before.retry_at = None;
         Ok((before, PendingInstall { run, package }))
     }
 }

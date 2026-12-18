@@ -13,8 +13,11 @@ const props = (over: Partial<Parameters<typeof LogToolbar>[0]> = {}): Parameters
   at: -1,
   onStep: vi.fn(),
   services: ["web"],
-  service: "",
-  onService: vi.fn(),
+  compact: false,
+  filters: { level: "all", source: "" },
+  onFilters: vi.fn(),
+  hasLines: true,
+  onCopy: vi.fn(),
   onDownload: vi.fn(),
   ...over,
 });
@@ -55,4 +58,18 @@ describe("LogToolbar", () => {
     rerender(<LogToolbar {...props({ services: ["web", "db"] })} />);
     expect(screen.getAllByLabelText(t("installed.logsService")).length).toBeGreaterThan(0);
   });
+});
+
+it("selects severity and journal origin from the compact filters menu", async () => {
+  const p = props({ compact: true, journal: true });
+  render(<LogToolbar {...p} />);
+  const trigger = screen.getByRole("button", { name: t("installed.logsFilters") });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const warning = await screen.findByRole("menuitemcheckbox", { name: t("installed.logsWarningsUp") });
+  fireEvent.click(warning);
+  expect(p.onFilters).toHaveBeenCalledWith({ level: "warn", source: "" });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const system = await screen.findByRole("menuitemcheckbox", { name: t("installed.logsSystem") });
+  fireEvent.click(system);
+  expect(p.onFilters).toHaveBeenCalledWith({ level: "all", source: "system" });
 });

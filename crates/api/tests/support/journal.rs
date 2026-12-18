@@ -9,7 +9,7 @@ use futures_util::stream;
 use lar_application::system::{ReadJournal, RestartServer};
 use lar_domain::DomainError;
 use lar_domain::factory_reset::ServerRestart;
-use lar_domain::system::{Journal, JournalEntries, JournalEntry, JournalPriority, JournalQuery};
+use lar_domain::system::{Journal, JournalEntries, JournalEntry, JournalPriority, JournalQuery, LogField};
 
 /// A journal with two entries; it records the last query it was asked.
 #[derive(Default)]
@@ -27,6 +27,15 @@ impl Journal for FakeJournal {
                 priority,
                 identifier: "lar".into(),
                 message: message.into(),
+                target: (priority == JournalPriority::Error).then(|| "lar::docker".into()),
+                fields: if priority == JournalPriority::Error {
+                    vec![LogField {
+                        key: "retry".into(),
+                        value: "true".into(),
+                    }]
+                } else {
+                    vec![]
+                },
             })
         };
         Ok(JournalEntries::new(stream::iter([

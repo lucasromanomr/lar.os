@@ -2,6 +2,7 @@
 //! download, the safe unpack and the detached installer.
 
 mod file_install_journal;
+mod github_rate_limit;
 mod github_release_feed;
 mod http;
 mod http_package_fetcher;
