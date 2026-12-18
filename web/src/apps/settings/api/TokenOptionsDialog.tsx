@@ -5,15 +5,15 @@ import { Button, Dialog } from "@/design";
 import { t } from "@/i18n";
 import styles from "../account/Account.module.css";
 import { useAction } from "../useAction";
-import { TokenOptionsFields } from "./TokenOptionsFields";
+import { type TokenOptions, TokenOptionsFields } from "./TokenOptionsFields";
 
 /** Changes how a token's changes are handled; each switch is saved at once. */
 export function TokenOptionsDialog({ token, onClose, onChanged }: {
   token: ApiTokenDto; onClose: () => void; onChanged: (token: ApiTokenDto) => void;
 }) {
-  const [value, setValue] = useState({ simulate: token.simulate, confirmAll: token.confirmAll });
+  const [value, setValue] = useState<TokenOptions>({ simulate: token.simulate, confirmAll: token.confirmAll, skipApproval: token.skipApproval });
   const action = useAction();
-  const save = (next: typeof value) => {
+  const save = (next: TokenOptions) => {
     setValue(next);
     void action.run("options", async () => onChanged(await apiTokensApi.setOptions(token.id, next)));
   };

@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 import styles from "../account/Account.module.css";
 import { useAction } from "../useAction";
 import { SecretView } from "./SecretView";
-import { TokenOptionsFields } from "./TokenOptionsFields";
+import { DEFAULT_OPTIONS, TokenOptionsFields } from "./TokenOptionsFields";
 import { LIFETIMES, lifetimeText, scopeKey } from "./tokenText";
 
 const SCOPES: readonly ApiTokenScopeDto[] = ["read", "act"];
@@ -19,14 +19,14 @@ export function NewTokenDialog({ onClose, onMade }: { onClose: () => void; onMad
   const [name, setName] = useState("");
   const [scope, setScope] = useState<ApiTokenScopeDto>("read");
   const [lifetime, setLifetime] = useState("90");
-  const [options, setOptions] = useState({ simulate: false, confirmAll: false });
+  const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const [made, setMade] = useState<CreatedApiTokenDto | null>(null);
   const action = useAction();
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
     const days = lifetime === NEVER ? null : Number(lifetime);
     void action.run("make", async () => {
-      const created = await apiTokensApi.create({ name, scope, days, ...(scope === "act" ? options : { simulate: false, confirmAll: false }) });
+      const created = await apiTokensApi.create({ name, scope, days, ...(scope === "act" ? options : DEFAULT_OPTIONS) });
       setMade(created);
       onMade(created.token);
     });

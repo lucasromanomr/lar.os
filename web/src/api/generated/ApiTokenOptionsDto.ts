@@ -11,4 +11,8 @@ simulate: boolean,
 /**
  * Every change waits for approval, not only the sensitive ones.
  */
-confirmAll: boolean, };
+confirmAll: boolean, 
+/**
+ * Sensitive changes need no approval. Off when left out.
+ */
+skipApproval: boolean, };

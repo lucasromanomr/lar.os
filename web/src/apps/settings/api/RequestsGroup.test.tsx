@@ -44,7 +44,7 @@ describe("Agents & API requests and options", () => {
     fireEvent.click(await screen.findByText("Claude Desktop"));
     fireEvent.click(await screen.findByRole("switch", { name: "Ask before every change" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toEqual({ method: "PATCH", path: "/api/v1/account/api-tokens/2", body: { simulate: false, confirmAll: true } });
+    expect(sent[0]).toEqual({ method: "PATCH", path: "/api/v1/account/api-tokens/2", body: { simulate: false, confirmAll: true, skipApproval: false } });
     fireEvent.click(screen.getByText("Close"));
     expect(await screen.findByText("Read and act · asks first · expires in 87 days")).toBeTruthy();
   });
