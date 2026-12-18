@@ -8,6 +8,12 @@ use crate::DomainError;
 pub struct UpdateError;
 
 impl UpdateError {
+    /// GitHub's request quota is exhausted; `retry_at` is the next eligible time in UTC.
+    pub fn rate_limited(retry_at: impl ToString) -> DomainError {
+        DomainError::rate_limited_rule("update_rate_limited", "GitHub is limiting update requests")
+            .with("retryAt", retry_at)
+    }
+
     /// `LAR_UPDATE_REPO` is empty: no checks, no installs (503).
     pub fn disabled() -> DomainError {
         DomainError::unavailable_rule(

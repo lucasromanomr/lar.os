@@ -4,7 +4,7 @@ import { updatesApi } from "@/api/updates";
 import { useUpdateProgressActions } from "@/lib/updateProgress/context";
 import { useAction } from "../useAction";
 import { useResource } from "../useResource";
-import { pollDelay, updateErrorKey } from "./updateLogic";
+import { pollDelay, updateErrorKey, updateErrorParams } from "./updateLogic";
 
 /** The updater's status and its two buttons. */
 export type Updates = {
@@ -28,7 +28,7 @@ export function useUpdates(): Updates {
   const progress = useUpdateProgressActions();
   const resource = useResource(updatesApi.status);
   const { data, reload, set } = resource;
-  const action = useAction(updateErrorKey);
+  const action = useAction(updateErrorKey, updateErrorParams);
   const { run } = action;
 
   const delay = pollDelay(data);

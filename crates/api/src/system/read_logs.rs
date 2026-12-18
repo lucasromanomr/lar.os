@@ -1,3 +1,5 @@
+//! HTTP queries and streaming responses for the system journal.
+
 use std::convert::Infallible;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -47,6 +49,21 @@ pub struct JournalEntryDto {
     /// The program that wrote it; empty when unknown.
     pub identifier: String,
     pub message: String,
+    /// Full tracing target when available.
+    pub target: Option<String>,
+    /// Ordered fields from the tracing event.
+    pub fields: Vec<LogFieldDto>,
+}
+
+/// A key and its rendered value from a tracing event.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LogFieldDto {
+    /// Tracing field name.
+    pub key: String,
+    /// Rendered field value.
+    pub value: String,
 }
 
 impl From<JournalEntry> for JournalEntryDto {
@@ -62,6 +79,15 @@ impl From<JournalEntry> for JournalEntryDto {
             },
             identifier: e.identifier,
             message: e.message,
+            target: e.target,
+            fields: e
+                .fields
+                .into_iter()
+                .map(|f| LogFieldDto {
+                    key: f.key,
+                    value: f.value,
+                })
+                .collect(),
         }
     }
 }

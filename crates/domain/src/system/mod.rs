@@ -10,6 +10,7 @@ pub use addresses::ServerAddresses;
 pub use history::{HistoryPoint, HistoryRange, HistoryStore, KEEP_SECONDS, SelfUsage, SelfUsageProbe};
 pub use journal::{
     Journal, JournalEntries, JournalEntry, JournalPriority, JournalQuery, JournalSource, JournalTail,
+    LogField,
 };
 pub use metrics::{CpuUsage, DiskUsage, MemoryUsage, NetworkRate, SystemMetrics};
 pub use probe::{AddressProbe, MetricsProbe, ProcessProbe, SystemProbe};

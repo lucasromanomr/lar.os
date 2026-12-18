@@ -55,6 +55,8 @@ pub enum RuleKind {
     Unavailable,
     /// The caller may not do this, for a reason it can show (HTTP 403).
     Forbidden,
+    /// The caller must wait before trying again (HTTP 429).
+    RateLimited,
 }
 
 impl DomainError {
@@ -78,6 +80,21 @@ impl DomainError {
     /// something). Plain [`DomainError::Forbidden`] stays for "not yours, no details".
     pub fn forbidden_rule(code: &'static str, message: impl Into<String>) -> Self {
         Self::rule(code, RuleKind::Forbidden, message.into())
+    }
+
+    /// Requests are temporarily limited, by the rule `code`.
+    pub fn rate_limited_rule(code: &'static str, message: impl Into<String>) -> Self {
+        Self::rule(code, RuleKind::RateLimited, message.into())
+    }
+
+    /// The value of a rule parameter, when present.
+    pub fn param(&self, name: &str) -> Option<&str> {
+        match self {
+            Self::Rule { params, .. } => params
+                .iter()
+                .find_map(|(key, value)| (*key == name).then_some(value.as_str())),
+            _ => None,
+        }
     }
 
     fn rule(code: &'static str, kind: RuleKind, message: String) -> Self {

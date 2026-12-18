@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { JournalSource } from "@/api/journal";
-import { LogFeedViewer } from "@/apps/installed/logs/LogViewer";
+import { LogFeedViewer } from "@/apps/installed/logs/LogFeedViewer";
 import { ChoiceField, Section } from "@/design";
 import { locale, t } from "@/i18n";
 import { journalFeed } from "./journalFeed";

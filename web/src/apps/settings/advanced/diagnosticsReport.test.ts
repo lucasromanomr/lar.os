@@ -7,7 +7,7 @@ const parts: ReportParts = {
   summary: { hostname: "lar pi", uptimeSeconds: 172_800, load: [0.5, 0.4, 0.3], memoryTotalBytes: 8 * 1024 ** 3, memoryUsedBytes: 2 * 1024 ** 3, trial: false },
   metrics: null,
   apps: [],
-  larLog: [{ at: "2026-12-11T00:29:00Z", priority: "error", identifier: "lar", message: "docker is not answering" }],
+  larLog: [{ at: "2026-12-11T00:29:00Z", priority: "error", identifier: "lar", message: "docker is not answering", target: "lar::docker", fields: [{ key: "retry", value: "true" }] }],
   kernelLog: null,
 };
 
@@ -18,7 +18,7 @@ describe("buildReport", () => {
     expect(text).toContain("version: 0.3.0");
     expect(text).toContain("uptime: 2.0 days");
     expect(text).toContain("memory: 2048 MiB used of 8192 MiB");
-    expect(text).toContain("2026-12-11T00:29:00Z error lar: docker is not answering");
+    expect(text).toContain("2026-12-11T00:29:00Z error lar::docker: docker is not answering retry=true");
   });
 
   it("marks parts that could not be read and empty ones", () => {
