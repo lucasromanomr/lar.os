@@ -1,0 +1,80 @@
+name: Package 0.5.0 hosts
+on:
+  push:
+    branches: ['chore/package-0.5.0']
+permissions:
+  contents: read
+env:
+  RELEASE_REVISION: ce03a640e35c7cf149093d204010a07cbef3d5b4
+  TAG: v0.5.0
+jobs:
+  packages:
+    if: ${{ !github.event.repository.private && github.repository == 'lucasromanomr/lar.os' && github.actor == github.repository_owner }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Verify server build and transfer both Linux packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          for i in {1..100}; do
+            if gh api "$repo/releases/tags/$TAG" > data.json 2>/dev/null &&
+               jq -e '(.draft == false and .prerelease == false) and ([.assets[]|select(.name|test("^lar-0[.]5[.]0-(aarch64|x86_64)[.]tar[.]gz([.]sha256)?$"))]|length==4)' data.json; then
+               break
+            fi
+            sleep 18
+          done
+          test "$(gh api "$repo/commits/$TAG" -q .sha)" = "$RELEASE_REVISION"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" --pattern 'lar-0.5.0-*.tar.gz*' -D packages
+          jq -r '.assets[]|select(.name|test("^lar-0[.]5[.]0-(aarch64|x86_64)[.]tar[.]gz([.]sha256)?$"))|(.digest|ltrimstr("sha256:"))+"  "+.name' data.json > checked
+          test "$(wc -l < checked)" -eq 4
+          cd packages
+          sha256sum --check ../checked
+          sha256sum --check *.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-archives
+          path: packages/*
+  windows:
+    needs: packages
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_REVISION }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-archives
+          path: packages
+      - name: Embed published Windows pins
+        run: python scripts/prepare-hosts.py windows packages
+      - name: Test first installation, restart, owner login and the Store
+        run: ./windows/build.ps1 -Layout -Smoke
+      - name: Start and stop the server through the shipping desktop app
+        run: ./windows/tests/Desktop.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-host
+          path: windows/LarOS.exe
+          if-no-files-found: error
+  publish-windows:
+    needs: windows
+    runs-on: ubuntu-24.04
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-host
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          exe=LarOS-Windows-0.5.0.exe
+          mv LarOS.exe "$exe"
+          sha256sum "$exe" > "$exe.sha256"
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$exe" "$exe.sha256"
