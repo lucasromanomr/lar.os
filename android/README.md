@@ -5,7 +5,7 @@ a private Linux VM and opens the LarOS dashboard in the device's browser.
 The test APK is designed for stock Android with no root, separate terminal
 app, or remote server. Validation on physical Android devices is pending.
 
-[Project website](https://lucasromanomr.github.io/lar.os/) · [0.5.0 test APK](https://github.com/lucasromanomr/lar.os/releases/download/v0.5.0/laros-android-0.5.0-test-arm64.apk) · [SHA-256](https://github.com/lucasromanomr/lar.os/releases/download/v0.5.0/laros-android-0.5.0-test-arm64.apk.sha256) · [Corresponding sources](https://github.com/lucasromanomr/lar.os/releases/download/v0.5.0/laros-android-0.5.0-sources.tar)
+[Project website](https://lucasromanomr.github.io/lar.os/) · [0.4.1 test APK](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/laros-android-0.4.1-test-arm64.apk) · [SHA-256](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/laros-android-0.4.1-test-arm64.apk.sha256) · [Corresponding sources](https://github.com/lucasromanomr/lar.os/releases/download/v0.4.1/laros-android-0.4.1-sources.tar)
 
 ## Install and try
 
