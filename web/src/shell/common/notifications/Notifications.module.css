@@ -111,6 +111,19 @@
   font-weight: var(--weight-regular);
 }
 
+.itemAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font-size: var(--text-footnote);
+}
+
+.itemAction svg {
+  width: 14px;
+  height: 14px;
+}
+
 .itemBodyText {
   color: var(--label-2);
   font-size: var(--text-footnote);

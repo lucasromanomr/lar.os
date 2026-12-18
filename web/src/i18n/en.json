@@ -2863,6 +2863,7 @@
   "notifications.now": "Now",
   "notifications.unread": "Unread",
   "notifications.dismiss": "Dismiss",
+  "notifications.action.open": "Open {place}",
   "settings.notifications": "Notifications",
   "settings.notifications.channels": "Send to",
   "settings.notifications.channelsHint": "Notifications always appear in the bell. Add Telegram, email or a webhook to get them on your phone too.",
