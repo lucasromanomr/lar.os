@@ -10,7 +10,8 @@ later.
 - A **bell** in the menu bar clock pill (desktop) and in the home screen header (iPhone, iPad).
   It carries the number of unread notifications. Tapping it opens the **center**: newest first,
   each with a level icon (info, warning, critical), a title, a short body and how long ago it
-  happened. Tapping an item marks it read; the cross removes it; "Mark all read" and "Clear" act
+  happened. Tapping an item marks it read; the cross removes it. Items with a place to go show
+  an "Open …" line, and tapping them also opens that place (see "Open actions" below); "Mark all read" and "Clear" act
   on the whole list. A link at the bottom opens the settings page.
 - **Settings > Notifications** (admins only):
   - **Destinations**: up to 20 places notifications are also sent to. Each is Telegram (bot token
@@ -51,10 +52,31 @@ Only admins see the bell and the page; members get nothing for now.
 |---|---|---|
 | `app_job_installed`, `app_job_updated`, `app_job_rolled_back`, `app_job_removed`, `app_job_reconfigured` | info | An app job finishes successfully, including background installs |
 | `app_job_failed` | warning | The app operation failed. Only the app name is shared. Open the job log for details. |
+
+App job events carry `app` (the name shown) and `app_id` (used by the open action).
 | `disk_health_warning` | warning | The disk monitor finds a disk with warnings (SMART) |
 | `disk_health_failing` | critical | The disk monitor finds a failing disk |
 | `sign_in_blocked` | warning | The fifth wrong password in a row blocks an address for 15 minutes |
 | `notification_test` | info | "Test" on a destination |
+
+## Open actions
+The center (and the banner that announces a new item) opens the place an event is about. The UI
+picks it from the code alone, so the server stores nothing extra and outgoing messages do not
+change. Events with nothing to open (a removed app, a reminder, a test, a blocked sign-in) have
+no action.
+
+| Codes | Opens |
+|---|---|
+| `app_job_*` except `app_job_removed` | Apps at that app (`app_id`); older events without it open Apps |
+| `automation_app_down` | Apps at the app that stopped (`app`) |
+| `automation_cpu_high`, `automation_memory_high`, `automation_temperature_high` | Monitor |
+| `automation_disk_high`, `disk_health_*`, `home_space_high` (Users) | Settings › Storage / Users |
+| `automation_failed`, `archive_*` | Settings › Automations |
+| `backup_*` | Settings › Backups |
+| `ddns_failed` | Settings › Remote access |
+| `agent_approval_requested` | Settings › Agents & API |
+| `ups_*` | Settings › Energy |
+| `file_request_received` | Files at the inbox folder (`folder`) |
 
 ## Rules and edge cases
 - Webhook URLs must be http or https without user info; e-mail addresses are checked; names are

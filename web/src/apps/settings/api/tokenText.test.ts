@@ -4,7 +4,7 @@ import { curlExample, mcpCommand, mcpUrl, expiryText, isExpired, lastUseText, li
 
 const NOW = Date.parse("2026-12-11T12:00:00Z");
 const token = (over: Partial<ApiTokenDto>): ApiTokenDto => ({
-  id: 1, name: "Claude", scope: "read", simulate: false, confirmAll: false, hint: "abcd", createdAt: "2026-12-01T00:00:00Z", expiresAt: null, lastUsedAt: null, ...over,
+  id: 1, name: "Claude", scope: "read", simulate: false, confirmAll: false, skipApproval: false, hint: "abcd", createdAt: "2026-12-01T00:00:00Z", expiresAt: null, lastUsedAt: null, ...over,
 });
 
 describe("tokenText", () => {
@@ -13,6 +13,8 @@ describe("tokenText", () => {
     expect(modeKey(token({ scope: "act" }))).toBeNull();
     expect(modeKey(token({ scope: "act", confirmAll: true }))).toBe("settings.api.mode.confirmAll");
     expect(modeKey(token({ scope: "act", confirmAll: true, simulate: true }))).toBe("settings.api.mode.simulate");
+    expect(modeKey(token({ scope: "act", skipApproval: true }))).toBe("settings.api.mode.skipApproval");
+    expect(modeKey(token({ scope: "act", skipApproval: true, confirmAll: true }))).toBe("settings.api.mode.confirmAll");
   });
 
   it("words the expiry", () => {

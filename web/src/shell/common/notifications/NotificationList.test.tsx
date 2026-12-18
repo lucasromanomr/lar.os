@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { useOpenAppRequests } from "@/apps/openRequests";
 import type { NotificationDto } from "@/api/generated/NotificationDto";
 import { NotificationList } from "./NotificationList";
 import type { NotificationsModel } from "./useNotifications";
@@ -23,6 +24,22 @@ describe("NotificationList", () => {
     render(<NotificationList model={m} now={NOW} />);
     fireEvent.click(screen.getByText("Sign-ins blocked from 203.0.113.7"));
     expect(m.markRead).toHaveBeenCalledWith(7);
+  });
+
+  it("opens the place an event is about and reports it", () => {
+    const opened: string[] = [];
+    function Shell() {
+      useOpenAppRequests((id) => opened.push(id));
+      return null;
+    }
+    const backup: NotificationDto = { ...blocked, id: 8, category: "backup", code: "backup_failed", params: { plan: "Photos", failed: "1", total: "3" } };
+    const m = model([backup]);
+    const onOpened = vi.fn();
+    render(<><Shell /><NotificationList model={m} now={NOW} onOpened={onOpened} /></>);
+    fireEvent.click(screen.getByText("Open Backups"));
+    expect(m.markRead).toHaveBeenCalledWith(8);
+    expect(opened).toEqual(["settings"]);
+    expect(onOpened).toHaveBeenCalled();
   });
 
   it("dismisses one and offers to mark everything read", () => {

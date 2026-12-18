@@ -11,60 +11,14 @@ use lar_domain::power::LocalOffset;
 use lar_domain::settings::{Settings, SettingsPatch, SettingsStore};
 use lar_domain::updates::{
     InstallJournal, InstallLogLine, InstallProgress, LatestReleases, PackageFetcher, PackageRef,
-    PackageUnpacker, Progress, Release, ReleaseAsset, ReleaseFeed, UpdateError, UpdateInstaller, Version,
+    PackageUnpacker, Progress, UpdateError, UpdateInstaller, Version,
 };
 use time::UtcOffset;
 
 use super::{UpdateTracker, UpdatesDeps};
 
-const ARCH: &str = "aarch64";
-
-fn release(tag: &str, prerelease: bool) -> Option<Release> {
-    let version = Version::parse(tag).ok()?;
-    let assets = ["", ".sha256"]
-        .iter()
-        .map(|ext| {
-            let name = format!("lar-{version}-{ARCH}.tar.gz{ext}");
-            ReleaseAsset {
-                url: format!("https://dl.test/{name}"),
-                name,
-            }
-        })
-        .collect();
-    Some(Release {
-        version,
-        prerelease,
-        published_at: Some("2026-12-01T10:00:00Z".into()),
-        notes_url: format!("https://dl.test/{tag}"),
-        notes: "Fixes".into(),
-        assets,
-    })
-}
-
-#[derive(Default)]
-pub struct Feed(Mutex<Option<Vec<Release>>>);
-
-impl Feed {
-    /// Lists these tags; ones that are not versions are dropped, as the real feed does.
-    pub fn set(&self, tags: &[(&str, bool)]) {
-        *self.0.lock().unwrap() = Some(tags.iter().filter_map(|(t, p)| release(t, *p)).collect());
-    }
-    pub fn fail(&self) {
-        *self.0.lock().unwrap() = None;
-    }
-}
-
-#[async_trait]
-impl ReleaseFeed for Feed {
-    async fn releases(&self) -> Result<Vec<Release>, DomainError> {
-        self.0
-            .lock()
-            .unwrap()
-            .clone()
-            .ok_or_else(|| DomainError::external("github", "connection refused"))
-    }
-}
-
+mod feed;
+use feed::{ARCH, Feed, release};
 #[derive(Default)]
 pub struct Packages {
     fetched: Mutex<Vec<String>>,

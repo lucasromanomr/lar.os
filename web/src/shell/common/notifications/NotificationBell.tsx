@@ -68,5 +68,5 @@ function Center({ onSettings, close }: { onSettings: () => void; close: () => vo
       {running.map((job) => <JobRow key={job.id} job={job} onView={() => { close(); viewLog(job); }} />)}
     </section>
   );
-  return <NotificationList model={model} now={now.getTime()} onSettings={onSettings} tasks={tasks} />;
+  return <NotificationList model={model} now={now.getTime()} onSettings={onSettings} onOpened={close} tasks={tasks} />;
 }

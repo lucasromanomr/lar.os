@@ -18,11 +18,12 @@ export function lifetimeText(days: number | null): Text {
   return { key: "settings.api.lifetime.days", vars: { count: days } };
 }
 
-/** How the token's changes are handled, when not the usual way: simulation wins. */
-export function modeKey(token: Pick<ApiTokenDto, "scope" | "simulate" | "confirmAll">): MessageKey | null {
+/** How the token's changes are handled, when not the usual way: simulation wins, then asking first. */
+export function modeKey(token: Pick<ApiTokenDto, "scope" | "simulate" | "confirmAll" | "skipApproval">): MessageKey | null {
   if (token.scope !== "act") return null;
   if (token.simulate) return "settings.api.mode.simulate";
-  return token.confirmAll ? "settings.api.mode.confirmAll" : null;
+  if (token.confirmAll) return "settings.api.mode.confirmAll";
+  return token.skipApproval ? "settings.api.mode.skipApproval" : null;
 }
 
 /** Whether the token no longer works at `now`. */

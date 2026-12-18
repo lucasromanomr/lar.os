@@ -2,236 +2,26 @@
 
 //! Routes under `/api/v1/updates` over fake ports: status, check, install.
 
-mod support {
-    pub mod no_session;
-}
+#[path = "support/no_session.rs"]
+mod no_session;
+#[path = "updates/support.rs"]
+mod support;
+#[path = "updates/web.rs"]
+mod web;
 
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::path::PathBuf;
+use std::time::Duration;
 
-use async_trait::async_trait;
-use axum::Router;
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use http_body_util::BodyExt;
-use lar_api::updates::{self, UpdatesState};
-use lar_application::updates::{
-    CheckForUpdates, GetInstallProgress, GetUpdateStatus, InstallUpdate, UpdateTracker, UpdatesDeps,
-};
+use axum::http::StatusCode;
 use lar_domain::DomainError;
 use lar_domain::auth::Clock;
-use lar_domain::power::LocalOffset;
-use lar_domain::settings::{Settings, SettingsPatch, SettingsStore};
+use lar_domain::settings::{SettingsPatch, SettingsStore};
 use lar_domain::updates::{
-    InstallJournal, InstallLogLine, InstallOutcome, InstallProgress, InstallStep, PackageFetcher, PackageRef,
-    PackageUnpacker, Progress, Release, ReleaseAsset, ReleaseFeed, UpdateError, UpdateInstaller, Version,
+    InstallJournal, InstallOutcome, InstallProgress, InstallStep, UpdateError, Version,
 };
-use serde_json::{Value, json};
-use time::UtcOffset;
-use tower::ServiceExt;
+use serde_json::json;
 
-// ---- fake ports -------------------------------------------------------------
-
-/// GitHub with v0.2.0 (stable, with this machine's package) and v0.3.0-beta.1.
-#[derive(Default)]
-struct Feed {
-    down: Mutex<bool>,
-    web_only: bool,
-}
-
-fn release(tag: &str, prerelease: bool) -> Release {
-    let version = Version::parse(tag).unwrap();
-    let assets = ["", ".sha256"]
-        .map(|ext| format!("lar-{version}-aarch64.tar.gz{ext}"))
-        .map(|name| ReleaseAsset {
-            url: format!("https://dl.test/{name}"),
-            name,
-        })
-        .to_vec();
-    Release {
-        version,
-        prerelease,
-        published_at: Some("2026-12-01T10:00:00Z".into()),
-        notes_url: format!("https://github.test/{tag}"),
-        notes: "## Fixes\n- faster".into(),
-        assets,
-    }
-}
-
-#[async_trait]
-impl ReleaseFeed for Feed {
-    async fn releases(&self) -> Result<Vec<Release>, DomainError> {
-        if *self.down.lock().unwrap() {
-            return Err(DomainError::external("github", "connection refused"));
-        }
-        if self.web_only {
-            let mut r = release("0.1.0", false);
-            for suffix in ["", ".sha256"] {
-                let name = format!("lar-0.1.0-web.3.tar.gz{suffix}");
-                r.assets.push(ReleaseAsset {
-                    url: format!("https://dl.test/{name}"),
-                    name,
-                });
-            }
-            return Ok(vec![r]);
-        }
-        Ok(vec![release("0.2.0", false), release("0.3.0-beta.1", true)])
-    }
-}
-
-/// Fetches, unpacks and installs in memory; `installable` false acts like a development run.
-struct Machine {
-    installable: bool,
-    started: Mutex<Vec<PathBuf>>,
-}
-
-#[async_trait]
-impl PackageFetcher for Machine {
-    async fn fetch(&self, package: &PackageRef, progress: &mut dyn Progress) -> Result<PathBuf, DomainError> {
-        progress.verifying().await?;
-        Ok(PathBuf::from("/updates").join(&package.file_name))
-    }
-}
-
-#[async_trait]
-impl PackageUnpacker for Machine {
-    async fn unpack(&self, _archive: &Path, top_dir: &str) -> Result<PathBuf, DomainError> {
-        Ok(PathBuf::from("/updates").join(top_dir))
-    }
-}
-
-#[async_trait]
-impl UpdateInstaller for Machine {
-    async fn ensure_installable(&self) -> Result<(), DomainError> {
-        if self.installable {
-            Ok(())
-        } else {
-            Err(UpdateError::not_installable("development run"))
-        }
-    }
-    async fn start(&self, dir: &Path, _progress: &InstallProgress) -> Result<(), DomainError> {
-        self.started.lock().unwrap().push(dir.to_owned());
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-struct Journal(Mutex<Option<InstallProgress>>);
-
-#[async_trait]
-impl InstallJournal for Journal {
-    async fn read(&self) -> Result<Option<InstallProgress>, DomainError> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-    async fn record(&self, state: &InstallProgress, _message: &str) -> Result<(), DomainError> {
-        *self.0.lock().unwrap() = Some(state.clone());
-        Ok(())
-    }
-    async fn lines(&self, _started_at: SystemTime) -> Result<Vec<InstallLogLine>, DomainError> {
-        Ok(Vec::new())
-    }
-}
-
-#[derive(Default)]
-struct Store(Mutex<Settings>);
-
-#[async_trait]
-impl SettingsStore for Store {
-    async fn load(&self) -> Result<Settings, DomainError> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-    async fn save(&self, patch: &SettingsPatch) -> Result<Settings, DomainError> {
-        patch.clone().apply_to(&mut self.0.lock().unwrap());
-        self.load().await
-    }
-}
-
-struct Fixed;
-
-impl Clock for Fixed {
-    fn now(&self) -> SystemTime {
-        // 2026-12-10T12:00:00Z
-        SystemTime::UNIX_EPOCH + Duration::from_secs(1_796_904_000)
-    }
-}
-
-#[async_trait]
-impl LocalOffset for Fixed {
-    async fn offset(&self) -> Result<UtcOffset, DomainError> {
-        Ok(UtcOffset::UTC)
-    }
-}
-
-// ---- helpers ----------------------------------------------------------------
-
-struct Setup {
-    app: Router,
-    feed: Arc<Feed>,
-    machine: Arc<Machine>,
-    store: Arc<Store>,
-    journal: Arc<Journal>,
-}
-
-fn setup(enabled: bool, installable: bool) -> Setup {
-    with_web(enabled, installable, false)
-}
-
-fn with_web(enabled: bool, installable: bool, web_only: bool) -> Setup {
-    let feed = Arc::new(Feed {
-        web_only,
-        ..Feed::default()
-    });
-    let machine = Arc::new(Machine {
-        installable,
-        started: Mutex::default(),
-    });
-    let store = Arc::new(Store::default());
-    let journal = Arc::new(Journal::default());
-    let deps = UpdatesDeps {
-        feed: enabled.then(|| feed.clone() as Arc<dyn ReleaseFeed>),
-        web: web_only.then(|| Arc::new(Web::default()) as Arc<dyn lar_domain::updates::WebInstaller>),
-        fetcher: machine.clone(),
-        unpacker: machine.clone(),
-        installer: machine.clone(),
-        journal: journal.clone(),
-        settings: store.clone(),
-        clock: Arc::new(Fixed),
-        offset: Arc::new(Fixed),
-        tracker: UpdateTracker::default(),
-        current: Version::parse("0.1.0").unwrap(),
-        arch: "aarch64".into(),
-    };
-    let state = UpdatesState {
-        status: GetUpdateStatus::new(deps.clone()),
-        check: CheckForUpdates::new(deps.clone()),
-        progress: GetInstallProgress::new(deps.clone()),
-        web: lar_application::updates::InstallWeb::new(deps.clone()),
-        install: InstallUpdate::new(deps),
-    };
-    let app = Router::new().nest("/api/v1/updates", updates::routes(state));
-    Setup {
-        app,
-        feed,
-        machine,
-        store,
-        journal,
-    }
-}
-
-async fn call(app: &Router, method: &str, uri: &str) -> (StatusCode, Value) {
-    let req = Request::builder()
-        .method(method)
-        .uri(uri)
-        .body(Body::empty())
-        .unwrap();
-    let res = app.clone().oneshot(req).await.unwrap();
-    let status = res.status();
-    let bytes = res.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap())
-}
-
-// ---- tests ------------------------------------------------------------------
+use support::{Fixed, call, setup};
 
 #[tokio::test]
 async fn the_status_starts_unchecked() {
@@ -251,6 +41,7 @@ async fn the_status_starts_unchecked() {
             "state": "idle",
             "progress": null,
             "errorCode": null,
+            "retryAt": null,
         })
     );
 }
@@ -281,13 +72,27 @@ async fn a_check_finds_the_channel_release() {
 #[tokio::test]
 async fn a_failed_check_answers_its_code() {
     let s = setup(true, true);
-    *s.feed.down.lock().unwrap() = true;
+    *s.feed.error.lock().unwrap() = Some(DomainError::external("github", "connection refused"));
     let (status, body) = call(&s.app, "POST", "/api/v1/updates/check").await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["code"], "update_check_failed");
     let (_, body) = call(&s.app, "GET", "/api/v1/updates").await;
     assert_eq!(body["state"], "failed");
     assert_eq!(body["errorCode"], "update_check_failed");
+}
+
+#[tokio::test]
+async fn a_rate_limited_check_answers_429_with_the_retry_time() {
+    let s = setup(true, true);
+    let retry_at = "2026-12-11T13:00:00Z";
+    *s.feed.error.lock().unwrap() = Some(UpdateError::rate_limited(retry_at));
+    let (status, body) = call(&s.app, "POST", "/api/v1/updates/check").await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(body["code"], "update_rate_limited");
+    assert_eq!(body["params"]["retryAt"], retry_at);
+    let (_, body) = call(&s.app, "GET", "/api/v1/updates").await;
+    assert_eq!(body["errorCode"], "update_rate_limited");
+    assert_eq!(body["retryAt"], retry_at);
 }
 
 #[tokio::test]
@@ -385,58 +190,4 @@ async fn without_a_repository_updates_are_off() {
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
         assert_eq!(body["code"], "updates_disabled");
     }
-}
-
-#[derive(Default)]
-struct Web(Mutex<u32>);
-
-#[async_trait]
-impl lar_domain::updates::WebInstaller for Web {
-    async fn revision(&self) -> Result<u32, DomainError> {
-        Ok(*self.0.lock().unwrap())
-    }
-    async fn install(&self, revision: u32, package: &PackageRef) -> Result<(), DomainError> {
-        assert_eq!(package.file_name, "lar-0.1.0-web.3.tar.gz");
-        *self.0.lock().unwrap() = revision;
-        Ok(())
-    }
-    async fn restore(&self) -> Result<(), DomainError> {
-        *self.0.lock().unwrap() = 0;
-        Ok(())
-    }
-}
-
-#[tokio::test]
-async fn web_offer_is_manual_and_revision_bound_and_does_not_start_the_full_installer() {
-    let s = with_web(true, true, true);
-    let (_, status) = call(&s.app, "POST", "/api/v1/updates/check").await;
-    assert_eq!(status["web"], json!({"current":0, "available":3}));
-    assert_eq!(status["updateAvailable"], false);
-    for (path, expected) in [
-        ("02", StatusCode::BAD_REQUEST),
-        ("4", StatusCode::CONFLICT),
-        ("3", StatusCode::OK),
-        ("3", StatusCode::CONFLICT),
-    ] {
-        assert_eq!(
-            call(&s.app, "POST", &format!("/api/v1/updates/web/{path}"))
-                .await
-                .0,
-            expected
-        );
-    }
-    assert_eq!(
-        call(&s.app, "GET", "/api/v1/updates").await.1["web"],
-        json!({"current":3,"available":null})
-    );
-    assert_eq!(
-        call(&s.app, "POST", "/api/v1/updates/web/0").await.0,
-        StatusCode::OK
-    );
-    assert!(s.machine.started.lock().unwrap().is_empty());
-    let anonymous = support::no_session::without_session(s.app);
-    assert_eq!(
-        call(&anonymous, "POST", "/api/v1/updates/web/3").await.0,
-        StatusCode::UNAUTHORIZED
-    );
 }

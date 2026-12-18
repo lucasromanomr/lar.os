@@ -14,6 +14,10 @@ simulate: boolean,
  */
 confirmAll: boolean, 
 /**
+ * Sensitive changes need no approval (`confirm_all` wins over it).
+ */
+skipApproval: boolean, 
+/**
  * Last four characters of the secret.
  */
 hint: string, createdAt: string, 

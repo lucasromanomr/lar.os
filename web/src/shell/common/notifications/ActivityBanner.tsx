@@ -9,6 +9,7 @@ import { useAppEvents } from "@/lib/appJobs/useAppEvents";
 import { useUpdateProgressActions } from "@/lib/updateProgress/context";
 import { ActivityRow, JobRow } from "./ActivityRow";
 import { useActivityCenter } from "./context";
+import { notificationTarget, openTarget } from "./notificationAction";
 import { camelCode, notificationText } from "./notificationText";
 import { type Activity, useActivity } from "./useActivity";
 import { useUpdateOffer } from "./useUpdateOffer";
@@ -60,7 +61,9 @@ function BannerContent({ activity, onView }: { activity: Activity; onView: () =>
     const { item } = activity;
     const title = isMessageKey(`notifications.event.${camelCode(item.code)}.title`) ? notificationText(item).title : t("activity.new");
     const state = item.level === "critical" ? "error" : item.level === "warning" ? "warning" : "info";
-    return <ActivityRow state={state} title={title} subtitle={t("notifications.title")} />;
+    const target = notificationTarget(item);
+    const open = target ? () => { onView(); openTarget(target); } : undefined;
+    return <ActivityRow state={state} title={title} subtitle={t("notifications.title")} onView={open} />;
   }
   if (activity.type === "update") {
     const { outcome } = activity;

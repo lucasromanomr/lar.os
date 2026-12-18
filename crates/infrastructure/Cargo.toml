@@ -38,7 +38,7 @@ serde-saphyr.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-time.workspace = true
+time = { workspace = true, features = ["parsing"] }
 x509-parser.workspace = true
 tokio-util.workspace = true
 flate2.workspace = true

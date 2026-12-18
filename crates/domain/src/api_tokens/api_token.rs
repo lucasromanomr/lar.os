@@ -9,6 +9,10 @@ pub struct ApiTokenOptions {
     pub simulate: bool,
     /// Every change waits for the owner's approval, not only the sensitive ones.
     pub confirm_all: bool,
+    /// Sensitive changes go through without the owner's approval. Off by default: the owner
+    /// turns it on only for a token they trust with deletions and machine changes.
+    /// `confirm_all` wins over it.
+    pub skip_approval: bool,
 }
 
 /// A token as its owner sees it in the list. The secret is never part of it.

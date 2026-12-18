@@ -98,7 +98,7 @@ def exercise(server, app, compose):
         "app_job_installed", "app_job_reconfigured", "app_job_reconfigured", "app_job_removed",
     ], items
     assert all(item["category"] == "apps" and not item["read"]
-               and item["params"] == {"app": "Web demo"} for item in items), items
+               and item["params"] == {"app": "Web demo", "app_id": app} for item in items), items
     server.request("/api/v1/notifications/read", "POST")
     assert all(item["read"] for item in history())
 

@@ -17,6 +17,9 @@ pub struct ApiTokenOptionsDto {
     pub simulate: bool,
     /// Every change waits for approval, not only the sensitive ones.
     pub confirm_all: bool,
+    /// Sensitive changes need no approval. Off when left out.
+    #[serde(default)]
+    pub skip_approval: bool,
 }
 
 /// `PATCH /api/v1/account/api-tokens/{id}`: turns simulation or "ask before every change"
@@ -30,6 +33,7 @@ pub async fn handle(
     let options = ApiTokenOptions {
         simulate: body.simulate,
         confirm_all: body.confirm_all,
+        skip_approval: body.skip_approval,
     };
     let token = state.set_options.execute(user.id, id, options).await?;
     Ok(Json(token.into()))

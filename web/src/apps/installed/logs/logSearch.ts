@@ -1,15 +1,16 @@
 // Pure rules of the container log viewer: which lines a search finds, how a line splits around
 // what was found, the services a log has, and the text a download from memory holds.
-import type { LogLineDto } from "@/api/apps";
+import type { ViewLine } from "./logFeed";
+import { logTarget } from "./logRows";
 
 /** A piece of a line, found by the search or not. */
 export type Piece = { text: string; hit: boolean };
 
 /** Positions in `lines` of the lines whose text holds `query`, ignoring case; none for an empty query. */
-export function matchingLines(lines: readonly LogLineDto[], query: string): number[] {
+export function matchingLines(lines: readonly ViewLine[], query: string): number[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
-  return lines.flatMap((line, i) => (line.text.toLowerCase().includes(needle) ? [i] : []));
+  return lines.flatMap((line, i) => ([line.text, logTarget(line), ...(line.fields ?? []).flatMap(({ key, value }) => [key, value])].some((text) => text.toLowerCase().includes(needle)) ? [i] : []));
 }
 
 /** `text` cut around every occurrence of `query`, ignoring case. */
@@ -29,7 +30,7 @@ export function highlight(text: string, query: string): Piece[] {
 }
 
 /** The services that wrote to the log, in name order. */
-export function services(lines: readonly LogLineDto[]): string[] {
+export function services(lines: readonly ViewLine[]): string[] {
   return [...new Set(lines.map((l) => l.service).filter(Boolean))].sort();
 }
 
@@ -37,9 +38,4 @@ export function services(lines: readonly LogLineDto[]): string[] {
 export function stepMatch(current: number, count: number, step: 1 | -1): number {
   if (count === 0) return 0;
   return (((current + step) % count) + count) % count;
-}
-
-/** Lines as the server's download writes them: `service | text`. */
-export function downloadText(lines: readonly LogLineDto[]): string {
-  return lines.map((l) => `${l.service} | ${l.text}\n`).join("");
 }

@@ -54,6 +54,7 @@ impl IntoResponse for ApiError {
                 RuleKind::Conflict => (StatusCode::CONFLICT, *code),
                 RuleKind::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, *code),
                 RuleKind::Forbidden => (StatusCode::FORBIDDEN, *code),
+                RuleKind::RateLimited => (StatusCode::TOO_MANY_REQUESTS, *code),
             },
             DomainError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             DomainError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),

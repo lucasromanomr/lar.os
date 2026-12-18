@@ -17,7 +17,9 @@ pub(super) fn completed(job: &Job, success: bool) -> NewNotification {
         (_, JobKind::Remove) => (Level::Info, "app_job_removed", "removed"),
         (_, JobKind::Reconfigure) => (Level::Info, "app_job_reconfigured", "settings applied"),
     };
-    NewNotification::new(Category::Apps, level, code, format!("{app}: {result}")).with("app", app)
+    NewNotification::new(Category::Apps, level, code, format!("{app}: {result}"))
+        .with("app", app)
+        .with("app_id", &job.app_id)
 }
 
 #[cfg(test)]
@@ -72,7 +74,13 @@ mod tests {
             assert_eq!(event.category, Category::Apps);
             assert_eq!(event.level, if fail { Level::Warning } else { Level::Info });
             assert_eq!(event.code, code);
-            assert_eq!(event.params, [("app".into(), "PHOTOS".into())]);
+            assert_eq!(
+                event.params,
+                [
+                    ("app".into(), "PHOTOS".into()),
+                    ("app_id".into(), "photos".into())
+                ]
+            );
             assert!(!event.message.contains("secret") && !event.message.contains("private"));
         }
     }

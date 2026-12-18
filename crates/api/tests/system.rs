@@ -248,6 +248,9 @@ async fn logs_returns_the_journal_entries() {
     assert_eq!(json[1]["priority"], "error");
     assert_eq!(json[1]["identifier"], "lar");
     assert_eq!(json[1]["message"], "docker is not answering");
+    assert_eq!(json[1]["target"], "lar::docker");
+    assert_eq!(json[1]["fields"][0]["key"], "retry");
+    assert_eq!(json[1]["fields"][0]["value"], "true");
 }
 
 #[tokio::test]
