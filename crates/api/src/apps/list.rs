@@ -11,7 +11,7 @@ use lar_domain::auth::User;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{AppDto, AppsState, ContainerDto};
+use super::{AppDto, AppsState, ContainerDto, app::PublicAppAccessDto};
 use crate::{error::ApiError, gateway::CloudflareRequest};
 
 /// Body of `GET /api/v1/apps`.
@@ -25,6 +25,10 @@ pub struct AppsOverviewDto {
     pub apps: Vec<AppDto>,
     /// Containers the LarOS does not manage.
     pub other_containers: Vec<ContainerDto>,
+    /// The overview was requested through an HTTPS LarOS publication.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub through_tunnel: Option<bool>,
 }
 
 impl From<AppsOverview> for AppsOverviewDto {
@@ -33,6 +37,7 @@ impl From<AppsOverview> for AppsOverviewDto {
             docker_available: o.docker_available,
             apps: o.apps.into_iter().map(Into::into).collect(),
             other_containers: o.other_containers.into_iter().map(Into::into).collect(),
+            through_tunnel: None,
         }
     }
 }
@@ -69,9 +74,21 @@ pub async fn handle(
         && source.https
     {
         let ids = response.apps.iter().map(|app| app.id.as_str()).collect();
-        let mut hosts = public_hosts.execute(&source.host, &ids).await?;
-        for app in &mut response.apps {
-            app.public_host = hosts.remove(&app.id).map(|host| host.to_string());
+        if let Some(mut hosts) = public_hosts.execute(&source.host, &ids).await? {
+            response.through_tunnel = Some(true);
+            for app in &mut response.apps {
+                app.public_access = Some(match hosts.remove(&app.id) {
+                    Some(host) => {
+                        app.public_host = Some(host.host.to_string());
+                        match host.automatic_frame_allowed {
+                            Some(true) => PublicAppAccessDto::Automatic,
+                            Some(false) => PublicAppAccessDto::AutomaticTab,
+                            None => PublicAppAccessDto::Publication,
+                        }
+                    }
+                    None => PublicAppAccessDto::Unavailable,
+                });
+            }
         }
     }
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(response)))

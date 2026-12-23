@@ -3,6 +3,7 @@ import type { AppSourceDto } from "./AppSourceDto";
 import type { AppStatusDto } from "./AppStatusDto";
 import type { ContainerDto } from "./ContainerDto";
 import type { PresenceDto } from "./PresenceDto";
+import type { PublicAppAccessDto } from "./PublicAppAccessDto";
 
 /**
  * An installed app with its live state.
@@ -31,7 +32,11 @@ openInWindow: boolean, webPort: number | null,
 /**
  * Public name available to this request through the LarOS tunnel.
  */
-publicHost: string | null, webPath: string, 
+publicHost: string | null, 
+/**
+ * Only present for requests through an HTTPS LarOS publication.
+ */
+publicAccess?: PublicAppAccessDto, webPath: string, 
 /**
  * How the web page is opened: `http` (most apps) or `https`.
  */

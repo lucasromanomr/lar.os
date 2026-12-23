@@ -17,4 +17,8 @@ apps: Array<AppDto>,
 /**
  * Containers the LarOS does not manage.
  */
-otherContainers: Array<ContainerDto>, };
+otherContainers: Array<ContainerDto>, 
+/**
+ * The overview was requested through an HTTPS LarOS publication.
+ */
+throughTunnel?: boolean, };

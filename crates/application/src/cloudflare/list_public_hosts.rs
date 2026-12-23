@@ -8,6 +8,16 @@ use lar_domain::apps::AppRepository;
 use lar_domain::cloudflare::{AppAddressStore, PublicationStore, app_addresses};
 use lar_domain::gateway::{Hostname, RouteRepository};
 
+/// A public host and the framing policy associated with its route.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PublicAppHost {
+    /// The public hostname from the selected route.
+    pub host: Hostname,
+    /// `None` for an explicit publication: the app keeps its own frame policy.
+    /// Automatic addresses allow framing only from the chosen LarOS name.
+    pub automatic_frame_allowed: Option<bool>,
+}
+
 /// Computes request-local public hostnames from the current publications and app records.
 #[derive(Clone)]
 pub struct ListAppPublicHosts {
@@ -48,18 +58,18 @@ impl ListAppPublicHosts {
         &self,
         source: &Hostname,
         visible_ids: &BTreeSet<&str>,
-    ) -> Result<BTreeMap<String, Hostname>, DomainError> {
-        if visible_ids.is_empty() {
-            return Ok(BTreeMap::new());
-        }
+    ) -> Result<Option<BTreeMap<String, PublicAppHost>>, DomainError> {
         let publications = self.publications.list().await?;
         if !publications
             .iter()
             .any(|p| p.route_id.is_none() && &p.hostname == source)
         {
-            return Ok(BTreeMap::new());
+            return Ok(None);
         }
 
+        if visible_ids.is_empty() {
+            return Ok(Some(BTreeMap::new()));
+        }
         let routes = self.routes.list().await?;
         let enabled: BTreeMap<_, _> = routes.iter().filter(|r| r.enabled).map(|r| (r.id, r)).collect();
         let mut hosts = BTreeMap::new();
@@ -74,7 +84,10 @@ impl ListAppPublicHosts {
                     .filter(|id| visible_ids.contains(id.as_str()))
             {
                 // Publication order is oldest first.
-                hosts.entry(id.clone()).or_insert_with(|| p.hostname.clone());
+                hosts.entry(id.clone()).or_insert_with(|| PublicAppHost {
+                    host: p.hostname.clone(),
+                    automatic_frame_allowed: None,
+                });
             }
         }
 
@@ -92,11 +105,14 @@ impl ListAppPublicHosts {
             )?;
             for (host, address) in automatic {
                 if visible_ids.contains(address.app_id.as_str()) {
-                    hosts.entry(address.app_id.to_string()).or_insert(host);
+                    hosts.entry(address.app_id.to_string()).or_insert(PublicAppHost {
+                        host,
+                        automatic_frame_allowed: Some(settings.scope.laros_name() == source),
+                    });
                 }
             }
         }
-        Ok(hosts)
+        Ok(Some(hosts))
     }
 }
 
@@ -131,7 +147,13 @@ mod tests {
             .unwrap();
         assert_eq!(
             hosts,
-            BTreeMap::from([("notes".into(), scope.app_hostname("notes").unwrap())])
+            Some(BTreeMap::from([(
+                "notes".into(),
+                PublicAppHost {
+                    host: scope.app_hostname("notes").unwrap(),
+                    automatic_frame_allowed: Some(true)
+                }
+            )]))
         );
     }
 }

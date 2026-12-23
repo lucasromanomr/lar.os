@@ -2,6 +2,10 @@
 // (`/api/v1/tailscale`), Cloudflare Tunnel (`/api/v1/cloudflare`) and the gateway routes the
 // last two publish (`/api/v1/gateway/routes`).
 
+import type { AppAddressExampleDto } from "./generated/AppAddressExampleDto";
+import type { AppAddressesDto } from "./generated/AppAddressesDto";
+import type { AppAddressSetupDto } from "./generated/AppAddressSetupDto";
+import type { EnableAppAddressesBody } from "./generated/EnableAppAddressesBody";
 import { request } from "./client";
 import type { AcmeOverviewDto } from "./generated/AcmeOverviewDto";
 import type { AcmeSettingsRequest } from "./generated/AcmeSettingsRequest";
@@ -59,4 +63,18 @@ export const cloudflareApi = {
 
 export const routesApi = {
   list: () => request<RouteDto[]>("GET", "/v1/gateway/routes"),
+};
+
+
+const APP_ADDRESSES = "/v1/cloudflare/app-addresses";
+
+/** Automatic public addresses and their guided setup. */
+export const appAddressesApi = {
+  read: () => request<AppAddressesDto>("GET", APP_ADDRESSES),
+  setup: () => request<AppAddressSetupDto>("GET", `${APP_ADDRESSES}/setup`),
+  preview: (hostname: string, zone: string, signal?: AbortSignal) => request<AppAddressExampleDto[]>(
+    "GET", `${APP_ADDRESSES}/setup/preview?${new URLSearchParams({ hostname, zone })}`, undefined, signal,
+  ),
+  enable: (body: EnableAppAddressesBody) => request<void>("PUT", APP_ADDRESSES, body),
+  disable: () => request<void>("DELETE", APP_ADDRESSES),
 };

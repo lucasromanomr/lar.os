@@ -9,6 +9,7 @@ import type { StoreAppDto } from "./generated/StoreAppDto";
 import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
 import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
 import type { StoreHomeDto } from "./generated/StoreHomeDto";
+import { mockTunnelOverview } from "./mocks/appAddresses";
 import { mockUsage, mockUsageEntries } from "./mockAppsUsage";
 import { mockInstalled, mockJobsNow, mockRemoved } from "./mockJobs";
 import { SEEDS, type Seed } from "./mocks/storeSeeds";
@@ -128,7 +129,7 @@ export function appsMockRoute(method: string, url: URL): unknown {
     const app = APPS.find((a) => a.id === storeApp[1]);
     return app ? detail(app) : undefined;
   }
-  if (path === "/api/v1/apps") return withMockInstalls(overview());
+  if (path === "/api/v1/apps") return mockTunnelOverview(withMockInstalls(overview()));
   if (path === "/api/v1/apps/presence") return presenceOverview(withMockInstalls(overview()), mockJobsNow());
   if (path === "/api/v1/apps/usage") return mockUsageEntries(withMockInstalls(overview()).apps);
   if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return mockUsage(2);

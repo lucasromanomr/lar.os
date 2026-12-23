@@ -131,6 +131,21 @@ impl From<AppContainer> for ContainerDto {
     }
 }
 
+/// How an app can be opened from a public LarOS name.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum PublicAppAccessDto {
+    /// LarOS serves the app with frame headers for the chosen LarOS name.
+    Automatic,
+    /// The automatic host accepts frames only from a different LarOS name.
+    AutomaticTab,
+    /// The app keeps its own frame policy.
+    Publication,
+    /// The tunnel cannot reach the app on a public name.
+    Unavailable,
+}
+
 /// An installed app with its live state.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -150,6 +165,10 @@ pub struct AppDto {
     pub web_port: Option<u16>,
     /// Public name available to this request through the LarOS tunnel.
     pub public_host: Option<String>,
+    /// Only present for requests through an HTTPS LarOS publication.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub public_access: Option<PublicAppAccessDto>,
     pub web_path: String,
     /// How the web page is opened: `http` (most apps) or `https`.
     #[ts(type = "\"http\" | \"https\"")]
@@ -178,6 +197,7 @@ impl From<AppView> for AppDto {
             open_in_window: v.open_in_window,
             web_port: a.web_port,
             public_host: None,
+            public_access: None,
             web_path: a.web_path,
             web_scheme: a.web_scheme.as_str(),
             source: a.source.into(),

@@ -101,6 +101,25 @@ async fn admin_receives_public_addresses_and_members_receive_only_their_visible_
     assert_eq!(admin["apps"].as_array().unwrap().len(), 2);
     assert_eq!(public_host(&admin, "notes"), PUBLISHED);
     assert_eq!(public_host(&admin, "music"), MUSIC);
+    assert_eq!(admin["throughTunnel"], true);
+    assert_eq!(
+        admin["apps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|app| app["id"] == "notes")
+            .unwrap()["publicAccess"],
+        "publication"
+    );
+    assert_eq!(
+        admin["apps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|app| app["id"] == "music")
+            .unwrap()["publicAccess"],
+        "automatic"
+    );
     let member = get_apps(&f, true, true, LAR, Role::Member).await;
     assert_eq!(member["apps"].as_array().unwrap().len(), 1);
     assert_eq!(public_host(&member, "notes"), PUBLISHED);
@@ -116,6 +135,14 @@ async fn a_tunnel_listing_cannot_leak_to_lan_or_insecure_requests() {
     let lan = get_apps(&f, false, true, LAR, Role::Admin).await;
     assert_eq!(public_host(&lan, "notes"), &Value::Null);
     assert_eq!(public_host(&lan, "music"), &Value::Null);
+    assert!(lan.get("throughTunnel").is_none());
+    assert!(
+        lan["apps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|app| app.get("publicAccess").is_none())
+    );
     let http = get_apps(&f, true, false, LAR, Role::Admin).await;
     assert_eq!(public_host(&http, "notes"), &Value::Null);
     let lan = router(&f, [192, 168, 0, 10])
@@ -189,4 +216,22 @@ async fn mcp_forwards_an_app_listing_without_the_tunnel_extension() {
     let structured = &result["structuredContent"];
     assert_eq!(public_host(structured, "notes"), &Value::Null);
     assert_eq!(public_host(structured, "music"), &Value::Null);
+}
+
+#[tokio::test]
+async fn the_automatic_host_can_only_be_framed_by_the_chosen_laros_name() {
+    let fixture = Fixture::new().await;
+    let other = "other.example.com";
+    fixture
+        .publications
+        .0
+        .lock()
+        .unwrap()
+        .push(fixture::publication(other, None));
+    let overview = get_apps(&fixture, true, true, other, Role::Member).await;
+    assert_eq!(overview["throughTunnel"], true);
+    let visible = &overview["apps"][0];
+    assert_eq!(visible["id"], "notes");
+    assert_eq!(visible["publicHost"], APP);
+    assert_eq!(visible["publicAccess"], "automaticTab");
 }

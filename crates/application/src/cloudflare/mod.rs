@@ -38,7 +38,7 @@ pub use enable_app_addresses::{AppAddressConsent, EnableAppAddresses};
 pub use get_app_address_setup::{AppAddressSetup, GetAppAddressSetup, SetupName, SetupZone};
 pub use get_app_addresses::{AppAddressChoice, AppAddressesState, GetAppAddresses};
 pub use get_tunnel::{GetTunnel, TunnelOverview};
-pub use list_public_hosts::ListAppPublicHosts;
+pub use list_public_hosts::{ListAppPublicHosts, PublicAppHost};
 pub use list_publications::ListPublications;
 pub use preview_app_addresses::{AppAddressExample, PreviewAppAddresses};
 pub use publish::{Publish, PublishRequest};
