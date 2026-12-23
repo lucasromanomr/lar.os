@@ -9,6 +9,8 @@ use lar_domain::certificates::{
     CertificateStore, ChallengeResponder, DnsProvider, ServingCertificates,
 };
 
+use lar_domain::cloudflare::CloudflareCredential;
+
 use super::Http01Tokens;
 use super::responder::Responder;
 
@@ -23,6 +25,7 @@ pub struct IssueAcmeCertificate {
     serving: Arc<dyn ServingCertificates>,
     dns: Arc<dyn DnsProvider>,
     tokens: Http01Tokens,
+    credential: Arc<dyn CloudflareCredential>,
     running: Arc<AtomicBool>,
 }
 
@@ -60,6 +63,7 @@ impl IssueAcmeCertificate {
         serving: Arc<dyn ServingCertificates>,
         dns: Arc<dyn DnsProvider>,
         tokens: Http01Tokens,
+        credential: Arc<dyn CloudflareCredential>,
     ) -> Self {
         Self {
             acme,
@@ -68,6 +72,7 @@ impl IssueAcmeCertificate {
             serving,
             dns,
             tokens,
+            credential,
             running: Arc::default(),
         }
     }
@@ -139,11 +144,7 @@ impl IssueAcmeCertificate {
     /// Orders, stores and serves. `cert` takes the new names and end date only
     /// once the new files are stored, so it always matches what is on disk.
     async fn attempt(&self, settings: &AcmeSettings, cert: &mut Certificate) -> Result<(), DomainError> {
-        let responder = Responder::new(
-            self.tokens.clone(),
-            self.dns.clone(),
-            self.settings.load_cloudflare_token().await?,
-        );
+        let responder = Responder::new(self.tokens.clone(), self.dns.clone(), self.credential.clone());
         let issued = self.acme.issue(settings, &responder).await;
         responder.clean_up().await;
         let issued = issued?;

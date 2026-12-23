@@ -142,7 +142,7 @@ fn lucas() -> User {
 
 /// Stand-in routes behind the gate; `runs` counts the changes that really ran.
 fn api(state: &ApprovalsState, options: Option<ApiTokenOptions>, runs: Arc<AtomicUsize>) -> Router {
-    let (a, b) = (runs.clone(), runs.clone());
+    let (a, b, cloudflare, cloudflare_delete) = (runs.clone(), runs.clone(), runs.clone(), runs.clone());
     let routes = Router::new()
         .route(
             "/api/v1/apps/{id}",
@@ -180,6 +180,20 @@ fn api(state: &ApprovalsState, options: Option<ApiTokenOptions>, runs: Arc<Atomi
         )
         .route("/api/v1/settings/wallpaper", put(previewability::must_stay_held))
         .route("/api/v1/store/sources", post(previewability::must_stay_held))
+        .route(
+            "/api/v1/cloudflare/connect",
+            post(move || async move {
+                cloudflare.fetch_add(1, Ordering::SeqCst);
+                "connected"
+            }),
+        )
+        .route(
+            "/api/v1/cloudflare/tunnel",
+            delete(move || async move {
+                cloudflare_delete.fetch_add(1, Ordering::SeqCst);
+                StatusCode::NO_CONTENT
+            }),
+        )
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             approvals::hold_sensitive,
@@ -388,4 +402,88 @@ async fn asking_before_every_change_wins_over_skipping_approval() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "approval_pending");
     assert_eq!(runs.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn cloudflare_connect_needs_approval_and_its_credentials_stay_private() {
+    let (mut state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
+    let notified = Arc::new(redaction::Notified::default());
+    state.hold = state.hold.with_notifier(notified.clone());
+    let token = |opts| api(&state, Some(opts), runs.clone());
+    let request = |approval: Option<&str>, credential: &str| {
+        let mut req = Request::post("/api/v1/cloudflare/connect");
+        if let Some(id) = approval {
+            req = req.header(approvals::APPROVAL_HEADER, id);
+        }
+        req.body(Body::from(
+            serde_json::json!({ "apiToken": credential }).to_string(),
+        ))
+        .unwrap()
+    };
+    let secret = "synthetic-api-token-for-tests";
+    let (status, pending) = send(token(ApiTokenOptions::default()), request(None, secret)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(pending["code"], "approval_pending");
+    assert!(!pending.to_string().contains(secret));
+    let id = pending["params"]["id"].as_str().unwrap();
+    let list = Request::get(approvals::PREFIX).body(Body::empty()).unwrap();
+    let (_, listed) = send(owner(&state), list).await;
+    assert_eq!(listed[0]["path"], "/api/v1/cloudflare/connect");
+    assert_eq!(listed[0]["body"], r#"{"apiToken":"[hidden]"}"#);
+    assert!(!listed.to_string().contains(secret));
+    let stored = state.list.execute(1).await.unwrap();
+    assert_eq!(stored.len(), 1);
+    assert!(!format!("{stored:?}").contains(secret));
+    let notified = format!("{:?}", notified.0.lock().unwrap());
+    assert!(notified.contains("/api/v1/cloudflare/connect"));
+    assert!(!notified.contains(secret));
+
+    let simulated = ApiTokenOptions {
+        simulate: true,
+        ..Default::default()
+    };
+    let (_, preview) = send(token(simulated), request(None, secret)).await;
+    assert_eq!(preview["needsApproval"], true);
+    assert_eq!(preview["body"], r#"{"apiToken":"[hidden]"}"#);
+    assert!(!preview.to_string().contains(secret));
+    assert_eq!(runs.load(Ordering::SeqCst), 0);
+
+    assert_eq!(answer(&state, id, "approve").await, StatusCode::OK);
+    let (_, changed) = send(token(ApiTokenOptions::default()), request(Some(id), "different")).await;
+    assert_eq!(changed["code"], "approval_invalid");
+    assert_eq!(
+        send(token(ApiTokenOptions::default()), request(Some(id), secret))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn cloudflare_remote_delete_requires_api_token_approval() {
+    let (state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
+    let token = || api(&state, Some(ApiTokenOptions::default()), runs.clone());
+    let request = |approval: Option<&str>, remote: bool| {
+        let mut req = Request::delete(format!("/api/v1/cloudflare/tunnel?deleteOnCloudflare={remote}"));
+        if let Some(id) = approval {
+            req = req.header(approvals::APPROVAL_HEADER, id);
+        }
+        req.body(Body::empty()).unwrap()
+    };
+    let (status, pending) = send(token(), request(None, true)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(pending["code"], "approval_pending");
+    assert_eq!(runs.load(Ordering::SeqCst), 0);
+    let id = pending["params"]["id"].as_str().unwrap();
+    assert_eq!(answer(&state, id, "approve").await, StatusCode::OK);
+    assert_eq!(
+        send(token(), request(Some(id), false)).await.1["code"],
+        "approval_invalid"
+    );
+    assert_eq!(
+        send(token(), request(Some(id), true)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(runs.load(Ordering::SeqCst), 1);
 }

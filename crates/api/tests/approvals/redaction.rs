@@ -30,6 +30,16 @@ fn assert_preview(object: &Value) {
     assert!(!object.to_string().contains("approval-body-fixture"));
 }
 
+#[derive(Default)]
+pub(super) struct Notified(pub(super) Mutex<Vec<NewNotification>>);
+
+#[async_trait]
+impl Notifier for Notified {
+    async fn notify(&self, notification: NewNotification) {
+        self.0.lock().unwrap().push(notification);
+    }
+}
+
 struct CheckNotification;
 
 #[async_trait]
