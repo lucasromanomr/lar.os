@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeChallenge, ApiToken, ChallengeResponder, DnsProvider, DnsRecordRef};
+use lar_domain::certificates::{AcmeChallenge, ChallengeResponder, DnsProvider, DnsRecordRef};
+
+use lar_domain::cloudflare::CloudflareCredential;
 
 use super::Http01Tokens;
 
@@ -14,7 +16,7 @@ use super::Http01Tokens;
 pub(super) struct Responder {
     pub tokens: Http01Tokens,
     pub dns: Arc<dyn DnsProvider>,
-    pub dns_token: Option<ApiToken>,
+    credential: Arc<dyn CloudflareCredential>,
     published: Mutex<Vec<Published>>,
 }
 
@@ -28,11 +30,15 @@ enum Published {
 }
 
 impl Responder {
-    pub fn new(tokens: Http01Tokens, dns: Arc<dyn DnsProvider>, dns_token: Option<ApiToken>) -> Self {
+    pub fn new(
+        tokens: Http01Tokens,
+        dns: Arc<dyn DnsProvider>,
+        credential: Arc<dyn CloudflareCredential>,
+    ) -> Self {
         Self {
             tokens,
             dns,
-            dns_token,
+            credential,
             published: Mutex::default(),
         }
     }
@@ -55,10 +61,11 @@ impl ChallengeResponder for Responder {
             }
             AcmeChallenge::Dns01 { name, value } => {
                 let token = self
-                    .dns_token
-                    .as_ref()
+                    .credential
+                    .token()
+                    .await?
                     .ok_or_else(|| DomainError::Invalid("no Cloudflare API token saved".into()))?;
-                let record = self.dns.create_txt(token, name, value).await?;
+                let record = self.dns.create_txt(&token, name, value).await?;
                 self.published().push(Published::Record {
                     name: name.clone(),
                     value: value.clone(),
@@ -90,12 +97,16 @@ impl ChallengeResponder for Responder {
             match item {
                 Published::Token(token) => self.tokens.remove(&token),
                 Published::Record { record, .. } => {
-                    if let Some(token) = &self.dns_token {
+                    if let Ok(Some(token)) = self.credential.token().await {
                         // Best effort: a leftover TXT record is harmless and the owner can delete it.
-                        let _ = self.dns.delete(token, &record).await;
+                        let _ = self.dns.delete(&token, &record).await;
                     }
                 }
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "responder_tests.rs"]
+mod tests;

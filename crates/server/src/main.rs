@@ -82,7 +82,8 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
+    ConnectTunnel, GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, TunnelLock,
+    Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -139,7 +140,7 @@ use lar_infrastructure::certificates::{
     SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::cloudflare::{
-    CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
+    CloudflareTunnelAdmin, CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
 };
 use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
@@ -608,6 +609,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         serving.clone(),
         cloudflare.clone(),
         http01.clone(),
+        acme_settings.clone(),
     );
     let renew_acme = RenewAcmeCertificate::new(
         issue_acme.clone(),
@@ -683,10 +685,17 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
     let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
+    let tunnel_admin = Arc::new(CloudflareTunnelAdmin::new()?);
     // cloudflared runs on the host network and hands every published name to the gateway.
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
     let tunnel_lock = TunnelLock::default();
+    let set_tunnel = SetTunnel::new(
+        tunnel_store.clone(),
+        connector.clone(),
+        proxy_trust.clone(),
+        tunnel_lock.clone(),
+    );
     let restore_tunnel = RestoreTunnel::new(
         tunnel_store.clone(),
         connector.clone(),
@@ -830,13 +839,24 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 acme_settings.clone(),
                 tunnel_api.clone(),
             ),
-            set_tunnel: SetTunnel::new(
+            connect_tunnel: ConnectTunnel::new(
+                acme_settings.clone(),
+                acme_settings.clone(),
                 tunnel_store.clone(),
-                connector.clone(),
-                proxy_trust.clone(),
-                tunnel_lock.clone(),
+                tunnel_admin.clone(),
+                Arc::new(InterfaceAddressProbe::default()),
+                set_tunnel.clone(),
+                config.addr.port(),
             ),
-            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust, tunnel_lock),
+            set_tunnel,
+            remove_tunnel: RemoveTunnel::new(
+                tunnel_store.clone(),
+                connector,
+                proxy_trust,
+                tunnel_lock,
+                acme_settings.clone(),
+                tunnel_admin,
+            ),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
                 tunnel_api.clone(),

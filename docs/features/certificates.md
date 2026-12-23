@@ -29,7 +29,8 @@ The owner enters a main domain (for example `home.example.com`). LarOS answers a
 
 ### DNS-01 challenge
 - Needs no open port and allows a wildcard: one certificate for `home.example.com` and `*.home.example.com`.
-- First provider: Cloudflare, with an API token allowed to edit the zone's DNS (the same token can serve the tunnel). Other providers come later behind the same port.
+- First provider: Cloudflare, with an API token allowed to edit the zone's DNS (the same token can [connect the tunnel](cloudflare-connect.md)). Other providers come later behind the same port.
+- LarOS reads the current Cloudflare credential when it creates and when it cleans up a challenge record.
 - LarOS creates the `_acme-challenge` TXT record, waits until Cloudflare's public resolver (`cloudflare-dns.com`, DNS over HTTPS) answers it, polling every 5 s for up to 2 minutes, asks for validation and deletes the TXT at the end, on success or failure.
 - Planned: "Use this domain at home" also creates an A record pointing at the server's LAN IP. Some routers block DNS answers with private IPs (rebinding protection); the UI warns if the name does not resolve after creation.
 
