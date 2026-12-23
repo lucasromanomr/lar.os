@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
 use lar_domain::cloudflare::{
-    DnsRecord, IngressRule, IngressSnapshot, NewIngress, TunnelApi, TunnelToken, Zone,
+    DnsRecord, IngressRule, IngressSnapshot, NewIngress, TunnelApi, TunnelDetails, TunnelToken, Zone,
 };
 use lar_domain::gateway::Hostname;
 use serde_json::Value;
@@ -39,9 +39,9 @@ impl TunnelApi for CloudflareTunnelApi {
         })
     }
 
-    async fn connections(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<u32, DomainError> {
+    async fn details(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<TunnelDetails, DomainError> {
         let found: Tunnel = self.call(self.http.get(self.tunnel_url(tunnel)), token).await?;
-        Ok(found.connection_count())
+        Ok(found.details())
     }
 
     async fn connected_clients(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<usize, DomainError> {

@@ -1,38 +1,39 @@
 //! In-memory stores, runtime and network inventory for Cloudflare API tests.
 
+use lar_domain::cloudflare::{CloudflareDisplayName, SavedTunnel};
+
 use super::*;
 
 #[derive(Default)]
-pub(super) struct Store(Mutex<Option<TunnelToken>>, Mutex<Option<String>>);
+pub(super) struct Store(Mutex<Option<SavedTunnel>>);
 
 #[async_trait]
 impl TunnelStore for Store {
-    async fn load(&self) -> Result<Option<TunnelToken>, DomainError> {
+    async fn load_saved(&self) -> Result<Option<SavedTunnel>, DomainError> {
         Ok(self.0.lock().unwrap().clone())
     }
-    async fn save(&self, t: &TunnelToken) -> Result<(), DomainError> {
-        *self.0.lock().unwrap() = Some(t.clone());
-        if self.1.lock().unwrap().as_deref() != Some(t.tunnel_id()) {
-            *self.1.lock().unwrap() = None;
-        }
+
+    async fn save_connection(
+        &self,
+        token: &TunnelToken,
+        account_name: Option<&CloudflareDisplayName>,
+        created: bool,
+    ) -> Result<(), DomainError> {
+        let mut row = self.0.lock().unwrap();
+        let created_by_laros = created
+            || row
+                .as_ref()
+                .is_some_and(|saved| saved.created_by_laros && saved.token.tunnel_id() == token.tunnel_id());
+        *row = Some(SavedTunnel {
+            token: token.clone(),
+            account_name: account_name.cloned(),
+            created_by_laros,
+        });
         Ok(())
     }
-    async fn save_created(&self, t: &TunnelToken) -> Result<(), DomainError> {
-        self.save(t).await?;
-        *self.1.lock().unwrap() = Some(t.tunnel_id().to_owned());
-        Ok(())
-    }
-    async fn created_by_laros(&self) -> Result<bool, DomainError> {
-        Ok(self
-            .0
-            .lock()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|token| self.1.lock().unwrap().as_deref() == Some(token.tunnel_id())))
-    }
+
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
-        *self.1.lock().unwrap() = None;
         Ok(())
     }
 }

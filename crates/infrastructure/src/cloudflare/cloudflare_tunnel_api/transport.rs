@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::TunnelToken;
+use lar_domain::cloudflare::{CloudflareDisplayName, TunnelDetails, TunnelToken};
 use serde::Deserialize;
 
 use super::CloudflareTunnelApi;
@@ -157,6 +157,7 @@ struct ResultInfo {
 
 #[derive(Deserialize)]
 pub(super) struct Tunnel {
+    name: Option<String>,
     #[serde(default)]
     connections: Vec<ConnectionRow>,
 }
@@ -169,8 +170,11 @@ struct ConnectionRow {
 }
 
 impl Tunnel {
-    pub(super) fn connection_count(&self) -> u32 {
-        u32::try_from(self.connections.len()).unwrap_or(u32::MAX)
+    pub(super) fn details(self) -> TunnelDetails {
+        TunnelDetails {
+            name: self.name.as_deref().and_then(CloudflareDisplayName::new),
+            connections: u32::try_from(self.connections.len()).unwrap_or(u32::MAX),
+        }
     }
 
     pub(super) fn connected_clients(self) -> Result<usize, DomainError> {

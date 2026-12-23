@@ -21,8 +21,7 @@ pub(crate) struct World {
 }
 
 pub(crate) fn world() -> World {
-    let tunnels = FakeStore::default();
-    *tunnels.0.lock().unwrap() = Some(token());
+    let tunnels = FakeStore::with_token(token());
     World {
         api: Arc::default(),
         tokens: Arc::new(FakeTokens::with_token()),

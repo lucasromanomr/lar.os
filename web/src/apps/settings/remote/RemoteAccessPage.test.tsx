@@ -20,6 +20,7 @@ function fixtures(alreadyOn = false) {
   let token = alreadyOn;
   const status = (): TunnelDto => ({
     configured, tunnelId: configured ? "example" : null,
+    tunnelName: configured && token ? "Example tunnel" : null, accountName: null,
     connector: configured ? "running" : "absent", apiTokenConfigured: token,
     credential: token ? "apiKey" : "none", reconnectNeeded: false, oauthAvailable: false,
     connections: null, createdByLaros: false,

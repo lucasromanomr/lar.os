@@ -204,7 +204,7 @@ async fn tunnel_lifecycle_never_returns_the_token() {
     assert_eq!(
         serde_json::from_str::<Value>(&body).unwrap(),
         json!({
-            "configured": false, "tunnelId": null, "connector": "absent",
+            "configured": false, "tunnelId": null, "tunnelName": null, "accountName": null, "connector": "absent",
             "apiTokenConfigured": true, "credential": "apiKey", "reconnectNeeded": false, "oauthAvailable": false, "connections": null, "createdByLaros": false
         })
     );
@@ -219,7 +219,7 @@ async fn tunnel_lifecycle_never_returns_the_token() {
     assert_eq!(
         serde_json::from_str::<Value>(&body).unwrap(),
         json!({
-            "configured": true, "tunnelId": ID, "connector": "running",
+            "configured": true, "tunnelId": ID, "tunnelName": "LarOS Home", "accountName": null, "connector": "running",
             "apiTokenConfigured": true, "credential": "apiKey", "reconnectNeeded": false, "oauthAvailable": false, "connections": 4, "createdByLaros": false
         })
     );

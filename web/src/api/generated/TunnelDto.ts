@@ -5,7 +5,15 @@ import type { ConnectorStateDto } from "./ConnectorStateDto";
 /**
  * The tunnel screen's data. The token never comes back.
  */
-export type TunnelDto = { configured: boolean, tunnelId: string | null, connector: ConnectorStateDto, 
+export type TunnelDto = { configured: boolean, tunnelId: string | null, 
+/**
+ * Cloudflare tunnel name, when known.
+ */
+tunnelName: string | null, 
+/**
+ * Account name learned during Connect, when known.
+ */
+accountName: string | null, connector: ConnectorStateDto, 
 /**
  * A credential is saved for publishing hostnames.
  */

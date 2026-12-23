@@ -126,7 +126,7 @@ async fn zones_records_and_connections() {
         (200, r#"{"success":true,"result":{"id":"r10"}}"#),
         (
             200,
-            r#"{"success":true,"result":{"id":"t","connections":[{},{}]}}"#,
+            r#"{"success":true,"result":{"id":"t","name":"LarOS\u0000 Home","connections":[{},{}]}}"#,
         ),
         (
             404,
@@ -154,7 +154,9 @@ async fn zones_records_and_connections() {
         .await
         .unwrap();
     assert_eq!(id, "r10");
-    assert_eq!(api.connections(&token(), &tunnel()).await.unwrap(), 2);
+    let details = api.details(&token(), &tunnel()).await.unwrap();
+    assert_eq!(details.connections, 2);
+    assert_eq!(details.name.unwrap().as_str(), "LarOS Home");
     api.delete_record(&token(), "z1", "gone").await.unwrap();
     let seen = seen.lock().unwrap();
     assert_eq!(seen[0], "GET /zones?per_page=50");

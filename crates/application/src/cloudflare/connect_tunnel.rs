@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::{CloudflareCredential, TunnelAccount, TunnelAdmin, TunnelStore, TunnelToken};
+use lar_domain::cloudflare::{
+    CloudflareCredential, CloudflareDisplayName, TunnelAccount, TunnelAdmin, TunnelStore, TunnelToken,
+};
 use lar_domain::system::AddressProbe;
 
 pub use super::connect_discovery::TunnelCandidate;
@@ -134,7 +136,7 @@ impl ConnectTunnel {
             self.port,
         )
         .await?;
-        self.connect_selected(token, replacement, &account.id, request.choice, candidates)
+        self.connect_selected(token, replacement, account, request.choice, candidates)
             .await
     }
 
@@ -142,10 +144,11 @@ impl ConnectTunnel {
         &self,
         token: &ApiToken,
         replacement: Option<&ApiToken>,
-        account: &str,
+        account: &TunnelAccount,
         choice: Option<TunnelChoice>,
         candidates: Vec<TunnelCandidate>,
     ) -> Result<ConnectOutcome, DomainError> {
+        let account_name = CloudflareDisplayName::new(&account.name);
         match choice {
             Some(TunnelChoice::Use(id)) => {
                 let candidate = candidates
@@ -163,9 +166,11 @@ impl ConnectTunnel {
                         "the selected tunnel is managed locally",
                     ));
                 }
-                let tunnel = self.read_token(token, account, &id).await?;
+                let tunnel = self.read_token(token, &account.id, &id).await?;
                 self.save_credential(replacement).await?;
-                self.set.start_and_save(&tunnel, None, false).await?;
+                self.set
+                    .start_and_save(&tunnel, None, account_name.as_ref(), false)
+                    .await?;
             }
             None if !candidates.is_empty() => {
                 self.save_credential(replacement).await?;
@@ -174,7 +179,8 @@ impl ConnectTunnel {
             _ => {
                 let hostname = self.addresses.hostname().await?;
                 self.save_credential(replacement).await?;
-                self.create(token, account, &hostname).await?;
+                self.create(token, &account.id, &hostname, account_name.as_ref())
+                    .await?;
             }
         }
         Ok(ConnectOutcome::Connected)
@@ -203,10 +209,16 @@ impl ConnectTunnel {
         Ok(tunnel)
     }
 
-    async fn create(&self, token: &ApiToken, account: &str, hostname: &str) -> Result<(), DomainError> {
+    async fn create(
+        &self,
+        token: &ApiToken,
+        account: &str,
+        hostname: &str,
+        account_name: Option<&CloudflareDisplayName>,
+    ) -> Result<(), DomainError> {
         let id = self.create_with_available_name(token, account, hostname).await?;
         let result = match self.read_token(token, account, &id).await {
-            Ok(tunnel) => self.set.start_and_save(&tunnel, None, true).await,
+            Ok(tunnel) => self.set.start_and_save(&tunnel, None, account_name, true).await,
             Err(error) => {
                 self.set.stop_uncommitted().await;
                 Err(error)

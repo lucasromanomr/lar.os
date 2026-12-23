@@ -1,5 +1,7 @@
 //! Fake Cloudflare tunnel and DNS operations shared by the route tests.
 
+use lar_domain::cloudflare::{CloudflareDisplayName, TunnelDetails};
+
 use super::*;
 
 /// Zone `example.com`, no existing records; logs ingress and DNS calls.
@@ -29,8 +31,11 @@ impl TunnelApi for Api {
     async fn check_tunnel(&self, _: &ApiToken, _: &TunnelToken) -> Result<(), DomainError> {
         Ok(())
     }
-    async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
-        Ok(4)
+    async fn details(&self, _: &ApiToken, _: &TunnelToken) -> Result<TunnelDetails, DomainError> {
+        Ok(TunnelDetails {
+            name: CloudflareDisplayName::new("LarOS Home"),
+            connections: 4,
+        })
     }
     async fn connected_clients(&self, _: &ApiToken, _: &TunnelToken) -> Result<usize, DomainError> {
         Ok(1)

@@ -78,7 +78,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5a.3 Let's Encrypt HTTP-01 and DNS-01 on Cloudflare (L2) | Remote access | ✅ feature/acme |
 | 5b.1 Tailscale, SSH only over the tailnet, `ts.net` HTTPS (L5) | Remote access | ✅ #35 + exposures; turn off and back on keeping the options and key; "SSH only over the tailnet" in Settings > Advanced (`docs/features/ssh.md`) |
 | 5b.2 Cloudflare Tunnel with per-app hostnames (L4) | Remote access | ✅ #49 connector + client IP, publishing (ingress + DNS) |
-| 5b.2a Connect Cloudflare with one API token | Remote access | 🔄 Server API, discovery, reuse and provisioning ✅. Screen next ([feature](features/cloudflare-connect.md)) |
+| 5b.2a Connect Cloudflare with one API token | Remote access | 🔄 Server API, discovery, reuse and provisioning ✅. Next: connection screen and a route to forget a pasted Cloudflare key. Disconnecting the tunnel currently keeps the key ([feature](features/cloudflare-connect.md)) |
 | 5b.2b Cloudflare OAuth sign-in | Remote access | 🔄 Server API and hosted callback ✅. LarOS screen and client registration next ([feature](features/cloudflare-connect.md)) |
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | 🔄 WireGuard server + screen in Settings › Remote access (`docs/features/wireguard.md`); wg-easy import next; DDNS ✅ DuckDNS, Cloudflare and custom update links (`docs/features/ddns.md`) |
 | 5c Encrypted scheduled backups, profiles (system, app settings, full, custom), manual/daily/weekly/monthly schedules, encrypted downloads and Google Drive exports, failure notices, restore tests and recovery on a fresh installation from an existing repository ✅ (`docs/features/backups.md`) | Core | ✅ |

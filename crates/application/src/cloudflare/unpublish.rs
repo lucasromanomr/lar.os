@@ -173,7 +173,7 @@ mod tests {
             })
             .await
             .unwrap();
-        *w.tunnels.0.lock().unwrap() = None;
+        w.tunnels.clear().await.unwrap();
         unpublish(&w).execute(p.id).await.unwrap();
         assert!(w.publications.0.lock().unwrap().is_empty());
         assert_eq!(w.api.record_names(), vec!["lar.example.com".to_owned()]);

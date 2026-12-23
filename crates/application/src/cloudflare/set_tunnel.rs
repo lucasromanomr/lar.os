@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::cloudflare::{TunnelConnector, TunnelStore, TunnelToken};
+use lar_domain::cloudflare::{CloudflareDisplayName, TunnelConnector, TunnelStore, TunnelToken};
 
 use super::TunnelLock;
 use crate::gateway::ProxyTrust;
@@ -45,7 +45,7 @@ impl SetTunnel {
     pub async fn execute(&self, token: TunnelToken) -> Result<(), DomainError> {
         let _turn = self.lock.acquire().await;
         let previous = self.store.load().await?;
-        self.start_and_save(&token, previous.as_ref(), false).await
+        self.start_and_save(&token, previous.as_ref(), None, false).await
     }
 
     /// Applies a token while the caller holds the shared tunnel lock.
@@ -53,9 +53,10 @@ impl SetTunnel {
         &self,
         token: &TunnelToken,
         previous: Option<&TunnelToken>,
+        account_name: Option<&CloudflareDisplayName>,
         created: bool,
     ) -> Result<(), DomainError> {
-        if let Err(error) = self.apply(token, created).await {
+        if let Err(error) = self.apply(token, account_name, created).await {
             if let Some(old) = previous {
                 if self.connector.start(old).await.is_err() {
                     tracing::error!("could not put back the tunnel connector after setup failed");
@@ -76,13 +77,14 @@ impl SetTunnel {
         }
     }
 
-    async fn apply(&self, token: &TunnelToken, created: bool) -> Result<(), DomainError> {
+    async fn apply(
+        &self,
+        token: &TunnelToken,
+        account_name: Option<&CloudflareDisplayName>,
+        created: bool,
+    ) -> Result<(), DomainError> {
         self.connector.start(token).await?;
-        if created {
-            self.store.save_created(token).await
-        } else {
-            self.store.save(token).await
-        }
+        self.store.save_connection(token, account_name, created).await
     }
 }
 
@@ -91,7 +93,9 @@ mod tests {
     use lar_domain::cloudflare::ConnectorState;
 
     use super::super::connect_fake::FakeAdmin;
-    use super::super::fake::{FakeAddressStore, FakeApi, FakeConnector, FakeStore, FakeTokens, ID, token};
+    use super::super::fake::{
+        FakeAddressStore, FakeApi, FakeConnector, FakeStore, FakeTokens, ID, alternate_token, token,
+    };
     use super::super::{GetTunnel, RemoveTunnel};
     use super::*;
 
@@ -138,6 +142,44 @@ mod tests {
         let off = get.execute().await.unwrap();
         assert_eq!((off.tunnel_id, off.connector), (None, ConnectorState::Absent));
         assert!(!trust.cloudflare());
+    }
+
+    #[tokio::test]
+    async fn cloudflare_failure_keeps_the_cached_account_until_manual_replacement() {
+        let store = Arc::new(FakeStore::default());
+        let connector = Arc::new(FakeConnector::default());
+        let api = Arc::new(FakeApi::default());
+        let get = GetTunnel::new(
+            store.clone(),
+            connector.clone(),
+            Arc::new(FakeTokens::with_token()),
+            api.clone(),
+        );
+        let name = CloudflareDisplayName::new("Home account");
+        store
+            .save_connection(&token(), name.as_ref(), true)
+            .await
+            .unwrap();
+
+        let available = get.execute().await.unwrap();
+        assert_eq!(available.account_name, name);
+        assert_eq!(available.tunnel_name.unwrap().as_str(), "LarOS Home");
+        assert_eq!(available.connections, Some(4));
+
+        *api.fail_details.lock().unwrap() = true;
+        let offline = get.execute().await.unwrap();
+        assert_eq!(offline.account_name, name);
+        assert!(offline.tunnel_name.is_none());
+        assert!(offline.connections.is_none());
+
+        let manual = alternate_token();
+        SetTunnel::new(store, connector, ProxyTrust::default(), TunnelLock::default())
+            .execute(manual.clone())
+            .await
+            .unwrap();
+        let replaced = get.execute().await.unwrap();
+        assert_eq!(replaced.tunnel_id.as_deref(), Some(manual.tunnel_id()));
+        assert!(replaced.account_name.is_none());
     }
 
     #[tokio::test]

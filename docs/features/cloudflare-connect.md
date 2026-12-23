@@ -48,6 +48,16 @@ returned. Trial mode blocks this route. LarOS API token callers are subject
 to the sensitive change approval rules. A held request keeps the account and
 the choice visible and shows the token as `[hidden]`.
 
+## Tunnel overview
+
+`GET /api/v1/cloudflare/tunnel` includes `tunnelName` from the same Cloudflare
+response that counts connections. LarOS saves `accountName` when Connect creates
+or reuses a tunnel using an account from discovery. Polling reads the saved name
+from the local database. Confirming an existing tunnel leaves its saved account
+name alone. Replacing the connector token manually clears it. Both fields are
+`null` when unknown. LarOS removes control characters and limits each name to
+128 characters for display.
+
 ## Disconnect
 
 `DELETE /api/v1/cloudflare/tunnel` normally disconnects locally.
@@ -57,7 +67,8 @@ connections and deletes the tunnel before clearing the saved token. A
 tunnel that is already gone counts as deleted. If Cloudflare fails, LarOS
 keeps the token, restores the previous trust setting and attempts to restart the
 connector.
-The option does not remove DNS records or saved publications.
+The option does not remove DNS records or saved publications. Disconnecting the
+tunnel keeps the pasted Cloudflare API key.
 
 While [app addresses](app-addresses.md) are on, LarOS refuses to delete the
 tunnel on Cloudflare (`app_addresses_tunnel_in_use`): turn them off first.

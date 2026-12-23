@@ -6,9 +6,9 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::{ApiToken, NetworkIdentity};
 use lar_domain::cloudflare::{
-    AppAddressSettings, AppAddressStore, CloudflareCredential, ConnectorState, CredentialStatus,
-    NewPublication, Publication, PublicationStore, SavedCredential, TunnelConnector, TunnelStore,
-    TunnelToken,
+    AppAddressSettings, AppAddressStore, CloudflareCredential, CloudflareDisplayName, ConnectorState,
+    CredentialStatus, NewPublication, Publication, PublicationStore, SavedCredential, SavedTunnel,
+    TunnelConnector, TunnelStore, TunnelToken,
 };
 
 pub(super) use super::fake_tunnel_api::FakeApi;
@@ -30,13 +30,20 @@ impl NetworkIdentity for LocalNetwork {
 }
 
 #[derive(Default)]
-pub struct FakeStore(
-    pub Mutex<Option<TunnelToken>>,
-    pub Mutex<bool>,
-    Mutex<Option<String>>,
-);
+pub struct FakeStore(Mutex<Option<SavedTunnel>>, Mutex<bool>);
 
 impl FakeStore {
+    pub fn with_token(token: TunnelToken) -> Self {
+        Self(
+            Mutex::new(Some(SavedTunnel {
+                token,
+                account_name: None,
+                created_by_laros: false,
+            })),
+            Mutex::default(),
+        )
+    }
+
     /// While set, `save` fails.
     pub fn fail_save(&self) -> &Mutex<bool> {
         &self.1
@@ -45,36 +52,34 @@ impl FakeStore {
 
 #[async_trait]
 impl TunnelStore for FakeStore {
-    async fn load(&self) -> Result<Option<TunnelToken>, DomainError> {
+    async fn load_saved(&self) -> Result<Option<SavedTunnel>, DomainError> {
         Ok(self.0.lock().unwrap().clone())
     }
-    async fn save(&self, t: &TunnelToken) -> Result<(), DomainError> {
+
+    async fn save_connection(
+        &self,
+        token: &TunnelToken,
+        account_name: Option<&CloudflareDisplayName>,
+        created: bool,
+    ) -> Result<(), DomainError> {
         if *self.1.lock().unwrap() {
             return Err(DomainError::external("sqlite", "disk full"));
         }
-        *self.0.lock().unwrap() = Some(t.clone());
-        let mut owner = self.2.lock().unwrap();
-        if owner.as_deref() != Some(t.tunnel_id()) {
-            *owner = None;
-        }
+        let mut row = self.0.lock().unwrap();
+        let created_by_laros = created
+            || row
+                .as_ref()
+                .is_some_and(|saved| saved.created_by_laros && saved.token.tunnel_id() == token.tunnel_id());
+        *row = Some(SavedTunnel {
+            token: token.clone(),
+            account_name: account_name.cloned(),
+            created_by_laros,
+        });
         Ok(())
     }
-    async fn save_created(&self, t: &TunnelToken) -> Result<(), DomainError> {
-        self.save(t).await?;
-        *self.2.lock().unwrap() = Some(t.tunnel_id().to_owned());
-        Ok(())
-    }
-    async fn created_by_laros(&self) -> Result<bool, DomainError> {
-        Ok(self
-            .0
-            .lock()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|token| self.2.lock().unwrap().as_deref() == Some(token.tunnel_id())))
-    }
+
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
-        *self.2.lock().unwrap() = None;
         Ok(())
     }
 }

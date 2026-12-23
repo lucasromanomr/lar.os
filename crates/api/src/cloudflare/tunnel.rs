@@ -5,7 +5,7 @@ use axum::extract::{Query, State, rejection::JsonRejection};
 use axum::http::StatusCode;
 use lar_application::cloudflare::TunnelOverview;
 use lar_domain::DomainError;
-use lar_domain::cloudflare::{ConnectorState, CredentialKind, TunnelToken};
+use lar_domain::cloudflare::{CloudflareDisplayName, ConnectorState, CredentialKind, TunnelToken};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -46,6 +46,10 @@ pub enum CloudflareCredentialDto {
 pub struct TunnelDto {
     pub configured: bool,
     pub tunnel_id: Option<String>,
+    /// Cloudflare tunnel name, when known.
+    pub tunnel_name: Option<String>,
+    /// Account name learned during Connect, when known.
+    pub account_name: Option<String>,
     pub connector: ConnectorStateDto,
     /// A credential is saved for publishing hostnames.
     pub api_token_configured: bool,
@@ -81,6 +85,8 @@ impl TunnelDto {
         Self {
             configured: o.tunnel_id.is_some(),
             tunnel_id: o.tunnel_id,
+            tunnel_name: o.tunnel_name.map(CloudflareDisplayName::into_string),
+            account_name: o.account_name.map(CloudflareDisplayName::into_string),
             api_token_configured: o.credential.kind != CredentialKind::None,
             credential: match o.credential.kind {
                 CredentialKind::None => CloudflareCredentialDto::None,

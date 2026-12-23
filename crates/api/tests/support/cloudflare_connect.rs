@@ -132,6 +132,8 @@ async fn connect_returns_choices_and_reuses_a_tunnel_without_owning_it() {
     let value = serde_json::from_str::<Value>(&body).unwrap();
     assert_eq!(value["kind"], "connected");
     assert_eq!(value["tunnel"]["createdByLaros"], false);
+    assert_eq!(value["tunnel"]["accountName"], "acc");
+    assert_eq!(value["tunnel"]["tunnelName"], "LarOS Home");
     let (status, body) = call(&w.app, "DELETE", REMOTE_DELETE, None).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(

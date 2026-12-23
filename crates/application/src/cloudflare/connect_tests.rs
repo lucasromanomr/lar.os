@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::{CloudflareCredential, ConnectorState, TunnelConnector, TunnelStore};
+use lar_domain::cloudflare::{
+    CloudflareCredential, CloudflareDisplayName, ConnectorState, TunnelConnector, TunnelStore,
+};
 
 use super::connect_fake::{Addresses, Connector, FakeAdmin, tunnel};
 use super::fake::{FakeAddressStore, FakeStore, FakeTokens, ID, token};
@@ -76,7 +78,11 @@ fn use_tunnel(id: &str) -> ConnectRequest {
 #[tokio::test]
 async fn a_saved_tunnel_takes_priority_over_a_new_choice() {
     let w = world();
-    w.store.save(&token()).await.unwrap();
+    let name = CloudflareDisplayName::new("Saved account");
+    w.store
+        .save_connection(&token(), name.as_ref(), false)
+        .await
+        .unwrap();
     let result = w
         .connect
         .execute(ConnectRequest {
@@ -91,6 +97,7 @@ async fn a_saved_tunnel_takes_priority_over_a_new_choice() {
     assert_eq!(w.credential.token().await.unwrap(), Some(replacement()));
     assert_eq!(w.store.load().await.unwrap(), Some(token()));
     assert!(w.connector.inner.started.lock().unwrap().is_empty());
+    assert_eq!(w.store.load_saved().await.unwrap().unwrap().account_name, name);
 }
 
 async fn assert_failed_read(w: &World, step: &'static str, code: &'static str, calls: &[&str]) {
@@ -148,6 +155,7 @@ async fn failed_ingress_or_token_read_keeps_the_previous_credential() {
 #[tokio::test]
 async fn offers_candidates_on_loopback_and_lan_then_reuses_without_remote_writes() {
     let w = world();
+    w.admin.zones.lock().unwrap()[0].account.as_mut().unwrap().name = "Home\n network".into();
     *w.admin.tunnels.lock().unwrap() = vec![tunnel(false)];
     *w.admin.ingress.lock().unwrap() = [
         ("loop.example.com", "http://127.2.3.4:3000"),
@@ -175,6 +183,8 @@ async fn offers_candidates_on_loopback_and_lan_then_reuses_without_remote_writes
         ["zones", "dns", "list", "ingress", "token"]
     );
     assert!(!w.store.created_by_laros().await.unwrap());
+    let saved = w.store.load_saved().await.unwrap().unwrap();
+    assert_eq!(saved.account_name.unwrap().as_str(), "Home network");
 }
 
 #[tokio::test]
@@ -202,6 +212,7 @@ async fn rejects_unknown_local_and_mismatched_tunnels() {
 #[tokio::test]
 async fn creates_with_the_next_available_name_and_records_ownership() {
     let w = world();
+    w.admin.zones.lock().unwrap()[0].account.as_mut().unwrap().name = "Home account".into();
     *w.admin.conflicts.lock().unwrap() = 2;
     assert!(matches!(
         w.connect.execute(ConnectRequest::default()).await.unwrap(),
@@ -218,6 +229,8 @@ async fn creates_with_the_next_available_name_and_records_ownership() {
     );
     assert_eq!(w.store.load().await.unwrap(), Some(token()));
     assert!(w.store.created_by_laros().await.unwrap());
+    let saved = w.store.load_saved().await.unwrap().unwrap();
+    assert_eq!(saved.account_name.unwrap().as_str(), "Home account");
     assert!(w.trust.cloudflare());
 }
 

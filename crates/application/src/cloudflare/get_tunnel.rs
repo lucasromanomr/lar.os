@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::cloudflare::{
-    CloudflareCredential, ConnectorState, CredentialStatus, TunnelApi, TunnelConnector, TunnelStore,
+    CloudflareCredential, CloudflareDisplayName, ConnectorState, CredentialStatus, TunnelApi,
+    TunnelConnector, TunnelStore,
 };
 
 /// What the UI shows about the tunnel. The token never leaves the server.
@@ -12,6 +13,10 @@ use lar_domain::cloudflare::{
 pub struct TunnelOverview {
     /// Present while a token is saved.
     pub tunnel_id: Option<String>,
+    /// Fresh tunnel name from Cloudflare, if available.
+    pub tunnel_name: Option<CloudflareDisplayName>,
+    /// Account name saved when connecting, if known.
+    pub account_name: Option<CloudflareDisplayName>,
     pub connector: ConnectorState,
     /// Saved credential type and reconnect state.
     pub credential: CredentialStatus,
@@ -53,22 +58,25 @@ impl GetTunnel {
     }
 
     pub async fn execute(&self) -> Result<TunnelOverview, DomainError> {
-        // The overview can briefly mix snapshots during a change. Polling must
-        // keep working while the connector is being installed or replaced.
-        let tunnel = self.store.load().await?;
-        let created_by_laros = self.store.created_by_laros().await?;
+        // The connector can be changing during a poll, but saved details must
+        // always describe the same tunnel token.
+        let tunnel = self.store.load_saved().await?;
+        let created_by_laros = tunnel.as_ref().is_some_and(|saved| saved.created_by_laros);
         let token = if tunnel.is_some() {
             self.tokens.token().await.ok().flatten()
         } else {
             None
         };
         let credential = self.tokens.status().await?;
-        let connections = match (&token, &tunnel) {
-            (Some(token), Some(tunnel)) => self.api.connections(token, tunnel).await.ok(),
+        let details = match (&token, &tunnel) {
+            (Some(token), Some(tunnel)) => self.api.details(token, &tunnel.token).await.ok(),
             _ => None,
         };
+        let connections = details.as_ref().map(|details| details.connections);
         Ok(TunnelOverview {
-            tunnel_id: tunnel.map(|t| t.tunnel_id().to_owned()),
+            tunnel_id: tunnel.as_ref().map(|saved| saved.token.tunnel_id().to_owned()),
+            tunnel_name: details.and_then(|details| details.name),
+            account_name: tunnel.and_then(|saved| saved.account_name),
             connector: self.connector.state().await?,
             credential,
             connections,
