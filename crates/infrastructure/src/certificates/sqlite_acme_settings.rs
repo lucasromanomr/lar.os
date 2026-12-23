@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken, ChallengeMethod};
+use lar_domain::cloudflare::CloudflareCredential;
 use lar_domain::gateway::Hostname;
 use sqlx::SqlitePool;
 
@@ -95,6 +96,13 @@ impl AcmeSettingsStore for SqliteAcmeSettings {
         .await
         .map_err(db)?;
         Ok(())
+    }
+}
+
+#[async_trait]
+impl CloudflareCredential for SqliteAcmeSettings {
+    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
+        self.load_cloudflare_token().await
     }
 }
 

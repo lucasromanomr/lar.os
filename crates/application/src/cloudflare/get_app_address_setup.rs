@@ -62,7 +62,7 @@ impl GetAppAddressSetup {
     /// Makes no Cloudflare calls until both prerequisites are saved.
     pub async fn execute(&self) -> Result<AppAddressSetup, DomainError> {
         let remote = &self.remote;
-        let token = remote.tokens.load_cloudflare_token().await?;
+        let token = remote.tokens.token().await?;
         let tunnel = remote.tunnels.load().await?;
         let mut setup = AppAddressSetup {
             missing_tunnel: tunnel.is_none(),

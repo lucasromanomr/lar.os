@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
-use lar_domain::cloudflare::{Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken, zone_for};
+use lar_domain::certificates::ApiToken;
+use lar_domain::cloudflare::{
+    CloudflareCredential, Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken, zone_for,
+};
 use lar_domain::gateway::{Hostname, NewRoute, RouteId, RouteRepository};
 
 use super::TunnelLock;
@@ -28,7 +30,7 @@ pub struct PublishRequest {
 #[derive(Clone)]
 pub struct Publish {
     api: Arc<dyn TunnelApi>,
-    tokens: Arc<dyn AcmeSettingsStore>,
+    tokens: Arc<dyn CloudflareCredential>,
     tunnels: Arc<dyn TunnelStore>,
     publications: Arc<dyn PublicationStore>,
     routes: Arc<dyn RouteRepository>,
@@ -47,7 +49,7 @@ impl Publish {
     /// e.g. `http://127.0.0.1:3000`.
     pub fn new(
         api: Arc<dyn TunnelApi>,
-        tokens: Arc<dyn AcmeSettingsStore>,
+        tokens: Arc<dyn CloudflareCredential>,
         tunnels: Arc<dyn TunnelStore>,
         publications: Arc<dyn PublicationStore>,
         routes: Arc<dyn RouteRepository>,
@@ -169,11 +171,11 @@ fn legacy_error(error: DomainError) -> DomainError {
 
 /// The saved API token and tunnel, or `Invalid` saying which one is missing.
 pub(super) async fn credentials(
-    tokens: &dyn AcmeSettingsStore,
+    tokens: &dyn CloudflareCredential,
     tunnels: &dyn TunnelStore,
 ) -> Result<(ApiToken, TunnelToken), DomainError> {
     let token = tokens
-        .load_cloudflare_token()
+        .token()
         .await?
         .ok_or_else(|| DomainError::Invalid("save a Cloudflare API token first".into()))?;
     let tunnel = tunnels

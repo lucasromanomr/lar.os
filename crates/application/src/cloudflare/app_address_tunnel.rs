@@ -6,14 +6,14 @@ use std::{
     sync::Arc,
 };
 
-use lar_domain::certificates::{AcmeSettingsStore, NetworkIdentity};
-use lar_domain::cloudflare::{TunnelApi, TunnelStore};
+use lar_domain::certificates::NetworkIdentity;
+use lar_domain::cloudflare::{CloudflareCredential, TunnelApi, TunnelStore};
 
 /// The tunnel and LarOS HTTP listener used by app-address discovery and activation.
 #[derive(Clone)]
 pub struct AppAddressTunnel {
     pub(super) api: Arc<dyn TunnelApi>,
-    pub(super) tokens: Arc<dyn AcmeSettingsStore>,
+    pub(super) tokens: Arc<dyn CloudflareCredential>,
     pub(super) tunnels: Arc<dyn TunnelStore>,
     pub(super) network: Arc<dyn NetworkIdentity>,
     http_listener: SocketAddr,
@@ -29,7 +29,7 @@ impl AppAddressTunnel {
     /// Reuses the tunnel stores, machine address inventory and configured HTTP bind address.
     pub fn new(
         api: Arc<dyn TunnelApi>,
-        tokens: Arc<dyn AcmeSettingsStore>,
+        tokens: Arc<dyn CloudflareCredential>,
         tunnels: Arc<dyn TunnelStore>,
         network: Arc<dyn NetworkIdentity>,
         http_listener: SocketAddr,

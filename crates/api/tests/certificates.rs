@@ -27,6 +27,7 @@ use lar_domain::certificates::{
     CertificateId, CertificateStore, ChallengeResponder, DnsProvider, DnsRecordRef, Issued, KeyMaterial,
     LocalCa, NetworkIdentity, ServerCertRequest, ServingCertificates,
 };
+use lar_domain::cloudflare::CloudflareCredential;
 use tower::ServiceExt;
 
 // ---- fake ports -------------------------------------------------------------
@@ -147,6 +148,13 @@ impl AcmeSettingsStore for AcmeStore {
     async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
         *self.token.lock().unwrap() = Some(t.clone());
         Ok(())
+    }
+}
+
+#[async_trait]
+impl CloudflareCredential for AcmeStore {
+    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
+        self.load_cloudflare_token().await
     }
 }
 
@@ -280,6 +288,7 @@ fn app_with(http01: Http01Tokens) -> axum::Router {
         Arc::new(Serving),
         Arc::new(Dns),
         http01.clone(),
+        acme_store.clone(),
     );
     let issuer = LocalIssuer::new(
         Arc::new(Authority),

@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::certificates::AcmeSettingsStore;
-use lar_domain::cloudflare::{AppAddressStore, PublicationStore, TunnelApi, TunnelStore};
+use lar_domain::cloudflare::{
+    AppAddressStore, CloudflareCredential, PublicationStore, TunnelApi, TunnelStore,
+};
 use lar_domain::gateway::RouteRepository;
 
 use super::{TunnelLock, publish::credentials};
@@ -15,7 +16,7 @@ use super::{TunnelLock, publish::credentials};
 #[derive(Clone)]
 pub struct Unpublish {
     api: Arc<dyn TunnelApi>,
-    tokens: Arc<dyn AcmeSettingsStore>,
+    tokens: Arc<dyn CloudflareCredential>,
     tunnels: Arc<dyn TunnelStore>,
     publications: Arc<dyn PublicationStore>,
     routes: Arc<dyn RouteRepository>,
@@ -33,7 +34,7 @@ impl Unpublish {
     /// Shares the tunnel lock so the chosen publication cannot disappear during activation.
     pub fn new(
         api: Arc<dyn TunnelApi>,
-        tokens: Arc<dyn AcmeSettingsStore>,
+        tokens: Arc<dyn CloudflareCredential>,
         tunnels: Arc<dyn TunnelStore>,
         publications: Arc<dyn PublicationStore>,
         routes: Arc<dyn RouteRepository>,

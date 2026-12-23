@@ -35,14 +35,14 @@ let tailscaleSettings: TailscaleSettingsDto = {
   saved: true, hasKey: true, hostname: "laros", ssh: false, exitNode: false, advertiseLan: true, sshNeedsTailnet: false,
 };
 let exposures: ExposureDto[] = [{ id: 1, routeId: 1, mode: "tailnet", port: 8443, active: true }];
-let tunnel: TunnelDto = { configured: true, tunnelId: "6ff42ae2-765d-4adf-8112-31c55c1551ef", connector: "running", apiTokenConfigured: true, connections: 4 };
+let tunnel: TunnelDto = { configured: true, tunnelId: "6ff42ae2-765d-4adf-8112-31c55c1551ef", connector: "running", apiTokenConfigured: true, connections: 4, createdByLaros: false };
 let publications: PublicationDto[] = [
   { id: 1, hostname: "laros.example.com", url: "https://laros.example.com", routeId: null, createdRoute: false, createdDnsRecord: true },
   { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
 ];
 const mockConfig = new URLSearchParams(globalThis.location?.search);
 if (mockConfig.get("mockCloudflare") === "empty") {
-  tunnel = { configured: false, tunnelId: null, connector: "absent", apiTokenConfigured: false, connections: null };
+  tunnel = { configured: false, tunnelId: null, connector: "absent", apiTokenConfigured: false, connections: null, createdByLaros: false };
   acme = { ...acme, cloudflareTokenSaved: false };
   publications = [];
 }
@@ -99,7 +99,7 @@ function tailscaleRoute(method: string, path: string, body: Body): Response | un
 function cloudflareRoute(method: string, path: string, body: Body): Response | undefined {
   if (path === "/api/v1/cloudflare/tunnel") {
     if (method === "PUT") tunnel = { ...tunnel, configured: true, connector: "running", connections: 4 };
-    if (method === "DELETE") return (tunnel = { ...tunnel, configured: false, tunnelId: null, connector: "absent", connections: null }), noContent();
+    if (method === "DELETE") return (tunnel = { ...tunnel, configured: false, tunnelId: null, connector: "absent", connections: null, createdByLaros: false }), noContent();
     return json(200, { ...tunnel, apiTokenConfigured: acme.cloudflareTokenSaved });
   }
   if (path === "/api/v1/cloudflare/publications") {

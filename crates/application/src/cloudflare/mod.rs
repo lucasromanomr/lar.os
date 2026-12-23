@@ -3,6 +3,8 @@
 
 mod app_address_adoption;
 mod app_address_tunnel;
+mod connect_discovery;
+mod connect_tunnel;
 mod disable_app_addresses;
 mod enable_app_addresses;
 mod get_app_address_setup;
@@ -28,11 +30,20 @@ mod app_address_setup_tests;
 #[cfg(test)]
 mod app_address_tests;
 #[cfg(test)]
+mod connect_fake;
+#[cfg(test)]
+mod connect_tests;
+#[cfg(test)]
+mod discovery_tests;
+#[cfg(test)]
 mod fake;
 #[cfg(test)]
 mod fake_tunnel_api;
+#[cfg(test)]
+mod remove_tests;
 
 pub use app_address_tunnel::AppAddressTunnel;
+pub use connect_tunnel::{ConnectOutcome, ConnectRequest, ConnectTunnel, TunnelCandidate, TunnelChoice};
 pub use disable_app_addresses::DisableAppAddresses;
 pub use enable_app_addresses::{AppAddressConsent, EnableAppAddresses};
 pub use get_app_address_setup::{AppAddressSetup, GetAppAddressSetup, SetupName, SetupZone};

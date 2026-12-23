@@ -82,9 +82,9 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    AppAddressTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddressSetup, GetAppAddresses,
-    GetTunnel, ListAppPublicHosts, ListPublications, PreviewAppAddresses, Publish, RemoveTunnel,
-    ResolveTunnelHost, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
+    AppAddressTunnel, ConnectTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddressSetup,
+    GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications, PreviewAppAddresses, Publish,
+    RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -141,7 +141,8 @@ use lar_infrastructure::certificates::{
     SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::cloudflare::{
-    CloudflareTunnelApi, DockerConnector, SqliteAppAddressStore, SqlitePublicationStore, SqliteTunnelStore,
+    CloudflareTunnelAdmin, CloudflareTunnelApi, DockerConnector, SqliteAppAddressStore,
+    SqlitePublicationStore, SqliteTunnelStore,
 };
 use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
@@ -610,6 +611,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         serving.clone(),
         cloudflare.clone(),
         http01.clone(),
+        acme_settings.clone(),
     );
     let renew_acme = RenewAcmeCertificate::new(
         issue_acme.clone(),
@@ -687,6 +689,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let gate_sessions = Arc::new(SqliteGateSessionStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
     let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
+    let tunnel_admin = Arc::new(CloudflareTunnelAdmin::new()?);
     // cloudflared runs on the host network and hands every published name to the gateway.
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
@@ -697,6 +700,12 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         tunnel_store.clone(),
         identity.clone(),
         config.addr,
+    );
+    let set_tunnel = SetTunnel::new(
+        tunnel_store.clone(),
+        connector.clone(),
+        proxy_trust.clone(),
+        tunnel_lock.clone(),
     );
     let restore_tunnel = RestoreTunnel::new(
         tunnel_store.clone(),
@@ -894,17 +903,24 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 acme_settings.clone(),
                 tunnel_api.clone(),
             ),
-            set_tunnel: SetTunnel::new(
+            connect_tunnel: ConnectTunnel::new(
+                acme_settings.clone(),
+                acme_settings.clone(),
                 tunnel_store.clone(),
-                connector.clone(),
-                proxy_trust.clone(),
-                tunnel_lock.clone(),
+                tunnel_admin.clone(),
+                Arc::new(InterfaceAddressProbe::default()),
+                set_tunnel.clone(),
+                config.addr.port(),
             ),
+            set_tunnel,
             remove_tunnel: RemoveTunnel::new(
                 tunnel_store.clone(),
                 connector,
                 proxy_trust,
                 tunnel_lock.clone(),
+                acme_settings.clone(),
+                tunnel_admin,
+                app_address_store.clone(),
             ),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(

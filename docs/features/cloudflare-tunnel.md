@@ -4,7 +4,7 @@
 Give LarOS and the apps public HTTPS addresses, without opening a router port and without a fixed IP, through a Cloudflare tunnel. LarOS runs the connector, creates public hostnames and DNS records through the API, and nobody edits the ingress in the Cloudflare dashboard.
 
 ## Connector
-- The owner pastes the tunnel token. LarOS accepts the bare token or the whole command Cloudflare shows (`cloudflared service install <token>`, `cloudflared tunnel run --token <token>`, `--token=<token>`, quoted or not, `docker run … --token <token>`) and extracts the token.
+- The owner can [connect with a Cloudflare API token](cloudflare-connect.md) or paste the tunnel token manually. LarOS accepts the bare token or the whole command Cloudflare shows (`cloudflared service install <token>`, `cloudflared tunnel run --token <token>`, `--token=<token>`, quoted or not, `docker run … --token <token>`) and extracts the token.
 - Token check: base64 of a JSON object with `a` (account), `t` (tunnel id, a UUID) and `s` (secret). Base64 without its `=` padding is accepted and stored padded, since `cloudflared` reads only padded base64. Anything else is refused with 400, without echoing what was pasted.
 - The connector runs as a `cloudflare/cloudflared` container named `lar-cloudflared` (version pinned by LarOS, `2026.12.0` now; command `tunnel --no-autoupdate run`), with `--network host`, restart `unless-stopped`, label `lar.component=cloudflare-tunnel` and the token in an environment variable (`TUNNEL_TOKEN`), never on the command line. The container belongs to LarOS: the Docker listing leaves out every container with a `lar.component` label, so it does not show up as an app. The image is pulled only when Docker does not have it yet, so a registry outage does not block a token change.
 - Turning it on, off, or changing the token recreates the container (the token is saved only once the connector started; if saving fails, the connector goes back to the previously saved token, or away when there was none). Turning on, turning off and the startup restore take turns, so a restore still downloading the image never brings back a tunnel that was just turned off. State comes from Docker (`absent`, `running`, `restarting`, `stopped`, `dockerUnavailable` for any way of not reaching the daemon); `connections` is how many edge connections the Cloudflare API reports (needs the API token).
@@ -12,7 +12,7 @@ Give LarOS and the apps public HTTPS addresses, without opening a router port an
 - Turning the tunnel off keeps the saved publications.
 
 ## Publishing through the API
-Uses the Cloudflare API token saved for the DNS-01 challenge (`PUT /api/v1/certificates/dns/cloudflare`, see [`certificates.md`](certificates.md)): one token for both. For publishing it needs "Cloudflare Tunnel: Edit" on the account and "DNS: Edit" on the zone. The tunnel must be managed from the Cloudflare dashboard (remote configuration); Cloudflare refuses to configure a tunnel that reads a local `config.yml`, and LarOS passes that error on.
+Uses the same Cloudflare API credential as the DNS-01 challenge (see [`certificates.md`](certificates.md)). For publishing it needs "Cloudflare Tunnel: Edit" on the account and "DNS: Edit" on the zone. The tunnel must be managed from the Cloudflare dashboard (remote configuration); Cloudflare refuses to configure a tunnel that reads a local `config.yml`, and LarOS passes that error on.
 
 Publishing `<public name>`, optionally for a gateway route (an app):
 1. Refuse (400) without a saved tunnel or API token, and (409) when the name is already published.
@@ -37,9 +37,10 @@ Through the tunnel every connection arrives from `localhost`. The gateway uses `
 
 | Route | What it does |
 |---|---|
-| `GET /tunnel` | `{ configured, tunnelId, connector, apiTokenConfigured, connections }` |
+| `GET /tunnel` | `{ configured, tunnelId, connector, apiTokenConfigured, connections, createdByLaros }` |
 | `PUT /tunnel` | `{ token }` (or the whole command); starts the connector, waiting for the image download, and answers like `GET` |
-| `DELETE /tunnel` | Stops and removes the connector and the token (204) |
+| `POST /connect` | [Connects or offers account and tunnel choices](cloudflare-connect.md) |
+| `DELETE /tunnel` | Stops and removes the connector and the token (204). Optional `deleteOnCloudflare=true` deletes a tunnel created by LarOS |
 | `GET /publications` | `[{ id, hostname, url, routeId, createdRoute, createdDnsRecord }]` |
 | `POST /publications` | `{ hostname, routeId? }`; publishes (201) |
 | `DELETE /publications/{id}` | Unpublishes (204) |

@@ -11,6 +11,7 @@ use lar_domain::certificates::{
     CertificateId, CertificateStore, ChallengeMethod, ChallengeResponder, DnsProvider, DnsRecordRef, Issued,
     KeyMaterial, LocalCa, NetworkIdentity, ServerCertRequest, ServingCertificates,
 };
+use lar_domain::cloudflare::CloudflareCredential;
 
 use super::{Http01Tokens, IssueAcmeCertificate, LocalIssuer};
 
@@ -76,6 +77,7 @@ impl Fakes {
             self.serving.clone(),
             self.dns.clone(),
             self.tokens.clone(),
+            self.acme_store.clone(),
         )
     }
 
@@ -225,6 +227,13 @@ impl AcmeSettingsStore for FakeAcmeStore {
     async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
         *self.token.lock().unwrap() = Some(t.clone());
         Ok(())
+    }
+}
+
+#[async_trait]
+impl CloudflareCredential for FakeAcmeStore {
+    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
+        self.load_cloudflare_token().await
     }
 }
 

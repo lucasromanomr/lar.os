@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
-use lar_domain::cloudflare::{AppAddressSettings, AppAddressStore, TunnelApi, TunnelStore, TunnelToken};
+use lar_domain::certificates::ApiToken;
+use lar_domain::cloudflare::{
+    AppAddressSettings, AppAddressStore, CloudflareCredential, TunnelApi, TunnelStore, TunnelToken,
+};
 
 use super::TunnelLock;
 
@@ -12,7 +14,7 @@ use super::TunnelLock;
 #[derive(Clone)]
 pub struct DisableAppAddresses {
     api: Arc<dyn TunnelApi>,
-    tokens: Arc<dyn AcmeSettingsStore>,
+    tokens: Arc<dyn CloudflareCredential>,
     tunnels: Arc<dyn TunnelStore>,
     settings: Arc<dyn AppAddressStore>,
     lock: TunnelLock,
@@ -28,7 +30,7 @@ impl DisableAppAddresses {
     /// Uses the same lock as enabling, publishing and tunnel changes.
     pub fn new(
         api: Arc<dyn TunnelApi>,
-        tokens: Arc<dyn AcmeSettingsStore>,
+        tokens: Arc<dyn CloudflareCredential>,
         tunnels: Arc<dyn TunnelStore>,
         settings: Arc<dyn AppAddressStore>,
         lock: TunnelLock,
@@ -52,7 +54,7 @@ impl DisableAppAddresses {
         let Some(settings) = self.settings.load().await? else {
             return Ok(());
         };
-        if let Some(token) = self.tokens.load_cloudflare_token().await?
+        if let Some(token) = self.tokens.token().await?
             && let Some(tunnel) = self.tunnels.load().await?
         {
             self.remove_resources(&token, &tunnel, &settings).await

@@ -17,7 +17,7 @@ pub struct SetTunnel {
     store: Arc<dyn TunnelStore>,
     connector: Arc<dyn TunnelConnector>,
     trust: ProxyTrust,
-    lock: TunnelLock,
+    pub(super) lock: TunnelLock,
 }
 
 impl std::fmt::Debug for SetTunnel {
@@ -41,22 +41,48 @@ impl SetTunnel {
         }
     }
 
+    /// Starts and saves a manually supplied connector token.
     pub async fn execute(&self, token: TunnelToken) -> Result<(), DomainError> {
         let _turn = self.lock.acquire().await;
         let previous = self.store.load().await?;
-        self.connector.start(&token).await?;
-        if let Err(e) = self.store.save(&token).await {
-            let undo = match &previous {
-                Some(old) => self.connector.start(old).await,
-                None => self.connector.stop().await,
-            };
-            if let Err(undo) = undo {
-                tracing::error!(error = %undo, "tunnel connector not put back after a failed save");
+        self.start_and_save(&token, previous.as_ref(), false).await
+    }
+
+    /// Applies a token while the caller holds the shared tunnel lock.
+    pub(super) async fn start_and_save(
+        &self,
+        token: &TunnelToken,
+        previous: Option<&TunnelToken>,
+        created: bool,
+    ) -> Result<(), DomainError> {
+        if let Err(error) = self.apply(token, created).await {
+            if let Some(old) = previous {
+                if self.connector.start(old).await.is_err() {
+                    tracing::error!("could not put back the tunnel connector after setup failed");
+                }
+            } else {
+                self.stop_uncommitted().await;
             }
-            return Err(e);
+            return Err(error);
         }
         self.trust.set_cloudflare(true);
         Ok(())
+    }
+
+    /// Removes a connector left by an unsuccessful first-time setup.
+    pub(super) async fn stop_uncommitted(&self) {
+        if self.connector.stop().await.is_err() {
+            tracing::error!("could not stop the tunnel connector after setup failed");
+        }
+    }
+
+    async fn apply(&self, token: &TunnelToken, created: bool) -> Result<(), DomainError> {
+        self.connector.start(token).await?;
+        if created {
+            self.store.save_created(token).await
+        } else {
+            self.store.save(token).await
+        }
     }
 }
 
@@ -64,7 +90,8 @@ impl SetTunnel {
 mod tests {
     use lar_domain::cloudflare::ConnectorState;
 
-    use super::super::fake::{FakeApi, FakeConnector, FakeStore, FakeTokens, ID, token};
+    use super::super::connect_fake::FakeAdmin;
+    use super::super::fake::{FakeAddressStore, FakeApi, FakeConnector, FakeStore, FakeTokens, ID, token};
     use super::super::{GetTunnel, RemoveTunnel};
     use super::*;
 
@@ -73,6 +100,7 @@ mod tests {
         let store = Arc::new(FakeStore::default());
         let connector = Arc::new(FakeConnector::default());
         let trust = ProxyTrust::default();
+        let lock = TunnelLock::default();
         let get = GetTunnel::new(
             store.clone(),
             connector.clone(),
@@ -82,15 +110,10 @@ mod tests {
         let off = get.execute().await.unwrap();
         assert_eq!((off.tunnel_id, off.connections), (None, None));
 
-        SetTunnel::new(
-            store.clone(),
-            connector.clone(),
-            trust.clone(),
-            TunnelLock::default(),
-        )
-        .execute(token())
-        .await
-        .unwrap();
+        SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone())
+            .execute(token())
+            .await
+            .unwrap();
         let on = get.execute().await.unwrap();
         assert_eq!(
             (on.tunnel_id.as_deref(), on.connector),
@@ -103,9 +126,12 @@ mod tests {
             store.clone(),
             connector.clone(),
             trust.clone(),
-            TunnelLock::default(),
+            lock,
+            Arc::new(FakeTokens::default()),
+            Arc::new(FakeAdmin::default()),
+            Arc::new(FakeAddressStore::default()),
         )
-        .execute()
+        .execute(false)
         .await
         .unwrap();
         let off = get.execute().await.unwrap();

@@ -7,8 +7,8 @@ use lar_domain::DomainError;
 
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken, NetworkIdentity};
 use lar_domain::cloudflare::{
-    AppAddressSettings, AppAddressStore, ConnectorState, NewPublication, Publication, PublicationStore,
-    TunnelConnector, TunnelStore, TunnelToken,
+    AppAddressSettings, AppAddressStore, CloudflareCredential, ConnectorState, NewPublication, Publication,
+    PublicationStore, TunnelConnector, TunnelStore, TunnelToken,
 };
 
 pub(super) use super::fake_tunnel_api::FakeApi;
@@ -30,7 +30,11 @@ impl NetworkIdentity for LocalNetwork {
 }
 
 #[derive(Default)]
-pub struct FakeStore(pub Mutex<Option<TunnelToken>>, pub Mutex<bool>);
+pub struct FakeStore(
+    pub Mutex<Option<TunnelToken>>,
+    pub Mutex<bool>,
+    Mutex<Option<String>>,
+);
 
 impl FakeStore {
     /// While set, `save` fails.
@@ -49,10 +53,28 @@ impl TunnelStore for FakeStore {
             return Err(DomainError::external("sqlite", "disk full"));
         }
         *self.0.lock().unwrap() = Some(t.clone());
+        let mut owner = self.2.lock().unwrap();
+        if owner.as_deref() != Some(t.tunnel_id()) {
+            *owner = None;
+        }
         Ok(())
+    }
+    async fn save_created(&self, t: &TunnelToken) -> Result<(), DomainError> {
+        self.save(t).await?;
+        *self.2.lock().unwrap() = Some(t.tunnel_id().to_owned());
+        Ok(())
+    }
+    async fn created_by_laros(&self) -> Result<bool, DomainError> {
+        Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|token| self.2.lock().unwrap().as_deref() == Some(token.tunnel_id())))
     }
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
+        *self.2.lock().unwrap() = None;
         Ok(())
     }
 }
@@ -162,6 +184,13 @@ impl AcmeSettingsStore for FakeTokens {
     async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = Some(t.clone());
         Ok(())
+    }
+}
+
+#[async_trait]
+impl CloudflareCredential for FakeTokens {
+    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
+        self.load_cloudflare_token().await
     }
 }
 
