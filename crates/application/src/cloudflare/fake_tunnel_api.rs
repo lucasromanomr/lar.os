@@ -5,7 +5,9 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::{DnsRecord, IngressRule, IngressSnapshot, TunnelApi, TunnelToken, Zone};
+use lar_domain::cloudflare::{
+    DnsRecord, IngressRule, IngressSnapshot, NewIngress, TunnelApi, TunnelToken, Zone,
+};
 use lar_domain::gateway::Hostname;
 
 /// Zone `example.com`, an in-memory ingress list and DNS records. A host name
@@ -17,6 +19,8 @@ pub struct FakeApi {
     pub fail_ingress: Mutex<Option<String>>,
     pub fail_zones: Mutex<bool>,
     pub fail_dns_create: Mutex<bool>,
+    pub fail_dns_name: Mutex<Option<String>>,
+    pub zones: Mutex<Option<Vec<Zone>>>,
     pub fail_dns_delete: Mutex<bool>,
     pub fail_ingress_remove: Mutex<bool>,
     pub fail_after_rewrite: Mutex<bool>,
@@ -41,10 +45,12 @@ impl TunnelApi for FakeApi {
         if *self.fail_zones.lock().unwrap() {
             return Err(DomainError::Unavailable("cloudflare"));
         }
-        Ok(vec![Zone {
-            id: "z1".into(),
-            name: "example.com".into(),
-        }])
+        Ok(self.zones.lock().unwrap().clone().unwrap_or_else(|| {
+            vec![Zone {
+                id: "z1".into(),
+                name: "example.com".into(),
+            }]
+        }))
     }
     async fn check_tunnel(&self, _: &ApiToken, _: &TunnelToken) -> Result<(), DomainError> {
         Ok(())
@@ -91,6 +97,57 @@ impl TunnelApi for FakeApi {
                 },
             })
             .collect())
+    }
+    async fn plan_app_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        name: Option<&Hostname>,
+        wildcard: &str,
+        service: &str,
+    ) -> Result<Option<NewIngress>, DomainError> {
+        let rules = self.ingress.lock().unwrap();
+        if let Some(name) = name
+            && rules.iter().any(|(h, _)| h == name.as_str())
+        {
+            return Err(super::plan_app_address_activation::ingress_taken(name));
+        }
+        if rules
+            .iter()
+            .any(|(host, current)| host == wildcard && current != service)
+        {
+            return Err(DomainError::conflict(
+                "app_addresses_ingress_conflict",
+                "wildcard conflict",
+            ));
+        }
+        Ok(name.map(|name| NewIngress {
+            before: Some(format!("{rules:?}")),
+            after: format!("{name} {service}"),
+        }))
+    }
+
+    async fn create_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        let (name, service) = edit.after.split_once(' ').unwrap();
+        assert_eq!(edit.before, Some(format!("{:?}", self.ingress.lock().unwrap())));
+        self.add_ingress(token, tunnel, name, service).await
+    }
+
+    async fn undo_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        let (name, _) = edit.after.split_once(' ').unwrap();
+        self.remove_ingress(token, tunnel, name).await?;
+        assert_eq!(edit.before, Some(format!("{:?}", self.ingress.lock().unwrap())));
+        Ok(())
     }
     async fn adopt_ingress(
         &self,
@@ -170,6 +227,16 @@ impl TunnelApi for FakeApi {
             .find(|(n, _)| n == name)
             .map(|(_, r)| r.clone()))
     }
+    async fn records_at(&self, _: &ApiToken, _: &str, name: &str) -> Result<Vec<DnsRecord>, DomainError> {
+        Ok(self
+            .records
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(n, _)| n == name)
+            .map(|(_, r)| r.clone())
+            .collect())
+    }
     async fn create_cname(
         &self,
         _: &ApiToken,
@@ -177,7 +244,9 @@ impl TunnelApi for FakeApi {
         name: &str,
         target: &str,
     ) -> Result<String, DomainError> {
-        if *self.fail_dns_create.lock().unwrap() {
+        if *self.fail_dns_create.lock().unwrap()
+            || self.fail_dns_name.lock().unwrap().as_deref() == Some(name)
+        {
             return Err(DomainError::Unavailable("cloudflare"));
         }
         let mut records = self.records.lock().unwrap();

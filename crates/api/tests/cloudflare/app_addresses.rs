@@ -11,6 +11,9 @@ use lar_domain::api_tokens::{ApiTokenLifetime, ApiTokenName, ApiTokenScope};
 use lar_domain::auth::Role;
 
 const PATH: &str = "/api/v1/cloudflare/app-addresses";
+const SETUP: &str = "/api/v1/cloudflare/app-addresses/setup";
+const PREVIEW: &str =
+    "/api/v1/cloudflare/app-addresses/setup/preview?hostname=lar.example.com&zone=example.com";
 const LAR: &str = "lar.example.com";
 
 #[tokio::test]
@@ -26,6 +29,11 @@ async fn members_cannot_read_or_change_app_addresses() {
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(json["code"], "forbidden");
     }
+    for path in [SETUP, PREVIEW] {
+        let (status, body) = send_request(&app, browser(Request::get(path), None)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["code"], "forbidden");
+    }
     assert!(w.api.0.lock().unwrap().is_empty());
 }
 
@@ -35,11 +43,63 @@ async fn trial_middleware_allows_read_and_refuses_both_writes() {
     let w = world_with_trial(false);
     let (app, _, _) = layers(&w, Role::Admin, true);
     assert_eq!(send_request(&app, request("GET", None)).await.0, StatusCode::OK);
+    assert_eq!(
+        send_request(&app, browser(Request::get(SETUP), None)).await.0,
+        StatusCode::OK
+    );
     for method in ["PUT", "DELETE"] {
-        let (status, body) = send_request(&app, request(method, Some(json!({"hostname": LAR})))).await;
+        let (status, body) = send_request(
+            &app,
+            request(
+                method,
+                Some(json!({"hostname": LAR,"confirmExposure":true,"createName":true})),
+            ),
+        )
+        .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], "trial_mode");
     }
+    assert!(w.api.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn setup_and_preview_are_read_only_until_activation_is_confirmed() {
+    let w = world();
+    let (app, _, _) = layers(&w, Role::Admin, false);
+    let (status, waiting) = send_request(&app, browser(Request::get(SETUP), None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        waiting,
+        json!({"missingTunnel":true,"missingToken":false,"zones":[]})
+    );
+    let (status, _) = send_request(
+        &app,
+        browser(
+            Request::put("/api/v1/cloudflare/tunnel"),
+            Some(json!({"token":TOKEN})),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, setup) = send_request(&app, browser(Request::get(SETUP), None)).await;
+    assert_eq!(
+        setup["zones"],
+        json!([{"zone":"example.com", "supported":true, "proposal":{"kind":"new","hostname":"laros.example.com"}}])
+    );
+    let (status, preview) = send_request(&app, browser(Request::get(PREVIEW), None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        preview[0],
+        json!({"appId":"notes","hostname":"notes-lar.example.com","sample":true})
+    );
+    assert_eq!(preview.as_array().unwrap().len(), 3);
+    let (status, refusal) = send_request(
+        &app,
+        request("PUT", Some(json!({"hostname":LAR, "createName":true}))),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(refusal["code"], "app_addresses_confirmation_required");
     assert!(w.api.0.lock().unwrap().is_empty());
 }
 
@@ -151,7 +211,15 @@ async fn only_the_extension_establishes_tunnel_provenance_and_host_can_refuse() 
 async fn token_changes_use_real_scope_checks_and_require_approval() {
     let w = world();
     let (app, tokens, _) = layers(&w, Role::Admin, false);
-    published(&app).await;
+    let (status, _) = send_request(
+        &app,
+        browser(
+            Request::put("/api/v1/cloudflare/tunnel"),
+            Some(json!({"token":TOKEN})),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
     let make = |name, scope| {
         tokens.create.execute(
             1,
@@ -178,7 +246,7 @@ async fn token_changes_use_real_scope_checks_and_require_approval() {
         };
         body_with(
             req,
-            (method == "PUT").then(|| json!({"hostname": LAR, "confirmExposure": true})),
+            (method == "PUT").then(|| json!({"hostname": LAR, "confirmExposure": true, "createName": true})),
         )
     };
     let read_secret = read.secret.reveal();
@@ -195,6 +263,9 @@ async fn token_changes_use_real_scope_checks_and_require_approval() {
         let (status, pending) = send_request(&app, write(method, &act_secret, None)).await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(pending["code"], "approval_pending");
+        if method == "PUT" {
+            assert!(w.api.0.lock().unwrap().is_empty());
+        }
         let id: i64 = pending["params"]["id"].as_str().unwrap().parse().unwrap();
         let path = format!("{}/{id}/approve", approvals::PREFIX);
         assert_eq!(

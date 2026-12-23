@@ -12,8 +12,9 @@ use lar_api::cloudflare::{self, AppAddressesState, CloudflareState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::cloudflare::{
-    AppAddressTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddresses, GetTunnel, ListPublications,
-    Publish, RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
+    AppAddressTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddressSetup, GetAppAddresses,
+    GetTunnel, ListPublications, PreviewAppAddresses, Publish, RemoveTunnel, SetTunnel, TunnelLock,
+    Unpublish,
 };
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
@@ -23,7 +24,7 @@ use lar_domain::auth::{
 };
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken, NetworkIdentity};
 use lar_domain::cloudflare::{
-    AppAddressSettings, AppAddressStore, ConnectorState, DnsRecord, IngressRule, IngressSnapshot,
+    AppAddressSettings, AppAddressStore, ConnectorState, DnsRecord, IngressRule, IngressSnapshot, NewIngress,
     NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector, TunnelStore, TunnelToken,
     Zone,
 };
@@ -152,6 +153,37 @@ impl TunnelApi for Api {
     async fn ingress(&self, _: &ApiToken, _: &TunnelToken) -> Result<Vec<IngressRule>, DomainError> {
         Ok(self.1.lock().unwrap().clone())
     }
+    async fn plan_app_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        name: Option<&Hostname>,
+        _: &str,
+        service: &str,
+    ) -> Result<Option<NewIngress>, DomainError> {
+        Ok(name.map(|name| NewIngress {
+            before: None,
+            after: format!("{name} {service}"),
+        }))
+    }
+    async fn create_app_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        self.log(format!("ingress+ {}", edit.after));
+        Ok(())
+    }
+    async fn undo_app_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        self.log(format!("undo ingress+ {}", edit.after));
+        Ok(())
+    }
     async fn adopt_ingress(
         &self,
         _: &ApiToken,
@@ -210,6 +242,14 @@ impl TunnelApi for Api {
                 content: format!("{ID}.cfargotunnel.com"),
                 proxied: true,
             }))
+    }
+    async fn records_at(
+        &self,
+        token: &ApiToken,
+        zone: &str,
+        host: &str,
+    ) -> Result<Vec<DnsRecord>, DomainError> {
+        Ok(self.find_record(token, zone, host).await?.into_iter().collect())
     }
     async fn create_cname(
         &self,
@@ -346,6 +386,8 @@ fn world_with_trial(trial: bool) -> World {
     );
     let state = CloudflareState {
         app_addresses: AppAddressesState {
+            setup: GetAppAddressSetup::new(remote.clone(), publications.clone()),
+            preview: PreviewAppAddresses::new(Arc::new(NoApps), routes.clone(), publications.clone(), 3000),
             read: GetAppAddresses::new(
                 remote.clone(),
                 settings.clone(),
@@ -358,6 +400,7 @@ fn world_with_trial(trial: bool) -> World {
                 connector.clone(),
                 publications.clone(),
                 settings.clone(),
+                routes.clone(),
                 lock.clone(),
             ),
             disable: DisableAppAddresses::new(

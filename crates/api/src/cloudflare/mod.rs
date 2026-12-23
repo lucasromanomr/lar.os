@@ -9,7 +9,9 @@ use axum::routing::{delete, get};
 use lar_application::cloudflare::{GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, Unpublish};
 
 pub use app_addresses::{
-    AppAddressChoiceDto, AppAddressDto, AppAddressesDto, AppAddressesState, EnableAppAddressesBody,
+    AppAddressChoiceDto, AppAddressDto, AppAddressExampleDto, AppAddressPreviewQuery, AppAddressSetupDto,
+    AppAddressSetupNameDto, AppAddressSetupZoneDto, AppAddressesDto, AppAddressesState,
+    EnableAppAddressesBody,
 };
 pub use publications::{PublicationDto, PublishBody};
 pub use tunnel::{ConnectorStateDto, SetTunnelRequest, TunnelDto};

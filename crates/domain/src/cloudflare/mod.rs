@@ -16,7 +16,7 @@ pub use app_address_ingress::{is_laros_origin, names_host, unpublished_origin_na
 pub use app_address_scope::AppAddressScope;
 pub use app_address_store::{AppAddressSettings, AppAddressStore};
 pub use connector::{ConnectorState, TunnelConnector};
-pub use ports::{IngressRule, IngressSnapshot, PublicationStore, TunnelApi};
+pub use ports::{IngressRule, IngressSnapshot, NewIngress, PublicationStore, TunnelApi};
 pub use publication::{NewPublication, Publication};
 pub use tunnel_host::{AppAddress, TunnelHost, app_addresses, parse_tunnel_host, resolve_tunnel_host};
 pub use tunnel_store::TunnelStore;

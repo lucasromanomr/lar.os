@@ -16,30 +16,58 @@ impl CloudflareTunnelApi {
         req: reqwest::RequestBuilder,
         token: &ApiToken,
     ) -> Result<T, DomainError> {
+        self.call_page(req, token).await.map(|(result, _)| result)
+    }
+
+    pub(super) async fn list<T: for<'de> Deserialize<'de>>(
+        &self,
+        request: impl Fn() -> reqwest::RequestBuilder + Send,
+        token: &ApiToken,
+    ) -> Result<Vec<T>, DomainError> {
+        let (mut rows, pages) = self.call_page::<Vec<T>>(request(), token).await?;
+        for page in 2..=pages {
+            let (mut next, _) = self.call_page(request().query(&[("page", page)]), token).await?;
+            rows.append(&mut next);
+        }
+        Ok(rows)
+    }
+
+    async fn call_page<T: for<'de> Deserialize<'de>>(
+        &self,
+        req: reqwest::RequestBuilder,
+        token: &ApiToken,
+    ) -> Result<(T, u32), DomainError> {
         let res = req
             .bearer_auth(token.expose())
             .send()
             .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
+            .map_err(|e| unreachable(e.to_string()))?;
         let status = res.status();
-        let body: Envelope<T> = res
-            .json()
-            .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
+        if status.is_server_error() {
+            return Err(unreachable(status.to_string()));
+        }
+        if matches!(status.as_u16(), 401 | 403) {
+            return Err(permission_denied());
+        }
+        let body: Envelope<T> = res.json().await.map_err(|e| {
+            if status.is_success() {
+                unreachable(e.to_string())
+            } else {
+                DomainError::external("cloudflare", e)
+            }
+        })?;
         match body.result {
-            Some(result) if body.success => Ok(result),
+            Some(result) if body.success => Ok((
+                result,
+                body.result_info.and_then(|info| info.total_pages).unwrap_or(1),
+            )),
+            _ if body.errors.iter().any(|error| error.code == Some(10000)) => Err(permission_denied()),
             _ => {
                 let message = body
                     .errors
                     .first()
                     .map_or_else(|| status.to_string(), |e| e.message.clone());
-                if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-                    Err(DomainError::Invalid(format!(
-                        "Cloudflare refused the token: {message}"
-                    )))
-                } else {
-                    Err(DomainError::external("cloudflare", message))
-                }
+                Err(DomainError::external("cloudflare", message))
             }
         }
     }
@@ -54,17 +82,35 @@ impl CloudflareTunnelApi {
     }
 }
 
+fn permission_denied() -> DomainError {
+    DomainError::invalid(
+        "cloudflare_token_permission",
+        "Cloudflare refused the token: Authentication error or insufficient permissions",
+    )
+}
+
+fn unreachable(reason: String) -> DomainError {
+    DomainError::unavailable_rule("cloudflare_unreachable", reason)
+}
+
 #[derive(Deserialize)]
 struct Envelope<T> {
     success: bool,
     result: Option<T>,
+    result_info: Option<ResultInfo>,
     #[serde(default)]
     errors: Vec<ApiMessage>,
 }
 
 #[derive(Deserialize)]
 struct ApiMessage {
+    code: Option<u32>,
     message: String,
+}
+
+#[derive(Deserialize)]
+struct ResultInfo {
+    total_pages: Option<u32>,
 }
 
 #[derive(Deserialize)]

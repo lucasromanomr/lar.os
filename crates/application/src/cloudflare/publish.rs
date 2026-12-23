@@ -4,12 +4,11 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
-use lar_domain::cloudflare::{
-    NewPublication, Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken, zone_for,
-};
+use lar_domain::cloudflare::{Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken, zone_for};
 use lar_domain::gateway::{Hostname, NewRoute, RouteId, RouteRepository};
 
 use super::TunnelLock;
+use super::publish_name::{NameIngress, NameProgress, PublishName};
 
 /// What to publish: a public host name, and optionally the gateway route
 /// (app) it should reach. Without a route the name reaches whatever the
@@ -43,13 +42,6 @@ impl std::fmt::Debug for Publish {
     }
 }
 
-/// Something already done that a failure must take back.
-enum Undo {
-    Route(RouteId),
-    Record { zone_id: String, record_id: String },
-    Ingress,
-}
-
 impl Publish {
     /// `origin` is where `cloudflared` (host network) reaches Lar's gateway,
     /// e.g. `http://127.0.0.1:3000`.
@@ -75,6 +67,10 @@ impl Publish {
 
     pub async fn execute(&self, request: PublishRequest) -> Result<Publication, DomainError> {
         let _turn = self.lock.acquire().await;
+        self.publish(request).await.map_err(legacy_error)
+    }
+
+    async fn publish(&self, request: PublishRequest) -> Result<Publication, DomainError> {
         let (token, tunnel) = credentials(&*self.tokens, &*self.tunnels).await?;
         let host = request.hostname;
         if self.publications.list().await?.iter().any(|p| p.hostname == host) {
@@ -89,72 +85,51 @@ impl Publish {
             })?
             .clone();
 
-        let mut undo = Vec::new();
-        let result = self
-            .steps(&token, &tunnel, &host, &zone.id, request.route_id, &mut undo)
-            .await;
+        let route = if let Some(id) = request.route_id {
+            Some(self.route_for(id, &host).await?)
+        } else {
+            None
+        };
+        let name = PublishName {
+            api: &*self.api,
+            publications: &*self.publications,
+            token: &token,
+            tunnel: &tunnel,
+            host: &host,
+            zone: &zone.id,
+            origin: &self.origin,
+            ingress: NameIngress::Replace,
+        };
+        let mut progress = NameProgress::default();
+        let result = match self.needs_dns(&token, &tunnel, &host, &zone.id).await {
+            Ok(create_dns) => name.apply(create_dns, route, &mut progress).await,
+            Err(error) => Err(error),
+        };
         if result.is_err() {
-            self.roll_back(&token, &tunnel, &host, undo).await;
+            name.roll_back(progress).await;
+            if let Some((id, true)) = route {
+                let _ = self.routes.delete(id).await;
+            }
         }
         result
     }
 
-    async fn steps(
+    async fn needs_dns(
         &self,
         token: &ApiToken,
         tunnel: &TunnelToken,
         host: &Hostname,
         zone_id: &str,
-        route_id: Option<RouteId>,
-        undo: &mut Vec<Undo>,
-    ) -> Result<Publication, DomainError> {
-        let (route_id, created_route) = match route_id {
-            None => (None, false),
-            Some(id) => {
-                let (id, created) = self.route_for(id, host).await?;
-                if created {
-                    undo.push(Undo::Route(id));
-                }
-                (Some(id), created)
-            }
-        };
-
+    ) -> Result<bool, DomainError> {
         let target = tunnel.cname_target();
-        let dns_record_id = match self.api.find_record(token, zone_id, host.as_str()).await? {
-            Some(r) if r.kind == "CNAME" && r.content.eq_ignore_ascii_case(&target) => None,
-            Some(r) => {
-                return Err(DomainError::Conflict(format!(
-                    "{host} already has a {} record in Cloudflare; remove it there or pick another name",
-                    r.kind
-                )));
-            }
-            None => {
-                let id = self
-                    .api
-                    .create_cname(token, zone_id, host.as_str(), &target)
-                    .await?;
-                undo.push(Undo::Record {
-                    zone_id: zone_id.to_owned(),
-                    record_id: id.clone(),
-                });
-                Some(id)
-            }
-        };
-
-        self.api
-            .add_ingress(token, tunnel, host.as_str(), &self.origin)
-            .await?;
-        undo.push(Undo::Ingress);
-
-        self.publications
-            .insert(NewPublication {
-                hostname: host.clone(),
-                zone_id: zone_id.to_owned(),
-                dns_record_id,
-                route_id,
-                created_route,
-            })
-            .await
+        match self.api.find_record(token, zone_id, host.as_str()).await? {
+            Some(r) if r.kind == "CNAME" && r.content.eq_ignore_ascii_case(&target) => Ok(false),
+            Some(r) => Err(DomainError::Conflict(format!(
+                "{host} already has a {} record in Cloudflare; remove it there or pick another name",
+                r.kind
+            ))),
+            None => Ok(true),
+        }
     }
 
     /// The route to use for `host`: the chosen one when it already answers on
@@ -182,19 +157,13 @@ impl Publish {
             .await?;
         Ok((created.id, true))
     }
+}
 
-    /// Best effort, newest first: a failure here must not hide the error that
-    /// caused the roll back.
-    async fn roll_back(&self, token: &ApiToken, tunnel: &TunnelToken, host: &Hostname, undo: Vec<Undo>) {
-        for step in undo.into_iter().rev() {
-            let _ = match step {
-                Undo::Ingress => self.api.remove_ingress(token, tunnel, host.as_str()).await,
-                Undo::Record { zone_id, record_id } => {
-                    self.api.delete_record(token, &zone_id, &record_id).await
-                }
-                Undo::Route(id) => self.routes.delete(id).await,
-            };
-        }
+fn legacy_error(error: DomainError) -> DomainError {
+    match error.code() {
+        Some("cloudflare_token_permission") => DomainError::Invalid(error.to_string()),
+        Some("cloudflare_unreachable") => DomainError::external("cloudflare", error),
+        _ => error,
     }
 }
 

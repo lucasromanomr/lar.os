@@ -4,6 +4,7 @@
 
 use std::sync::{Arc, Mutex as StdMutex};
 
+use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::*;
@@ -273,3 +274,5 @@ async fn adoption_and_restore_keep_the_position_access_and_unrelated_config() {
         assert_eq!(sent["config"], expected["result"]["config"]);
     }
 }
+
+mod setup;

@@ -32,12 +32,22 @@ impl CloudflareTunnelApi {
             return Ok(false);
         }
         config["ingress"] = Value::Array(rules);
+        self.put_config(token, tunnel, config).await?;
+        Ok(true)
+    }
+
+    pub(super) async fn put_config(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        config: Value,
+    ) -> Result<(), DomainError> {
         let req = self
             .http
             .put(format!("{}/configurations", self.tunnel_url(tunnel)))
             .json(&json!({ "config": config }));
         let _: Value = self.call(req, token).await?;
-        Ok(true)
+        Ok(())
     }
 }
 

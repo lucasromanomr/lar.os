@@ -26,6 +26,9 @@ pub struct EnableAppAddressesBody {
     /// Confirms replacing the origin of a hand-made ingress rule, when applicable.
     #[serde(default)]
     pub confirm_adoption: bool,
+    /// Allows publishing a new LarOS name during this activation.
+    #[ts(optional)]
+    pub create_name: Option<bool>,
 }
 
 /// Enables the wildcard. Only the gateway's extension establishes tunnel provenance.
@@ -54,6 +57,7 @@ pub(super) async fn handle(
             AppAddressConsent {
                 expose_apps: body.confirm_exposure,
                 change_ingress: body.confirm_adoption,
+                create_name: body.create_name.unwrap_or(false),
             },
         )
         .await?;

@@ -82,9 +82,9 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    AppAddressTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddresses, GetTunnel,
-    ListAppPublicHosts, ListPublications, Publish, RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetTunnel,
-    TunnelLock, Unpublish,
+    AppAddressTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddressSetup, GetAppAddresses,
+    GetTunnel, ListAppPublicHosts, ListPublications, PreviewAppAddresses, Publish, RemoveTunnel,
+    ResolveTunnelHost, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -857,6 +857,13 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         gateway: gateway_state,
         cloudflare: CloudflareState {
             app_addresses: lar_api::cloudflare::AppAddressesState {
+                setup: GetAppAddressSetup::new(app_address_tunnel.clone(), publication_store.clone()),
+                preview: PreviewAppAddresses::new(
+                    apps.runtime.repo.clone(),
+                    routes.clone(),
+                    publication_store.clone(),
+                    config.addr.port(),
+                ),
                 read: GetAppAddresses::new(
                     app_address_tunnel.clone(),
                     app_address_store.clone(),
@@ -869,6 +876,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                     connector.clone(),
                     publication_store.clone(),
                     app_address_store.clone(),
+                    routes.clone(),
                     tunnel_lock.clone(),
                 ),
                 disable: DisableAppAddresses::new(

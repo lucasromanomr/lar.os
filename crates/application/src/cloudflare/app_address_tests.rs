@@ -11,6 +11,7 @@ use super::{DisableAppAddresses, EnableAppAddresses, PublishRequest};
 pub(super) const CONFIRMED: super::AppAddressConsent = super::AppAddressConsent {
     expose_apps: true,
     change_ingress: true,
+    create_name: false,
 };
 
 const ORIGIN: &str = "http://127.0.0.1:3000";
@@ -36,6 +37,7 @@ pub(super) fn enable(w: &World) -> EnableAppAddresses {
         w.connector.clone(),
         w.publications.clone(),
         w.addresses.clone(),
+        w.routes.clone(),
         w.lock.clone(),
     )
 }

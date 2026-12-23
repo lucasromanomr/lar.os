@@ -15,4 +15,8 @@ confirmExposure: boolean,
 /**
  * Confirms replacing the origin of a hand-made ingress rule, when applicable.
  */
-confirmAdoption: boolean, };
+confirmAdoption: boolean, 
+/**
+ * Allows publishing a new LarOS name during this activation.
+ */
+createName?: boolean, };

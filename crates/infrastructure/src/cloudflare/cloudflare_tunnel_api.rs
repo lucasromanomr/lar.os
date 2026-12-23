@@ -6,17 +6,21 @@ use std::time::Duration;
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::{DnsRecord, IngressRule, IngressSnapshot, TunnelApi, TunnelToken, Zone};
+use lar_domain::cloudflare::{
+    DnsRecord, IngressRule, IngressSnapshot, NewIngress, TunnelApi, TunnelToken, Zone,
+};
 use lar_domain::gateway::Hostname;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::sync::Mutex;
 
 mod adoption;
 mod configuration;
+mod setup_dns;
+mod setup_ingress;
 mod transport;
 
-use super::ingress_rules::{add_specific, ensure_wildcard, hostname_of, remove_specific, remove_wildcard};
+use super::ingress_rules::{add_specific, hostname_of, remove_specific, remove_wildcard};
 use configuration::rules_from;
 use transport::Tunnel;
 
@@ -52,12 +56,27 @@ impl CloudflareTunnelApi {
             ingress_lock: Mutex::new(()),
         })
     }
+
+    fn zone_request(&self) -> reqwest::RequestBuilder {
+        self.http
+            .get(format!("{}/zones", self.api))
+            .query(&[("per_page", "50")])
+    }
 }
 
 #[derive(Deserialize)]
 struct ZoneRow {
     id: String,
     name: String,
+}
+
+impl From<ZoneRow> for Zone {
+    fn from(row: ZoneRow) -> Self {
+        Self {
+            id: row.id,
+            name: row.name,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -69,6 +88,18 @@ struct RecordRow {
     #[serde(rename = "type")]
     kind: String,
     content: String,
+    comment: Option<String>,
+}
+
+impl From<RecordRow> for DnsRecord {
+    fn from(row: RecordRow) -> Self {
+        Self {
+            id: row.id,
+            kind: row.kind,
+            content: row.content,
+            proxied: row.proxied,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -79,23 +110,23 @@ struct Created {
 #[async_trait]
 impl TunnelApi for CloudflareTunnelApi {
     async fn zones(&self, token: &ApiToken) -> Result<Vec<Zone>, DomainError> {
-        // shortcut: first 50 zones only; enough for a home server's domains.
-        let req = self
-            .http
-            .get(format!("{}/zones", self.api))
-            .query(&[("per_page", "50")]);
-        let rows: Vec<ZoneRow> = self.call(req, token).await?;
-        Ok(rows
-            .into_iter()
-            .map(|z| Zone {
-                id: z.id,
-                name: z.name,
-            })
-            .collect())
+        let rows: Vec<ZoneRow> = self.call(self.zone_request(), token).await?;
+        Ok(rows.into_iter().map(Into::into).collect())
+    }
+
+    async fn setup_zones(&self, token: &ApiToken) -> Result<Vec<Zone>, DomainError> {
+        let rows: Vec<ZoneRow> = self.list(|| self.zone_request(), token).await?;
+        Ok(rows.into_iter().map(Into::into).collect())
     }
 
     async fn check_tunnel(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<(), DomainError> {
-        self.config(token, tunnel).await.map(drop)
+        self.config(token, tunnel).await.map(drop).map_err(|error| {
+            if error.code() == Some("cloudflare_token_permission") {
+                DomainError::Invalid(error.to_string())
+            } else {
+                error
+            }
+        })
     }
 
     async fn connections(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<u32, DomainError> {
@@ -176,6 +207,35 @@ impl TunnelApi for CloudflareTunnelApi {
         .map(drop)
     }
 
+    async fn plan_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        name: Option<&Hostname>,
+        wildcard: &str,
+        service: &str,
+    ) -> Result<Option<NewIngress>, DomainError> {
+        setup_ingress::plan(&self.config(token, tunnel).await?, name, wildcard, service)
+    }
+
+    async fn create_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        self.apply_setup_ingress(token, tunnel, edit, false).await
+    }
+
+    async fn undo_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        self.apply_setup_ingress(token, tunnel, edit, true).await
+    }
+
     async fn restore_ingress(
         &self,
         token: &ApiToken,
@@ -197,20 +257,7 @@ impl TunnelApi for CloudflareTunnelApi {
         hostname: &str,
         service: &str,
     ) -> Result<bool, DomainError> {
-        self.edit_ingress(token, tunnel, |config, rules| {
-            if config
-                .pointer("/originRequest/httpHostHeader")
-                .and_then(Value::as_str)
-                .is_some_and(|host| !host.is_empty())
-            {
-                return Err(DomainError::conflict(
-                    "app_addresses_ingress_host_override",
-                    "the tunnel overrides the origin host header",
-                ));
-            }
-            ensure_wildcard(rules, hostname, service)
-        })
-        .await
+        self.apply_setup_wildcard(token, tunnel, hostname, service).await
     }
 
     async fn remove_wildcard_ingress(
@@ -237,12 +284,21 @@ impl TunnelApi for CloudflareTunnelApi {
             .get(format!("{}/zones/{zone_id}/dns_records", self.api))
             .query(&[("name", name)]);
         let rows: Vec<RecordRow> = self.call(req, token).await?;
-        Ok(rows.into_iter().find(|r| r.name == name).map(|r| DnsRecord {
-            id: r.id,
-            kind: r.kind,
-            content: r.content,
-            proxied: r.proxied,
-        }))
+        Ok(rows.into_iter().find(|r| r.name == name).map(Into::into))
+    }
+
+    async fn records_at(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+    ) -> Result<Vec<DnsRecord>, DomainError> {
+        Ok(self
+            .record_rows(token, zone_id, name)
+            .await?
+            .into_iter()
+            .map(Into::into)
+            .collect())
     }
 
     async fn create_cname(
@@ -252,19 +308,19 @@ impl TunnelApi for CloudflareTunnelApi {
         name: &str,
         target: &str,
     ) -> Result<String, DomainError> {
-        let req = self
-            .http
-            .post(format!("{}/zones/{zone_id}/dns_records", self.api))
-            .json(&json!({
-                "type": "CNAME",
-                "name": name,
-                "content": target,
-                "proxied": true,
-                "ttl": 1,
-                "comment": "LarOS tunnel publication",
-            }));
-        let created: Created = self.call(req, token).await?;
-        Ok(created.id)
+        self.post_cname(token, zone_id, name, target, "LarOS tunnel publication")
+            .await
+    }
+
+    async fn create_setup_cname(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+        target: &str,
+    ) -> Result<String, DomainError> {
+        self.create_setup_record(token, zone_id, name, target, &setup_dns::new_comment()?)
+            .await
     }
 
     async fn delete_record(

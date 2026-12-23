@@ -42,6 +42,7 @@ fn enable(w: &World, port: u16) -> EnableAppAddresses {
         w.connector.clone(),
         w.publications.clone(),
         w.addresses.clone(),
+        w.routes.clone(),
         w.lock.clone(),
     )
 }
@@ -171,6 +172,7 @@ async fn a_lan_only_http_listener_cannot_adopt_an_origin_to_loopback() {
         w.connector.clone(),
         w.publications.clone(),
         w.addresses.clone(),
+        w.routes.clone(),
         w.lock.clone(),
     );
     let error = activation

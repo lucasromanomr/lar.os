@@ -39,12 +39,31 @@ impl std::fmt::Debug for IngressSnapshot {
     }
 }
 
+/// An exact, conditional ingress edit for creating a name. Its contents stay inside the adapter.
+#[derive(Clone)]
+pub struct NewIngress {
+    /// Original ingress list, absent when the configuration has no ingress key yet.
+    pub before: Option<String>,
+    /// Ingress list with the new name, before the wildcard is added.
+    pub after: String,
+}
+
+impl std::fmt::Debug for NewIngress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewIngress").finish_non_exhaustive()
+    }
+}
+
 /// Port: the parts of the Cloudflare API publishing uses. `token` is the API
 /// token; `tunnel` says which account and tunnel.
 #[async_trait]
 pub trait TunnelApi: Send + Sync {
     /// Zones the token can see (proves "DNS: Edit" reach, not the permission).
     async fn zones(&self, token: &ApiToken) -> Result<Vec<Zone>, DomainError>;
+    /// All pages of visible zones for guided setup.
+    async fn setup_zones(&self, token: &ApiToken) -> Result<Vec<Zone>, DomainError> {
+        self.zones(token).await
+    }
     /// Fails with `Invalid` when the token cannot read the tunnel's configuration.
     async fn check_tunnel(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<(), DomainError>;
     /// Open connections between the connector and Cloudflare.
@@ -68,6 +87,30 @@ pub trait TunnelApi: Send + Sync {
     ) -> Result<(), DomainError>;
     /// Reads the ingress names and services for the activation lockout check.
     async fn ingress(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Vec<IngressRule>, DomainError>;
+    /// Checks the wildcard against the current configuration, including a proposed specific name.
+    /// A proposed name must be unused. Returns a conditional edit when a name is proposed.
+    async fn plan_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        name: Option<&Hostname>,
+        wildcard: &str,
+        service: &str,
+    ) -> Result<Option<NewIngress>, DomainError>;
+    /// Applies the planned edit only while the original ingress list still matches.
+    async fn create_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError>;
+    /// Reverts the exact ingress edit after any wildcard created by this call is removed.
+    async fn undo_app_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError>;
     /// Changes only the service of the unmodified rule at its original position.
     async fn adopt_ingress(
         &self,
@@ -109,6 +152,13 @@ pub trait TunnelApi: Send + Sync {
         zone_id: &str,
         name: &str,
     ) -> Result<Option<DnsRecord>, DomainError>;
+    /// All records at the name, for setup's no-overwrite preflight.
+    async fn records_at(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+    ) -> Result<Vec<DnsRecord>, DomainError>;
     /// Creates a proxied `CNAME` and returns its id.
     async fn create_cname(
         &self,
@@ -117,6 +167,16 @@ pub trait TunnelApi: Send + Sync {
         name: &str,
         target: &str,
     ) -> Result<String, DomainError>;
+    /// Creates a setup CNAME with ownership that can be checked if the response is lost.
+    async fn create_setup_cname(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        name: &str,
+        target: &str,
+    ) -> Result<String, DomainError> {
+        self.create_cname(token, zone_id, name, target).await
+    }
     /// Deletes a record; a missing one is fine.
     async fn delete_record(
         &self,
