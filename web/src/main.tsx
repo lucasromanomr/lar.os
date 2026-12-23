@@ -1,3 +1,4 @@
+import { cloudflareReturn } from "./apps/settings/remote/cloudflare/bootstrapCloudflareReturn";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -50,7 +51,7 @@ void initIconPack().then(() => {
           {/* A public share only loads its own screen. It never checks for a session. */}
           {catalogUnavailable ? <PageUnavailable onRetry={reload} />
             : requestToken !== null ? <RequestPage token={requestToken} />
-            : shareToken ? <SharePage token={shareToken} /> : <App />}
+            : shareToken ? <SharePage token={shareToken} /> : <App cloudflareReturn={cloudflareReturn} />}
         </Suspense>
       </Isolate>
     </StrictMode>,

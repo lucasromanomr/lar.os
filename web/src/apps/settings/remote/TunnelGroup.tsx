@@ -1,61 +1,88 @@
-import { Cloud } from "@/design/icons";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { TunnelDto } from "@/api/generated/TunnelDto";
-import { cloudflareApi } from "@/api/remoteAccess";
-import { AppIcon, Badge, Button, ListGroup, ListRow } from "@/design";
+import { AppIcon, Badge, Button, ListGroup, ListRow, Spinner } from "@/design";
+import { Cloud } from "@/design/icons";
 import { t } from "@/i18n";
 import type { Resource } from "../useResource";
-import { useAction } from "../useAction";
-import { attempt } from "./attempt";
+import { CloudflareAdvanced } from "./cloudflare/CloudflareAdvanced";
+import { ConnectCloudflareDialog } from "./cloudflare/ConnectCloudflareDialog";
+import { CloudflareReturnContext } from "./cloudflare/connectionResult";
+import { DisconnectCloudflareDialog } from "./cloudflare/DisconnectCloudflareDialog";
 import styles from "./Remote.module.css";
-import { SecretDialog } from "./SecretDialog";
 import { connectorView } from "./status";
 
-/** Cloudflare Tunnel: the token, the connector LarOS runs, and its connections to Cloudflare. */
-export function TunnelGroup({ tunnel, onSaved }: { tunnel: Resource<TunnelDto>; onSaved?: (next: TunnelDto) => void }) {
-  const action = useAction();
-  const [editing, setEditing] = useState(false);
+type Props = {
+  tunnel: Resource<TunnelDto>;
+  onSaved: (next: TunnelDto) => void;
+  onKeySaved: () => void;
+};
+
+const disconnected = (tunnel: TunnelDto): TunnelDto => ({
+  ...tunnel, configured: false, tunnelId: null, tunnelName: null, accountName: null,
+  connector: "absent", connections: null, createdByLaros: false,
+});
+
+/** Shows the Cloudflare connection and keeps the guided and manual actions in one place. */
+export function TunnelGroup({ tunnel, onSaved, onKeySaved }: Props) {
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState<TunnelDto | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+  const { result, dismiss, expire } = useContext(CloudflareReturnContext);
   const data = tunnel.data;
-  const view = data ? connectorView(data.connector) : null;
+  const view = data?.configured ? connectorView(data.connector) : null;
+  const closeConnect = () => { setConnecting(false); dismiss(); };
+  const initial = result?.kind !== "connected" ? result : null;
 
-  const subtitle = !data?.configured
-    ? t("settings.remote.tunnel.subtitle")
-    : data.connections === null
-      ? data.tunnelId
-      : t("settings.remote.tunnel.connections", { count: data.connections });
+  return <ListGroup anchor="settings.remote.tunnel" title={t("settings.remote.tunnel")} footer={t("settings.remote.tunnel.footer")}>
+    <ListRow leading={<AppIcon icon={Cloud} tone="orange" size={30} />} title={t("settings.remote.tunnel.title")}
+      subtitle={data?.configured ? (data.connections === null ? data.tunnelId
+        : t("settings.remote.tunnel.connections", { count: data.connections })) : t("settings.remote.tunnel.subtitle")}
+      trailing={<span className={styles.trailing}>
+        {view && <Badge tone={view.tone} dot>{t(view.label)}</Badge>}
+        {!data && (tunnel.failed
+          ? <Button size="sm" onClick={() => void tunnel.reload()}>{t("common.retry")}</Button>
+          : <Spinner label={t("common.loading")} />)}
+        {data && !data.configured && <Button variant="primary" size="sm" onClick={() => setConnecting(true)}>
+          {t("cloudflareConnect.title")}
+        </Button>}
+        {data?.configured && <Button size="sm" variant="plain" onClick={() => setDisconnecting(data)}>
+          {t("cloudflareConnect.disconnect")}
+        </Button>}
+      </span>} />
+    {data && <ConnectionDetails tunnel={data} open={() => setConnecting(true)} forget={() => setDisconnecting(data)} />}
+    {data && <ListRow title={t("cloudflareConnect.advanced")} trailing={
+      <Button size="sm" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
+        {t(advanced ? "cloudflareConnect.hideAdvanced" : "cloudflareConnect.showAdvanced")}
+      </Button>
+    } />}
+    {advanced && data && <CloudflareAdvanced tunnel={data} onKeySaved={onKeySaved} onSaved={(next) => {
+      if (data.configured) tunnel.set(next);
+      else onSaved(next);
+    }} />}
+    {data && (connecting || initial) && <ConnectCloudflareDialog initial={initial} tunnel={data}
+      onClose={closeConnect} onExpired={expire} onDone={(next) => {
+        closeConnect();
+        onSaved(next);
+      }} />}
+    {disconnecting && <DisconnectCloudflareDialog tunnel={disconnecting} onClose={() => setDisconnecting(null)}
+      onRemoved={() => tunnel.set((current) => current ? disconnected(current) : current)}
+      onChanged={() => void tunnel.reload()} />}
+  </ListGroup>;
+}
 
-  const remove = () => void action.run("remove", async () => {
-    await cloudflareApi.removeTunnel();
-    await tunnel.reload();
-  });
-
-  return (
-    <ListGroup anchor="settings.remote.tunnel" title={t("settings.remote.tunnel")}
-      footer={<>{t("settings.remote.tunnel.footer")}{action.error && <span className={styles.error} role="alert"> {action.error}</span>}</>}>
-      <ListRow leading={<AppIcon icon={Cloud} tone="orange" size={30} />}
-        title={t("settings.remote.tunnel.title")}
-        subtitle={subtitle}
-        trailing={
-          <span className={styles.trailing}>
-            {view && data?.configured && <Badge tone={view.tone} dot>{t(view.label)}</Badge>}
-            {data?.configured && <Button size="sm" variant="plain" disabled={action.busy !== null} onClick={remove}>{t("settings.remote.turnOff")}</Button>}
-            <Button size="sm" variant={data?.configured ? "secondary" : "primary"} disabled={!data} onClick={() => setEditing(true)}>
-              {t(data?.configured ? "settings.remote.replace" : "settings.remote.turnOn")}
-            </Button>
-          </span>
-        } />
-      {editing && (
-        <SecretDialog title={t("settings.remote.tunnel.title")} label={t("settings.remote.tunnel.token")}
-          hint={t("settings.remote.tunnel.tokenHint")} onCancel={() => setEditing(false)} onSave={async (token) => {
-            const error = await attempt(async () => {
-              const saved = await cloudflareApi.setTunnel(token);
-              tunnel.set(saved);
-              if (!data?.configured) onSaved?.(saved);
-            });
-            if (!error) setEditing(false);
-            return error;
-          }} />
-      )}
-    </ListGroup>
-  );
+function ConnectionDetails({ tunnel, open, forget }: { tunnel: TunnelDto; open: () => void; forget: () => void }) {
+  const { configured, credential, accountName, tunnelName, reconnectNeeded, oauthAvailable } = tunnel;
+  return <>
+    {credential !== "none" && <ListRow title={t("cloudflareConnect.credential")}
+      subtitle={t(credential === "oauth" ? "cloudflareConnect.accountCredential" : "cloudflareConnect.keyCredential")}
+      trailing={!configured && credential === "oauth" && <Button size="sm" onClick={forget}>{t("cloudflareConnect.forgetSignIn")}</Button>} />}
+    {configured && accountName !== null && <ListRow title={t("cloudflareConnect.account")} subtitle={<bdi>{accountName}</bdi>} />}
+    {configured && tunnelName !== null && <ListRow title={t("cloudflareConnect.tunnelName")} subtitle={<bdi>{tunnelName}</bdi>} />}
+    {reconnectNeeded && <ListRow title={t("cloudflareConnect.reconnectTitle")} subtitle={t("cloudflareConnect.reconnectHint")}
+      trailing={<Button variant="primary" size="sm" onClick={open}>
+        {t(oauthAvailable ? "cloudflareConnect.signInAgain" : "cloudflareConnect.useKey")}
+      </Button>} />}
+    {configured && credential === "none" && <ListRow title={t("cloudflareConnect.credential")}
+      trailing={<Button variant="primary" size="sm" onClick={open}>{t("cloudflareConnect.title")}</Button>} />}
+  </>;
 }

@@ -20,7 +20,7 @@ export function SetupAppAddresses(callbacks: Callbacks) {
   const data = useResource(loadSetup);
   if (data.data?.value) return <SetupForm data={data.data.value} {...callbacks} />;
   const error = data.data?.error;
-  return <Dialog open title={t("appAddresses.setup")} onOpenChange={(open) => !open && callbacks.onNotNow()}
+  return <Dialog open focusTitle title={t("appAddresses.setup")} onOpenChange={(open) => !open && callbacks.onNotNow()}
     actions={<>
       <Button onClick={callbacks.onNotNow}>{t("appAddresses.notNow")}</Button>
       {error && <Button onClick={() => void data.reload()}>{t("common.retry")}</Button>}
@@ -71,7 +71,7 @@ function SetupForm({ data, onDone, onNotNow }: Callbacks & { data: AppAddressSet
     if (done) onDone();
   };
 
-  return <Dialog open title={t("appAddresses.setup")} onOpenChange={(open) => !open && !busy && onNotNow()}
+  return <Dialog open focusTitle title={t("appAddresses.setup")} onOpenChange={(open) => !open && !busy && onNotNow()}
     actions={<>
       <Button disabled={busy} onClick={onNotNow}>{t("appAddresses.notNow")}</Button>
       <Button variant="primary" type="submit" form="app-address-setup" disabled={!ready || !choice?.supported || !name || !inZone || busy}>

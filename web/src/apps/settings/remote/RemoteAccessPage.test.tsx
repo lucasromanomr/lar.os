@@ -6,6 +6,7 @@ import type { TunnelDto } from "@/api/generated/TunnelDto";
 import { appAddressesApi, certificatesApi, cloudflareApi, routesApi, tailscaleApi } from "@/api/remoteAccess";
 import { wireguardApi } from "@/api/wireguard";
 import { t } from "@/i18n";
+import { CloudflareReturnContext } from "./cloudflare/connectionResult";
 import { RemoteAccessPage } from "./RemoteAccessPage";
 
 vi.mock("./LocalHttpsGroup", () => ({ LocalHttpsGroup: () => null }));
@@ -46,8 +47,11 @@ function fixtures(alreadyOn = false) {
 }
 
 async function saveCredential(kind: "tunnel" | "token") {
-  const group = document.querySelector(`[data-anchor="settings.remote.${kind === "tunnel" ? "tunnel" : "domain"}"]`);
+  const group = document.querySelector('[data-anchor="settings.remote.tunnel"]');
   if (!(group instanceof HTMLElement)) throw new Error("Missing settings group");
+  if (!within(group).queryByRole("button", { name: t("cloudflareConnect.hideAdvanced") })) {
+    fireEvent.click(await within(group).findByRole("button", { name: t("cloudflareConnect.showAdvanced") }));
+  }
   const name = kind === "tunnel" ? "settings.remote.turnOn" : "settings.remote.add";
   const button = await within(group).findByRole<HTMLButtonElement>("button", { name: t(name) });
   await waitFor(() => expect(button.disabled).toBe(false));
@@ -80,6 +84,21 @@ it.each(["tunnel", "token"] as const)("offers setup after the second save when %
   expect(await screen.findByRole("dialog", { name: t("appAddresses.setup") })).toBeTruthy();
 });
 
+it("does not reopen setup when a working key is replaced", async () => {
+  const setup = fixtures(true);
+  vi.mocked(appAddressesApi.read).mockResolvedValue({ enabled: false, chosen: null, choices: [], addresses: [] });
+  render(<RemoteAccessPage />);
+  fireEvent.click(await screen.findByRole("button", { name: t("cloudflareConnect.showAdvanced") }));
+  // The connector token comes first, then the key.
+  fireEvent.click(screen.getAllByRole("button", { name: t("settings.remote.replace") })[1]!);
+  fireEvent.change(await screen.findByLabelText(t("settings.remote.cloudflareToken.label")), { target: { value: "fixture-token" } });
+  const reads = vi.mocked(cloudflareApi.tunnel).mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: t("common.save") }));
+  await waitFor(() => expect(vi.mocked(cloudflareApi.tunnel).mock.calls.length).toBeGreaterThan(reads));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(setup).not.toHaveBeenCalled();
+});
+
 it("does not offer setup when app addresses are already on", async () => {
   const setup = fixtures(true);
   render(<RemoteAccessPage />);
@@ -97,4 +116,64 @@ it("shows the selected name's unpublish refusal", async () => {
   render(<RemoteAccessPage />);
   fireEvent.click(await screen.findByRole("button", { name: t("settings.remote.unpublishNamed", { name: "laros.example.com" }) }));
   expect((await screen.findByRole("alert")).textContent?.trim()).toBe(t("errors.appAddressesNameInUse", { host: "laros.example.com" }));
+});
+
+it("hands the connected tunnel to the existing setup without creating addresses before confirmation", async () => {
+  const setup = fixtures();
+  const empty = await cloudflareApi.tunnel();
+  const connect = vi.spyOn(cloudflareApi, "connect").mockResolvedValue({
+    kind: "connected", tunnel: { ...empty, configured: true, tunnelId: "example", credential: "apiKey",
+      apiTokenConfigured: true, connector: "running", accountName: "Home account", tunnelName: "LarOS Home" },
+  });
+  vi.spyOn(appAddressesApi, "preview").mockResolvedValue([]);
+  const enable = vi.spyOn(appAddressesApi, "enable").mockResolvedValue(undefined);
+  render(<RemoteAccessPage />);
+  expect(screen.queryByRole("button", { name: t("settings.remote.add") })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: t("cloudflareConnect.title") }));
+  fireEvent.change(screen.getByLabelText(t("cloudflareConnect.key")), { target: { value: "example-key" } });
+  fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.continue") }));
+  await screen.findByRole("textbox", { name: t("appAddresses.name") });
+  const dialog = screen.getByRole("dialog", { name: t("appAddresses.setup") });
+  expect(document.activeElement?.textContent).toBe(t("appAddresses.setup"));
+  expect(connect).toHaveBeenCalledExactlyOnceWith({ apiToken: "example-key" });
+  expect(setup).toHaveBeenCalledOnce();
+  expect(enable).not.toHaveBeenCalled();
+  expect(screen.queryByText(t("settings.remote.cloudflareToken.missing"))).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: t("appAddresses.enable") }));
+  await waitFor(() => expect(enable).toHaveBeenCalledExactlyOnceWith({
+    hostname: "laros.example.com", confirmExposure: true, confirmAdoption: false, createName: true,
+  }));
+});
+
+it.each([true, false])("keeps the reconnect notice and chooses the supported sign-in path (%s)", async (oauthAvailable) => {
+  fixtures(true);
+  const tunnel = await cloudflareApi.tunnel();
+  vi.mocked(cloudflareApi.tunnel).mockResolvedValue({
+    ...tunnel, credential: "oauth", accountName: "Home account", reconnectNeeded: true, oauthAvailable,
+  });
+  render(<RemoteAccessPage />);
+  expect(await screen.findByText("Home account")).toBeTruthy();
+  expect(screen.getByText("Example tunnel")).toBeTruthy();
+  expect(screen.getByText(t("cloudflareConnect.accountCredential"))).toBeTruthy();
+  expect(screen.getByText(t("cloudflareConnect.reconnectHint"))).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: t(oauthAvailable ? "cloudflareConnect.signInAgain" : "cloudflareConnect.useKey") }));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByText(t("cloudflareConnect.reconnectHint"))).toBeTruthy();
+  expect(Boolean(within(dialog).queryByRole("button", { name: t("cloudflareConnect.signInAgain") }))).toBe(oauthAvailable);
+  expect(Boolean(within(dialog).queryByLabelText(t("cloudflareConnect.key")))).toBe(!oauthAvailable);
+});
+
+it("opens the existing setup from an OAuth callback that already connected the tunnel", async () => {
+  const setup = fixtures();
+  const tunnel = await cloudflareApi.tunnel();
+  const dismiss = vi.fn();
+  render(<CloudflareReturnContext value={{
+    result: { kind: "connected", tunnel: { ...tunnel, configured: true, tunnelId: "example", apiTokenConfigured: true, credential: "oauth" } },
+    dismiss, expire: vi.fn(),
+  }}><RemoteAccessPage /></CloudflareReturnContext>);
+  await screen.findByRole("textbox", { name: t("appAddresses.name") });
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(screen.getByRole("dialog", { name: t("appAddresses.setup") })).toBeTruthy();
+  expect(setup).toHaveBeenCalledOnce();
+  expect(dismiss).toHaveBeenCalledOnce();
 });

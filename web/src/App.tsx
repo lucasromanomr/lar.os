@@ -1,4 +1,7 @@
 import { lazy } from "react";
+import type { CapturedCloudflareReturn } from "./apps/settings/remote/cloudflare/captureCloudflareReturn";
+import { CloudflareReturnContext } from "./apps/settings/remote/cloudflare/connectionResult";
+import { useCloudflareReturn } from "./apps/settings/remote/cloudflare/useCloudflareReturn";
 import { AuthScreen } from "./auth/AuthScreen";
 import { useAuthPhase } from "./auth/useAuthPhase";
 import { PageUnavailable } from "./PageUnavailable";
@@ -8,8 +11,9 @@ const Shell = lazy(() => import("./shell/Shell").then((module) => ({ default: mo
 const Welcome = lazy(() => import("./welcome/Welcome").then((module) => ({ default: module.Welcome })));
 
 /** Root: sign-in or setup until there is a session, then the shell. */
-export function App() {
+export function App({ cloudflareReturn = null }: { cloudflareReturn?: CapturedCloudflareReturn | null }) {
   const { phase, retry, signedIn, created, welcomed, signOut } = useAuthPhase();
+  const connection = useCloudflareReturn(cloudflareReturn, phase.kind);
   switch (phase.kind) {
     case "loading":
       return <Wallpaper />;
@@ -24,6 +28,8 @@ export function App() {
       return <Welcome onDone={() => welcomed(user)} />;
     }
     case "ready":
-      return <Shell user={phase.user} onSignOut={signOut} />;
+      return <CloudflareReturnContext value={connection}>
+        <Shell user={phase.user} onSignOut={signOut} />
+      </CloudflareReturnContext>;
   }
 }
