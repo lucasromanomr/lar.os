@@ -215,3 +215,18 @@ async fn replacement_disconnect_and_keep_alive_are_serialized() {
     assert!(service.token().await.unwrap().is_none());
     assert_eq!(f.revoked(), [OLD, ROTATED]);
 }
+
+#[tokio::test]
+async fn keep_alive_never_contacts_cloudflare_without_a_sign_in() {
+    let f = Fixture::new(0);
+    let (service, _) = f.start();
+    service.disconnect().await.unwrap();
+    f.clock.0.store(1000 + 7 * 86400, Relaxed);
+    assert!(!service.keep_alive().await.unwrap());
+    let key = ApiToken::parse("synthetic-pasted-key-12345").unwrap();
+    service.replace_key(&key).await.unwrap();
+    assert!(!service.keep_alive().await.unwrap());
+    assert!(f.refreshes().is_empty());
+    // Only the removal of the original sign-in reached the provider.
+    assert_eq!(f.revoked(), [OLD]);
+}
