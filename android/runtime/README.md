@@ -9,7 +9,7 @@ layout. Use a fresh directory for each variant.
 | Android-native | Runs under Bionic on ARM64 Android and ships in the test APK. |
 | Debian GNU/Linux | Boots the guest in the Linux smoke test. It uses the GNU loader and glibc. |
 
-[Android downloads and build guide](../README.md) · [Device installation](../../docs/android.md) · [Project website](https://larosapp.lucasromano.me/)
+[Android downloads and build guide](../README.md) · [Device installation](../../docs/android.md) · [Project website](https://lucasromanomr.github.io/lar.os/)
 
 ## Native Android build
 
