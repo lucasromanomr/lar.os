@@ -45,7 +45,8 @@ fields. Choice is `{"kind":"use","tunnelId":"…"}` or `{"kind":"create"}`.
 The response has a `kind` of `connected`, `chooseAccount` or `chooseTunnel`,
 with `tunnel`, `accounts` or `tunnels`, respectively. Neither token is
 returned. Trial mode blocks this route. LarOS API token callers are subject
-to the sensitive change approval rules.
+to the sensitive change approval rules. A held request keeps the account and
+the choice visible and shows the token as `[hidden]`.
 
 ## Disconnect
 

@@ -61,11 +61,6 @@ pub struct GatewayState {
     pub tunnel: Option<TunnelGateway>,
 }
 
-/// Whether request tracing should omit the query on a sign-in exchange.
-pub(crate) fn private_entry_path(path: &str) -> bool {
-    matches!(path, app_entry::PATH | tunnel_gate::ENTER_PATH)
-}
-
 /// Routes under `/api/v1/gateway`.
 pub fn routes(state: GatewayState) -> Router {
     Router::new()

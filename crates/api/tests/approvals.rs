@@ -1,11 +1,16 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
+#[path = "approvals/previewability.rs"]
+mod previewability;
+#[path = "approvals/redaction.rs"]
+mod redaction;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::routing::{delete, post};
+use axum::routing::{delete, patch, post, put};
 use axum::{Extension, Router, middleware};
 use http_body_util::BodyExt;
 use lar_api::approvals::{self, ApprovalsState};
@@ -51,6 +56,21 @@ fn api(state: &ApprovalsState, options: Option<ApiTokenOptions>, runs: Arc<Atomi
                 "restored"
             }),
         )
+        .route("/api/v1/links", post(redaction::change_link))
+        .route("/api/v1/apps/custom", post(previewability::must_stay_held))
+        .route(
+            "/api/v1/apps/custom/convert",
+            post(previewability::must_stay_held),
+        )
+        .route("/api/v1/apps/{id}/compose", put(previewability::must_stay_held))
+        .route("/api/v1/files/text", put(previewability::must_stay_held))
+        .route("/api/v1/files/upload", post(previewability::must_stay_held))
+        .route(
+            "/api/v1/files/uploads/{id}",
+            patch(previewability::must_stay_held),
+        )
+        .route("/api/v1/settings/wallpaper", put(previewability::must_stay_held))
+        .route("/api/v1/store/sources", post(previewability::must_stay_held))
         .route(
             "/api/v1/cloudflare/connect",
             post(move || async move {
@@ -277,7 +297,9 @@ async fn asking_before_every_change_wins_over_skipping_approval() {
 
 #[tokio::test]
 async fn cloudflare_connect_needs_approval_and_its_credentials_stay_private() {
-    let (state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
+    let (mut state, runs) = (state(), Arc::new(AtomicUsize::new(0)));
+    let notified = Arc::new(redaction::Notified::default());
+    state.hold = state.hold.with_notifier(notified.clone());
     let token = |opts| api(&state, Some(opts), runs.clone());
     let request = |approval: Option<&str>, credential: &str| {
         let mut req = Request::post("/api/v1/cloudflare/connect");
@@ -298,8 +320,14 @@ async fn cloudflare_connect_needs_approval_and_its_credentials_stay_private() {
     let list = Request::get(approvals::PREFIX).body(Body::empty()).unwrap();
     let (_, listed) = send(owner(&state), list).await;
     assert_eq!(listed[0]["path"], "/api/v1/cloudflare/connect");
-    assert!(listed[0]["body"].is_null());
+    assert_eq!(listed[0]["body"], r#"{"apiToken":"[hidden]"}"#);
     assert!(!listed.to_string().contains(secret));
+    let stored = state.list.execute(1).await.unwrap();
+    assert_eq!(stored.len(), 1);
+    assert!(!format!("{stored:?}").contains(secret));
+    let notified = format!("{:?}", notified.0.lock().unwrap());
+    assert!(notified.contains("/api/v1/cloudflare/connect"));
+    assert!(!notified.contains(secret));
 
     let simulated = ApiTokenOptions {
         simulate: true,
@@ -307,7 +335,7 @@ async fn cloudflare_connect_needs_approval_and_its_credentials_stay_private() {
     };
     let (_, preview) = send(token(simulated), request(None, secret)).await;
     assert_eq!(preview["needsApproval"], true);
-    assert!(preview["body"].is_null());
+    assert_eq!(preview["body"], r#"{"apiToken":"[hidden]"}"#);
     assert!(!preview.to_string().contains(secret));
     assert_eq!(runs.load(Ordering::SeqCst), 0);
 

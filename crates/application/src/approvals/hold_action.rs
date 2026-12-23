@@ -93,12 +93,20 @@ mod tests {
             Arc::new(FakeClock::default()),
         )
         .with_notifier(told.clone());
-        let action = HeldAction::new("DELETE", "/api/v1/apps/jellyfin", b"");
+        let action = HeldAction::new(
+            "DELETE",
+            "/api/v1/apps/photos?deleteData=true&token=approval-notification-fixture",
+            br#"{"password":"approval-notification-fixture"}"#,
+        );
         let first = hold.execute(1, 7, &action).await.unwrap();
         let again = hold.execute(1, 7, &action).await.unwrap();
         assert_eq!(first.id, again.id);
         let told = told.0.lock().unwrap();
         assert_eq!(told.len(), 1);
-        assert_eq!(told[0].param("path"), Some("/api/v1/apps/jellyfin"));
+        assert_eq!(
+            told[0].param("path"),
+            Some("/api/v1/apps/photos?deleteData=true&token=[hidden]")
+        );
+        assert!(!format!("{:?}", told[0]).contains("approval-notification-fixture"));
     }
 }

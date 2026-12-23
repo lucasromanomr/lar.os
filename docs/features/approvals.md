@@ -49,11 +49,12 @@ tapping a token in Settings › Agents & API.
 
 ### The flow
 
-1. The token sends the change. LarOS records the exact request (method, path with query,
-   body up to 64 KB) and answers `403` with code `approval_pending` and param `id`.
+1. The token sends the change. LarOS records a redacted preview and a fingerprint of the
+   request (method, path with query, body up to 64 KB) and answers `403` with code
+   `approval_pending` and param `id`.
    Sending the same request again while it waits returns the same id; no duplicate.
 2. The owner sees a prompt over whatever is open ("Claude Desktop asks to: Uninstall jellyfin
-   and delete its data", plus the exact request) with **Allow**, **Deny** and **Later**, and a
+   and delete its data", plus the redacted preview) with **Allow**, **Deny** and **Later**, and a
    notification (`agent_approval_requested`). The same requests, with past answers, are listed
    in Settings › Agents & API › Requests.
 3. Once allowed, the token repeats the **same** request with header
@@ -69,19 +70,48 @@ Answers to a repeated request:
 | denied | `403 approval_denied` |
 | unknown id, another token's, a different request, already used, or too old | `403 approval_invalid` |
 | body over 64 KB | `403 approval_body_too_large` (make it on the screen) |
+| preview omits what the owner needs to review | `403 approval_not_previewable` |
 
 ## Rules and edge cases
 
 - A request waits at most **10 minutes** for an answer, and an allowed one must be repeated
   within 10 minutes of the answer; after that it reads as *expired*.
 - An approval fits only the request it was made for: the server compares a SHA-256 of
-  method, path with query and body. Spending it is one atomic update, so two copies sent at
-  once cannot both run.
+  the original method, path with query and body bytes. Changing even one hidden byte makes
+  a different request. Spending an approval is one atomic update, so two copies sent at once
+  cannot both run.
 - Only the token's owner sees and answers its requests. The routes live under
   `/api/v1/account/approvals`, which no token can reach, so an agent cannot approve itself.
 - Revoking a token deletes its requests.
 - The order of layers: session or token → token scope and closed areas → members' limits →
   approvals. So a read-only token is refused before anything is held.
+
+### What the preview keeps
+
+- Credential values in JSON and query parameters appear as `[hidden]`. The preview keeps
+  ordinary fields, environment variable names and non-secret labels. JSON nulls and booleans
+  in credential fields remain visible. Environment override values are always hidden.
+- URLs keep their scheme, host and path. User information, query strings and fragments are
+  visibly masked where present. Webhook URLs show their origin and a hidden-path marker.
+  The cloud drive OAuth redirect is hidden in full.
+- The text editor preview and Compose commands mask individual credentials while showing the
+  surrounding text. Compose environment values are hidden while variable names stay visible.
+  Images, privileges, mounts, networks and ports must remain visible. Raw uploads and
+  wallpaper changes show the byte count. The converter hides pasted `docker run` text because
+  conversion itself makes no change. The prompt shows the entire preview in a scroll area.
+- LarOS rejects a held request whose preview cannot show what the owner would authorize.
+  This includes malformed queries, invalid or excessively nested JSON for sensitive changes
+  with structured bodies, unparseable URL fields in sensitive changes, and non-UTF-8 editor
+  contents. Compose must use unambiguous YAML with visible runtime settings. Anchors, aliases,
+  tags, inline content, configs or secrets, and block scalars or multi-line secret values can
+  prevent that. The request is refused before creating or using an approval or notifying the
+  owner, even when an old approval ID is supplied. Simulation still returns a masked preview.
+  Included or extended Compose files and runtime settings that depend on variable interpolation
+  also require making the change on the LarOS screen.
+- The migration cleared old request bodies and stripped queries from old request paths and
+  approval notifications in SQLite. It enables `secure_delete` for those updates. Old
+  fingerprints still work. Earlier WAL frames, database copies and already delivered
+  notifications may retain historical data.
 
 ## Where it lives
 

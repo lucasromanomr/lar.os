@@ -56,9 +56,10 @@ pub mod volumes;
 pub mod weather;
 pub mod wireguard;
 
+use axum::extract::{MatchedPath, Request};
 use axum::routing::{any, get};
 use axum::{Router, middleware};
-use tower_http::trace::{DefaultMakeSpan, MakeSpan, TraceLayer};
+use tower_http::trace::TraceLayer;
 
 pub use error::ApiError;
 pub use state::AppState;
@@ -199,12 +200,10 @@ pub fn router(state: AppState) -> Router {
     // Changes only from pages LarOS served itself (`cross_site::refuse_cross_site`).
     with_api_not_found(app)
         .layer(middleware::from_fn(cross_site::refuse_cross_site))
-        .layer(TraceLayer::new_for_http().make_span_with(|request: &axum::extract::Request| {
-            if gateway::private_entry_path(request.uri().path()) {
-                tracing::debug_span!("request", method = %request.method(), uri = request.uri().path(), version = ?request.version())
-            } else {
-                DefaultMakeSpan::new().make_span(request)
-            }
+        .layer(TraceLayer::new_for_http().make_span_with(|request: &Request| {
+            // Request targets can carry credentials, even before a route reaches the approval gate.
+            let route = request.extensions().get::<MatchedPath>().map(MatchedPath::as_str);
+            tracing::debug_span!("request", method = %request.method(), route, version = ?request.version())
         }))
 }
 
