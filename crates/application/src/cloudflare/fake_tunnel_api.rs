@@ -14,6 +14,7 @@ pub struct FakeApi {
     pub ingress: Mutex<Vec<(String, String)>>,
     pub records: Mutex<Vec<(String, DnsRecord)>>,
     pub fail_ingress: Mutex<Option<String>>,
+    pub fail_zones: Mutex<bool>,
     pub fail_dns_create: Mutex<bool>,
     pub fail_dns_delete: Mutex<bool>,
     pub fail_ingress_remove: Mutex<bool>,
@@ -33,6 +34,9 @@ impl FakeApi {
 #[async_trait]
 impl TunnelApi for FakeApi {
     async fn zones(&self, _: &ApiToken) -> Result<Vec<Zone>, DomainError> {
+        if *self.fail_zones.lock().unwrap() {
+            return Err(DomainError::Unavailable("cloudflare"));
+        }
         Ok(vec![Zone {
             id: "z1".into(),
             name: "example.com".into(),

@@ -59,7 +59,7 @@ use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
 use lar_api::desktop::DesktopState;
 use lar_api::disks::DisksState;
-use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::gateway::{GatewayState, TunnelGateway, Upstreams};
 use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
 use lar_api::media::MediaState;
@@ -82,7 +82,8 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
+    GetTunnel, ListPublications, Publish, RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetTunnel,
+    TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -146,7 +147,7 @@ use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash, LocalUploadSessions, SqliteSidebarStore};
-use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::gateway::{SqliteGateSessionStore, SqliteRouteRepository};
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
@@ -682,6 +683,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let proxy_trust = ProxyTrust::default();
     let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
     let app_address_store = Arc::new(SqliteAppAddressStore::new(db_for_tunnel.clone()));
+    let gate_sessions = Arc::new(SqliteGateSessionStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
     let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
     // cloudflared runs on the host network and hands every published name to the gateway.
@@ -708,6 +710,18 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         authenticate: authenticate.clone(),
         upstreams: Upstreams::default(),
         trust: proxy_trust.clone(),
+        tunnel: Some(TunnelGateway::new(
+            ResolveTunnelHost::new(
+                app_address_store.clone(),
+                publication_store.clone(),
+                routes.clone(),
+                apps.runtime.repo.clone(),
+                config.addr.port(),
+            ),
+            gate_sessions,
+            clock.clone(),
+            tokens.clone(),
+        )),
     };
     // Loopback listeners Tailscale forwards published apps to; each serves one route.
     let exposure_listeners = Arc::new(exposure_listeners::LoopbackListeners::new(

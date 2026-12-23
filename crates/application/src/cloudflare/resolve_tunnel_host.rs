@@ -5,9 +5,10 @@ use std::sync::Arc;
 use lar_domain::DomainError;
 use lar_domain::apps::AppRepository;
 use lar_domain::cloudflare::{
-    AppAddressStore, PublicationStore, TunnelHost, app_addresses, parse_tunnel_host, resolve_tunnel_host,
+    AppAddressScope, AppAddressStore, PublicationStore, TunnelHost, app_addresses, parse_tunnel_host,
+    resolve_tunnel_host,
 };
-use lar_domain::gateway::RouteRepository;
+use lar_domain::gateway::{Hostname, Route, RouteRepository};
 
 /// Resolves trusted tunnel traffic from stored configuration, without changing
 /// dispatch. The gateway must call this only for requests verified as tunnel traffic.
@@ -46,26 +47,35 @@ impl ResolveTunnelHost {
 
     /// Classifies the request host. Store errors propagate so the gateway can fail closed.
     pub async fn execute(&self, raw_host: &str) -> Result<TunnelHost, DomainError> {
-        let Some(settings) = self.settings.load().await? else {
+        let Some(scope) = self.scope().await? else {
             return Ok(TunnelHost::Disabled);
         };
         let Some(host) = parse_tunnel_host(raw_host) else {
             return Ok(TunnelHost::InvalidHost);
         };
-        if let Some(route) = self.routes.find_enabled(&host).await? {
+        self.resolve(&scope, &host).await
+    }
+
+    /// Reads the active scope once so a request can use it for all its checks.
+    pub async fn scope(&self) -> Result<Option<AppAddressScope>, DomainError> {
+        Ok(self.settings.load().await?.map(|settings| settings.scope))
+    }
+
+    /// Resolves a validated host using the request's active scope.
+    pub async fn resolve(&self, scope: &AppAddressScope, host: &Hostname) -> Result<TunnelHost, DomainError> {
+        if let Some(route) = self.routes.find_enabled(host).await? {
             return Ok(TunnelHost::ExplicitRoute(route));
         }
 
-        let scope = &settings.scope;
         let publications = self.publications.list().await?;
-        let routes = if scope.contains(&host) {
+        let routes = if scope.contains(host) {
             self.routes.list().await?
         } else {
             Vec::new()
         };
         // Only candidate names need an installed-app scan. Read fresh rows so
         // installs, removals and setting changes are visible on the next request.
-        let addresses = if scope.may_name_app(&host) {
+        let addresses = if scope.may_name_app(host) {
             app_addresses(
                 scope,
                 &self.apps.list().await?,
@@ -77,12 +87,33 @@ impl ResolveTunnelHost {
             Default::default()
         };
         Ok(resolve_tunnel_host(
-            &host,
+            host,
             scope,
             &routes,
             &publications,
             addresses,
         ))
+    }
+
+    /// Whether an enabled gated route was explicitly published in the active zone.
+    pub async fn is_published_gate(
+        &self,
+        scope: &AppAddressScope,
+        route: &Route,
+    ) -> Result<bool, DomainError> {
+        if !route.enabled || !route.gate || !scope.contains(&route.hostname) {
+            return Ok(false);
+        }
+        let publications = self.publications.list().await?;
+        let Some(chosen) = publications
+            .iter()
+            .find(|p| p.route_id.is_none() && &p.hostname == scope.laros_name())
+        else {
+            return Ok(false);
+        };
+        Ok(publications.iter().any(|p| {
+            p.route_id == Some(route.id) && p.hostname == route.hostname && p.zone_id == chosen.zone_id
+        }))
     }
 }
 

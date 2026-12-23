@@ -65,6 +65,22 @@ impl GetAppAddresses {
     pub async fn execute(&self) -> Result<AppAddressesState, DomainError> {
         let settings = self.settings.load().await?;
         let publications = self.publications.list().await?;
+        if let Some(settings) = settings {
+            let chosen = settings.scope.laros_name().clone();
+            return Ok(AppAddressesState {
+                choices: vec![chosen.clone()],
+                chosen: Some(chosen),
+                addresses: app_addresses(
+                    &settings.scope,
+                    &self.apps.list().await?,
+                    &self.routes.list().await?,
+                    &publications,
+                    self.laros_port,
+                )?
+                .into_values()
+                .collect(),
+            });
+        }
         let zones = match self.tokens.load_cloudflare_token().await? {
             Some(token) => self.api.zones(&token).await?,
             None => Vec::new(),
@@ -79,24 +95,11 @@ impl GetAppAddresses {
                 Some(p.hostname.clone())
             })
             .collect();
-        let mut state = AppAddressesState {
+        Ok(AppAddressesState {
             chosen: None,
             choices,
             addresses: Vec::new(),
-        };
-        if let Some(settings) = settings {
-            state.addresses = app_addresses(
-                &settings.scope,
-                &self.apps.list().await?,
-                &self.routes.list().await?,
-                &publications,
-                self.laros_port,
-            )?
-            .into_values()
-            .collect();
-            state.chosen = Some(settings.scope.laros_name().clone());
-        }
-        Ok(state)
+        })
     }
 }
 
@@ -145,7 +148,9 @@ mod tests {
         assert_eq!(off.choices, std::slice::from_ref(&chosen));
         assert!(off.addresses.is_empty());
         enable(&w).execute(&chosen, None, false).await.unwrap();
+        *w.api.fail_zones.lock().unwrap() = true;
         let on = get.execute().await.unwrap();
+        assert_eq!(on.choices, std::slice::from_ref(&chosen));
         assert_eq!(on.chosen, Some(chosen));
         assert_eq!(on.addresses.len(), 1);
         assert_eq!(on.addresses[0].hostname.as_str(), "notes-lar.example.com");

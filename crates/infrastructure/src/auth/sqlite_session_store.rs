@@ -2,8 +2,7 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::auth::{Role, SessionStore, SessionToken, User, Username};
-use sha2::{Digest, Sha256};
+use lar_domain::auth::{Role, SessionDigest, SessionStore, SessionToken, User, Username};
 use sqlx::SqlitePool;
 
 /// Sessions in the `auth_sessions` table, keyed by the SHA-256 of the token.
@@ -20,7 +19,7 @@ impl SqliteSessionStore {
 
 /// The SHA-256 of a token: the only form sessions are stored in.
 pub(crate) fn token_hash(token: &SessionToken) -> Vec<u8> {
-    Sha256::digest(token.as_bytes()).to_vec()
+    SessionDigest::of(token).as_bytes().to_vec()
 }
 
 /// Unix seconds; times before 1970 read as 0.

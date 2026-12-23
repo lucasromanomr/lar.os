@@ -58,7 +58,7 @@ pub mod wireguard;
 
 use axum::routing::{any, get};
 use axum::{Router, middleware};
-use tower_http::trace::TraceLayer;
+use tower_http::trace::{DefaultMakeSpan, MakeSpan, TraceLayer};
 
 pub use error::ApiError;
 pub use state::AppState;
@@ -199,7 +199,13 @@ pub fn router(state: AppState) -> Router {
     // Changes only from pages LarOS served itself (`cross_site::refuse_cross_site`).
     with_api_not_found(app)
         .layer(middleware::from_fn(cross_site::refuse_cross_site))
-        .layer(TraceLayer::new_for_http())
+        .layer(TraceLayer::new_for_http().make_span_with(|request: &axum::extract::Request| {
+            if gateway::private_entry_path(request.uri().path()) {
+                tracing::debug_span!("request", method = %request.method(), uri = request.uri().path(), version = ?request.version())
+            } else {
+                DefaultMakeSpan::new().make_span(request)
+            }
+        }))
 }
 
 /// Unknown paths under `/api` answer a JSON 404, never the web UI's
