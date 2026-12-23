@@ -1,8 +1,10 @@
 # Connect Cloudflare
 
 In Settings › Remote access, **Connect to Cloudflare** starts one guided
-connection. Sign in when the build supports it or paste a Cloudflare API key
-once. LarOS asks for an account or a tunnel only when a choice is needed.
+connection. Sign in with a Cloudflare account or paste a Cloudflare API key
+once. For now, sign-in works only for members of the Cloudflare account that
+owns the LarOS client. Everyone else uses a key. LarOS asks for an account or
+a tunnel only when a choice is needed.
 Manual connector tokens and the previous two-part setup are under **Advanced**.
 
 An administrator can give LarOS a single Cloudflare API token at
@@ -114,7 +116,11 @@ grant. A restored backup may require a new Cloudflare sign-in. A settings
 export excludes the grant. A factory reset starts with an empty database and
 retains the old database in its reset backup.
 
-OAuth sign-in is available only in builds with a configured client identifier.
+LarOS uses one OAuth client registered with Cloudflare for all installations.
+Its identifier is public and part of the build. The client has no secret. Until
+it is made public on Cloudflare, only members of the account that owns it can
+sign in. Other people connect with an API key. A build without a client
+identifier offers only the key.
 Cloudflare's third-party OAuth behavior is not a published API contract.
 Pasted API keys remain supported. Saving a key or a new grant replaces the
 old credential, and LarOS attempts to revoke any previous grant. If Cloudflare

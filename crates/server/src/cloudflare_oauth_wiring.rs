@@ -14,8 +14,9 @@ use lar_infrastructure::auth::{OsTokenSource, SystemClock};
 use lar_infrastructure::cloudflare::{CloudflareOAuthConfig, CloudflareOAuthHttp, SqliteCredentialStore};
 use tokio_util::sync::CancellationToken;
 
-/// Build-time identifier for the registered public OAuth client.
-const CLIENT_ID: &str = "";
+/// The LarOS client registered with Cloudflare. It is public and safe to keep in the code: every
+/// sign-in link shows it, it has no secret, and each sign-in depends on PKCE and the fixed redirect.
+const CLIENT_ID: &str = "bb73203bdde8b75c4c520583d3600de9";
 const REDIRECT_URI: &str = "https://larosapp.lucasromano.me/connect/cloudflare/";
 const ISSUER: &str = "https://dash.cloudflare.com";
 
