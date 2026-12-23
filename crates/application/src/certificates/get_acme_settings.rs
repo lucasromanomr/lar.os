@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore};
+use lar_domain::cloudflare::{CloudflareCredential, CredentialKind};
 
 /// What the UI shows about the domain setup. The token itself never comes back.
 #[derive(Debug, Clone)]
@@ -16,6 +17,7 @@ pub struct AcmeOverview {
 #[derive(Clone)]
 pub struct GetAcmeSettings {
     store: Arc<dyn AcmeSettingsStore>,
+    credential: Arc<dyn CloudflareCredential>,
 }
 
 impl std::fmt::Debug for GetAcmeSettings {
@@ -25,14 +27,14 @@ impl std::fmt::Debug for GetAcmeSettings {
 }
 
 impl GetAcmeSettings {
-    pub fn new(store: Arc<dyn AcmeSettingsStore>) -> Self {
-        Self { store }
+    pub fn new(store: Arc<dyn AcmeSettingsStore>, credential: Arc<dyn CloudflareCredential>) -> Self {
+        Self { store, credential }
     }
 
     pub async fn execute(&self) -> Result<AcmeOverview, DomainError> {
         Ok(AcmeOverview {
             settings: self.store.load().await?,
-            cloudflare_token_saved: self.store.load_cloudflare_token().await?.is_some(),
+            cloudflare_token_saved: self.credential.status().await?.kind != CredentialKind::None,
         })
     }
 }

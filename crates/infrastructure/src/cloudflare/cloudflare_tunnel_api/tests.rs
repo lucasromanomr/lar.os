@@ -4,7 +4,10 @@
 
 use std::sync::{Arc, Mutex as StdMutex};
 
-use serde_json::json;
+use lar_domain::certificates::ApiToken;
+use lar_domain::cloudflare::{TunnelApi, TunnelToken};
+use lar_domain::gateway::Hostname;
+use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::*;
@@ -40,6 +43,15 @@ async fn fake_api(bodies: Vec<(u16, &'static str)>) -> (String, Arc<StdMutex<Vec
                     }
                 }
             };
+            let auth = format!("Bearer {}", token().expose());
+            assert!(
+                request
+                    .0
+                    .lines()
+                    .any(|line| line.split_once(':').is_some_and(|(name, value)| {
+                        name.eq_ignore_ascii_case("authorization") && value.trim() == auth
+                    }))
+            );
             let line = request.0.lines().next().unwrap_or_default();
             let mut entry = line.rsplit_once(' ').unwrap().0.to_owned();
             if !request.1.is_empty() {
@@ -57,7 +69,7 @@ async fn fake_api(bodies: Vec<(u16, &'static str)>) -> (String, Arc<StdMutex<Vec
 }
 
 fn token() -> ApiToken {
-    ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap()
+    ApiToken::from_grant(&"fixture.oauth~+/=".repeat(20)).unwrap()
 }
 
 fn tunnel() -> TunnelToken {
@@ -114,7 +126,7 @@ async fn zones_records_and_connections() {
         (200, r#"{"success":true,"result":{"id":"r10"}}"#),
         (
             200,
-            r#"{"success":true,"result":{"id":"t","connections":[{},{}]}}"#,
+            r#"{"success":true,"result":{"id":"t","name":"LarOS\u0000 Home","connections":[{},{}]}}"#,
         ),
         (
             404,
@@ -142,7 +154,9 @@ async fn zones_records_and_connections() {
         .await
         .unwrap();
     assert_eq!(id, "r10");
-    assert_eq!(api.connections(&token(), &tunnel()).await.unwrap(), 2);
+    let details = api.details(&token(), &tunnel()).await.unwrap();
+    assert_eq!(details.connections, 2);
+    assert_eq!(details.name.unwrap().as_str(), "LarOS Home");
     api.delete_record(&token(), "z1", "gone").await.unwrap();
     let seen = seen.lock().unwrap();
     assert_eq!(seen[0], "GET /zones?per_page=50");
@@ -277,3 +291,5 @@ async fn adoption_and_restore_keep_the_position_access_and_unrelated_config() {
 
 mod cleanup;
 mod setup;
+
+mod http_policy;

@@ -40,7 +40,7 @@ pub struct SetupZone {
 pub struct AppAddressSetup {
     /// A tunnel must be saved before discovery.
     pub missing_tunnel: bool,
-    /// The Cloudflare API token must be saved before discovery.
+    /// No usable Cloudflare credential is available for discovery.
     pub missing_token: bool,
     /// The visible zones, including any unsupported zone.
     pub zones: Vec<SetupZone>,
@@ -59,10 +59,10 @@ impl GetAppAddressSetup {
         Self { remote, publications }
     }
 
-    /// Makes no Cloudflare calls until both prerequisites are saved.
+    /// Waits for a saved tunnel and a usable credential before remote discovery.
     pub async fn execute(&self) -> Result<AppAddressSetup, DomainError> {
         let remote = &self.remote;
-        let token = remote.tokens.token().await?;
+        let token = remote.discovery_token().await?;
         let tunnel = remote.tunnels.load().await?;
         let mut setup = AppAddressSetup {
             missing_tunnel: tunnel.is_none(),

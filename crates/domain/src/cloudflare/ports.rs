@@ -54,6 +54,15 @@ impl std::fmt::Debug for NewIngress {
     }
 }
 
+/// Status fields returned together by the Cloudflare tunnel detail endpoint.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TunnelDetails {
+    /// The tunnel's display name when the API includes it.
+    pub name: Option<super::CloudflareDisplayName>,
+    /// Open connections between the connector and Cloudflare.
+    pub connections: u32,
+}
+
 /// Port: the parts of the Cloudflare API publishing uses. `token` is the API
 /// token; `tunnel` says which account and tunnel.
 #[async_trait]
@@ -66,8 +75,8 @@ pub trait TunnelApi: Send + Sync {
     }
     /// Fails with `Invalid` when the token cannot read the tunnel's configuration.
     async fn check_tunnel(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<(), DomainError>;
-    /// Open connections between the connector and Cloudflare.
-    async fn connections(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<u32, DomainError>;
+    /// Reads the tunnel name and open connection count in one request.
+    async fn details(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<TunnelDetails, DomainError>;
     /// Distinct connected clients, independent of how many edge connections each opened.
     async fn connected_clients(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<usize, DomainError>;
     /// Adds (or replaces) the ingress rule for `hostname`, keeping the catch-all last.

@@ -150,3 +150,32 @@ async fn refuses_other_files() {
         Some("settings_transfer_not_a_file")
     );
 }
+
+#[tokio::test]
+async fn settings_export_excludes_the_oauth_grant_and_discards_its_payload() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = server(dir.path(), "source").await;
+    let access = "fixture.oauth.export.access";
+    let refresh = "fixture.oauth.export.refresh";
+    sqlx::query(
+        "INSERT INTO cloudflare_oauth_grant (id, access_token, refresh_token, expires_at, obtained_at)
+         VALUES (1, ?, ?, 3600000, 0)",
+    )
+    .bind(access)
+    .bind(refresh)
+    .execute(&source.pool)
+    .await
+    .unwrap();
+    let file = source.export().await.unwrap();
+    for marker in ["cloudflare_oauth_grant", access, refresh] {
+        assert!(
+            !file
+                .windows(marker.len())
+                .any(|window| window == marker.as_bytes())
+        );
+    }
+    assert_eq!(
+        count(&source.pool, "SELECT COUNT(*) FROM cloudflare_oauth_grant").await,
+        1
+    );
+}

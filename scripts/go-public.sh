@@ -31,7 +31,7 @@ ask "Apply them?" && gh api -X PATCH "repos/$REPO" \
   -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY \
   -F delete_branch_on_merge=true -F has_issues=true -F has_wiki=false -F has_projects=false \
   -f description="LarOS: a home server in Rust for Raspberry Pi and PCs, with a macOS/iOS-style web interface" \
-  -f homepage="https://$OWNER.github.io/$NEW/" --jq '"settings applied to " + .full_name'
+  -f homepage="https://larosapp.lucasromano.me/" --jq '"settings applied to " + .full_name'
 
 say "3. Actions: allowed, read-only token by default, cannot approve pull requests"
 ask "Apply them?" && {
@@ -58,7 +58,7 @@ say "5b. GitHub Pages for the project page (site/, published by .github/workflow
 ask "Turn Pages on?" && {
   gh api -X POST "repos/$REPO/pages" -f build_type=workflow >/dev/null 2>&1 ||
     gh api -X PUT "repos/$REPO/pages" -f build_type=workflow >/dev/null
-  gh workflow run pages.yml --repo "$REPO" && echo "Pages on: https://$OWNER.github.io/$NEW/ (first publish takes a minute)"
+  gh workflow run pages.yml --repo "$REPO" && echo "Pages on: https://larosapp.lucasromano.me/ (first publish takes a minute)"
 }
 
 say "6. Protect main: PR required, your approval as code owner, checks server + web, no force-push"

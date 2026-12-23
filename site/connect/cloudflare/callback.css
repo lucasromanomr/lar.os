@@ -1,0 +1,55 @@
+:root {
+  color-scheme: light dark;
+  font: 1rem/1.55 system-ui, sans-serif;
+  color: CanvasText;
+  background: Canvas;
+}
+
+body {
+  margin: 0;
+  padding: clamp(1rem, 5vw, 3rem);
+}
+
+main {
+  max-inline-size: 37rem;
+  margin: min(8vh, 4rem) auto 0;
+}
+
+h1 {
+  font-size: clamp(1.65rem, 6vw, 2.5rem);
+  line-height: 1.12;
+}
+
+label {
+  display: block;
+  margin-block: 1.5rem 0.4rem;
+  font-weight: 650;
+}
+
+textarea,
+button {
+  box-sizing: border-box;
+  border: 1px solid GrayText;
+  border-radius: 0.6rem;
+  font: inherit;
+}
+
+textarea {
+  inline-size: 100%;
+  padding: 0.7rem;
+  resize: vertical;
+  font-family: ui-monospace, monospace;
+}
+
+button {
+  margin-block-start: 0.65rem;
+  min-block-size: 2.75rem;
+  padding-inline: 1rem;
+  color: ButtonText;
+  background: ButtonFace;
+}
+
+:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 3px;
+}

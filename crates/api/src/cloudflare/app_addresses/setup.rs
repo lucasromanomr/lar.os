@@ -61,7 +61,7 @@ pub struct AppAddressSetupZoneDto {
 pub struct AppAddressSetupDto {
     /// Whether the tunnel still needs to be saved.
     pub missing_tunnel: bool,
-    /// Whether the API token still needs to be saved.
+    /// Whether a usable Cloudflare credential is missing.
     pub missing_token: bool,
     /// Visible zones, including unsupported zones.
     pub zones: Vec<AppAddressSetupZoneDto>,

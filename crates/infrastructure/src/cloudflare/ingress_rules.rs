@@ -123,6 +123,32 @@ mod tests {
     const WILDCARD: &str = "*.example.com";
 
     #[test]
+    fn rules_keep_the_catch_all_last() {
+        let mut rules = Vec::new();
+        add_specific(&mut rules, "a.example.com", "http://127.0.0.1:3000");
+        assert_eq!(
+            rules,
+            vec![
+                json!({"hostname": "a.example.com", "service": "http://127.0.0.1:3000"}),
+                json!({"service": CATCH_ALL}),
+            ]
+        );
+        let custom =
+            json!({"hostname": "ssh.example.com", "service": "ssh://localhost:22", "originRequest": {}});
+        let mut rules = vec![custom.clone(), json!({"service": "http_status:503"})];
+        add_specific(&mut rules, "b.example.com", "http://127.0.0.1:3000");
+        assert_eq!(hostname_of(&rules[0]), Some("b.example.com"));
+        assert_eq!(rules[1], custom);
+        assert_eq!(rules[2], json!({"service": "http_status:503"}));
+        assert_eq!(rules.len(), 3);
+
+        add_specific(&mut rules, "B.example.com", "http://127.0.0.1:4000");
+        assert_eq!(rules.len(), 3);
+        remove_specific(&mut rules, "b.example.com");
+        assert_eq!(rules, vec![custom, json!({"service": "http_status:503"})]);
+    }
+
+    #[test]
     fn specific_rules_and_catch_all_keep_their_order_around_the_wildcard() {
         let specific = json!({"hostname": "home.example.com", "service": ORIGIN, "originRequest": {}});
         let fallback = json!({"service": "http_status:503"});

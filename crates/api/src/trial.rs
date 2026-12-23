@@ -44,7 +44,7 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   `POST /api/v1/shares/setup` edits the `smb.conf` the previous installation serves from.
 /// - **Tailscale**: every write. The client and its `serve` config belong to
 ///   the machine, and the previous installation can drive the same `tailscaled`.
-/// - **Cloudflare**: connect can provision a tunnel and start its connector.
+/// - **Cloudflare**: connect and OAuth sign-in can provision a tunnel and start its connector.
 /// - **SSH**: every write. Starting, stopping or limiting `sshd` changes how
 ///   everyone reaches the machine, the previous installation's owner included.
 /// - **WireGuard**: every write. LarOS's VPN adds an interface, firewall
@@ -58,7 +58,14 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   LarOS's own record, so they stay allowed.
 /// - **App addresses**: enabling or disabling changes the tunnel's public ingress.
 pub fn is_machine_wide(method: &Method, path: &str) -> bool {
-    if method == Method::POST && path == "/api/v1/cloudflare/connect" {
+    if method == Method::POST
+        && matches!(
+            path,
+            "/api/v1/cloudflare/connect"
+                | "/api/v1/cloudflare/oauth/start"
+                | "/api/v1/cloudflare/oauth/finish"
+        )
+    {
         return true;
     }
     if !is_write(method) {
@@ -105,6 +112,17 @@ fn under<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cloudflare_sign_in_is_refused_but_oauth_disconnect_is_allowed() {
+        for route in [
+            "/api/v1/cloudflare/oauth/start",
+            "/api/v1/cloudflare/oauth/finish",
+        ] {
+            assert!(is_machine_wide(&Method::POST, route));
+        }
+        assert!(!is_machine_wide(&Method::DELETE, "/api/v1/cloudflare/oauth"));
+    }
 
     #[test]
     fn ups_setup_is_refused_but_its_settings_are_not() {

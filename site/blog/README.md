@@ -1,8 +1,8 @@
 # LarOS blog
 
 The blog publishes project updates and walkthroughs in English and
-Brazilian Portuguese. [Live blog](https://lucasromanomr.github.io/lar.os/blog/) ·
-[Project website](https://lucasromanomr.github.io/lar.os/) · [Site development guide](../README.md)
+Brazilian Portuguese. [Live blog](https://larosapp.lucasromano.me/blog/) ·
+[Project website](https://larosapp.lucasromano.me/) · [Site development guide](../README.md)
 
 ## Add a post
 

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::TunnelToken;
+use lar_domain::cloudflare::{CloudflareDisplayName, TunnelDetails, TunnelToken};
 use serde::Deserialize;
 
 use super::CloudflareTunnelApi;
@@ -76,10 +76,10 @@ impl CloudflareTunnelApi {
             .bearer_auth(token.expose())
             .send()
             .await
-            .map_err(|e| unreachable(e.to_string()))?;
+            .map_err(|_| unreachable("API request failed"))?;
         let status = res.status();
         if status.is_server_error() {
-            return Err(unreachable(status.to_string()));
+            return Err(unreachable("API request failed"));
         }
         if matches!(status.as_u16(), 401 | 403) {
             return Err(permission_denied());
@@ -99,25 +99,19 @@ impl CloudflareTunnelApi {
         {
             return Err(resource.error());
         }
-        let body = body.map_err(|e| {
+        let body = body.map_err(|_| {
             if status.is_success() {
-                unreachable(e.to_string())
+                unreachable("invalid API response")
             } else {
-                DomainError::external("cloudflare", e)
+                DomainError::external("cloudflare", "invalid API response")
             }
         })?;
         match body.result {
-            Some(result) if body.success => Ok((
+            Some(result) if status.is_success() && body.success => Ok((
                 result,
                 body.result_info.and_then(|info| info.total_pages).unwrap_or(1),
             )),
-            _ => {
-                let message = body
-                    .errors
-                    .first()
-                    .map_or_else(|| status.to_string(), |e| e.message.clone());
-                Err(DomainError::external("cloudflare", message))
-            }
+            _ => Err(DomainError::external("cloudflare", "API request was refused")),
         }
     }
 
@@ -138,7 +132,7 @@ fn permission_denied() -> DomainError {
     )
 }
 
-fn unreachable(reason: String) -> DomainError {
+fn unreachable(reason: &'static str) -> DomainError {
     DomainError::unavailable_rule("cloudflare_unreachable", reason)
 }
 
@@ -154,7 +148,6 @@ struct Envelope<T> {
 #[derive(Deserialize)]
 struct ApiMessage {
     code: Option<u32>,
-    message: String,
 }
 
 #[derive(Deserialize)]
@@ -164,6 +157,7 @@ struct ResultInfo {
 
 #[derive(Deserialize)]
 pub(super) struct Tunnel {
+    name: Option<String>,
     #[serde(default)]
     connections: Vec<ConnectionRow>,
 }
@@ -176,8 +170,11 @@ struct ConnectionRow {
 }
 
 impl Tunnel {
-    pub(super) fn connection_count(&self) -> u32 {
-        u32::try_from(self.connections.len()).unwrap_or(u32::MAX)
+    pub(super) fn details(self) -> TunnelDetails {
+        TunnelDetails {
+            name: self.name.as_deref().and_then(CloudflareDisplayName::new),
+            connections: u32::try_from(self.connections.len()).unwrap_or(u32::MAX),
+        }
     }
 
     pub(super) fn connected_clients(self) -> Result<usize, DomainError> {

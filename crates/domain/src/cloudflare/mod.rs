@@ -6,6 +6,8 @@ mod app_address_scope;
 mod app_address_store;
 mod connector;
 mod credential;
+mod display_name;
+mod oauth;
 mod ports;
 mod publication;
 mod tunnel_admin;
@@ -19,12 +21,16 @@ pub use app_address_ingress::{is_laros_origin, names_host, unpublished_origin_na
 pub use app_address_scope::AppAddressScope;
 pub use app_address_store::{AppAddressSettings, AppAddressStore};
 pub use connector::{ConnectorState, TunnelConnector};
-pub use credential::CloudflareCredential;
-pub use ports::{IngressRule, IngressSnapshot, NewIngress, PublicationStore, TunnelApi};
+pub use credential::{
+    CloudflareCredential, CloudflareCredentialStore, CredentialKind, CredentialStatus, SavedCredential,
+};
+pub use display_name::CloudflareDisplayName;
+pub use oauth::{CloudflareOAuth, OAUTH_SCOPES, OAuthGrant, OAuthTokens, RefreshOutcome, RefreshToken};
+pub use ports::{IngressRule, IngressSnapshot, NewIngress, PublicationStore, TunnelApi, TunnelDetails};
 pub use publication::{NewPublication, Publication};
 pub use tunnel_admin::{AccountTunnel, AccountZone, TunnelAccount, TunnelAdmin};
 pub use tunnel_host::{AppAddress, TunnelHost, app_addresses, parse_tunnel_host, resolve_tunnel_host};
 pub use tunnel_origin::reaches_laros;
-pub use tunnel_store::TunnelStore;
+pub use tunnel_store::{SavedTunnel, TunnelStore};
 pub use tunnel_token::TunnelToken;
 pub use zone::{DnsRecord, Zone, zone_for};

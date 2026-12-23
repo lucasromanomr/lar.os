@@ -106,7 +106,7 @@ impl GetAppAddresses {
 
     async fn choices(&self, publications: &[Publication]) -> Result<Vec<AppAddressChoice>, DomainError> {
         let remote = &self.remote;
-        let Some(token) = remote.tokens.token().await? else {
+        let Some(token) = remote.discovery_token().await? else {
             return Ok(Vec::new());
         };
         let zones = remote.api.zones(&token).await?;

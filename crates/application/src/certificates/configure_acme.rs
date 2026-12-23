@@ -4,12 +4,14 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ChallengeMethod};
+use lar_domain::cloudflare::{CloudflareCredential, CredentialKind};
 
 /// Use case: save the owner's domain and how to prove it. DNS-01 needs the
 /// Cloudflare token first, so the next issuance cannot fail for lack of it.
 #[derive(Clone)]
 pub struct ConfigureAcme {
     store: Arc<dyn AcmeSettingsStore>,
+    credential: Arc<dyn CloudflareCredential>,
 }
 
 impl std::fmt::Debug for ConfigureAcme {
@@ -19,12 +21,14 @@ impl std::fmt::Debug for ConfigureAcme {
 }
 
 impl ConfigureAcme {
-    pub fn new(store: Arc<dyn AcmeSettingsStore>) -> Self {
-        Self { store }
+    pub fn new(store: Arc<dyn AcmeSettingsStore>, credential: Arc<dyn CloudflareCredential>) -> Self {
+        Self { store, credential }
     }
 
     pub async fn execute(&self, settings: AcmeSettings) -> Result<AcmeSettings, DomainError> {
-        if settings.method == ChallengeMethod::Dns01 && self.store.load_cloudflare_token().await?.is_none() {
+        if settings.method == ChallengeMethod::Dns01
+            && self.credential.status().await?.kind == CredentialKind::None
+        {
             return Err(DomainError::Invalid(
                 "save a Cloudflare API token before choosing the DNS check".into(),
             ));
@@ -49,7 +53,7 @@ mod tests {
     #[tokio::test]
     async fn dns01_needs_a_token() {
         let f = Fakes::default();
-        let configure = ConfigureAcme::new(f.acme_store.clone());
+        let configure = ConfigureAcme::new(f.acme_store.clone(), f.acme_store.clone());
         assert!(matches!(
             configure.execute(settings(ChallengeMethod::Dns01)).await,
             Err(DomainError::Invalid(_))
@@ -59,7 +63,7 @@ mod tests {
             .await
             .unwrap();
         f.acme_store
-            .save_cloudflare_token(&ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap())
+            .replace_key(&ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap())
             .await
             .unwrap();
         configure.execute(settings(ChallengeMethod::Dns01)).await.unwrap();

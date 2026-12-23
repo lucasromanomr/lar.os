@@ -10,7 +10,7 @@ export type AppAddressSetupDto = {
  */
 missingTunnel: boolean, 
 /**
- * Whether the API token still needs to be saved.
+ * Whether a usable Cloudflare credential is missing.
  */
 missingToken: boolean, 
 /**

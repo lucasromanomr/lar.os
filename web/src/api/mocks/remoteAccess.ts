@@ -35,14 +35,14 @@ let tailscaleSettings: TailscaleSettingsDto = {
   saved: true, hasKey: true, hostname: "laros", ssh: false, exitNode: false, advertiseLan: true, sshNeedsTailnet: false,
 };
 let exposures: ExposureDto[] = [{ id: 1, routeId: 1, mode: "tailnet", port: 8443, active: true }];
-let tunnel: TunnelDto = { configured: true, tunnelId: "6ff42ae2-765d-4adf-8112-31c55c1551ef", connector: "running", apiTokenConfigured: true, connections: 4, createdByLaros: false };
+let tunnel: TunnelDto = { configured: true, tunnelId: "6ff42ae2-765d-4adf-8112-31c55c1551ef", tunnelName: "LarOS Home", accountName: "Home account", connector: "running", apiTokenConfigured: true, credential: "apiKey", reconnectNeeded: false, oauthAvailable: false, connections: 4, createdByLaros: false };
 let publications: PublicationDto[] = [
   { id: 1, hostname: "laros.example.com", url: "https://laros.example.com", routeId: null, createdRoute: false, createdDnsRecord: true },
   { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
 ];
 const mockConfig = new URLSearchParams(globalThis.location?.search);
 if (mockConfig.get("mockCloudflare") === "empty") {
-  tunnel = { configured: false, tunnelId: null, connector: "absent", apiTokenConfigured: false, connections: null, createdByLaros: false };
+  tunnel = { configured: false, tunnelId: null, tunnelName: null, accountName: null, connector: "absent", apiTokenConfigured: false, credential: "none", reconnectNeeded: false, oauthAvailable: false, connections: null, createdByLaros: false };
   acme = { ...acme, cloudflareTokenSaved: false };
   publications = [];
 }
@@ -69,7 +69,11 @@ function certificatesRoute(method: string, path: string, body: Body): Response |
     return json(200, acme);
   }
   if (path === "/api/v1/certificates/acme/issue") return new Response(null, { status: 202 });
-  if (path === "/api/v1/certificates/dns/cloudflare") return (acme = { ...acme, cloudflareTokenSaved: true }), noContent();
+  if (path === "/api/v1/certificates/dns/cloudflare") {
+    acme = { ...acme, cloudflareTokenSaved: true };
+    tunnel = { ...tunnel, apiTokenConfigured: true, credential: "apiKey", reconnectNeeded: false, tunnelName: tunnel.configured ? "LarOS Home" : null };
+    return noContent();
+  }
   return undefined;
 }
 
@@ -98,9 +102,9 @@ function tailscaleRoute(method: string, path: string, body: Body): Response | un
 
 function cloudflareRoute(method: string, path: string, body: Body): Response | undefined {
   if (path === "/api/v1/cloudflare/tunnel") {
-    if (method === "PUT") tunnel = { ...tunnel, configured: true, connector: "running", connections: 4 };
-    if (method === "DELETE") return (tunnel = { ...tunnel, configured: false, tunnelId: null, connector: "absent", connections: null, createdByLaros: false }), noContent();
-    return json(200, { ...tunnel, apiTokenConfigured: acme.cloudflareTokenSaved });
+    if (method === "PUT") tunnel = { ...tunnel, configured: true, connector: "running", accountName: null, tunnelName: tunnel.apiTokenConfigured ? "LarOS Home" : null, connections: 4 };
+    if (method === "DELETE") return (tunnel = { ...tunnel, configured: false, tunnelId: null, tunnelName: null, accountName: null, connector: "absent", connections: null, createdByLaros: false }), noContent();
+    return json(200, tunnel);
   }
   if (path === "/api/v1/cloudflare/publications") {
     if (method === "GET") return json(200, publications);
@@ -124,6 +128,6 @@ export const remoteAccessMock: MockRoute = (method, url, body) => {
   const path = url.pathname;
   if (path === "/api/v1/gateway/routes" && method === "GET") return json(200, routes);
   const fields = (body ?? {}) as Body;
-  return mockAppAddressRoute(method, url, fields, { tunnel: tunnel.configured, token: acme.cloudflareTokenSaved, publications, publish: publishName })
+  return mockAppAddressRoute(method, url, fields, { tunnel: tunnel.configured, token: tunnel.apiTokenConfigured && !tunnel.reconnectNeeded, publications, publish: publishName })
     ?? certificatesRoute(method, path, fields) ?? tailscaleRoute(method, path, fields) ?? cloudflareRoute(method, path, fields);
 };

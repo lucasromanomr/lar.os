@@ -2,8 +2,10 @@
 
 use std::sync::Arc;
 
-use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
-use lar_domain::cloudflare::{AppAddressStore, DnsRecord, PublicationStore, TunnelStore, Zone};
+use lar_domain::certificates::ApiToken;
+use lar_domain::cloudflare::{
+    AppAddressStore, CloudflareCredential, DnsRecord, PublicationStore, TunnelStore, Zone,
+};
 
 use super::app_address_tests::{CONFIRMED, disable, enable};
 use super::fake::{ID, token};
@@ -53,7 +55,7 @@ async fn setup_waits_for_both_saved_credentials_in_either_order() {
         if tunnel_first {
             w.tunnels.save(&token()).await.unwrap();
         } else {
-            w.tokens.save_cloudflare_token(&api_token).await.unwrap();
+            w.tokens.replace_key(&api_token).await.unwrap();
         }
         let waiting = read.execute().await.unwrap();
         assert_eq!(
@@ -62,7 +64,7 @@ async fn setup_waits_for_both_saved_credentials_in_either_order() {
         );
         assert!(waiting.zones.is_empty());
         if tunnel_first {
-            w.tokens.save_cloudflare_token(&api_token).await.unwrap();
+            w.tokens.replace_key(&api_token).await.unwrap();
         } else {
             w.tunnels.save(&token()).await.unwrap();
         }

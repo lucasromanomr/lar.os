@@ -1,6 +1,6 @@
 # LarOS for Windows
 
-[Download the Windows launcher](https://github.com/lucasromanomr/lar.os/releases/download/v0.5.0/LarOS-Windows-0.5.0.exe) · [SHA-256](https://github.com/lucasromanomr/lar.os/releases/download/v0.5.0/LarOS-Windows-0.5.0.exe.sha256) · [All releases](https://github.com/lucasromanomr/lar.os/releases) · [Project website](https://lucasromanomr.github.io/lar.os/)
+[Download the Windows launcher](https://github.com/lucasromanomr/lar.os/releases/download/v0.5.0/LarOS-Windows-0.5.0.exe) · [SHA-256](https://github.com/lucasromanomr/lar.os/releases/download/v0.5.0/LarOS-Windows-0.5.0.exe.sha256) · [All releases](https://github.com/lucasromanomr/lar.os/releases) · [Project website](https://larosapp.lucasromano.me/)
 
 This is a Windows release for a personal Windows 11 PC. The native
 Windows launcher runs the LarOS 0.5.0 server, Docker Engine and Compose inside

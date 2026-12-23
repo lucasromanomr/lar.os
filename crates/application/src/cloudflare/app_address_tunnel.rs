@@ -6,7 +6,8 @@ use std::{
     sync::Arc,
 };
 
-use lar_domain::certificates::NetworkIdentity;
+use lar_domain::DomainError;
+use lar_domain::certificates::{ApiToken, NetworkIdentity};
 use lar_domain::cloudflare::{CloudflareCredential, TunnelApi, TunnelStore};
 
 /// The tunnel and LarOS HTTP listener used by app-address discovery and activation.
@@ -40,6 +41,14 @@ impl AppAddressTunnel {
             tunnels,
             network,
             http_listener,
+        }
+    }
+
+    // Discovery stays readable when the saved grant needs a new sign-in.
+    pub(super) async fn discovery_token(&self) -> Result<Option<ApiToken>, DomainError> {
+        match self.tokens.token().await {
+            Err(error) if error.code() == Some("cloudflare_reconnect_needed") => Ok(None),
+            other => other,
         }
     }
 

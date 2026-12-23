@@ -3,13 +3,15 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
-use lar_domain::cloudflare::{CloudflareCredential, TunnelAccount, TunnelAdmin, TunnelStore, TunnelToken};
+use lar_domain::certificates::ApiToken;
+use lar_domain::cloudflare::{
+    CloudflareCredential, CloudflareDisplayName, TunnelAccount, TunnelAdmin, TunnelStore, TunnelToken,
+};
 use lar_domain::system::AddressProbe;
 
-use super::SetTunnel;
 pub use super::connect_discovery::TunnelCandidate;
 use super::connect_discovery::{discover_accounts, discover_candidates};
+use super::{SetTunnel, TunnelLock};
 
 /// Administrator's choice after tunnel discovery.
 #[derive(Debug)]
@@ -46,7 +48,6 @@ pub enum ConnectOutcome {
 #[derive(Clone)]
 pub struct ConnectTunnel {
     credential: Arc<dyn CloudflareCredential>,
-    settings: Arc<dyn AcmeSettingsStore>,
     store: Arc<dyn TunnelStore>,
     admin: Arc<dyn TunnelAdmin>,
     addresses: Arc<dyn AddressProbe>,
@@ -64,7 +65,6 @@ impl ConnectTunnel {
     /// Wires discovery and setup to the same tunnel lock and the LarOS HTTP port.
     pub fn new(
         credential: Arc<dyn CloudflareCredential>,
-        settings: Arc<dyn AcmeSettingsStore>,
         store: Arc<dyn TunnelStore>,
         admin: Arc<dyn TunnelAdmin>,
         addresses: Arc<dyn AddressProbe>,
@@ -73,7 +73,6 @@ impl ConnectTunnel {
     ) -> Self {
         Self {
             credential,
-            settings,
             store,
             admin,
             addresses,
@@ -84,7 +83,28 @@ impl ConnectTunnel {
 
     /// Validates the current selection and either asks for a choice or connects.
     pub async fn execute(&self, request: ConnectRequest) -> Result<ConnectOutcome, DomainError> {
-        let _turn = self.set.lock.acquire().await;
+        let _turn = self.lock().acquire().await;
+        self.execute_locked(request).await
+    }
+
+    pub(super) fn lock(&self) -> &TunnelLock {
+        &self.set.lock
+    }
+
+    pub(super) async fn check_saved_tunnel(&self, token: &ApiToken) -> Result<bool, DomainError> {
+        let Some(tunnel) = self.store.load().await? else {
+            return Ok(false);
+        };
+        self.admin
+            .check_tunnel(token, tunnel.account_id(), tunnel.tunnel_id())
+            .await?;
+        Ok(true)
+    }
+
+    pub(super) async fn execute_locked(
+        &self,
+        request: ConnectRequest,
+    ) -> Result<ConnectOutcome, DomainError> {
         let replacement = request.api_token.as_ref();
         let stored;
         let token = match replacement {
@@ -94,10 +114,7 @@ impl ConnectTunnel {
                 &stored
             }
         };
-        if let Some(tunnel) = self.store.load().await? {
-            self.admin
-                .check_tunnel(token, tunnel.account_id(), tunnel.tunnel_id())
-                .await?;
+        if self.check_saved_tunnel(token).await? {
             self.save_credential(replacement).await?;
             return Ok(ConnectOutcome::Connected);
         }
@@ -119,7 +136,7 @@ impl ConnectTunnel {
             self.port,
         )
         .await?;
-        self.connect_selected(token, replacement, &account.id, request.choice, candidates)
+        self.connect_selected(token, replacement, account, request.choice, candidates)
             .await
     }
 
@@ -127,10 +144,11 @@ impl ConnectTunnel {
         &self,
         token: &ApiToken,
         replacement: Option<&ApiToken>,
-        account: &str,
+        account: &TunnelAccount,
         choice: Option<TunnelChoice>,
         candidates: Vec<TunnelCandidate>,
     ) -> Result<ConnectOutcome, DomainError> {
+        let account_name = CloudflareDisplayName::new(&account.name);
         match choice {
             Some(TunnelChoice::Use(id)) => {
                 let candidate = candidates
@@ -148,9 +166,11 @@ impl ConnectTunnel {
                         "the selected tunnel is managed locally",
                     ));
                 }
-                let tunnel = self.read_token(token, account, &id).await?;
+                let tunnel = self.read_token(token, &account.id, &id).await?;
                 self.save_credential(replacement).await?;
-                self.set.start_and_save(&tunnel, None, false).await?;
+                self.set
+                    .start_and_save(&tunnel, None, account_name.as_ref(), false)
+                    .await?;
             }
             None if !candidates.is_empty() => {
                 self.save_credential(replacement).await?;
@@ -159,7 +179,8 @@ impl ConnectTunnel {
             _ => {
                 let hostname = self.addresses.hostname().await?;
                 self.save_credential(replacement).await?;
-                self.create(token, account, &hostname).await?;
+                self.create(token, &account.id, &hostname, account_name.as_ref())
+                    .await?;
             }
         }
         Ok(ConnectOutcome::Connected)
@@ -167,7 +188,7 @@ impl ConnectTunnel {
 
     async fn save_credential(&self, replacement: Option<&ApiToken>) -> Result<(), DomainError> {
         if let Some(token) = replacement {
-            self.settings.save_cloudflare_token(token).await?;
+            self.credential.replace_key(token).await?;
         }
         Ok(())
     }
@@ -188,10 +209,16 @@ impl ConnectTunnel {
         Ok(tunnel)
     }
 
-    async fn create(&self, token: &ApiToken, account: &str, hostname: &str) -> Result<(), DomainError> {
+    async fn create(
+        &self,
+        token: &ApiToken,
+        account: &str,
+        hostname: &str,
+        account_name: Option<&CloudflareDisplayName>,
+    ) -> Result<(), DomainError> {
         let id = self.create_with_available_name(token, account, hostname).await?;
         let result = match self.read_token(token, account, &id).await {
-            Ok(tunnel) => self.set.start_and_save(&tunnel, None, true).await,
+            Ok(tunnel) => self.set.start_and_save(&tunnel, None, account_name, true).await,
             Err(error) => {
                 self.set.stop_uncommitted().await;
                 Err(error)

@@ -12,17 +12,6 @@ use ts_rs::TS;
 use super::{CloudflareState, TunnelDto};
 use crate::error::ApiError;
 
-/// Dashboard link to create a user token with DNS Edit, Zone Read and Account
-/// Settings Read. Add Cloudflare Tunnel: Edit by hand: the dashboard's
-/// documented template keys do not include it.
-pub const CLOUDFLARE_API_TOKEN_URL: &str = concat!(
-    "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=",
-    "%5B%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C",
-    "%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C",
-    "%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D",
-    "&accountId=%2A&zoneId=all&name=LarOS",
-);
-
 /// Optional credentials and choices for connecting to Cloudflare.
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -146,12 +135,20 @@ pub async fn handle(
         }),
     };
     // Dropping the HTTP request must not cancel provisioning or its rollback.
-    let outcome = tokio::spawn(async move { state.connect_tunnel.execute(request).await })
+    let connect = state.connect_tunnel.clone();
+    let outcome = tokio::spawn(async move { connect.execute(request).await })
         .await
         .map_err(|_| DomainError::external("cloudflare connect", "task failed"))??;
+    response(&state, outcome).await
+}
+
+pub(super) async fn response(
+    state: &CloudflareState,
+    outcome: ConnectOutcome,
+) -> Result<Json<ConnectTunnelDto>, ApiError> {
     let response = match outcome {
         ConnectOutcome::Connected => ConnectTunnelDto::Connected {
-            tunnel: state.get_tunnel.execute().await?.into(),
+            tunnel: super::tunnel::overview(state).await?,
         },
         ConnectOutcome::ChooseAccount(accounts) => ConnectTunnelDto::ChooseAccount {
             accounts: accounts.into_iter().map(Into::into).collect(),
@@ -165,26 +162,9 @@ pub async fn handle(
 
 #[cfg(test)]
 mod tests {
-    use percent_encoding::percent_decode_str;
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::*;
-
-    #[test]
-    fn token_url_prefills_only_documented_permissions() {
-        let query = CLOUDFLARE_API_TOKEN_URL.split_once('?').unwrap().1;
-        let (permissions, resources) = query.split_once('&').unwrap();
-        let permissions = permissions.strip_prefix("permissionGroupKeys=").unwrap();
-        let decoded = percent_decode_str(permissions).decode_utf8().unwrap();
-        assert_eq!(
-            serde_json::from_str::<Value>(&decoded).unwrap(),
-            json!([
-                { "key": "dns", "type": "edit" }, { "key": "zone", "type": "read" },
-                { "key": "account_settings", "type": "read" },
-            ])
-        );
-        assert_eq!(resources, "accountId=%2A&zoneId=all&name=LarOS");
-    }
 
     #[test]
     fn connect_body_debug_hides_api_token() {

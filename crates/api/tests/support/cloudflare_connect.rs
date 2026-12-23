@@ -42,7 +42,10 @@ impl AddressProbe for Addresses {
 
 #[async_trait]
 impl TunnelAdmin for Api {
-    async fn zones(&self, _: &ApiToken, _: Option<&str>) -> Result<Vec<AccountZone>, DomainError> {
+    async fn zones(&self, token: &ApiToken, _: Option<&str>) -> Result<Vec<AccountZone>, DomainError> {
+        if token.expose() == super::oauth::DISCOVERY_FAILURE {
+            return Err(DomainError::Unavailable("test provider"));
+        }
         Ok(["acc", "other"]
             .into_iter()
             .map(|id| AccountZone {
@@ -61,7 +64,13 @@ impl TunnelAdmin for Api {
     async fn check_dns(&self, _: &ApiToken, _: &str) -> Result<(), DomainError> {
         Ok(())
     }
-    async fn check_tunnel(&self, _: &ApiToken, _: &str, _: &str) -> Result<(), DomainError> {
+    async fn check_tunnel(&self, token: &ApiToken, _: &str, _: &str) -> Result<(), DomainError> {
+        if token.expose() == super::oauth::WRONG_ACCOUNT {
+            return Err(DomainError::forbidden_rule(
+                "cloudflare_tunnel_unreadable",
+                "the saved tunnel is not available",
+            ));
+        }
         Ok(())
     }
     async fn tunnels(&self, _: &ApiToken, _: &str) -> Result<Vec<AccountTunnel>, DomainError> {
@@ -123,6 +132,8 @@ async fn connect_returns_choices_and_reuses_a_tunnel_without_owning_it() {
     let value = serde_json::from_str::<Value>(&body).unwrap();
     assert_eq!(value["kind"], "connected");
     assert_eq!(value["tunnel"]["createdByLaros"], false);
+    assert_eq!(value["tunnel"]["accountName"], "acc");
+    assert_eq!(value["tunnel"]["tunnelName"], "LarOS Home");
     let (status, body) = call(&w.app, "DELETE", REMOTE_DELETE, None).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(

@@ -173,7 +173,7 @@ mod tests {
         let s = AcmeSettings::new(Hostname::parse("home.example.com").unwrap(), "", false, method).unwrap();
         f.acme_store.save(&s).await.unwrap();
         f.acme_store
-            .save_cloudflare_token(&ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap())
+            .replace_key(&ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap())
             .await
             .unwrap();
     }

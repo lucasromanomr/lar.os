@@ -6,7 +6,8 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
 use lar_domain::cloudflare::{
-    DnsRecord, IngressRule, IngressSnapshot, NewIngress, TunnelApi, TunnelToken, Zone,
+    CloudflareDisplayName, DnsRecord, IngressRule, IngressSnapshot, NewIngress, TunnelApi, TunnelDetails,
+    TunnelToken, Zone,
 };
 use lar_domain::gateway::Hostname;
 
@@ -18,6 +19,7 @@ pub struct FakeApi {
     pub records: Mutex<Vec<(String, DnsRecord)>>,
     pub fail_ingress: Mutex<Option<String>>,
     pub fail_zones: Mutex<bool>,
+    pub fail_details: Mutex<bool>,
     pub fail_dns_create: Mutex<bool>,
     pub fail_dns_name: Mutex<Option<String>>,
     pub zones: Mutex<Option<Vec<Zone>>>,
@@ -56,8 +58,14 @@ impl TunnelApi for FakeApi {
     async fn check_tunnel(&self, _: &ApiToken, _: &TunnelToken) -> Result<(), DomainError> {
         Ok(())
     }
-    async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
-        Ok(4)
+    async fn details(&self, _: &ApiToken, _: &TunnelToken) -> Result<TunnelDetails, DomainError> {
+        if *self.fail_details.lock().unwrap() {
+            return Err(DomainError::Unavailable("cloudflare"));
+        }
+        Ok(TunnelDetails {
+            name: CloudflareDisplayName::new("LarOS Home"),
+            connections: 4,
+        })
     }
     async fn connected_clients(&self, _: &ApiToken, _: &TunnelToken) -> Result<usize, DomainError> {
         Ok(self.clients.lock().unwrap().unwrap_or(1))

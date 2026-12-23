@@ -51,7 +51,7 @@ installer() {
   bash scripts/check-trial-installer.sh
   bash scripts/check-install-readiness.sh
   node scripts/check-site-markdown.mjs
-  node --test scripts/check-site-install-prompt.mjs
+  node --test scripts/check-site-install-prompt.mjs scripts/check-site-cloudflare-callback.mjs
 }
 
 http_integration() {

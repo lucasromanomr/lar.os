@@ -1526,9 +1526,12 @@ name = "lar-application"
 version = "0.6.0-beta.1"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "bytes",
+ "futures-channel",
  "futures-util",
  "lar-domain",
+ "sha2",
  "time",
  "tokio",
  "tracing",

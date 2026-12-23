@@ -1,5 +1,7 @@
 //! App-address settings behind the same role, trial and token gates as the server.
 
+#[path = "app_addresses/oauth.rs"]
+mod credential;
 #[path = "app_addresses/fixture.rs"]
 mod fixture;
 

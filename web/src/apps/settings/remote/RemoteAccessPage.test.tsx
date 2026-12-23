@@ -20,7 +20,10 @@ function fixtures(alreadyOn = false) {
   let token = alreadyOn;
   const status = (): TunnelDto => ({
     configured, tunnelId: configured ? "example" : null,
-    connector: configured ? "running" : "absent", apiTokenConfigured: token, connections: null, createdByLaros: false,
+    tunnelName: configured && token ? "Example tunnel" : null, accountName: null,
+    connector: configured ? "running" : "absent", apiTokenConfigured: token,
+    credential: token ? "apiKey" : "none", reconnectNeeded: false, oauthAvailable: false,
+    connections: null, createdByLaros: false,
   });
   vi.spyOn(cloudflareApi, "tunnel").mockImplementation(async () => status());
   vi.spyOn(cloudflareApi, "setTunnel").mockImplementation(async () => { configured = true; return status(); });

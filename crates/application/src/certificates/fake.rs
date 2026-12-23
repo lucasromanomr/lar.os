@@ -11,7 +11,7 @@ use lar_domain::certificates::{
     CertificateId, CertificateStore, ChallengeMethod, ChallengeResponder, DnsProvider, DnsRecordRef, Issued,
     KeyMaterial, LocalCa, NetworkIdentity, ServerCertRequest, ServingCertificates,
 };
-use lar_domain::cloudflare::CloudflareCredential;
+use lar_domain::cloudflare::{CloudflareCredential, CredentialStatus, SavedCredential};
 
 use super::{Http01Tokens, IssueAcmeCertificate, LocalIssuer};
 
@@ -221,19 +221,23 @@ impl AcmeSettingsStore for FakeAcmeStore {
         *self.settings.lock().unwrap() = Some(s.clone());
         Ok(())
     }
-    async fn load_cloudflare_token(&self) -> Result<Option<ApiToken>, DomainError> {
-        Ok(self.token.lock().unwrap().clone())
-    }
-    async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
-        *self.token.lock().unwrap() = Some(t.clone());
-        Ok(())
-    }
 }
 
 #[async_trait]
 impl CloudflareCredential for FakeAcmeStore {
     async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
-        self.load_cloudflare_token().await
+        Ok(self.token.lock().unwrap().clone())
+    }
+    async fn replace_key(&self, t: &ApiToken) -> Result<(), DomainError> {
+        *self.token.lock().unwrap() = Some(t.clone());
+        Ok(())
+    }
+    async fn status(&self) -> Result<CredentialStatus, DomainError> {
+        Ok(self
+            .token()
+            .await?
+            .map_or(SavedCredential::None, SavedCredential::ApiKey)
+            .status())
     }
 }
 
