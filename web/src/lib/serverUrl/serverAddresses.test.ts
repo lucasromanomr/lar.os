@@ -39,25 +39,15 @@ describe("server addresses store", () => {
     expect(appAddress({ webScheme: "http" as const, id: "a", webPort: 8080, webPath: "/" })).toBe(`http://${location.hostname}:8080/`);
   });
 
-  it("reads the gateway when the page uses a published name and opens the app's own name", async () => {
+  it("uses publicHost without fetching routes or publications on a tunnel page", async () => {
     vi.stubGlobal("location", { protocol: "https:", hostname: "laros.example.com" });
     vi.spyOn(api, "addresses").mockResolvedValue(server);
-    vi.spyOn(routesApi, "list").mockResolvedValue([{ id: 1, hostname: "photos.lan", target: "http://127.0.0.1:2283", gate: true, appId: "immich", enabled: true }]);
-    vi.spyOn(cloudflareApi, "publications").mockResolvedValue([
-      { id: 1, hostname: "laros.example.com", url: "https://laros.example.com", routeId: null, createdRoute: false, createdDnsRecord: true },
-      { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
-    ]);
+    const routes = vi.spyOn(routesApi, "list");
+    const publications = vi.spyOn(cloudflareApi, "publications");
     await loadServerAddresses();
-    expect(appAddress({ webScheme: "http" as const, id: "immich", webPort: 2283, webPath: "/" })).toBe("https://photos.example.com/");
-  });
-
-  it("survives a gateway that cannot be read", async () => {
-    vi.stubGlobal("location", { protocol: "https:", hostname: "laros.example.com" });
-    vi.spyOn(api, "addresses").mockResolvedValue(server);
-    const routes = vi.spyOn(routesApi, "list").mockRejectedValue(new Error("down"));
-    vi.spyOn(cloudflareApi, "publications").mockResolvedValue([]);
-    await loadServerAddresses();
-    expect(routes).toHaveBeenCalledTimes(1);
-    expect(appAddress({ webScheme: "http" as const, id: "a", webPort: 8080, webPath: "/" })).toBe("http://laros.example.com:8080/");
+    expect(routes).not.toHaveBeenCalled();
+    expect(publications).not.toHaveBeenCalled();
+    expect(appAddress({ webScheme: "http", id: "immich", webPort: 2283, webPath: "/", publicHost: "photos.example.com" }))
+      .toBe("https://photos.example.com/");
   });
 });

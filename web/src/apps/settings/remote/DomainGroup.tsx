@@ -14,7 +14,7 @@ import { certificateView, daysLeft } from "./status";
 type Open = "none" | "domain" | "token";
 
 /** The own domain: its settings, the Cloudflare API token and the Let's Encrypt certificate. */
-export function DomainGroup() {
+export function DomainGroup({ onTokenSaved }: { onTokenSaved?: () => void } = {}) {
   const acme = useResource(useCallback(() => certificatesApi.acme(), []));
   // Issuing runs in the background on the server: poll while it is pending.
   const certificates = useResource(useCallback(() => certificatesApi.list(), []), 5_000);
@@ -74,6 +74,7 @@ export function DomainGroup() {
             const error = await attempt(() => certificatesApi.saveCloudflareToken(token));
             if (!error) {
               close();
+              if (!settings?.cloudflareTokenSaved) onTokenSaved?.();
               await acme.reload();
             }
             return error;

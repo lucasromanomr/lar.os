@@ -73,3 +73,30 @@ describe("page source", () => {
     expect(frame).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("public app windows", () => {
+  beforeEach(() => {
+    resetPageSources();
+    resetFramings();
+    frame.mockReset();
+    framing.mockReset().mockResolvedValue({ framing: "allowed" });
+  });
+  it("frames an automatic HTTPS address without asking for a listener or framing check", async () => {
+    const url = "https://movies-laros.example.com/web?q=1";
+    expect(await pageSource("movies", url, 0, { protocol: "https:", hostname: "laros.example.com" }, "automatic"))
+      .toEqual({ kind: "frame", src: url });
+    expect(frame).not.toHaveBeenCalled();
+    expect(framing).not.toHaveBeenCalled();
+  });
+
+  it("checks explicit publications and falls back to a tab, never a listener", async () => {
+    const url = "https://published.example.com/";
+    framing.mockResolvedValue({ framing: "blocked" });
+    const page = { protocol: "https:", hostname: "laros.example.com" };
+    expect(await pageSource("movies", url, 0, page, "publication")).toEqual({ kind: "tab" });
+    expect(await pageSource("movies", url, 0, page, "automatic")).toEqual({ kind: "frame", src: url });
+    expect(await pageSource("movies", "http://published.example.com/", 0, page, "publication")).toEqual({ kind: "tab" });
+    expect(frame).not.toHaveBeenCalled();
+    expect(framing).toHaveBeenCalledTimes(1);
+  });
+});

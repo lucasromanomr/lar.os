@@ -4,6 +4,13 @@ import { appsApi, type AppsOverviewDto } from "@/api/apps";
 import { useAsync } from "@/lib/useAsync";
 import { notifyAppsChanged } from "./appEvents";
 
+let latest: AppsOverviewDto | undefined;
+
+/** The current shell inventory for synchronous actions such as shortcut activation. */
+export function currentAppsOverview(): AppsOverviewDto | undefined {
+  return latest;
+}
+
 type Result = { data?: AppsOverviewDto; failed: boolean; version: number };
 type Overview = Result & { refreshing: boolean; reload: () => void; updates: () => Promise<AppUpdateDto[]> };
 
@@ -12,11 +19,12 @@ export const AppsOverview = createContext<Overview>({ version: 0, failed: false,
 
 /** Owned by the shell. A new version cancels any earlier read but keeps the last good data. */
 export function useLoadApps(version: number): Overview {
+  useEffect(() => () => { latest = undefined; }, []);
   const [result, setResult] = useState<Result>({ version: -1, failed: false });
   useEffect(() => {
     const request = new AbortController();
     void appsApi.overview(request.signal).then(
-      (data) => { if (!request.signal.aborted) setResult({ data, version, failed: false }); },
+      (data) => { if (!request.signal.aborted) { latest = data; setResult({ data, version, failed: false }); } },
       () => { if (!request.signal.aborted) setResult((last) => ({ ...last, version, failed: true })); },
     );
     return () => request.abort();

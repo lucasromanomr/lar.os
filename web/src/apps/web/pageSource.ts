@@ -8,12 +8,15 @@ import { checkFraming, forgetFraming, mixedContent } from "./framing";
 /** A page window either frames `src` or can only offer a new tab. */
 export type PageSource = { kind: "frame"; src: string } | { kind: "tab" };
 
+/** A public route never uses the local frame listener. */
+export type PublicFrame = "automatic" | "publication";
+
 type PageLocation = Pick<Location, "protocol" | "hostname">;
 
 const FRESH_MS = 60_000;
 const CHECK_PATH = "/.lar/frame-check";
 const CHECK_TIMEOUT_MS = 4_000;
-type Entry = { url: string; at: number; value: Promise<PageSource>; known?: PageSource };
+type Entry = { url: string; publicFrame?: PublicFrame; at: number; value: Promise<PageSource>; known?: PageSource };
 const sources = new Map<string, Entry>();
 
 function localHttp(url: string, page: PageLocation): URL | null {
@@ -46,7 +49,12 @@ async function viaListener(appId: string, url: string, page: PageLocation): Prom
   }
 }
 
-async function resolve(appId: string, url: string, page: PageLocation): Promise<PageSource> {
+async function resolve(appId: string, url: string, page: PageLocation, publicFrame?: PublicFrame): Promise<PageSource> {
+  if (publicFrame) {
+    if (webAddress(url)?.protocol !== "https:") return { kind: "tab" };
+    if (publicFrame === "automatic") return { kind: "frame", src: url };
+    return await checkFraming(appId, Date.now(), url) === "allowed" ? { kind: "frame", src: url } : { kind: "tab" };
+  }
   const src = await viaListener(appId, url, page);
   if (src) return { kind: "frame", src };
   if (mixedContent(url, page.protocol)) return { kind: "tab" };
@@ -55,19 +63,19 @@ async function resolve(appId: string, url: string, page: PageLocation): Promise<
 }
 
 /** Where to load app `appId`'s page `url` from; asked of the server once a minute at most. */
-export function pageSource(appId: string, url: string, now = Date.now(), page: PageLocation = location): Promise<PageSource> {
+export function pageSource(appId: string, url: string, now = Date.now(), page: PageLocation = location, publicFrame?: PublicFrame): Promise<PageSource> {
   const cached = sources.get(appId);
-  if (cached?.url === url && now - cached.at < FRESH_MS) return cached.value;
-  const entry: Entry = { url, at: now, value: Promise.resolve({ kind: "tab" }) };
-  entry.value = resolve(appId, url, page).then((source) => (entry.known = source));
+  if (cached?.url === url && cached.publicFrame === publicFrame && now - cached.at < FRESH_MS) return cached.value;
+  const entry: Entry = { url, ...(publicFrame && { publicFrame }), at: now, value: Promise.resolve({ kind: "tab" }) };
+  entry.value = resolve(appId, url, page, publicFrame).then((source) => (entry.known = source));
   sources.set(appId, entry);
   return entry.value;
 }
 
 /** Never show another shortcut's path, even when both use one app listener. */
-export function knownSource(appId: string, url: string, now = Date.now()): PageSource | undefined {
+export function knownSource(appId: string, url: string, now = Date.now(), publicFrame?: PublicFrame): PageSource | undefined {
   const entry = sources.get(appId);
-  return entry?.url === url && now - entry.at < FRESH_MS ? entry.known : undefined;
+  return entry?.url === url && entry.publicFrame === publicFrame && now - entry.at < FRESH_MS ? entry.known : undefined;
 }
 
 /** Retry a failed check on demand. */
