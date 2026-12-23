@@ -1,5 +1,7 @@
 import type { AuthUser } from "@/api/contracts";
-import { useEffect } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { openSettingsPage } from "@/apps/settings/navigation";
+import { CloudflareReturnContext } from "@/apps/settings/remote/cloudflare/connectionResult";
 import { requestOpenApp } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { UpdateProgressProvider } from "@/lib/updateProgress/UpdateProgressProvider";
@@ -19,6 +21,7 @@ export type ShellProps = { user: AuthUser; onSignOut: () => void };
 export function Shell(props: ShellProps) {
   useServerSettings(); // loads the server-wide appearance and name right after sign-in
   useLaunchApp();
+  useCloudflareSettings();
   const desktop = useDesktopShell();
   const content = (
     <AppIconsProvider key={props.user.username}>
@@ -50,6 +53,23 @@ function useLaunchApp(): void {
     if (!id) return;
     url.searchParams.delete("open");
     window.history.replaceState(null, "", url);
+    if (id === "settings" && import.meta.env.VITE_MOCK === "1" && url.searchParams.has("mockCloudflare")) openSettingsPage("remote");
     if (findApp(id)) requestOpenApp(id);
   }, []);
+}
+
+// App-opening subscribers are in the mounted desktop or handheld shell.
+function useCloudflareSettings(): void {
+  const { result } = useContext(CloudflareReturnContext);
+  const requested = useRef(false);
+  useEffect(() => {
+    if (!result) {
+      requested.current = false;
+      return;
+    }
+    if (requested.current) return;
+    requested.current = true;
+    openSettingsPage("remote");
+    requestOpenApp("settings");
+  }, [result]);
 }

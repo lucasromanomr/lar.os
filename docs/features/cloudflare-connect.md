@@ -1,15 +1,19 @@
 # Connect Cloudflare
 
+In Settings › Remote access, **Connect to Cloudflare** starts one guided
+connection. Sign in when the build supports it or paste a Cloudflare API key
+once. LarOS asks for an account or a tunnel only when a choice is needed.
+Manual connector tokens and the previous two-part setup are under **Advanced**.
+
 An administrator can give LarOS a single Cloudflare API token at
 `POST /api/v1/cloudflare/connect`. When the request omits the token, LarOS
 uses the credential already saved for DNS-01 certificate challenges.
 
-[Create an API token](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=LarOS).
-The link preselects DNS Edit, Zone Read and Account Settings Read. Add
-**Cloudflare Tunnel: Edit** to the account by hand. Cloudflare's
-[token template documentation](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/)
-does not list a template key for that permission. Limit the token to the
-accounts and zones the server needs.
+**Open Cloudflare to create a key** opens an
+[account token template](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/)
+named LarOS. It preselects Cloudflare Tunnel Write, DNS Write, Zone Read and
+Account Settings Read. Select the account if Cloudflare asks, limit the key to
+the zones the server needs, then create it, copy it and paste it into LarOS.
 
 ## Connect
 
@@ -36,9 +40,12 @@ accounts and zones the server needs.
   succeed. This includes an account or tunnel choice response. The API
   token is available before LarOS creates a tunnel.
 - Connecting makes no changes to ingress rules or DNS records. A new
-  tunnel has no public hostname. Reusing a tunnel keeps its existing
-  routing and access settings, so its existing public names may begin
-  serving traffic when the connector starts.
+  tunnel has no public address and is unreachable from the internet until
+  addresses are set up. Before **Use this one**, LarOS lists the matching
+  addresses that point to LarOS. All the tunnel's other addresses also pass
+  through this server as soon as the connector starts. Reuse requires that explicit
+  choice. **Set up app addresses** creates new public addresses only after
+  the administrator confirms.
 
 The JSON body accepts `apiToken`, `accountId`, and `choice` as optional
 fields. Choice is `{"kind":"use","tunnelId":"…"}` or `{"kind":"create"}`.
@@ -67,8 +74,13 @@ connections and deletes the tunnel before clearing the saved token. A
 tunnel that is already gone counts as deleted. If Cloudflare fails, LarOS
 keeps the token, restores the previous trust setting and attempts to restart the
 connector.
-The option does not remove DNS records or saved publications. Disconnecting the
-tunnel keeps the pasted Cloudflare API key.
+The option starts off and appears only for tunnels LarOS created. It leaves
+DNS records and saved publications in place. Disconnecting with a pasted key
+keeps it on the server. You can replace it in LarOS. To invalidate the old
+key, delete it in the [Cloudflare account's API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens).
+Older keys may be in the [Cloudflare profile](https://dash.cloudflare.com/profile/api-tokens).
+When using a Cloudflare account, LarOS removes the tunnel first and then forgets the sign-in. The dialog can retry forgetting the sign-in
+if the tunnel was removed and the second step failed.
 
 While [app addresses](app-addresses.md) are on, LarOS refuses to delete the
 tunnel on Cloudflare (`app_addresses_tunnel_in_use`): turn them off first.
@@ -88,10 +100,12 @@ If tunnel setup fails after the grant is saved, retry Connect.
 The hosted callback clears the authorization parameters from the address bar.
 It forwards them in a fragment only to canonical private or local addresses.
 For any other address it offers a string to paste in the LarOS session that
-started sign-in. The local redirect path, `/connect/cloudflare`, is reserved
-for the future LarOS screen and falls through to the web app. The
-private-address check limits where the callback can send
-data, but another device on the same private network could still be the
+started sign-in. The local redirect path, `/connect/cloudflare`, clears the
+fragment before the app starts and submits the response once. When returning
+to the tab that started sign-in, the dialog offers a field for a copied
+response. If the LarOS session expired, sign in to LarOS and start a new
+Cloudflare attempt. The private-address check limits where the callback can
+send data, but another device on the same private network could still be the
 destination. Only complete a sign-in you started.
 
 LarOS saves the access token, rotating refresh token, their timing, and whether
@@ -113,3 +127,24 @@ without stopping the tunnel. This also works in trial mode.
 and whether this build supports OAuth, even when a refresh fails. When the
 grant needs reconnection, app-address setup reports a missing usable
 credential and existing app addresses remain readable.
+
+## Preview the connection states
+
+Run `VITE_MOCK=1 npm --prefix web run dev` and use the origin shown by Vite
+(`http://localhost:5173` by default). Sign in with a demo administrator if
+prompted. Each URL opens Settings › Remote access.
+
+| State | URL path and query | What to do |
+| --- | --- | --- |
+| OAuth unavailable | `/?open=settings&mockCloudflare=empty` | Open Connect to Cloudflare. |
+| OAuth available | `/?open=settings&mockCloudflare=oauth` | Open Connect to Cloudflare. The demo sign-in opens example.com. Go back and paste `code=example-code&state=example-state` to continue. |
+| Several accounts | `/?open=settings&mockCloudflare=accounts` | Connect with the example key below to open the account choices. |
+| Existing tunnels | `/?open=settings&mockCloudflare=tunnel` | Connect with the example key below to see a tunnel with a running connector and a disabled locally managed tunnel. |
+| Connected | `/?open=settings&mockCloudflare=connected` | Inspect the account, tunnel name and connector, or open Disconnect. |
+| Needs reconnection | `/?open=settings&mockCloudflare=reconnect` | Choose Sign in again, or use a key. |
+| Missing permission | `/?open=settings&mockCloudflare=permission` | Connect with the example key below to see the permission error. |
+| No active domain | `/?open=settings&mockCloudflare=no-domain` | Connect with the example key below to see the active-domain error. |
+
+Use `example-key` in any mock key field. To see Cloudflare cancellation in the
+OAuth mock, paste `error=access_denied&state=example-state` after returning to
+LarOS.

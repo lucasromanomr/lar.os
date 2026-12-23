@@ -6,6 +6,11 @@ import type { AppAddressExampleDto } from "./generated/AppAddressExampleDto";
 import type { AppAddressesDto } from "./generated/AppAddressesDto";
 import type { AppAddressSetupDto } from "./generated/AppAddressSetupDto";
 import type { EnableAppAddressesBody } from "./generated/EnableAppAddressesBody";
+import type { CloudflareOAuthFinishBody } from "./generated/CloudflareOAuthFinishBody";
+import type { CloudflareOAuthStartBody } from "./generated/CloudflareOAuthStartBody";
+import type { CloudflareOAuthStartDto } from "./generated/CloudflareOAuthStartDto";
+import type { ConnectTunnelBody } from "./generated/ConnectTunnelBody";
+import type { ConnectTunnelDto } from "./generated/ConnectTunnelDto";
 import { request } from "./client";
 import type { AcmeOverviewDto } from "./generated/AcmeOverviewDto";
 import type { AcmeSettingsRequest } from "./generated/AcmeSettingsRequest";
@@ -53,9 +58,15 @@ export const tailscaleApi = {
 };
 
 export const cloudflareApi = {
+  connect: (body: ConnectTunnelBody) => request<ConnectTunnelDto>("POST", "/v1/cloudflare/connect", body),
+  startOAuth: (body: CloudflareOAuthStartBody) => request<CloudflareOAuthStartDto>("POST", "/v1/cloudflare/oauth/start", body),
+  finishOAuth: (body: CloudflareOAuthFinishBody) => request<ConnectTunnelDto>("POST", "/v1/cloudflare/oauth/finish", body),
+  forgetOAuth: () => request<void>("DELETE", "/v1/cloudflare/oauth"),
   tunnel: () => request<TunnelDto>("GET", "/v1/cloudflare/tunnel"),
   setTunnel: (token: string) => request<TunnelDto>("PUT", "/v1/cloudflare/tunnel", { token }),
-  removeTunnel: () => request<void>("DELETE", "/v1/cloudflare/tunnel"),
+  removeTunnel: (deleteOnCloudflare = false) => request<void>(
+    "DELETE", deleteOnCloudflare ? "/v1/cloudflare/tunnel?deleteOnCloudflare=true" : "/v1/cloudflare/tunnel",
+  ),
   publications: () => request<PublicationDto[]>("GET", "/v1/cloudflare/publications"),
   publish: (body: PublishBody) => request<PublicationDto>("POST", "/v1/cloudflare/publications", body),
   unpublish: (id: number) => request<void>("DELETE", `/v1/cloudflare/publications/${id}`),

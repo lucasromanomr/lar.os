@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { cloudflareApi, routesApi, tailscaleApi } from "@/api/remoteAccess";
 import { wireguardApi } from "@/api/wireguard";
 import pageStyles from "../Settings.module.css";
@@ -8,6 +8,7 @@ import { notifyAppsChanged } from "@/lib/appJobs/appEvents";
 import { AppAddressesGroup } from "./appAddresses/AppAddressesGroup";
 import { readAddressState } from "./appAddresses/addressResource";
 import { SetupAppAddresses } from "./appAddresses/SetupAppAddresses";
+import { CloudflareReturnContext } from "./cloudflare/connectionResult";
 import { DdnsGroup } from "./ddns/DdnsGroup";
 import { DomainGroup } from "./DomainGroup";
 import { ExposuresGroup } from "./ExposuresGroup";
@@ -31,45 +32,55 @@ export function RemoteAccessPage() {
   const routes = useResource(useCallback(() => routesApi.list(), []));
   const appRoutes = (routes.data ?? []).filter((r) => r.enabled);
   const connected = tunnel.data?.configured ?? false;
-  const ready = connected && Boolean(tunnel.data?.apiTokenConfigured);
+  const cloudflareReady = tunnel.data ? tunnel.data.apiTokenConfigured && !tunnel.data.reconnectNeeded : undefined;
+  const ready = connected && Boolean(cloudflareReady);
   const addresses = useResource(useCallback(() => connected ? readAddressState() : Promise.resolve(null), [connected]));
+  const setAddresses = addresses.set;
+  const setTunnel = tunnel.set;
   const [setup, setSetup] = useState(false);
   const [publicationsVersion, setPublicationsVersion] = useState(0);
 
-  const offerSetup = async (credentials: TunnelDto) => {
-    if (!credentials.configured || !credentials.apiTokenConfigured) return;
+  const offerSetup = useCallback(async (credentials: TunnelDto) => {
+    if (!credentials.configured || !credentials.apiTokenConfigured || credentials.reconnectNeeded) return;
     const current = await readAddressState();
-    addresses.set(current);
-    if (current.value?.enabled === false || current.code === "cloudflare_unreachable" || current.code === "cloudflare_token_permission") {
-      setSetup(true);
-    }
-  };
-  const tokenSaved = () => void cloudflareApi.tunnel().then((credentials) => {
-    tunnel.set(credentials);
-    void offerSetup(credentials);
-  }, () => void tunnel.reload());
+    setAddresses(current);
+    if (!current.value?.enabled) setSetup(true);
+  }, [setAddresses]);
+  const saved = useCallback((next: TunnelDto) => {
+    setTunnel(next);
+    void offerSetup(next);
+  }, [offerSetup, setTunnel]);
+  const { result, dismiss } = useContext(CloudflareReturnContext);
+  const offered = useRef<TunnelDto | null>(null);
+  useEffect(() => {
+    if (result?.kind !== "connected" || offered.current === result.tunnel) return;
+    offered.current = result.tunnel;
+    saved(result.tunnel);
+    dismiss();
+  }, [result, saved, dismiss]);
+  // Replacing a working key must not reopen the address setup.
+  const tokenSaved = () => void cloudflareApi.tunnel().then(cloudflareReady ? setTunnel : saved, () => void tunnel.reload());
 
   const changed = () => {
     void addresses.reload();
     notifyAppsChanged();
   };
 
-
   return (
     <div className={pageStyles.page}>
+      <TunnelGroup tunnel={tunnel} onSaved={saved} onKeySaved={tokenSaved} />
       <LocalHttpsGroup />
-      <DomainGroup onTokenSaved={tokenSaved} />
+      <DomainGroup cloudflareReady={cloudflareReady} />
       <DdnsGroup />
       <TailscaleGroup status={tailscale} />
       {tailscale.data?.state === "running" && tailscale.data.dnsName && (
         <ExposuresGroup dnsName={tailscale.data.dnsName} routes={appRoutes} />
       )}
-      <TunnelGroup tunnel={tunnel} onSaved={(next) => void offerSetup(next)} />
       {connected && <>
         <PublicationsGroup key={publicationsVersion} routes={appRoutes} apiTokenConfigured={ready} onChanged={changed} />
         <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />
       </>}
-      {setup && ready && !addresses.data?.value?.enabled && <SetupAppAddresses
+      {setup && ready && !addresses.data?.value?.enabled && <SetupAppAddresses credential={tunnel.data?.credential}
         onNotNow={() => setSetup(false)}
         onDone={() => { setSetup(false); setPublicationsVersion((version) => version + 1); changed(); }} />}
       <WireguardGroup status={wireguard} />
