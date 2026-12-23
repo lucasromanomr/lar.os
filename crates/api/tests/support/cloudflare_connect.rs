@@ -21,7 +21,7 @@ pub(super) struct Pause {
 }
 
 async fn pause(api: &Api) {
-    let pause = api.1.lock().unwrap().clone();
+    let pause = api.2.lock().unwrap().clone();
     if let Some(pause) = pause {
         pause.entered.notify_one();
         pause.resume.notified().await;
@@ -226,7 +226,7 @@ async fn connect_and_remove_complete_after_the_client_leaves() {
         ("DELETE", REMOTE_DELETE, None, false),
     ] {
         let pause = Arc::new(Pause::default());
-        *w.api.1.lock().unwrap() = Some(pause.clone());
+        *w.api.2.lock().unwrap() = Some(pause.clone());
         let mut connection = Box::pin(call(&w.app, method, path, input));
         tokio::time::timeout(Duration::from_secs(2), async {
             tokio::select! {
@@ -257,7 +257,7 @@ async fn connect_and_remove_complete_after_the_client_leaves() {
 async fn get_tunnel_answers_while_connect_holds_the_tunnel_lock() {
     let w = world();
     let pause = Arc::new(Pause::default());
-    *w.api.1.lock().unwrap() = Some(pause.clone());
+    *w.api.2.lock().unwrap() = Some(pause.clone());
     let mut connect = Box::pin(call(
         &w.app,
         "POST",

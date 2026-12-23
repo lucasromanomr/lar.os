@@ -1,3 +1,4 @@
+import { unavailablePublicApp } from "@/lib/PublicAppNotice";
 import { Boxes, ExternalLink, Play, RotateCw, Settings, Square } from "@/design/icons";
 import type { AppUpdateDto, JobDto, PresenceDto } from "@/api/appJobs";
 import type { AppAction, AppDto } from "@/api/apps";
@@ -48,7 +49,7 @@ export function AppHeader({ app, presence, job, url, locked, onAct, onSettings, 
         </p>
       </div>
       <div className={styles.actions}>
-        {url && (
+        {(url || unavailablePublicApp(app)) && (
           <Button variant="primary" size="sm" disabled={locked} icon={<ExternalLink aria-hidden="true" />} onClick={() => openAppPage(app)}>
             {t("installed.open")}
           </Button>

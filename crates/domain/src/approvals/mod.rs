@@ -4,6 +4,7 @@
 mod approval;
 mod approval_store;
 mod held_action;
+mod redaction;
 
 pub use approval::{Approval, ApprovalStatus};
 pub use approval_store::{ApprovalStore, UseOutcome};

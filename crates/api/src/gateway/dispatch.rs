@@ -4,13 +4,16 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::header::{self, HeaderMap, HeaderValue};
-use axum::http::{Response, StatusCode};
+use axum::http::{Method, Response, StatusCode};
 use axum::middleware::{self, Next};
 
+use lar_domain::DomainError;
 use lar_domain::gateway::{Route, RouteId};
 
+use super::cache_control::protect_cache;
 use super::proxy::{self, ClientInfo};
-use super::{GatewayState, gate};
+use super::tunnel_dispatch::{TunnelDispatch, not_found};
+use super::{CloudflareRequest, GatewayState, app_entry, app_entry_params, gate, tunnel_gate};
 
 /// Request extension set by the HTTPS listener, so the gateway knows the scheme
 /// without trusting any header.
@@ -35,20 +38,60 @@ async fn dispatch(
     next: Next,
 ) -> Response<Body> {
     let mut req = req;
-    let client = match cloudflare_visitor(&state, peer, req.headers()) {
-        Some(ip) => {
-            // Everything downstream (sign-in limits included) sees the visitor, not loopback.
-            req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
-            ClientInfo {
-                ip,
-                https: cloudflare_https(req.headers()),
+    let visitor = cloudflare_visitor(&state, peer, req.headers());
+    let path = req.uri().path();
+    let app_entry = path == app_entry::PATH;
+    let ticket_path = path == tunnel_gate::ENTER_PATH && req.uri().query().is_some();
+    let acme_challenge = path.starts_with(ACME_CHALLENGE_PREFIX);
+    let exact_challenge = matches!(*req.method(), Method::GET | Method::HEAD)
+        && path
+            .strip_prefix(ACME_CHALLENGE_PREFIX)
+            .is_some_and(valid_challenge_token);
+    let presented = state
+        .tunnel
+        .as_ref()
+        .filter(|_| path == tunnel_gate::ENTER_PATH)
+        .and_then(|tunnel| app_entry_params::read_ticket(req.uri(), &tunnel.tickets));
+    let mut client = ClientInfo {
+        ip: visitor.unwrap_or_else(|| peer.ip()),
+        https: req.extensions().get::<ServedOverHttps>().is_some(),
+    };
+    if let Some(ip) = visitor {
+        req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
+        client.https = cloudflare_https(req.headers());
+        let source = CloudflareRequest::from_trusted_request(&req);
+        if let Some(source) = &source {
+            req.extensions_mut().insert(source.clone());
+        }
+        // Allow only the challenge handler's actual route through the wildcard.
+        if exact_challenge {
+            if client.https {
+                req.headers_mut()
+                    .insert("x-forwarded-proto", HeaderValue::from_static("https"));
+            }
+            return laros_response(req, next).await;
+        }
+        if let Some(tunnel) = &state.tunnel {
+            match tunnel.resolver.scope().await {
+                Ok(Some(scope)) => {
+                    let Some(source) = &source else { return not_found() };
+                    let dispatch = TunnelDispatch {
+                        gateway: &state,
+                        tunnel,
+                        scope: &scope,
+                        source,
+                    };
+                    return dispatch.dispatch(client, req, next, presented).await;
+                }
+                Ok(None) => {}
+                Err(e) => return lookup_failed(&e),
             }
         }
-        None => ClientInfo {
-            ip: peer.ip(),
-            https: req.extensions().get::<ServedOverHttps>().is_some(),
-        },
-    };
+    }
+    if app_entry || ticket_path {
+        return not_found();
+    }
+
     let host = req
         .headers()
         .get(header::HOST)
@@ -58,7 +101,6 @@ async fn dispatch(
 
     // Let's Encrypt checks HTTP-01 proofs on the domain itself, which may also be
     // an app's route: those requests always reach Lar's challenge handler.
-    let acme_challenge = req.uri().path().starts_with(ACME_CHALLENGE_PREFIX);
     let route = if acme_challenge {
         Ok(None)
     } else {
@@ -68,27 +110,39 @@ async fn dispatch(
         Ok(Some(route)) => serve_route(&state, &route, client, req).await,
         Ok(None) => {
             if client.https {
-                // LarOS's own handlers read the scheme from here (e.g. the `Secure` cookie flag).
                 req.headers_mut()
                     .insert("x-forwarded-proto", HeaderValue::from_static("https"));
             }
-            let api = req.uri().path().starts_with("/api/");
-            let mut res = next.run(req).await;
-            add_security_headers(res.headers_mut(), api);
-            res
+            laros_response(req, next).await
         }
-        Err(e) => {
-            tracing::error!(error = %e, "route lookup failed");
-            proxy::page(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Something went wrong on the server.",
-            )
-        }
+        Err(e) => lookup_failed(&e),
     }
 }
 
+fn valid_challenge_token(token: &str) -> bool {
+    !token.is_empty()
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+pub(super) async fn laros_response(req: Request, next: Next) -> Response<Body> {
+    let api = req.uri().path().starts_with("/api/");
+    let mut res = next.run(req).await;
+    add_security_headers(res.headers_mut(), api);
+    res
+}
+
+pub(super) fn lookup_failed(error: &DomainError) -> Response<Body> {
+    tracing::error!(error = %error, "route lookup failed");
+    tunnel_gate::response(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "Something went wrong on the server.",
+    )
+}
+
 /// Hands `req` to the app behind `route`, after the sign-in gate when it has one.
-async fn serve_route(
+pub(super) async fn serve_route(
     state: &GatewayState,
     route: &Route,
     client: ClientInfo,
@@ -110,38 +164,9 @@ async fn serve_route(
     }
     let mut res = proxy::forward(&state.upstreams, &route.target, client, req).await;
     if route.gate {
-        // Behind the gate an answer belongs to a signed-in user: a shared cache
-        // must not keep it and hand it to someone without `lar_gate`.
-        let directives = private_cache_control(res.headers());
-        if let Ok(value) = HeaderValue::from_str(&directives) {
-            res.headers_mut().insert(header::CACHE_CONTROL, value);
-        }
+        protect_cache(&mut res);
     }
     res
-}
-
-/// The app's `Cache-Control` with shared caching taken out: `public` and
-/// `s-maxage` dropped, and `private` added unless `private` or `no-store` is there.
-fn private_cache_control(headers: &HeaderMap) -> String {
-    let mut kept: Vec<&str> = headers
-        .get_all(header::CACHE_CONTROL)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(','))
-        .map(str::trim)
-        .filter(|d| {
-            let name = d.split('=').next().unwrap_or_default().trim();
-            !d.is_empty() && !name.eq_ignore_ascii_case("public") && !name.eq_ignore_ascii_case("s-maxage")
-        })
-        .collect();
-    let private = kept.iter().any(|d| {
-        let name = d.split('=').next().unwrap_or_default().trim();
-        name.eq_ignore_ascii_case("private") || name.eq_ignore_ascii_case("no-store")
-    });
-    if !private {
-        kept.insert(0, "private");
-    }
-    kept.join(", ")
 }
 
 /// Serves one route whatever the `Host` header says, for the loopback listeners
@@ -226,29 +251,5 @@ fn add_security_headers(h: &mut HeaderMap, api: bool) {
     if api {
         // A cache in front (tunnel, CDN) must never keep one user's answers.
         set(header::CACHE_CONTROL, "no-store");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use super::*;
-
-    fn cc(values: &[&str]) -> String {
-        let mut h = HeaderMap::new();
-        for v in values {
-            h.append(header::CACHE_CONTROL, v.parse().unwrap());
-        }
-        private_cache_control(&h)
-    }
-
-    #[test]
-    fn gated_answers_never_go_to_shared_caches() {
-        assert_eq!(cc(&[]), "private");
-        assert_eq!(cc(&["public, max-age=3600"]), "private, max-age=3600");
-        assert_eq!(cc(&["max-age=60, s-maxage=600", "Public"]), "private, max-age=60");
-        assert_eq!(cc(&["no-store"]), "no-store");
-        assert_eq!(cc(&["private, max-age=5"]), "private, max-age=5");
     }
 }

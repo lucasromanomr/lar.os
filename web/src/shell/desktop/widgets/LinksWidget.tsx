@@ -1,3 +1,4 @@
+import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
 import { Link2 } from "@/design/icons";
 import type { Link } from "@/api/links";
 import { t } from "@/i18n";
@@ -21,6 +22,7 @@ export function shownLinks(widget: HomeWidget, links: readonly Link[]): Link[] {
 /** A grid of link shortcuts with their icons; a tap or click follows the saved choice. */
 export function LinksWidget({ widget }: { widget: HomeWidget }) {
   useServerAddresses();
+  useAppsOverview();
   const { links } = useLinks();
   const shown = shownLinks(widget, links);
   return (
@@ -31,7 +33,7 @@ export function LinksWidget({ widget }: { widget: HomeWidget }) {
         <ul className={styles.grid} data-size={widget.size}>
           {shown.map((link) => (
             <li key={link.id}>
-              <a className={styles.link} href={linkAddress(link)} onClick={(event) => followLink(event, link)} target="_blank" rel="noopener noreferrer" draggable={false}>
+              <a className={styles.link} href={linkAddress(link) ?? "#"} onClick={(event) => followLink(event, link)} target="_blank" rel="noopener noreferrer" draggable={false}>
                 <LinkPicture link={link} size={widget.size === "small" ? 36 : 40} />
                 <span className={styles.label}>{link.title}</span>
               </a>

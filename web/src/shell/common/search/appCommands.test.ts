@@ -6,7 +6,7 @@ import { installedCommands, linkCommands } from "./appCommands";
 import { rank } from "./rank";
 
 function app(id: string, status: AppDto["status"]): AppDto {
-  return { id, name: id[0]!.toUpperCase() + id.slice(1), icon: `/icons/${id}.png`, customName: false, customIcon: false, openInWindow: false, webPort: 8096, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null, installedAt: "", status, presence: "running", progress: null, containers: [] };
+  return { id, name: id[0]!.toUpperCase() + id.slice(1), icon: `/icons/${id}.png`, customName: false, customIcon: false, openInWindow: false, webPort: 8096, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null, installedAt: "", status, presence: "running", progress: null, containers: [] };
 }
 
 const actions = () => ({ open: vi.fn(), act: vi.fn(), settings: vi.fn() });

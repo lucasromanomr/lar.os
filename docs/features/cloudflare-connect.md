@@ -45,7 +45,8 @@ fields. Choice is `{"kind":"use","tunnelId":"…"}` or `{"kind":"create"}`.
 The response has a `kind` of `connected`, `chooseAccount` or `chooseTunnel`,
 with `tunnel`, `accounts` or `tunnels`, respectively. Neither token is
 returned. Trial mode blocks this route. LarOS API token callers are subject
-to the sensitive change approval rules.
+to the sensitive change approval rules. A held request keeps the account and
+the choice visible and shows the token as `[hidden]`.
 
 ## Disconnect
 
@@ -57,3 +58,5 @@ tunnel that is already gone counts as deleted. If Cloudflare fails, LarOS
 keeps the token, restores the previous trust setting and attempts to restart the
 connector.
 The option does not remove DNS records or saved publications.
+While [app addresses](app-addresses.md) are on, LarOS refuses to delete the
+tunnel on Cloudflare (`app_addresses_tunnel_in_use`): turn them off first.

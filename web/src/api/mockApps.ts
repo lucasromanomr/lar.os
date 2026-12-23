@@ -9,6 +9,7 @@ import type { StoreAppDto } from "./generated/StoreAppDto";
 import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
 import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
 import type { StoreHomeDto } from "./generated/StoreHomeDto";
+import { mockTunnelOverview } from "./mocks/appAddresses";
 import { mockUsage, mockUsageEntries } from "./mockAppsUsage";
 import { mockInstalled, mockJobsNow, mockRemoved } from "./mockJobs";
 import { SEEDS, type Seed } from "./mocks/storeSeeds";
@@ -74,9 +75,9 @@ type BaseApp = Omit<AppDto, "customName" | "customIcon" | "presence" | "progress
 const overview = (): AppsOverviewDto => ({
   dockerAvailable: true,
   apps: ([
-    { id: "movie-night", name: "Movie Night", icon: null, openInWindow: false, webPort: 8096, webPath: "/", webScheme: "http", source: { kind: "store", storeId: "movie-night" }, version: "1.4.2", installedAt: "2026-12-01T10:00:00Z", status: "running", containers: [container("movie-night", "running", 8096)] },
-    { id: "dns-shield", name: "DNS Shield", icon: null, openInWindow: false, webPort: 3000, webPath: "/admin", webScheme: "http", source: { kind: "store", storeId: "dns-shield" }, version: "2.1.0", installedAt: "2026-12-02T10:00:00Z", status: "stopped", containers: [container("dns-shield", "exited", 3000)] },
-    { id: "home-brain", name: "Home Brain", icon: null, openInWindow: false, webPort: 8123, webPath: "/", webScheme: "http", source: { kind: "imported", from: "homeio" }, version: null, installedAt: "2026-12-03T10:00:00Z", status: "partial", containers: [container("home-brain", "running", 8123), container("home-brain-db", "exited", null)] },
+    { id: "movie-night", name: "Movie Night", icon: null, openInWindow: false, webPort: 8096, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "store", storeId: "movie-night" }, version: "1.4.2", installedAt: "2026-12-01T10:00:00Z", status: "running", containers: [container("movie-night", "running", 8096)] },
+    { id: "dns-shield", name: "DNS Shield", icon: null, openInWindow: false, webPort: 3000, publicHost: null, webPath: "/admin", webScheme: "http", source: { kind: "store", storeId: "dns-shield" }, version: "2.1.0", installedAt: "2026-12-02T10:00:00Z", status: "stopped", containers: [container("dns-shield", "exited", 3000)] },
+    { id: "home-brain", name: "Home Brain", icon: null, openInWindow: false, webPort: 8123, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "imported", from: "homeio" }, version: null, installedAt: "2026-12-03T10:00:00Z", status: "partial", containers: [container("home-brain", "running", 8123), container("home-brain-db", "exited", null)] },
   ] satisfies BaseApp[]).map((app) => withPresence(mockNamed(app), mockJobsNow())),
   otherContainers: [container("portainer", "running", 9000)],
 });
@@ -128,7 +129,7 @@ export function appsMockRoute(method: string, url: URL): unknown {
     const app = APPS.find((a) => a.id === storeApp[1]);
     return app ? detail(app) : undefined;
   }
-  if (path === "/api/v1/apps") return withMockInstalls(overview());
+  if (path === "/api/v1/apps") return mockTunnelOverview(withMockInstalls(overview()));
   if (path === "/api/v1/apps/presence") return presenceOverview(withMockInstalls(overview()), mockJobsNow());
   if (path === "/api/v1/apps/usage") return mockUsageEntries(withMockInstalls(overview()).apps);
   if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return mockUsage(2);

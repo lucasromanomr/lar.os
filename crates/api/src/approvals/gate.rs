@@ -49,8 +49,8 @@ pub async fn hold_sensitive(
     if method == Method::GET || method == Method::HEAD {
         return Ok(next.run(req).await);
     }
-    let needs_approval =
-        grant.options.confirm_all || (!grant.options.skip_approval && sensitive(&method, req.uri().path()));
+    let sensitive = sensitive(&method, req.uri().path());
+    let needs_approval = grant.options.confirm_all || (!grant.options.skip_approval && sensitive);
     if !grant.options.simulate && !needs_approval {
         return Ok(next.run(req).await);
     }
@@ -70,14 +70,15 @@ pub async fn hold_sensitive(
             "this change is too large to hold for approval; make it on the LarOS screen",
         )
     })?;
-    let mut action = HeldAction::new(method.as_str(), &target, &bytes);
-    if method == Method::POST && parts.uri.path() == "/api/v1/cloudflare/connect" {
-        // Match approvals on the original bytes without saving or displaying the credential.
-        action.body = None;
-        action.path = parts.uri.path().to_owned();
-    }
+    let action = HeldAction::new(method.as_str(), &target, &bytes);
     if grant.options.simulate {
         return Ok(Json(simulated(action, needs_approval)).into_response());
+    }
+    if !action.is_previewable(sensitive) {
+        return Err(DomainError::forbidden_rule(
+            "approval_not_previewable",
+            "This request cannot be previewed for approval. Resend plain YAML or JSON without anchors, aliases, tags, inline content, block scalars or multi-line secret values, or ask the owner to make the change on the LarOS screen.",
+        ).into());
     }
     let id = parts
         .headers

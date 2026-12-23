@@ -88,3 +88,9 @@ All under `/api/v1/gateway`, with a session.
 - A route name equal to the name LarOS's UI is being used through (the `Host` of the request creating the route): refused (400), or the UI and this API would disappear behind the app.
 - Changing a route applies to the next request, without a restart.
 - A request with no `Host`: goes to LarOS.
+
+## Automatic app addresses through Cloudflare
+
+For requests identified as Cloudflare tunnel traffic, enabled explicit routes win. A published LarOS name opens LarOS, and an automatic address opens its app behind the LarOS sign-in gate. Unknown names in the selected zone get a 404. LAN and Tailscale routing keep their usual behavior.
+
+A signed-in browser can open eligible apps without signing in again. The app session is bound to that host and remains valid only while the parent LarOS session is valid. Signing out revokes future app requests, while WebSockets already open survive until they disconnect. See [App addresses](app-addresses.md).

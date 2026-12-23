@@ -14,6 +14,17 @@ pub struct DnsRecord {
     /// `A`, `CNAME`, …
     pub kind: String,
     pub content: String,
+    /// Whether Cloudflare proxies requests for the record.
+    pub proxied: bool,
+}
+
+impl DnsRecord {
+    /// Whether Cloudflare already proxies the name to the required tunnel.
+    pub fn is_proxied_cname_to(&self, target: &str) -> bool {
+        self.kind == "CNAME"
+            && self.proxied
+            && self.content.trim_end_matches('.').eq_ignore_ascii_case(target)
+    }
 }
 
 /// The zone that holds `hostname`: the longest zone name it ends with, on a

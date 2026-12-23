@@ -6,7 +6,7 @@ import { mockAppLayoutApi } from "./appLayoutApi";
 
 const photos: AppDto = {
   id: "photos", name: "Fotos", icon: null, customName: false, customIcon: false, openInWindow: false,
-  webPort: null, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
+  webPort: null, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
   installedAt: "2026-12-01T00:00:00Z", status: "running", presence: "running", progress: null, containers: [],
 };
 const overview: AppsOverviewDto = {

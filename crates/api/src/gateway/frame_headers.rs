@@ -26,12 +26,27 @@ impl Default for LarOrigin {
 /// Rewrites `headers` for an answer served to `host` (the name the browser used,
 /// without port) from the app listening on `app_port`.
 pub fn rewrite(headers: &mut HeaderMap, host: &str, app_port: u16, lar: LarOrigin) {
+    rewrite_with_policy(headers, host, app_port, frame_ancestors(host, lar));
+}
+
+/// Tunnel addresses can be framed only by the chosen HTTPS LarOS name.
+pub(super) fn rewrite_tunnel(headers: &mut HeaderMap, host: &str, app_port: u16, laros: &str) {
+    rewrite_with_policy(
+        headers,
+        host,
+        app_port,
+        format!("frame-ancestors https://{laros}"),
+    );
+}
+
+fn rewrite_with_policy(headers: &mut HeaderMap, host: &str, app_port: u16, frame_policy: String) {
     headers.remove(header::X_FRAME_OPTIONS);
     drop_lar_cookies(headers);
     let policies: Vec<String> = headers
         .get_all(header::CONTENT_SECURITY_POLICY)
         .iter()
         .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
         .filter_map(without_frame_ancestors)
         .collect();
     headers.remove(header::CONTENT_SECURITY_POLICY);
@@ -40,7 +55,7 @@ pub fn rewrite(headers: &mut HeaderMap, host: &str, app_port: u16, lar: LarOrigi
             headers.append(header::CONTENT_SECURITY_POLICY, value);
         }
     }
-    if let Ok(value) = HeaderValue::from_str(&frame_ancestors(host, lar)) {
+    if let Ok(value) = HeaderValue::from_str(&frame_policy) {
         headers.append(header::CONTENT_SECURITY_POLICY, value);
     }
     let location = headers.get(header::LOCATION).and_then(|v| v.to_str().ok());
@@ -52,18 +67,13 @@ pub fn rewrite(headers: &mut HeaderMap, host: &str, app_port: u16, lar: LarOrigi
 }
 
 /// Cookies are shared by every port of a host: an app must not set LarOS's own.
-fn drop_lar_cookies(headers: &mut HeaderMap) {
+pub(super) fn drop_lar_cookies(headers: &mut HeaderMap) {
     let kept: Vec<HeaderValue> = headers
         .get_all(header::SET_COOKIE)
         .iter()
         .filter(|v| {
-            let name = v
-                .to_str()
-                .unwrap_or_default()
-                .split('=')
-                .next()
-                .unwrap_or_default();
-            !name.trim().to_ascii_lowercase().starts_with("lar_")
+            let name = v.as_bytes().split(|b| *b == b'=').next().unwrap_or_default();
+            !super::gate::is_laros_cookie(name)
         })
         .cloned()
         .collect();
@@ -112,7 +122,7 @@ fn local_location(location: &str, host: &str, app_port: u16) -> Option<String> {
     let same_host = authority.host().eq_ignore_ascii_case(host)
         || matches!(authority.host(), "127.0.0.1" | "localhost" | "[::1]");
     (same_host && authority.port_u16() == Some(app_port))
-        .then(|| uri.path_and_query().map_or("/", |p| p.as_str()).to_owned())
+        .then(|| super::gate::safe_next(uri.path_and_query().map(|p| p.as_str())))
 }
 
 #[cfg(test)]

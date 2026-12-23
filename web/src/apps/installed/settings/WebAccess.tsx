@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { AppSettingsDto } from "@/api/appJobs";
-import { IconButton, ListGroup, ListRow } from "@/design";
+import { Button, IconButton, ListGroup, ListRow } from "@/design";
 import { Check, Copy } from "@/design/icons";
 import { t } from "@/i18n";
+import { explainPublicApp, unavailablePublicApp } from "@/lib/PublicAppNotice";
 import type { OpenableApp } from "@/lib/serverUrl/appOpenUrl";
 import { webAccessUrl } from "./accessAddress";
 import styles from "./WebAccess.module.css";
 
-/** Web address for the current host, updated when the app pane receives its gateway routes. */
+/** Web address for the current host, using the same public address as the Open action. */
 export function WebAccess({ app, settings }: { app: OpenableApp; settings: AppSettingsDto }) {
   const address = webAccessUrl(app, settings);
   const [result, setResult] = useState<{ address: string; copied: boolean } | null>(null);
@@ -35,6 +36,8 @@ export function WebAccess({ app, settings }: { app: OpenableApp; settings: AppSe
           <IconButton label={t("installed.defaults.copy")} onClick={() => void copy(address)}>
             {status ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           </IconButton>
+        ) : unavailablePublicApp(app) ? (
+          <Button size="sm" onClick={() => explainPublicApp(app)}>{t("appAddresses.open.title")}</Button>
         ) : undefined}
       />
     </ListGroup>

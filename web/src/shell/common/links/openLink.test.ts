@@ -1,19 +1,22 @@
 // @vitest-environment happy-dom
 import type { MouseEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AppDto } from "@/api/apps";
+import * as overviewModule from "@/lib/appJobs/useAppsOverview";
 import type { Link } from "@/api/links";
 import { setCurrentUser } from "@/auth/currentUser";
 import { requestOpenApp } from "@/apps/openRequests";
 import { resetWebWindows, webTarget } from "@/apps/web/webWindows";
 import { linkCommands } from "../search/appCommands";
 import { linkOpening, rememberOpening, resetOpenings } from "./linkOpening";
-import { followLink, openLink } from "./openLink";
+import { followLink, linkAddress, openLink } from "./openLink";
 
 vi.mock("@/apps/openRequests", () => ({ requestOpenApp: vi.fn() }));
 const link: Link = { id: 3, title: "Reader", url: "https://reader.test/book?token=example", icon: "glyph", iconUrl: null, createdAt: "2026-10-01" };
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
   localStorage.clear();
   resetOpenings();
@@ -68,4 +71,27 @@ describe("shortcut destinations", () => {
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(requestOpenApp).toHaveBeenCalledWith("web:link:3");
   });
+  it("redirects a saved app port to its public hostname while preserving the shortcut path", () => {
+    vi.stubGlobal("location", { protocol: "https:", hostname: "laros.example.com" });
+    const app = { id: "reader", webPort: 8123, webScheme: "http",
+      publicHost: "reader-laros.example.com", publicAccess: "automatic" } as AppDto;
+    const tunnel: NonNullable<ReturnType<typeof overviewModule.currentAppsOverview>> = { apps: [app], dockerAvailable: true, otherContainers: [], throughTunnel: true };
+    vi.spyOn(overviewModule, "currentAppsOverview").mockReturnValue(tunnel);
+    const local = { ...link, url: "http://127.0.0.1:8123/books?q=1#chapter" };
+    expect(linkAddress(local)).toBe("https://reader-laros.example.com/books?q=1#chapter");
+    openLink(local, "window");
+    expect(webTarget("web:link:3")?.publicFrame).toBe("automatic");
+  });
+
+  it("does not navigate to a tunnel port when the app has no public hostname", () => {
+    vi.stubGlobal("location", { protocol: "https:", hostname: "laros.example.com" });
+    const app = { id: "reader", webPort: 8123, webScheme: "http", publicHost: null, publicAccess: "unavailable" } as AppDto;
+    vi.spyOn(overviewModule, "currentAppsOverview").mockReturnValue({ apps: [app], dockerAvailable: true, otherContainers: [], throughTunnel: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const local = { ...link, url: "http://laros.example.com:8123/books" };
+    expect(linkAddress(local)).toBeUndefined();
+    openLink(local, "tab");
+    expect(open).not.toHaveBeenCalled();
+  });
+
 });

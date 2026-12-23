@@ -4,8 +4,8 @@ import { Button, LinkButton, ListGroup, ListRow, ProgressBar, QrCode, Sheet, Tog
 import { t } from "@/i18n";
 import { storeApi } from "@/api/apps";
 import { useAsync } from "@/lib/useAsync";
+import { unavailablePublicApp } from "@/lib/PublicAppNotice";
 import { appPage, openAppPage } from "@/lib/appMenu";
-import { useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import { SourcesContext, useInstalled } from "../installed";
 import { sourceName } from "../selection";
 import { pairingOrigin, type Guide } from "./guides";
@@ -55,11 +55,12 @@ function Match({ id, name, source, showAddress, open }: {
   id: string; name: string; source: string; showAddress: boolean; open: () => void;
 }) {
   const installed = useInstalled(id);
-  useServerAddresses();
-  const origin = installed && showAddress ? pairingOrigin(appPage(installed)) : null;
+  const origin = installed && showAddress && !installed.publicAccess ? pairingOrigin(appPage(installed)) : null;
   return (
     <>
       <ListRow title={name} subtitle={source} onClick={open} />
+      {installed?.publicAccess && showAddress && (installed.publicHost || unavailablePublicApp(installed)) &&
+        <ListRow title={t("apps.store.open")} trailing={<Button size="sm" onClick={() => openAppPage(installed)}>{t("apps.store.open")}</Button>} />}
       {installed && origin && <ListRow title={
         <span className={styles.address}>
           <QrCode value={origin} label={t("devices.address")} />

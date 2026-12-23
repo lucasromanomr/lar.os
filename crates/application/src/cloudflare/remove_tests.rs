@@ -1,6 +1,9 @@
 //! Remote removal ordering, ownership checks and recovery.
 
-use lar_domain::cloudflare::{ConnectorState, TunnelConnector, TunnelStore};
+use lar_domain::cloudflare::{
+    AppAddressScope, AppAddressSettings, AppAddressStore, ConnectorState, TunnelConnector, TunnelStore,
+};
+use lar_domain::gateway::Hostname;
 
 use super::ConnectRequest;
 use super::connect_tests::world;
@@ -87,4 +90,35 @@ async fn remote_failure_restores_previous_trust_even_when_connector_restart_fail
         assert!(w.store.created_by_laros().await.unwrap());
         assert_eq!(w.connector.inner.started.lock().unwrap().len(), 2);
     }
+}
+
+#[tokio::test]
+async fn app_addresses_block_remote_deletion_but_not_a_local_disconnect() {
+    let w = world();
+    w.connect.execute(ConnectRequest::default()).await.unwrap();
+    w.admin.calls.lock().unwrap().clear();
+    let name = |value| Hostname::parse(value).unwrap();
+    w.addresses
+        .save(&AppAddressSettings {
+            scope: AppAddressScope::new(name("laros.example.com"), name("example.com")).unwrap(),
+            zone_id: "z1".into(),
+            tunnel_id: token().tunnel_id().into(),
+            origin: "http://127.0.0.1:3000".into(),
+            dns_record_id: None,
+            created_ingress: true,
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(
+        w.remove.execute(true).await.unwrap_err().code(),
+        Some("app_addresses_tunnel_in_use")
+    );
+    assert!(w.admin.calls.lock().unwrap().is_empty());
+    assert_eq!(*w.connector.stops.lock().unwrap(), 0);
+    assert!(w.trust.cloudflare());
+    assert_eq!(w.store.load().await.unwrap(), Some(token()));
+
+    w.remove.execute(false).await.unwrap();
+    assert!(w.store.load().await.unwrap().is_none());
 }

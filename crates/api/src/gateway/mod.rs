@@ -1,7 +1,10 @@
 //! The gateway's HTTP side: route management under `/api/v1/gateway`, and the
 //! front layer that hands requests for app host names to the apps.
 
+mod app_entry;
+mod app_entry_params;
 mod body_sent;
+mod cache_control;
 mod create;
 mod delete;
 mod dispatch;
@@ -10,6 +13,11 @@ mod frame_headers;
 mod gate;
 mod list;
 mod proxy;
+mod tunnel_dispatch;
+mod tunnel_gate;
+mod tunnel_gateway;
+mod tunnel_origin;
+mod tunnel_request;
 mod update;
 
 use axum::Router;
@@ -27,6 +35,8 @@ pub use dispatch::{ServedOverHttps, front, single_route};
 pub use frame::{CHECK_PATH as FRAME_CHECK_PATH, frame_route};
 pub use frame_headers::LarOrigin;
 pub use proxy::Upstreams;
+pub use tunnel_gateway::TunnelGateway;
+pub use tunnel_request::CloudflareRequest;
 pub use update::UpdateRouteRequest;
 
 /// Use cases of the gateway feature, plus the sign-in pieces its gate reuses.
@@ -47,6 +57,8 @@ pub struct GatewayState {
     pub upstreams: Upstreams,
     /// Which local proxies may tell the real client address.
     pub trust: ProxyTrust,
+    /// Tunnel-only routing and sign-in. Other listeners use the ordinary gate.
+    pub tunnel: Option<TunnelGateway>,
 }
 
 /// Routes under `/api/v1/gateway`.
