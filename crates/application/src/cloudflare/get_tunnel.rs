@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::cloudflare::{CloudflareCredential, ConnectorState, TunnelApi, TunnelConnector, TunnelStore};
+use lar_domain::cloudflare::{
+    CloudflareCredential, ConnectorState, CredentialStatus, TunnelApi, TunnelConnector, TunnelStore,
+};
 
 /// What the UI shows about the tunnel. The token never leaves the server.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,8 +13,8 @@ pub struct TunnelOverview {
     /// Present while a token is saved.
     pub tunnel_id: Option<String>,
     pub connector: ConnectorState,
-    /// A Cloudflare API token is saved, so host names can be published.
-    pub api_token_configured: bool,
+    /// Saved credential type and reconnect state.
+    pub credential: CredentialStatus,
     /// Open connections to Cloudflare's edge, as Cloudflare reports them;
     /// `None` without a token or when the API could not be asked.
     pub connections: Option<u32>,
@@ -55,7 +57,12 @@ impl GetTunnel {
         // keep working while the connector is being installed or replaced.
         let tunnel = self.store.load().await?;
         let created_by_laros = self.store.created_by_laros().await?;
-        let token = self.tokens.token().await?;
+        let token = if tunnel.is_some() {
+            self.tokens.token().await.ok().flatten()
+        } else {
+            None
+        };
+        let credential = self.tokens.status().await?;
         let connections = match (&token, &tunnel) {
             (Some(token), Some(tunnel)) => self.api.connections(token, tunnel).await.ok(),
             _ => None,
@@ -63,7 +70,7 @@ impl GetTunnel {
         Ok(TunnelOverview {
             tunnel_id: tunnel.map(|t| t.tunnel_id().to_owned()),
             connector: self.connector.state().await?,
-            api_token_configured: token.is_some(),
+            credential,
             connections,
             created_by_laros,
         })

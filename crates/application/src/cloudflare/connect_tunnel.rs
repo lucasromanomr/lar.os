@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
+use lar_domain::certificates::ApiToken;
 use lar_domain::cloudflare::{CloudflareCredential, TunnelAccount, TunnelAdmin, TunnelStore, TunnelToken};
 use lar_domain::system::AddressProbe;
 
-use super::SetTunnel;
 pub use super::connect_discovery::TunnelCandidate;
 use super::connect_discovery::{discover_accounts, discover_candidates};
+use super::{SetTunnel, TunnelLock};
 
 /// Administrator's choice after tunnel discovery.
 #[derive(Debug)]
@@ -46,7 +46,6 @@ pub enum ConnectOutcome {
 #[derive(Clone)]
 pub struct ConnectTunnel {
     credential: Arc<dyn CloudflareCredential>,
-    settings: Arc<dyn AcmeSettingsStore>,
     store: Arc<dyn TunnelStore>,
     admin: Arc<dyn TunnelAdmin>,
     addresses: Arc<dyn AddressProbe>,
@@ -64,7 +63,6 @@ impl ConnectTunnel {
     /// Wires discovery and setup to the same tunnel lock and the LarOS HTTP port.
     pub fn new(
         credential: Arc<dyn CloudflareCredential>,
-        settings: Arc<dyn AcmeSettingsStore>,
         store: Arc<dyn TunnelStore>,
         admin: Arc<dyn TunnelAdmin>,
         addresses: Arc<dyn AddressProbe>,
@@ -73,7 +71,6 @@ impl ConnectTunnel {
     ) -> Self {
         Self {
             credential,
-            settings,
             store,
             admin,
             addresses,
@@ -84,7 +81,28 @@ impl ConnectTunnel {
 
     /// Validates the current selection and either asks for a choice or connects.
     pub async fn execute(&self, request: ConnectRequest) -> Result<ConnectOutcome, DomainError> {
-        let _turn = self.set.lock.acquire().await;
+        let _turn = self.lock().acquire().await;
+        self.execute_locked(request).await
+    }
+
+    pub(super) fn lock(&self) -> &TunnelLock {
+        &self.set.lock
+    }
+
+    pub(super) async fn check_saved_tunnel(&self, token: &ApiToken) -> Result<bool, DomainError> {
+        let Some(tunnel) = self.store.load().await? else {
+            return Ok(false);
+        };
+        self.admin
+            .check_tunnel(token, tunnel.account_id(), tunnel.tunnel_id())
+            .await?;
+        Ok(true)
+    }
+
+    pub(super) async fn execute_locked(
+        &self,
+        request: ConnectRequest,
+    ) -> Result<ConnectOutcome, DomainError> {
         let replacement = request.api_token.as_ref();
         let stored;
         let token = match replacement {
@@ -94,10 +112,7 @@ impl ConnectTunnel {
                 &stored
             }
         };
-        if let Some(tunnel) = self.store.load().await? {
-            self.admin
-                .check_tunnel(token, tunnel.account_id(), tunnel.tunnel_id())
-                .await?;
+        if self.check_saved_tunnel(token).await? {
             self.save_credential(replacement).await?;
             return Ok(ConnectOutcome::Connected);
         }
@@ -167,7 +182,7 @@ impl ConnectTunnel {
 
     async fn save_credential(&self, replacement: Option<&ApiToken>) -> Result<(), DomainError> {
         if let Some(token) = replacement {
-            self.settings.save_cloudflare_token(token).await?;
+            self.credential.replace_key(token).await?;
         }
         Ok(())
     }

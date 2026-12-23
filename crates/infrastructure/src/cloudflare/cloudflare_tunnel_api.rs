@@ -36,6 +36,7 @@ impl CloudflareTunnelApi {
         crate::certificates::install_crypto_provider();
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
             .user_agent("lar")
             .build()
             .map_err(|e| DomainError::external("http client", e))?;
@@ -56,27 +57,22 @@ impl CloudflareTunnelApi {
             .bearer_auth(token.expose())
             .send()
             .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
+            .map_err(|_| DomainError::external("cloudflare", "API request failed"))?;
         let status = res.status();
         let body: Envelope<T> = res
             .json()
             .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
+            .map_err(|_| DomainError::external("cloudflare", "invalid API response"))?;
         match body.result {
-            Some(result) if body.success => Ok(result),
-            _ => {
-                let message = body
-                    .errors
-                    .first()
-                    .map_or_else(|| status.to_string(), |e| e.message.clone());
-                if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-                    Err(DomainError::Invalid(format!(
-                        "Cloudflare refused the token: {message}"
-                    )))
-                } else {
-                    Err(DomainError::external("cloudflare", message))
-                }
+            Some(result) if status.is_success() && body.success => Ok(result),
+            _ if matches!(
+                status,
+                reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
+            ) =>
+            {
+                Err(DomainError::Invalid("Cloudflare refused the credential".into()))
             }
+            _ => Err(DomainError::external("cloudflare", status)),
         }
     }
 
@@ -126,13 +122,6 @@ impl CloudflareTunnelApi {
 struct Envelope<T> {
     success: bool,
     result: Option<T>,
-    #[serde(default)]
-    errors: Vec<ApiMessage>,
-}
-
-#[derive(Deserialize)]
-struct ApiMessage {
-    message: String,
 }
 
 #[derive(Deserialize)]
@@ -367,6 +356,8 @@ mod tests {
                         }
                     }
                 };
+                let auth = format!("authorization: Bearer {}", token().expose());
+                assert!(request.0.lines().any(|line| line.eq_ignore_ascii_case(&auth)));
                 let line = request.0.lines().next().unwrap_or_default();
                 let mut entry = line.rsplit_once(' ').unwrap().0.to_owned();
                 if !request.1.is_empty() {
@@ -384,7 +375,7 @@ mod tests {
     }
 
     fn token() -> ApiToken {
-        ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap()
+        ApiToken::from_grant(&"fixture.oauth~+/=".repeat(20)).unwrap()
     }
 
     fn tunnel() -> TunnelToken {

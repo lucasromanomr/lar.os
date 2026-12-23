@@ -27,7 +27,7 @@ use lar_domain::certificates::{
     CertificateId, CertificateStore, ChallengeResponder, DnsProvider, DnsRecordRef, Issued, KeyMaterial,
     LocalCa, NetworkIdentity, ServerCertRequest, ServingCertificates,
 };
-use lar_domain::cloudflare::CloudflareCredential;
+use lar_domain::cloudflare::{CloudflareCredential, CredentialStatus, SavedCredential};
 use tower::ServiceExt;
 
 // ---- fake ports -------------------------------------------------------------
@@ -138,19 +138,23 @@ impl AcmeSettingsStore for AcmeStore {
         *self.settings.lock().unwrap() = Some(s.clone());
         Ok(())
     }
-    async fn load_cloudflare_token(&self) -> Result<Option<ApiToken>, DomainError> {
-        Ok(self.token.lock().unwrap().clone())
-    }
-    async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
-        *self.token.lock().unwrap() = Some(t.clone());
-        Ok(())
-    }
 }
 
 #[async_trait]
 impl CloudflareCredential for AcmeStore {
     async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
-        self.load_cloudflare_token().await
+        Ok(self.token.lock().unwrap().clone())
+    }
+    async fn replace_key(&self, t: &ApiToken) -> Result<(), DomainError> {
+        *self.token.lock().unwrap() = Some(t.clone());
+        Ok(())
+    }
+    async fn status(&self) -> Result<CredentialStatus, DomainError> {
+        Ok(self
+            .token()
+            .await?
+            .map_or(SavedCredential::None, SavedCredential::ApiKey)
+            .status())
     }
 }
 
@@ -298,8 +302,8 @@ fn app_with(http01: Http01Tokens) -> axum::Router {
         enable_local: EnableLocalHttps::new(issuer.clone()),
         disable_local: DisableLocalHttps::new(issuer),
         local_ca: GetLocalCa::new(store, Arc::new(Network)),
-        acme_settings: GetAcmeSettings::new(acme_store.clone()),
-        configure_acme: ConfigureAcme::new(acme_store.clone()),
+        acme_settings: GetAcmeSettings::new(acme_store.clone(), acme_store.clone()),
+        configure_acme: ConfigureAcme::new(acme_store.clone(), acme_store.clone()),
         issue_acme,
         set_cloudflare_token: SetCloudflareToken::new(Arc::new(Dns), acme_store),
         answer_challenge: AnswerHttpChallenge::new(http01),

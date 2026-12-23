@@ -11,6 +11,7 @@ mod backups_schedule;
 mod backups_wiring;
 mod cli;
 mod cloud_drives_wiring;
+mod cloudflare_oauth_wiring;
 mod config;
 mod connection_ends;
 mod ddns_wiring;
@@ -586,6 +587,12 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let cert_dir = config.data_dir.join("certificates");
     let cert_store = Arc::new(SqliteCertificateStore::open(db.clone(), cert_dir.clone())?);
     let acme_settings = Arc::new(SqliteAcmeSettings::new(db.clone()));
+    let cloudflare_sign_in = cloudflare_oauth_wiring::CloudflareSignIn::build(
+        db.clone(),
+        notifier.clone(),
+        shutdown.child_token(),
+    )?;
+    let cloudflare_credential = cloudflare_sign_in.credentials.clone();
     let cloudflare = Arc::new(CloudflareDns::new()?);
     let http01 = Http01Tokens::default();
     let identity = Arc::new(SystemNetworkIdentity);
@@ -609,7 +616,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         serving.clone(),
         cloudflare.clone(),
         http01.clone(),
-        acme_settings.clone(),
+        cloudflare_credential.clone(),
     );
     let renew_acme = RenewAcmeCertificate::new(
         issue_acme.clone(),
@@ -695,6 +702,14 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         connector.clone(),
         proxy_trust.clone(),
         tunnel_lock.clone(),
+    );
+    let connect_tunnel = ConnectTunnel::new(
+        cloudflare_credential.clone(),
+        tunnel_store.clone(),
+        tunnel_admin.clone(),
+        Arc::new(InterfaceAddressProbe::default()),
+        set_tunnel.clone(),
+        config.addr.port(),
     );
     let restore_tunnel = RestoreTunnel::new(
         tunnel_store.clone(),
@@ -836,31 +851,24 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             get_tunnel: GetTunnel::new(
                 tunnel_store.clone(),
                 connector.clone(),
-                acme_settings.clone(),
+                cloudflare_credential.clone(),
                 tunnel_api.clone(),
             ),
-            connect_tunnel: ConnectTunnel::new(
-                acme_settings.clone(),
-                acme_settings.clone(),
-                tunnel_store.clone(),
-                tunnel_admin.clone(),
-                Arc::new(InterfaceAddressProbe::default()),
-                set_tunnel.clone(),
-                config.addr.port(),
-            ),
+            oauth: cloudflare_sign_in.state(connect_tunnel.clone()),
+            connect_tunnel,
             set_tunnel,
             remove_tunnel: RemoveTunnel::new(
                 tunnel_store.clone(),
                 connector,
                 proxy_trust,
                 tunnel_lock,
-                acme_settings.clone(),
+                cloudflare_credential.clone(),
                 tunnel_admin,
             ),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
                 tunnel_api.clone(),
-                acme_settings.clone(),
+                cloudflare_credential.clone(),
                 tunnel_store.clone(),
                 publication_store.clone(),
                 routes.clone(),
@@ -868,7 +876,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             ),
             unpublish: Unpublish::new(
                 tunnel_api,
-                acme_settings.clone(),
+                cloudflare_credential.clone(),
                 tunnel_store,
                 publication_store,
                 routes.clone(),
@@ -879,10 +887,10 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             enable_local: EnableLocalHttps::new(local_issuer.clone()),
             disable_local: DisableLocalHttps::new(local_issuer.clone()),
             local_ca: GetLocalCa::new(cert_store.clone(), identity),
-            acme_settings: GetAcmeSettings::new(acme_settings.clone()),
-            configure_acme: ConfigureAcme::new(acme_settings.clone()),
+            acme_settings: GetAcmeSettings::new(acme_settings.clone(), cloudflare_credential.clone()),
+            configure_acme: ConfigureAcme::new(acme_settings, cloudflare_credential.clone()),
             issue_acme,
-            set_cloudflare_token: SetCloudflareToken::new(cloudflare, acme_settings),
+            set_cloudflare_token: SetCloudflareToken::new(cloudflare, cloudflare_credential),
             answer_challenge: AnswerHttpChallenge::new(http01),
         },
         links: LinksState {

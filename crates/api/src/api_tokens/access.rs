@@ -18,6 +18,7 @@ const CLOSED: &[&str] = &[
     "/api/v1/users",
     "/api/v1/two-factor",
     "/api/v1/terminal",
+    "/api/v1/cloudflare/oauth",
     "/api/v1/factory-reset",
     // Export hands out every password hash and key; import replaces every account.
     "/api/v1/settings-transfer",
@@ -39,7 +40,7 @@ pub fn token_may(grant: ApiTokenGrant, method: &Method, path: &str) -> Result<()
     if closed || interactive(path) {
         return Err(DomainError::forbidden_rule(
             "api_token_area_closed",
-            "API tokens cannot reach accounts, tokens, the terminal, VM consoles, factory reset, settings transfer or backup recovery",
+            "API tokens cannot reach accounts, tokens, the terminal, VM consoles, factory reset, settings transfer, backup recovery or Cloudflare sign-in",
         ));
     }
     let writes = method != Method::GET && method != Method::HEAD;

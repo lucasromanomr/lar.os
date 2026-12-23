@@ -143,6 +143,14 @@ impl ApiToken {
         Ok(Self(token.to_owned()))
     }
 
+    /// Accepts a bounded header-safe bearer issued by OAuth.
+    pub fn from_grant(raw: &str) -> Result<Self, DomainError> {
+        if raw.is_empty() || raw.len() > 8192 || !raw.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(DomainError::external("Cloudflare OAuth", "invalid access token"));
+        }
+        Ok(Self(raw.to_owned()))
+    }
+
     pub fn expose(&self) -> &str {
         &self.0
     }
@@ -182,8 +190,6 @@ pub trait DnsProvider: Send + Sync {
 pub trait AcmeSettingsStore: Send + Sync {
     async fn load(&self) -> Result<Option<AcmeSettings>, DomainError>;
     async fn save(&self, settings: &AcmeSettings) -> Result<(), DomainError>;
-    async fn load_cloudflare_token(&self) -> Result<Option<ApiToken>, DomainError>;
-    async fn save_cloudflare_token(&self, token: &ApiToken) -> Result<(), DomainError>;
 }
 
 #[cfg(test)]

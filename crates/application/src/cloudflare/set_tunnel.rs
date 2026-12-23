@@ -119,7 +119,8 @@ mod tests {
             (on.tunnel_id.as_deref(), on.connector),
             (Some(ID), ConnectorState::Running)
         );
-        assert_eq!((on.api_token_configured, on.connections), (true, Some(4)));
+        assert_eq!(on.credential.kind, lar_domain::cloudflare::CredentialKind::ApiKey);
+        assert_eq!(on.connections, Some(4));
         assert!(trust.cloudflare());
 
         RemoveTunnel::new(

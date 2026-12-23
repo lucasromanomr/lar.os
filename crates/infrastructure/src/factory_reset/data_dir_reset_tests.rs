@@ -72,3 +72,29 @@ fn a_tampered_marker_is_refused() {
     assert!(apply_pending(tmp.path(), &[]).is_err());
     assert!(tmp.path().join("lar.db").exists());
 }
+
+#[tokio::test]
+async fn factory_reset_keeps_oauth_only_in_the_database_backup() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let db = crate::db::open(&dir.join("lar.db")).await.unwrap();
+    sqlx::query(
+        "INSERT INTO cloudflare_oauth_grant (id, access_token, refresh_token, expires_at, obtained_at)
+         VALUES (1, 'fixture-access', 'fixture-refresh', 3600000, 0)",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    db.close().await;
+    DataDirReset::new(dir).stage().await.unwrap();
+    let backup = apply_pending(dir, &[]).unwrap().unwrap();
+    let fresh = crate::db::open(&dir.join("lar.db")).await.unwrap();
+    let original = crate::db::open(&backup.join("lar.db")).await.unwrap();
+    for (pool, expected) in [(&fresh, 0_i64), (&original, 1_i64)] {
+        let grants: i64 = sqlx::query_scalar("SELECT count(*) FROM cloudflare_oauth_grant")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(grants, expected);
+    }
+}

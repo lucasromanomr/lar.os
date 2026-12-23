@@ -15,7 +15,7 @@ const TUNNEL_TOKEN: &str =
     "eyJhIjoiYWNjIiwidCI6IjZmZjQyYWUyLTc2NWQtNGFkZi04MTEyLTMxYzU1YzE1NTFlZiIsInMiOiJjMlZqIn0=";
 
 fn token() -> ApiToken {
-    ApiToken::parse("synthetic-api-token-for-tests").unwrap()
+    ApiToken::from_grant(&"fixture.oauth~+/=".repeat(20)).unwrap()
 }
 
 fn ok(result: Value) -> (u16, Value) {
@@ -47,7 +47,9 @@ async fn fake_api(responses: Vec<(u16, Value)>) -> (CloudflareTunnelAdmin, Reque
                         .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
                         .map_or(0, |(_, value)| value.trim().parse::<usize>().unwrap());
                     if body.len() >= len {
-                        // Record the method, path and payload. Authorization headers are never stored.
+                        let auth = format!("authorization: Bearer {}", token().expose());
+                        assert!(headers.lines().any(|line| line.eq_ignore_ascii_case(&auth)));
+                        // Record the method, path and payload without authorization.
                         let line = headers.lines().next().unwrap().rsplit_once(' ').unwrap().0;
                         log.lock().unwrap().push((line.into(), body.into()));
                         break;

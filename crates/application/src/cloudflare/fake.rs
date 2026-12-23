@@ -4,10 +4,10 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
+use lar_domain::certificates::ApiToken;
 use lar_domain::cloudflare::{
-    CloudflareCredential, ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore,
-    TunnelApi, TunnelConnector, TunnelStore, TunnelToken, Zone,
+    CloudflareCredential, ConnectorState, CredentialStatus, DnsRecord, NewPublication, Publication,
+    PublicationStore, SavedCredential, TunnelApi, TunnelConnector, TunnelStore, TunnelToken, Zone,
 };
 
 #[derive(Default)]
@@ -114,26 +114,20 @@ impl FakeTokens {
 }
 
 #[async_trait]
-impl AcmeSettingsStore for FakeTokens {
-    async fn load(&self) -> Result<Option<AcmeSettings>, DomainError> {
-        Ok(None)
-    }
-    async fn save(&self, _: &AcmeSettings) -> Result<(), DomainError> {
-        Ok(())
-    }
-    async fn load_cloudflare_token(&self) -> Result<Option<ApiToken>, DomainError> {
+impl CloudflareCredential for FakeTokens {
+    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
         Ok(self.0.lock().unwrap().clone())
     }
-    async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
+    async fn replace_key(&self, t: &ApiToken) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = Some(t.clone());
         Ok(())
     }
-}
-
-#[async_trait]
-impl CloudflareCredential for FakeTokens {
-    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
-        self.load_cloudflare_token().await
+    async fn status(&self) -> Result<CredentialStatus, DomainError> {
+        Ok(self
+            .token()
+            .await?
+            .map_or(SavedCredential::None, SavedCredential::ApiKey)
+            .status())
     }
 }
 

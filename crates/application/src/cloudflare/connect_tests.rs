@@ -32,7 +32,6 @@ pub(super) fn world() -> World {
     let set = SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone());
     let connect = ConnectTunnel::new(
         credential.clone(),
-        credential.clone(),
         store.clone(),
         admin.clone(),
         Arc::new(Addresses),

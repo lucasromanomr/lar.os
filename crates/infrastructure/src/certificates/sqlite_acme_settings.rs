@@ -1,13 +1,12 @@
-//! SQLite adapter for the Let's Encrypt domain setup and the DNS provider token.
+//! SQLite adapter for the Let's Encrypt domain setup.
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken, ChallengeMethod};
-use lar_domain::cloudflare::CloudflareCredential;
+use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ChallengeMethod};
 use lar_domain::gateway::Hostname;
 use sqlx::SqlitePool;
 
-/// Domain settings in `certificates_acme` and the Cloudflare token in `certificates_dns_tokens`.
+/// Domain settings in `certificates_acme`.
 #[derive(Debug, Clone)]
 pub struct SqliteAcmeSettings {
     pool: SqlitePool,
@@ -74,36 +73,6 @@ impl AcmeSettingsStore for SqliteAcmeSettings {
         .map_err(db)?;
         Ok(())
     }
-
-    async fn load_cloudflare_token(&self) -> Result<Option<ApiToken>, DomainError> {
-        let token: Option<String> =
-            sqlx::query_scalar("SELECT token FROM certificates_dns_tokens WHERE provider = 'cloudflare'")
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(db)?;
-        token
-            .map(|t| ApiToken::parse(&t).map_err(|e| DomainError::external("stored token", e)))
-            .transpose()
-    }
-
-    async fn save_cloudflare_token(&self, token: &ApiToken) -> Result<(), DomainError> {
-        sqlx::query(
-            "INSERT INTO certificates_dns_tokens (provider, token) VALUES ('cloudflare', ?)
-             ON CONFLICT (provider) DO UPDATE SET token = excluded.token",
-        )
-        .bind(token.expose())
-        .execute(&self.pool)
-        .await
-        .map_err(db)?;
-        Ok(())
-    }
-}
-
-#[async_trait]
-impl CloudflareCredential for SqliteAcmeSettings {
-    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
-        self.load_cloudflare_token().await
-    }
 }
 
 #[cfg(test)]
@@ -114,10 +83,9 @@ mod tests {
     use crate::db;
 
     #[tokio::test]
-    async fn settings_and_token_round_trip() {
+    async fn settings_round_trip() {
         let store = SqliteAcmeSettings::new(db::memory().await.unwrap());
         assert!(store.load().await.unwrap().is_none());
-        assert!(store.load_cloudflare_token().await.unwrap().is_none());
 
         let domain = Hostname::parse("home.example.com").unwrap();
         let first =
@@ -126,10 +94,5 @@ mod tests {
         let second = AcmeSettings::new(domain, "", false, ChallengeMethod::Dns01).unwrap();
         store.save(&second).await.unwrap();
         assert_eq!(store.load().await.unwrap(), Some(second));
-
-        let token = ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap();
-        store.save_cloudflare_token(&token).await.unwrap();
-        store.save_cloudflare_token(&token).await.unwrap();
-        assert_eq!(store.load_cloudflare_token().await.unwrap(), Some(token));
     }
 }

@@ -33,6 +33,7 @@ impl CloudflareDns {
         super::install_crypto_provider();
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
             .user_agent("lar")
             .build()
             .map_err(|e| DomainError::external("http client", e))?;
@@ -52,27 +53,22 @@ impl CloudflareDns {
             .bearer_auth(token.expose())
             .send()
             .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
+            .map_err(|_| DomainError::external("cloudflare", "API request failed"))?;
         let status = res.status();
         let body: Envelope<T> = res
             .json()
             .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
+            .map_err(|_| DomainError::external("cloudflare", "invalid API response"))?;
         match body.result {
-            Some(result) if body.success => Ok(result),
-            _ => {
-                let message = body
-                    .errors
-                    .first()
-                    .map_or_else(|| status.to_string(), |e| e.message.clone());
-                if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-                    Err(DomainError::Invalid(format!(
-                        "Cloudflare refused the token: {message}"
-                    )))
-                } else {
-                    Err(DomainError::external("cloudflare", message))
-                }
+            Some(result) if status.is_success() && body.success => Ok(result),
+            _ if matches!(
+                status,
+                reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
+            ) =>
+            {
+                Err(DomainError::Invalid("Cloudflare refused the credential".into()))
             }
+            _ => Err(DomainError::external("cloudflare", status)),
         }
     }
 
@@ -98,13 +94,6 @@ impl CloudflareDns {
 struct Envelope<T> {
     success: bool,
     result: Option<T>,
-    #[serde(default)]
-    errors: Vec<ApiMessage>,
-}
-
-#[derive(Deserialize)]
-struct ApiMessage {
-    message: String,
 }
 
 #[derive(Deserialize)]
@@ -264,9 +253,8 @@ mod tests {
                 let n = socket.read(&mut buf).await.unwrap();
                 let head = String::from_utf8_lossy(&buf[..n]).to_string();
                 let line = head.lines().next().unwrap_or_default().to_owned();
-                let auth = head
-                    .lines()
-                    .any(|l| l.eq_ignore_ascii_case("authorization: Bearer abcdefghijklmnopqrstuvwxyz"));
+                let bearer = format!("authorization: Bearer {}", token().expose());
+                let auth = head.lines().any(|line| line.eq_ignore_ascii_case(&bearer));
                 log.lock()
                     .unwrap()
                     .push(format!("{} auth={auth}", line.rsplit_once(' ').unwrap().0));
@@ -281,7 +269,7 @@ mod tests {
     }
 
     fn token() -> ApiToken {
-        ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap()
+        ApiToken::from_grant(&"fixture.oauth~+/=".repeat(20)).unwrap()
     }
 
     #[tokio::test]

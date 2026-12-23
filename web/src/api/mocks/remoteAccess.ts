@@ -34,7 +34,7 @@ let tailscaleSettings: TailscaleSettingsDto = {
   saved: true, hasKey: true, hostname: "laros", ssh: false, exitNode: false, advertiseLan: true, sshNeedsTailnet: false,
 };
 let exposures: ExposureDto[] = [{ id: 1, routeId: 1, mode: "tailnet", port: 8443, active: true }];
-let tunnel: TunnelDto = { configured: true, tunnelId: "6ff42ae2-765d-4adf-8112-31c55c1551ef", connector: "running", apiTokenConfigured: true, connections: 4, createdByLaros: false };
+let tunnel: TunnelDto = { configured: true, tunnelId: "6ff42ae2-765d-4adf-8112-31c55c1551ef", connector: "running", apiTokenConfigured: true, credential: "apiKey", reconnectNeeded: false, oauthAvailable: false, connections: 4, createdByLaros: false };
 let publications: PublicationDto[] = [
   { id: 1, hostname: "laros.example.com", url: "https://laros.example.com", routeId: null, createdRoute: false, createdDnsRecord: true },
   { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },

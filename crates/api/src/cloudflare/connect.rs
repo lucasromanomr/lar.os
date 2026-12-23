@@ -146,12 +146,20 @@ pub async fn handle(
         }),
     };
     // Dropping the HTTP request must not cancel provisioning or its rollback.
-    let outcome = tokio::spawn(async move { state.connect_tunnel.execute(request).await })
+    let connect = state.connect_tunnel.clone();
+    let outcome = tokio::spawn(async move { connect.execute(request).await })
         .await
         .map_err(|_| DomainError::external("cloudflare connect", "task failed"))??;
+    response(&state, outcome).await
+}
+
+pub(super) async fn response(
+    state: &CloudflareState,
+    outcome: ConnectOutcome,
+) -> Result<Json<ConnectTunnelDto>, ApiError> {
     let response = match outcome {
         ConnectOutcome::Connected => ConnectTunnelDto::Connected {
-            tunnel: state.get_tunnel.execute().await?.into(),
+            tunnel: super::tunnel::overview(state).await?,
         },
         ConnectOutcome::ChooseAccount(accounts) => ConnectTunnelDto::ChooseAccount {
             accounts: accounts.into_iter().map(Into::into).collect(),
