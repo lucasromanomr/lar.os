@@ -18,17 +18,17 @@ impl NetworkIdentity for SystemNetworkIdentity {
             })
     }
 
-    fn private_addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
+    fn addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
         let interfaces =
             if_addrs::get_if_addrs().map_err(|e| DomainError::external("network interfaces", e))?;
-        let mut ips: Vec<IpAddr> = interfaces
-            .into_iter()
-            .map(|i| i.ip())
-            .filter(is_private)
-            .collect();
+        let mut ips: Vec<IpAddr> = interfaces.into_iter().map(|i| i.ip()).collect();
         ips.sort();
         ips.dedup();
         Ok(ips)
+    }
+
+    fn private_addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
+        Ok(self.addresses()?.into_iter().filter(is_private).collect())
     }
 }
 

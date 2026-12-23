@@ -4,7 +4,7 @@ import { mockAppLayoutApi } from "./appLayoutApi";
 
 const original: AppDto = {
   id: "notes", name: "Lab Notes", icon: null, customName: false, customIcon: false, openInWindow: false,
-  webPort: null, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
+  webPort: null, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
   installedAt: "2026-01-01T00:00:00Z", status: "running", presence: "running", progress: null, containers: [],
 };
 const renamed = "Lab Notes updated";

@@ -19,6 +19,7 @@ time.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+futures-util = { workspace = true, features = ["async-await"] }
 tokio.workspace = true
 
 [lints]

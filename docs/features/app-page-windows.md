@@ -73,3 +73,7 @@ losing the LarOS window, including when an embedded sign-in does not work.
 - Frame listeners take a random port at each start and stay open until LarOS stops.
 - Cookies of the app are first-party (same host, another port is the same site), so logins
   inside the window work like in a tab.
+
+## Public app addresses
+
+Through the Cloudflare tunnel, page windows use the public HTTPS address. LarOS serves automatic app addresses with a framing policy that allows the chosen LarOS name. From any other LarOS publication, the app opens in a tab. Explicit publications keep the app's own framing headers. If its page cannot be framed, LarOS offers to open it in a tab. The tunnel uses no local frame listener or mixed-content URL. See [App addresses](app-addresses.md).

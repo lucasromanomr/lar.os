@@ -5,10 +5,12 @@ use std::sync::Arc;
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
 use lar_domain::cloudflare::{
-    CloudflareCredential, NewPublication, Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken,
-    zone_for,
+    CloudflareCredential, Publication, PublicationStore, TunnelApi, TunnelStore, TunnelToken, zone_for,
 };
 use lar_domain::gateway::{Hostname, NewRoute, RouteId, RouteRepository};
+
+use super::TunnelLock;
+use super::publish_name::{NameIngress, NameProgress, PublishName};
 
 /// What to publish: a public host name, and optionally the gateway route
 /// (app) it should reach. Without a route the name reaches whatever the
@@ -33,19 +35,13 @@ pub struct Publish {
     publications: Arc<dyn PublicationStore>,
     routes: Arc<dyn RouteRepository>,
     origin: String,
+    lock: TunnelLock,
 }
 
 impl std::fmt::Debug for Publish {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Publish").finish_non_exhaustive()
     }
-}
-
-/// Something already done that a failure must take back.
-enum Undo {
-    Route(RouteId),
-    Record { zone_id: String, record_id: String },
-    Ingress,
 }
 
 impl Publish {
@@ -58,6 +54,7 @@ impl Publish {
         publications: Arc<dyn PublicationStore>,
         routes: Arc<dyn RouteRepository>,
         origin: String,
+        lock: TunnelLock,
     ) -> Self {
         Self {
             api,
@@ -66,10 +63,16 @@ impl Publish {
             publications,
             routes,
             origin,
+            lock,
         }
     }
 
     pub async fn execute(&self, request: PublishRequest) -> Result<Publication, DomainError> {
+        let _turn = self.lock.acquire().await;
+        self.publish(request).await.map_err(legacy_error)
+    }
+
+    async fn publish(&self, request: PublishRequest) -> Result<Publication, DomainError> {
         let (token, tunnel) = credentials(&*self.tokens, &*self.tunnels).await?;
         let host = request.hostname;
         if self.publications.list().await?.iter().any(|p| p.hostname == host) {
@@ -84,72 +87,51 @@ impl Publish {
             })?
             .clone();
 
-        let mut undo = Vec::new();
-        let result = self
-            .steps(&token, &tunnel, &host, &zone.id, request.route_id, &mut undo)
-            .await;
+        let route = if let Some(id) = request.route_id {
+            Some(self.route_for(id, &host).await?)
+        } else {
+            None
+        };
+        let name = PublishName {
+            api: &*self.api,
+            publications: &*self.publications,
+            token: &token,
+            tunnel: &tunnel,
+            host: &host,
+            zone: &zone.id,
+            origin: &self.origin,
+            ingress: NameIngress::Replace,
+        };
+        let mut progress = NameProgress::default();
+        let result = match self.needs_dns(&token, &tunnel, &host, &zone.id).await {
+            Ok(create_dns) => name.apply(create_dns, route, &mut progress).await,
+            Err(error) => Err(error),
+        };
         if result.is_err() {
-            self.roll_back(&token, &tunnel, &host, undo).await;
+            name.roll_back(progress).await;
+            if let Some((id, true)) = route {
+                let _ = self.routes.delete(id).await;
+            }
         }
         result
     }
 
-    async fn steps(
+    async fn needs_dns(
         &self,
         token: &ApiToken,
         tunnel: &TunnelToken,
         host: &Hostname,
         zone_id: &str,
-        route_id: Option<RouteId>,
-        undo: &mut Vec<Undo>,
-    ) -> Result<Publication, DomainError> {
-        let (route_id, created_route) = match route_id {
-            None => (None, false),
-            Some(id) => {
-                let (id, created) = self.route_for(id, host).await?;
-                if created {
-                    undo.push(Undo::Route(id));
-                }
-                (Some(id), created)
-            }
-        };
-
+    ) -> Result<bool, DomainError> {
         let target = tunnel.cname_target();
-        let dns_record_id = match self.api.find_record(token, zone_id, host.as_str()).await? {
-            Some(r) if r.kind == "CNAME" && r.content.eq_ignore_ascii_case(&target) => None,
-            Some(r) => {
-                return Err(DomainError::Conflict(format!(
-                    "{host} already has a {} record in Cloudflare; remove it there or pick another name",
-                    r.kind
-                )));
-            }
-            None => {
-                let id = self
-                    .api
-                    .create_cname(token, zone_id, host.as_str(), &target)
-                    .await?;
-                undo.push(Undo::Record {
-                    zone_id: zone_id.to_owned(),
-                    record_id: id.clone(),
-                });
-                Some(id)
-            }
-        };
-
-        self.api
-            .add_ingress(token, tunnel, host.as_str(), &self.origin)
-            .await?;
-        undo.push(Undo::Ingress);
-
-        self.publications
-            .insert(NewPublication {
-                hostname: host.clone(),
-                zone_id: zone_id.to_owned(),
-                dns_record_id,
-                route_id,
-                created_route,
-            })
-            .await
+        match self.api.find_record(token, zone_id, host.as_str()).await? {
+            Some(r) if r.kind == "CNAME" && r.content.eq_ignore_ascii_case(&target) => Ok(false),
+            Some(r) => Err(DomainError::Conflict(format!(
+                "{host} already has a {} record in Cloudflare; remove it there or pick another name",
+                r.kind
+            ))),
+            None => Ok(true),
+        }
     }
 
     /// The route to use for `host`: the chosen one when it already answers on
@@ -177,19 +159,13 @@ impl Publish {
             .await?;
         Ok((created.id, true))
     }
+}
 
-    /// Best effort, newest first: a failure here must not hide the error that
-    /// caused the roll back.
-    async fn roll_back(&self, token: &ApiToken, tunnel: &TunnelToken, host: &Hostname, undo: Vec<Undo>) {
-        for step in undo.into_iter().rev() {
-            let _ = match step {
-                Undo::Ingress => self.api.remove_ingress(token, tunnel, host.as_str()).await,
-                Undo::Record { zone_id, record_id } => {
-                    self.api.delete_record(token, &zone_id, &record_id).await
-                }
-                Undo::Route(id) => self.routes.delete(id).await,
-            };
-        }
+fn legacy_error(error: DomainError) -> DomainError {
+    match error.code() {
+        Some("cloudflare_token_permission") => DomainError::Invalid(error.to_string()),
+        Some("cloudflare_unreachable") => DomainError::external("cloudflare", error),
+        _ => error,
     }
 }
 
@@ -210,180 +186,5 @@ pub(super) async fn credentials(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use lar_domain::cloudflare::DnsRecord;
-    use lar_domain::gateway::{NewRoute, Upstream};
-
-    use super::super::fake::{FakeApi, FakePublications, FakeStore, FakeTokens, ID, token};
-    use super::*;
-    use crate::gateway::fake::FakeRoutes;
-
-    pub(crate) struct World {
-        pub api: Arc<FakeApi>,
-        pub tokens: Arc<FakeTokens>,
-        pub tunnels: Arc<FakeStore>,
-        pub publications: Arc<FakePublications>,
-        pub routes: Arc<FakeRoutes>,
-    }
-
-    pub(crate) fn world() -> World {
-        let tunnels = FakeStore::default();
-        *tunnels.0.lock().unwrap() = Some(token());
-        World {
-            api: Arc::default(),
-            tokens: Arc::new(FakeTokens::with_token()),
-            tunnels: Arc::new(tunnels),
-            publications: Arc::default(),
-            routes: Arc::default(),
-        }
-    }
-
-    impl World {
-        pub fn publish(&self) -> Publish {
-            Publish::new(
-                self.api.clone(),
-                self.tokens.clone(),
-                self.tunnels.clone(),
-                self.publications.clone(),
-                self.routes.clone(),
-                "http://127.0.0.1:3000".into(),
-            )
-        }
-    }
-
-    pub(crate) fn host(name: &str) -> Hostname {
-        Hostname::parse(name).unwrap()
-    }
-
-    fn request(name: &str, route_id: Option<RouteId>) -> PublishRequest {
-        PublishRequest {
-            hostname: host(name),
-            route_id,
-        }
-    }
-
-    #[tokio::test]
-    async fn publishes_lar_itself() {
-        let w = world();
-        let p = w
-            .publish()
-            .execute(request("lar.example.com", None))
-            .await
-            .unwrap();
-        assert_eq!(
-            (p.zone_id.as_str(), p.dns_record_id.as_deref(), p.route_id),
-            ("z1", Some("r1"), None)
-        );
-        let target = format!("{ID}.cfargotunnel.com");
-        assert_eq!(w.api.records.lock().unwrap()[0].1.content, target);
-        assert_eq!(
-            *w.api.ingress.lock().unwrap(),
-            vec![("lar.example.com".to_owned(), "http://127.0.0.1:3000".to_owned())]
-        );
-        let again = w.publish().execute(request("lar.example.com", None)).await;
-        assert!(matches!(again, Err(DomainError::Conflict(_))));
-    }
-
-    #[tokio::test]
-    async fn an_app_on_another_name_gets_its_own_route() {
-        let w = world();
-        let app = w
-            .routes
-            .insert(NewRoute {
-                hostname: host("photos.lar.local"),
-                target: Upstream::parse("http://127.0.0.1:2283").unwrap(),
-                gate: true,
-                app_id: Some("immich".into()),
-            })
-            .await
-            .unwrap();
-        let p = w
-            .publish()
-            .execute(request("photos.example.com", Some(app.id)))
-            .await
-            .unwrap();
-        assert!(p.created_route);
-        let created = w
-            .routes
-            .all()
-            .into_iter()
-            .find(|r| Some(r.id) == p.route_id)
-            .unwrap();
-        assert_eq!(
-            (created.hostname.as_str(), created.gate, created.app_id.as_deref()),
-            ("photos.example.com", true, Some("immich"))
-        );
-        assert_eq!(created.target, app.target);
-    }
-
-    #[tokio::test]
-    async fn refuses_without_credentials_or_zone() {
-        let w = world();
-        *w.tokens.0.lock().unwrap() = None;
-        assert!(matches!(
-            w.publish().execute(request("a.example.com", None)).await,
-            Err(DomainError::Invalid(_))
-        ));
-        let w = world();
-        assert!(matches!(
-            w.publish().execute(request("a.example.org", None)).await,
-            Err(DomainError::Invalid(_))
-        ));
-    }
-
-    #[tokio::test]
-    async fn keeps_a_cname_already_pointing_at_the_tunnel_and_refuses_others() {
-        let w = world();
-        w.api.records.lock().unwrap().push((
-            "ok.example.com".into(),
-            DnsRecord {
-                id: "theirs".into(),
-                kind: "CNAME".into(),
-                content: format!("{ID}.cfargotunnel.com"),
-            },
-        ));
-        w.api.records.lock().unwrap().push((
-            "taken.example.com".into(),
-            DnsRecord {
-                id: "a".into(),
-                kind: "A".into(),
-                content: "203.0.113.9".into(),
-            },
-        ));
-        let p = w
-            .publish()
-            .execute(request("ok.example.com", None))
-            .await
-            .unwrap();
-        assert_eq!(p.dns_record_id, None);
-        assert!(matches!(
-            w.publish().execute(request("taken.example.com", None)).await,
-            Err(DomainError::Conflict(_))
-        ));
-    }
-
-    #[tokio::test]
-    async fn a_failure_undoes_route_and_record() {
-        let w = world();
-        let app = w
-            .routes
-            .insert(NewRoute {
-                hostname: host("app.lar.local"),
-                target: Upstream::parse("http://127.0.0.1:8080").unwrap(),
-                gate: false,
-                app_id: None,
-            })
-            .await
-            .unwrap();
-        *w.api.fail_ingress.lock().unwrap() = Some("app.example.com".into());
-        assert!(
-            w.publish()
-                .execute(request("app.example.com", Some(app.id)))
-                .await
-                .is_err()
-        );
-        assert_eq!(w.routes.all().len(), 1);
-        assert!(w.api.record_names().is_empty());
-        assert!(w.publications.0.lock().unwrap().is_empty());
-    }
-}
+#[path = "publish_tests.rs"]
+pub(crate) mod tests;

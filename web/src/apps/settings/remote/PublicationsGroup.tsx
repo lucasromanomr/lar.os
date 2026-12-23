@@ -10,10 +10,10 @@ import { attempt } from "./attempt";
 import { PublishDialog } from "./PublishDialog";
 import styles from "./Remote.module.css";
 
-type Props = { routes: readonly RouteDto[]; apiTokenConfigured: boolean };
+type Props = { routes: readonly RouteDto[]; apiTokenConfigured: boolean; onChanged?: () => void };
 
 /** Public names served through the tunnel; LarOS keeps their DNS records and ingress in step. */
-export function PublicationsGroup({ routes, apiTokenConfigured }: Props) {
+export function PublicationsGroup({ routes, apiTokenConfigured, onChanged }: Props) {
   const publications = useResource(useCallback(() => cloudflareApi.publications(), []));
   const action = useAction();
   const [adding, setAdding] = useState(false);
@@ -46,6 +46,7 @@ export function PublicationsGroup({ routes, apiTokenConfigured }: Props) {
               onClick={() => void action.run(`unpublish:${p.id}`, async () => {
                 await cloudflareApi.unpublish(p.id);
                 await publications.reload();
+                onChanged?.();
               })}>
               <Trash2 aria-hidden="true" />
             </IconButton>
@@ -57,6 +58,7 @@ export function PublicationsGroup({ routes, apiTokenConfigured }: Props) {
           if (!error) {
             setAdding(false);
             await publications.reload();
+            onChanged?.();
           }
           return error;
         }} />

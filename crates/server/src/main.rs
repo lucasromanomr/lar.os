@@ -60,7 +60,7 @@ use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
 use lar_api::desktop::DesktopState;
 use lar_api::disks::DisksState;
-use lar_api::gateway::{GatewayState, Upstreams};
+use lar_api::gateway::{GatewayState, TunnelGateway, Upstreams};
 use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
 use lar_api::media::MediaState;
@@ -83,8 +83,9 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    ConnectTunnel, GetTunnel, ListPublications, Publish, RemoveTunnel, RestoreTunnel, SetTunnel, TunnelLock,
-    Unpublish,
+    AppAddressTunnel, ConnectTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddressSetup,
+    GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications, PreviewAppAddresses, Publish,
+    RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -141,14 +142,15 @@ use lar_infrastructure::certificates::{
     SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::cloudflare::{
-    CloudflareTunnelAdmin, CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
+    CloudflareTunnelAdmin, CloudflareTunnelApi, DockerConnector, SqliteAppAddressStore,
+    SqlitePublicationStore, SqliteTunnelStore,
 };
 use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
     LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
 };
 use lar_infrastructure::files::{LocalFileStore, LocalTrash, LocalUploadSessions, SqliteSidebarStore};
-use lar_infrastructure::gateway::SqliteRouteRepository;
+use lar_infrastructure::gateway::{SqliteGateSessionStore, SqliteRouteRepository};
 use lar_infrastructure::imports::{
     ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
 };
@@ -690,6 +692,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
     let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
+    let app_address_store = Arc::new(SqliteAppAddressStore::new(db_for_tunnel.clone()));
+    let gate_sessions = Arc::new(SqliteGateSessionStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
     let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
     let tunnel_admin = Arc::new(CloudflareTunnelAdmin::new()?);
@@ -697,6 +701,13 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
     let tunnel_lock = TunnelLock::default();
+    let app_address_tunnel = AppAddressTunnel::new(
+        tunnel_api.clone(),
+        cloudflare_credential.clone(),
+        tunnel_store.clone(),
+        identity.clone(),
+        config.addr,
+    );
     let set_tunnel = SetTunnel::new(
         tunnel_store.clone(),
         connector.clone(),
@@ -731,6 +742,18 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         authenticate: authenticate.clone(),
         upstreams: Upstreams::default(),
         trust: proxy_trust.clone(),
+        tunnel: Some(TunnelGateway::new(
+            ResolveTunnelHost::new(
+                app_address_store.clone(),
+                publication_store.clone(),
+                routes.clone(),
+                apps.runtime.repo.clone(),
+                config.addr.port(),
+            ),
+            gate_sessions,
+            clock.clone(),
+            tokens.clone(),
+        )),
     };
     // Loopback listeners Tailscale forwards published apps to; each serves one route.
     let exposure_listeners = Arc::new(exposure_listeners::LoopbackListeners::new(
@@ -813,7 +836,16 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
         store,
-        apps: apps.state,
+        apps: lar_api::apps::AppsState {
+            public_hosts: Some(ListAppPublicHosts::new(
+                app_address_store.clone(),
+                publication_store.clone(),
+                routes.clone(),
+                apps.runtime.repo.clone(),
+                config.addr.port(),
+            )),
+            ..apps.state
+        },
         app_jobs: apps.jobs,
         migration,
         network,
@@ -848,6 +880,38 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         imports,
         gateway: gateway_state,
         cloudflare: CloudflareState {
+            app_addresses: lar_api::cloudflare::AppAddressesState {
+                setup: GetAppAddressSetup::new(app_address_tunnel.clone(), publication_store.clone()),
+                preview: PreviewAppAddresses::new(
+                    apps.runtime.repo.clone(),
+                    routes.clone(),
+                    publication_store.clone(),
+                    config.addr.port(),
+                ),
+                read: GetAppAddresses::new(
+                    app_address_tunnel.clone(),
+                    app_address_store.clone(),
+                    publication_store.clone(),
+                    routes.clone(),
+                    apps.runtime.repo.clone(),
+                ),
+                enable: EnableAppAddresses::new(
+                    app_address_tunnel,
+                    connector.clone(),
+                    publication_store.clone(),
+                    app_address_store.clone(),
+                    routes.clone(),
+                    tunnel_lock.clone(),
+                ),
+                disable: DisableAppAddresses::new(
+                    tunnel_api.clone(),
+                    cloudflare_credential.clone(),
+                    tunnel_store.clone(),
+                    app_address_store.clone(),
+                    tunnel_lock.clone(),
+                ),
+                trial: config.trial,
+            },
             get_tunnel: GetTunnel::new(
                 tunnel_store.clone(),
                 connector.clone(),
@@ -861,9 +925,10 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 tunnel_store.clone(),
                 connector,
                 proxy_trust,
-                tunnel_lock,
+                tunnel_lock.clone(),
                 cloudflare_credential.clone(),
                 tunnel_admin,
+                app_address_store.clone(),
             ),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
@@ -873,6 +938,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 publication_store.clone(),
                 routes.clone(),
                 tunnel_origin,
+                tunnel_lock.clone(),
             ),
             unpublish: Unpublish::new(
                 tunnel_api,
@@ -880,6 +946,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 tunnel_store,
                 publication_store,
                 routes.clone(),
+                app_address_store,
+                tunnel_lock,
             ),
         },
         certificates: CertificatesState {

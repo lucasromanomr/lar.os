@@ -18,8 +18,8 @@ use super::super::*;
 pub(crate) const DISCOVERY_FAILURE: &str = "discovery-failure.fixture~";
 const OLD_REFRESH: &str = "revoked-refresh.fixture";
 pub(crate) const WRONG_ACCOUNT: &str = "wrong-account-bearer.fixture~";
-pub(super) const ACCESS: &str = "successful-access-token.fixture~";
-pub(super) const REFRESH: &str = "refresh-token.fixture";
+pub(crate) const ACCESS: &str = "successful-access-token.fixture~";
+pub(crate) const REFRESH: &str = "refresh-token.fixture";
 pub(super) const ISSUER: &str = "https://issuer.example.com";
 
 struct CredentialStorage(Mutex<SavedCredential>);
@@ -90,6 +90,9 @@ impl CloudflareOAuth for Provider {
         })
     }
     async fn refresh(&self, refresh: &RefreshToken) -> Result<RefreshOutcome, DomainError> {
+        if refresh.expose() == REFRESH {
+            return Err(DomainError::Unavailable("test provider"));
+        }
         assert_eq!(refresh.expose(), OLD_REFRESH);
         Ok(RefreshOutcome::InvalidGrant)
     }
@@ -128,6 +131,7 @@ impl Notifier for Now {
 
 pub(crate) fn credentials(
     available: bool,
+    saved: SavedCredential,
 ) -> (Arc<CredentialService>, Arc<Provider>, OAuthPending, Arc<Now>) {
     let provider = Arc::new(Provider {
         enabled: available,
@@ -135,9 +139,7 @@ pub(crate) fn credentials(
         revoked: 0.into(),
     });
     let clock = Arc::new(Now);
-    let storage = Arc::new(CredentialStorage(Mutex::new(SavedCredential::ApiKey(
-        ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap(),
-    ))));
+    let storage = Arc::new(CredentialStorage(Mutex::new(saved)));
     let (credentials, worker) =
         CredentialService::new(storage, provider.clone(), clock.clone(), clock.clone());
     tokio::spawn(worker.run());

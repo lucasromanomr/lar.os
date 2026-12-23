@@ -6,7 +6,7 @@ use lar_domain::certificates::ApiToken;
 use lar_domain::cloudflare::{CloudflareCredential, ConnectorState, TunnelConnector, TunnelStore};
 
 use super::connect_fake::{Addresses, Connector, FakeAdmin, tunnel};
-use super::fake::{FakeStore, FakeTokens, ID, token};
+use super::fake::{FakeAddressStore, FakeStore, FakeTokens, ID, token};
 use super::{
     ConnectOutcome, ConnectRequest, ConnectTunnel, RemoveTunnel, SetTunnel, TunnelChoice, TunnelLock,
 };
@@ -20,6 +20,7 @@ pub(super) struct World {
     pub(super) credential: Arc<FakeTokens>,
     pub(super) connector: Arc<Connector>,
     pub(super) trust: ProxyTrust,
+    pub(super) addresses: Arc<FakeAddressStore>,
 }
 
 pub(super) fn world() -> World {
@@ -29,6 +30,7 @@ pub(super) fn world() -> World {
     let admin = Arc::new(FakeAdmin::default());
     let trust = ProxyTrust::default();
     let lock = TunnelLock::default();
+    let addresses = Arc::new(FakeAddressStore::default());
     let set = SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone());
     let connect = ConnectTunnel::new(
         credential.clone(),
@@ -45,6 +47,7 @@ pub(super) fn world() -> World {
         lock,
         credential.clone(),
         admin.clone(),
+        addresses.clone(),
     );
     World {
         connect,
@@ -54,6 +57,7 @@ pub(super) fn world() -> World {
         credential,
         connector,
         trust,
+        addresses,
     }
 }
 

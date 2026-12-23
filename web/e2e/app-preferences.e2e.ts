@@ -10,7 +10,7 @@ const overview: AppsOverviewDto = {
   dockerAvailable: true, otherContainers: [],
   apps: [{
     id: "photos", name: "Photos", icon: null, customName: false, customIcon: false, openInWindow: false,
-    webPort: 8080, webPath: "/photos", webScheme: "https", source: { kind: "custom" }, version: "1.2",
+    webPort: 8080, publicHost: null, webPath: "/photos", webScheme: "https", source: { kind: "custom" }, version: "1.2",
     installedAt: "2026-12-01T00:00:00Z", status: "running", presence: "running", progress: null, containers: [],
   }],
 };

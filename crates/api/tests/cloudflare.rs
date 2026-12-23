@@ -8,11 +8,13 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use lar_api::auth::AuthState;
-use lar_api::cloudflare::{self, CloudflareState};
+use lar_api::cloudflare::{self, AppAddressesState, CloudflareState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::cloudflare::{
-    ConnectTunnel, GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
+    AppAddressTunnel, ConnectTunnel, CredentialService, DisableAppAddresses, EnableAppAddresses,
+    GetAppAddressSetup, GetAppAddresses, GetTunnel, ListPublications, PreviewAppAddresses, Publish,
+    RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
@@ -20,10 +22,11 @@ use lar_domain::auth::{
     Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
     UserRepository, Username,
 };
-use lar_domain::certificates::ApiToken;
+use lar_domain::certificates::{ApiToken, NetworkIdentity};
 use lar_domain::cloudflare::{
-    ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector,
-    TunnelStore, TunnelToken, Zone,
+    AppAddressSettings, AppAddressStore, ConnectorState, DnsRecord, IngressRule, IngressSnapshot, NewIngress,
+    NewPublication, Publication, PublicationStore, SavedCredential, TunnelApi, TunnelConnector, TunnelStore,
+    TunnelToken, Zone,
 };
 use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository};
 use serde_json::{Value, json};
@@ -38,189 +41,50 @@ const ID: &str = "6ff42ae2-765d-4adf-8112-31c55c1551ef";
 const TOKEN: &str =
     "eyJhIjoiYWNjIiwidCI6IjZmZjQyYWUyLTc2NWQtNGFkZi04MTEyLTMxYzU1YzE1NTFlZiIsInMiOiJjMlZqIn0=";
 
-#[derive(Default)]
-struct Store(Mutex<Option<TunnelToken>>, Mutex<Option<String>>);
-
-#[async_trait]
-impl TunnelStore for Store {
-    async fn load(&self) -> Result<Option<TunnelToken>, DomainError> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-    async fn save(&self, t: &TunnelToken) -> Result<(), DomainError> {
-        *self.0.lock().unwrap() = Some(t.clone());
-        if self.1.lock().unwrap().as_deref() != Some(t.tunnel_id()) {
-            *self.1.lock().unwrap() = None;
-        }
-        Ok(())
-    }
-    async fn save_created(&self, t: &TunnelToken) -> Result<(), DomainError> {
-        self.save(t).await?;
-        *self.1.lock().unwrap() = Some(t.tunnel_id().to_owned());
-        Ok(())
-    }
-    async fn created_by_laros(&self) -> Result<bool, DomainError> {
-        Ok(self
-            .0
-            .lock()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|token| self.1.lock().unwrap().as_deref() == Some(token.tunnel_id())))
-    }
-    async fn clear(&self) -> Result<(), DomainError> {
-        *self.0.lock().unwrap() = None;
-        *self.1.lock().unwrap() = None;
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-struct Connector(Mutex<Option<String>>);
-
-#[async_trait]
-impl TunnelConnector for Connector {
-    async fn state(&self) -> Result<ConnectorState, DomainError> {
-        Ok(if self.0.lock().unwrap().is_some() {
-            ConnectorState::Running
-        } else {
-            ConnectorState::Absent
-        })
-    }
-    async fn start(&self, t: &TunnelToken) -> Result<(), DomainError> {
-        *self.0.lock().unwrap() = Some(t.expose().to_owned());
-        Ok(())
-    }
-    async fn stop(&self) -> Result<(), DomainError> {
-        *self.0.lock().unwrap() = None;
-        Ok(())
-    }
-}
-
-/// Zone `example.com`, no existing records; logs ingress and DNS calls.
-#[derive(Default)]
-struct Api(Mutex<Vec<String>>, Mutex<Option<Arc<connect::Pause>>>);
-
-impl Api {
-    fn log(&self, line: String) {
-        self.0.lock().unwrap().push(line);
-    }
-}
-
-#[async_trait]
-impl TunnelApi for Api {
-    async fn zones(&self, _: &ApiToken) -> Result<Vec<Zone>, DomainError> {
-        Ok(vec![Zone {
-            id: "z1".into(),
-            name: "example.com".into(),
-        }])
-    }
-    async fn check_tunnel(&self, _: &ApiToken, _: &TunnelToken) -> Result<(), DomainError> {
-        Ok(())
-    }
-    async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
-        Ok(4)
-    }
-    async fn add_ingress(&self, _: &ApiToken, _: &TunnelToken, h: &str, s: &str) -> Result<(), DomainError> {
-        self.log(format!("ingress+ {h} {s}"));
-        Ok(())
-    }
-    async fn remove_ingress(&self, _: &ApiToken, _: &TunnelToken, h: &str) -> Result<(), DomainError> {
-        self.log(format!("ingress- {h}"));
-        Ok(())
-    }
-    async fn find_record(&self, _: &ApiToken, _: &str, _: &str) -> Result<Option<DnsRecord>, DomainError> {
-        Ok(None)
-    }
-    async fn create_cname(
-        &self,
-        _: &ApiToken,
-        _: &str,
-        name: &str,
-        target: &str,
-    ) -> Result<String, DomainError> {
-        self.log(format!("cname+ {name} {target}"));
-        Ok("r1".into())
-    }
-    async fn delete_record(&self, _: &ApiToken, _: &str, id: &str) -> Result<(), DomainError> {
-        self.log(format!("cname- {id}"));
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-struct Publications(Mutex<Vec<Publication>>);
-
-#[async_trait]
-impl PublicationStore for Publications {
-    async fn list(&self) -> Result<Vec<Publication>, DomainError> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-    async fn insert(&self, n: NewPublication) -> Result<Publication, DomainError> {
-        let mut all = self.0.lock().unwrap();
-        let p = Publication {
-            id: all.len() as i64 + 1,
-            hostname: n.hostname,
-            zone_id: n.zone_id,
-            dns_record_id: n.dns_record_id,
-            route_id: n.route_id,
-            created_route: n.created_route,
-        };
-        all.push(p.clone());
-        Ok(p)
-    }
-    async fn delete(&self, id: i64) -> Result<(), DomainError> {
-        let mut all = self.0.lock().unwrap();
-        let before = all.len();
-        all.retain(|p| p.id != id);
-        if all.len() == before {
-            return Err(DomainError::NotFound("publication".into()));
-        }
-        Ok(())
-    }
-}
-
-/// No gateway routes: these tests publish Lar itself.
-struct NoRoutes;
-
-#[async_trait]
-impl RouteRepository for NoRoutes {
-    async fn list(&self) -> Result<Vec<Route>, DomainError> {
-        Ok(Vec::new())
-    }
-    async fn find_enabled(&self, _: &Hostname) -> Result<Option<Route>, DomainError> {
-        Ok(None)
-    }
-    async fn insert(&self, _: NewRoute) -> Result<Route, DomainError> {
-        Err(DomainError::Unavailable("routes"))
-    }
-    async fn update(&self, _: RouteId, _: RouteChange) -> Result<Route, DomainError> {
-        Err(DomainError::NotFound("route".into()))
-    }
-    async fn delete(&self, _: RouteId) -> Result<(), DomainError> {
-        Err(DomainError::NotFound("route".into()))
-    }
-}
-
 struct World {
     app: axum::Router,
     connector: Arc<Connector>,
     trust: ProxyTrust,
     api: Arc<Api>,
     oauth: Arc<oauth::Provider>,
+    credential: Arc<CredentialService>,
+    apps: Arc<Apps>,
 }
 
 fn world() -> World {
-    world_with_oauth(false)
+    world_with_trial(false)
+}
+
+fn world_with_trial(trial: bool) -> World {
+    world_with_options(trial, false, saved_key())
 }
 
 fn world_with_oauth(enabled: bool) -> World {
+    world_with_options(false, enabled, saved_key())
+}
+
+fn saved_key() -> SavedCredential {
+    SavedCredential::ApiKey(ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap())
+}
+
+fn world_with_options(trial: bool, enabled: bool, saved: SavedCredential) -> World {
     let store = Arc::new(Store::default());
     let connector = Arc::new(Connector::default());
     let trust = ProxyTrust::default();
     let lock = TunnelLock::default();
     let api = Arc::new(Api::default());
-    let (tokens, provider, pending, clock) = oauth::credentials(enabled);
+    let (tokens, provider, pending, clock) = oauth::credentials(enabled, saved);
     let publications = Arc::new(Publications::default());
     let routes = Arc::new(NoRoutes);
+    let settings = Arc::new(AddressSettings::default());
+    let apps = Arc::new(Apps::default());
+    let remote = AppAddressTunnel::new(
+        api.clone(),
+        tokens.clone(),
+        store.clone(),
+        Arc::new(Network),
+        ([0, 0, 0, 0], 3000).into(),
+    );
     let set_tunnel = SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone());
     let connect_tunnel = ConnectTunnel::new(
         tokens.clone(),
@@ -231,6 +95,33 @@ fn world_with_oauth(enabled: bool) -> World {
         3000,
     );
     let state = CloudflareState {
+        app_addresses: AppAddressesState {
+            setup: GetAppAddressSetup::new(remote.clone(), publications.clone()),
+            preview: PreviewAppAddresses::new(apps.clone(), routes.clone(), publications.clone(), 3000),
+            read: GetAppAddresses::new(
+                remote.clone(),
+                settings.clone(),
+                publications.clone(),
+                routes.clone(),
+                apps.clone(),
+            ),
+            enable: EnableAppAddresses::new(
+                remote,
+                connector.clone(),
+                publications.clone(),
+                settings.clone(),
+                routes.clone(),
+                lock.clone(),
+            ),
+            disable: DisableAppAddresses::new(
+                api.clone(),
+                tokens.clone(),
+                store.clone(),
+                settings.clone(),
+                lock.clone(),
+            ),
+            trial,
+        },
         get_tunnel: GetTunnel::new(store.clone(), connector.clone(), tokens.clone(), api.clone()),
         oauth: oauth::state(
             tokens.as_ref().clone(),
@@ -245,9 +136,10 @@ fn world_with_oauth(enabled: bool) -> World {
             store.clone(),
             connector.clone(),
             trust.clone(),
-            lock,
+            lock.clone(),
             tokens.clone(),
             api.clone(),
+            settings.clone(),
         ),
         list_publications: ListPublications::new(publications.clone()),
         publish: Publish::new(
@@ -257,8 +149,17 @@ fn world_with_oauth(enabled: bool) -> World {
             publications.clone(),
             routes.clone(),
             "http://127.0.0.1:3000".into(),
+            lock.clone(),
         ),
-        unpublish: Unpublish::new(api.clone(), tokens, store, publications, routes),
+        unpublish: Unpublish::new(
+            api.clone(),
+            tokens.clone(),
+            store,
+            publications,
+            routes,
+            settings,
+            lock,
+        ),
     };
     let app = axum::Router::new().nest("/api/v1/cloudflare", cloudflare::routes(state));
     World {
@@ -267,6 +168,8 @@ fn world_with_oauth(enabled: bool) -> World {
         trust,
         api,
         oauth: provider,
+        credential: tokens,
+        apps,
     }
 }
 
@@ -366,99 +269,20 @@ async fn publish_and_unpublish_a_host_name() {
     );
 }
 
-// ---- session ----------------------------------------------------------------
+#[path = "support/api_token_state.rs"]
+mod api_token_state;
+#[path = "cloudflare/app_addresses.rs"]
+mod app_addresses;
+#[path = "support/approval_state.rs"]
+mod approval_state;
 
-/// Auth ports with no users and no sessions: every protected request is anonymous.
-struct NoOne;
+#[path = "cloudflare/provider_fixture.rs"]
+mod provider_fixture;
+#[path = "cloudflare/session.rs"]
+mod session;
+#[path = "cloudflare/store_fixtures.rs"]
+mod store_fixtures;
 
-#[async_trait]
-impl UserRepository for NoOne {
-    async fn any_exists(&self) -> Result<bool, DomainError> {
-        Ok(true)
-    }
-    async fn create_first(&self, _: &Username, _: &str) -> Result<User, DomainError> {
-        Err(DomainError::Conflict("already set up".into()))
-    }
-    async fn find_credentials(&self, _: &Username) -> Result<Option<Credentials>, DomainError> {
-        Ok(None)
-    }
-}
-
-#[async_trait]
-impl SessionStore for NoOne {
-    async fn create(
-        &self,
-        _: &SessionToken,
-        _: i64,
-        _: SystemTime,
-        _: SystemTime,
-    ) -> Result<(), DomainError> {
-        Ok(())
-    }
-    async fn find_user(&self, _: &SessionToken, _: SystemTime) -> Result<Option<User>, DomainError> {
-        Ok(None)
-    }
-    async fn delete(&self, _: &SessionToken) -> Result<(), DomainError> {
-        Ok(())
-    }
-}
-
-#[async_trait]
-impl PasswordHasher for NoOne {
-    async fn hash(&self, _: &Password) -> Result<String, DomainError> {
-        Ok(String::new())
-    }
-    async fn verify(&self, _: &str, _: Option<&str>) -> Result<bool, DomainError> {
-        Ok(false)
-    }
-}
-
-impl Clock for NoOne {
-    fn now(&self) -> SystemTime {
-        SystemTime::UNIX_EPOCH
-    }
-}
-
-impl TokenSource for NoOne {
-    fn new_token(&self) -> Result<SessionToken, DomainError> {
-        Ok(SessionToken::from_bytes([1; 32]))
-    }
-}
-
-#[tokio::test]
-async fn needs_a_session() {
-    let no = Arc::new(NoOne);
-    let authenticate = Authenticate::new(no.clone(), no.clone());
-    let auth = AuthState {
-        status: GetAuthStatus::new(no.clone(), authenticate.clone()),
-        setup: SetupAdmin::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
-        login: Login::new(no.clone(), no.clone(), no.clone(), no.clone(), no.clone()),
-        logout: Logout::new(no),
-        authenticate,
-    };
-    let World {
-        app, connector, api, ..
-    } = world();
-    let app = protect(app, auth);
-    for method in ["GET", "PUT", "DELETE"] {
-        let (status, _) = send(&app, method, Some(json!({ "token": TOKEN }))).await;
-        assert_eq!(status, StatusCode::UNAUTHORIZED, "{method}");
-    }
-    let body = Some(json!({ "hostname": "lar.example.com" }));
-    let (status, _) = call(&app, "POST", "/api/v1/cloudflare/publications", body).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-    let (status, _) = call(&app, "POST", "/api/v1/cloudflare/connect", Some(json!({}))).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-    for (method, path) in [
-        ("POST", "/api/v1/cloudflare/oauth/start"),
-        ("POST", "/api/v1/cloudflare/oauth/finish"),
-        ("DELETE", "/api/v1/cloudflare/oauth"),
-    ] {
-        assert_eq!(
-            call(&app, method, path, Some(json!({}))).await.0,
-            StatusCode::UNAUTHORIZED
-        );
-    }
-    assert!(connector.0.lock().unwrap().is_none());
-    assert!(api.0.lock().unwrap().is_empty());
-}
+use provider_fixture::Api;
+use session::NoOne;
+use store_fixtures::*;

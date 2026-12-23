@@ -59,6 +59,9 @@ keeps the token, restores the previous trust setting and attempts to restart the
 connector.
 The option does not remove DNS records or saved publications.
 
+While [app addresses](app-addresses.md) are on, LarOS refuses to delete the
+tunnel on Cloudflare (`app_addresses_tunnel_in_use`): turn them off first.
+
 ## Sign in with Cloudflare
 
 An administrator using a browser session can start OAuth at
@@ -96,4 +99,6 @@ Use `DELETE /api/v1/cloudflare/oauth` to forget and attempt to revoke the grant
 without stopping the tunnel. This also works in trial mode.
 
 `GET /api/v1/cloudflare/tunnel` reports the credential kind, reconnect status
-and whether this build supports OAuth, even when a refresh fails.
+and whether this build supports OAuth, even when a refresh fails. When the
+grant needs reconnection, app-address setup reports a missing usable
+credential and existing app addresses remain readable.

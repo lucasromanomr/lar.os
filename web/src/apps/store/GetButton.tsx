@@ -7,7 +7,6 @@ import { isFinished, percent, phaseKey } from "@/lib/appJobs/jobs";
 import { JobLogSheet } from "@/lib/appJobs/JobLogSheet";
 import { useAppJob } from "@/lib/appJobs/useAppEvents";
 import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
-import { useServerAddresses } from "@/lib/serverUrl/serverAddresses";
 import { InstalledButton } from "./InstalledButton";
 import { useInstalled, useUpdate } from "./installed";
 import { InstallDialog } from "./install/InstallDialog";
@@ -30,7 +29,6 @@ export function GetButton({ app, size = "sm" }: Props) {
 function StoreAction({ app, size, onLog }: Required<Props> & { onLog: (id: number) => void }) {
   const installed = useInstalled(app.id);
   const update = useUpdate(app.id);
-  useServerAddresses();
   const overview = useAppsOverview();
   const [asking, setAsking] = useState(false);
   const job = useAppJob(installed?.id ?? app.id);

@@ -10,7 +10,8 @@ use super::*;
 
 #[path = "cloudflare_oauth_fixture.rs"]
 mod fixture;
-use fixture::{ACCESS, ISSUER, REFRESH};
+use fixture::ISSUER;
+pub(super) use fixture::{ACCESS, REFRESH};
 pub(super) use fixture::{DISCOVERY_FAILURE, Provider, WRONG_ACCOUNT, credentials, state};
 
 const ORIGIN: &str = "https://home.example.com";

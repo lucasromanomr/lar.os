@@ -1,3 +1,4 @@
+import { unavailablePublicApp } from "@/lib/PublicAppNotice";
 import { ExternalLink, RefreshCw } from "@/design/icons";
 import { useState } from "react";
 import type { AppDto } from "@/api/apps";
@@ -42,14 +43,14 @@ export function InstalledButton({ app, update, size, onStarted }: Props) {
       </>
     );
   }
-  if (app.presence === "unavailable") {
+  if (app.presence === "unavailable" && !unavailablePublicApp(app)) {
     return (
       <Button size={size} className={styles.action} title={t("apps.store.readiness.delayed")} onClick={() => openAppSettings(app.id)}>
         {t("apps.store.readiness.inspect")}
       </Button>
     );
   }
-  if (!appPage(app)) {
+  if (!appPage(app) && !unavailablePublicApp(app)) {
     return <Button size={size} className={styles.action} onClick={() => openAppSettings(app.id)}>{t("apps.store.manage")}</Button>;
   }
   return (

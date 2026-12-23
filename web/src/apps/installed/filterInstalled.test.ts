@@ -5,7 +5,7 @@ import { filterInstalled, initialFilter } from "./filterInstalled";
 
 const app: AppDto = {
   id: "photos", name: "Álbum", icon: null, customName: true, customIcon: false, openInWindow: false,
-  webPort: 8080, webPath: "/", webScheme: "https", source: { kind: "custom" }, version: "1.2",
+  webPort: 8080, publicHost: null, webPath: "/", webScheme: "https", source: { kind: "custom" }, version: "1.2",
   installedAt: "2026-12-01T00:00:00Z", status: "running", presence: "running", progress: null, containers: [],
 };
 const overview: AppsOverviewDto = {

@@ -1,5 +1,6 @@
 //! HTTP side of the Cloudflare Tunnel feature, under `/api/v1/cloudflare`.
 
+mod app_addresses;
 mod connect;
 mod oauth_disconnect;
 mod oauth_finish;
@@ -14,6 +15,11 @@ use lar_application::cloudflare::{
     RemoveTunnel, SetTunnel, StartCloudflareOAuth, Unpublish,
 };
 
+pub use app_addresses::{
+    AppAddressChoiceDto, AppAddressDto, AppAddressExampleDto, AppAddressPreviewQuery, AppAddressSetupDto,
+    AppAddressSetupNameDto, AppAddressSetupZoneDto, AppAddressesDto, AppAddressesState,
+    EnableAppAddressesBody,
+};
 pub use connect::{CLOUDFLARE_API_TOKEN_URL, ConnectTunnelBody, ConnectTunnelDto};
 pub use oauth_finish::CloudflareOAuthFinishBody;
 pub use oauth_start::{CloudflareOAuthStartBody, CloudflareOAuthStartDto};
@@ -31,6 +37,8 @@ pub struct CloudflareState {
     pub list_publications: ListPublications,
     pub publish: Publish,
     pub unpublish: Unpublish,
+    /// Management of the automatic wildcard publication.
+    pub app_addresses: AppAddressesState,
     /// Browser OAuth and its shared credential service.
     pub oauth: CloudflareOAuthState,
 }
@@ -54,6 +62,7 @@ impl std::fmt::Debug for CloudflareOAuthState {
 
 /// Routes under `/api/v1/cloudflare`.
 pub fn routes(state: CloudflareState) -> Router {
+    let app_addresses = app_addresses::routes(state.app_addresses.clone());
     Router::new()
         .route("/connect", post(connect::handle))
         .route("/oauth/start", post(oauth_start::handle))
@@ -69,4 +78,5 @@ pub fn routes(state: CloudflareState) -> Router {
         )
         .route("/publications/{id}", delete(publications::delete))
         .with_state(state)
+        .merge(app_addresses)
 }

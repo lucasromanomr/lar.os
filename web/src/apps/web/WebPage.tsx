@@ -24,15 +24,15 @@ type Props = { target: WebTarget; url: URL; appId: string | undefined };
 function PageContent({ target, url, appId }: Props) {
   const [source, setSource] = useState<PageSource | undefined>(() => {
     if (url.origin === location.origin) return { kind: "tab" };
-    if (appId) return knownSource(appId, target.url);
+    if (appId) return knownSource(appId, target.url, undefined, target.publicFrame);
     return mixedContent(url.href) ? { kind: "tab" } : { kind: "frame", src: url.href };
   });
   useEffect(() => {
     if (!appId || url.origin === location.origin) return;
     let live = true;
-    void pageSource(appId, target.url).then((answer) => { if (live) setSource(answer); });
+    void pageSource(appId, target.url, undefined, location, target.publicFrame).then((answer) => { if (live) setSource(answer); });
     return () => { live = false; };
-  }, [appId, target.url, url.origin]);
+  }, [appId, target.url, target.publicFrame, url.origin]);
 
   if (!source) return <div className={styles.center}><Spinner label={t("webPage.loading")} /></div>;
   if (source.kind === "tab") {
@@ -60,7 +60,8 @@ export function WebPage({ windowId }: { windowId: string }) {
   const [attempt, setAttempt] = useState(0);
   const url = target && webAddress(target.url);
   if (!target || !url) return null;
-  const appId = target.appId ?? matchingApp(url, overview.failed ? [] : overview.data?.apps ?? []) ?? undefined;
+  const localApps = overview.failed || overview.data?.throughTunnel ? [] : overview.data?.apps ?? [];
+  const appId = target.appId ?? matchingApp(url, localApps) ?? undefined;
   // Wait for the first local inventory instead of loading a shortcut twice, once without the listener.
   const pending = !target.appId && !overview.data && overview.refreshing && url.protocol === "http:" &&
     url.hostname === location.hostname && url.origin !== location.origin;
@@ -80,7 +81,7 @@ export function WebPage({ windowId }: { windowId: string }) {
         </IconButton>
       </div>
       {pending ? <div className={styles.center}><Spinner label={t("webPage.loading")} /></div>
-        : <PageContent key={JSON.stringify([appId, target.url, attempt])} appId={appId} target={target} url={url} />}
+        : <PageContent key={JSON.stringify([appId, target.url, target.publicFrame, attempt])} appId={appId} target={target} url={url} />}
     </div>
   );
 }
