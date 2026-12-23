@@ -1,10 +1,9 @@
 //! Pure classification of names arriving through a tunnel with app addresses on.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use super::{AppAddressScope, Publication};
-use crate::DomainError;
-use crate::apps::{AppId, InstalledApp, WebScheme};
+use crate::apps::AppId;
 use crate::gateway::{Hostname, Route};
 
 /// The app and local HTTP port behind an automatic address. The gateway must
@@ -63,7 +62,7 @@ pub fn resolve_tunnel_host(
     scope: &AppAddressScope,
     routes: &[Route],
     publications: &[Publication],
-    addresses: BTreeMap<Hostname, AppAddress>,
+    addresses: &BTreeMap<Hostname, AppAddress>,
 ) -> TunnelHost {
     let route = routes.iter().find(|route| &route.hostname == host);
     if let Some(route) = route.filter(|route| route.enabled) {
@@ -78,9 +77,9 @@ pub fn resolve_tunnel_host(
     if !scope.contains(host) {
         return TunnelHost::OutsideZone;
     }
-    let mut addresses = addresses;
     addresses
-        .remove(host)
+        .get(host)
+        .cloned()
         .map_or(TunnelHost::UnknownInZone, TunnelHost::AppAddress)
 }
 
@@ -90,59 +89,13 @@ fn is_laros(host: &Hostname, publications: &[Publication]) -> bool {
         .any(|p| p.route_id.is_none() && &p.hostname == host)
 }
 
-/// The usable automatic addresses. A collision excludes every claimant.
-/// Explicit route names and public LarOS names always take precedence.
-pub fn app_addresses(
-    scope: &AppAddressScope,
-    apps: &[InstalledApp],
-    routes: &[Route],
-    publications: &[Publication],
-    laros_port: u16,
-) -> Result<BTreeMap<Hostname, AppAddress>, DomainError> {
-    let reserved: BTreeSet<_> = routes
-        .iter()
-        .map(|r| &r.hostname)
-        .chain(
-            publications
-                .iter()
-                .filter(|p| p.route_id.is_none())
-                .map(|p| &p.hostname),
-        )
-        .collect();
-    let mut addresses = BTreeMap::new();
-    for app in apps {
-        let Some(port) = app.web_port.filter(|p| *p != 0 && *p != laros_port) else {
-            continue;
-        };
-        if app.web_scheme != WebScheme::Http {
-            continue;
-        }
-        let hostname = scope.app_hostname(app.id.as_str())?;
-        if reserved.contains(&hostname) {
-            continue;
-        }
-        addresses
-            .entry(hostname.clone())
-            .and_modify(|address| *address = None)
-            .or_insert_with(|| {
-                Some(AppAddress {
-                    app_id: app.id.clone(),
-                    hostname,
-                    port,
-                })
-            });
-    }
-    Ok(addresses
-        .into_iter()
-        .filter_map(|(k, v)| v.map(|address| (k, address)))
-        .collect())
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::SystemTime;
 
     use super::*;
+    use crate::apps::{InstalledApp, WebScheme};
+    use crate::cloudflare::app_address_directory;
 
     fn installed(id: &str) -> InstalledApp {
         InstalledApp {
@@ -174,7 +127,9 @@ mod tests {
             [installed(&long_id), installed(short_id), installed("notes")],
             [installed(short_id), installed(&long_id), installed("notes")],
         ] {
-            let addresses = app_addresses(&scope, &apps, &[], &[], 3000).unwrap();
+            let addresses = app_address_directory(Some(&scope), &apps, &[], &[], &BTreeMap::new(), 3000)
+                .unwrap()
+                .hosts;
             assert!(!addresses.contains_key(&hostname));
             assert_eq!(addresses.len(), 1);
         }

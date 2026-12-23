@@ -17,6 +17,8 @@ const CAPACITY: usize = 1024;
 pub struct AppEntryTicket {
     /// Host the browser must present the ticket to.
     pub host: Hostname,
+    /// Revision of the directory that authorized the ticket.
+    pub revision: i64,
     /// The browser's state-cookie digest.
     pub state: SessionDigest,
     /// Digest of the LarOS session from which this ticket was issued.
@@ -121,6 +123,7 @@ mod tests {
     fn claims() -> AppEntryTicket {
         AppEntryTicket {
             host: Hostname::parse("app.example.com").unwrap(),
+            revision: 0,
             state: SessionDigest::from_bytes([1; 32]),
             parent: SessionDigest::from_bytes([2; 32]),
         }

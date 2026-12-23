@@ -26,9 +26,14 @@ impl AuthenticateGateSession {
     }
 
     /// Reads the parent user's current permissions identity from the store.
-    pub async fn execute(&self, token: &SessionToken, host: &Hostname) -> Result<Option<User>, DomainError> {
+    pub async fn execute(
+        &self,
+        token: &SessionToken,
+        host: &Hostname,
+        app_id: Option<&str>,
+    ) -> Result<Option<User>, DomainError> {
         self.store
-            .find_user(&SessionDigest::of(token), host, self.clock.now())
+            .find_user(&SessionDigest::of(token), host, app_id, self.clock.now())
             .await
     }
 }

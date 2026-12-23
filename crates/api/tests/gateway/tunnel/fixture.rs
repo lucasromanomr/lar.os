@@ -8,6 +8,9 @@ use lar_application::cloudflare::ResolveTunnelHost;
 use lar_domain::apps::{AppId, AppRepository, AppSource, InstalledApp, WebScheme};
 use lar_domain::cloudflare::{AppAddressScope, AppAddressSettings, Publication};
 
+#[path = "../../support/app_address_names.rs"]
+mod address_names;
+
 pub(super) struct Fixture {
     pub h: Harness,
     pub clock: Arc<TestClock>,
@@ -15,6 +18,7 @@ pub(super) struct Fixture {
     pub settings: Arc<Settings>,
     pub apps: Arc<Apps>,
     pub publications: Arc<Publications>,
+    pub names: Arc<address_names::Names>,
 }
 
 impl Fixture {
@@ -43,14 +47,14 @@ impl Fixture {
         h.auth.logout = Logout::new(sessions.clone());
         h.gateway.logout = h.auth.logout.clone();
         h.gateway.trust.set_cloudflare(true);
+        let names = Arc::new(address_names::Names::new(
+            settings.clone(),
+            publications.clone(),
+            h.routes.clone(),
+            apps.clone(),
+        ));
         h.gateway.tunnel = Some(TunnelGateway::new(
-            ResolveTunnelHost::new(
-                settings.clone(),
-                publications.clone(),
-                h.routes.clone(),
-                apps.clone(),
-                3000,
-            ),
+            ResolveTunnelHost::new(names.clone(), 3000),
             sessions.clone(),
             clock.clone(),
             Arc::new(Tokens::default()),
@@ -62,6 +66,7 @@ impl Fixture {
             settings,
             apps,
             publications,
+            names,
         };
         let port = spawn_echo().await.port();
         fixture.install("notes", port).await;

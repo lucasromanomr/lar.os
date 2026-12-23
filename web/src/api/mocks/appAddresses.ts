@@ -53,6 +53,7 @@ export function mockAppAddressRoute(method: string, url: URL, body: Record<strin
   }
   const state: AppAddressesDto = {
     enabled: chosen !== null, chosen,
+    apps: [], handMadeKnown: true,
     choices: chosen ? [{ hostname: chosen, handMade: false, service: null }] : [
       ...published.map((item) => ({ hostname: item.hostname, handMade: false, service: null })),
       ...(params.get("mockAddresses") === "manual" ? [{ hostname: MANUAL, handMade: true, service: SERVICE }] : []),

@@ -3,7 +3,7 @@
 use super::*;
 use axum::{Router, middleware};
 use lar_api::{apps, auth, mcp};
-use lar_application::cloudflare::ListAppPublicHosts;
+use lar_application::cloudflare::{ListAppPublicHosts, ResolveTunnelHost};
 use serde_json::{Value, json};
 
 const LIST: &str = "/api/v1/apps";
@@ -25,13 +25,10 @@ impl AppAccessStore for NotesOnly {
 fn router(f: &Fixture, peer: [u8; 4]) -> Router {
     let (mut state, _) = crate::apps_read_state::state_with(false, f.apps.clone());
     state.access = GetAppAccess::new(Arc::new(NotesOnly));
-    state.public_hosts = Some(ListAppPublicHosts::new(
-        f.settings.clone(),
-        f.publications.clone(),
-        f.h.routes.clone(),
-        f.apps.clone(),
+    state.public_hosts = Some(ListAppPublicHosts::new(ResolveTunnelHost::new(
+        f.names.clone(),
         3000,
-    ));
+    )));
     let protected = protect(
         Router::new()
             .nest(LIST, apps::routes(state))
@@ -234,4 +231,35 @@ async fn the_automatic_host_can_only_be_framed_by_the_chosen_laros_name() {
     assert_eq!(visible["id"], "notes");
     assert_eq!(visible["publicHost"], APP);
     assert_eq!(visible["publicAccess"], "automaticTab");
+}
+
+#[tokio::test]
+async fn member_open_url_uses_the_custom_name_only_for_visible_apps() {
+    use lar_domain::apps::AppId;
+    use lar_domain::cloudflare::{AppAddressChange, AppAddressNames};
+    let f = Fixture::new().await;
+    f.names
+        .change(
+            &AppId::parse("notes").unwrap(),
+            &AppAddressChange::Label(Some("tv".into())),
+            None,
+            3000,
+        )
+        .await
+        .unwrap();
+    f.names
+        .change(
+            &AppId::parse("music").unwrap(),
+            &AppAddressChange::Label(Some("radio".into())),
+            None,
+            3000,
+        )
+        .await
+        .unwrap();
+    let listed = get_apps(&f, true, true, LAR, Role::Member).await;
+    assert_eq!(public_host(&listed, "notes"), "tv.example.com");
+    assert_eq!(listed["apps"].as_array().unwrap().len(), 1);
+    publish_notes(&f).await;
+    let published = get_apps(&f, true, true, LAR, Role::Member).await;
+    assert_eq!(public_host(&published, "notes"), PUBLISHED);
 }

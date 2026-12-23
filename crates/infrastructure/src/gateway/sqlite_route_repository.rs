@@ -100,16 +100,21 @@ fn not_found() -> DomainError {
     DomainError::NotFound("route".into())
 }
 
+/// Reads rows on the caller's SQLite snapshot.
+pub(crate) async fn list_on(conn: &mut sqlx::SqliteConnection) -> Result<Vec<Route>, DomainError> {
+    sqlx::query_as::<_, RouteRow>(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY hostname")))
+        .fetch_all(conn)
+        .await
+        .map_err(db)?
+        .into_iter()
+        .map(RouteRow::into_route)
+        .collect()
+}
+
 #[async_trait]
 impl RouteRepository for SqliteRouteRepository {
     async fn list(&self) -> Result<Vec<Route>, DomainError> {
-        sqlx::query_as::<_, RouteRow>(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY hostname")))
-            .fetch_all(&self.pool)
-            .await
-            .map_err(db)?
-            .into_iter()
-            .map(RouteRow::into_route)
-            .collect()
+        list_on(&mut *self.pool.acquire().await.map_err(db)?).await
     }
 
     async fn find_enabled(&self, hostname: &Hostname) -> Result<Option<Route>, DomainError> {

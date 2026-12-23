@@ -11,7 +11,16 @@ pub(super) struct Api(
     pub(super) Mutex<Vec<IngressRule>>,
     pub(super) Mutex<Option<Arc<connect::Pause>>>,
     pub(super) Mutex<Vec<ApiToken>>,
+    pub(super) Mutex<Vec<String>>,
+    pub(super) std::sync::atomic::AtomicBool,
+    pub(super) Mutex<Option<Arc<DnsPause>>>,
 );
+
+#[derive(Default)]
+pub(super) struct DnsPause {
+    pub entered: tokio::sync::Notify,
+    pub resume: tokio::sync::Notify,
+}
 
 impl Api {
     pub(super) fn log(&self, line: String) {
@@ -50,6 +59,9 @@ impl TunnelApi for Api {
     }
     async fn ingress(&self, token: &ApiToken, _: &TunnelToken) -> Result<Vec<IngressRule>, DomainError> {
         self.3.lock().unwrap().push(token.clone());
+        if self.5.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(DomainError::Unavailable("fixture Cloudflare"));
+        }
         Ok(self.1.lock().unwrap().clone())
     }
     async fn plan_app_ingress(
@@ -148,6 +160,27 @@ impl TunnelApi for Api {
         zone: &str,
         host: &str,
     ) -> Result<Vec<DnsRecord>, DomainError> {
+        let pause = if host == "tv.example.com" {
+            self.6.lock().unwrap().take()
+        } else {
+            None
+        };
+        if let Some(pause) = pause {
+            pause.entered.notify_one();
+            pause.resume.notified().await;
+        }
+        if self.4.lock().unwrap().iter().any(|name| name == host) {
+            return Ok(vec![DnsRecord {
+                id: "specific".into(),
+                kind: "A".into(),
+                content: "192.0.2.1".into(),
+                proxied: false,
+            }]);
+        }
+        if host == "tv.example.com" || host == "radio.example.com" {
+            // A specific tunnel rule need not have an explicit DNS record.
+            return Ok(Vec::new());
+        }
         Ok(self.find_record(token, zone, host).await?.into_iter().collect())
     }
     async fn create_cname(

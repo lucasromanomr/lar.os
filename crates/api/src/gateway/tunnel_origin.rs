@@ -5,12 +5,18 @@ use std::net::Ipv6Addr;
 use axum::extract::Request;
 use axum::http::uri::{Authority, Scheme};
 use axum::http::{Method, header};
-use lar_domain::cloudflare::AppAddressScope;
+use lar_application::cloudflare::TunnelAddressView;
+use lar_domain::cloudflare::TunnelHost;
 use lar_domain::gateway::Hostname;
 
 use super::proxy;
 
-pub(super) fn blocks(req: &Request, scope: &AppAddressScope, destination: &Hostname) -> bool {
+pub(super) fn blocks(
+    req: &Request,
+    view: &TunnelAddressView,
+    laros: &Hostname,
+    destination: &Hostname,
+) -> bool {
     if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS)
         && !proxy::is_websocket(req.headers())
     {
@@ -33,7 +39,15 @@ pub(super) fn blocks(req: &Request, scope: &AppAddressScope, destination: &Hostn
         return true;
     };
     Hostname::parse(authority.host()).is_ok_and(|origin| {
-        &origin != destination && (&origin == scope.laros_name() || scope.may_name_app(&origin))
+        &origin != destination
+            && (&origin == laros
+                || match view.resolve(&origin) {
+                    TunnelHost::AppAddress(_) => true,
+                    TunnelHost::ExplicitRoute(route) => {
+                        route.app_id.is_some() && view.is_published_gate(&route)
+                    }
+                    _ => false,
+                })
     })
 }
 

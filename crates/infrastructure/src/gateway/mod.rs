@@ -1,5 +1,5 @@
 mod sqlite_gate_session_store;
-mod sqlite_route_repository;
+pub(crate) mod sqlite_route_repository;
 
 pub use sqlite_route_repository::SqliteRouteRepository;
 

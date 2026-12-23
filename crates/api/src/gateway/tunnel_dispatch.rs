@@ -4,8 +4,9 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderValue, Method, Response, StatusCode, header};
 use axum::middleware::Next;
+use lar_application::cloudflare::TunnelAddressView;
 use lar_application::gateway::AppEntryTicket;
-use lar_domain::cloudflare::{AppAddressScope, TunnelHost};
+use lar_domain::cloudflare::TunnelHost;
 use lar_domain::gateway::Route;
 
 use super::cache_control::protect_cache;
@@ -18,7 +19,7 @@ use super::{CloudflareRequest, GatewayState, TunnelGateway, app_entry, frame_hea
 pub(super) struct TunnelDispatch<'a> {
     pub gateway: &'a GatewayState,
     pub tunnel: &'a TunnelGateway,
-    pub scope: &'a AppAddressScope,
+    pub view: &'a TunnelAddressView,
     pub source: &'a CloudflareRequest,
 }
 
@@ -35,15 +36,12 @@ impl TunnelDispatch<'_> {
             "x-forwarded-proto",
             HeaderValue::from_static(if client.https { "https" } else { "http" }),
         );
-        let resolved = match self.tunnel.resolver.resolve(self.scope, &self.source.host).await {
-            Ok(resolved) => resolved,
-            Err(e) => return lookup_failed(&e),
-        };
+        let resolved = self.view.resolve(&self.source.host);
         if req.uri().path() == app_entry::PATH {
             if resolved != TunnelHost::LarOS {
                 return not_found();
             }
-            return app_entry::handle(self.gateway, self.tunnel, self.scope, self.source, req).await;
+            return app_entry::handle(self.gateway, self.tunnel, self.view, self.source, req).await;
         }
         let entering = req.uri().path() == tunnel_gate::ENTER_PATH;
         match resolved {
@@ -55,11 +53,12 @@ impl TunnelDispatch<'_> {
                 }
             }
             TunnelHost::ExplicitRoute(route) => {
-                match self.tunnel.resolver.is_published_gate(self.scope, &route).await {
-                    Ok(true) if client.https => self.serve(&route, client, req, None, presented).await,
-                    Ok(_) if entering => not_found(),
-                    Ok(_) => serve_route(self.gateway, &route, client, req).await,
-                    Err(e) => lookup_failed(&e),
+                if self.view.is_published_gate(&route) && client.https {
+                    self.serve(&route, client, req, None, presented).await
+                } else if entering {
+                    not_found()
+                } else {
+                    serve_route(self.gateway, &route, client, req).await
                 }
             }
             TunnelHost::LarOS | TunnelHost::OutsideZone if !entering => laros_response(req, next).await,
@@ -75,6 +74,17 @@ impl TunnelDispatch<'_> {
         automatic_port: Option<u16>,
         presented: Option<AppEntryTicket>,
     ) -> Response<Body> {
+        let Some(settings) = &self.view.snapshot.settings else {
+            return not_found();
+        };
+        let scope = &settings.scope;
+        let app_id = route.app_id.as_deref().filter(|id| {
+            automatic_port.is_some() || self.view.snapshot.apps.iter().any(|app| app.id.as_str() == *id)
+        });
+        let binding = lar_domain::gateway::GateSessionBinding {
+            app_id,
+            revision: self.view.snapshot.revision,
+        };
         let path = req.uri().path();
         let entering = path == tunnel_gate::ENTER_PATH;
         if !client.https {
@@ -88,7 +98,7 @@ impl TunnelDispatch<'_> {
             return tunnel_gate::response(StatusCode::FORBIDDEN, "Use HTTPS to open this app.");
         }
         if entering {
-            return tunnel_gate::enter(self.gateway, self.tunnel, route, req, presented).await;
+            return tunnel_gate::enter(self.gateway, self.tunnel, route, req, presented, binding).await;
         }
         if path.starts_with(gate::PREFIX) {
             if path == "/.lar/logout"
@@ -106,7 +116,12 @@ impl TunnelDispatch<'_> {
             return res;
         }
         let user = if let Some(token) = gate::read_token(req.headers()) {
-            match self.tunnel.authenticate.execute(&token, &route.hostname).await {
+            match self
+                .tunnel
+                .authenticate
+                .execute(&token, &route.hostname, app_id)
+                .await
+            {
                 Ok(Some(user)) => Some(user),
                 Ok(None) => gate::signed_in(self.gateway, req.headers()).await,
                 Err(e) => return lookup_failed(&e),
@@ -115,12 +130,14 @@ impl TunnelDispatch<'_> {
             None
         };
         let Some(user) = user else {
-            return tunnel_gate::challenge(self.tunnel, route, self.scope.laros_name().as_str(), &req);
+            return tunnel_gate::challenge(self.tunnel, route, scope.laros_name().as_str(), &req);
         };
         if !gate::may_use(self.gateway, &user, route).await {
             return tunnel_gate::response(StatusCode::FORBIDDEN, "Your account cannot use this app.");
         }
-        if automatic_port.is_some() && tunnel_origin::blocks(&req, self.scope, &route.hostname) {
+        if automatic_port.is_some()
+            && tunnel_origin::blocks(&req, self.view, scope.laros_name(), &route.hostname)
+        {
             return tunnel_gate::response(StatusCode::FORBIDDEN, "This origin cannot modify the app.");
         }
         if let Ok(host) = HeaderValue::from_str(route.hostname.as_str()) {
@@ -133,7 +150,7 @@ impl TunnelDispatch<'_> {
                 res.headers_mut(),
                 route.hostname.as_str(),
                 port,
-                self.scope.laros_name().as_str(),
+                scope.laros_name().as_str(),
             );
         } else {
             frame_headers::drop_lar_cookies(res.headers_mut());

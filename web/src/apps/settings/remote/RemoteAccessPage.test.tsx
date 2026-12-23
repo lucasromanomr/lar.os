@@ -38,7 +38,7 @@ function fixtures(alreadyOn = false) {
   vi.spyOn(tailscaleApi, "status").mockRejectedValue(new Error("fixture disabled"));
   vi.spyOn(wireguardApi, "status").mockRejectedValue(new Error("fixture disabled"));
   vi.spyOn(appAddressesApi, "read").mockResolvedValue({
-    enabled: alreadyOn, chosen: alreadyOn ? "laros.example.com" : null, choices: [], addresses: [],
+    enabled: alreadyOn, chosen: alreadyOn ? "laros.example.com" : null, choices: [], addresses: [], apps: [], handMadeKnown: true,
   });
   return vi.spyOn(appAddressesApi, "setup").mockResolvedValue({
     missingToken: false, missingTunnel: false,
@@ -86,7 +86,7 @@ it.each(["tunnel", "token"] as const)("offers setup after the second save when %
 
 it("does not reopen setup when a working key is replaced", async () => {
   const setup = fixtures(true);
-  vi.mocked(appAddressesApi.read).mockResolvedValue({ enabled: false, chosen: null, choices: [], addresses: [] });
+  vi.mocked(appAddressesApi.read).mockResolvedValue({ enabled: false, chosen: null, choices: [], addresses: [], apps: [], handMadeKnown: true });
   render(<RemoteAccessPage />);
   fireEvent.click(await screen.findByRole("button", { name: t("cloudflareConnect.showAdvanced") }));
   // The connector token comes first, then the key.

@@ -53,18 +53,17 @@ impl AppAddressScope {
         name == &self.zone || self.subdomain(name).is_some()
     }
 
-    /// Whether the name has the shape of an automatic address in this zone.
-    pub fn may_name_app(&self, name: &Hostname) -> bool {
-        self.subdomain(name).is_some_and(|label| {
-            !label.contains('.')
-                && label
-                    .strip_suffix(self.suffix())
-                    .is_some_and(|prefix| prefix.strip_suffix('-').is_some_and(|slug| !slug.is_empty()))
-        })
-    }
-
     /// Generates a DNS name from the original app id, without using the app title.
     pub fn app_hostname(&self, app_id: &str) -> Result<Hostname, DomainError> {
+        self.automatic_hostname(app_id, false)
+    }
+
+    /// Generates the hashed alternative when another app owns the usual name.
+    pub fn hashed_hostname(&self, app_id: &str) -> Result<Hostname, DomainError> {
+        self.automatic_hostname(app_id, true)
+    }
+
+    fn automatic_hostname(&self, app_id: &str, force_hash: bool) -> Result<Hostname, DomainError> {
         let suffix = self.suffix();
         let slug_limit = self.label_limit() - suffix.len() - 1;
         let slug: String = app_id
@@ -75,7 +74,7 @@ impl AppAddressScope {
             })
             .collect();
         let slug = slug.trim_matches('-');
-        if slug == app_id && !slug.is_empty() && slug.len() <= slug_limit {
+        if !force_hash && slug == app_id && !slug.is_empty() && slug.len() <= slug_limit {
             return Hostname::parse(&format!("{slug}-{suffix}.{}", self.zone));
         }
         let slug = &slug[..slug.len().min(slug_limit - HASH_LEN - 1)];
@@ -102,7 +101,7 @@ impl AppAddressScope {
         label[..label.len().min(self.label_limit() - HASH_LEN - 3)].trim_end_matches('-')
     }
 
-    fn label_limit(&self) -> usize {
+    pub(super) fn label_limit(&self) -> usize {
         LABEL_MAX.min((HOSTNAME_MAX - 1).saturating_sub(self.zone.as_str().len()))
     }
 }

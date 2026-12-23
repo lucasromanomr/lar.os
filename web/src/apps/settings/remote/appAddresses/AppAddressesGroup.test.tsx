@@ -9,7 +9,7 @@ import { AppAddressesGroup } from "./AppAddressesGroup";
 
 const chosen = "laros.example.com";
 const manual = "home.example.com";
-const off: AppAddressesDto = { enabled: false, chosen: null, addresses: [], choices: [
+const off: AppAddressesDto = { enabled: false, chosen: null, addresses: [], apps: [], handMadeKnown: true, choices: [
   { hostname: chosen, handMade: false, service: null },
   { hostname: manual, handMade: true, service: "http://192.168.0.2:3000" },
 ] };

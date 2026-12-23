@@ -1,13 +1,11 @@
 //! Compute setup examples locally with the same scope as activation.
 
-use std::sync::Arc;
-
 use lar_domain::DomainError;
-use lar_domain::apps::AppRepository;
-use lar_domain::cloudflare::{PublicationStore, app_addresses};
-use lar_domain::gateway::{Hostname, RouteRepository};
+use lar_domain::apps::AppId;
+use lar_domain::cloudflare::app_address_directory;
+use lar_domain::gateway::Hostname;
 
-use super::plan_app_address_activation::setup_scope;
+use super::{ResolveTunnelHost, plan_app_address_activation::setup_scope};
 
 /// One example shown before confirming setup.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,26 +21,14 @@ pub struct AppAddressExample {
 /// Computes a small preview without accessing Cloudflare.
 #[derive(Clone)]
 pub struct PreviewAppAddresses {
-    apps: Arc<dyn AppRepository>,
-    routes: Arc<dyn RouteRepository>,
-    publications: Arc<dyn PublicationStore>,
+    resolver: ResolveTunnelHost,
     laros_port: u16,
 }
 
 impl PreviewAppAddresses {
     /// Reads the same local app and routing records used to assign automatic addresses.
-    pub fn new(
-        apps: Arc<dyn AppRepository>,
-        routes: Arc<dyn RouteRepository>,
-        publications: Arc<dyn PublicationStore>,
-        laros_port: u16,
-    ) -> Self {
-        Self {
-            apps,
-            routes,
-            publications,
-            laros_port,
-        }
+    pub fn new(resolver: ResolveTunnelHost, laros_port: u16) -> Self {
+        Self { resolver, laros_port }
     }
 
     /// Uses up to three installed apps, filling in with neutral examples when needed.
@@ -52,31 +38,42 @@ impl PreviewAppAddresses {
         zone: Hostname,
     ) -> Result<Vec<AppAddressExample>, DomainError> {
         let scope = setup_scope(name, zone)?;
-        let apps = self.apps.list().await?;
-        let mut examples = app_addresses(
-            &scope,
-            &apps,
-            &self.routes.list().await?,
-            &self.publications.list().await?,
+        let view = self.resolver.view().await?;
+        let data = view.snapshot;
+        let directory = app_address_directory(
+            Some(&scope),
+            &data.apps,
+            &data.routes,
+            &data.publications,
+            &data.names,
             self.laros_port,
-        )?
-        .into_values()
-        .filter(|address| &address.hostname != scope.laros_name())
-        .take(3)
-        .map(|address| AppAddressExample {
-            hostname: address.hostname,
-            app_id: address.app_id.to_string(),
-            sample: false,
-        })
-        .collect::<Vec<_>>();
+        )?;
+        let mut examples = directory
+            .hosts
+            .values()
+            .filter(|address| &address.hostname != scope.laros_name())
+            .take(3)
+            .map(|address| AppAddressExample {
+                hostname: address.hostname.clone(),
+                app_id: address.app_id.to_string(),
+                sample: false,
+            })
+            .collect::<Vec<_>>();
         let target = if examples.is_empty() { 3 } else { 2 };
         for id in ["notes", "photos", "music"] {
             if examples.len() >= target {
                 break;
             }
-            if !examples.iter().any(|example| example.app_id == id) {
+            let sample = scope.app_hostname(id)?;
+            let sample_id = AppId::parse(id)?;
+            if !directory.entries.contains_key(&sample_id)
+                && !directory.reserved_by_other(&sample, &sample_id)
+                && &sample != scope.laros_name()
+                && !data.routes.iter().any(|r| r.hostname == sample)
+                && !data.publications.iter().any(|p| p.hostname == sample)
+            {
                 examples.push(AppAddressExample {
-                    hostname: scope.app_hostname(id)?,
+                    hostname: sample,
                     app_id: id.into(),
                     sample: true,
                 });

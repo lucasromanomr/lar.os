@@ -69,7 +69,7 @@ async fn reports_saved_and_usable_credentials_separately() {
         assert_eq!(setup["zones"].as_array().unwrap().is_empty(), missing);
         assert_eq!(send_request(&w.app, request("GET", None)).await.0, StatusCode::OK);
         if kind == "oauth" && !reconnect {
-            assert_eq!(*w.api.3.lock().unwrap(), vec![grant(false).access; 4]);
+            assert_eq!(*w.api.3.lock().unwrap(), vec![grant(false).access; 5]);
         } else if missing {
             assert!(w.api.3.lock().unwrap().is_empty());
         }
@@ -110,7 +110,10 @@ async fn reconnect_keeps_saved_app_addresses_readable_and_blocks_changes() {
     w.credential.replace_grant(grant(true)).await.unwrap();
     let (status, after) = send_request(&w.app, request("GET", None)).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(after, before);
+    assert_eq!(before["handMadeKnown"], true);
+    assert_eq!(after["handMadeKnown"], false);
+    assert_eq!(after["addresses"], before["addresses"]);
+    assert_eq!(after["apps"], before["apps"]);
     let (status, setup) = send_request(&w.app, browser(Request::get(SETUP), None)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(setup["missingToken"], true);
@@ -126,10 +129,11 @@ async fn discovery_still_reports_temporary_refresh_failures() {
     let mut expired = grant(false);
     expired.expires_at = expired.obtained_at;
     let w = world_with_options(false, true, SavedCredential::OAuth(expired));
-    for path in [SETUP, PATH] {
-        let (status, error) = send_request(&w.app, browser(Request::get(path), None)).await;
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(error["code"], "cloudflare_oauth_unavailable");
-    }
+    let (status, error) = send_request(&w.app, browser(Request::get(SETUP), None)).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(error["code"], "cloudflare_oauth_unavailable");
+    let (status, list) = send_request(&w.app, browser(Request::get(PATH), None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list["apps"], json!([]));
     assert!(w.api.3.lock().unwrap().is_empty());
 }

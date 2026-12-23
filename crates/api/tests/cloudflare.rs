@@ -12,9 +12,10 @@ use lar_api::cloudflare::{self, AppAddressesState, CloudflareState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::cloudflare::{
-    AppAddressTunnel, ConnectTunnel, CredentialService, DisableAppAddresses, EnableAppAddresses,
-    GetAppAddressSetup, GetAppAddresses, GetTunnel, ListPublications, PreviewAppAddresses, Publish,
-    RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
+    AppAddressTunnel, ConnectTunnel, CredentialService, DisableAppAddresses, EditAppAddress,
+    EnableAppAddresses, GetAppAddressSetup, GetAppAddresses, GetTunnel, ListPublications,
+    PreviewAppAddressLabel, PreviewAppAddresses, Publish, RemoveTunnel, ResolveTunnelHost, SetTunnel,
+    TunnelLock, Unpublish,
 };
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
@@ -36,6 +37,9 @@ use tower::ServiceExt;
 mod connect;
 #[path = "support/cloudflare_oauth.rs"]
 mod oauth;
+
+#[path = "support/app_address_names.rs"]
+mod address_names;
 
 const ID: &str = "6ff42ae2-765d-4adf-8112-31c55c1551ef";
 const TOKEN: &str =
@@ -94,17 +98,21 @@ fn world_with_options(trial: bool, enabled: bool, saved: SavedCredential) -> Wor
         set_tunnel.clone(),
         3000,
     );
+    let names = Arc::new(address_names::Names::new(
+        settings.clone(),
+        publications.clone(),
+        routes.clone(),
+        apps.clone(),
+    ));
+    let resolver = ResolveTunnelHost::new(names.clone(), 3000);
+    let edit = EditAppAddress::new(remote.clone(), names);
     let state = CloudflareState {
         app_addresses: AppAddressesState {
             setup: GetAppAddressSetup::new(remote.clone(), publications.clone()),
-            preview: PreviewAppAddresses::new(apps.clone(), routes.clone(), publications.clone(), 3000),
-            read: GetAppAddresses::new(
-                remote.clone(),
-                settings.clone(),
-                publications.clone(),
-                routes.clone(),
-                apps.clone(),
-            ),
+            preview: PreviewAppAddresses::new(resolver.clone(), 3000),
+            read: GetAppAddresses::new(remote.clone(), resolver),
+            preview_label: PreviewAppAddressLabel::new(edit.clone()),
+            edit,
             enable: EnableAppAddresses::new(
                 remote,
                 connector.clone(),

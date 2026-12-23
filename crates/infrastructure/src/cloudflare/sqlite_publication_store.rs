@@ -47,17 +47,22 @@ fn db(e: sqlx::Error) -> DomainError {
     DomainError::external("database", e)
 }
 
+/// Reads rows on the caller's SQLite snapshot.
+pub(crate) async fn list_on(conn: &mut sqlx::SqliteConnection) -> Result<Vec<Publication>, DomainError> {
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT id, hostname, zone_id, dns_record_id, route_id, created_route
+             FROM cloudflare_publications ORDER BY id",
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(db)?;
+    rows.into_iter().map(Publication::try_from).collect()
+}
+
 #[async_trait]
 impl PublicationStore for SqlitePublicationStore {
     async fn list(&self) -> Result<Vec<Publication>, DomainError> {
-        let rows: Vec<Row> = sqlx::query_as(
-            "SELECT id, hostname, zone_id, dns_record_id, route_id, created_route
-             FROM cloudflare_publications ORDER BY id",
-        )
-        .fetch_all(&self.pool)
-        .await
-        .map_err(db)?;
-        rows.into_iter().map(Publication::try_from).collect()
+        list_on(&mut *self.pool.acquire().await.map_err(db)?).await
     }
 
     async fn insert(&self, new: NewPublication) -> Result<Publication, DomainError> {

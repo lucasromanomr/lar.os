@@ -7,7 +7,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lar_application::gateway::AppEntryTicket;
 use lar_domain::auth::{SESSION_TTL, SessionDigest, SessionToken};
-use lar_domain::gateway::Route;
+use lar_domain::gateway::{GateSessionBinding, Route};
 
 use super::app_entry_params::{query, token};
 use super::{GatewayState, TunnelGateway, app_entry, gate, proxy};
@@ -49,12 +49,15 @@ pub(super) async fn enter(
     route: &Route,
     req: Request,
     claims: Option<AppEntryTicket>,
+    binding: GateSessionBinding<'_>,
 ) -> Response<Body> {
     let params = query::<2>(req.uri(), ["ticket", "next"]);
     let next = entry_next(params.as_ref().map(|[_, next]| next.as_str()));
     let mut res = match valid_claims(&req, route, params.is_some(), claims) {
-        Some(claims) => finish(gateway, tunnel, route, &next, claims).await,
-        None => failed(&next),
+        Some(claims) if claims.revision == binding.revision => {
+            finish(gateway, tunnel, route, &next, claims, binding).await
+        }
+        _ => failed(&next),
     };
     private(&mut res);
     res
@@ -84,11 +87,19 @@ async fn finish(
     route: &Route,
     next: &str,
     claims: AppEntryTicket,
+    binding: GateSessionBinding<'_>,
 ) -> Response<Body> {
-    let Ok(session) = tunnel.open.execute(&route.hostname, &claims.parent).await else {
+    let Ok(session) = tunnel
+        .open
+        .execute(&route.hostname, &claims.parent, binding)
+        .await
+    else {
         return failed(next);
     };
-    if let Ok(Some(user)) = tunnel.authenticate.execute(&session, &route.hostname).await
+    if let Ok(Some(user)) = tunnel
+        .authenticate
+        .execute(&session, &route.hostname, binding.app_id)
+        .await
         && gate::may_use(gateway, &user, route).await
     {
         let mut res = redirect(next);

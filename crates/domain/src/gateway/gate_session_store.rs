@@ -8,6 +8,15 @@ use super::Hostname;
 use crate::DomainError;
 use crate::auth::{SessionDigest, User};
 
+/// The routing change and app identity associated with a gate exchange.
+#[derive(Debug, Clone, Copy)]
+pub struct GateSessionBinding<'a> {
+    /// Directory revision checked atomically when a ticket is exchanged.
+    pub revision: i64,
+    /// Installed app id when the target belongs to a currently installed app.
+    pub app_id: Option<&'a str>,
+}
+
 /// Storage for tunnel gate sessions, independently of ordinary login sessions.
 #[async_trait]
 pub trait GateSessionStore: Send + Sync {
@@ -17,6 +26,7 @@ pub trait GateSessionStore: Send + Sync {
         token: &SessionDigest,
         host: &Hostname,
         parent: &SessionDigest,
+        binding: GateSessionBinding<'_>,
         now: SystemTime,
     ) -> Result<bool, DomainError>;
 
@@ -25,6 +35,7 @@ pub trait GateSessionStore: Send + Sync {
         &self,
         token: &SessionDigest,
         host: &Hostname,
+        app_id: Option<&str>,
         now: SystemTime,
     ) -> Result<Option<User>, DomainError>;
 

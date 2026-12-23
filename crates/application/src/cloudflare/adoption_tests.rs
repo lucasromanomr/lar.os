@@ -7,7 +7,8 @@ use lar_domain::gateway::Hostname;
 use super::app_address_tests::{CONFIRMED, disable};
 use super::fake::{ID, LocalNetwork};
 use super::publish::tests::{World, host, world};
-use super::{AppAddressChoice, AppAddressTunnel, EnableAppAddresses, GetAppAddresses, ResolveTunnelHost};
+use super::test_address_names::resolver;
+use super::{AppAddressChoice, AppAddressTunnel, EnableAppAddresses, GetAppAddresses};
 use crate::apps::fakes::Repo;
 use std::sync::Arc;
 
@@ -69,13 +70,7 @@ async fn accepts_an_owned_lan_address_with_an_explicit_or_default_http_port() {
 #[tokio::test]
 async fn adoption_keeps_the_device_publication_when_turned_off_and_uses_it_on_again() {
     let (w, chosen) = manual(LAN);
-    let resolver = ResolveTunnelHost::new(
-        w.addresses.clone(),
-        w.publications.clone(),
-        w.routes.clone(),
-        Arc::new(Repo(Vec::new())),
-        3000,
-    );
+    let resolver = resolver(&w, Arc::new(Repo(Vec::new())));
     let activation = enable(&w, 3000);
     activation
         .execute(&chosen, None, Some(&chosen), false, CONFIRMED)
@@ -182,13 +177,7 @@ async fn a_lan_only_http_listener_cannot_adopt_an_origin_to_loopback() {
     assert_eq!(error.code(), Some("app_addresses_http_loopback_unavailable"));
     assert!(w.publications.list().await.unwrap().is_empty());
     assert_eq!(w.api.ingress.lock().unwrap()[1].1, LAN);
-    let state = GetAppAddresses::new(
-        remote,
-        w.addresses.clone(),
-        w.publications.clone(),
-        w.routes.clone(),
-        Arc::new(Repo(Vec::new())),
-    );
+    let state = GetAppAddresses::new(remote, resolver(&w, Arc::new(Repo(Vec::new()))));
     assert!(state.execute().await.unwrap().choices.is_empty());
 }
 
@@ -251,10 +240,7 @@ async fn lists_manual_choices_with_the_current_service_and_tolerates_a_missing_t
     let (w, chosen) = manual(LAN);
     let state = GetAppAddresses::new(
         w.app_address_tunnel(3000),
-        w.addresses.clone(),
-        w.publications.clone(),
-        w.routes.clone(),
-        Arc::new(Repo(Vec::new())),
+        resolver(&w, Arc::new(Repo(Vec::new()))),
     );
     assert_eq!(
         state.execute().await.unwrap().choices,
