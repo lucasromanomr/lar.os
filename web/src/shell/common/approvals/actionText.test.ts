@@ -23,6 +23,10 @@ describe("describeAction", () => {
   it("falls back to the area and survives odd bodies", () => {
     expect(act("PUT", "/api/v1/network/dns", "{broken")).toEqual({ key: "approvals.action.change", vars: { area: "network" } });
     expect(act("DELETE", "/api/v1/power/wol/devices/3")).toEqual({ key: "approvals.action.deleteIn", vars: { area: "power" } });
-    expect(act("POST", "/api/v1/files/mkdir", "[1]")).toEqual({ key: "approvals.action.mkdir", vars: { path: "" } });
+    expect(act("POST", "/api/v1/files/mkdir", "[1]")).toEqual({ key: "approvals.action.change", vars: { area: "files" } });
+    expect(act("POST", "/api/v1/apps/install")).toEqual({ key: "approvals.action.change", vars: { area: "apps" } });
+    expect(act("POST", "/api/v1/apps/install", '{"storeId":"photos","env":[{"name":"COLOR","value":"[hidden]"}]}')).toEqual({ key: "approvals.action.install", vars: { app: "photos" } });
+    expect(act("PUT", "/api/v1/files/text?[hidden]", "[hidden]")).toEqual({ key: "approvals.action.change", vars: { area: "files" } });
+    expect(act("DELETE", "/api/v1/apps/%FF?deleteData=true&token=[hidden]")).toEqual({ key: "approvals.action.uninstallWithData", vars: { app: "%FF" } });
   });
 });

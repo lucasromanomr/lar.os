@@ -5,6 +5,7 @@ import { setTransport } from "@/api/client";
 import { apiTokensMock, resetApiTokensMock } from "@/api/mocks/apiTokens";
 import { approvalsMock, resetApprovalsMock } from "@/api/mocks/approvals";
 import { ApiPage } from "./ApiPage";
+import { RequestsGroup } from "./RequestsGroup";
 
 const sent: Array<{ method: string; path: string; body: unknown }> = [];
 
@@ -47,5 +48,18 @@ describe("Agents & API requests and options", () => {
     expect(sent[0]).toEqual({ method: "PATCH", path: "/api/v1/account/api-tokens/2", body: { simulate: false, confirmAll: true, skipApproval: false } });
     fireEvent.click(screen.getByText("Close"));
     expect(await screen.findByText("Read and act · asks first · expires in 87 days")).toBeTruthy();
+  });
+
+  it("lists current redacted previews and earlier approvals with no body", async () => {
+    const createdAt = new Date().toISOString();
+    const base = { tokenId: 2, tokenName: "Office automation", method: "POST", path: "/api/v1/apps/install", createdAt };
+    setTransport(() => Promise.resolve(Response.json([
+      { ...base, id: 2, status: "pending", decidedAt: null, body: '{"storeId":"photos","env":[{"name":"COLOR","value":"[hidden]"}]}' },
+      { ...base, id: 1, status: "used", decidedAt: createdAt, body: null },
+    ])));
+    render(<RequestsGroup />);
+    expect(await screen.findByText("Install photos")).toBeTruthy();
+    expect(screen.getByText("Change apps settings")).toBeTruthy();
+    expect(screen.queryByText("[hidden]")).toBeNull();
   });
 });

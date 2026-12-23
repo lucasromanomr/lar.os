@@ -39,6 +39,13 @@ describe("catalogs", () => {
     expect(Object.keys(ptBR).sort()).toEqual(Object.keys(en).sort());
   });
 
+  it("explains approval masks and refused previews in both languages", () => {
+    expect(en["approvals.hiddenValues"]).toBe("Some values are hidden.");
+    expect(ptBR["approvals.hiddenValues"]).toBe("Alguns valores estão ocultos.");
+    expect(en["errors.approvalNotPreviewable"]).toContain("cannot be previewed for approval");
+    expect(ptBR["errors.approvalNotPreviewable"]).toContain("prévia desta solicitação para aprovação");
+  });
+
   it("uses Brazilian Portuguese and still recognizes dynamic keys on entry", async () => {
     vi.stubGlobal("localStorage", { getItem: () => "pt-BR" });
     vi.resetModules();
