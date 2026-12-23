@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobDto } from "@/api/appJobs";
 import { t } from "@/i18n";
@@ -26,4 +26,23 @@ describe("job log sheet", () => {
     expect(screen.queryByRole("button", { name: t("joblog.background") })).toBeNull();
     expect(screen.getAllByRole("button", { name: t("common.close") })).toHaveLength(2);
   });
+});
+
+it.each(["available", "disabled", "missing"] as const)("shows the public link in a completed install only when %s", async (state) => {
+  const { appAddressesApi } = await import("@/api/remoteAccess");
+  const { fixture } = await import("@/apps/settings/remote/appAddresses/testAddressFixture");
+  const read = vi.spyOn(appAddressesApi, "read").mockResolvedValue({
+    enabled: state !== "disabled", chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
+    apps: [{ ...fixture, hostname: state === "missing" ? null : "tv.example.com" }], handMadeKnown: true,
+  });
+  try {
+    jobs.set("notes", { ...queuedJob({ jobId: 5, appId: "notes" }, "install"), phase: "done" });
+    render(<JobLogSheet jobId={5} appName="Notes" open onOpenChange={vi.fn()} />);
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    const query = { name: t("appAddresses.rows.open") };
+    const link = state === "available" ? await screen.findByRole("link", query) : screen.queryByRole("link", query);
+    expect(link?.getAttribute("href") ?? null).toBe(state === "available" ? "https://tv.example.com" : null);
+  } finally {
+    read.mockRestore();
+  }
 });

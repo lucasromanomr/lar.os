@@ -35,7 +35,8 @@ design/
 - **Centered screens**: `.centered-screen` centers sign-in, setup, startup retry and public share cards within the four safe-area insets and a density-aware gutter. The screen can scroll when a card is taller than the available space.
 - **Motion**: enter and leave animations use the duration and easing tokens; `.enter` and `.enter-stagger` for pages and lists; a device-local Animations toggle and the system reduce-motion setting stop them all. See [motion.md](motion.md).
 - **Touch**: under `pointer: coarse` controls grow (`--control-*`) and text moves to the iOS sizes. Buttons, icon buttons and segmented options keep a 44 px minimum in both dimensions (`--tap`), including at the smallest density.
-- **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus. On touch screens, dialogs focus themselves and fields ignore `autoFocus`, so the virtual keyboard only comes up when the user taps a field.
+- **Fields with fixed text**: use the TextField suffix slot when a unit or domain completes the value. The fixed text is visible beside the input and linked to its accessible description.
+- **Accessibility**: every icon-only button is an `IconButton` with a `label`; menus and dialogs come from Radix, which handles keyboard and focus. On touch screens, dialogs focus themselves and fields ignore `autoFocus`, so the virtual keyboard only comes up when the user taps a field. A dialog opened from a separate menu can return focus to that menu button.
 - **Small files**: the linter (oxlint) warns above 200 lines per file and 90 per function, and `--deny-warnings` turns warnings into errors.
 
 ## Density

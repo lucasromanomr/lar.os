@@ -20,6 +20,7 @@ import { StartupWait } from "./settings/dependencies/StartupWait";
 import { SettingsSheet } from "./settings/SettingsSheet";
 import { RunningVersions } from "./versions/RunningVersions";
 import { Usage } from "./Usage";
+import { AppAddressDetails } from "./AppAddressDetails";
 import { AppHeader } from "./AppHeader";
 import { portLabel } from "./status";
 import { containerStatusDetails, containerTone } from "./containerStatus";
@@ -109,6 +110,7 @@ export function AppPane({ app, update, dockerAvailable, onChanged, target }: Pro
 
       <Usage appId={app.id} />
 
+      <AppAddressDetails app={app} />
       <SettingsLinks onOpen={showPage} />
       <SettingsSheet app={app} page={page} onPage={showPage} busy={running !== undefined || busy !== null} refresh={refresh} />
 

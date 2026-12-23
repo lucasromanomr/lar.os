@@ -1,3 +1,7 @@
+import { useCallback } from "react";
+import { isAdmin } from "@/auth/currentUser";
+import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
+import { useResource } from "../../useResource";
 import { ApiError } from "@/api/client";
 import { apiErrorText } from "@/api/errorKey";
 import type { AppAddressesDto } from "@/api/generated/AppAddressesDto";
@@ -16,4 +20,14 @@ export async function readAddresses<T>(read: () => Promise<T>): Promise<ReadResu
 
 export function readAddressState(): Promise<ReadResult<AppAddressesDto>> {
   return readAddresses(appAddressesApi.read);
+}
+
+
+/** Reads the same administrative list in Settings, app details and install results. */
+export function useAppAddresses(visible = true) {
+  const { version } = useAppsOverview();
+  const request = isAdmin() && visible ? version : null;
+  // The read follows the shared inventory version after installs and address changes.
+  const resource = useResource(useCallback(() => request === null ? Promise.resolve(null) : readAddressState(), [request]));
+  return request === null ? { ...resource, data: null } : resource;
 }

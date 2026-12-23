@@ -1,9 +1,9 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./IconButton.module.css";
 
-export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+export type IconButtonProps = ComponentPropsWithRef<"button"> & {
   /** Accessible name; also shown as a tooltip on hover and keyboard focus. */
   label: string;
   children: ReactNode;

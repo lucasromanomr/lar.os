@@ -6,6 +6,13 @@ import { TextArea } from "./TextArea";
 import { TextField } from "./TextField";
 
 describe("TextField", () => {
+  it("announces a visible suffix without putting it in the submitted value", () => {
+    render(<TextField label="Name" suffix=".example.com" defaultValue="tv" />);
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });
+    expect(input.value).toBe("tv");
+    expect(document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent).toBe(".example.com");
+  });
+
   it("links the label and the error to the input", () => {
     render(<TextField label="Password" error="Too short" />);
     const input = screen.getByLabelText("Password");

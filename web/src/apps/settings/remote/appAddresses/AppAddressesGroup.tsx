@@ -4,6 +4,8 @@ import { appAddressesApi } from "@/api/remoteAccess";
 import { Button, Dialog, ListGroup, ListRow, Select, Spinner, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
+import { AppAddressRow } from "./AppAddressRow";
+import { addressSuffix } from "./addressPresentation";
 import { useAction } from "../../useAction";
 import type { Resource } from "../../useResource";
 import styles from "../Remote.module.css";
@@ -22,14 +24,15 @@ export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
   const [confirm, setConfirm] = useState(false);
   const [chosen, setChosen] = useState("");
   const action = useAction();
-  const apps = useAppsOverview().data?.apps;
+  const paths = new Map(useAppsOverview().data?.apps.map((app) => [app.id, app.webPath]));
   const value = state.data?.value;
   const enabled = value?.enabled ?? false;
+  const suffix = value ? addressSuffix(value) : null;
   const choices = value?.choices ?? [];
   const hasPublication = choices.some((choice) => !choice.handMade);
   const selected = choices.find((choice) => choice.hostname === chosen) ?? choices[0];
   const busy = action.busy !== null;
-  const displayError = state.data?.error;
+  const displayError = state.data?.error ?? (state.failed ? t("common.loadFailed") : null);
   const description = enabled ? value?.chosen : !ready ? t("appAddresses.needsCredentials")
     : value ? t(hasPublication ? "appAddresses.off" : "appAddresses.noName") : undefined;
 
@@ -48,7 +51,7 @@ export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
     if (done) { setConfirm(false); onChanged(); }
   };
 
-  return <ListGroup anchor="settings.remote.appAddresses" title={t("appAddresses.title")}
+  return <ListGroup anchor="appAddresses.title" title={t("appAddresses.title")}
     footer={<span className={styles.form}>
       <span>{t("appAddresses.limit")}</span>
       <span>{t("appAddresses.phones")}</span>
@@ -58,13 +61,12 @@ export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
       subtitle={description ?? undefined}
       trailing={<Toggle checked={enabled} label={t("appAddresses.switch")}
         disabled={busy || (!ready && !enabled) || (ready && !state.data)} onChange={toggle} />} />
-    {!state.data && ready && <ListRow title={<Spinner label={t("appAddresses.loading")} />} />}
+    {!state.data && !state.failed && <ListRow title={<Spinner label={t("appAddresses.loading")} />} />}
     {displayError && <ListRow title={<span role="alert" className={styles.error}>{displayError}</span>}
       trailing={<Button size="sm" onClick={() => void state.reload()}>{t("common.retry")}</Button>} />}
-    {enabled && value?.addresses.map((item) => (
-      <ListRow key={item.appId} title={apps?.find((app) => app.id === item.appId)?.name ?? item.appId}
-        subtitle={<a className={styles.link} href={`https://${item.hostname}`} target="_blank" rel="noopener noreferrer">{item.hostname}</a>} />
-    ))}
+    {value && !value.handMadeKnown && <ListRow title={<span className={styles.note}>{t("appAddresses.rows.handMadeUnknown")}</span>} />}
+    {value?.apps.length === 0 && <ListRow title={t("appAddresses.rows.empty")} />}
+    {value?.apps.map((row) => <AppAddressRow key={row.appId} row={row} webPath={paths.get(row.appId)} suffix={suffix} manage onChanged={onChanged} />)}
     {confirm && <Dialog open title={t(enabled ? "appAddresses.disable" : "appAddresses.enable")}
       onOpenChange={(open) => !open && !busy && setConfirm(false)}
       actions={<>
@@ -74,7 +76,11 @@ export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
         </Button>
       </>}>
       <div className={styles.form}>
-        {enabled ? <p className={styles.note}>{t("appAddresses.disableHint")}</p> : <>
+        {enabled ? <>
+          <p className={styles.note}>{t("appAddresses.disableHint")}</p>
+          {value?.apps.some((row) => row.handMadeHostnames.length > 0) &&
+            <p className={styles.note}>{t("appAddresses.rows.handMadeKeepWorking")}</p>}
+        </> : <>
           {choices.length > 1 && selected ? <Select label={t("appAddresses.name")} value={selected.hostname} onChange={setChosen} disabled={busy}
             options={choices.map((choice) => ({ label: choice.hostname, value: choice.hostname }))} /> : <p><bdi>{selected?.hostname}</bdi></p>}
           <ExposureNotice service={selected?.handMade ? selected.service : undefined} />

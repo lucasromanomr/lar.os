@@ -2,6 +2,7 @@ import type { JobDto } from "@/api/appJobs";
 import { Ring, Spinner } from "@/design";
 import { ChevronRight, CircleAlert, CircleCheck, Info, TriangleAlert } from "@/design/icons";
 import { locale, t } from "@/i18n";
+import { InstalledAddress } from "@/lib/appJobs/InstalledAddress";
 import { isFinished, percent, phaseKey } from "@/lib/appJobs/jobs";
 import { usePresence } from "@/lib/appJobs/usePresence";
 import { jobPresence, presenceBadge } from "@/lib/appJobs/presence";
@@ -53,15 +54,16 @@ export function ActivityRow(props: Row) {
 
 export function JobRow({ job, onView }: { job: JobDto; onView: () => void }) {
   const { kind, phase } = job;
+  const installed = kind === "install" && phase === "done";
   const presence = usePresence();
   if (kind === "install" && phase === "done" && presence.apps.some((a) => a.appId === job.appId && a.presence === "unavailable")) {
-    return <ActivityRow title={job.appName || job.appId} subtitle={t("apps.store.readiness.late")} state="warning" onView={onView} />;
+    return <div className={styles.installResult}><ActivityRow title={job.appName || job.appId} subtitle={t("apps.store.readiness.late")} state="warning" onView={onView} /><InstalledAddress appId={job.appId} /></div>;
   }
   const running = !isFinished(phase);
   const subtitle = phase === "done" || phase === "failed" ? t(`activity.${phase}.${kind}`)
     : phase === "queued" ? t(presenceBadge(jobPresence(kind)).labelKey) : t(phaseKey(phase));
   const progress = running && job.progress > 0 ? percent(job) : undefined;
-  return (
+  const row = (
     <ActivityRow
       title={job.appName || job.appId}
       subtitle={subtitle}
@@ -70,4 +72,5 @@ export function JobRow({ job, onView }: { job: JobDto; onView: () => void }) {
       onView={onView}
     />
   );
+  return installed ? <div className={styles.installResult}>{row}<InstalledAddress appId={job.appId} /></div> : row;
 }

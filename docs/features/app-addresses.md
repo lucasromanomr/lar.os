@@ -14,7 +14,7 @@ Cloudflare Access rules on the LarOS name do not cover the automatic app address
 
 ## Per-app names
 
-The app address list includes every installed app. An HTTP app gets its automatic address on installation. Administrators can enter a custom label, restore the automatic name, or turn the address off and on. An enabled explicit publication takes precedence. A tunnel rule made in the Cloudflare dashboard can be reported as hand-made when it points directly to the app. Editing a LarOS address leaves those rules intact.
+The app address list includes every installed app. An HTTP app gets its automatic address on installation. Administrators can enter a custom label, restore the automatic name, or turn the address off and on. An enabled explicit publication takes precedence. Names made on Cloudflare are listed separately, in tunnel rule order, when they point directly to an app. LarOS keeps the first match when the same name appears more than once and skips names it already manages as publications or routes. A port shared by several apps does not identify a single app. An HTTPS-only app can still show its Cloudflare names. Editing or turning off a LarOS address leaves those Cloudflare names working.
 
 A custom label is a single DNS label with ASCII letters, digits and inner hyphens. It is stored in lowercase, takes at most 63 characters and must fit in a 253-character hostname with its zone. Two hyphens in positions three and four are reserved. The first label of the LarOS name, `larosapp` and `www` are reserved. The label `laros` is also reserved when LarOS is at the zone apex. For example, `TV` becomes `tv.example.com` in `example.com`.
 
@@ -22,17 +22,42 @@ Custom labels are unique and cannot be saved over another app's automatic name, 
 
 Saving or previewing a custom label checks for specific DNS records and specific tunnel rules. A wildcard can coexist with a custom label. Cloudflare checks need a usable credential. Restoring the automatic name and changing the per-app enabled setting use local configuration. The address list can report that hand-made rules are unknown when Cloudflare is unavailable.
 
+## In Settings
+
+Open **Settings → Remote access → App addresses** to see the address and state of every installed app. The same row is available in the app’s details. Use the row’s actions to open or copy an address, edit its name, or turn it on or off. A published app links to **Public names**. Names made on Cloudflare appear below the LarOS address in both places. Open or copy each name from its own line. Change those names on Cloudflare. When Cloudflare cannot be reached, the list reports that those addresses could not be checked.
+
+The edit dialog shows the fixed end of the address beside the name and updates the preview as you type. **Save** checks the name and applies it. **Back to automatic** restores the app’s automatic address. Update links and apps that used the old address after changing it or turning it off. A successful install shows its address and an **Open** link when app addresses are on and the app has an address.
+
+The editor uses the domain from the saved configuration, including when no automatic address is available. Member details can show the LarOS address for an app the member can access, including from the local network. The local Open action still uses the local app page.
+
+### Browser mock
+
+With the web mock enabled, open `/?open=settings&mockCloudflare=addresses-all` to jump to the list. The mock keeps changes for the visit.
+
+| `mockCloudflare` value | What to look for |
+|---|---|
+| `addresses-all` | Movie Night uses `tv.example.com` and lists `movies.example.com` and `watch.example.com` from Cloudflare. DNS Shield is off in LarOS and lists `dns.example.com`. Home Brain is HTTPS-only and lists `smart-home.example.com`. Home Radio uses `radio-laros.example.com` and lists `radio.example.com`. Photo Vault uses `photos.example.com`. Reader uses `reader-laros.example.com` with an ignored name. Backup Worker has no page and Document Archive has a conflict. |
+| `addresses-off` | The group switch is off. Movie Night's Cloudflare names, `dns.example.com`, `smart-home.example.com` and `radio.example.com` are still listed. Photo Vault keeps `photos.example.com`. |
+| `addresses-custom` | Movie Night at `tv.example.com`, with **Back to automatic** in the editor. |
+| `addresses-save-conflict` | Edit Movie Night and save `tv` to see the name-in-use error. |
+| `addresses-save-unreachable` | Save a new name to see the Cloudflare check error. |
+| `addresses-ignored` | Reader uses `reader-laros.example.com` because the saved name cannot be used. |
+| `addresses-unknown` | The Cloudflare names could not be checked. LarOS addresses such as `radio-laros.example.com` remain visible. |
+| `addresses-install` | Notes Hub completes after five seconds and opens at `notes-hub-laros.example.com`. |
+
 ## API
 
 These routes require an administrator's browser session and are unavailable in trial mode. The path prefix is `/api/v1/cloudflare/app-addresses`.
 
 | Method and path | Result |
 |---|---|
-| `GET /` | Setup status and one row per installed app, including its name, icon, address state, effective name, stored custom label, automatic name and any reason or ignored label. `handMadeKnown` reports whether Cloudflare rules could be checked. |
+| `GET /` | Setup status, the configured `zone` and one row per installed app. Each row includes its LarOS address state and an ordered `handMadeHostnames` list. `handMadeKnown` distinguishes an unavailable check from a successful check that found no names. |
 | `PUT /{appId}/label` | Save a checked custom address from `{ label }`. |
 | `DELETE /{appId}/label` | Restore the automatic name. |
 | `PUT /{appId}/enabled` | Turn the app's wildcard address on or off using `{ enabled }`. |
 | `POST /{appId}/label/preview` | Check `{ label }` and return its normalized hostname without saving. |
+
+Authenticated app details can request `GET /api/v1/apps?id=<appId>&address=true`. For an app the user can see, `displayAddress` reports the LarOS address without changing how the normal overview opens apps.
 
 A single SQLite read transaction supplies the installed apps, per-app names, wildcard settings, gateway routes and publications for the local directory. Saving a custom address checks Cloudflare before taking SQLite's write lock and revalidates the local inputs before committing. The unique index is the last guard when two apps choose the same name.
 

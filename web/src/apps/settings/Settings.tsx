@@ -22,7 +22,7 @@ export function Settings() {
   const requested = useSettingsRequest();
   const pages = visiblePages();
   const [query, setQuery] = useState("");
-  const [target, setTarget] = useState<Destination | null>(null);
+  const [target, setTarget] = useState<Destination | null>(requested.pageId && requested.anchor ? { pageId: requested.pageId, anchor: requested.anchor } : null);
   // Administrators start on General, members on Account.
   const home = pages.some((p) => p.id === "general") ? "general" : "account";
   const [pageId, setPageId] = useState<string | null>(requested.pageId ?? (stacked ? null : home));
@@ -31,7 +31,7 @@ export function Settings() {
   if (requested.seq !== seenRequest) {
     setSeenRequest(requested.seq);
     setPageId(requested.pageId);
-    setTarget(null);
+    setTarget(requested.pageId && requested.anchor ? { pageId: requested.pageId, anchor: requested.anchor } : null);
     setQuery("");
   }
   const [sidebarOpen, setSidebarOpen, toggleSidebar] = useSidebarOpen("settings");

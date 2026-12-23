@@ -2,6 +2,8 @@
 // (`/api/v1/tailscale`), Cloudflare Tunnel (`/api/v1/cloudflare`) and the gateway routes the
 // last two publish (`/api/v1/gateway/routes`).
 
+import type { AppAddressEnabledBody } from "./generated/AppAddressEnabledBody";
+import type { AppAddressLabelBody } from "./generated/AppAddressLabelBody";
 import type { AppAddressExampleDto } from "./generated/AppAddressExampleDto";
 import type { AppAddressesDto } from "./generated/AppAddressesDto";
 import type { AppAddressSetupDto } from "./generated/AppAddressSetupDto";
@@ -88,4 +90,7 @@ export const appAddressesApi = {
   ),
   enable: (body: EnableAppAddressesBody) => request<void>("PUT", APP_ADDRESSES, body),
   disable: () => request<void>("DELETE", APP_ADDRESSES),
+  setName: (id: string, body: AppAddressLabelBody) => request<void>("PUT", `${APP_ADDRESSES}/${encodeURIComponent(id)}/label`, body),
+  resetName: (id: string) => request<void>("DELETE", `${APP_ADDRESSES}/${encodeURIComponent(id)}/label`),
+  setEnabled: (id: string, body: AppAddressEnabledBody) => request<void>("PUT", `${APP_ADDRESSES}/${encodeURIComponent(id)}/enabled`, body),
 };

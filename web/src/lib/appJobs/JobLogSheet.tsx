@@ -1,6 +1,7 @@
 import type { JobKindDto } from "@/api/generated/JobKindDto";
 import { Badge, Button, Sheet, SheetFooter } from "@/design";
 import { t, type MessageKey } from "@/i18n";
+import { InstalledAddress } from "./InstalledAddress";
 import { JobLogView } from "./JobLogView";
 import { JobProgress } from "./JobProgress";
 import { isFinished, phaseKey } from "./jobs";
@@ -33,6 +34,7 @@ export function JobLogSheet({ jobId, appName, open, onOpenChange }: Props) {
     <Sheet open={open} onOpenChange={onOpenChange} size="lg" title={t(jobLogTitle(job?.kind), { name })} description={t("joblog.description")} closeLabel={t("common.close")} accessory={phase}>
       <div className={styles.sheetBody}>
         {running && <JobProgress job={running} />}
+        {open && job?.kind === "install" && job.phase === "done" && <InstalledAddress appId={job.appId} />}
         <JobLogView log={log} />
       </div>
       {running ? (

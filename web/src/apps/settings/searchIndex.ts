@@ -87,6 +87,7 @@ export const SECTION_KEYS: Readonly<Record<string, readonly MessageKey[]>> = {
     "settings.remote.wireguard",
     "settings.remote.expose",
     "settings.remote.publications",
+    "appAddresses.title",
   ],
   sharing: [
     "settings.sharing.tm",
