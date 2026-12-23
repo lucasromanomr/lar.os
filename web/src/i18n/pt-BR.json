@@ -18,7 +18,7 @@
   "appAddresses.loading": "Carregando endereços dos apps",
   "appAddresses.saving": "Salvando…",
   "appAddresses.notNow": "Agora não",
-  "appAddresses.exposure": "Os apps que receberem um endereço poderão ser acessados pela internet após entrar no LarOS.",
+  "appAddresses.exposure": "Os apps que receberem um endereço ficarão acessíveis pela internet, protegidos pelo login do LarOS.",
   "appAddresses.adopt": "O LarOS vai alterar a rota existente no Cloudflare. A origem atual é {service}.",
   "appAddresses.access": "As regras do Cloudflare Access para o nome do LarOS não cobrem os endereços dos apps. O login do LarOS protege esses endereços. Para exigir também o Cloudflare Access, adicione uma regra para *.<zona>.",
   "appAddresses.disableHint": "Os endereços automáticos deixarão de funcionar. O nome do LarOS continuará publicado.",
