@@ -2,7 +2,7 @@
 
 use super::*;
 use axum::http::Version;
-use lar_domain::apps::{AppId, AppRepository};
+use lar_domain::apps::AppId;
 
 #[tokio::test]
 async fn wildcard_hosts_fail_closed_with_a_narrow_acme_exception() {
@@ -43,6 +43,7 @@ async fn wildcard_hosts_fail_closed_with_a_narrow_acme_exception() {
     assert_eq!(text(chosen).await, "lar web at lar.example.com");
 
     f.settings.fail.store(true, Ordering::Relaxed);
+    f.names.bump_revision();
     let failed = f.request(visit("GET", APP, "/")).await;
     assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert!(!text(failed).await.contains("lar web"));
@@ -63,7 +64,7 @@ async fn lan_headers_and_feature_off_keep_the_existing_dispatch() {
         .await
         .unwrap();
     assert_eq!(lan_entry.status(), StatusCode::NOT_FOUND);
-    f.settings.off.store(true, Ordering::Relaxed);
+    f.set_addresses_off(true);
     assert_eq!(
         text(f.request(visit("GET", APP, "/")).await).await,
         "lar web at notes-lar.example.com"
@@ -74,7 +75,7 @@ async fn lan_headers_and_feature_off_keep_the_existing_dispatch() {
 async fn app_install_and_removal_are_visible_and_disabled_routes_reserve_the_name() {
     let f = Fixture::new().await;
     let id = AppId::parse("notes").unwrap();
-    assert!(f.apps.delete(&id).await.unwrap());
+    f.uninstall(&id).await;
     assert_eq!(
         f.request(visit("GET", APP, "/")).await.status(),
         StatusCode::NOT_FOUND
@@ -86,6 +87,7 @@ async fn app_install_and_removal_are_visible_and_disabled_routes_reserve_the_nam
         StatusCode::FOUND
     );
     f.h.route(APP, upstream, false).await;
+    f.names.bump_revision();
     let explicit = f.request(visit("GET", APP, "/")).await;
     assert_eq!(explicit.status(), StatusCode::OK);
     assert_eq!(explicit.headers()[header::X_FRAME_OPTIONS], "DENY");
@@ -100,6 +102,7 @@ async fn app_install_and_removal_are_visible_and_disabled_routes_reserve_the_nam
         )
         .await
         .unwrap();
+    f.names.bump_revision();
     assert_eq!(
         f.request(visit("GET", APP, "/")).await.status(),
         StatusCode::NOT_FOUND

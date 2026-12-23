@@ -1,11 +1,12 @@
 import type { CloudflareCredentialDto } from "../generated/CloudflareCredentialDto";
 import type { ConnectTunnelDto } from "../generated/ConnectTunnelDto";
 import type { TunnelDto } from "../generated/TunnelDto";
+import { mockAddressScenario } from "./appAddressScenario";
 import { mockChosenName } from "./appAddresses";
 import { json, noContent } from "./respond";
 
 const scenario = new URLSearchParams(globalThis.location?.search).get("mockCloudflare");
-const connected = scenario === null || ["connected", "reconnect"].includes(scenario);
+const connected = mockAddressScenario || scenario === null || ["connected", "reconnect"].includes(scenario);
 const oauth = ["oauth", "connected", "reconnect"].includes(scenario ?? "");
 const tunnelId = "example-tunnel";
 

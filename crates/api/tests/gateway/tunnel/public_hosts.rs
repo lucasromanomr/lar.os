@@ -3,7 +3,6 @@
 use super::*;
 use axum::{Router, middleware};
 use lar_api::{apps, auth, mcp};
-use lar_application::cloudflare::ListAppPublicHosts;
 use serde_json::{Value, json};
 
 const LIST: &str = "/api/v1/apps";
@@ -25,13 +24,7 @@ impl AppAccessStore for NotesOnly {
 fn router(f: &Fixture, peer: [u8; 4]) -> Router {
     let (mut state, _) = crate::apps_read_state::state_with(false, f.apps.clone());
     state.access = GetAppAccess::new(Arc::new(NotesOnly));
-    state.public_hosts = Some(ListAppPublicHosts::new(
-        f.settings.clone(),
-        f.publications.clone(),
-        f.h.routes.clone(),
-        f.apps.clone(),
-        3000,
-    ));
+    state.public_hosts = Some(f.public_hosts.clone());
     let protected = protect(
         Router::new()
             .nest(LIST, apps::routes(state))
@@ -90,6 +83,7 @@ async fn publish_notes(f: &Fixture) -> Route {
         .lock()
         .unwrap()
         .push(fixture::publication(PUBLISHED, Some(route.id)));
+    f.names.bump_revision();
     route
 }
 
@@ -167,7 +161,7 @@ async fn a_tunnel_listing_cannot_leak_to_lan_or_insecure_requests() {
 async fn explicit_publication_survives_disabling_automatic_addresses_until_its_route_is_disabled() {
     let f = Fixture::new().await;
     let route = publish_notes(&f).await;
-    f.settings.off.store(true, Ordering::Relaxed);
+    f.set_addresses_off(true);
     let off = get_apps(&f, true, true, LAR, Role::Admin).await;
     assert_eq!(public_host(&off, "notes"), PUBLISHED);
     assert_eq!(public_host(&off, "music"), &Value::Null);
@@ -184,9 +178,10 @@ async fn explicit_publication_survives_disabling_automatic_addresses_until_its_r
         )
         .await
         .unwrap();
+    f.names.bump_revision();
     let disabled = get_apps(&f, true, true, LAR, Role::Admin).await;
     assert_eq!(public_host(&disabled, "notes"), &Value::Null);
-    f.settings.off.store(false, Ordering::Relaxed);
+    f.set_addresses_off(false);
     let on_again = get_apps(&f, true, true, LAR, Role::Admin).await;
     assert_eq!(public_host(&on_again, "notes"), APP);
 }
@@ -228,10 +223,74 @@ async fn the_automatic_host_can_only_be_framed_by_the_chosen_laros_name() {
         .lock()
         .unwrap()
         .push(fixture::publication(other, None));
+    fixture.names.bump_revision();
     let overview = get_apps(&fixture, true, true, other, Role::Member).await;
     assert_eq!(overview["throughTunnel"], true);
     let visible = &overview["apps"][0];
     assert_eq!(visible["id"], "notes");
     assert_eq!(visible["publicHost"], APP);
     assert_eq!(visible["publicAccess"], "automaticTab");
+}
+
+#[tokio::test]
+async fn member_open_url_uses_the_custom_name_only_for_visible_apps() {
+    use lar_domain::apps::AppId;
+    use lar_domain::cloudflare::{AppAddressChange, AppAddressNames};
+    let f = Fixture::new().await;
+    f.names
+        .change(
+            &AppId::parse("notes").unwrap(),
+            &AppAddressChange::Label(Some("tv".into())),
+            None,
+            3000,
+        )
+        .await
+        .unwrap();
+    f.names
+        .change(
+            &AppId::parse("music").unwrap(),
+            &AppAddressChange::Label(Some("radio".into())),
+            None,
+            3000,
+        )
+        .await
+        .unwrap();
+    let before = f.names.snapshot_count();
+    let listed = get_apps(&f, true, true, LAR, Role::Member).await;
+    assert_eq!(public_host(&listed, "notes"), "tv.example.com");
+    assert_eq!(listed["apps"].as_array().unwrap().len(), 1);
+    assert_eq!(f.names.snapshot_count(), before + 1);
+    publish_notes(&f).await;
+    let published = get_apps(&f, true, true, LAR, Role::Member).await;
+    assert_eq!(public_host(&published, "notes"), PUBLISHED);
+}
+
+#[tokio::test]
+async fn member_details_on_lan_show_only_the_requested_allowed_apps_address() {
+    let f = Fixture::new().await;
+    publish_notes(&f).await;
+    let router = router(&f, [192, 168, 0, 10]);
+    let send = |id| {
+        let path = format!("{LIST}?id={id}&address=true");
+        let request = req("GET", "lan.example.com", &path)
+            .header(
+                header::COOKIE,
+                f.parent_cookie(Role::Member, Duration::from_secs(600)),
+            )
+            .body(Body::empty())
+            .unwrap();
+        router.clone().oneshot(request)
+    };
+    let allowed = send("notes").await.unwrap();
+    assert_eq!(allowed.status(), StatusCode::OK);
+    let data: Value = serde_json::from_str(&text(allowed).await).unwrap();
+    assert_eq!(
+        data["apps"][0]["displayAddress"],
+        json!({"hostname":PUBLISHED,"published":true})
+    );
+    assert_eq!(public_host(&data, "notes"), &Value::Null);
+    assert!(data.get("throughTunnel").is_none());
+    assert_eq!(send("music").await.unwrap().status(), StatusCode::NOT_FOUND);
+    let regular = get_apps(&f, false, false, "lan.example.com", Role::Member).await;
+    assert!(regular["apps"][0].get("displayAddress").is_none());
 }

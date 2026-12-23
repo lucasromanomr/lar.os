@@ -171,3 +171,26 @@
   font-size: var(--text-footnote);
   padding: var(--space-2) 0 var(--space-3);
 }
+
+.multiline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  align-content: center;
+}
+
+.multiline .leading { grid-area: 1 / 1; }
+.multiline .main { grid-area: 1 / 1 / 2 / 3; align-items: start; }
+.multiline > .text { grid-area: 1 / 2; }
+.multiline > .text:first-child { grid-column-start: 1; }
+.multiline > .text:not(:has(~ .end)) { grid-column-end: -1; }
+.multiline .rowTitle { white-space: normal; overflow-wrap: anywhere; }
+.multiline .subtitle { overflow: visible; white-space: normal; }
+.multiline .end { grid-area: 1 / 3; justify-self: end; }
+.multiline .details { grid-area: 2 / 2 / 3 / -1; min-inline-size: 0; }
+
+@container list-row (width < 480px) {
+  .multiline > .text:has(+ .stackTrailing) { grid-column-end: -1; }
+  .multiline .stackTrailing { grid-area: 2 / 2 / 3 / -1; }
+  .multiline .stackTrailing + .details { grid-row: 3; }
+}

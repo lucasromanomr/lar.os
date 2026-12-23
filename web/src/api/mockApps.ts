@@ -9,7 +9,8 @@ import type { StoreAppDto } from "./generated/StoreAppDto";
 import type { StoreAppSummaryDto } from "./generated/StoreAppSummaryDto";
 import type { StoreCategoryDto } from "./generated/StoreCategoryDto";
 import type { StoreHomeDto } from "./generated/StoreHomeDto";
-import { mockTunnelOverview } from "./mocks/appAddresses";
+import { extraAddressApps, mockAddressScenario } from "./mocks/appAddressScenario";
+import { mockDisplayAddress, mockTunnelOverview } from "./mocks/appAddresses";
 import { mockUsage, mockUsageEntries } from "./mockAppsUsage";
 import { mockInstalled, mockJobsNow, mockRemoved } from "./mockJobs";
 import { SEEDS, type Seed } from "./mocks/storeSeeds";
@@ -78,7 +79,13 @@ const overview = (): AppsOverviewDto => ({
     { id: "movie-night", name: "Movie Night", icon: null, openInWindow: false, webPort: 8096, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "store", storeId: "movie-night" }, version: "1.4.2", installedAt: "2026-12-01T10:00:00Z", status: "running", containers: [container("movie-night", "running", 8096)] },
     { id: "dns-shield", name: "DNS Shield", icon: null, openInWindow: false, webPort: 3000, publicHost: null, webPath: "/admin", webScheme: "http", source: { kind: "store", storeId: "dns-shield" }, version: "2.1.0", installedAt: "2026-12-02T10:00:00Z", status: "stopped", containers: [container("dns-shield", "exited", 3000)] },
     { id: "home-brain", name: "Home Brain", icon: null, openInWindow: false, webPort: 8123, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "imported", from: "homeio" }, version: null, installedAt: "2026-12-03T10:00:00Z", status: "partial", containers: [container("home-brain", "running", 8123), container("home-brain-db", "exited", null)] },
-  ] satisfies BaseApp[]).map((app) => withPresence(mockNamed(app), mockJobsNow())),
+    ...extraAddressApps.map(({ id, name, port }): BaseApp => ({
+      id, name, webPort: port, icon: null, publicHost: null, openInWindow: false, webPath: "/", webScheme: "http",
+      source: { kind: "custom" }, version: null, installedAt: "2026-12-03T10:00:00Z", status: "running",
+      containers: [container(id, "running", port)],
+    })),
+  ] satisfies BaseApp[]).map((app) => withPresence(mockNamed(mockAddressScenario && app.id === "home-brain"
+    ? { ...app, webScheme: "https" } : app), mockJobsNow())),
   otherContainers: [container("portainer", "running", 9000)],
 });
 
@@ -88,6 +95,11 @@ function withMockInstalls(data: AppsOverviewDto): AppsOverviewDto {
     .filter((id) => !data.apps.some((a) => a.id === id))
     .map((id) => withPresence({ ...data.apps[0], id, name: APPS.find((a) => a.id === id)?.name ?? id, source: { kind: "store", storeId: id }, version: "1.4.2", status: "running" } as AppDto, mockJobsNow()));
   return { ...data, apps: [...data.apps, ...extra].filter((a) => !mockRemoved.has(a.id) || mockInstalled.has(a.id)) };
+}
+
+/** Installed apps seen by both Apps and the address settings fixture. */
+export function mockAddressInventory(): AppDto[] {
+  return withMockInstalls(overview()).apps;
 }
 
 function container(name: string, state: "running" | "exited", port: number | null): ContainerDto {
@@ -129,7 +141,14 @@ export function appsMockRoute(method: string, url: URL): unknown {
     const app = APPS.find((a) => a.id === storeApp[1]);
     return app ? detail(app) : undefined;
   }
-  if (path === "/api/v1/apps") return mockTunnelOverview(withMockInstalls(overview()));
+  if (path === "/api/v1/apps") {
+    const inventory = mockTunnelOverview(withMockInstalls(overview()));
+    const id = url.searchParams.get("id");
+    if (!id) return inventory;
+    const app = inventory.apps.find((candidate) => candidate.id === id);
+    const displayAddress = app && url.searchParams.get("address") === "true" ? mockDisplayAddress(app) : undefined;
+    return { ...inventory, apps: app ? [{ ...app, displayAddress }] : [], otherContainers: [] };
+  }
   if (path === "/api/v1/apps/presence") return presenceOverview(withMockInstalls(overview()), mockJobsNow());
   if (path === "/api/v1/apps/usage") return mockUsageEntries(withMockInstalls(overview()).apps);
   if (/^\/api\/v1\/apps\/[^/]+\/stats$/.test(path)) return mockUsage(2);

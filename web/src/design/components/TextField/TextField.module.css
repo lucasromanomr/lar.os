@@ -15,22 +15,25 @@
   height: var(--control-lg);
   padding: 0 var(--space-3);
   border: 0;
-  background: var(--fill-2);
-  box-shadow: inset 0 0 0 0.5px var(--separator);
   transition: box-shadow var(--duration-fast);
 }
 
 .input:focus {
   outline: none;
-  box-shadow: inset 0 0 0 0.5px var(--separator), 0 0 0 3px var(--focus-ring);
 }
 
-.input[aria-invalid="true"] {
-  box-shadow: inset 0 0 0 1px var(--danger);
+.input:not(.suffixInput), .withSuffix {
+  --field-edge: inset 0 0 0 0.5px var(--separator);
+  background: var(--fill-2);
+  box-shadow: var(--field-edge);
 }
 
-.input[aria-invalid="true"]:focus {
-  box-shadow: inset 0 0 0 1px var(--danger), 0 0 0 3px var(--focus-ring);
+.input:not(.suffixInput)[aria-invalid="true"], .withSuffix:has(> [aria-invalid="true"]) {
+  --field-edge: inset 0 0 0 1px var(--danger);
+}
+
+.input:not(.suffixInput):focus, .withSuffix:focus-within {
+  box-shadow: var(--field-edge), 0 0 0 3px var(--focus-ring);
 }
 
 .area {
@@ -127,4 +130,26 @@
     height: var(--tap);
     padding: calc((var(--tap) - var(--control-clear)) / 2 + var(--space-0-75));
   }
+}
+
+.withSuffix {
+  --sq-r: var(--radius-field);
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  transition: box-shadow var(--duration-fast);
+}
+
+.suffixInput {
+  flex: 1;
+  min-inline-size: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.withSuffix > span {
+  max-inline-size: 55%;
+  padding-inline-end: var(--space-3);
+  overflow-wrap: anywhere;
+  color: var(--label-2);
 }

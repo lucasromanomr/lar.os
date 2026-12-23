@@ -5,7 +5,7 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::auth::{Role, SessionDigest, User, Username};
-use lar_domain::gateway::{GateSessionStore, Hostname};
+use lar_domain::gateway::{GateSessionBinding, GateSessionStore, Hostname};
 use sqlx::SqlitePool;
 
 use crate::auth::sqlite_session_store::unix;
@@ -48,17 +48,22 @@ impl GateSessionStore for SqliteGateSessionStore {
         token: &SessionDigest,
         host: &Hostname,
         parent: &SessionDigest,
+        binding: GateSessionBinding<'_>,
         now: SystemTime,
     ) -> Result<bool, DomainError> {
         let mut tx = self.pool.begin().await.map_err(db)?;
         let added = sqlx::query(
-            "INSERT INTO gateway_gate_sessions (token_hash, hostname, parent_session_hash)
-             SELECT ?, ?, token_hash FROM auth_sessions WHERE token_hash = ? AND expires_at > ?",
+            "INSERT INTO gateway_gate_sessions (token_hash, hostname, app_id, parent_session_hash)
+             SELECT ?, ?, ?, token_hash FROM auth_sessions
+             WHERE token_hash = ? AND expires_at > ?
+               AND ? = (SELECT revision FROM cloudflare_app_address_revision WHERE id = 1)",
         )
         .bind(token.as_bytes().as_slice())
         .bind(host.as_str())
+        .bind(binding.app_id)
         .bind(parent.as_bytes().as_slice())
         .bind(unix(now))
+        .bind(binding.revision)
         .execute(&mut *tx)
         .await
         .map_err(db)?
@@ -87,16 +92,18 @@ impl GateSessionStore for SqliteGateSessionStore {
         &self,
         token: &SessionDigest,
         host: &Hostname,
+        app_id: Option<&str>,
         now: SystemTime,
     ) -> Result<Option<User>, DomainError> {
         sqlx::query_as::<_, UserRow>(
             "SELECT u.id, u.username, u.role FROM gateway_gate_sessions g
              JOIN auth_sessions s ON s.token_hash = g.parent_session_hash
              JOIN auth_users u ON u.id = s.user_id
-             WHERE g.token_hash = ? AND g.hostname = ? AND s.expires_at > ?",
+             WHERE g.token_hash = ? AND g.hostname = ? AND g.app_id IS ? AND s.expires_at > ?",
         )
         .bind(token.as_bytes().as_slice())
         .bind(host.as_str())
+        .bind(app_id)
         .bind(unix(now))
         .fetch_optional(&self.pool)
         .await

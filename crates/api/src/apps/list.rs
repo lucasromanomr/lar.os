@@ -11,7 +11,7 @@ use lar_domain::auth::User;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{AppDto, AppsState, ContainerDto, app::PublicAppAccessDto};
+use super::{AppDto, AppPublicAddressDto, AppsState, ContainerDto, app::PublicAppAccessDto};
 use crate::{error::ApiError, gateway::CloudflareRequest};
 
 /// Body of `GET /api/v1/apps`.
@@ -45,6 +45,8 @@ impl From<AppsOverview> for AppsOverviewDto {
 #[derive(Debug, Deserialize)]
 pub struct AppQuery {
     id: Option<String>,
+    #[serde(default)]
+    address: bool,
 }
 
 /// `GET /api/v1/apps[?id=<app>]`. A member only gets the apps granted to them, and no other containers.
@@ -55,22 +57,22 @@ pub async fn handle(
     Query(query): Query<AppQuery>,
 ) -> Result<impl IntoResponse, ApiError> {
     let mut overview = state.list.execute().await?;
-    if let Some(Extension(user)) = user
-        && let Some(granted) = state.access.execute(&user).await?
+    if let Some(Extension(user)) = &user
+        && let Some(granted) = state.access.execute(user).await?
     {
         overview.apps.retain(|a| granted.allows(a.app.id.as_str()));
         overview.other_containers.clear();
     }
-    if let Some(id) = query.id {
-        let id = AppId::parse(&id)?;
-        overview.apps.retain(|app| app.app.id == id);
+    let id = query.id.as_deref().map(AppId::parse).transpose()?;
+    if let Some(id) = &id {
+        overview.apps.retain(|app| &app.app.id == id);
         overview.other_containers.clear();
         if overview.apps.is_empty() {
             return Err(DomainError::NotFound("app".into()).into());
         }
     }
     let mut response = AppsOverviewDto::from(overview);
-    if let (Some(Extension(source)), Some(public_hosts)) = (tunnel, state.public_hosts)
+    if let (Some(Extension(source)), Some(public_hosts)) = (tunnel, &state.public_hosts)
         && source.https
     {
         let ids = response.apps.iter().map(|app| app.id.as_str()).collect();
@@ -91,5 +93,34 @@ pub async fn handle(
             }
         }
     }
+    if query.address
+        && user.is_some()
+        && let (Some(id), Some(hosts), Some(app)) = (&id, &state.public_hosts, response.apps.first_mut())
+    {
+        app.display_address = display_address(hosts, id, app).await?;
+    }
     Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(response)))
+}
+
+async fn display_address(
+    hosts: &lar_application::cloudflare::ListAppPublicHosts,
+    id: &AppId,
+    app: &AppDto,
+) -> Result<Option<AppPublicAddressDto>, DomainError> {
+    if let Some(hostname) = &app.public_host {
+        return Ok(Some(AppPublicAddressDto {
+            hostname: hostname.clone(),
+            published: matches!(app.public_access, Some(PublicAppAccessDto::Publication)),
+        }));
+    }
+    if app.public_access.is_some() {
+        return Ok(None);
+    }
+    Ok(hosts
+        .display_address(id)
+        .await?
+        .map(|(hostname, published)| AppPublicAddressDto {
+            hostname: hostname.to_string(),
+            published,
+        }))
 }

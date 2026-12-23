@@ -7,7 +7,7 @@ mod route;
 mod route_repository;
 mod upstream;
 
-pub use gate_session_store::GateSessionStore;
+pub use gate_session_store::{GateSessionBinding, GateSessionStore};
 pub use hostname::Hostname;
 pub use route::{NewRoute, Route, RouteChange, RouteId};
 pub use route_repository::RouteRepository;

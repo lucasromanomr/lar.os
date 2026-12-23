@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ComponentPropsWithRef, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import styles from "./Button.module.css";
 
@@ -13,7 +13,7 @@ type ButtonAppearance = {
   icon?: ReactNode;
 };
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & ButtonAppearance;
+export type ButtonProps = ComponentPropsWithRef<"button"> & ButtonAppearance;
 export type LinkButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & ButtonAppearance & { href: string };
 
 /** A navigational action with the same sizing and focus treatment as a button. */

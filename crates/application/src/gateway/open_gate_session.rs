@@ -4,7 +4,7 @@ use std::{fmt, sync::Arc};
 
 use lar_domain::DomainError;
 use lar_domain::auth::{Clock, SessionDigest, SessionToken, TokenSource};
-use lar_domain::gateway::{GateSessionStore, Hostname};
+use lar_domain::gateway::{GateSessionBinding, GateSessionStore, Hostname};
 
 /// Issues a new credential that cannot serve as a LarOS session.
 #[derive(Clone)]
@@ -35,11 +35,18 @@ impl OpenGateSession {
         &self,
         host: &Hostname,
         parent: &SessionDigest,
+        binding: GateSessionBinding<'_>,
     ) -> Result<SessionToken, DomainError> {
         let token = self.tokens.new_token()?;
         if self
             .store
-            .create(&SessionDigest::of(&token), host, parent, self.clock.now())
+            .create(
+                &SessionDigest::of(&token),
+                host,
+                parent,
+                binding,
+                self.clock.now(),
+            )
             .await?
         {
             Ok(token)

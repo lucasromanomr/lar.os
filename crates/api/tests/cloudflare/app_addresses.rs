@@ -4,10 +4,12 @@
 mod credential;
 #[path = "app_addresses/fixture.rs"]
 mod fixture;
+#[path = "app_addresses/names.rs"]
+mod names;
 
 use super::*;
 use fixture::{body_with, browser, layers, published, request, send_request};
-use lar_api::{approvals, gateway::CloudflareRequest};
+use lar_api::gateway::CloudflareRequest;
 use lar_application::api_tokens::NewTokenRequest;
 use lar_domain::api_tokens::{ApiTokenLifetime, ApiTokenName, ApiTokenScope};
 use lar_domain::auth::Role;
@@ -31,8 +33,16 @@ async fn members_cannot_read_or_change_app_addresses() {
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(json["code"], "forbidden");
     }
-    for path in [SETUP, PREVIEW] {
-        let (status, body) = send_request(&app, browser(Request::get(path), None)).await;
+    for (method, path) in [
+        ("GET", SETUP),
+        ("GET", PREVIEW),
+        ("PUT", names::LABEL),
+        ("DELETE", names::LABEL),
+        ("PUT", names::ENABLED),
+        ("POST", names::LABEL_PREVIEW),
+    ] {
+        let (status, body) =
+            send_request(&app, browser(Request::builder().method(method).uri(path), None)).await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         assert_eq!(body["code"], "forbidden");
     }
@@ -40,25 +50,23 @@ async fn members_cannot_read_or_change_app_addresses() {
 }
 
 #[tokio::test]
-async fn trial_middleware_allows_read_and_refuses_both_writes() {
-    // Keep the use-case trial flag off to verify that the real middleware rejects the writes.
-    let w = world_with_trial(false);
+async fn trial_refuses_listing_setup_preview_and_mutation() {
+    let w = world_with_trial(true);
     let (app, _, _) = layers(&w, Role::Admin, true);
-    assert_eq!(send_request(&app, request("GET", None)).await.0, StatusCode::OK);
-    assert_eq!(
-        send_request(&app, browser(Request::get(SETUP), None)).await.0,
-        StatusCode::OK
-    );
-    for method in ["PUT", "DELETE"] {
-        let (status, body) = send_request(
-            &app,
-            request(
-                method,
-                Some(json!({"hostname": LAR,"confirmExposure":true,"createName":true})),
-            ),
-        )
-        .await;
-        assert_eq!(status, StatusCode::FORBIDDEN);
+    for (method, path) in [
+        ("GET", PATH),
+        ("PUT", PATH),
+        ("DELETE", PATH),
+        ("GET", SETUP),
+        ("GET", PREVIEW),
+        ("PUT", names::LABEL),
+        ("DELETE", names::LABEL),
+        ("PUT", names::ENABLED),
+        ("POST", names::LABEL_PREVIEW),
+    ] {
+        let (status, body) =
+            send_request(&app, browser(Request::builder().method(method).uri(path), None)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path}");
         assert_eq!(body["code"], "trial_mode");
     }
     assert!(w.api.0.lock().unwrap().is_empty());
@@ -210,73 +218,62 @@ async fn only_the_extension_establishes_tunnel_provenance_and_host_can_refuse() 
 }
 
 #[tokio::test]
-async fn token_changes_use_real_scope_checks_and_require_approval() {
+async fn api_tokens_cannot_list_preview_or_edit_addresses() {
     let w = world();
     let (app, tokens, _) = layers(&w, Role::Admin, false);
-    let (status, _) = send_request(
-        &app,
-        browser(
-            Request::put("/api/v1/cloudflare/tunnel"),
-            Some(json!({"token":TOKEN})),
-        ),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    let make = |name, scope| {
-        tokens.create.execute(
-            1,
-            NewTokenRequest {
-                name: ApiTokenName::parse(name).unwrap(),
-                scope,
-                options: Default::default(),
-                lifetime: ApiTokenLifetime::days(None).unwrap(),
-            },
-        )
-    };
-    let read = make("read", ApiTokenScope::Read).await.unwrap();
-    let act = make("act", ApiTokenScope::Act).await.unwrap();
-    let write = |method, secret: &str, approval: Option<i64>| {
-        let req = Request::builder()
-            .uri(PATH)
-            .method(method)
-            .header(header::AUTHORIZATION, format!("Bearer {secret}"))
-            .header(header::HOST, LAR);
-        let req = if let Some(id) = approval {
-            req.header(approvals::APPROVAL_HEADER, id)
-        } else {
-            req
-        };
-        body_with(
-            req,
-            (method == "PUT").then(|| json!({"hostname": LAR, "confirmExposure": true, "createName": true})),
-        )
-    };
-    let read_secret = read.secret.reveal();
-    let act_secret = act.secret.reveal();
-    assert_eq!(
-        send_request(&app, write("GET", &read_secret, None)).await.0,
-        StatusCode::OK
-    );
-    assert_eq!(
-        send_request(&app, write("PUT", &read_secret, None)).await.1["code"],
-        "api_token_read_only"
-    );
-    for method in ["PUT", "DELETE"] {
-        let (status, pending) = send_request(&app, write(method, &act_secret, None)).await;
-        assert_eq!(status, StatusCode::FORBIDDEN);
-        assert_eq!(pending["code"], "approval_pending");
-        if method == "PUT" {
-            assert!(w.api.0.lock().unwrap().is_empty());
+    for scope in [ApiTokenScope::Read, ApiTokenScope::Act] {
+        let created = tokens
+            .create
+            .execute(
+                1,
+                NewTokenRequest {
+                    name: ApiTokenName::parse("token").unwrap(),
+                    scope,
+                    options: Default::default(),
+                    lifetime: ApiTokenLifetime::days(None).unwrap(),
+                },
+            )
+            .await
+            .unwrap();
+        for (method, path) in [
+            ("GET", PATH),
+            ("GET", SETUP),
+            ("GET", PREVIEW),
+            ("PUT", PATH),
+            ("DELETE", PATH),
+            ("PUT", names::LABEL),
+            ("DELETE", names::LABEL),
+            ("PUT", names::ENABLED),
+            ("POST", names::LABEL_PREVIEW),
+        ] {
+            let req = Request::builder().uri(path).method(method).header(
+                header::AUTHORIZATION,
+                format!("Bearer {}", created.secret.reveal()),
+            );
+            let (status, body) = send_request(&app, body_with(req, None)).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path}");
+            assert_eq!(body["code"], "api_token_area_closed");
         }
-        let id: i64 = pending["params"]["id"].as_str().unwrap().parse().unwrap();
-        let path = format!("{}/{id}/approve", approvals::PREFIX);
-        assert_eq!(
-            send_request(&app, browser(Request::post(path), None)).await.0,
-            StatusCode::OK
-        );
-        assert_eq!(
-            send_request(&app, write(method, &act_secret, Some(id))).await.0,
-            StatusCode::NO_CONTENT
-        );
+    }
+    assert!(w.api.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn app_address_routes_require_a_browser_session() {
+    let w = world();
+    let (app, _, _) = layers(&w, Role::Admin, false);
+    for (method, path) in [
+        ("GET", PATH),
+        ("PUT", names::LABEL),
+        ("DELETE", names::LABEL),
+        ("PUT", names::ENABLED),
+        ("POST", names::LABEL_PREVIEW),
+    ] {
+        let req = Request::builder()
+            .uri(path)
+            .method(method)
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(send_request(&app, req).await.0, StatusCode::UNAUTHORIZED);
     }
 }

@@ -16,9 +16,10 @@ use lar_application::cloudflare::{
 };
 
 pub use app_addresses::{
-    AppAddressChoiceDto, AppAddressDto, AppAddressExampleDto, AppAddressPreviewQuery, AppAddressSetupDto,
-    AppAddressSetupNameDto, AppAddressSetupZoneDto, AppAddressesDto, AppAddressesState,
-    EnableAppAddressesBody,
+    AppAddressChoiceDto, AppAddressDto, AppAddressEnabledBody, AppAddressExampleDto, AppAddressLabelBody,
+    AppAddressLabelPreviewDto, AppAddressPreviewQuery, AppAddressReasonDto, AppAddressRowDto,
+    AppAddressSetupDto, AppAddressSetupNameDto, AppAddressSetupZoneDto, AppAddressStateDto, AppAddressesDto,
+    AppAddressesState, EnableAppAddressesBody,
 };
 pub use connect::{ConnectTunnelBody, ConnectTunnelDto};
 pub use oauth_finish::CloudflareOAuthFinishBody;

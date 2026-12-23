@@ -53,7 +53,12 @@ function useLaunchApp(): void {
     if (!id) return;
     url.searchParams.delete("open");
     window.history.replaceState(null, "", url);
-    if (id === "settings" && import.meta.env.VITE_MOCK === "1" && url.searchParams.has("mockCloudflare")) openSettingsPage("remote");
+    if (id === "settings" && url.hash === "#settings.remote.publications") {
+      openSettingsPage("remote", "settings.remote.publications");
+    } else if (id === "settings" && import.meta.env.VITE_MOCK === "1" && url.searchParams.has("mockCloudflare")) {
+      const addresses = url.searchParams.get("mockCloudflare")?.startsWith("addresses-");
+      openSettingsPage("remote", addresses ? "appAddresses.title" : undefined);
+    }
     if (findApp(id)) requestOpenApp(id);
   }, []);
 }

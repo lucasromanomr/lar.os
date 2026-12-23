@@ -8,14 +8,16 @@ import type { PublicationDto } from "../generated/PublicationDto";
 import type { RouteDto } from "../generated/RouteDto";
 import type { TailscaleSettingsDto } from "../generated/TailscaleSettingsDto";
 import type { TailscaleStatusDto } from "../generated/TailscaleStatusDto";
-import { mockAppAddressRoute, mockChosenName } from "./appAddresses";
+import { mockAddressInventory } from "../mockApps";
+import { mockAddressScenario } from "./appAddressScenario";
+import { mockAppAddressRoute, mockChosenName, setMockAddressPublications } from "./appAddresses";
 import { mockCloudflareConnection, mockCloudflareTunnel, saveMockCloudflareKey } from "./cloudflareConnection";
 import { type MockRoute, json, noContent } from "./respond";
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
 const routes: RouteDto[] = [
-  { id: 1, hostname: "photos.laros.local", target: "http://127.0.0.1:2283", gate: true, appId: "immich", enabled: true },
+  { id: 1, hostname: mockAddressScenario ? "photos.example.com" : "photos.laros.local", target: "http://127.0.0.1:2283", gate: true, appId: mockAddressScenario ? "photo-vault" : "immich", enabled: true },
   { id: 2, hostname: "movies.laros.local", target: "http://127.0.0.1:8096", gate: false, appId: "jellyfin", enabled: true },
 ];
 let certificates: CertificateDto[] = [
@@ -40,11 +42,13 @@ let publications: PublicationDto[] = [
   { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
 ];
 if (!mockCloudflareTunnel().configured) publications = [];
+setMockAddressPublications(publications);
 let nextId = 10;
 
 function publishName(hostname: string, routeId: number | null = null): PublicationDto {
   const created = { id: nextId++, hostname, url: `https://${hostname}`, routeId, createdRoute: routeId !== null, createdDnsRecord: true };
   publications = [...publications, created];
+  setMockAddressPublications(publications);
   return created;
 }
 
@@ -106,6 +110,7 @@ function cloudflareRoute(method: string, path: string, body: Body): Response | u
       return json(409, { code: "app_addresses_name_in_use", params: { host: item.hostname } });
     }
     publications = publications.filter((entry) => entry.id !== id);
+    setMockAddressPublications(publications);
     return noContent();
   }
   return undefined;
@@ -117,6 +122,6 @@ export const remoteAccessMock: MockRoute = (method, url, body) => {
   if (path === "/api/v1/gateway/routes" && method === "GET") return json(200, routes);
   const fields = (body ?? {}) as Body;
   const tunnel = mockCloudflareTunnel();
-  return mockCloudflareConnection(method, url, fields) ?? mockAppAddressRoute(method, url, fields, { tunnel: tunnel.configured, token: tunnel.apiTokenConfigured && !tunnel.reconnectNeeded, publications, publish: publishName })
+  return mockCloudflareConnection(method, url, fields) ?? mockAppAddressRoute(method, url, fields, { tunnel: tunnel.configured, token: tunnel.apiTokenConfigured && !tunnel.reconnectNeeded, publications, publish: publishName, apps: mockAddressInventory })
     ?? certificatesRoute(method, path, fields) ?? tailscaleRoute(method, path, fields) ?? cloudflareRoute(method, path, fields);
 };

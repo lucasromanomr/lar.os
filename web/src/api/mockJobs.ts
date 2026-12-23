@@ -6,6 +6,7 @@ import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
 import type { JobDto } from "./generated/JobDto";
 import type { JobKindDto } from "./generated/JobKindDto";
 import type { JobLogDto } from "./generated/JobLogDto";
+import { addressScenario } from "./mocks/appAddressScenario";
 import { mockJobLog } from "./mocks/jobLog";
 import { seedName } from "./mocks/storeSeeds";
 
@@ -29,6 +30,12 @@ export function startMockJob(appId: string, kind: JobKindDto, pullImages = kind 
   const bytesTotal = pullImages ? 180 * MiB : 0;
   started.push({ job: { id, appId, appName: seedName(appId), appIcon: null, kind, bytesTotal }, at: Date.now() });
   return { jobId: id, appId };
+}
+
+if (addressScenario === "addresses-install") {
+  startMockJob("notes-hub", "install");
+  const install = started[0];
+  if (install) install.at -= RUN_MS - 5_000;
 }
 
 /** Where a fake job is now: pulling for 70% of its time, then starting, then done. */

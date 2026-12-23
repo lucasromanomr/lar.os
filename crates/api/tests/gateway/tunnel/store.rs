@@ -5,6 +5,7 @@ use lar_domain::apps::{AppId, AppRepository, InstalledApp};
 use lar_domain::cloudflare::{
     AppAddressSettings, AppAddressStore, NewPublication, Publication, PublicationStore,
 };
+use lar_domain::gateway::GateSessionBinding;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -19,7 +20,7 @@ impl Clock for TestClock {
 }
 
 type Parents = HashMap<SessionDigest, (User, SystemTime)>;
-type Gates = HashMap<SessionDigest, (Hostname, SessionDigest)>;
+type Gates = HashMap<SessionDigest, (Hostname, SessionDigest, Option<String>)>;
 
 #[derive(Default)]
 pub(super) struct Sessions(Mutex<(Parents, Gates)>);
@@ -67,7 +68,7 @@ impl SessionStore for Sessions {
         let mut data = self.0.lock().unwrap();
         let parent = SessionDigest::of(token);
         data.0.remove(&parent);
-        data.1.retain(|_, (_, linked)| *linked != parent);
+        data.1.retain(|_, (_, linked, _)| *linked != parent);
         Ok(())
     }
 }
@@ -79,12 +80,14 @@ impl GateSessionStore for Sessions {
         token: &SessionDigest,
         host: &Hostname,
         parent: &SessionDigest,
+        binding: GateSessionBinding<'_>,
         now: SystemTime,
     ) -> Result<bool, DomainError> {
         let mut data = self.0.lock().unwrap();
         let active = data.0.get(parent).is_some_and(|(_, expires)| *expires > now);
         if active {
-            data.1.insert(*token, (host.clone(), *parent));
+            data.1
+                .insert(*token, (host.clone(), *parent, binding.app_id.map(str::to_owned)));
         }
         Ok(active)
     }
@@ -93,25 +96,26 @@ impl GateSessionStore for Sessions {
         &self,
         token: &SessionDigest,
         host: &Hostname,
+        app_id: Option<&str>,
         now: SystemTime,
     ) -> Result<Option<User>, DomainError> {
         let data = self.0.lock().unwrap();
         Ok(data
             .1
             .get(token)
-            .filter(|(name, _)| name == host)
-            .and_then(|(_, parent)| data.0.get(parent))
+            .filter(|(name, _, app)| name == host && app.as_deref() == app_id)
+            .and_then(|(_, parent, _)| data.0.get(parent))
             .filter(|(_, expires)| *expires > now)
             .map(|(user, _)| user.clone()))
     }
 
     async fn delete(&self, token: &SessionDigest, host: &Hostname) -> Result<(), DomainError> {
         let mut data = self.0.lock().unwrap();
-        if let Some((name, parent)) = data.1.get(token).cloned()
+        if let Some((name, parent, _)) = data.1.get(token).cloned()
             && &name == host
         {
             data.1
-                .retain(|_, (name, linked)| name != host || *linked != parent);
+                .retain(|_, (name, linked, _)| name != host || *linked != parent);
         }
         Ok(())
     }

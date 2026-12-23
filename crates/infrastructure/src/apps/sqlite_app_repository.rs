@@ -90,20 +90,25 @@ macro_rules! columns {
     };
 }
 
+/// Loads installed apps on the caller's SQLite snapshot.
+pub(crate) async fn list_on(conn: &mut sqlx::SqliteConnection) -> Result<Vec<InstalledApp>, DomainError> {
+    sqlx::query_as::<_, AppRow>(concat!(
+        "SELECT ",
+        columns!(),
+        " FROM apps_installed ORDER BY name COLLATE NOCASE, id"
+    ))
+    .fetch_all(conn)
+    .await
+    .map_err(db)?
+    .into_iter()
+    .map(AppRow::into_app)
+    .collect()
+}
+
 #[async_trait]
 impl AppRepository for SqliteAppRepository {
     async fn list(&self) -> Result<Vec<InstalledApp>, DomainError> {
-        sqlx::query_as::<_, AppRow>(concat!(
-            "SELECT ",
-            columns!(),
-            " FROM apps_installed ORDER BY name COLLATE NOCASE, id"
-        ))
-        .fetch_all(&self.pool)
-        .await
-        .map_err(db)?
-        .into_iter()
-        .map(AppRow::into_app)
-        .collect()
+        list_on(&mut *self.pool.acquire().await.map_err(db)?).await
     }
 
     async fn get(&self, id: &AppId) -> Result<Option<InstalledApp>, DomainError> {
@@ -123,9 +128,13 @@ impl AppRepository for SqliteAppRepository {
     async fn save(&self, app: &InstalledApp) -> Result<(), DomainError> {
         let (kind, reference) = source_columns(&app.source);
         sqlx::query(concat!(
-            "INSERT OR REPLACE INTO apps_installed (",
+            "INSERT INTO apps_installed (",
             columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, icon = excluded.icon,
+                 web_port = excluded.web_port, web_path = excluded.web_path, web_scheme = excluded.web_scheme,
+                 source_kind = excluded.source_kind, source_ref = excluded.source_ref, version = excluded.version,
+                 installed_at = excluded.installed_at, notes_en = excluded.notes_en, notes_pt_br = excluded.notes_pt_br"
         ))
         .bind(app.id.as_str())
         .bind(&app.name)

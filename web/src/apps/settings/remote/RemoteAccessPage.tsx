@@ -6,7 +6,7 @@ import { useResource } from "../useResource";
 import type { TunnelDto } from "@/api/generated/TunnelDto";
 import { notifyAppsChanged } from "@/lib/appJobs/appEvents";
 import { AppAddressesGroup } from "./appAddresses/AppAddressesGroup";
-import { readAddressState } from "./appAddresses/addressResource";
+import { readAddressState, useAppAddresses } from "./appAddresses/addressResource";
 import { SetupAppAddresses } from "./appAddresses/SetupAppAddresses";
 import { CloudflareReturnContext } from "./cloudflare/connectionResult";
 import { DdnsGroup } from "./ddns/DdnsGroup";
@@ -34,7 +34,7 @@ export function RemoteAccessPage() {
   const connected = tunnel.data?.configured ?? false;
   const cloudflareReady = tunnel.data ? tunnel.data.apiTokenConfigured && !tunnel.data.reconnectNeeded : undefined;
   const ready = connected && Boolean(cloudflareReady);
-  const addresses = useResource(useCallback(() => connected ? readAddressState() : Promise.resolve(null), [connected]));
+  const addresses = useAppAddresses(connected);
   const setAddresses = addresses.set;
   const setTunnel = tunnel.set;
   const [setup, setSetup] = useState(false);
@@ -69,6 +69,10 @@ export function RemoteAccessPage() {
   return (
     <div className={pageStyles.page}>
       <TunnelGroup tunnel={tunnel} onSaved={saved} onKeySaved={tokenSaved} />
+      {connected && <>
+        <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />
+        <PublicationsGroup key={publicationsVersion} routes={appRoutes} apiTokenConfigured={ready} onChanged={changed} />
+      </>}
       <LocalHttpsGroup />
       <DomainGroup cloudflareReady={cloudflareReady} />
       <DdnsGroup />
@@ -76,10 +80,6 @@ export function RemoteAccessPage() {
       {tailscale.data?.state === "running" && tailscale.data.dnsName && (
         <ExposuresGroup dnsName={tailscale.data.dnsName} routes={appRoutes} />
       )}
-      {connected && <>
-        <PublicationsGroup key={publicationsVersion} routes={appRoutes} apiTokenConfigured={ready} onChanged={changed} />
-        <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />
-      </>}
       {setup && ready && !addresses.data?.value?.enabled && <SetupAppAddresses credential={tunnel.data?.credential}
         onNotNow={() => setSetup(false)}
         onDone={() => { setSetup(false); setPublicationsVersion((version) => version + 1); changed(); }} />}

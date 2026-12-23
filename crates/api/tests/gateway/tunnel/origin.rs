@@ -11,7 +11,6 @@ async fn automatic_addresses_block_sibling_writes_with_a_gate_cookie() {
     for (method, origins, site) in [
         ("POST", &["https://music-lar.example.com"][..], None),
         ("PUT", &["https://LAR.EXAMPLE.COM.:8443"][..], None),
-        ("PATCH", &["https://uninstalled-lar.example.com"][..], None),
         ("DELETE", &["null"][..], Some("same-site")),
         ("POST", &[][..], Some("same-site")),
         (
@@ -55,6 +54,11 @@ async fn automatic_addresses_keep_reads_same_host_and_other_clients_working() {
             Some("same-site"),
         ),
         ("POST", &["https://news.example.com"][..], Some("same-site")),
+        (
+            "POST",
+            &["https://uninstalled-lar.example.com"][..],
+            Some("same-site"),
+        ),
         (
             "POST",
             &["https://music-lar.other.example.com"][..],
@@ -113,6 +117,7 @@ async fn explicit_publications_keep_accepting_sibling_origins() {
         .lock()
         .unwrap()
         .push(fixture::publication(published, Some(route.id)));
+    f.names.bump_revision();
     let parent = f.parent_cookie(Role::Admin, Duration::from_secs(600));
     let cookie = app_cookie(&f, published, &parent).await;
     let res = f

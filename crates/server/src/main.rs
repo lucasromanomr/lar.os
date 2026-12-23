@@ -83,9 +83,10 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    AppAddressTunnel, ConnectTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddressSetup,
-    GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications, PreviewAppAddresses, Publish,
-    RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
+    AppAddressTunnel, ConnectTunnel, DisableAppAddresses, EditAppAddress, EnableAppAddresses,
+    GetAppAddressSetup, GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications,
+    PreviewAppAddressLabel, PreviewAppAddresses, Publish, RemoveTunnel, ResolveTunnelHost, RestoreTunnel,
+    SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -142,8 +143,8 @@ use lar_infrastructure::certificates::{
     SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::cloudflare::{
-    CloudflareTunnelAdmin, CloudflareTunnelApi, DockerConnector, SqliteAppAddressStore,
-    SqlitePublicationStore, SqliteTunnelStore,
+    CloudflareTunnelAdmin, CloudflareTunnelApi, DockerConnector, SqliteAppAddressNames,
+    SqliteAppAddressStore, SqlitePublicationStore, SqliteTunnelStore,
 };
 use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
@@ -693,6 +694,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let proxy_trust = ProxyTrust::default();
     let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
     let app_address_store = Arc::new(SqliteAppAddressStore::new(db_for_tunnel.clone()));
+    let app_address_names = Arc::new(SqliteAppAddressNames::new(db_for_tunnel.clone()));
+    let tunnel_hosts = ResolveTunnelHost::new(app_address_names.clone(), config.addr.port());
     let gate_sessions = Arc::new(SqliteGateSessionStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
     let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
@@ -728,6 +731,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         proxy_trust.clone(),
         tunnel_lock.clone(),
     );
+    let edit_app_address = EditAppAddress::new(app_address_tunnel.clone(), app_address_names);
     let gateway_state = GatewayState {
         app_access: app_access.clone(),
         list: ListRoutes::new(routes.clone()),
@@ -743,13 +747,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         upstreams: Upstreams::default(),
         trust: proxy_trust.clone(),
         tunnel: Some(TunnelGateway::new(
-            ResolveTunnelHost::new(
-                app_address_store.clone(),
-                publication_store.clone(),
-                routes.clone(),
-                apps.runtime.repo.clone(),
-                config.addr.port(),
-            ),
+            tunnel_hosts.clone(),
             gate_sessions,
             clock.clone(),
             tokens.clone(),
@@ -837,13 +835,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         },
         store,
         apps: lar_api::apps::AppsState {
-            public_hosts: Some(ListAppPublicHosts::new(
-                app_address_store.clone(),
-                publication_store.clone(),
-                routes.clone(),
-                apps.runtime.repo.clone(),
-                config.addr.port(),
-            )),
+            public_hosts: Some(ListAppPublicHosts::new(tunnel_hosts.clone())),
             ..apps.state
         },
         app_jobs: apps.jobs,
@@ -882,19 +874,10 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         cloudflare: CloudflareState {
             app_addresses: lar_api::cloudflare::AppAddressesState {
                 setup: GetAppAddressSetup::new(app_address_tunnel.clone(), publication_store.clone()),
-                preview: PreviewAppAddresses::new(
-                    apps.runtime.repo.clone(),
-                    routes.clone(),
-                    publication_store.clone(),
-                    config.addr.port(),
-                ),
-                read: GetAppAddresses::new(
-                    app_address_tunnel.clone(),
-                    app_address_store.clone(),
-                    publication_store.clone(),
-                    routes.clone(),
-                    apps.runtime.repo.clone(),
-                ),
+                preview: PreviewAppAddresses::new(tunnel_hosts.clone(), config.addr.port()),
+                read: GetAppAddresses::new(app_address_tunnel.clone(), tunnel_hosts),
+                preview_label: PreviewAppAddressLabel::new(edit_app_address.clone()),
+                edit: edit_app_address,
                 enable: EnableAppAddresses::new(
                     app_address_tunnel,
                     connector.clone(),

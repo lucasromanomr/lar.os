@@ -1,14 +1,16 @@
 //! The cookie-only LarOS endpoint that switches a signed-in browser to an app.
 
+use super::tunnel_dispatch::not_found;
+use super::tunnel_gateway::gated_target;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{Method, Response, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lar_application::cloudflare::TunnelAddressView;
 use lar_application::gateway::AppEntryTicket;
 use lar_domain::DomainError;
 use lar_domain::auth::SessionDigest;
-use lar_domain::cloudflare::AppAddressScope;
 use lar_domain::gateway::Hostname;
 
 use super::app_entry_params::{bytes, query};
@@ -21,12 +23,15 @@ pub(crate) const PATH: &str = "/api/v1/auth/app-entry";
 pub(super) async fn handle(
     gateway: &GatewayState,
     tunnel: &TunnelGateway,
-    scope: &AppAddressScope,
+    view: &TunnelAddressView,
     source: &CloudflareRequest,
     req: Request,
 ) -> Response<Body> {
-    if req.method() != Method::GET || !source.https || &source.host != scope.laros_name() {
-        return response(StatusCode::NOT_FOUND, "Not found.");
+    let Some(settings) = &view.snapshot.settings else {
+        return not_found();
+    };
+    if req.method() != Method::GET || !source.https || &source.host != settings.scope.laros_name() {
+        return not_found();
     }
     let Some([host, next, binding]) = query(req.uri(), ["host", "next", "state"]) else {
         return response(StatusCode::BAD_REQUEST, "Invalid app entry request.");
@@ -36,9 +41,9 @@ pub(super) async fn handle(
         return response(StatusCode::BAD_REQUEST, "Invalid app entry request.");
     };
     let parent = crate::auth::cookie::read_token(req.headers());
-    let route = match tunnel.gated_target(scope, &host).await {
+    let route = match gated_target(view, &host) {
         Ok(Some(route)) => route,
-        Ok(None) => return response(StatusCode::NOT_FOUND, "App not found."),
+        Ok(None) => return not_found(),
         Err(_) => return response(StatusCode::INTERNAL_SERVER_ERROR, "Could not look up the app."),
     };
     let next = encode(&entry_next(Some(&next)));
@@ -61,6 +66,7 @@ pub(super) async fn handle(
     }
     let claims = AppEntryTicket {
         host: host.clone(),
+        revision: view.snapshot.revision,
         state: SessionDigest::from_bytes(binding),
         parent: SessionDigest::of(&parent),
     };

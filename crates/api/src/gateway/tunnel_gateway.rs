@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use lar_application::cloudflare::ResolveTunnelHost;
+use lar_application::cloudflare::{ResolveTunnelHost, TunnelAddressView};
 use lar_application::gateway::{AppEntryTickets, AuthenticateGateSession, CloseGateSession, OpenGateSession};
 use lar_domain::DomainError;
 use lar_domain::auth::{Clock, TokenSource};
-use lar_domain::cloudflare::{AppAddress, AppAddressScope, TunnelHost};
+use lar_domain::cloudflare::{AppAddress, TunnelHost};
 use lar_domain::gateway::{GateSessionStore, Hostname, Route, Upstream};
 
 /// Tunnel-only use cases and the ticket registry shared by app-entry and enter.
@@ -43,19 +43,13 @@ impl TunnelGateway {
             tokens,
         }
     }
+}
 
-    pub(super) async fn gated_target(
-        &self,
-        scope: &AppAddressScope,
-        host: &Hostname,
-    ) -> Result<Option<Route>, DomainError> {
-        match self.resolver.resolve(scope, host).await? {
-            TunnelHost::AppAddress(app) => address_route(app).map(Some),
-            TunnelHost::ExplicitRoute(route) if self.resolver.is_published_gate(scope, &route).await? => {
-                Ok(Some(route))
-            }
-            _ => Ok(None),
-        }
+pub(super) fn gated_target(view: &TunnelAddressView, host: &Hostname) -> Result<Option<Route>, DomainError> {
+    match view.resolve(host) {
+        TunnelHost::AppAddress(app) => address_route(app).map(Some),
+        TunnelHost::ExplicitRoute(route) if view.is_published_gate(&route) => Ok(Some(route)),
+        _ => Ok(None),
     }
 }
 

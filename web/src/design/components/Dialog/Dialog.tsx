@@ -1,5 +1,5 @@
 import { Dialog as Radix } from "radix-ui";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { cx } from "../../lib/cx";
 import { focusWithoutKeyboard } from "../../lib/touchFocus";
 import styles from "./Dialog.module.css";
@@ -11,6 +11,8 @@ export type DialogProps = {
   /** Focus the title when a multi-step dialog changes its heading. */
   focusTitle?: boolean;
   description?: string;
+  /** Focus target when a dialog is opened from a menu outside the dialog. */
+  returnFocus?: RefObject<HTMLElement | null>;
   /** Body: fields, explanation. */
   children?: ReactNode;
   /** Buttons, right-aligned; put the default action last. */
@@ -18,7 +20,7 @@ export type DialogProps = {
 };
 
 /** Modal sheet in the centre of the screen with a title, body and action buttons. */
-export function Dialog({ open, onOpenChange, title, focusTitle, description, children, actions }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, focusTitle, description, returnFocus, children, actions }: DialogProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (open && focusTitle && title) heading.current?.focus();
@@ -32,6 +34,10 @@ export function Dialog({ open, onOpenChange, title, focusTitle, description, chi
           if (!focusTitle) return focusWithoutKeyboard(event);
           event.preventDefault();
           heading.current?.focus();
+        }} onCloseAutoFocus={(event) => {
+          if (!returnFocus?.current) return;
+          event.preventDefault();
+          returnFocus.current.focus();
         }}>
           <Radix.Title className={styles.title} ref={heading} tabIndex={focusTitle ? -1 : undefined}>{title}</Radix.Title>
           {description ? (

@@ -47,18 +47,25 @@ impl SettingsRow {
     }
 }
 
+/// Reads rows on the caller's SQLite snapshot.
+pub(crate) async fn load_on(
+    conn: &mut sqlx::SqliteConnection,
+) -> Result<Option<AppAddressSettings>, DomainError> {
+    sqlx::query_as::<_, SettingsRow>(
+        "SELECT laros_name, zone, zone_id, tunnel_id, origin, dns_record_id, created_ingress
+             FROM cloudflare_app_addresses WHERE id = 1",
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(db)?
+    .map(SettingsRow::into_settings)
+    .transpose()
+}
+
 #[async_trait]
 impl AppAddressStore for SqliteAppAddressStore {
     async fn load(&self) -> Result<Option<AppAddressSettings>, DomainError> {
-        sqlx::query_as::<_, SettingsRow>(
-            "SELECT laros_name, zone, zone_id, tunnel_id, origin, dns_record_id, created_ingress
-             FROM cloudflare_app_addresses WHERE id = 1",
-        )
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(db)?
-        .map(SettingsRow::into_settings)
-        .transpose()
+        load_on(&mut *self.pool.acquire().await.map_err(db)?).await
     }
 
     async fn save(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {

@@ -34,6 +34,7 @@ export function PublicationsGroup({ routes, apiTokenConfigured, onChanged }: Pro
   const hint = !apiTokenConfigured ? "settings.remote.publications.needsToken" : list.length === 0 ? "settings.remote.publications.empty" : "settings.remote.publications.footer";
 
   return (
+    <div id="settings.remote.publications">
     <ListGroup anchor="settings.remote.publications" title={title}
       footer={<>{t(hint)}{action.error && <span className={styles.error} role="alert"> {action.error}</span>}</>}>
       {list.map((p) => (
@@ -64,5 +65,6 @@ export function PublicationsGroup({ routes, apiTokenConfigured, onChanged }: Pro
         }} />
       )}
     </ListGroup>
+    </div>
   );
 }

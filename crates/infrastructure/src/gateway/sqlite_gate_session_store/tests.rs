@@ -53,7 +53,16 @@ impl World {
         let token = SessionDigest::of(&SessionToken::from_bytes([id; 32]));
         assert!(
             self.gates
-                .create(&token, &self.host, &SessionDigest::of(parent), self.now)
+                .create(
+                    &token,
+                    &self.host,
+                    &SessionDigest::of(parent),
+                    GateSessionBinding {
+                        revision: 0,
+                        app_id: None
+                    },
+                    self.now
+                )
                 .await
                 .unwrap()
         );
@@ -74,12 +83,12 @@ async fn parent_expiry_host_binding_and_cookie_table_separation() {
     let parent = w.create_parent(1).await;
     let gate = w.gate(2, &parent).await;
     assert_eq!(
-        w.gates.find_user(&gate, &w.host, w.now).await.unwrap(),
+        w.gates.find_user(&gate, &w.host, None, w.now).await.unwrap(),
         Some(w.user)
     );
     assert_eq!(
         w.gates
-            .find_user(&gate, &Hostname::parse("other.example.com").unwrap(), w.now)
+            .find_user(&gate, &Hostname::parse("other.example.com").unwrap(), None, w.now)
             .await
             .unwrap(),
         None
@@ -92,13 +101,20 @@ async fn parent_expiry_host_binding_and_cookie_table_separation() {
         None
     );
     let expiry = w.now + Duration::from_secs(40);
-    assert_eq!(w.gates.find_user(&gate, &w.host, expiry).await.unwrap(), None);
+    assert_eq!(
+        w.gates.find_user(&gate, &w.host, None, expiry).await.unwrap(),
+        None
+    );
     assert!(
         !w.gates
             .create(
                 &SessionDigest::from_bytes([7; 32]),
                 &w.host,
                 &SessionDigest::of(&parent),
+                GateSessionBinding {
+                    revision: 0,
+                    app_id: None
+                },
                 expiry
             )
             .await
@@ -135,13 +151,16 @@ async fn revoking_other_sessions_removes_only_their_gate_tokens() {
     assert_eq!(w.count().await, 1);
     assert!(
         w.gates
-            .find_user(&kept_gate, &w.host, w.now)
+            .find_user(&kept_gate, &w.host, None, w.now)
             .await
             .unwrap()
             .is_some()
     );
     assert_eq!(
-        w.gates.find_user(&other_gate, &w.host, w.now).await.unwrap(),
+        w.gates
+            .find_user(&other_gate, &w.host, None, w.now)
+            .await
+            .unwrap(),
         None
     );
 }
@@ -156,7 +175,7 @@ async fn overlapping_gate_sessions_are_bounded_and_sign_out_together() {
     }
     let latest = w.gate(6, &parent).await;
     assert_eq!(w.count().await, 4);
-    assert_eq!(w.gates.find_user(&old, &w.host, w.now).await.unwrap(), None);
+    assert_eq!(w.gates.find_user(&old, &w.host, None, w.now).await.unwrap(), None);
     w.gates.delete(&latest, &w.host).await.unwrap();
     assert_eq!(w.count().await, 0);
     assert!(w.browser.find_user(&parent, w.now).await.unwrap().is_some());

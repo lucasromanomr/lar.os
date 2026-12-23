@@ -164,3 +164,9 @@ button.row:is(:hover, :focus-visible) { background: var(--fill-strong); }
   .text { font-size: var(--text-footnote); }
   .detail { font-size: var(--text-caption); }
 }
+
+.installResult {
+  flex: 1;
+  display: grid;
+  min-inline-size: 0;
+}

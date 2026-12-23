@@ -57,6 +57,12 @@ export const storeApi = {
 };
 
 export const appsApi = {
+  /** Loads the display address for a selected app without changing local open URLs. */
+  address: async (id: string) => {
+    const query = new URLSearchParams({ id, address: "true" });
+    const result = await request<AppsOverviewDto>("GET", `/v1/apps?${query}`);
+    return result.apps.find((app) => app.id === id)?.displayAddress ?? null;
+  },
   overview: (signal?: AbortSignal) => request<AppsOverviewDto>("GET", "/v1/apps", undefined, signal),
   act: (id: string, action: AppAction) => request<void>("POST", `/v1/apps/${encodeURIComponent(id)}/${action}`),
   stats: (id: string) => request<AppUsageDto>("GET", `/v1/apps/${encodeURIComponent(id)}/stats`),

@@ -72,18 +72,18 @@ async fn dispatch(
             return laros_response(req, next).await;
         }
         if let Some(tunnel) = &state.tunnel {
-            match tunnel.resolver.scope().await {
-                Ok(Some(scope)) => {
+            match tunnel.resolver.cached_routing_view().await {
+                Ok(view) if view.snapshot.settings.is_some() => {
                     let Some(source) = &source else { return not_found() };
                     let dispatch = TunnelDispatch {
                         gateway: &state,
                         tunnel,
-                        scope: &scope,
+                        view: &view,
                         source,
                     };
                     return dispatch.dispatch(client, req, next, presented).await;
                 }
-                Ok(None) => {}
+                Ok(_) => {}
                 Err(e) => return lookup_failed(&e),
             }
         }

@@ -10,6 +10,7 @@ use lar_domain::cloudflare::{
 use super::app_address_tests::{CONFIRMED, disable, enable};
 use super::fake::{ID, token};
 use super::publish::tests::{World, host, world};
+use super::test_address_names::resolver;
 use super::{AppAddressConsent, GetAppAddressSetup, PreviewAppAddresses, PublishRequest, SetupName};
 use crate::apps::fakes::{Repo, app};
 
@@ -133,12 +134,7 @@ async fn preview_uses_the_same_scope_for_installed_ids_and_neutral_samples() {
         web_port: None,
         ..app("worker")
     };
-    let preview = PreviewAppAddresses::new(
-        Arc::new(Repo(vec![app(&id), worker])),
-        w.routes.clone(),
-        w.publications.clone(),
-        3000,
-    );
+    let preview = PreviewAppAddresses::new(resolver(&w, Arc::new(Repo(vec![app(&id), worker]))), 3000);
     let result = preview
         .execute(host("home.example.com"), host("example.com"))
         .await
@@ -147,12 +143,7 @@ async fn preview_uses_the_same_scope_for_installed_ids_and_neutral_samples() {
         lar_domain::cloudflare::AppAddressScope::new(host("home.example.com"), host("example.com")).unwrap();
     assert_eq!(result[0].hostname, scope.app_hostname(&id).unwrap());
     assert!(!result[0].sample && result[1].sample);
-    let empty = PreviewAppAddresses::new(
-        Arc::new(Repo(Vec::new())),
-        w.routes.clone(),
-        w.publications.clone(),
-        3000,
-    );
+    let empty = PreviewAppAddresses::new(resolver(&w, Arc::new(Repo(Vec::new()))), 3000);
     let examples = empty.execute(host(LAROS), host("example.com")).await.unwrap();
     assert_eq!(examples.len(), 3);
     assert!(examples.iter().all(|example| example.sample));

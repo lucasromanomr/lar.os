@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ListGroup } from "./ListGroup";
 import { ListRow } from "./ListRow";
+import styles from "./ListGroup.module.css";
 
 describe("ListGroup and ListRow", () => {
   it("renders static rows as text and clickable rows as buttons", () => {
@@ -32,5 +33,23 @@ describe("ListGroup and ListRow", () => {
     expect(onTrailing).toHaveBeenCalledOnce();
     expect(onRow).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /Share/ }).contains(screen.getByRole("button", { name: "Copy" }))).toBe(false);
+  });
+
+  it("opts into top-aligned lines with separate trailing and additional content slots", () => {
+    const ref = { current: null };
+    render(
+      <ListGroup>
+        <ListRow title="Default layout" />
+        <ListRow ref={ref} multiline stackTrailing title="Long title" leading={<span>Icon</span>}
+          trailing={<a href="#public-names">Public names</a>}
+          details={<button type="button">Copy</button>} />
+      </ListGroup>,
+    );
+    const [standard, multiline] = screen.getAllByRole("listitem");
+    expect(ref.current).toBe(multiline);
+    expect(standard?.querySelector(`.${styles.multiline}`)).toBeNull();
+    const layout = multiline?.querySelector(`.${styles.multiline}`);
+    expect(layout?.querySelector(`.${styles.stackTrailing} a`)).toBe(screen.getByRole("link"));
+    expect(layout?.querySelector(`.${styles.details} button`)).toBe(screen.getByRole("button"));
   });
 });

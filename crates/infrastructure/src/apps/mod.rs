@@ -26,7 +26,7 @@ mod proc_host_ports;
 mod public_https;
 mod readiness;
 mod settings_overrides_json;
-mod sqlite_app_repository;
+pub(crate) mod sqlite_app_repository;
 mod sqlite_app_settings;
 mod sqlite_dependencies;
 mod sqlite_update_points;
