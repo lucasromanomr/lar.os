@@ -31,7 +31,7 @@ fn compose_preserves_risk_lines_and_masks_both_environment_forms() {
             "STYLE=[hidden]",
             "INHERITED",
             "private-key: \"[hidden]\"",
-            "https://example.com/images",
+            "https://[hidden]@example.com/images?[hidden]",
         ] {
             assert!(preview.contains(line), "{route}: {line}");
         }
