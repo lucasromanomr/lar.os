@@ -99,8 +99,10 @@ impl FinishCloudflareOAuth {
         let tokens = self.oauth.exchange(&code, &verifier).await?;
         if tokens.refresh.is_none()
             || tokens.scope.as_deref().is_some_and(|scope| {
+                // The refresh token itself proves offline access, which providers may omit here.
                 OAUTH_SCOPES
                     .iter()
+                    .filter(|needed| **needed != "offline_access")
                     .any(|needed| !scope.split_ascii_whitespace().any(|given| given == *needed))
             })
         {

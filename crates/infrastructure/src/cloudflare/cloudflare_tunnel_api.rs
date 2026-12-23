@@ -65,14 +65,19 @@ impl CloudflareTunnelApi {
             .map_err(|_| DomainError::external("cloudflare", "invalid API response"))?;
         match body.result {
             Some(result) if status.is_success() && body.success => Ok(result),
-            _ if matches!(
-                status,
-                reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
-            ) =>
-            {
-                Err(DomainError::Invalid("Cloudflare refused the credential".into()))
+            _ => {
+                let message = body
+                    .errors
+                    .first()
+                    .map_or_else(|| status.to_string(), |e| e.message.clone());
+                if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+                    Err(DomainError::Invalid(format!(
+                        "Cloudflare refused the token: {message}"
+                    )))
+                } else {
+                    Err(DomainError::external("cloudflare", message))
+                }
             }
-            _ => Err(DomainError::external("cloudflare", status)),
         }
     }
 
@@ -122,6 +127,13 @@ impl CloudflareTunnelApi {
 struct Envelope<T> {
     success: bool,
     result: Option<T>,
+    #[serde(default)]
+    errors: Vec<ApiMessage>,
+}
+
+#[derive(Deserialize)]
+struct ApiMessage {
+    message: String,
 }
 
 #[derive(Deserialize)]

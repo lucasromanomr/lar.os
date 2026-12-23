@@ -82,10 +82,10 @@ impl CloudflareOAuth for Provider {
             access: ApiToken::from_grant(access).unwrap(),
             refresh: (code != "missing-refresh").then(|| RefreshToken::parse(refresh).unwrap()),
             lifetime: Duration::from_secs(lifetime),
-            scope: Some(if code == "missing-scope" {
-                "offline_access".to_owned()
-            } else {
-                OAUTH_SCOPES.join(" ")
+            scope: Some(match code {
+                "missing-scope" => "offline_access".to_owned(),
+                "no-offline-scope" => OAUTH_SCOPES.join(" ").replace(" offline_access", ""),
+                _ => OAUTH_SCOPES.join(" "),
             }),
         })
     }

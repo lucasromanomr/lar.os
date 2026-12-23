@@ -70,6 +70,23 @@ async fn wrong_account_keeps_key_and_rejected_grants_are_revoked() {
 }
 
 #[tokio::test]
+async fn a_scope_list_without_offline_access_is_accepted_with_a_refresh_token() {
+    let w = world_with_oauth(true);
+    send(&w.app, "PUT", Some(json!({"token":TOKEN}))).await;
+    let state = pending(&w.app).await;
+    let (status, response) = post(
+        &w.app,
+        FINISH,
+        json!({"state":state, "code":"no-offline-scope"}),
+        1,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(response["tunnel"]["credential"], "oauth");
+    assert_eq!(w.oauth.revoked.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test]
 async fn finish_is_session_bound_and_disconnect_leaves_the_connector() {
     let w = world_with_oauth(true);
     send(&w.app, "PUT", Some(json!({"token":TOKEN}))).await;
