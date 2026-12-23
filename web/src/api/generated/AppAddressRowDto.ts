@@ -45,4 +45,8 @@ reason: AppAddressReasonDto | null,
 /**
  * A stored custom name that cannot be used in the current scope.
  */
-ignoredLabel: string | null, };
+ignoredLabel: string | null, 
+/**
+ * Distinct names made directly on Cloudflare, in tunnel rule order.
+ */
+handMadeHostnames: Array<string>, };

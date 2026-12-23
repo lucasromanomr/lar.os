@@ -41,6 +41,8 @@ pub struct AppAddressesDto {
     pub enabled: bool,
     /// The LarOS name selected when enabling the feature.
     pub chosen: Option<String>,
+    /// The configured domain for app addresses, when enabled.
+    pub zone: Option<String>,
     /// Names that can be selected and their adoption details.
     pub choices: Vec<AppAddressChoiceDto>,
     /// Automatic addresses available now.
@@ -56,6 +58,7 @@ impl From<AddressSettings> for AppAddressesDto {
         Self {
             enabled: settings.chosen.is_some(),
             chosen: settings.chosen.map(|name| name.to_string()),
+            zone: settings.zone.map(|name| name.to_string()),
             choices: settings
                 .choices
                 .into_iter()
@@ -79,6 +82,11 @@ impl From<AddressSettings> for AppAddressesDto {
                     automatic_hostname: row.address.automatic_hostname.map(|host| host.to_string()),
                     reason: row.address.reason.map(Into::into),
                     ignored_label: row.address.ignored_label,
+                    hand_made_hostnames: row
+                        .hand_made_hostnames
+                        .into_iter()
+                        .map(|host| host.to_string())
+                        .collect(),
                 })
                 .collect(),
             hand_made_known: settings.hand_made_known,

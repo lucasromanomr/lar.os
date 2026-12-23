@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use lar_domain::DomainError;
+use lar_domain::apps::AppId;
 use lar_domain::cloudflare::AppAddressState;
 use lar_domain::gateway::Hostname;
 
@@ -27,13 +28,23 @@ impl ListAppPublicHosts {
         Self(resolver)
     }
 
+    /// Reads the LarOS address for an app the caller already authorized, for display only.
+    pub async fn display_address(&self, id: &AppId) -> Result<Option<(Hostname, bool)>, DomainError> {
+        let mut view = self.0.read_fresh_view().await?;
+        Ok(view
+            .directory
+            .entries
+            .remove(id)
+            .and_then(|entry| Some((entry.hostname?, entry.state == AppAddressState::Published))))
+    }
+
     /// Lists addresses for already visible apps when called from a published LarOS host.
     pub async fn execute(
         &self,
         source: &Hostname,
         visible_ids: &BTreeSet<&str>,
     ) -> Result<Option<BTreeMap<String, PublicAppHost>>, DomainError> {
-        let view = self.0.view().await?;
+        let view = self.0.cached_routing_view().await?;
         if !view
             .snapshot
             .publications
@@ -50,7 +61,7 @@ impl ListAppPublicHosts {
         Ok(Some(
             view.directory
                 .entries
-                .into_iter()
+                .iter()
                 .filter_map(|(id, entry)| {
                     if !visible_ids.contains(id.as_str()) {
                         return None;
@@ -58,7 +69,7 @@ impl ListAppPublicHosts {
                     Some((
                         id.to_string(),
                         PublicAppHost {
-                            host: entry.hostname?,
+                            host: entry.hostname.as_ref()?.clone(),
                             automatic_frame_allowed: (entry.state == AppAddressState::Active)
                                 .then_some(frame),
                         },

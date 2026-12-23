@@ -18,8 +18,6 @@ pub enum AppAddressState {
     NoWebPage,
     /// The app uses HTTPS on its own port.
     HttpsOnly,
-    /// A hand-made Cloudflare rule bypasses the LarOS gateway.
-    HandMade,
     /// An enabled explicit publication takes precedence.
     Published,
 }

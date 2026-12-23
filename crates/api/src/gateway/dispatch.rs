@@ -72,7 +72,7 @@ async fn dispatch(
             return laros_response(req, next).await;
         }
         if let Some(tunnel) = &state.tunnel {
-            match tunnel.resolver.view().await {
+            match tunnel.resolver.cached_routing_view().await {
                 Ok(view) if view.snapshot.settings.is_some() => {
                     let Some(source) = &source else { return not_found() };
                     let dispatch = TunnelDispatch {

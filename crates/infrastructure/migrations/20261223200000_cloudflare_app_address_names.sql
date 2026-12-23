@@ -5,7 +5,7 @@ CREATE TABLE cloudflare_app_address_names (
     CHECK (label IS NOT NULL OR enabled = 0)
 );
 
--- An in-flight exchange must use the same snapshot when it stores the gate token.
+-- Routing views and pending gate exchanges both depend on this revision.
 CREATE TABLE cloudflare_app_address_revision (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     revision INTEGER NOT NULL
@@ -58,7 +58,7 @@ BEGIN
 END;
 
 CREATE TRIGGER cloudflare_app_address_install_update AFTER UPDATE ON apps_installed
-    WHEN OLD.web_port IS NOT NEW.web_port OR OLD.web_scheme IS NOT NEW.web_scheme
+    WHEN OLD.id IS NOT NEW.id OR OLD.web_port IS NOT NEW.web_port OR OLD.web_scheme IS NOT NEW.web_scheme
 BEGIN
     UPDATE cloudflare_app_address_revision SET revision = revision + 1 WHERE id = 1;
     DELETE FROM gateway_gate_sessions WHERE app_id = OLD.id;

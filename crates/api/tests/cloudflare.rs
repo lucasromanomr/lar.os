@@ -39,6 +39,7 @@ mod connect;
 mod oauth;
 
 #[path = "support/app_address_names.rs"]
+#[allow(dead_code, reason = "Only the gateway tests drive cache timing and errors")]
 mod address_names;
 
 const ID: &str = "6ff42ae2-765d-4adf-8112-31c55c1551ef";

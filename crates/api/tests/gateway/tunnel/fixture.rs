@@ -4,7 +4,7 @@ use super::*;
 use axum::Extension;
 use lar_api::gateway::{CloudflareRequest, TunnelGateway};
 use lar_application::certificates::{AnswerHttpChallenge, Http01Tokens};
-use lar_application::cloudflare::ResolveTunnelHost;
+use lar_application::cloudflare::{ListAppPublicHosts, ResolveTunnelHost};
 use lar_domain::apps::{AppId, AppRepository, AppSource, InstalledApp, WebScheme};
 use lar_domain::cloudflare::{AppAddressScope, AppAddressSettings, Publication};
 
@@ -19,6 +19,7 @@ pub(super) struct Fixture {
     pub apps: Arc<Apps>,
     pub publications: Arc<Publications>,
     pub names: Arc<address_names::Names>,
+    pub public_hosts: ListAppPublicHosts,
 }
 
 impl Fixture {
@@ -53,8 +54,9 @@ impl Fixture {
             h.routes.clone(),
             apps.clone(),
         ));
+        let resolver = ResolveTunnelHost::new(names.clone(), 3000);
         h.gateway.tunnel = Some(TunnelGateway::new(
-            ResolveTunnelHost::new(names.clone(), 3000),
+            resolver.clone(),
             sessions.clone(),
             clock.clone(),
             Arc::new(Tokens::default()),
@@ -67,6 +69,7 @@ impl Fixture {
             apps,
             publications,
             names,
+            public_hosts: ListAppPublicHosts::new(resolver),
         };
         let port = spawn_echo().await.port();
         fixture.install("notes", port).await;
@@ -90,6 +93,17 @@ impl Fixture {
             })
             .await
             .unwrap();
+        self.names.bump_revision();
+    }
+
+    pub async fn uninstall(&self, id: &AppId) {
+        assert!(self.apps.delete(id).await.unwrap());
+        self.names.bump_revision();
+    }
+
+    pub fn set_addresses_off(&self, off: bool) {
+        self.settings.off.store(off, Ordering::Relaxed);
+        self.names.bump_revision();
     }
 
     pub fn router(&self, tunnel: bool) -> axum::Router {

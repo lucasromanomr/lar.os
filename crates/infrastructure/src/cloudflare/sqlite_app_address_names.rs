@@ -11,6 +11,8 @@ use lar_domain::cloudflare::{
 };
 use sqlx::{SqliteConnection, SqlitePool};
 
+const REVISION_SQL: &str = "SELECT revision FROM cloudflare_app_address_revision WHERE id = 1";
+
 /// Uses the same database as installed apps, routes, publications and gate sessions.
 #[derive(Debug, Clone)]
 pub struct SqliteAppAddressNames(SqlitePool);
@@ -23,7 +25,7 @@ impl SqliteAppAddressNames {
 }
 
 async fn read(conn: &mut SqliteConnection) -> Result<AppAddressSnapshot, DomainError> {
-    let revision = sqlx::query_scalar("SELECT revision FROM cloudflare_app_address_revision")
+    let revision = sqlx::query_scalar(REVISION_SQL)
         .fetch_one(&mut *conn)
         .await
         .map_err(db)?;
@@ -53,6 +55,13 @@ async fn read(conn: &mut SqliteConnection) -> Result<AppAddressSnapshot, DomainE
 
 #[async_trait]
 impl AppAddressNames for SqliteAppAddressNames {
+    async fn revision(&self) -> Result<i64, DomainError> {
+        sqlx::query_scalar(REVISION_SQL)
+            .fetch_one(&self.0)
+            .await
+            .map_err(db)
+    }
+
     async fn snapshot(&self) -> Result<AppAddressSnapshot, DomainError> {
         let mut tx = self.0.begin().await.map_err(db)?;
         let snapshot = read(&mut tx).await?;

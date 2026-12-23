@@ -38,7 +38,7 @@ impl PreviewAppAddresses {
         zone: Hostname,
     ) -> Result<Vec<AppAddressExample>, DomainError> {
         let scope = setup_scope(name, zone)?;
-        let view = self.resolver.view().await?;
+        let view = self.resolver.read_fresh_view().await?;
         let data = view.snapshot;
         let directory = app_address_directory(
             Some(&scope),

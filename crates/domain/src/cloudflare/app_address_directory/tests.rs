@@ -43,7 +43,8 @@ fn a_later_install_uses_the_hashed_name_even_when_the_custom_owner_is_off() {
     let hashed = scope.hashed_hostname("notes").unwrap();
     for enabled in [true, false] {
         let names = BTreeMap::from([(owner.id.clone(), preference("notes-home", enabled))]);
-        let first = app_address_directory(Some(&scope), &[owner.clone()], &[], &[], &names, 3000).unwrap();
+        let first = app_address_directory(Some(&scope), std::slice::from_ref(&owner), &[], &[], &names, 3000)
+            .unwrap();
         assert_eq!(first.hosts.contains_key(&custom), enabled);
         let next = app_address_directory(
             Some(&scope),

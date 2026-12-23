@@ -22,6 +22,11 @@ struct Names {
 
 #[async_trait]
 impl AppAddressNames for Names {
+    async fn revision(&self) -> Result<i64, DomainError> {
+        // The cached reader is called once per fixture. Settings checks use fresh reads.
+        Ok(0)
+    }
+
     async fn snapshot(&self) -> Result<AppAddressSnapshot, DomainError> {
         Ok(AppAddressSnapshot {
             settings: self.settings.load().await?,

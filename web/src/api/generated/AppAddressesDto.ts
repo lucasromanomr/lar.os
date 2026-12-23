@@ -16,6 +16,10 @@ enabled: boolean,
  */
 chosen: string | null, 
 /**
+ * The configured domain for app addresses, when enabled.
+ */
+zone: string | null, 
+/**
  * Names that can be selected and their adoption details.
  */
 choices: Array<AppAddressChoiceDto>, 

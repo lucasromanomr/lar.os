@@ -3,6 +3,8 @@
 use super::*;
 use crate::provider_fixture::DnsPause;
 
+#[path = "names/hand_made.rs"]
+mod hand_made;
 #[path = "names/revalidation.rs"]
 mod revalidation;
 use lar_domain::apps::{AppId, AppSource, InstalledApp, WebScheme};
@@ -68,7 +70,7 @@ async fn lists_every_app_and_previews_sets_toggles_and_restores_without_remote_m
         &json!({
             "appId": "notes", "name": "App notes", "icon": "https://example.com/icon.png",
             "state": "active", "hostname": "notes-lar.example.com", "custom": false, "label": null,
-            "automaticHostname": "notes-lar.example.com", "reason": null, "ignoredLabel": null
+            "automaticHostname": "notes-lar.example.com", "reason": null, "ignoredLabel": null, "handMadeHostnames": []
         })
     );
     assert_eq!(row(&initial, "tls")["state"], "httpsOnly");
@@ -244,8 +246,12 @@ async fn six_cloudflare_access_rules_stay_byte_for_byte_after_every_operation() 
     assert_eq!(listing["handMadeKnown"], true);
     for i in 0..6 {
         let app = row(&listing, &format!("manual-{i}"));
-        assert_eq!(app["state"], "handMade");
-        assert_eq!(app["hostname"], format!("manual-{i}.example.com"));
+        assert_eq!(app["state"], "active");
+        assert_eq!(app["hostname"], format!("manual-{i}-lar.example.com"));
+        assert_eq!(
+            app["handMadeHostnames"],
+            json!([format!("manual-{i}.example.com")])
+        );
     }
     for (method, path, body) in [
         ("POST", LABEL_PREVIEW, Some(json!({"label":"tv"}))),

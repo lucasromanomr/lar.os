@@ -33,7 +33,7 @@ impl Default for AppAddressPreference {
 /// The inputs to a directory, all read at the same revision.
 #[derive(Debug, Default)]
 pub struct AppAddressSnapshot {
-    /// Changes whenever a pending gate ticket may have become stale.
+    /// Changes with routing inputs and invalidates pending gate tickets.
     pub revision: i64,
     /// The active wildcard, when enabled.
     pub settings: Option<AppAddressSettings>,
@@ -135,6 +135,9 @@ pub fn address_taken() -> DomainError {
 /// Reads the routing inputs together and revalidates edits inside the write transaction.
 #[async_trait]
 pub trait AppAddressNames: Send + Sync {
+    /// Reads the current committed routing revision without loading directory inputs.
+    async fn revision(&self) -> Result<i64, DomainError>;
+
     /// Reads one consistent directory snapshot.
     async fn snapshot(&self) -> Result<AppAddressSnapshot, DomainError>;
 

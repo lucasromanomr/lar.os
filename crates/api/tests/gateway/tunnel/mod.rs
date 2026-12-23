@@ -1,5 +1,6 @@
 //! Tunnel resolution and browser app entry through the real gateway router.
 
+mod cache;
 mod custom_names;
 mod exchange;
 mod fixture;

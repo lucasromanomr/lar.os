@@ -17,8 +17,6 @@ pub enum AppAddressStateDto {
     NoWebPage,
     /// The app serves its page over HTTPS.
     HttpsOnly,
-    /// A direct rule made in Cloudflare.
-    HandMade,
     /// An explicit LarOS publication.
     Published,
 }
@@ -65,6 +63,8 @@ pub struct AppAddressRowDto {
     pub reason: Option<AppAddressReasonDto>,
     /// A stored custom name that cannot be used in the current scope.
     pub ignored_label: Option<String>,
+    /// Distinct names made directly on Cloudflare, in tunnel rule order.
+    pub hand_made_hostnames: Vec<String>,
 }
 
 impl From<AppAddressState> for AppAddressStateDto {
@@ -74,7 +74,6 @@ impl From<AppAddressState> for AppAddressStateDto {
             AppAddressState::Off => Self::Off,
             AppAddressState::NoWebPage => Self::NoWebPage,
             AppAddressState::HttpsOnly => Self::HttpsOnly,
-            AppAddressState::HandMade => Self::HandMade,
             AppAddressState::Published => Self::Published,
         }
     }

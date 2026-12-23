@@ -236,6 +236,7 @@ async fn explicit_routes_only_join_sso_when_gated_and_published_in_the_same_zone
         .lock()
         .unwrap()
         .push(fixture::publication(published, Some(route.id)));
+    f.names.bump_revision();
     let parent = f.parent_cookie(Role::Admin, Duration::from_secs(600));
     let cookie = app_cookie(&f, published, &parent).await;
     let proxied = f

@@ -117,6 +117,7 @@ async fn explicit_publications_keep_accepting_sibling_origins() {
         .lock()
         .unwrap()
         .push(fixture::publication(published, Some(route.id)));
+    f.names.bump_revision();
     let parent = f.parent_cookie(Role::Admin, Duration::from_secs(600));
     let cookie = app_cookie(&f, published, &parent).await;
     let res = f

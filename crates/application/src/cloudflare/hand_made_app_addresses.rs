@@ -24,8 +24,8 @@ pub(super) fn direct_hosts(
     rules: &[IngressRule],
     ips: &[std::net::IpAddr],
     laros_port: u16,
-) -> BTreeMap<AppId, Hostname> {
-    let mut hosts = BTreeMap::new();
+) -> BTreeMap<AppId, Vec<Hostname>> {
+    let mut hosts: BTreeMap<AppId, Vec<Hostname>> = BTreeMap::new();
     let mut seen_hosts = BTreeSet::new();
     for rule in rules {
         let Some(host) = rule
@@ -49,7 +49,7 @@ pub(super) fn direct_hosts(
         if let Some(app) = matching.next()
             && matching.next().is_none()
         {
-            hosts.entry(app.id.clone()).or_insert(host);
+            hosts.entry(app.id.clone()).or_default().push(host);
         }
     }
     hosts
@@ -76,3 +76,6 @@ fn reaches_app(app: &InstalledApp, rule: &IngressRule, ips: &[std::net::IpAddr],
         }),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -21,7 +21,9 @@ use lar_application::apps::{
 };
 use lar_application::cloudflare::ListAppPublicHosts;
 
-pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDto, PortDto};
+pub use app::{
+    AppDto, AppPublicAddressDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDto, PortDto,
+};
 pub use dependencies::{AppDependenciesDto, AppDependencyDto};
 pub use frame::{FrameDto, FrameRequest};
 pub use framing::{AppFramingDto, FramingDto};

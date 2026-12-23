@@ -2,9 +2,7 @@
 
 use lar_domain::DomainError;
 use lar_domain::apps::InstalledApp;
-use lar_domain::cloudflare::{
-    AppAddress, AppAddressEntry, AppAddressScope, AppAddressState, Publication, zone_for,
-};
+use lar_domain::cloudflare::{AppAddress, AppAddressEntry, AppAddressScope, Publication, zone_for};
 use lar_domain::gateway::Hostname;
 
 use super::{
@@ -40,6 +38,8 @@ pub struct AppAddressRow {
     pub app: InstalledApp,
     /// The current address and available state.
     pub address: AppAddressEntry,
+    /// Distinct direct Cloudflare hostnames, ordered as they appear in the tunnel.
+    pub hand_made_hostnames: Vec<Hostname>,
 }
 
 /// What the administrator can see and choose in the app addresses settings.
@@ -47,6 +47,8 @@ pub struct AppAddressRow {
 pub struct AppAddressesState {
     /// The chosen publication when the feature is on.
     pub chosen: Option<Hostname>,
+    /// DNS zone of the active app-address configuration.
+    pub zone: Option<Hostname>,
     /// Published and adoptable names in visible zones.
     pub choices: Vec<AppAddressChoice>,
     /// Currently usable automatic addresses.
@@ -78,12 +80,10 @@ impl GetAppAddresses {
 
     /// Reads local rows even when Cloudflare cannot report its manual rules.
     pub async fn execute(&self) -> Result<AppAddressesState, DomainError> {
-        let mut view = self.resolver.view().await?;
-        let chosen = view
-            .snapshot
-            .settings
-            .as_ref()
-            .map(|s| s.scope.laros_name().clone());
+        let mut view = self.resolver.read_fresh_view().await?;
+        let scope = view.snapshot.settings.as_ref().map(|s| &s.scope);
+        let chosen = scope.map(|scope| scope.laros_name().clone());
+        let zone = scope.map(|scope| scope.zone().clone());
         let choices = if let Some(chosen) = chosen.as_ref() {
             vec![AppAddressChoice::publication(chosen.clone())]
         } else {
@@ -91,7 +91,7 @@ impl GetAppAddresses {
                 .await
                 .unwrap_or_default()
         };
-        let manual = match (
+        let mut manual = match (
             hand_made_app_addresses::ingress(&self.remote).await,
             self.remote.network.addresses(),
         ) {
@@ -108,20 +108,21 @@ impl GetAppAddresses {
             .apps
             .into_iter()
             .filter_map(|app| {
-                let mut address = view.directory.entries.remove(&app.id)?;
-                if address.state != AppAddressState::Published
-                    && let Some(host) = manual.as_ref().and_then(|hosts| hosts.get(&app.id))
-                {
-                    address.state = AppAddressState::HandMade;
-                    address.hostname = Some(host.clone());
-                    address.custom = false;
-                    address.reason = None;
-                }
-                Some(AppAddressRow { app, address })
+                let address = view.directory.entries.remove(&app.id)?;
+                let hand_made_hostnames = manual
+                    .as_mut()
+                    .and_then(|hosts| hosts.remove(&app.id))
+                    .unwrap_or_default();
+                Some(AppAddressRow {
+                    app,
+                    address,
+                    hand_made_hostnames,
+                })
             })
             .collect();
         Ok(AppAddressesState {
             chosen,
+            zone,
             choices,
             addresses: view.directory.hosts.into_values().collect(),
             apps,
@@ -224,6 +225,7 @@ mod tests {
         );
         let off = get.execute().await.unwrap();
         assert_eq!(off.chosen, None);
+        assert_eq!(off.zone, None);
         assert_eq!(off.choices, [AppAddressChoice::publication(chosen.clone())]);
         assert!(off.addresses.is_empty());
         enable(&w)
@@ -234,6 +236,7 @@ mod tests {
         let on = get.execute().await.unwrap();
         assert_eq!(on.choices, [AppAddressChoice::publication(chosen.clone())]);
         assert_eq!(on.chosen, Some(chosen));
+        assert_eq!(on.zone.unwrap().as_str(), "example.com");
         assert_eq!(on.addresses.len(), 1);
         assert_eq!(on.addresses[0].hostname.as_str(), "notes-lar.example.com");
     }

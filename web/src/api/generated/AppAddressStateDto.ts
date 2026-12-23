@@ -3,4 +3,4 @@
 /**
  * State of an installed app's address.
  */
-export type AppAddressStateDto = "active" | "off" | "noWebPage" | "httpsOnly" | "handMade" | "published";
+export type AppAddressStateDto = "active" | "off" | "noWebPage" | "httpsOnly" | "published";

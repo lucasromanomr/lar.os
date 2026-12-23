@@ -146,6 +146,17 @@ pub enum PublicAppAccessDto {
     Unavailable,
 }
 
+/// The LarOS address to display in the details of an app the requester can see.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppPublicAddressDto {
+    /// The hostname associated with the app in LarOS.
+    pub hostname: String,
+    /// Whether the name comes from an explicit publication.
+    pub published: bool,
+}
+
 /// An installed app with its live state.
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -169,6 +180,10 @@ pub struct AppDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub public_access: Option<PublicAppAccessDto>,
+    /// The display address for an authenticated request that selected this app and asked for its address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub display_address: Option<AppPublicAddressDto>,
     pub web_path: String,
     /// How the web page is opened: `http` (most apps) or `https`.
     #[ts(type = "\"http\" | \"https\"")]
@@ -198,6 +213,7 @@ impl From<AppView> for AppDto {
             web_port: a.web_port,
             public_host: None,
             public_access: None,
+            display_address: None,
             web_path: a.web_path,
             web_scheme: a.web_scheme.as_str(),
             source: a.source.into(),
