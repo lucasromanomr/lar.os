@@ -10,6 +10,7 @@ export type Match = Destination & { title: string; pageTitle: string };
 const related: Partial<Record<MessageKey, MessageKey[]>> = {
   "settings.account.security": ["settings.account.password.change", "settings.account.twoFactor", "settings.account.passkeys.title"],
   "settings.thisServer": ["settings.hostname", "about.version", "about.uptime"],
+  "settings.remote.tunnel": ["settings.remote.tunnel.title", "settings.remote.tunnel.search"],
   "settings.hardware": ["monitor.memory", "settings.load"],
   "settings.appearance.iconSize": ["settings.appearance.iconSize.dock", "settings.appearance.iconSize.desktop"],
   "settings.appearance.desktop": ["settings.appearance.dockMagnification", "settings.appearance.reduceTransparency"],

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setCurrentUser } from "@/auth/currentUser";
 import { PAGES } from "./pages";
 import { SECTION_KEYS } from "./searchIndex";
@@ -23,6 +23,22 @@ describe("Settings search", () => {
     expect(searchSettings("advanced")).toEqual([]);
     expect(searchSettings("acceleration")).toEqual([]);
     expect(searchSettings("files search")).toEqual([]);
+  });
+
+  it("finds Cloudflare under Remote access when searching for tunnel", () => {
+    expect(searchSettings("tunnel")).toContainEqual(expect.objectContaining({ pageId: "remote", anchor: "settings.remote.tunnel" }));
+  });
+
+  it("finds Cloudflare under Remote access when searching for túnel in Portuguese", async () => {
+    vi.stubGlobal("navigator", { language: "pt-BR" });
+    vi.resetModules();
+    try {
+      const { searchSettings: searchInPortuguese } = await import("./settingSearch");
+      expect(searchInPortuguese("túnel")).toContainEqual(expect.objectContaining({ pageId: "remote", anchor: "settings.remote.tunnel" }));
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   it("associates unique anchors with real pages", () => {

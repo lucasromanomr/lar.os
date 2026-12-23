@@ -53,7 +53,7 @@ it("explains that a pasted key stays saved and hides remote removal for a reused
   draw({ credential: "apiKey", createdByLaros: false });
   expect(screen.queryByRole("switch")).toBeNull();
   expect(screen.getByText(t("cloudflareConnect.keepKey"))).toBeTruthy();
-  expect(screen.getByRole("link", { name: t("cloudflareConnect.manageKeys") }).getAttribute("href")).toBe("https://dash.cloudflare.com/profile/api-tokens");
+  expect(screen.getByRole("link", { name: t("cloudflareConnect.manageKeys") }).getAttribute("href")).toBe("https://dash.cloudflare.com/?to=/:account/api-tokens");
   fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.disconnect") }));
   await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith(false));
   expect(forget).not.toHaveBeenCalled();

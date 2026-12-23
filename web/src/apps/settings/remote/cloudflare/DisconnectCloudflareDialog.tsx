@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
+import { ApiError } from "@/api/client";
 import { apiErrorText } from "@/api/errorKey";
 import type { TunnelDto } from "@/api/generated/TunnelDto";
 import { cloudflareApi } from "@/api/remoteAccess";
 import { Button, Dialog, LinkButton, Toggle } from "@/design";
 import { t } from "@/i18n";
 import styles from "../Remote.module.css";
-import { CLOUDFLARE_KEYS } from "./CloudflareSignInFields";
+import { cloudflareCredentialErrorKey } from "./cloudflareCredentialError";
+import { CLOUDFLARE_KEYS } from "./cloudflareKeyTemplate";
 
 /** Removes the tunnel first and retries only the sign-in cleanup if that part fails. */
 export function DisconnectCloudflareDialog({ tunnel, onClose, onRemoved, onChanged }: {
@@ -39,7 +41,8 @@ export function DisconnectCloudflareDialog({ tunnel, onClose, onRemoved, onChang
       onClose();
     } catch (reason) {
       setCleanupFailed(tunnelRemoved && oauth);
-      setError(apiErrorText(reason, {}, "cloudflareConnect.failed"));
+      const key = reason instanceof ApiError ? cloudflareCredentialErrorKey(reason.code, tunnel.credential) : undefined;
+      setError(key ? t(key) : apiErrorText(reason, {}, "cloudflareConnect.failed"));
     } finally {
       running.current = false;
       setBusy(false);

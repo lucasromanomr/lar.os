@@ -9,12 +9,11 @@ An administrator can give LarOS a single Cloudflare API token at
 `POST /api/v1/cloudflare/connect`. When the request omits the token, LarOS
 uses the credential already saved for DNS-01 certificate challenges.
 
-[Create an API token](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=LarOS).
-The link preselects DNS Edit, Zone Read and Account Settings Read. Add
-**Cloudflare Tunnel: Edit** to the account by hand. Cloudflare's
-[token template documentation](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/)
-does not list a template key for that permission. Limit the token to the
-accounts and zones the server needs.
+**Open Cloudflare to create a key** opens an
+[account token template](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/)
+named LarOS. It preselects Cloudflare Tunnel Write, DNS Write, Zone Read and
+Account Settings Read. Select the account if Cloudflare asks, limit the key to
+the zones the server needs, then create it, copy it and paste it into LarOS.
 
 ## Connect
 
@@ -43,8 +42,8 @@ accounts and zones the server needs.
 - Connecting makes no changes to ingress rules or DNS records. A new
   tunnel has no public address and is unreachable from the internet until
   addresses are set up. Before **Use this one**, LarOS lists the matching
-  addresses and explains that the tunnel's existing addresses can reach this
-  server as soon as the connector starts. Reuse requires that explicit
+  addresses that point to LarOS. All the tunnel's other addresses also pass
+  through this server as soon as the connector starts. Reuse requires that explicit
   choice. **Set up app addresses** creates new public addresses only after
   the administrator confirms.
 
@@ -78,8 +77,9 @@ connector.
 The option starts off and appears only for tunnels LarOS created. It leaves
 DNS records and saved publications in place. Disconnecting with a pasted key
 keeps it on the server. You can replace it in LarOS. To invalidate the old
-key, delete it in Cloudflare. When using a Cloudflare account, LarOS removes the tunnel
-first and then forgets the sign-in. The dialog can retry forgetting the sign-in
+key, delete it in the [Cloudflare account's API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens).
+Older keys may be in the [Cloudflare profile](https://dash.cloudflare.com/profile/api-tokens).
+When using a Cloudflare account, LarOS removes the tunnel first and then forgets the sign-in. The dialog can retry forgetting the sign-in
 if the tunnel was removed and the second step failed.
 
 While [app addresses](app-addresses.md) are on, LarOS refuses to delete the

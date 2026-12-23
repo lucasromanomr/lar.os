@@ -80,7 +80,7 @@ export function RemoteAccessPage() {
         <PublicationsGroup key={publicationsVersion} routes={appRoutes} apiTokenConfigured={ready} onChanged={changed} />
         <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />
       </>}
-      {setup && ready && !addresses.data?.value?.enabled && <SetupAppAddresses
+      {setup && ready && !addresses.data?.value?.enabled && <SetupAppAddresses credential={tunnel.data?.credential}
         onNotNow={() => setSetup(false)}
         onDone={() => { setSetup(false); setPublicationsVersion((version) => version + 1); changed(); }} />}
       <WireguardGroup status={wireguard} />

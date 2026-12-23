@@ -79,7 +79,7 @@ it.each(["cloudflare_tunnel_permission", "cloudflare_no_active_zone"] as const)(
   draw();
   paste("key", "example-key");
   fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.continue") }));
-  const key = code === "cloudflare_tunnel_permission" ? "errors.cloudflareTunnelPermission" : "errors.cloudflareNoActiveZone";
+  const key = code === "cloudflare_tunnel_permission" ? "cloudflareConnect.tunnelKeyPermission" : "errors.cloudflareNoActiveZone";
   expect((await screen.findByRole("alert")).textContent).toBe(t(key));
 });
 
@@ -88,6 +88,7 @@ it("opens HTTPS sign-in in the same tab and displays the paste step for the retu
   const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
   draw({ tunnel: { ...empty, oauthAvailable: true } });
   expect(screen.queryByLabelText(t("cloudflareConnect.key"))).toBeNull();
+  expect(screen.getByText(t("cloudflareConnect.signInHint"))).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.signIn") }));
   await screen.findByRole("textbox", { name: t("cloudflareConnect.paste") });
   expect(start).toHaveBeenCalledWith({ returnTo: window.location.origin });
@@ -111,7 +112,15 @@ it("clears a submitted response and displays cancellation without an alert", asy
   const finish = vi.spyOn(cloudflareApi, "finishOAuth").mockRejectedValue(new ApiError(400, "cloudflare_oauth_denied", "ignored"));
   draw({ initial: { kind: "paste" }, tunnel: { ...empty, oauthAvailable: true } });
   paste("paste", "error=access_denied&state=example-state");
-  fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.submitResponse") }));
+  const response = screen.getByRole<HTMLTextAreaElement>("textbox", { name: t("cloudflareConnect.paste") });
+  const submit = screen.getByRole<HTMLButtonElement>("button", { name: t("cloudflareConnect.submitResponse") });
+  expect(submit.type).toBe("submit");
+  expect(submit.getAttribute("form")).toBe(response.form?.id);
+  expect(response.form?.contains(submit)).toBe(false);
+  expect(submit.parentElement?.contains(screen.getByRole("button", { name: t("common.cancel") }))).toBe(true);
+  expect(submit.parentElement?.contains(screen.getByRole("button", { name: t("cloudflareConnect.signIn") }))).toBe(false);
+  response.focus();
+  await userEvent.setup().keyboard("{Enter}");
   expect((await screen.findByText(t("cloudflareConnect.cancelled"))).getAttribute("role")).toBe("status");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
@@ -131,4 +140,31 @@ it("ignores Escape during a request and closes on Escape when idle", async () =>
   await screen.findByRole("heading", { name: t("cloudflareConnect.chooseAccount") });
   await user.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("submits the key with Enter through the footer and keeps using key wording after an account choice", async () => {
+  const connect = vi.spyOn(cloudflareApi, "connect")
+    .mockResolvedValueOnce({ kind: "chooseAccount", accounts: [{ id: "home", name: "Home account" }] })
+    .mockRejectedValueOnce(new ApiError(400, "cloudflare_tunnel_permission", "ignored"));
+  draw({ tunnel: { ...empty, oauthAvailable: true, credential: "oauth", apiTokenConfigured: true } });
+  fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.useKey") }));
+  paste("key", "example-key");
+  const field = screen.getByLabelText<HTMLInputElement>(t("cloudflareConnect.key"));
+  const submit = screen.getByRole<HTMLButtonElement>("button", { name: t("cloudflareConnect.continue") });
+  expect(submit.getAttribute("form")).toBe(field.form?.id);
+  expect(field.form?.contains(submit)).toBe(false);
+  expect(submit.parentElement?.contains(screen.getByRole("button", { name: t("common.cancel") }))).toBe(true);
+  field.focus();
+  await userEvent.setup().keyboard("{Enter}");
+  fireEvent.click(await screen.findByRole("button", { name: t("cloudflareConnect.chooseNamed", { name: "Home account" }) }));
+  expect((await screen.findByRole("alert")).textContent).toBe(t("cloudflareConnect.tunnelKeyPermission"));
+  expect(connect.mock.calls).toEqual([[{ apiToken: "example-key" }], [{ accountId: "home" }]]);
+});
+
+it("uses account wording for an OAuth response even when a key was saved", async () => {
+  vi.spyOn(cloudflareApi, "finishOAuth").mockRejectedValue(new ApiError(400, "cloudflare_token_refused", "ignored"));
+  draw({ initial: { kind: "paste" }, tunnel: { ...empty, oauthAvailable: true, credential: "apiKey", apiTokenConfigured: true } });
+  paste("paste", "code=example-code&state=example-state");
+  fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.submitResponse") }));
+  expect((await screen.findByRole("alert")).textContent).toBe(t("cloudflareConnect.accountAccess"));
 });

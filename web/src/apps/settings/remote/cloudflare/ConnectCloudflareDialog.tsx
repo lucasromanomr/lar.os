@@ -17,16 +17,31 @@ export function ConnectCloudflareDialog({ initial, tunnel, onClose, onDone, onEx
   onDone: (tunnel: TunnelDto) => void;
   onExpired: () => void;
 }) {
-  const { choice, notice, paste, busy, connect, start, finish, clearNotice } = useCloudflareConnection(initial, onDone, onExpired);
+  const { choice, notice, paste, busy, connect, start, finish, clearNotice } = useCloudflareConnection(initial, tunnel.credential, onDone, onExpired);
   const createHintId = useId();
-  const [key, setKey] = useState(!tunnel.oauthAvailable);
+  const formId = useId();
+  const [key, setKey] = useState(!tunnel.oauthAvailable && !paste);
+  const [value, setValue] = useState("");
+  const form = key || (!tunnel.oauthAvailable && !paste) ? "key" : paste ? "paste" : null;
   const title = choice?.kind === "chooseAccount" ? "cloudflareConnect.chooseAccount"
     : choice?.kind === "chooseTunnel" ? "cloudflareConnect.chooseTunnel"
-    : paste ? "cloudflareConnect.paste" : key ? "cloudflareConnect.keyTitle" : "cloudflareConnect.title";
+    : form === "paste" ? "cloudflareConnect.paste" : key ? "cloudflareConnect.keyTitle" : "cloudflareConnect.title";
   const close = () => {
     if (busy) return;
     markCloudflareSignIn(false);
     onClose();
+  };
+
+  const signIn = () => void start();
+  const signInLabel = t(tunnel.reconnectNeeded ? "cloudflareConnect.signInAgain" : "cloudflareConnect.signIn");
+  const submit = () => {
+    if (busy || !value.trim()) return;
+    if (form === "paste") {
+      void finish(value.trim());
+      setValue("");
+    } else if (form === "key") {
+      void connect({ apiToken: value.trim() }).then((done) => { if (done) setValue(""); });
+    }
   };
 
   return <Dialog open focusTitle title={t(title)}
@@ -36,17 +51,23 @@ export function ConnectCloudflareDialog({ initial, tunnel, onClose, onDone, onEx
       {choice?.kind === "chooseTunnel" && <Button disabled={busy} aria-describedby={createHintId} onClick={() => void connect({ choice: { kind: "create" } })}>
         {t("cloudflareConnect.createAnother")}
       </Button>}
-      {!choice && !key && <Button variant="primary" disabled={busy} onClick={() => void start()}>
-        {t(tunnel.reconnectNeeded ? "cloudflareConnect.signInAgain" : "cloudflareConnect.signIn")}
+      {!choice && form && <Button variant="primary" type="submit" form={formId} disabled={busy || !value.trim()}>
+        {t(form === "key" ? "cloudflareConnect.continue" : "cloudflareConnect.submitResponse")}
+      </Button>}
+      {!choice && !form && tunnel.oauthAvailable && <Button variant="primary" disabled={busy} onClick={signIn}>
+        {signInLabel}
       </Button>}
     </>}>
     {!choice && <>
       {tunnel.reconnectNeeded && <p>{t("cloudflareConnect.reconnectHint")}</p>}
-      {tunnel.oauthAvailable && <div><Button variant="plain" disabled={busy} onClick={() => { setKey(!key); clearNotice(); }}>
-        {t(key ? "cloudflareConnect.backToSignIn" : "cloudflareConnect.useKey")}
-      </Button></div>}
-      {key && <CloudflareSignInFields kind="key" busy={busy} submit={(apiToken) => connect({ apiToken })} />}
-      {paste && <CloudflareSignInFields kind="paste" busy={busy} submit={finish} />}
+      {!form && tunnel.oauthAvailable && <p>{t("cloudflareConnect.signInHint")}</p>}
+      {form && <CloudflareSignInFields id={formId} kind={form} busy={busy} value={value} onChange={setValue} submit={submit} />}
+      {tunnel.oauthAvailable && <div className={styles.stepActions}>
+        {form === "paste" && <Button variant="plain" disabled={busy} onClick={signIn}>{signInLabel}</Button>}
+        <Button variant="plain" disabled={busy} onClick={() => { setValue(""); setKey(!key); clearNotice(); }}>
+          {t(key ? "cloudflareConnect.backToSignIn" : "cloudflareConnect.useKey")}
+        </Button>
+      </div>}
       {!paste && tunnel.apiTokenConfigured && !tunnel.reconnectNeeded && !tunnel.configured && (
         <div><Button disabled={busy} onClick={() => void connect({})}>{t("cloudflareConnect.useSaved")}</Button></div>
       )}

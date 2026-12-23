@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import type { TunnelDto } from "@/api/generated/TunnelDto";
-import { AppIcon, Badge, Button, ListGroup, ListRow, Spinner } from "@/design";
+import { AppIcon, Badge, Button, Card, ListGroup, ListRow, Spinner } from "@/design";
 import { Cloud } from "@/design/icons";
 import { t } from "@/i18n";
 import type { Resource } from "../useResource";
@@ -78,10 +78,17 @@ function ConnectionDetails({ tunnel, open, forget }: { tunnel: TunnelDto; open: 
       trailing={!configured && credential === "oauth" && <Button size="sm" onClick={forget}>{t("cloudflareConnect.forgetSignIn")}</Button>} />}
     {configured && accountName !== null && <ListRow title={t("cloudflareConnect.account")} subtitle={<bdi>{accountName}</bdi>} />}
     {configured && tunnelName !== null && <ListRow title={t("cloudflareConnect.tunnelName")} subtitle={<bdi>{tunnelName}</bdi>} />}
-    {reconnectNeeded && <ListRow title={t("cloudflareConnect.reconnectTitle")} subtitle={t("cloudflareConnect.reconnectHint")}
-      trailing={<Button variant="primary" size="sm" onClick={open}>
-        {t(oauthAvailable ? "cloudflareConnect.signInAgain" : "cloudflareConnect.useKey")}
-      </Button>} />}
+    {reconnectNeeded && <Card as="li" variant="inset" padding="sm">
+      <div className={styles.form}>
+        <div>
+          <strong>{t(oauthAvailable ? "cloudflareConnect.reconnectTitle" : "cloudflareConnect.useKey")}</strong>
+          <p className={styles.note}>{t("cloudflareConnect.reconnectHint")}</p>
+        </div>
+        <div><Button variant="primary" size="sm" onClick={open}>
+          {t(oauthAvailable ? "cloudflareConnect.signInAgain" : "cloudflareConnect.useKey")}
+        </Button></div>
+      </div>
+    </Card>}
     {configured && credential === "none" && <ListRow title={t("cloudflareConnect.credential")}
       trailing={<Button variant="primary" size="sm" onClick={open}>{t("cloudflareConnect.title")}</Button>} />}
   </>;

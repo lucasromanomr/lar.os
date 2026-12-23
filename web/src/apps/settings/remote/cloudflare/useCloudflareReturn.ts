@@ -25,7 +25,7 @@ export function useCloudflareReturn(captured: CapturedCloudflareReturn | null, p
     if (!pending.current) {
       const response = captured.take();
       pending.current = response
-        ? cloudflareApi.finishOAuth(response).catch(connectionError)
+        ? cloudflareApi.finishOAuth(response).catch((error: unknown) => connectionError(error, "oauth"))
         : Promise.resolve({ kind: "error", text: t("cloudflareConnect.invalidResponse") });
     }
     // StrictMode can replace the listener while the same request is in flight.
