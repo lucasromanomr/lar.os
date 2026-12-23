@@ -12,7 +12,7 @@ use lar_api::cloudflare::{self, CloudflareState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
+    ConnectTunnel, GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
@@ -22,19 +22,22 @@ use lar_domain::auth::{
 };
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
 use lar_domain::cloudflare::{
-    ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector,
-    TunnelStore, TunnelToken, Zone,
+    CloudflareCredential, ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore,
+    TunnelApi, TunnelConnector, TunnelStore, TunnelToken, Zone,
 };
 use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository};
 use serde_json::{Value, json};
 use tower::ServiceExt;
+
+#[path = "support/cloudflare_connect.rs"]
+mod connect;
 
 const ID: &str = "6ff42ae2-765d-4adf-8112-31c55c1551ef";
 const TOKEN: &str =
     "eyJhIjoiYWNjIiwidCI6IjZmZjQyYWUyLTc2NWQtNGFkZi04MTEyLTMxYzU1YzE1NTFlZiIsInMiOiJjMlZqIn0=";
 
 #[derive(Default)]
-struct Store(Mutex<Option<TunnelToken>>);
+struct Store(Mutex<Option<TunnelToken>>, Mutex<Option<String>>);
 
 #[async_trait]
 impl TunnelStore for Store {
@@ -43,10 +46,27 @@ impl TunnelStore for Store {
     }
     async fn save(&self, t: &TunnelToken) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = Some(t.clone());
+        if self.1.lock().unwrap().as_deref() != Some(t.tunnel_id()) {
+            *self.1.lock().unwrap() = None;
+        }
         Ok(())
+    }
+    async fn save_created(&self, t: &TunnelToken) -> Result<(), DomainError> {
+        self.save(t).await?;
+        *self.1.lock().unwrap() = Some(t.tunnel_id().to_owned());
+        Ok(())
+    }
+    async fn created_by_laros(&self) -> Result<bool, DomainError> {
+        Ok(self
+            .0
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|token| self.1.lock().unwrap().as_deref() == Some(token.tunnel_id())))
     }
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
+        *self.1.lock().unwrap() = None;
         Ok(())
     }
 }
@@ -92,9 +112,16 @@ impl AcmeSettingsStore for Tokens {
     }
 }
 
+#[async_trait]
+impl CloudflareCredential for Tokens {
+    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
+        self.load_cloudflare_token().await
+    }
+}
+
 /// Zone `example.com`, no existing records; logs ingress and DNS calls.
 #[derive(Default)]
-struct Api(Mutex<Vec<String>>);
+struct Api(Mutex<Vec<String>>, Mutex<Option<Arc<connect::Pause>>>);
 
 impl Api {
     fn log(&self, line: String) {
@@ -213,10 +240,27 @@ fn world() -> World {
     let tokens = Arc::new(Tokens);
     let publications = Arc::new(Publications::default());
     let routes = Arc::new(NoRoutes);
+    let set_tunnel = SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone());
     let state = CloudflareState {
         get_tunnel: GetTunnel::new(store.clone(), connector.clone(), tokens.clone(), api.clone()),
-        set_tunnel: SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone()),
-        remove_tunnel: RemoveTunnel::new(store.clone(), connector.clone(), trust.clone(), lock),
+        connect_tunnel: ConnectTunnel::new(
+            tokens.clone(),
+            tokens.clone(),
+            store.clone(),
+            api.clone(),
+            Arc::new(connect::Addresses),
+            set_tunnel.clone(),
+            3000,
+        ),
+        set_tunnel,
+        remove_tunnel: RemoveTunnel::new(
+            store.clone(),
+            connector.clone(),
+            trust.clone(),
+            lock,
+            tokens.clone(),
+            api.clone(),
+        ),
         list_publications: ListPublications::new(publications.clone()),
         publish: Publish::new(
             api.clone(),
@@ -269,7 +313,7 @@ async fn tunnel_lifecycle_never_returns_the_token() {
         serde_json::from_str::<Value>(&body).unwrap(),
         json!({
             "configured": false, "tunnelId": null, "connector": "absent",
-            "apiTokenConfigured": true, "connections": null
+            "apiTokenConfigured": true, "connections": null, "createdByLaros": false
         })
     );
 
@@ -284,7 +328,7 @@ async fn tunnel_lifecycle_never_returns_the_token() {
         serde_json::from_str::<Value>(&body).unwrap(),
         json!({
             "configured": true, "tunnelId": ID, "connector": "running",
-            "apiTokenConfigured": true, "connections": 4
+            "apiTokenConfigured": true, "connections": 4, "createdByLaros": false
         })
     );
     assert_eq!(connector.0.lock().unwrap().as_deref(), Some(TOKEN));
@@ -413,6 +457,8 @@ async fn needs_a_session() {
     }
     let body = Some(json!({ "hostname": "lar.example.com" }));
     let (status, _) = call(&app, "POST", "/api/v1/cloudflare/publications", body).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = call(&app, "POST", "/api/v1/cloudflare/connect", Some(json!({}))).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(connector.0.lock().unwrap().is_none());
     assert!(api.0.lock().unwrap().is_empty());

@@ -13,4 +13,8 @@ apiTokenConfigured: boolean,
 /**
  * Open connections to Cloudflare, when the API could tell.
  */
-connections: number | null, };
+connections: number | null, 
+/**
+ * Whether LarOS created the saved tunnel.
+ */
+createdByLaros: boolean, };

@@ -44,6 +44,7 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   `POST /api/v1/shares/setup` edits the `smb.conf` the previous installation serves from.
 /// - **Tailscale**: every write. The client and its `serve` config belong to
 ///   the machine, and the previous installation can drive the same `tailscaled`.
+/// - **Cloudflare**: connect can provision a tunnel and start its connector.
 /// - **SSH**: every write. Starting, stopping or limiting `sshd` changes how
 ///   everyone reaches the machine, the previous installation's owner included.
 /// - **WireGuard**: every write. LarOS's VPN adds an interface, firewall
@@ -56,6 +57,9 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 /// - **UPS**: the setup installs NUT and rewrites `/etc/nut`. Its settings are
 ///   LarOS's own record, so they stay allowed.
 pub fn is_machine_wide(method: &Method, path: &str) -> bool {
+    if method == Method::POST && path == "/api/v1/cloudflare/connect" {
+        return true;
+    }
     if !is_write(method) {
         return false;
     }

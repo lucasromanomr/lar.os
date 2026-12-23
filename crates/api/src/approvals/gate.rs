@@ -70,7 +70,12 @@ pub async fn hold_sensitive(
             "this change is too large to hold for approval; make it on the LarOS screen",
         )
     })?;
-    let action = HeldAction::new(method.as_str(), &target, &bytes);
+    let mut action = HeldAction::new(method.as_str(), &target, &bytes);
+    if method == Method::POST && parts.uri.path() == "/api/v1/cloudflare/connect" {
+        // Match approvals on the original bytes without saving or displaying the credential.
+        action.body = None;
+        action.path = parts.uri.path().to_owned();
+    }
     if grant.options.simulate {
         return Ok(Json(simulated(action, needs_approval)).into_response());
     }

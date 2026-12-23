@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::certificates::AcmeSettingsStore;
-use lar_domain::cloudflare::{PublicationStore, TunnelApi, TunnelStore};
+use lar_domain::cloudflare::{CloudflareCredential, PublicationStore, TunnelApi, TunnelStore};
 use lar_domain::gateway::RouteRepository;
 
 use super::publish::credentials;
@@ -15,7 +14,7 @@ use super::publish::credentials;
 #[derive(Clone)]
 pub struct Unpublish {
     api: Arc<dyn TunnelApi>,
-    tokens: Arc<dyn AcmeSettingsStore>,
+    tokens: Arc<dyn CloudflareCredential>,
     tunnels: Arc<dyn TunnelStore>,
     publications: Arc<dyn PublicationStore>,
     routes: Arc<dyn RouteRepository>,
@@ -30,7 +29,7 @@ impl std::fmt::Debug for Unpublish {
 impl Unpublish {
     pub fn new(
         api: Arc<dyn TunnelApi>,
-        tokens: Arc<dyn AcmeSettingsStore>,
+        tokens: Arc<dyn CloudflareCredential>,
         tunnels: Arc<dyn TunnelStore>,
         publications: Arc<dyn PublicationStore>,
         routes: Arc<dyn RouteRepository>,

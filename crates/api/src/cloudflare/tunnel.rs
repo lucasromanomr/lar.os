@@ -1,9 +1,10 @@
 //! `/tunnel`: the connector and its token.
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use lar_application::cloudflare::TunnelOverview;
+use lar_domain::DomainError;
 use lar_domain::cloudflare::{ConnectorState, TunnelToken};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -37,6 +38,8 @@ pub struct TunnelDto {
     pub api_token_configured: bool,
     /// Open connections to Cloudflare, when the API could tell.
     pub connections: Option<u32>,
+    /// Whether LarOS created the saved tunnel.
+    pub created_by_laros: bool,
 }
 
 /// Body of `PUT /tunnel`: the token, or the whole command Cloudflare shows.
@@ -61,6 +64,7 @@ impl From<TunnelOverview> for TunnelDto {
             tunnel_id: o.tunnel_id,
             api_token_configured: o.api_token_configured,
             connections: o.connections,
+            created_by_laros: o.created_by_laros,
             connector: match o.connector {
                 ConnectorState::Absent => ConnectorStateDto::Absent,
                 ConnectorState::Running => ConnectorStateDto::Running,
@@ -87,8 +91,23 @@ pub async fn put(
     Ok(Json(state.get_tunnel.execute().await?.into()))
 }
 
+/// Query options for disconnecting a tunnel.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteTunnelQuery {
+    /// Also delete a tunnel created by LarOS when explicitly requested.
+    #[serde(default)]
+    delete_on_cloudflare: bool,
+}
+
 /// `DELETE /api/v1/cloudflare/tunnel`: remove the connector and the token (204).
-pub async fn delete(State(state): State<CloudflareState>) -> Result<StatusCode, ApiError> {
-    state.remove_tunnel.execute().await?;
+pub async fn delete(
+    State(state): State<CloudflareState>,
+    Query(query): Query<DeleteTunnelQuery>,
+) -> Result<StatusCode, ApiError> {
+    // Complete the disconnect or rollback even when the client hangs up.
+    tokio::spawn(async move { state.remove_tunnel.execute(query.delete_on_cloudflare).await })
+        .await
+        .map_err(|_| DomainError::external("cloudflare disconnect", "task failed"))??;
     Ok(StatusCode::NO_CONTENT)
 }
