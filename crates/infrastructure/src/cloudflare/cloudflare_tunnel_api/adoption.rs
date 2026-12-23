@@ -5,7 +5,7 @@ use lar_domain::cloudflare::IngressSnapshot;
 use lar_domain::gateway::Hostname;
 use serde_json::{Value, json};
 
-use super::super::ingress_rules::hostname_of;
+use super::super::ingress_rules::{hostname_of, same_name};
 
 pub(super) fn rewrites_host(config: &Value, rule: &Value) -> bool {
     [config, rule].iter().any(|value| {
@@ -57,15 +57,59 @@ pub(super) fn restore(
     loopback: &str,
 ) -> Result<bool, DomainError> {
     let original = original(snapshot)?;
-    let current = rules.get_mut(snapshot.position).ok_or_else(changed)?;
+    let hostname = hostname_of(&original).ok_or_else(changed)?;
+    let mut matches = rules
+        .iter_mut()
+        .filter(|rule| hostname_of(rule).is_some_and(|name| same_name(name, hostname)));
+    let current = matches.next().ok_or_else(changed)?;
+    if matches.next().is_some() {
+        return Err(changed());
+    }
     if *current == original {
         return Ok(false);
     }
-    if *current != with_service(original.clone(), loopback)? {
+    let adopted = with_service(original.clone(), loopback)?;
+    if *current == adopted {
+        *current = original;
+        return Ok(true);
+    }
+    if equivalent(current, &original) {
+        return Ok(false);
+    }
+    if !equivalent(current, &adopted) {
         return Err(changed());
     }
-    *current = original;
+    current["service"] = original["service"].clone();
     Ok(true)
+}
+
+fn equivalent(current: &Value, expected: &Value) -> bool {
+    let normalize = |value: &Value| {
+        let mut fields = value.as_object()?.clone();
+        if expected.get("id").is_none() {
+            fields.remove("id");
+        }
+        if fields
+            .get("path")
+            .is_some_and(|v| v.is_null() || v.as_str() == Some(""))
+        {
+            fields.remove("path");
+        }
+        if fields
+            .get("originRequest")
+            .is_some_and(|v| v.is_null() || v.as_object().is_some_and(|o| o.is_empty()))
+        {
+            fields.remove("originRequest");
+        }
+        if let Some(host) = hostname_of(value) {
+            fields.insert(
+                "hostname".into(),
+                json!(host.trim_end_matches('.').to_ascii_lowercase()),
+            );
+        }
+        Some(fields)
+    };
+    normalize(current) == normalize(expected)
 }
 
 fn with_service(mut rule: Value, service: &str) -> Result<Value, DomainError> {
@@ -139,5 +183,19 @@ mod tests {
             Some("app_addresses_ingress_host_override")
         );
         assert_eq!(rules, original);
+    }
+    #[test]
+    fn restores_the_service_of_a_normalized_adoption_and_preserves_other_rules() {
+        let before = json!({"hostname":"laros.example.com","service":"http://192.168.0.2:3000"});
+        let mut adopted = json!({"hostname":"laros.example.com","service":"http://127.0.0.1:3000","originRequest":{},"id":"app"});
+        let other = json!({"hostname":"other.example.com","service":"http://localhost:5555"});
+        let mut rules = vec![other.clone(), adopted.clone()];
+        let snapshot = IngressSnapshot {
+            position: 0,
+            original: before.to_string(),
+        };
+        assert!(restore(&mut rules, &snapshot, "http://127.0.0.1:3000").unwrap());
+        adopted["service"] = before["service"].clone();
+        assert_eq!(rules, [other, adopted]);
     }
 }

@@ -60,7 +60,7 @@ async fn setup_lists_every_zone_and_considers_every_record_at_the_name() {
 #[tokio::test]
 async fn an_uncertain_setup_ingress_write_is_restored_if_cloudflare_applied_it() {
     let original = r#"{"success":true,"result":{"config":{"warp-routing":{"enabled":true}}}}"#;
-    let changed = r#"{"success":true,"result":{"config":{"ingress":[{"hostname":"laros.example.com","service":"http://127.0.0.1:3000"},{"service":"http_status:404"}],"warp-routing":{"enabled":true}}}}"#;
+    let changed = r#"{"success":true,"result":{"config":{"ingress":[{"hostname":"laros.example.com","service":"http://127.0.0.1:3000","id":"origin","originRequest":{}},{"service":"http_status:404"}],"warp-routing":{"enabled":true}}}}"#;
     let (base, seen) = fake_api(vec![
         (200, original),
         (200, original),
@@ -93,7 +93,10 @@ async fn an_uncertain_setup_ingress_write_is_restored_if_cloudflare_applied_it()
     );
     let seen = seen.lock().unwrap();
     let body: Value = serde_json::from_str(seen[4].splitn(3, ' ').last().unwrap()).unwrap();
-    assert_eq!(body, json!({"config":{"warp-routing":{"enabled":true}}}));
+    assert_eq!(
+        body,
+        json!({"config":{"ingress":[{"service":"http_status:404"}],"warp-routing":{"enabled":true}}})
+    );
 }
 
 #[tokio::test]

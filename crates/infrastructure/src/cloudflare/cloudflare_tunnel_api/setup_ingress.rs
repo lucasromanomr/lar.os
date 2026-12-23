@@ -8,7 +8,9 @@ use serde_json::Value;
 
 use super::CloudflareTunnelApi;
 use super::configuration::rules_from;
-use crate::cloudflare::ingress_rules::{add_specific, ensure_wildcard, hostname_of};
+use crate::cloudflare::ingress_rules::{
+    add_specific, ensure_wildcard, hostname_of, remove_owned_rule, same_name,
+};
 
 pub(super) fn plan(
     config: &Value,
@@ -115,7 +117,7 @@ impl CloudflareTunnelApi {
         edit: &NewIngress,
     ) -> Result<(), DomainError> {
         let result = self.put_config(token, tunnel, config).await;
-        // A failed response can follow an applied PUT. Only undo an exact match.
+        // A failed response can follow an applied PUT. The same ownership check applies.
         if result
             .as_ref()
             .err()
@@ -152,10 +154,11 @@ fn apply(config: &mut Value, edit: &NewIngress, undo: bool) -> Result<bool, Doma
         return Ok(false);
     }
     if current.as_deref() != expected {
-        return Err(DomainError::conflict(
-            "app_addresses_ingress_changed",
-            "the Cloudflare ingress changed while setting up app addresses",
-        ));
+        return if undo {
+            remove_created_rule(config, edit)
+        } else {
+            Err(changed())
+        };
     }
     if let Some(replacement) = replacement {
         config["ingress"] =
@@ -164,6 +167,37 @@ fn apply(config: &mut Value, edit: &NewIngress, undo: bool) -> Result<bool, Doma
         config.remove("ingress");
     }
     Ok(true)
+}
+
+fn changed() -> DomainError {
+    DomainError::conflict(
+        "app_addresses_ingress_changed",
+        "the Cloudflare ingress changed while setting up app addresses",
+    )
+}
+
+fn remove_created_rule(config: &mut Value, edit: &NewIngress) -> Result<bool, DomainError> {
+    let before: Vec<Value> =
+        serde_json::from_str(edit.before.as_deref().unwrap_or("[]")).map_err(|_| changed())?;
+    let after: Vec<Value> = serde_json::from_str(&edit.after).map_err(|_| changed())?;
+    let mut added = after
+        .iter()
+        .filter_map(|rule| Some((hostname_of(rule)?, rule.get("service")?.as_str()?)))
+        .filter(|(host, _)| {
+            !before
+                .iter()
+                .filter_map(hostname_of)
+                .any(|old| same_name(old, host))
+        });
+    let (hostname, service) = added.next().ok_or_else(changed)?;
+    if added.next().is_some() {
+        return Err(changed());
+    }
+    let Some(current) = config.get_mut("ingress") else {
+        return Ok(false);
+    };
+    let rules = current.as_array_mut().ok_or_else(changed)?;
+    remove_owned_rule(rules, hostname, service).map_err(|()| changed())
 }
 
 #[cfg(test)]
@@ -222,5 +256,21 @@ mod tests {
         let original = config.clone();
         assert!(apply(&mut config, &edit, true).is_err());
         assert_eq!(config, original);
+    }
+    #[test]
+    fn normalized_rollback_removes_only_the_new_rule() {
+        let name = Hostname::parse("laros.example.com").unwrap();
+        let fallback = json!({"service":"http_status:404", "id":"catch"});
+        let concurrent =
+            json!({"hostname":"app.example.com","service":"http://localhost:5555","path":"^/app"});
+        let mut config = json!({"ingress": [fallback]});
+        let edit = plan(&config, Some(&name), WILDCARD, ORIGIN).unwrap().unwrap();
+        let new_rule = json!({"hostname":"laros.example.com","service":ORIGIN,"id":"new","originRequest":{}});
+        config["ingress"] = json!([concurrent, new_rule, fallback]);
+        let mut duplicate = config.clone();
+        duplicate["ingress"].as_array_mut().unwrap().insert(1, new_rule);
+        assert!(apply(&mut duplicate, &edit, true).is_err());
+        assert!(apply(&mut config, &edit, true).unwrap());
+        assert_eq!(config["ingress"], json!([concurrent, fallback]));
     }
 }

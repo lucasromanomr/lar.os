@@ -74,29 +74,37 @@ pub(super) fn ensure_wildcard(
 }
 
 pub(super) fn remove_wildcard(rules: &mut Vec<Value>, hostname: &str, service: &str) -> bool {
+    remove_owned_rule(rules, hostname, service).unwrap_or(false)
+}
+
+/// Remove only one matching rule with the settings LarOS writes, ignoring API metadata.
+pub(super) fn remove_owned_rule(rules: &mut Vec<Value>, hostname: &str, service: &str) -> Result<bool, ()> {
     let mut named = rules
         .iter()
         .enumerate()
-        .filter(|(_, rule)| is_named(rule, hostname));
+        .filter(|(_, rule)| hostname_of(rule).is_some_and(|host| same_name(host, hostname)));
     let Some((index, found)) = named.next() else {
-        return false;
+        return Ok(false);
     };
-    // The API can omit empty fields or return empty defaults for the same rule.
-    let has_edits = found.get("hostname").and_then(Value::as_str) != Some(hostname)
-        || found.get("service").and_then(Value::as_str) != Some(service)
+    let has_edits = found.get("service").and_then(Value::as_str) != Some(service)
         || found.as_object().is_none_or(|fields| {
             fields.iter().any(|(key, value)| match key.as_str() {
-                "hostname" | "service" => false,
+                "hostname" | "service" | "id" => false,
                 "path" => !empty_text(Some(value)),
                 "originRequest" => !value.is_null() && !value.as_object().is_some_and(|v| v.is_empty()),
                 _ => true,
             })
         });
     if has_edits || named.next().is_some() {
-        return false;
+        return Err(());
     }
     rules.remove(index);
-    true
+    Ok(true)
+}
+
+pub(super) fn same_name(left: &str, right: &str) -> bool {
+    left.trim_end_matches('.')
+        .eq_ignore_ascii_case(right.trim_end_matches('.'))
 }
 
 fn empty_text(value: Option<&Value>) -> bool {
