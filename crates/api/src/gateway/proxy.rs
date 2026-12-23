@@ -123,7 +123,7 @@ pub async fn forward(
     Response::from_parts(parts, Body::new(body))
 }
 
-fn is_websocket(headers: &HeaderMap) -> bool {
+pub(super) fn is_websocket(headers: &HeaderMap) -> bool {
     let has = |name: HeaderName, token: &str| {
         headers
             .get_all(name)

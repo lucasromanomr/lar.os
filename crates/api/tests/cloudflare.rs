@@ -8,11 +8,13 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use lar_api::auth::AuthState;
-use lar_api::cloudflare::{self, CloudflareState};
+use lar_api::cloudflare::{self, AppAddressesState, CloudflareState};
 use lar_api::protect;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::cloudflare::{
-    ConnectTunnel, GetTunnel, ListPublications, Publish, RemoveTunnel, SetTunnel, TunnelLock, Unpublish,
+    AppAddressTunnel, ConnectTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddressSetup,
+    GetAppAddresses, GetTunnel, ListPublications, PreviewAppAddresses, Publish, RemoveTunnel, SetTunnel,
+    TunnelLock, Unpublish,
 };
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
@@ -20,10 +22,11 @@ use lar_domain::auth::{
     Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
     UserRepository, Username,
 };
-use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
+use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken, NetworkIdentity};
 use lar_domain::cloudflare::{
-    CloudflareCredential, ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore,
-    TunnelApi, TunnelConnector, TunnelStore, TunnelToken, Zone,
+    AppAddressSettings, AppAddressStore, CloudflareCredential, ConnectorState, DnsRecord, IngressRule,
+    IngressSnapshot, NewIngress, NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector,
+    TunnelStore, TunnelToken, Zone,
 };
 use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository};
 use serde_json::{Value, json};
@@ -67,6 +70,26 @@ impl TunnelStore for Store {
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
         *self.1.lock().unwrap() = None;
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct AddressSettings(Mutex<Option<AppAddressSettings>>);
+
+#[async_trait]
+impl AppAddressStore for AddressSettings {
+    async fn load(&self) -> Result<Option<AppAddressSettings>, DomainError> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+
+    async fn save(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {
+        *self.0.lock().unwrap() = Some(settings.clone());
+        Ok(())
+    }
+
+    async fn clear(&self) -> Result<(), DomainError> {
+        *self.0.lock().unwrap() = None;
         Ok(())
     }
 }
@@ -121,7 +144,11 @@ impl CloudflareCredential for Tokens {
 
 /// Zone `example.com`, no existing records; logs ingress and DNS calls.
 #[derive(Default)]
-struct Api(Mutex<Vec<String>>, Mutex<Option<Arc<connect::Pause>>>);
+struct Api(
+    Mutex<Vec<String>>,
+    Mutex<Vec<IngressRule>>,
+    Mutex<Option<Arc<connect::Pause>>>,
+);
 
 impl Api {
     fn log(&self, line: String) {
@@ -143,6 +170,9 @@ impl TunnelApi for Api {
     async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
         Ok(4)
     }
+    async fn connected_clients(&self, _: &ApiToken, _: &TunnelToken) -> Result<usize, DomainError> {
+        Ok(1)
+    }
     async fn add_ingress(&self, _: &ApiToken, _: &TunnelToken, h: &str, s: &str) -> Result<(), DomainError> {
         self.log(format!("ingress+ {h} {s}"));
         Ok(())
@@ -151,8 +181,106 @@ impl TunnelApi for Api {
         self.log(format!("ingress- {h}"));
         Ok(())
     }
-    async fn find_record(&self, _: &ApiToken, _: &str, _: &str) -> Result<Option<DnsRecord>, DomainError> {
-        Ok(None)
+    async fn ingress(&self, _: &ApiToken, _: &TunnelToken) -> Result<Vec<IngressRule>, DomainError> {
+        Ok(self.1.lock().unwrap().clone())
+    }
+    async fn plan_app_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        name: Option<&Hostname>,
+        _: &str,
+        service: &str,
+    ) -> Result<Option<NewIngress>, DomainError> {
+        Ok(name.map(|name| NewIngress {
+            before: None,
+            after: format!("{name} {service}"),
+        }))
+    }
+    async fn create_app_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        self.log(format!("ingress+ {}", edit.after));
+        Ok(())
+    }
+    async fn undo_app_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        edit: &NewIngress,
+    ) -> Result<(), DomainError> {
+        self.log(format!("undo ingress+ {}", edit.after));
+        Ok(())
+    }
+    async fn adopt_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        host: &Hostname,
+        _: &IngressSnapshot,
+        service: &str,
+    ) -> Result<(), DomainError> {
+        let mut ingress = self.1.lock().unwrap();
+        let rule = ingress
+            .iter_mut()
+            .find(|r| r.hostname.as_deref() == Some(host.as_str()))
+            .unwrap();
+        rule.service = service.to_owned();
+        Ok(())
+    }
+    async fn restore_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        _: &IngressSnapshot,
+        _: &str,
+    ) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app addresses"))
+    }
+    async fn ensure_wildcard_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        host: &str,
+        _: &str,
+    ) -> Result<bool, DomainError> {
+        self.log(format!("wildcard+ {host}"));
+        Ok(true)
+    }
+    async fn remove_wildcard_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        host: &str,
+        _: &str,
+    ) -> Result<bool, DomainError> {
+        self.log(format!("wildcard- {host}"));
+        Ok(true)
+    }
+    async fn find_record(&self, _: &ApiToken, _: &str, host: &str) -> Result<Option<DnsRecord>, DomainError> {
+        Ok(self
+            .1
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|r| r.hostname.as_deref() == Some(host))
+            .then(|| DnsRecord {
+                id: "manual".into(),
+                kind: "CNAME".into(),
+                content: format!("{ID}.cfargotunnel.com"),
+                proxied: true,
+            }))
+    }
+    async fn records_at(
+        &self,
+        token: &ApiToken,
+        zone: &str,
+        host: &str,
+    ) -> Result<Vec<DnsRecord>, DomainError> {
+        Ok(self.find_record(token, zone, host).await?.into_iter().collect())
     }
     async fn create_cname(
         &self,
@@ -224,6 +352,41 @@ impl RouteRepository for NoRoutes {
     }
 }
 
+struct Network;
+
+impl NetworkIdentity for Network {
+    fn hostname(&self) -> Result<String, DomainError> {
+        Ok("lar".into())
+    }
+    fn addresses(&self) -> Result<Vec<std::net::IpAddr>, DomainError> {
+        self.private_addresses()
+    }
+    fn private_addresses(&self) -> Result<Vec<std::net::IpAddr>, DomainError> {
+        Ok(vec![[192, 168, 0, 2].into()])
+    }
+}
+
+struct NoApps;
+
+#[async_trait]
+impl lar_domain::apps::AppRepository for NoApps {
+    async fn list(&self) -> Result<Vec<lar_domain::apps::InstalledApp>, DomainError> {
+        Ok(Vec::new())
+    }
+    async fn get(
+        &self,
+        _: &lar_domain::apps::AppId,
+    ) -> Result<Option<lar_domain::apps::InstalledApp>, DomainError> {
+        Ok(None)
+    }
+    async fn save(&self, _: &lar_domain::apps::InstalledApp) -> Result<(), DomainError> {
+        unimplemented!()
+    }
+    async fn delete(&self, _: &lar_domain::apps::AppId) -> Result<bool, DomainError> {
+        unimplemented!()
+    }
+}
+
 struct World {
     app: axum::Router,
     connector: Arc<Connector>,
@@ -232,6 +395,10 @@ struct World {
 }
 
 fn world() -> World {
+    world_with_trial(false)
+}
+
+fn world_with_trial(trial: bool) -> World {
     let store = Arc::new(Store::default());
     let connector = Arc::new(Connector::default());
     let trust = ProxyTrust::default();
@@ -240,8 +407,43 @@ fn world() -> World {
     let tokens = Arc::new(Tokens);
     let publications = Arc::new(Publications::default());
     let routes = Arc::new(NoRoutes);
+    let settings = Arc::new(AddressSettings::default());
+    let remote = AppAddressTunnel::new(
+        api.clone(),
+        tokens.clone(),
+        store.clone(),
+        Arc::new(Network),
+        ([0, 0, 0, 0], 3000).into(),
+    );
     let set_tunnel = SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone());
     let state = CloudflareState {
+        app_addresses: AppAddressesState {
+            setup: GetAppAddressSetup::new(remote.clone(), publications.clone()),
+            preview: PreviewAppAddresses::new(Arc::new(NoApps), routes.clone(), publications.clone(), 3000),
+            read: GetAppAddresses::new(
+                remote.clone(),
+                settings.clone(),
+                publications.clone(),
+                routes.clone(),
+                Arc::new(NoApps),
+            ),
+            enable: EnableAppAddresses::new(
+                remote,
+                connector.clone(),
+                publications.clone(),
+                settings.clone(),
+                routes.clone(),
+                lock.clone(),
+            ),
+            disable: DisableAppAddresses::new(
+                api.clone(),
+                tokens.clone(),
+                store.clone(),
+                settings.clone(),
+                lock.clone(),
+            ),
+            trial,
+        },
         get_tunnel: GetTunnel::new(store.clone(), connector.clone(), tokens.clone(), api.clone()),
         connect_tunnel: ConnectTunnel::new(
             tokens.clone(),
@@ -257,9 +459,10 @@ fn world() -> World {
             store.clone(),
             connector.clone(),
             trust.clone(),
-            lock,
+            lock.clone(),
             tokens.clone(),
             api.clone(),
+            settings.clone(),
         ),
         list_publications: ListPublications::new(publications.clone()),
         publish: Publish::new(
@@ -269,8 +472,9 @@ fn world() -> World {
             publications.clone(),
             routes.clone(),
             "http://127.0.0.1:3000".into(),
+            lock.clone(),
         ),
-        unpublish: Unpublish::new(api.clone(), tokens, store, publications, routes),
+        unpublish: Unpublish::new(api.clone(), tokens, store, publications, routes, settings, lock),
     };
     let app = axum::Router::new().nest("/api/v1/cloudflare", cloudflare::routes(state));
     World {
@@ -463,3 +667,10 @@ async fn needs_a_session() {
     assert!(connector.0.lock().unwrap().is_none());
     assert!(api.0.lock().unwrap().is_empty());
 }
+
+#[path = "support/api_token_state.rs"]
+mod api_token_state;
+#[path = "cloudflare/app_addresses.rs"]
+mod app_addresses;
+#[path = "support/approval_state.rs"]
+mod approval_state;

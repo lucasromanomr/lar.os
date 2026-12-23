@@ -12,7 +12,7 @@ import { SecretDialog } from "./SecretDialog";
 import { connectorView } from "./status";
 
 /** Cloudflare Tunnel: the token, the connector LarOS runs, and its connections to Cloudflare. */
-export function TunnelGroup({ tunnel }: { tunnel: Resource<TunnelDto> }) {
+export function TunnelGroup({ tunnel, onSaved }: { tunnel: Resource<TunnelDto>; onSaved?: (next: TunnelDto) => void }) {
   const action = useAction();
   const [editing, setEditing] = useState(false);
   const data = tunnel.data;
@@ -47,7 +47,11 @@ export function TunnelGroup({ tunnel }: { tunnel: Resource<TunnelDto> }) {
       {editing && (
         <SecretDialog title={t("settings.remote.tunnel.title")} label={t("settings.remote.tunnel.token")}
           hint={t("settings.remote.tunnel.tokenHint")} onCancel={() => setEditing(false)} onSave={async (token) => {
-            const error = await attempt(async () => tunnel.set(await cloudflareApi.setTunnel(token)));
+            const error = await attempt(async () => {
+              const saved = await cloudflareApi.setTunnel(token);
+              tunnel.set(saved);
+              if (!data?.configured) onSaved?.(saved);
+            });
             if (!error) setEditing(false);
             return error;
           }} />

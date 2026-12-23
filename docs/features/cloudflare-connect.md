@@ -58,3 +58,5 @@ tunnel that is already gone counts as deleted. If Cloudflare fails, LarOS
 keeps the token, restores the previous trust setting and attempts to restart the
 connector.
 The option does not remove DNS records or saved publications.
+While [app addresses](app-addresses.md) are on, LarOS refuses to delete the
+tunnel on Cloudflare (`app_addresses_tunnel_in_use`): turn them off first.

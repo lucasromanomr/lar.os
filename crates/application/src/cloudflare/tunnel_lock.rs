@@ -4,11 +4,8 @@ use std::sync::Arc;
 
 use futures_util::lock::{Mutex, MutexGuard};
 
-/// Shared by set, remove and restore: each holds it from reading the token
-/// until the connector, the saved token and the gateway's trust agree. So a
-/// restore still pulling the image cannot start the old token after a remove
-/// returned, and a set and a remove never interleave. Cloning shares the
-/// lock; the composition root builds one and hands out clones.
+/// Serializes tunnel changes, publications and wildcard ownership changes.
+/// Clones share one lock so all mutations see a consistent saved tunnel.
 #[derive(Debug, Clone, Default)]
 pub struct TunnelLock(Arc<Mutex<()>>);
 

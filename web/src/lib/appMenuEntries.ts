@@ -20,6 +20,8 @@ export type AppMenuEntry = { key: MessageKey; action: AppMenuAction; disabled: b
 export type AppMenuState = {
   /** The app's web page, when it has one. */
   url: string | null;
+  /** The Open action can explain why no tunnel address is available. */
+  explainOpen?: boolean;
   /** The store or the image registry has something newer. */
   updatable: boolean;
   /** A job runs for the app, or Docker is not reachable: nothing may change it now. */
@@ -38,10 +40,10 @@ const settings = (key: MessageKey, section: AppSettingsSection): AppMenuEntry =>
  * Open, Open in Window, Start/Stop, Restart, the settings pages, Logs, the running job's log (while one runs),
  * Update (when there is one) and Uninstall.
  */
-export function appMenuEntries(app: AppDto, { url, updatable, locked, job }: AppMenuState): AppMenuEntry[] {
+export function appMenuEntries(app: AppDto, { url, updatable, locked, job, explainOpen }: AppMenuState): AppMenuEntry[] {
   const main = primaryAction(app.status);
   const entries: AppMenuEntry[] = [
-    { key: "installed.open", action: { kind: "open" }, disabled: url === null || Boolean(job) },
+    { key: "installed.open", action: { kind: "open" }, disabled: (url === null && !explainOpen) || Boolean(job) },
     // "Open" follows the app's setting; the second entry offers the other way.
     app.openInWindow
       ? { key: "appMenu.openInTab", action: { kind: "tab" }, disabled: url === null || Boolean(job) }

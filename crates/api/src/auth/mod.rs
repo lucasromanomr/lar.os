@@ -1,4 +1,4 @@
-mod cookie;
+pub(crate) mod cookie;
 mod login;
 mod logout;
 mod member_access;

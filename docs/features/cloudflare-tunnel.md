@@ -26,7 +26,7 @@ If a step fails, the earlier ones are undone (best effort, newest first) and the
 
 Unpublishing removes the ingress rule, the DNS record only if LarOS created it, the route only if LarOS created it, and the stored entry. With the tunnel or token already removed, only the LarOS side (route, entry) goes; the leftovers on Cloudflare are harmless without a connector.
 
-- Since the origin is the gateway on loopback, the tunnel works with several connectors and does not depend on the LAN IP; the gateway picks the app by the `Host` header, which `cloudflared` keeps.
+- Explicit publications use the gateway on loopback, so each connector needs a LarOS listener on its own host and no LAN IP is needed; the gateway picks the app by the `Host` header, which `cloudflared` keeps.
 - Leftover: removing an app does not unpublish its name yet; after that, the name reaches LarOS's interface (sign-in required) until it is unpublished.
 
 ## Client IP
@@ -49,3 +49,9 @@ Through the tunnel every connection arrives from `localhost`. The gateway uses `
 - A public name outside the zones the token can see: 400.
 - Ingress rules LarOS did not write (another hostname, SSH, a custom catch-all) are kept as they are.
 - API token revoked: publications stay as they are on Cloudflare; the UI shows the error when trying to change them.
+
+## Automatic app addresses
+
+Saving the tunnel and API token in either order offers **Set up addresses** after the second save. Choose a zone, review or edit the LarOS name, and check the address preview. Setup can use a publication, adopt a dashboard rule or publish a new name. Choosing **Not now** leaves automatic addresses off. Reopen setup in **App addresses** under **Public names**.
+
+The chosen LarOS name stays published when automatic addresses are turned off. Automatic addresses use one zone, one LarOS name and one connector. See [App addresses](app-addresses.md) for setup, Cloudflare Access and app limits.

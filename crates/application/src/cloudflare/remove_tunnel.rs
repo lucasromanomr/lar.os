@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::{CloudflareCredential, TunnelAdmin, TunnelConnector, TunnelStore, TunnelToken};
+use lar_domain::cloudflare::{
+    AppAddressStore, CloudflareCredential, TunnelAdmin, TunnelConnector, TunnelStore, TunnelToken,
+};
 
 use super::TunnelLock;
 use super::connect_tunnel::missing_token;
@@ -19,6 +21,7 @@ pub struct RemoveTunnel {
     lock: TunnelLock,
     credential: Arc<dyn CloudflareCredential>,
     admin: Arc<dyn TunnelAdmin>,
+    app_addresses: Arc<dyn AppAddressStore>,
 }
 
 impl std::fmt::Debug for RemoveTunnel {
@@ -36,6 +39,7 @@ impl RemoveTunnel {
         lock: TunnelLock,
         credential: Arc<dyn CloudflareCredential>,
         admin: Arc<dyn TunnelAdmin>,
+        app_addresses: Arc<dyn AppAddressStore>,
     ) -> Self {
         Self {
             store,
@@ -44,6 +48,7 @@ impl RemoveTunnel {
             lock,
             credential,
             admin,
+            app_addresses,
         }
     }
 
@@ -52,6 +57,13 @@ impl RemoveTunnel {
         let _turn = self.lock.acquire().await;
         let remote = if delete_on_cloudflare {
             let tunnel = self.owned_tunnel().await?;
+            // The wildcard record and rule would point at a tunnel that no longer exists.
+            if self.app_addresses.load().await?.is_some() {
+                return Err(DomainError::conflict(
+                    "app_addresses_tunnel_in_use",
+                    "turn off app addresses before deleting the tunnel from Cloudflare",
+                ));
+            }
             let token = self.credential.token().await?.ok_or_else(missing_token)?;
             Some((tunnel, token))
         } else {

@@ -91,7 +91,7 @@ mod tests {
     use lar_domain::cloudflare::ConnectorState;
 
     use super::super::connect_fake::FakeAdmin;
-    use super::super::fake::{FakeApi, FakeConnector, FakeStore, FakeTokens, ID, token};
+    use super::super::fake::{FakeAddressStore, FakeApi, FakeConnector, FakeStore, FakeTokens, ID, token};
     use super::super::{GetTunnel, RemoveTunnel};
     use super::*;
 
@@ -129,6 +129,7 @@ mod tests {
             lock,
             Arc::new(FakeTokens::default()),
             Arc::new(FakeAdmin::default()),
+            Arc::new(FakeAddressStore::default()),
         )
         .execute(false)
         .await

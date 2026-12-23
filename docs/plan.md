@@ -82,7 +82,7 @@ Overview in `docs/features/remote-access.md`; decision in `docs/adr/0004-built-i
 | 5b.3 DDNS (L7) and WireGuard server with QR code (L25) | Remote access | 🔄 WireGuard server + screen in Settings › Remote access (`docs/features/wireguard.md`); wg-easy import next; DDNS ✅ DuckDNS, Cloudflare and custom update links (`docs/features/ddns.md`) |
 | 5c Encrypted scheduled backups, profiles (system, app settings, full, custom), manual/daily/weekly/monthly schedules, encrypted downloads and Google Drive exports, failure notices, restore tests and recovery on a fresh installation from an existing repository ✅ (`docs/features/backups.md`) | Core | ✅ |
 | 5d Account security: TOTP 2FA, devices, failed sign-in alerts, several users with folder permissions | Core | 🔄 Settings › Account: profile, photo, password change, sessions (`docs/features/account.md`); Settings › Users: administrators and members (`docs/features/users.md`); TOTP two-factor with recovery codes (`docs/features/two-factor.md`); passkeys (`docs/features/passkeys.md`); members' Files home folder (`docs/features/member-home.md`); per-app access (`docs/features/app-access.md`); folders shared with members (`docs/features/shared-folders.md`) |
-| 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications); gateway routes screen next |
+| 5e Screens for all of the above | Interface | 🔄 Settings › Remote access (certificates, domain, Tailscale, tunnel, publications, guided [app addresses](features/app-addresses.md)); gateway routes screen next |
 
 ## Stage 6: Local server features ⏳
 Functions the server can provide locally.

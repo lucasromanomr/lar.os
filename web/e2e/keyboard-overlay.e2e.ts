@@ -27,7 +27,7 @@ for (const [width, height] of [[390, 844], [820, 844], [1024, 768]] as const) {
     await page.setViewportSize(viewport);
     const app: AppDto = {
       id: "reader", name: "Reader", icon: null, customName: false, customIcon: false, openInWindow: true,
-      webPort: 8096, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
+      webPort: 8096, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
       installedAt: "2026-12-01T00:00:00Z", status: "running", presence: "running", progress: null, containers: [],
     };
     if (!baseURL) throw new Error("Missing base URL");

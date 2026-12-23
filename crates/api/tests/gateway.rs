@@ -219,6 +219,7 @@ fn harness() -> Harness {
         authenticate,
         upstreams: Upstreams::default(),
         trust: ProxyTrust::default(),
+        tunnel: None,
         app_access: GetAppAccess::new(Arc::new(NoGrants)),
     };
     Harness {
@@ -833,3 +834,10 @@ async fn acme_challenges_reach_lar_even_on_a_routed_name() {
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(text(res).await, "lar web");
 }
+
+#[path = "gateway/tunnel/mod.rs"]
+mod tunnel;
+
+#[allow(dead_code)] // Some fixtures here also serve the standalone apps tests.
+#[path = "support/apps_read_state.rs"]
+mod apps_read_state;

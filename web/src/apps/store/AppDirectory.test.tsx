@@ -107,7 +107,7 @@ describe("More apps", () => {
 
   it("changes Install into Open when the shared installed map publishes the completed install", () => {
     const installed: AppDto = {
-      id: recipe.id, name: recipe.name, icon: null, customName: false, customIcon: false, openInWindow: false, webPort: 4533, webPath: "/",
+      id: recipe.id, name: recipe.name, icon: null, customName: false, customIcon: false, openInWindow: false, webPort: 4533, publicHost: null, webPath: "/",
       webScheme: "http", source: { kind: "store", storeId: recipe.id }, version: recipe.version, installedAt: "",
       status: "running", presence: "running", progress: null, containers: [],
     };

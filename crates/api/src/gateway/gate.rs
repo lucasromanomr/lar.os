@@ -31,7 +31,7 @@ pub fn read_token(headers: &HeaderMap) -> Option<SessionToken> {
         })
 }
 
-fn cookie_pairs(headers: &HeaderMap) -> impl Iterator<Item = (&str, &str)> {
+pub(super) fn cookie_pairs(headers: &HeaderMap) -> impl Iterator<Item = (&str, &str)> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -43,7 +43,7 @@ fn cookie_pairs(headers: &HeaderMap) -> impl Iterator<Item = (&str, &str)> {
 /// Removes LarOS's session cookies before a request reaches an app.
 pub fn strip_lar_cookies(headers: &mut HeaderMap) {
     let kept: Vec<String> = cookie_pairs(headers)
-        .filter(|(name, _)| *name != COOKIE && *name != "lar_session")
+        .filter(|(name, _)| !is_laros_cookie(name.as_bytes()))
         .map(|(name, value)| format!("{name}={value}"))
         .collect();
     headers.remove(header::COOKIE);
@@ -54,7 +54,15 @@ pub fn strip_lar_cookies(headers: &mut HeaderMap) {
     }
 }
 
-fn set_cookie(value: &str, max_age: u64, https: bool) -> String {
+pub(super) fn is_laros_cookie(name: &[u8]) -> bool {
+    let name = name.trim_ascii();
+    [b"lar_".as_slice(), b"__host-lar_"].iter().any(|prefix| {
+        name.get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    })
+}
+
+pub(super) fn set_cookie(value: &str, max_age: u64, https: bool) -> String {
     // Lax, not Strict: the redirect back from the login page must carry it.
     let secure = if https { "; Secure" } else { "" };
     format!("{COOKIE}={value}; HttpOnly; SameSite=Lax; Path=/; Max-Age={max_age}{secure}")
@@ -92,6 +100,28 @@ pub fn challenge(req: &Request<Body>) -> Response<Body> {
         return redirect(StatusCode::FOUND, &format!("{PREFIX}login?next={}", encode(next)));
     }
     super::proxy::page(StatusCode::UNAUTHORIZED, "Sign in to LarOS to use this app.")
+}
+
+pub(super) fn accepts_html(req: &Request<Body>) -> bool {
+    req.method() == Method::GET
+        && !super::proxy::is_websocket(req.headers())
+        && req
+            .headers()
+            .get_all(header::ACCEPT)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(','))
+            .any(|value| {
+                let mut parts = value.split(';');
+                parts
+                    .next()
+                    .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("text/html"))
+                    && !parts.any(|part| {
+                        part.trim().split_once('=').is_some_and(|(k, v)| {
+                            k.trim().eq_ignore_ascii_case("q") && v.trim().parse::<f32>().ok() == Some(0.0)
+                        })
+                    })
+            })
 }
 
 #[derive(Debug, Deserialize)]
@@ -207,7 +237,7 @@ async fn sign_in(state: &GatewayState, client: &ClientInfo, form: LoginForm, nex
 /// Only a local path: one leading `/`, never `//`, no backslash and no control
 /// character anywhere. Browsers read `\` as `/` and drop tabs and newlines, so
 /// `/\evil.example` or `/<tab>/evil.example` would leave for another host.
-fn safe_next(next: Option<&str>) -> String {
+pub(super) fn safe_next(next: Option<&str>) -> String {
     match next {
         Some(n)
             if n.starts_with('/')
@@ -221,7 +251,7 @@ fn safe_next(next: Option<&str>) -> String {
     }
 }
 
-fn redirect(status: StatusCode, location: &str) -> Response<Body> {
+pub(super) fn redirect(status: StatusCode, location: &str) -> Response<Body> {
     let mut res = Response::new(Body::empty());
     *res.status_mut() = status;
     if let Ok(v) = HeaderValue::from_str(location) {
@@ -234,7 +264,7 @@ fn redirect(status: StatusCode, location: &str) -> Response<Body> {
 
 const FIELD: &str = "font:inherit;padding:.6rem;border:1px solid #d1d1d6;border-radius:.6rem";
 
-fn login_page(status: StatusCode, next: &str, error: Option<&str>) -> Response<Body> {
+pub(super) fn login_page(status: StatusCode, next: &str, error: Option<&str>) -> Response<Body> {
     let fields = format!(
         "<input name=username autocomplete=username placeholder=User required style=\"{FIELD}\">\
 <input name=password type=password autocomplete=current-password placeholder=Password required style=\"{FIELD}\">"
@@ -311,7 +341,7 @@ pub fn escape(s: &str) -> String {
 }
 
 /// Percent-encodes a query value (everything but unreserved characters).
-fn encode(s: &str) -> String {
+pub(super) fn encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {

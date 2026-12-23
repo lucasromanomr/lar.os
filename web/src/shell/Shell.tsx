@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { requestOpenApp } from "@/apps/openRequests";
 import { findApp } from "@/apps/registry";
 import { UpdateProgressProvider } from "@/lib/updateProgress/UpdateProgressProvider";
+import { PublicAppNotice } from "@/lib/PublicAppNotice";
 import { PwaPrompts } from "@/pwa/PwaPrompts";
 import { ApprovalPrompt } from "./common/approvals/ApprovalPrompt";
 import { ShellToasts } from "./common/notifications/ShellToasts";
@@ -24,6 +25,7 @@ export function Shell(props: ShellProps) {
       {desktop ? <Desktop {...props} /> : <Handheld {...props} />}
       <PwaPrompts />
       <ApprovalPrompt />
+      <PublicAppNotice />
     </AppIconsProvider>
   );
   return (

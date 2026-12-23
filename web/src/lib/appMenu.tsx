@@ -12,6 +12,7 @@ import { noteStarted, notifyAppsChanged, snapshot } from "@/lib/appJobs/appEvent
 import { activeJob } from "@/lib/appJobs/jobs";
 import { queuedJob } from "@/lib/appJobs/queued";
 import { type AppMenuAction, type AppMenuState, appMenuEntries } from "./appMenuEntries";
+import { explainPublicApp, unavailablePublicApp } from "./PublicAppNotice";
 import { appAddress } from "./serverUrl/serverAddresses";
 
 export type AppMenuHandlers = Partial<Omit<AppMenuState, "url">> & {
@@ -34,6 +35,7 @@ export function appPage(app: AppDto): string | null {
 /** Opens the app's page: in a LarOS window when the app is set to, otherwise in a new tab. */
 export function openAppPage(app: AppDto): void {
   if (activeJob(snapshot().jobs, app.id)) return openAppSettings(app.id, "joblog");
+  if (unavailablePublicApp(app)) return explainPublicApp(app);
   const url = appPage(app);
   if (!url) return openAppSettings(app.id);
   if (app.openInWindow) openInWindow(app, url);
@@ -87,7 +89,7 @@ export function appMenuItems(app: AppDto, handlers: AppMenuHandlers): MenuItem[]
   };
   // Callers that do not say (the desktop) get the job from the shared feed.
   const job = handlers.job !== undefined ? handlers.job : activeJob(snapshot().jobs, app.id)?.kind;
-  const state = { url, updatable: handlers.updatable ?? false, locked: Boolean(job) || (handlers.locked ?? false), job };
+  const state = { url, explainOpen: unavailablePublicApp(app), updatable: handlers.updatable ?? false, locked: Boolean(job) || (handlers.locked ?? false), job };
   return appMenuEntries(app, state).map((entry) =>
     entry === "separator"
       ? { kind: "separator" }
