@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
+#[path = "approvals/previewability.rs"]
+mod previewability;
 #[path = "approvals/redaction.rs"]
 mod redaction;
 
@@ -10,7 +12,7 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use axum::routing::{delete, post};
+use axum::routing::{delete, patch, post, put};
 use axum::{Extension, Router, middleware};
 use http_body_util::BodyExt;
 use lar_api::approvals::{self, ApprovalsState};
@@ -164,6 +166,20 @@ fn api(state: &ApprovalsState, options: Option<ApiTokenOptions>, runs: Arc<Atomi
             }),
         )
         .route("/api/v1/links", post(redaction::change_link))
+        .route("/api/v1/apps/custom", post(previewability::must_stay_held))
+        .route(
+            "/api/v1/apps/custom/convert",
+            post(previewability::must_stay_held),
+        )
+        .route("/api/v1/apps/{id}/compose", put(previewability::must_stay_held))
+        .route("/api/v1/files/text", put(previewability::must_stay_held))
+        .route("/api/v1/files/upload", post(previewability::must_stay_held))
+        .route(
+            "/api/v1/files/uploads/{id}",
+            patch(previewability::must_stay_held),
+        )
+        .route("/api/v1/settings/wallpaper", put(previewability::must_stay_held))
+        .route("/api/v1/store/sources", post(previewability::must_stay_held))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             approvals::hold_sensitive,

@@ -70,6 +70,7 @@ Answers to a repeated request:
 | denied | `403 approval_denied` |
 | unknown id, another token's, a different request, already used, or too old | `403 approval_invalid` |
 | body over 64 KB | `403 approval_body_too_large` (make it on the screen) |
+| preview omits what the owner needs to review | `403 approval_not_previewable` |
 
 ## Rules and edge cases
 
@@ -90,15 +91,23 @@ Answers to a repeated request:
 - Credential values in JSON and query parameters appear as `[hidden]`. The preview keeps
   ordinary fields, environment variable names and non-secret labels. JSON nulls and booleans
   in credential fields remain visible. Environment override values are always hidden.
-- A URL in the body keeps its scheme, host and path. Webhook URLs keep only their scheme
-  and host, and the cloud drive OAuth redirect is hidden in full.
-- Text editor contents, raw uploads, wallpaper data, and `docker run` commands are hidden
-  whole. Invalid or overly nested JSON and malformed queries are also hidden. An empty body
-  remains absent.
-- Compose previews mask environment assignments and credential fields on their own lines.
-  Images, privilege flags, mounts, networks and ports remain visible when their YAML can be
-  previewed safely. Ambiguous YAML containing secrets, including inline config or secret
-  content, is hidden whole.
+- URLs keep their scheme, host and path. User information, query strings and fragments are
+  visibly masked where present. Webhook URLs show their origin and a hidden-path marker.
+  The cloud drive OAuth redirect is hidden in full.
+- The text editor preview and Compose commands mask individual credentials while showing the
+  surrounding text. Compose environment values are hidden while variable names stay visible.
+  Images, privileges, mounts, networks and ports must remain visible. Raw uploads and
+  wallpaper changes show the byte count. The converter hides pasted `docker run` text because
+  conversion itself makes no change. The prompt shows the entire preview in a scroll area.
+- LarOS rejects a held request whose preview cannot show what the owner would authorize.
+  This includes malformed queries, invalid or excessively nested JSON for sensitive changes
+  with structured bodies, unparseable URL fields in sensitive changes, and non-UTF-8 editor
+  contents. Compose must use unambiguous YAML with visible runtime settings. Anchors, aliases,
+  tags, inline content, configs or secrets, and block scalars or multi-line secret values can
+  prevent that. The request is refused before creating or using an approval or notifying the
+  owner, even when an old approval ID is supplied. Simulation still returns a masked preview.
+  Included or extended Compose files and runtime settings that depend on variable interpolation
+  also require making the change on the LarOS screen.
 - The migration cleared old request bodies and stripped queries from old request paths and
   approval notifications in SQLite. It enables `secure_delete` for those updates. Old
   fingerprints still work. Earlier WAL frames, database copies and already delivered

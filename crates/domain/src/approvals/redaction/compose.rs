@@ -1,13 +1,15 @@
 //! Masks Compose values at their source spans, keeping the lines that describe runtime risk.
 
-use std::ops::Range;
+use std::{collections::BTreeSet, ops::Range};
 
 use serde_saphyr::granit_parser::{Event, Parser, ScalarStyle, Span, StrInput, StructureStyle};
 
-use super::{HIDDEN, key, url};
+use super::{HIDDEN, key, text};
+
+mod secret_sequences;
 
 pub(super) fn preview(source: &str) -> Option<String> {
-    if source.lines().any(|line| line.starts_with('%')) {
+    if text::ambiguous(source) || source.lines().any(|line| line.starts_with('%')) {
         return None;
     }
     let mut preview = ComposePreview {
@@ -37,6 +39,9 @@ struct Context {
     flow: bool,
     assignments: bool,
     secret_line: Option<usize>,
+    location: bool,
+    inspect: bool,
+    driver_options: bool,
 }
 
 struct ComposePreview<'a> {
@@ -83,13 +88,15 @@ impl<'a> ComposePreview<'a> {
                 anchor_id: 0,
                 tag: None,
                 ..
-            } if ctx.secret_line.is_some() && !ctx.flow => self.mask_block_items(depth + 1),
+            } if ctx.secret_line.is_some() && !ctx.flow && !ctx.location && !ctx.assignments => {
+                self.mask_block_items(depth + 1)
+            }
             Event::SequenceStart {
                 style: StructureStyle::Flow,
                 anchor_id: 0,
                 tag: None,
                 ..
-            } if ctx.secret_line.is_some() => {
+            } if ctx.secret_line.is_some() && !ctx.location && !ctx.assignments => {
                 let span = self.inline_collection(span, depth + 1)?;
                 self.edit(span, serde_json::to_string(HIDDEN).ok()?)
             }
@@ -113,73 +120,8 @@ impl<'a> ComposePreview<'a> {
         }
     }
 
-    fn mask_block_items(&mut self, depth: usize) -> Option<()> {
-        loop {
-            let (event, span) = self.next()?;
-            if matches!(event, Event::SequenceEnd { .. }) {
-                return Some(());
-            }
-            let hidden = serde_json::to_string(HIDDEN).ok()?;
-            if matches!(
-                event,
-                Event::Scalar {
-                    style: ScalarStyle::Plain { implicit: true, .. },
-                    anchor_id: 0,
-                    tag: None,
-                    ..
-                }
-            ) {
-                // For an omitted item, the span covers the dash rather than a value.
-                self.edit(Span::empty(span.end), format!(" {hidden}"))?;
-            } else {
-                let span = self.inline_span(event, span, depth)?;
-                self.edit(span, hidden)?;
-            }
-        }
-    }
-
-    fn inline_span(&mut self, event: Event<'a>, span: Span, depth: usize) -> Option<Span> {
-        match event {
-            Event::Scalar {
-                style,
-                anchor_id: 0,
-                tag: None,
-                ..
-            } if inline_scalar(style, span) => Some(span),
-            Event::SequenceStart {
-                style: StructureStyle::Flow,
-                anchor_id: 0,
-                tag: None,
-                ..
-            }
-            | Event::MappingStart {
-                style: StructureStyle::Flow,
-                anchor_id: 0,
-                tag: None,
-                ..
-            } => self.inline_collection(span, depth + 1),
-            _ => None,
-        }
-    }
-
-    fn inline_collection(&mut self, start: Span, depth: usize) -> Option<Span> {
-        if depth > 32 {
-            return None;
-        }
-        loop {
-            let (event, span) = self.next()?;
-            if start.start.line() != span.end.line() {
-                return None;
-            }
-            if matches!(event, Event::SequenceEnd { .. } | Event::MappingEnd { .. }) {
-                return Some(Span::new(start.start, span.end));
-            }
-            // Consume and validate each item before replacing the whole span.
-            self.inline_span(event, span, depth)?;
-        }
-    }
-
     fn mapping(&mut self, ctx: Context, depth: usize) -> Option<()> {
+        let mut seen = BTreeSet::new();
         loop {
             let (event, key_span) = self.next()?;
             let name = match event {
@@ -192,19 +134,43 @@ impl<'a> ComposePreview<'a> {
                 } if key_span.start.line() == key_span.end.line() => value,
                 _ => return None,
             };
-            if name == "content" {
-                // Compose configs and secrets can embed a whole file here.
+            if text::ambiguous(&name) || !seen.insert(name.clone()) {
+                return None;
+            }
+            if !ctx.assignments
+                && matches!(
+                    name.as_ref(),
+                    "content" | "configs" | "secrets" | "include" | "extends" | "<<"
+                )
+            {
+                // Referenced or merged content cannot be described by this request alone.
                 return None;
             }
             let (event, value_span) = self.next()?;
-            let secret =
-                ctx.assignments || key::secret(&name) || matches!(name.as_ref(), "entrypoint" | "test");
+            let command = matches!(name.as_ref(), "command" | "entrypoint" | "test");
+            let secret = ctx.assignments || (!command && key::secret(&name));
+            let driver_options = name == "driver_opts";
             let child = Context {
                 flow: ctx.flow,
-                assignments: matches!(name.as_ref(), "environment" | "args"),
+                assignments: ctx.assignments || matches!(name.as_ref(), "environment" | "args"),
                 secret_line: secret.then_some(key_span.start.line()),
+                location: !driver_options && (ctx.location || (!ctx.assignments && key::decision(&name))),
+                inspect: ctx.inspect || command || driver_options,
+                driver_options: ctx.driver_options || driver_options,
             };
-            if child.assignments && matches!(&event, Event::Scalar { value, .. } if !value.is_empty()) {
+            if child.assignments
+                && !secret
+                && !matches!(
+                    event,
+                    Event::MappingStart {
+                        style: StructureStyle::Block,
+                        ..
+                    } | Event::SequenceStart {
+                        style: StructureStyle::Block,
+                        ..
+                    }
+                )
+            {
                 // A variable list must be a mapping or sequence to distinguish values from names.
                 return None;
             }
@@ -216,20 +182,40 @@ impl<'a> ComposePreview<'a> {
         if !inline_scalar(style, span) {
             return None;
         }
+        if text::has_controls(value) || ((ctx.location || ctx.inspect) && value.contains(HIDDEN)) {
+            return None;
+        }
+        if (ctx.location || ctx.driver_options)
+            && value.as_bytes().windows(2).any(|pair| {
+                pair[0] == b'$' && (pair[1] == b'{' || pair[1] == b'_' || pair[1].is_ascii_alphabetic())
+            })
+        {
+            // The actual access can depend on the server environment or a separate env file.
+            return None;
+        }
         let replacement = if let Some(line) = ctx.secret_line {
             if matches!(style, ScalarStyle::Plain { implicit: true, .. }) {
                 // An omitted environment value imports by name and has no value in the request.
                 return Some(());
             }
-            if line != span.start.line() {
+            if line != span.start.line() || value.contains(['\r', '\n']) {
                 return None;
             }
             Some(HIDDEN.to_owned())
+        } else if ctx.assignments {
+            let (name, assigned) = value
+                .split_once('=')
+                .map_or((value, false), |(name, _)| (name, true));
+            if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                return None;
+            }
+            assigned.then(|| format!("{name}={HIDDEN}"))
         } else {
-            scalar_preview(value, ctx.assignments)
+            let masked = text::mask(value);
+            (masked != value).then(|| masked.into_owned())
         };
         if let Some(replacement) = replacement {
-            if ctx.flow {
+            if ctx.location || (ctx.flow && (ctx.assignments || ctx.secret_line.is_some())) {
                 return None;
             }
             // JSON string escapes are a subset of YAML double-quoted scalar escapes.
@@ -261,24 +247,4 @@ impl<'a> ComposePreview<'a> {
 fn inline_scalar(style: ScalarStyle, span: Span) -> bool {
     !matches!(style, ScalarStyle::Literal { .. } | ScalarStyle::Folded { .. })
         && span.start.line() == span.end.line()
-}
-
-fn scalar_preview(value: &str, assignments: bool) -> Option<String> {
-    if let Some((name, rhs)) = value.split_once('=')
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
-        && !name.is_empty()
-    {
-        let preview = if assignments || key::secret(name) {
-            Some(HIDDEN.to_owned())
-        } else {
-            url::preview(rhs, false)
-        };
-        return preview.map(|text| format!("{name}={text}"));
-    }
-    if assignments && !value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
-        return Some(HIDDEN.to_owned());
-    }
-    url::preview(value, false)
 }

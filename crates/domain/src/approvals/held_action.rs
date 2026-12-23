@@ -14,6 +14,7 @@ pub struct HeldAction {
     /// Redacted preview of a non-empty body, shown to the person.
     pub body: Option<String>,
     digest: [u8; 32],
+    completeness: redaction::Completeness,
 }
 
 impl HeldAction {
@@ -29,11 +30,18 @@ impl HeldAction {
         hash.update([0]);
         hash.update(body);
         let digest = hash.finalize().into();
+        let (target, valid_target) = redaction::path(path);
+        let (body, completeness) = redaction::body(method, path, body);
         Self {
             method: method.to_owned(),
-            path: redaction::path(path),
-            body: redaction::body(path, body),
+            path: target,
+            body,
             digest,
+            completeness: if valid_target {
+                completeness
+            } else {
+                redaction::Completeness::Incomplete
+            },
         }
     }
 
@@ -44,6 +52,17 @@ impl HeldAction {
             path,
             body,
             digest,
+            completeness: redaction::Completeness::Incomplete,
+        }
+    }
+
+    /// Whether a fresh request can be shown well enough to hold or spend an approval.
+    /// Sensitive changes carrying a structured body also need a readable JSON preview.
+    pub fn is_previewable(&self, sensitive: bool) -> bool {
+        match self.completeness {
+            redaction::Completeness::Complete => true,
+            redaction::Completeness::SensitiveIncomplete => !sensitive,
+            redaction::Completeness::Incomplete => false,
         }
     }
 

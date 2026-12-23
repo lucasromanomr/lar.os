@@ -1,21 +1,38 @@
 //! Redacts request previews before an approval can store or expose them.
 
 mod compose;
+mod json;
 mod key;
+mod text;
 mod url;
-
-use serde_json::{Map, Value};
 
 const HIDDEN: &str = "[hidden]";
 
-pub(super) fn path(target: &str) -> String {
-    let Some((path, query)) = target.split_once('?') else {
-        return target.to_owned();
-    };
-    format!(
-        "{path}?{}",
-        query_preview(query).unwrap_or_else(|| HIDDEN.to_owned())
-    )
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) enum Completeness {
+    Complete,
+    SensitiveIncomplete,
+    Incomplete,
+}
+
+pub(super) fn path(target: &str) -> (String, bool) {
+    let (path, query) = target
+        .split_once('?')
+        .map_or((target, None), |(p, q)| (p, Some(q)));
+    if !decode_query(path).is_some_and(|path| visible_location(&path)) {
+        return (HIDDEN.to_owned(), false);
+    }
+    match query {
+        None => (path.to_owned(), true),
+        Some(query) => match query_preview(query) {
+            Some(preview) => (format!("{path}?{preview}"), true),
+            None => (format!("{path}?{HIDDEN}"), false),
+        },
+    }
+}
+
+fn visible_location(value: &str) -> bool {
+    !text::ambiguous(value) && !value.chars().any(char::is_control)
 }
 
 fn query_preview(query: &str) -> Option<String> {
@@ -26,11 +43,15 @@ fn query_preview(query: &str) -> Option<String> {
         }
         let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
         let decoded_name = decode_query(name)?;
-        decode_query(value)?;
+        let decoded_value = decode_query(value)?;
+        let secret = key::secret(&decoded_name);
+        if !visible_location(&decoded_name) || (!secret && !visible_location(&decoded_value)) {
+            return None;
+        }
         preview.push_str(name);
         if pair.contains('=') {
             preview.push('=');
-            preview.push_str(if key::secret(&decoded_name) { HIDDEN } else { value });
+            preview.push_str(if secret { HIDDEN } else { value });
         }
     }
     Some(preview)
@@ -59,120 +80,32 @@ fn hex(byte: u8) -> Option<u8> {
     }
 }
 
-pub(super) fn body(target: &str, bytes: &[u8]) -> Option<String> {
-    if bytes.is_empty() {
-        return None;
-    }
+pub(super) fn body(method: &str, target: &str, bytes: &[u8]) -> (Option<String>, Completeness) {
+    use Completeness::{Complete, Incomplete};
     let route = target.split_once('?').map_or(target, |(path, _)| path);
-    Some(json_preview(route, bytes).unwrap_or_else(|| HIDDEN.to_owned()))
-}
-
-fn json_preview(route: &str, bytes: &[u8]) -> Option<String> {
+    if (method, route) == ("PUT", "/api/v1/files/text") {
+        return match std::str::from_utf8(bytes) {
+            Ok(source) if !text::has_controls(source) => (
+                (!source.is_empty()).then(|| text::mask(source).into_owned()),
+                Complete,
+            ),
+            _ => (Some(HIDDEN.to_owned()), Incomplete),
+        };
+    }
     if matches!(
-        route,
-        "/api/v1/files/text" | "/api/v1/files/upload" | "/api/v1/settings/wallpaper"
-    ) || route.starts_with("/api/v1/files/uploads/")
+        (method, route),
+        ("POST", "/api/v1/files/upload") | ("PUT", "/api/v1/settings/wallpaper")
+    ) || (method == "PATCH" && route.starts_with("/api/v1/files/uploads/"))
     {
-        return None;
+        let size = bytes.len();
+        let unit = if size == 1 { "byte" } else { "bytes" };
+        return (Some(format!("{HIDDEN} ({size} {unit})")), Complete);
     }
-    // serde_json's default recursion limit rejects excessively nested input.
-    let mut value: Value = serde_json::from_slice(bytes).ok()?;
-    if value.is_string() {
-        return None;
+    if bytes.is_empty() {
+        return (None, Complete);
     }
-    redact_json(&mut value, route);
-    serde_json::to_string(&value).ok()
-}
-
-fn redact_json(value: &mut Value, route: &str) {
-    match value {
-        Value::Object(fields) => redact_fields(fields, route),
-        Value::Array(items) => {
-            for item in items {
-                redact_json(item, route);
-            }
-        }
-        Value::String(text) => {
-            if let Some(preview) = url::preview(text, false) {
-                *text = preview;
-            }
-        }
-        _ => {}
-    }
-}
-
-fn redact_fields(fields: &mut Map<String, Value>, route: &str) {
-    let secret_pair = ["name", "key"]
-        .iter()
-        .filter_map(|name| fields.get(*name).and_then(Value::as_str))
-        .any(key::secret);
-    for (name, value) in fields {
-        if key::secret(name)
-            || (name == "value" && secret_pair)
-            || (matches!(name.as_str(), "config" | "key") && route.starts_with("/api/v1/wireguard"))
-            || (name == "file" && route.starts_with("/api/v1/settings-transfer"))
-        {
-            if !matches!(value, Value::Null | Value::Bool(_)) {
-                *value = hidden();
-            }
-        } else {
-            match name.as_str() {
-                "env" | "environment" => redact_environment(value),
-                "compose" | "yaml" => {
-                    *value = Value::String(
-                        value
-                            .as_str()
-                            .and_then(compose::preview)
-                            .unwrap_or_else(|| HIDDEN.to_owned()),
-                    );
-                }
-                "url" if route.starts_with("/api/v1/notifications/channels") && !value.is_null() => {
-                    *value = Value::String(
-                        value
-                            .as_str()
-                            .and_then(|text| url::preview(text, true))
-                            .unwrap_or_else(|| HIDDEN.to_owned()),
-                    );
-                }
-                _ => redact_json(value, route),
-            }
-        }
-    }
-}
-
-fn redact_environment(value: &mut Value) {
-    match value {
-        Value::Object(fields) => {
-            for value in fields.values_mut() {
-                *value = hidden();
-            }
-        }
-        Value::Array(items) => {
-            for item in items {
-                match item {
-                    Value::Object(fields) => {
-                        for (name, value) in fields {
-                            if !matches!(name.as_str(), "name" | "key" | "service") || !value.is_string() {
-                                *value = hidden();
-                            }
-                        }
-                    }
-                    Value::String(text) => {
-                        *text = text
-                            .split_once('=')
-                            .map_or_else(|| HIDDEN.to_owned(), |(name, _)| format!("{name}={HIDDEN}"));
-                    }
-                    _ => *item = hidden(),
-                }
-            }
-        }
-        Value::Null => {}
-        _ => *value = hidden(),
-    }
-}
-
-fn hidden() -> Value {
-    HIDDEN.into()
+    let (preview, completeness) = json::preview(route, bytes);
+    (Some(preview), completeness)
 }
 
 #[cfg(test)]

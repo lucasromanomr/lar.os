@@ -49,8 +49,8 @@ pub async fn hold_sensitive(
     if method == Method::GET || method == Method::HEAD {
         return Ok(next.run(req).await);
     }
-    let needs_approval =
-        grant.options.confirm_all || (!grant.options.skip_approval && sensitive(&method, req.uri().path()));
+    let sensitive = sensitive(&method, req.uri().path());
+    let needs_approval = grant.options.confirm_all || (!grant.options.skip_approval && sensitive);
     if !grant.options.simulate && !needs_approval {
         return Ok(next.run(req).await);
     }
@@ -73,6 +73,12 @@ pub async fn hold_sensitive(
     let action = HeldAction::new(method.as_str(), &target, &bytes);
     if grant.options.simulate {
         return Ok(Json(simulated(action, needs_approval)).into_response());
+    }
+    if !action.is_previewable(sensitive) {
+        return Err(DomainError::forbidden_rule(
+            "approval_not_previewable",
+            "This request cannot be previewed for approval. Resend plain YAML or JSON without anchors, aliases, tags, inline content, block scalars or multi-line secret values, or ask the owner to make the change on the LarOS screen.",
+        ).into());
     }
     let id = parts
         .headers

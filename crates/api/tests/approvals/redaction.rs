@@ -25,7 +25,7 @@ fn assert_preview(object: &Value) {
     assert_eq!(object["path"], "/api/v1/links?api%4Bey=[hidden]&other=keep");
     let body: Value = serde_json::from_str(object["body"].as_str().unwrap()).unwrap();
     assert_eq!(body["title"], "Photos");
-    assert_eq!(body["url"], "https://example.com/photos");
+    assert_eq!(body["url"], "https://example.com/photos?[hidden]");
     assert!(!object.to_string().contains("approval-query-fixture"));
     assert!(!object.to_string().contains("approval-body-fixture"));
 }

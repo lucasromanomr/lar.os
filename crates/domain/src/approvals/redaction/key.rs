@@ -109,3 +109,35 @@ fn words(mut part: &str) -> impl Iterator<Item = &str> {
         Some(word)
     })
 }
+
+/// Fields that identify what an operation uses or what access it will receive.
+pub(super) fn decision(name: &str) -> bool {
+    matches!(
+        name,
+        "image"
+            | "privileged"
+            | "network_mode"
+            | "networkMode"
+            | "hostNetwork"
+            | "hostProcesses"
+            | "pid"
+            | "cap_add"
+            | "capabilities"
+            | "devices"
+            | "volumes"
+            | "ports"
+            | "source"
+            | "target"
+            | "destination"
+            | "folder"
+            | "name"
+            | "id"
+            | "path"
+            | "host"
+            | "container"
+            | "systemPaths"
+            | "sharedFolders"
+    ) || ["Path", "Id", "_path", "_id"]
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
+}

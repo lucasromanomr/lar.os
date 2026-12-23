@@ -49,6 +49,23 @@ describe("ApprovalPrompt", () => {
     render(<ApprovalPrompt />);
     expect(await screen.findByText("Save text file Notes/config.json")).toBeTruthy();
     expect(screen.getByText("[hidden]")).toBeTruthy();
+    expect(screen.getByText("Some values are hidden.")).toBeTruthy();
     expect(screen.getByText("PUT /api/v1/files/text?path=Notes%2Fconfig.json&token=[hidden]")).toBeTruthy();
+  });
+
+  it("keeps a long preview whole in a keyboard-focusable region", async () => {
+    const body = `${"x".repeat(450)}\nprivileged: true`;
+    setTransport(() => Promise.resolve(Response.json([{
+      id: 1, tokenId: 2, tokenName: "Office automation", status: "pending",
+      method: "PUT", path: "/api/v1/apps/photo/compose?token=[hidden]", body,
+      createdAt: new Date().toISOString(), decidedAt: null,
+    }])));
+    render(<ApprovalPrompt />);
+    const preview = await screen.findByRole("region", { name: "Request preview" });
+    expect(preview.textContent).toContain(body);
+    expect(preview.tabIndex).toBe(0);
+    preview.focus();
+    expect(document.activeElement).toBe(preview);
+    expect(screen.getByText("Some values are hidden.")).toBeTruthy();
   });
 });
