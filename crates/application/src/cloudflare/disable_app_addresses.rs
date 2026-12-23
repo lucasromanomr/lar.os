@@ -68,12 +68,19 @@ impl DisableAppAddresses {
         settings: &AppAddressSettings,
     ) -> Result<(), DomainError> {
         let wildcard = settings.scope.wildcard();
-        let removed_ingress = settings.created_ingress
-            && settings.tunnel_id == tunnel.tunnel_id()
-            && self
+        let removed_ingress = if settings.created_ingress && settings.tunnel_id == tunnel.tunnel_id() {
+            match self
                 .api
                 .remove_wildcard_ingress(token, tunnel, &wildcard, &settings.origin)
-                .await?;
+                .await
+            {
+                Ok(removed) => removed,
+                Err(DomainError::NotFound(_)) => false,
+                Err(error) => return Err(error),
+            }
+        } else {
+            false
+        };
 
         if let Err(error) = self.settings.clear().await {
             if removed_ingress {
@@ -109,5 +116,28 @@ impl DisableAppAddresses {
         {
             tracing::error!("could not restore wildcard ingress after disabling app addresses failed");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::app_address_tests::{CONFIRMED, disable, enable, published};
+    use super::*;
+
+    #[tokio::test]
+    async fn disable_clears_settings_and_owned_dns_after_the_remote_tunnel_disappears() {
+        let (w, chosen, _) = published("lar.example.com").await;
+        enable(&w)
+            .execute(&chosen, None, None, false, CONFIRMED)
+            .await
+            .unwrap();
+        assert_eq!(w.api.record_names(), [chosen.as_str(), "*.example.com"]);
+        w.api.ingress.lock().unwrap().clear();
+        *w.api.missing_remote_tunnel.lock().unwrap() = true;
+
+        disable(&w).execute(false).await.unwrap();
+
+        assert_eq!(w.addresses.load().await.unwrap(), None);
+        assert_eq!(w.api.record_names(), [chosen.as_str()]);
     }
 }

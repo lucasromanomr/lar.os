@@ -137,7 +137,8 @@ pub trait TunnelApi: Send + Sync {
         hostname: &str,
         service: &str,
     ) -> Result<bool, DomainError>;
-    /// Removes the unmodified wildcard rule created by LarOS. Returns whether it was removed.
+    /// Removes the unmodified wildcard rule created by LarOS. Returns whether it was removed,
+    /// or `NotFound` if the tunnel itself is gone.
     async fn remove_wildcard_ingress(
         &self,
         token: &ApiToken,

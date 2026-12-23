@@ -23,6 +23,7 @@ pub struct FakeApi {
     pub zones: Mutex<Option<Vec<Zone>>>,
     pub fail_dns_delete: Mutex<bool>,
     pub fail_ingress_remove: Mutex<bool>,
+    pub missing_remote_tunnel: Mutex<bool>,
     pub fail_after_rewrite: Mutex<bool>,
     pub rewrites_host: Mutex<bool>,
     pub clients: Mutex<Option<usize>>,
@@ -210,6 +211,9 @@ impl TunnelApi for FakeApi {
         host: &str,
         service: &str,
     ) -> Result<bool, DomainError> {
+        if *self.missing_remote_tunnel.lock().unwrap() {
+            return Err(DomainError::NotFound("Cloudflare tunnel".into()));
+        }
         if *self.fail_ingress_remove.lock().unwrap() {
             return Err(DomainError::Unavailable("cloudflare"));
         }

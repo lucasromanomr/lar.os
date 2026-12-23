@@ -7,13 +7,14 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::CloudflareTunnelApi;
+use super::transport::MissingResource;
 
 impl CloudflareTunnelApi {
     pub(super) async fn config(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Value, DomainError> {
         let req = self
             .http
             .get(format!("{}/configurations", self.tunnel_url(tunnel)));
-        let current: Configuration = self.call(req, token).await?;
+        let current: Configuration = self.call_resource(req, token, MissingResource::Tunnel).await?;
         Ok(current.config.unwrap_or_else(|| json!({})))
     }
 
@@ -46,7 +47,7 @@ impl CloudflareTunnelApi {
             .http
             .put(format!("{}/configurations", self.tunnel_url(tunnel)))
             .json(&json!({ "config": config }));
-        let _: Value = self.call(req, token).await?;
+        let _: Value = self.call_resource(req, token, MissingResource::Tunnel).await?;
         Ok(())
     }
 }

@@ -9,6 +9,27 @@ use serde::Deserialize;
 
 use super::CloudflareTunnelApi;
 
+pub(super) enum MissingResource {
+    Tunnel,
+    DnsRecord,
+}
+
+impl MissingResource {
+    fn error(&self) -> DomainError {
+        DomainError::NotFound(match self {
+            Self::Tunnel => "Cloudflare tunnel".into(),
+            Self::DnsRecord => "Cloudflare DNS record".into(),
+        })
+    }
+
+    fn matches(&self, errors: &[ApiMessage]) -> bool {
+        // 81044 identifies a missing DNS record, not a missing tunnel or zone.
+        matches!(self, Self::DnsRecord)
+            && !errors.is_empty()
+            && errors.iter().all(|error| error.code == Some(81044))
+    }
+}
+
 impl CloudflareTunnelApi {
     /// Sends the request and unwraps Cloudflare's `{success, result, errors}` envelope.
     pub(super) async fn call<T: for<'de> Deserialize<'de>>(
@@ -16,7 +37,18 @@ impl CloudflareTunnelApi {
         req: reqwest::RequestBuilder,
         token: &ApiToken,
     ) -> Result<T, DomainError> {
-        self.call_page(req, token).await.map(|(result, _)| result)
+        self.call_page(req, token, None).await.map(|(result, _)| result)
+    }
+
+    pub(super) async fn call_resource<T: for<'de> Deserialize<'de>>(
+        &self,
+        req: reqwest::RequestBuilder,
+        token: &ApiToken,
+        resource: MissingResource,
+    ) -> Result<T, DomainError> {
+        self.call_page(req, token, Some(resource))
+            .await
+            .map(|(result, _)| result)
     }
 
     pub(super) async fn list<T: for<'de> Deserialize<'de>>(
@@ -24,9 +56,11 @@ impl CloudflareTunnelApi {
         request: impl Fn() -> reqwest::RequestBuilder + Send,
         token: &ApiToken,
     ) -> Result<Vec<T>, DomainError> {
-        let (mut rows, pages) = self.call_page::<Vec<T>>(request(), token).await?;
+        let (mut rows, pages) = self.call_page::<Vec<T>>(request(), token, None).await?;
         for page in 2..=pages {
-            let (mut next, _) = self.call_page(request().query(&[("page", page)]), token).await?;
+            let (mut next, _) = self
+                .call_page(request().query(&[("page", page)]), token, None)
+                .await?;
             rows.append(&mut next);
         }
         Ok(rows)
@@ -36,6 +70,7 @@ impl CloudflareTunnelApi {
         &self,
         req: reqwest::RequestBuilder,
         token: &ApiToken,
+        resource: Option<MissingResource>,
     ) -> Result<(T, u32), DomainError> {
         let res = req
             .bearer_auth(token.expose())
@@ -49,7 +84,22 @@ impl CloudflareTunnelApi {
         if matches!(status.as_u16(), 401 | 403) {
             return Err(permission_denied());
         }
-        let body: Envelope<T> = res.json().await.map_err(|e| {
+        let body = res.json::<Envelope<T>>().await;
+        if body
+            .as_ref()
+            .is_ok_and(|body| !body.success && body.errors.iter().any(|error| error.code == Some(10000)))
+        {
+            return Err(permission_denied());
+        }
+        if let Some(resource) = resource
+            && (status == reqwest::StatusCode::NOT_FOUND
+                || body
+                    .as_ref()
+                    .is_ok_and(|body| !body.success && resource.matches(&body.errors)))
+        {
+            return Err(resource.error());
+        }
+        let body = body.map_err(|e| {
             if status.is_success() {
                 unreachable(e.to_string())
             } else {
@@ -61,7 +111,6 @@ impl CloudflareTunnelApi {
                 result,
                 body.result_info.and_then(|info| info.total_pages).unwrap_or(1),
             )),
-            _ if body.errors.iter().any(|error| error.code == Some(10000)) => Err(permission_denied()),
             _ => {
                 let message = body
                     .errors

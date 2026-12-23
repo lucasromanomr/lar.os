@@ -22,7 +22,7 @@ mod transport;
 
 use super::ingress_rules::{add_specific, hostname_of, remove_specific, remove_wildcard};
 use configuration::rules_from;
-use transport::Tunnel;
+use transport::{MissingResource, Tunnel};
 
 const API: &str = "https://api.cloudflare.com/client/v4";
 
@@ -332,14 +332,11 @@ impl TunnelApi for CloudflareTunnelApi {
         let req = self
             .http
             .delete(format!("{}/zones/{zone_id}/dns_records/{record_id}", self.api));
-        match self.call::<Value>(req, token).await {
-            Ok(_) => Ok(()),
-            // Already gone (deleted by hand in the dashboard): nothing to do.
-            Err(DomainError::External { reason, .. })
-                if reason.to_ascii_lowercase().contains("not found") =>
-            {
-                Ok(())
-            }
+        match self
+            .call_resource::<Value>(req, token, MissingResource::DnsRecord)
+            .await
+        {
+            Ok(_) | Err(DomainError::NotFound(_)) => Ok(()),
             Err(e) => Err(e),
         }
     }

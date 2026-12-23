@@ -275,4 +275,5 @@ async fn adoption_and_restore_keep_the_position_access_and_unrelated_config() {
     }
 }
 
+mod cleanup;
 mod setup;
