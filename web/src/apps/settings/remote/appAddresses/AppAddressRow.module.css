@@ -9,6 +9,8 @@
 
 .name,
 .address {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   unicode-bidi: isolate;
 }
 
@@ -17,15 +19,33 @@
   text-decoration: underline;
 }
 
+.hostname {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  /* Breaks inside a name only when that part alone is wider than the line. */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
 .preview {
   color: var(--label-2);
   font-size: var(--text-footnote);
-  overflow-wrap: anywhere;
 }
 
 .notice {
   color: var(--label-2);
   font-size: var(--text-footnote);
+}
+
+.handMadeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
+  overflow-wrap: anywhere;
 }
 
 .handMade {
@@ -40,4 +60,26 @@
   flex: 1;
   min-inline-size: 0;
   flex-direction: column;
+}
+
+.handMade > button {
+  flex: none;
+}
+
+.automatic {
+  align-self: flex-end;
+}
+
+.help {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.guidance:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-footnote);
 }

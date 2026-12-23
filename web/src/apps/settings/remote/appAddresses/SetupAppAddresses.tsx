@@ -5,24 +5,24 @@ import type { AppAddressSetupDto } from "@/api/generated/AppAddressSetupDto";
 import { appAddressesApi } from "@/api/remoteAccess";
 import { Button, Dialog, Select, Spinner, TextField } from "@/design";
 import { t } from "@/i18n";
-import { errorMessageKey } from "../../errorMessage";
 import { useAction } from "../../useAction";
 import { useResource } from "../../useResource";
 import styles from "../Remote.module.css";
-import { cloudflareCredentialErrorKey } from "../cloudflare/cloudflareCredentialError";
 import { normalizeHostname } from "../status";
 import { readAddresses } from "./addressResource";
 import { ExposureNotice } from "./ExposureNotice";
+import { AddressHostname } from "./AddressHostname";
+import { addressConnectionErrorKey, addressErrorKey } from "./addressErrors";
 import { useAddressPreview } from "./useAddressPreview";
 
 type Callbacks = { onDone: () => void; onNotNow: () => void; credential?: CloudflareCredentialDto };
 const loadSetup = () => readAddresses(appAddressesApi.setup);
 
-/** Guided setup that can be mounted by any flow once it has saved both credentials. */
+/** Guided setup that can be mounted once Cloudflare is connected. */
 export function SetupAppAddresses(callbacks: Callbacks) {
   const data = useResource(loadSetup);
   if (data.data?.value) return <SetupForm data={data.data.value} {...callbacks} />;
-  const key = cloudflareCredentialErrorKey(data.data?.code, callbacks.credential ?? "none");
+  const key = addressConnectionErrorKey(data.data?.code, callbacks.credential);
   const error = key ? t(key) : data.data?.error;
   return <Dialog open focusTitle title={t("appAddresses.setup")} onOpenChange={(open) => !open && callbacks.onNotNow()}
     actions={<>
@@ -38,10 +38,7 @@ function SetupForm({ data, onDone, onNotNow, credential = "none" }: Callbacks & 
   const [zone, setZone] = useState(initial?.zone ?? "");
   const [typed, setTyped] = useState(initial?.proposal?.hostname ?? "");
   const [resolved, setResolved] = useState<{ name: string; service: string | null }>();
-  const action = useAction((error) => {
-    const key = error instanceof ApiError ? cloudflareCredentialErrorKey(error.code, credential) : undefined;
-    return key ?? errorMessageKey(error);
-  });
+  const action = useAction((error) => addressErrorKey(error, credential));
   const choice = data.zones.find((item) => item.zone === zone);
   const name = normalizeHostname(typed);
   const contains = (candidate: string) => Boolean(name && (name === candidate || name.endsWith(`.${candidate}`)));
@@ -51,7 +48,7 @@ function SetupForm({ data, onDone, onNotNow, credential = "none" }: Callbacks & 
   const service = resolved && resolved.name === name ? resolved.service : proposal?.kind === "handMade" ? proposal.service : undefined;
   const ready = !data.missingTunnel && !data.missingToken;
   const preview = useAddressPreview(name, ready && choice?.supported && inZone ? zone : null);
-  const previewKey = cloudflareCredentialErrorKey(preview?.code, credential);
+  const previewKey = addressConnectionErrorKey(preview?.code, credential);
   const busy = action.busy !== null;
 
   const select = (next: string) => {
@@ -91,7 +88,7 @@ function SetupForm({ data, onDone, onNotNow, credential = "none" }: Callbacks & 
       {ready && data.zones.length === 0 && <p className={styles.note}>{t("appAddresses.noZones")}</p>}
       {data.zones.length > 1 && <Select label={t("appAddresses.zone")} value={zone} onChange={select} disabled={busy}
         options={[{ value: "", label: t("appAddresses.chooseZone") }, ...data.zones.map((item) => ({ value: item.zone, label: item.zone }))]} />}
-      {data.zones.length === 1 && <p className={styles.note}>{t("appAddresses.selectedZone", { zone })}</p>}
+      {data.zones.length === 1 && <p className={styles.note}>{t("appAddresses.selectedZone")} <AddressHostname hostname={zone} /></p>}
       {choice && !choice.supported && <p role="status" className={styles.note}>{t("appAddresses.unsupported")}</p>}
       {choice?.supported && <>
         <TextField autoComplete="off" autoCapitalize="none" spellCheck={false} label={t("appAddresses.name")}
@@ -101,7 +98,7 @@ function SetupForm({ data, onDone, onNotNow, credential = "none" }: Callbacks & 
           {name && inZone && !preview && <Spinner label={t("appAddresses.previewLoading")} />}
           {preview?.error && <p role="alert" className={styles.error}>{previewKey ? t(previewKey) : preview.error}</p>}
           {preview?.value && <><p>{t("appAddresses.preview")}</p>
-            <ul>{preview.value.map((example) => <li key={example.appId}><bdi>{example.hostname}</bdi></li>)}</ul></>}
+            <ul>{preview.value.map((example) => <li key={example.appId}><AddressHostname hostname={example.hostname} /></li>)}</ul></>}
         </div>
         <ExposureNotice service={service} />
       </>}

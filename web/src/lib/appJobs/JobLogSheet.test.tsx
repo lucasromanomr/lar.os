@@ -42,6 +42,9 @@ it.each(["available", "disabled", "missing"] as const)("shows the public link in
     const query = { name: t("appAddresses.rows.open") };
     const link = state === "available" ? await screen.findByRole("link", query) : screen.queryByRole("link", query);
     expect(link?.getAttribute("href") ?? null).toBe(state === "available" ? "https://tv.example.com" : null);
+    const address = link?.previousElementSibling;
+    expect(address?.textContent ?? null).toBe(state === "available" ? "tv.example.com" : null);
+    expect(address?.querySelectorAll("wbr").length ?? 0).toBe(state === "available" ? 2 : 0);
   } finally {
     read.mockRestore();
   }

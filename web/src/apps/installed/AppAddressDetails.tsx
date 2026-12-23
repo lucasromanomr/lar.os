@@ -30,9 +30,9 @@ export function AppAddressDetails({ app }: { app: AppDto }) {
     }} />}
     {admin && !addresses.data && !addresses.failed && <ListRow title={<Spinner label={t("appAddresses.loading")} />} />}
     {admin && !row && (addresses.data?.error || addresses.failed) &&
-      <ListRow title={<span role="alert">{addresses.data?.error ?? t("common.loadFailed")}</span>}
+      <ListRow multiline title={<span role="alert">{addresses.data?.error ?? t("common.loadFailed")}</span>}
         trailing={<Button size="sm" onClick={() => void addresses.reload()}>{t("common.retry")}</Button>} />}
-    {admin && data && !data.handMadeKnown && <ListRow title={<span className={styles.notice}>{t("appAddresses.rows.handMadeUnknown")}</span>} />}
-    {admin && data && !row && <ListRow title={t("appAddresses.rows.unavailable")} />}
+    {admin && data && !data.handMadeKnown && <ListRow multiline title={<span className={styles.notice}>{t("appAddresses.rows.handMadeUnknown")}</span>} />}
+    {admin && data && !row && <ListRow multiline title={t("appAddresses.rows.unavailable")} />}
   </ListGroup>;
 }

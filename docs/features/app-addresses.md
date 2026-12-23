@@ -4,13 +4,13 @@ App addresses give installed HTTP apps their own public HTTPS names through a Cl
 
 ## Set up
 
-1. In **Settings → Remote access**, save the Cloudflare tunnel token and the Cloudflare API token. Either order works. Saving the second credential offers **Set up addresses**.
-2. Select a zone and review the suggested LarOS name. LarOS prefers its existing publication, then a rule created in the Cloudflare dashboard, then a new name such as `laros.example.com`. You can edit the name and preview a few addresses before accepting.
+1. In **Settings → Remote access**, connect to Cloudflare. LarOS offers **Set up addresses** once the connection is ready.
+2. Select a domain and review the suggested LarOS name. LarOS prefers its existing publication, then a rule created in the Cloudflare dashboard, then a new name such as `laros.example.com`. You can edit the name and preview a few addresses before accepting.
 3. Confirm that apps will be reachable from the internet behind LarOS sign-in. Adopting a dashboard rule changes its origin to LarOS over loopback, keeping its other settings. The connector must be running on the LarOS machine and be the only connected connector.
 
-**Not now** leaves the feature off. You can return through **App addresses**, under **Public names**. Turning off automatic addresses keeps the LarOS name published, including a name created or adopted during setup. Turn off app addresses before unpublishing the chosen name.
+**Not now** leaves the feature off. You can return through **App addresses**, immediately after the Cloudflare group and before **Public names**. Turning off automatic addresses keeps the LarOS name published, including a name created or adopted during setup. Turn off app addresses before unpublishing the chosen name.
 
-Cloudflare Access rules on the LarOS name do not cover the automatic app addresses. LarOS sign-in protects those addresses. To apply Cloudflare Access as well, configure it for `*.<zone>` in Cloudflare.
+The setup and enable dialogs keep the internet exposure confirmation and any change to an existing name visible. **Learn more** opens guidance on Cloudflare Access, upload limits, phone apps and Home Assistant. Cloudflare Access rules on the LarOS name do not cover automatic app addresses. LarOS sign-in protects those addresses. To apply Cloudflare Access as well, configure it for `*.<zone>` in Cloudflare.
 
 ## Per-app names
 
@@ -24,9 +24,9 @@ Saving or previewing a custom label checks for specific DNS records and specific
 
 ## In Settings
 
-Open **Settings → Remote access → App addresses** to see the address and state of every installed app. The same row is available in the app’s details. Use the row’s actions to open or copy an address, edit its name, or turn it on or off. A published app links to **Public names**. Names made on Cloudflare appear below the LarOS address in both places. Open or copy each name from its own line. Change those names on Cloudflare. When Cloudflare cannot be reached, the list reports that those addresses could not be checked.
+Open **Settings → Remote access → App addresses** to see the address and state of every installed app. The same row is available in the app’s details. Use the row’s actions to open or copy an address or turn it on or off. Choose **Edit** when the row has room, or **Edit address** in its actions menu when space is tight. A published app links to **Public names**. Names made on Cloudflare appear below the LarOS address in both places. Open or copy each name from its own line. Change those names on Cloudflare. When Cloudflare cannot be reached, the list reports that those addresses could not be checked.
 
-The edit dialog shows the fixed end of the address beside the name and updates the preview as you type. **Save** checks the name and applies it. **Back to automatic** restores the app’s automatic address. Update links and apps that used the old address after changing it or turning it off. A successful install shows its address and an **Open** link when app addresses are on and the app has an address.
+The edit dialog shows the fixed end of the address beside the name and updates the preview as you type. **Back to automatic**, next to the field, restores the app’s automatic address. The footer contains **Cancel** and **Save**. **Save** checks the name and applies it. Update links and apps that used the old address after changing it or turning it off. A successful install shows its address and an **Open** link when app addresses are on and the app has an address.
 
 The editor uses the domain from the saved configuration, including when no automatic address is available. Member details can show the LarOS address for an app the member can access, including from the local network. The local Open action still uses the local app page.
 

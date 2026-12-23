@@ -69,6 +69,10 @@ export function RemoteAccessPage() {
   return (
     <div className={pageStyles.page}>
       <TunnelGroup tunnel={tunnel} onSaved={saved} onKeySaved={tokenSaved} />
+      {connected && <>
+        <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />
+        <PublicationsGroup key={publicationsVersion} routes={appRoutes} apiTokenConfigured={ready} onChanged={changed} />
+      </>}
       <LocalHttpsGroup />
       <DomainGroup cloudflareReady={cloudflareReady} />
       <DdnsGroup />
@@ -76,10 +80,6 @@ export function RemoteAccessPage() {
       {tailscale.data?.state === "running" && tailscale.data.dnsName && (
         <ExposuresGroup dnsName={tailscale.data.dnsName} routes={appRoutes} />
       )}
-      {connected && <>
-        <PublicationsGroup key={publicationsVersion} routes={appRoutes} apiTokenConfigured={ready} onChanged={changed} />
-        <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />
-      </>}
       {setup && ready && !addresses.data?.value?.enabled && <SetupAppAddresses credential={tunnel.data?.credential}
         onNotNow={() => setSetup(false)}
         onDone={() => { setSetup(false); setPublicationsVersion((version) => version + 1); changed(); }} />}

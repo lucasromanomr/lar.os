@@ -47,7 +47,9 @@ it("previews locally, submits by keyboard and restores focus when the dialog clo
   await user.clear(input);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: t("common.save") }).disabled).toBe(true);
   await user.type(input, "TV");
-  expect(screen.getByText(t("appAddresses.rows.preview", { address: "https://tv.example.com" }))).toBeTruthy();
+  const address = screen.getByText(t("appAddresses.rows.preview"));
+  expect(address.textContent).toBe(`${t("appAddresses.rows.preview")} https://tv.example.com`);
+  expect(address.querySelectorAll("wbr")).toHaveLength(2);
   expect(preview).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
   expect(screen.getByText(t("appAddresses.rows.changeWarning"))).toBeTruthy();
@@ -82,7 +84,15 @@ it("offers the automatic name again, and confirms turning off with the same cons
   const reset = vi.spyOn(appAddressesApi, "resetName").mockResolvedValue(undefined);
   const enabled = vi.spyOn(appAddressesApi, "setEnabled").mockResolvedValue(undefined);
   const changed = row({ label: "tv", custom: true, hostname: "tv.example.com" });
-  await edit(user);
+  const input = await edit(user);
+  const automatic = screen.getByRole<HTMLButtonElement>("button", { name: t("appAddresses.rows.automatic") });
+  const cancel = screen.getByRole("button", { name: t("common.cancel") });
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: t("common.save") });
+  expect(automatic.closest("form")).toBe(input.form);
+  expect(automatic.type).toBe("button");
+  expect(save.form).toBe(input.form);
+  expect(save.parentElement).toBe(cancel.parentElement);
+  expect(save.parentElement?.contains(automatic)).toBe(false);
   await user.click(screen.getByRole("button", { name: t("appAddresses.rows.automatic") }));
   await waitFor(() => expect(reset).toHaveBeenCalledWith("notes"));
   await waitFor(() => expect(document.activeElement).toBe(trigger()));
@@ -146,6 +156,9 @@ it("takes the person to public names from a published row", () => {
     return <output>{useSettingsRequest().anchor}</output>;
   }
   row({ state: "published", hostname: "photos.example.com" });
+  const address = screen.getByRole("link", { name: "photos.example.com" });
+  expect(address.textContent).toBe("photos.example.com");
+  expect(address.querySelectorAll("wbr")).toHaveLength(2);
   render(<SettingsTarget />);
   fireEvent.click(screen.getByRole("link", { name: t("settings.remote.publications") }));
   expect(screen.getByText("settings.remote.publications")).toBeTruthy();

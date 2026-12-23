@@ -7,5 +7,4 @@
   padding-inline: var(--space-2);
   color: var(--label-2);
   font-size: var(--text-footnote);
-  overflow-wrap: anywhere;
 }

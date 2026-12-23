@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import type { AppAddressesDto } from "@/api/generated/AppAddressesDto";
@@ -43,7 +43,10 @@ it("shows the hand-made route, Access and a translated rule error without closin
   fireEvent.click(screen.getByRole("switch"));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: manual } });
   expect(screen.getByText(t("appAddresses.adopt", { service: "http://192.168.0.2:3000" }))).toBeTruthy();
-  expect(screen.getByText(t("appAddresses.access"))).toBeTruthy();
+  const dialog = within(screen.getByRole("dialog"));
+  const disclosure = dialog.getByRole("button", { name: t("appAddresses.learnMore") });
+  expect(disclosure.getAttribute("aria-expanded")).toBe("false");
+  expect(dialog.getByText(t("appAddresses.access")).closest("[hidden]")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: t("appAddresses.enable") }));
   expect((await screen.findByRole("alert")).textContent).toBe(t("errors.appAddressesMultipleConnectors"));
   expect(enable).toHaveBeenCalledWith({ hostname: manual, confirmExposure: true, confirmAdoption: true });
@@ -98,5 +101,6 @@ it("opens the name editor even when no managed address reveals the configured do
   await user.click(screen.getByRole("menuitem", { name: t("appAddresses.rows.edit") }));
   const input = await screen.findByRole("textbox", { name: t("appAddresses.rows.name") });
   await user.type(input, "tv");
-  expect(screen.getByText(t("appAddresses.rows.preview", { address: "https://tv.home.example.com" }))).toBeTruthy();
+  expect(screen.getByText(t("appAddresses.rows.preview")).textContent)
+    .toBe(`${t("appAddresses.rows.preview")} https://tv.home.example.com`);
 });

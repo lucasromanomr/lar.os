@@ -5,6 +5,7 @@ import { Button, Dialog, TextField } from "@/design";
 import { t } from "@/i18n";
 import { useAction } from "../../useAction";
 import formStyles from "../Remote.module.css";
+import { AddressHostname } from "./AddressHostname";
 import { typedName, type AddressRow } from "./addressPresentation";
 import styles from "./AppAddressRow.module.css";
 
@@ -43,7 +44,6 @@ export function AddressEditDialog({ row, suffix, returnFocus, onClose, onSaved }
     description={t("appAddresses.rows.changeWarning")} returnFocus={returnFocus}
     onOpenChange={(open) => { if (!open && !busy) onClose(); }}
     actions={<>
-      {row.label && <Button variant="plain" disabled={busy} onClick={() => void save(true)}>{t("appAddresses.rows.automatic")}</Button>}
       <Button disabled={busy} onClick={onClose}>{t("common.cancel")}</Button>
       <Button variant="primary" type="submit" form={form} disabled={!canSave}>
         {t(busy ? "appAddresses.saving" : "common.save")}
@@ -51,11 +51,14 @@ export function AddressEditDialog({ row, suffix, returnFocus, onClose, onSaved }
     </>}>
     <form id={form} className={formStyles.form} onSubmit={(event) => { event.preventDefault(); void save(false); }}>
       <TextField label={t("appAddresses.rows.name")} name="app-address-name" ref={input}
-        suffix={<bdi>{suffix}</bdi>} autoComplete="off" autoCapitalize="none" spellCheck={false}
+        suffix={<AddressHostname hostname={suffix} />} autoComplete="off" autoCapitalize="none" spellCheck={false}
         value={value} disabled={busy} error={action.error ?? undefined}
         onChange={(event) => { setValue(event.currentTarget.value); action.clearError(); }} />
+      {row.label && <Button className={styles.automatic} variant="plain" disabled={busy} onClick={() => void save(true)}>
+        {t("appAddresses.rows.automatic")}
+      </Button>}
       <p className={styles.preview} aria-live="polite">
-        {name && t("appAddresses.rows.preview", { address: `https://${name}${suffix}` })}
+        {name && <>{t("appAddresses.rows.preview")} <AddressHostname hostname={`${name}${suffix}`} prefix="https://" /></>}
       </p>
     </form>
   </Dialog>;

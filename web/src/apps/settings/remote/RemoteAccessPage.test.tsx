@@ -106,6 +106,14 @@ it("does not offer setup when app addresses are already on", async () => {
   expect(setup).not.toHaveBeenCalled();
 });
 
+it("places app addresses directly after Cloudflare and before public names", async () => {
+  fixtures(true);
+  render(<RemoteAccessPage />);
+  const address = (await screen.findByRole("heading", { name: t("appAddresses.title") })).closest("section");
+  expect(address?.previousElementSibling?.getAttribute("data-anchor")).toBe("settings.remote.tunnel");
+  expect(address?.nextElementSibling?.querySelector("[data-anchor]")?.getAttribute("data-anchor")).toBe("settings.remote.publications");
+});
+
 it("shows the selected name's unpublish refusal", async () => {
   fixtures(true);
   vi.mocked(cloudflareApi.publications).mockResolvedValue([{

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import type { AppAddressSetupDto } from "@/api/generated/AppAddressSetupDto";
@@ -38,7 +38,7 @@ it.each([
   expect((await enter()).value).toBe(name);
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.getByText(t("appAddresses.exposure"))).toBeTruthy();
-  expect(Boolean(screen.queryByText(t("appAddresses.access")))).toBe(proposal.kind === "handMade");
+  expect(screen.getByText(t("appAddresses.access")).closest("[hidden]")).toBeTruthy();
   expect(Boolean(screen.queryByText(t("appAddresses.adopt", { service })))).toBe(proposal.kind === "handMade");
   expect(enable).not.toHaveBeenCalled();
   activate();
@@ -46,7 +46,7 @@ it.each([
   expect(enable).toHaveBeenCalledWith({ hostname: name, confirmExposure: true, confirmAdoption: proposal.kind === "handMade", createName: proposal.kind === "new" });
 });
 
-it("offers a picker for several zones and makes unsupported zones clear", async () => {
+it("offers a picker for several domains and makes unsupported domains clear", async () => {
   const data = one();
   const { enable, onNotNow } = setup({ ...data, zones: [...data.zones, { zone: "other.example.com", supported: false, proposal: null }] });
   const picker = await screen.findByRole("combobox", { name: t("appAddresses.zone") });
@@ -60,7 +60,7 @@ it("offers a picker for several zones and makes unsupported zones clear", async 
   expect(enable).not.toHaveBeenCalled();
 });
 
-it("explains the absence of zones and makes no writes", async () => {
+it("explains the absence of domains and makes no writes", async () => {
   const { enable } = setup({ ...one(), zones: [] });
   expect(await screen.findByText(t("appAddresses.noZones"))).toBeTruthy();
   expect(enable).not.toHaveBeenCalled();
@@ -77,7 +77,8 @@ it.each([
   ["app_addresses_multiple_connectors", "errors.appAddressesMultipleConnectors"],
   ["app_addresses_adoption_dns", "errors.appAddressesAdoptionDns"],
   ["app_addresses_ingress_host_override", "errors.appAddressesIngressHostOverride"],
-  ["cloudflare_token_permission", "errors.cloudflareTokenPermission"],
+  ["cloudflare_token_missing", "appAddresses.needsCredentials"],
+  ["cloudflare_token_permission", "cloudflareConnect.keyAccess"],
   ["cloudflare_unreachable", "errors.cloudflareUnreachable"],
 ] as const)("keeps what was typed when the server returns %s", async (code, key) => {
   const { enable, onDone } = setup();
@@ -109,6 +110,7 @@ it("debounces edits and ignores a previous preview that arrives after the curren
   expect(preview).toHaveBeenCalledTimes(2);
   expect(preview.mock.calls[0]?.[2]?.aborted).toBe(true);
   await act(async () => resolve([{ appId: "notes", hostname: "notes-one.example.com", sample: true }]));
-  expect(screen.queryByText("notes-one.example.com")).toBeNull();
-  expect(screen.getByText("notes-two.example.com")).toBeTruthy();
+  const example = within(screen.getByRole("list")).getByRole("listitem");
+  expect(example.textContent).toBe("notes-two.example.com");
+  expect(example.querySelectorAll("wbr")).toHaveLength(3);
 });

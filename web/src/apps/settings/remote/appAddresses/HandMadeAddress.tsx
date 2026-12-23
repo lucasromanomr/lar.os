@@ -3,6 +3,7 @@ import { IconButton } from "@/design";
 import { Copy } from "@/design/icons";
 import { t } from "@/i18n";
 import { copyText } from "@/lib/clipboard/copyText";
+import { AddressHostname } from "./AddressHostname";
 import { addressOpenUrl } from "./addressPresentation";
 import styles from "./AppAddressRow.module.css";
 
@@ -12,11 +13,13 @@ export function HandMadeAddress({ hostname, webPath }: { hostname: string; webPa
   const address = `https://${hostname}`;
   return <span className={styles.handMade}>
     <span className={styles.handMadeText}>
-      <a className={styles.address} href={addressOpenUrl(address, webPath)} target="_blank" rel="noopener noreferrer">{hostname}</a>
+      <a className={styles.address} href={addressOpenUrl(address, webPath)} aria-label={hostname} target="_blank" rel="noopener noreferrer">
+        <AddressHostname hostname={hostname} />
+      </a>
       <span className={styles.notice}>{t("appAddresses.rows.handMade")}</span>
       {copy && <span role="status">{t(copy === "ok" ? "appAddresses.rows.copied" : "appAddresses.rows.copyFailed")}</span>}
     </span>
-    <IconButton variant="ghost" size="sm" label={t("appAddresses.rows.copyNamed", { hostname })}
+    <IconButton variant="ghost" label={t("appAddresses.rows.copyNamed", { hostname })}
       onClick={(event) => { void copyText(address, event.currentTarget).then((ok) => setCopy(ok ? "ok" : "error")); }}>
       <Copy aria-hidden="true" />
     </IconButton>

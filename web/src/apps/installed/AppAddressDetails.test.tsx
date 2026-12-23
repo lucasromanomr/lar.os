@@ -72,3 +72,14 @@ it("shows the allowed LarOS display address to a member on the local network", a
   expect(read).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: t("settings.remote.publications") })).toBeNull();
 });
+
+it("shows the full Cloudflare notice with the app's address when the names could not be checked", async () => {
+  vi.spyOn(appAddressesApi, "read").mockResolvedValue({
+    enabled: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
+    apps: [fixture], handMadeKnown: false,
+  });
+  render(<AppAddressDetails app={app} />);
+  const notice = await screen.findByText(t("appAddresses.rows.handMadeUnknown"));
+  expect(notice.closest("li")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "notes-home.example.com" })).toBeTruthy();
+});

@@ -21,7 +21,7 @@ export function TextField({ label, hideLabel, error, suffix, className, id, auto
   const suffixId = `${inputId}-suffix`;
   const input = <input
     id={inputId}
-    className={cx(styles.input, "sq")}
+    className={cx(styles.input, suffix ? styles.suffixInput : "sq")}
     {...rest}
     autoFocus={autoFocus && !touchScreen()}
     aria-invalid={error ? true : rest["aria-invalid"]}

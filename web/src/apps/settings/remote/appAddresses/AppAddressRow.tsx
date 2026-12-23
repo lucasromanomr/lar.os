@@ -2,13 +2,14 @@ import { useRef, useState, type MouseEvent } from "react";
 import { apiErrorKey } from "@/api/errorKey";
 import { appAddressesApi } from "@/api/remoteAccess";
 import { requestOpenApp } from "@/apps/openRequests";
-import { AppIcon, Button, Dialog, IconButton, LinkButton, ListRow, Menu, type MenuItem } from "@/design";
+import { AppIcon, Button, Dialog, IconButton, LinkButton, ListRow, Menu, useElementWidth, type MenuItem } from "@/design";
 import { Ellipsis, Package } from "@/design/icons";
 import { t } from "@/i18n";
 import { copyText } from "@/lib/clipboard/copyText";
 import { openSettingsPage } from "../../navigation";
 import { useAction } from "../../useAction";
 import { AddressEditDialog } from "./AddressEditDialog";
+import { AddressHostname } from "./AddressHostname";
 import { HandMadeAddress } from "./HandMadeAddress";
 import { addressOpenUrl, canName, type AddressRow } from "./addressPresentation";
 import styles from "./AppAddressRow.module.css";
@@ -33,13 +34,17 @@ function publicNames(event: MouseEvent<HTMLAnchorElement>) {
 
 /** The same address controls in Remote access and in the installed app's details. */
 export function AppAddressRow({ row, suffix, manage, onChanged, webPath }: Props) {
+  const rowElement = useRef<HTMLLIElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [dialog, setDialog] = useState<"edit" | "off" | null>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<"edit-menu" | "edit-button" | "off" | null>(null);
   const [copy, setCopy] = useState<"ok" | "error" | null>(null);
   const action = useAction((error) => apiErrorKey(error, {}, "appAddresses.rows.saveFailed"));
   const url = row.hostname ? `https://${row.hostname}` : null;
   const openUrl = url ? addressOpenUrl(url, webPath) : null;
   const editable = manage && canName(row);
+  const wide = useElementWidth(rowElement) >= 480;
+  const inlineEdit = editable && Boolean(suffix) && wide;
   const busy = action.busy !== null;
   const items: MenuItem[] = [];
   const openDialog = (next: typeof dialog) => {
@@ -57,7 +62,7 @@ export function AppAddressRow({ row, suffix, manage, onChanged, webPath }: Props
       void copyText(url).then((ok) => setCopy(ok ? "ok" : "error"));
     } });
   }
-  if (editable && suffix) items.push({ label: t("appAddresses.rows.edit"), onSelect: () => openDialog("edit") });
+  if (editable && suffix && !wide) items.push({ label: t("appAddresses.rows.edit"), onSelect: () => openDialog("edit-menu") });
   if (manage && row.state === "active") {
     items.push({ label: t("appAddresses.rows.turnOff"), danger: true, onSelect: () => openDialog("off") });
   }
@@ -66,11 +71,16 @@ export function AppAddressRow({ row, suffix, manage, onChanged, webPath }: Props
   }
 
   const state = row.reason === "conflict" || row.reason === "featureOff" ? row.reason : row.state;
+  const published = row.state === "published" && manage;
+  const returnToMenu = dialog === "edit-menu" && items.length > 0;
   return <>
-    <ListRow leading={<AppIcon icon={Package} tone="graphite" size={32} src={row.icon} />}
+    <ListRow ref={rowElement} multiline stackTrailing={published}
+      leading={<AppIcon icon={Package} tone="graphite" size={32} src={row.icon} />}
       title={<bdi className={styles.name}>{row.name}</bdi>}
       subtitle={<span className={styles.details}>
-        {openUrl && <a className={styles.address} href={openUrl} target="_blank" rel="noopener noreferrer">{row.hostname}</a>}
+        {openUrl && row.hostname && <a className={styles.address} href={openUrl} aria-label={row.hostname} target="_blank" rel="noopener noreferrer">
+          <AddressHostname hostname={row.hostname} />
+        </a>}
         <span>{t(`appAddresses.rows.state.${state}`)}</span>
         {row.ignoredLabel && manage && <span className={styles.notice}>
           {t(row.state === "active" ? "appAddresses.rows.ignored" : "appAddresses.rows.ignoredUnavailable", { name: row.ignoredLabel })}
@@ -78,14 +88,21 @@ export function AppAddressRow({ row, suffix, manage, onChanged, webPath }: Props
         {editable && !suffix && <span className={styles.notice}>{t("appAddresses.rows.domainUnavailable")}</span>}
         {copy && <span role="status">{t(copy === "ok" ? "appAddresses.rows.copied" : "appAddresses.rows.copyFailed")}</span>}
         {action.error && !dialog && <span role="alert">{action.error}</span>}
-        {row.handMadeHostnames.map((host) => <HandMadeAddress key={host} hostname={host} webPath={webPath} />)}
       </span>}
-      trailing={row.state === "published" && manage
+      details={row.handMadeHostnames.length > 0 && <div className={styles.handMadeList}>
+        {row.handMadeHostnames.map((host) => <HandMadeAddress key={host} hostname={host} webPath={webPath} />)}
+      </div>}
+      trailing={published
         ? <LinkButton size="sm" variant="plain" href={`/?open=settings#${PUBLIC_NAMES}`} onClick={publicNames}>{t(PUBLIC_NAMES)}</LinkButton>
-        : items.length ? <Menu align="end" items={items} trigger={<IconButton ref={trigger} variant="ghost"
-          label={t("appAddresses.rows.actions", { app: row.name })}><Ellipsis aria-hidden="true" /></IconButton>} /> : undefined}
+        : inlineEdit || items.length > 0 ? <>
+          {inlineEdit && <Button ref={editButton} size="sm" variant="plain" aria-label={t("appAddresses.rows.editNamed", { app: row.name })}
+            onClick={() => openDialog("edit-button")}>{t("appAddresses.rows.editButton")}</Button>}
+          {items.length > 0 && <Menu align="end" items={items} trigger={<IconButton ref={trigger} variant="ghost"
+            label={t("appAddresses.rows.actions", { app: row.name })}><Ellipsis aria-hidden="true" /></IconButton>} />}
+        </> : undefined}
     />
-    {dialog === "edit" && suffix && <AddressEditDialog row={row} suffix={suffix} returnFocus={trigger}
+    {dialog && dialog !== "off" && suffix && <AddressEditDialog row={row} suffix={suffix}
+      returnFocus={returnToMenu || !inlineEdit ? trigger : editButton}
       onClose={() => setDialog(null)} onSaved={() => { setDialog(null); onChanged?.(); }} />}
     {dialog === "off" && <Dialog open title={t("appAddresses.rows.offTitle", { app: row.name })}
       description={[t("appAddresses.rows.changeWarning"),

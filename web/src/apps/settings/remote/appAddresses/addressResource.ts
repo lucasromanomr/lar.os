@@ -4,8 +4,10 @@ import { useAppsOverview } from "@/lib/appJobs/useAppsOverview";
 import { useResource } from "../../useResource";
 import { ApiError } from "@/api/client";
 import { apiErrorText } from "@/api/errorKey";
+import { t } from "@/i18n";
 import type { AppAddressesDto } from "@/api/generated/AppAddressesDto";
 import { appAddressesApi } from "@/api/remoteAccess";
+import { addressConnectionErrorKey } from "./addressErrors";
 
 export type ReadResult<T> = { value: T; error: null; code?: never } | { value: null; error: string; code?: string };
 
@@ -14,7 +16,9 @@ export async function readAddresses<T>(read: () => Promise<T>): Promise<ReadResu
   try {
     return { value: await read(), error: null };
   } catch (error) {
-    return { value: null, error: apiErrorText(error, {}, "settings.error.generic"), ...(error instanceof ApiError && { code: error.code }) };
+    const code = error instanceof ApiError ? error.code : undefined;
+    const connection = addressConnectionErrorKey(code);
+    return { value: null, error: connection ? t(connection) : apiErrorText(error, {}, "settings.error.generic"), code };
   }
 }
 
