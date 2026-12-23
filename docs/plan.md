@@ -112,6 +112,7 @@ Functions the server can provide locally.
 | — | Photos with search and faces (Immich ML container) | Apps and Store |
 | — | Virtual machines (libvirt) ✅: support check, list, power, delete, create (ISO, Home Assistant OS), browser console | Apps and Store |
 | — | MCP with per-agent keys and action approval (API tokens, MCP, approvals 🔄) | Core |
+| — | Credential redaction for approval previews and cleanup of stored payloads ✅ | Core |
 
 ## Stage 7: Migration 🔄
 | Track | Front | Status |

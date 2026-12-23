@@ -1,13 +1,17 @@
+//! The stored preview and exact fingerprint of a request awaiting approval.
+
 use sha2::{Digest, Sha256};
 
-/// The change a token asked for, exactly: what is allowed is this request and no other.
+use super::redaction;
+
+/// The redacted preview of a change and the fingerprint of the original request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldAction {
     /// `POST`, `PUT`, `PATCH`, `DELETE`.
     pub method: String,
-    /// Path and query, as sent.
+    /// Path and query with credential values redacted.
     pub path: String,
-    /// The body, when it was text (JSON); shown to the person.
+    /// Redacted preview of a non-empty body, shown to the person.
     pub body: Option<String>,
     digest: [u8; 32],
 }
@@ -24,12 +28,12 @@ impl HeldAction {
         hash.update(path.as_bytes());
         hash.update([0]);
         hash.update(body);
-        let text = (!body.is_empty()).then(|| String::from_utf8_lossy(body).into_owned());
+        let digest = hash.finalize().into();
         Self {
             method: method.to_owned(),
-            path: path.to_owned(),
-            body: text,
-            digest: hash.finalize().into(),
+            path: redaction::path(path),
+            body: redaction::body(path, body),
+            digest,
         }
     }
 
@@ -73,5 +77,17 @@ mod tests {
             HeldAction::new("POST", "/x", b"{\"a\":2}").digest()
         );
         assert_eq!(a.body, None);
+    }
+
+    #[test]
+    fn fingerprint_retains_the_original_format_after_redaction() {
+        let target = "/api/v1/network/confirm?token=query-fixture";
+        let body = br#"{ "token": "body-fixture" }"#;
+        let encoded = b"POST\0/api/v1/network/confirm?token=query-fixture\0{ \"token\": \"body-fixture\" }";
+        let expected: [u8; 32] = Sha256::digest(encoded).into();
+        let action = HeldAction::new("POST", target, body);
+        assert_eq!(action.digest(), expected);
+        assert_eq!(action.path, "/api/v1/network/confirm?token=[hidden]");
+        assert_eq!(action.body.as_deref(), Some(r#"{"token":"[hidden]"}"#));
     }
 }

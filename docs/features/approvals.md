@@ -49,11 +49,12 @@ tapping a token in Settings › Agents & API.
 
 ### The flow
 
-1. The token sends the change. LarOS records the exact request (method, path with query,
-   body up to 64 KB) and answers `403` with code `approval_pending` and param `id`.
+1. The token sends the change. LarOS records a redacted preview and a fingerprint of the
+   request (method, path with query, body up to 64 KB) and answers `403` with code
+   `approval_pending` and param `id`.
    Sending the same request again while it waits returns the same id; no duplicate.
 2. The owner sees a prompt over whatever is open ("Claude Desktop asks to: Uninstall jellyfin
-   and delete its data", plus the exact request) with **Allow**, **Deny** and **Later**, and a
+   and delete its data", plus the redacted preview) with **Allow**, **Deny** and **Later**, and a
    notification (`agent_approval_requested`). The same requests, with past answers, are listed
    in Settings › Agents & API › Requests.
 3. Once allowed, the token repeats the **same** request with header
@@ -75,13 +76,33 @@ Answers to a repeated request:
 - A request waits at most **10 minutes** for an answer, and an allowed one must be repeated
   within 10 minutes of the answer; after that it reads as *expired*.
 - An approval fits only the request it was made for: the server compares a SHA-256 of
-  method, path with query and body. Spending it is one atomic update, so two copies sent at
-  once cannot both run.
+  the original method, path with query and body bytes. Changing even one hidden byte makes
+  a different request. Spending an approval is one atomic update, so two copies sent at once
+  cannot both run.
 - Only the token's owner sees and answers its requests. The routes live under
   `/api/v1/account/approvals`, which no token can reach, so an agent cannot approve itself.
 - Revoking a token deletes its requests.
 - The order of layers: session or token → token scope and closed areas → members' limits →
   approvals. So a read-only token is refused before anything is held.
+
+### What the preview keeps
+
+- Credential values in JSON and query parameters appear as `[hidden]`. The preview keeps
+  ordinary fields, environment variable names and non-secret labels. JSON nulls and booleans
+  in credential fields remain visible. Environment override values are always hidden.
+- A URL in the body keeps its scheme, host and path. Webhook URLs keep only their scheme
+  and host, and the cloud drive OAuth redirect is hidden in full.
+- Text editor contents, raw uploads, wallpaper data, and `docker run` commands are hidden
+  whole. Invalid or overly nested JSON and malformed queries are also hidden. An empty body
+  remains absent.
+- Compose previews mask environment assignments and credential fields on their own lines.
+  Images, privilege flags, mounts, networks and ports remain visible when their YAML can be
+  previewed safely. Ambiguous YAML containing secrets, including inline config or secret
+  content, is hidden whole.
+- The migration cleared old request bodies and stripped queries from old request paths and
+  approval notifications in SQLite. It enables `secure_delete` for those updates. Old
+  fingerprints still work. Earlier WAL frames, database copies and already delivered
+  notifications may retain historical data.
 
 ## Where it lives
 

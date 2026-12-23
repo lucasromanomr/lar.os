@@ -1,5 +1,8 @@
 #![allow(clippy::unwrap_used)] // test helpers: a panic is the failure report
 
+#[path = "approvals/redaction.rs"]
+mod redaction;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -160,6 +163,7 @@ fn api(state: &ApprovalsState, options: Option<ApiTokenOptions>, runs: Arc<Atomi
                 "restored"
             }),
         )
+        .route("/api/v1/links", post(redaction::change_link))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             approvals::hold_sensitive,

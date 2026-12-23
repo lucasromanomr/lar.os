@@ -39,4 +39,16 @@ describe("ApprovalPrompt", () => {
     await waitFor(() => expect(screen.queryByText("Claude Desktop asks to")).toBeNull());
     expect(sent).toEqual([]);
   });
+
+  it("shows the redacted preview and keeps the file name in the prompt", async () => {
+    setTransport(() => Promise.resolve(Response.json([{
+      id: 1, tokenId: 2, tokenName: "Office automation", status: "pending",
+      method: "PUT", path: "/api/v1/files/text?path=Notes%2Fconfig.json&token=[hidden]", body: "[hidden]",
+      createdAt: new Date().toISOString(), decidedAt: null,
+    }])));
+    render(<ApprovalPrompt />);
+    expect(await screen.findByText("Save text file Notes/config.json")).toBeTruthy();
+    expect(screen.getByText("[hidden]")).toBeTruthy();
+    expect(screen.getByText("PUT /api/v1/files/text?path=Notes%2Fconfig.json&token=[hidden]")).toBeTruthy();
+  });
 });

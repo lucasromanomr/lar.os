@@ -13,7 +13,7 @@ function readable(path: string): string {
   }
 }
 
-/** The exact request behind an approval, for people who want to check it. */
+/** The redacted request preview behind an approval. */
 export function ActionDetails({ approval }: { approval: Pick<ApprovalDto, "method" | "path" | "body"> }) {
   const body = approval.body && approval.body.length > BODY_SHOWN ? `${approval.body.slice(0, BODY_SHOWN)}…` : approval.body;
   return (
