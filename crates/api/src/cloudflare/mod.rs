@@ -20,7 +20,7 @@ pub use app_addresses::{
     AppAddressSetupNameDto, AppAddressSetupZoneDto, AppAddressesDto, AppAddressesState,
     EnableAppAddressesBody,
 };
-pub use connect::{CLOUDFLARE_API_TOKEN_URL, ConnectTunnelBody, ConnectTunnelDto};
+pub use connect::{ConnectTunnelBody, ConnectTunnelDto};
 pub use oauth_finish::CloudflareOAuthFinishBody;
 pub use oauth_start::{CloudflareOAuthStartBody, CloudflareOAuthStartDto};
 pub use publications::{PublicationDto, PublishBody};
