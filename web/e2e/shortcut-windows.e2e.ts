@@ -82,7 +82,7 @@ test.describe("Opening an installed service from a shortcut", () => {
       dockerAvailable: true, otherContainers: [],
       apps: [{
         id: "reader", name: "Reader", icon: null, customName: false, customIcon: false, openInWindow: true,
-        webPort: 8096, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
+        webPort: 8096, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "custom" }, version: null,
         installedAt: link.createdAt, status: "running", presence: "running", progress: null, containers: [],
       }],
     };

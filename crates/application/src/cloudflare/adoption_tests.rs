@@ -4,7 +4,7 @@ use lar_domain::DomainError;
 use lar_domain::cloudflare::{AppAddressStore, ConnectorState, DnsRecord, PublicationStore, TunnelHost};
 use lar_domain::gateway::Hostname;
 
-use super::app_address_tests::disable;
+use super::app_address_tests::{CONFIRMED, disable};
 use super::fake::{ID, LocalNetwork};
 use super::publish::tests::{World, host, world};
 use super::{AppAddressChoice, AppAddressTunnel, EnableAppAddresses, GetAppAddresses, ResolveTunnelHost};
@@ -55,7 +55,7 @@ async fn accepts_an_owned_lan_address_with_an_explicit_or_default_http_port() {
     ] {
         let (w, chosen) = manual(service);
         enable(&w, port)
-            .execute(&chosen, None, Some(&chosen), false)
+            .execute(&chosen, None, Some(&chosen), false, CONFIRMED)
             .await
             .unwrap();
         let rules = w.api.ingress.lock().unwrap();
@@ -77,7 +77,7 @@ async fn adoption_keeps_the_device_publication_when_turned_off_and_uses_it_on_ag
     );
     let activation = enable(&w, 3000);
     activation
-        .execute(&chosen, None, Some(&chosen), false)
+        .execute(&chosen, None, Some(&chosen), false, CONFIRMED)
         .await
         .unwrap();
     let p = w.publications.list().await.unwrap().remove(0);
@@ -98,7 +98,10 @@ async fn adoption_keeps_the_device_publication_when_turned_off_and_uses_it_on_ag
 
     // An existing publication needs no adoption and therefore no connector preflight.
     *w.api.clients.lock().unwrap() = Some(2);
-    activation.execute(&chosen, None, None, false).await.unwrap();
+    activation
+        .execute(&chosen, None, None, false, CONFIRMED)
+        .await
+        .unwrap();
     assert_eq!(w.publications.list().await.unwrap(), [p]);
     assert_eq!(resolver.execute(CHOSEN).await.unwrap(), TunnelHost::LarOS);
 }
@@ -109,12 +112,15 @@ async fn a_different_hand_made_laros_name_blocks_activation_even_if_host_came_ov
     w.api.ingress.lock().unwrap().push((OTHER.into(), LAN.into()));
     let activation = enable(&w, 3000);
     let error = activation
-        .execute(&chosen, None, Some(&host(OTHER)), false)
+        .execute(&chosen, None, Some(&host(OTHER)), false, CONFIRMED)
         .await
         .unwrap_err();
     assert_eq!(error.code(), Some("app_addresses_use_chosen_name"));
     assert_eq!(error.param("host"), Some(OTHER));
-    let error = activation.execute(&chosen, None, None, false).await.unwrap_err();
+    let error = activation
+        .execute(&chosen, None, None, false, CONFIRMED)
+        .await
+        .unwrap_err();
     assert_eq!(error.code(), Some("app_addresses_unpublished_ingress"));
     assert_eq!(error.param("hosts"), Some(OTHER));
     assert!(w.publications.list().await.unwrap().is_empty());
@@ -123,7 +129,7 @@ async fn a_different_hand_made_laros_name_blocks_activation_even_if_host_came_ov
     // A rule for a different service on the same machine cannot trigger the refusal.
     w.api.ingress.lock().unwrap()[2].1 = "http://192.168.1.12:8050".into();
     activation
-        .execute(&chosen, None, Some(&host(OTHER)), false)
+        .execute(&chosen, None, Some(&host(OTHER)), false, CONFIRMED)
         .await
         .unwrap();
     assert_eq!(w.api.ingress.lock().unwrap()[2].1, "http://192.168.1.12:8050");
@@ -140,7 +146,7 @@ async fn refuses_to_move_the_origin_until_exactly_one_connector_is_connected() {
         *w.connector.state.lock().unwrap() = state;
         *w.api.clients.lock().unwrap() = Some(clients);
         let error = enable(&w, 3000)
-            .execute(&chosen, None, None, false)
+            .execute(&chosen, None, None, false, CONFIRMED)
             .await
             .unwrap_err();
         assert_eq!(error.code(), Some(expected));
@@ -167,7 +173,10 @@ async fn a_lan_only_http_listener_cannot_adopt_an_origin_to_loopback() {
         w.addresses.clone(),
         w.lock.clone(),
     );
-    let error = activation.execute(&chosen, None, None, false).await.unwrap_err();
+    let error = activation
+        .execute(&chosen, None, None, false, CONFIRMED)
+        .await
+        .unwrap_err();
     assert_eq!(error.code(), Some("app_addresses_http_loopback_unavailable"));
     assert!(w.publications.list().await.unwrap().is_empty());
     assert_eq!(w.api.ingress.lock().unwrap()[1].1, LAN);
@@ -192,7 +201,7 @@ async fn refuses_host_overrides_and_requires_the_existing_proxied_cname() {
             _ => w.api.records.lock().unwrap()[0].1.content = "unrelated.example.com".into(),
         }
         let error = enable(&w, 3000)
-            .execute(&chosen, None, None, false)
+            .execute(&chosen, None, None, false, CONFIRMED)
             .await
             .unwrap_err();
         assert_eq!(
@@ -223,7 +232,7 @@ async fn failures_restore_the_ordered_rules_and_leave_the_manual_cname_in_place(
         }
         assert!(
             enable(&w, 3000)
-                .execute(&chosen, None, None, false)
+                .execute(&chosen, None, None, false, CONFIRMED)
                 .await
                 .is_err(),
             "{step}"
@@ -258,7 +267,9 @@ async fn lists_manual_choices_with_the_current_service_and_tolerates_a_missing_t
     *w.api.fail_zones.lock().unwrap() = true;
     assert!(state.execute().await.unwrap().choices.is_empty());
     assert!(matches!(
-        enable(&w, 3000).execute(&chosen, None, None, false).await,
+        enable(&w, 3000)
+            .execute(&chosen, None, None, false, CONFIRMED)
+            .await,
         Err(DomainError::Invalid(_))
     ));
 }

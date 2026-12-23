@@ -21,7 +21,7 @@ vi.mock("@/lib/appJobs/usePresence", () => ({ usePresence: () => ({ apps: source
 
 function overview(name: string): AppsOverviewDto {
   const app: AppDto = {
-    id: "notes", name, icon: null, customName: false, customIcon: false, openInWindow: false, webPort: null, webPath: "/",
+    id: "notes", name, icon: null, customName: false, customIcon: false, openInWindow: false, webPort: null, publicHost: null, webPath: "/",
     webScheme: "http", source: { kind: "custom" }, version: null, installedAt: "2026-01-01T00:00:00Z",
     status: "running", presence: "running", progress: null, containers: [],
   };

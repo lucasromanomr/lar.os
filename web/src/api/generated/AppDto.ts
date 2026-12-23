@@ -27,7 +27,11 @@ customIcon: boolean,
 /**
  * The app's page opens in a LarOS window instead of a browser tab.
  */
-openInWindow: boolean, webPort: number | null, webPath: string, 
+openInWindow: boolean, webPort: number | null, 
+/**
+ * Public name available to this request through the LarOS tunnel.
+ */
+publicHost: string | null, webPath: string, 
 /**
  * How the web page is opened: `http` (most apps) or `https`.
  */

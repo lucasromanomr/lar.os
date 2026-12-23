@@ -23,6 +23,7 @@ pub(super) async fn prepare(
     tunnel: &TunnelToken,
     chosen: &Hostname,
     request_host: Option<&Hostname>,
+    confirm_adoption: bool,
 ) -> Result<ActivationPlan, DomainError> {
     let remote = &adopt.remote;
     let publications = adopt.publications.list().await?;
@@ -44,7 +45,15 @@ pub(super) async fn prepare(
         }
         None
     } else {
-        Some(adoption_candidate(&rules, chosen, remote.http_port(), &ips)?)
+        let candidate = adoption_candidate(&rules, chosen, remote.http_port(), &ips)?;
+        if !confirm_adoption {
+            return Err(DomainError::invalid(
+                "app_addresses_adoption_confirmation_required",
+                "confirm that the existing Cloudflare ingress rule will be changed",
+            )
+            .with("host", chosen));
+        }
+        Some(candidate)
     };
     let zones = remote.api.zones(token).await?;
     let zone = match publication {

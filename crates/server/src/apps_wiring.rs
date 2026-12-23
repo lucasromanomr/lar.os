@@ -97,6 +97,7 @@ pub fn build(
     let backup_activity = Arc::new(lar_application::backups::Activity::default());
     Ok(Apps {
         state: AppsState {
+            public_hosts: None,
             list: list.clone(),
             control: ControlApp::new(repo.clone(), engine.clone()).with_storage(&rt),
             logs: GetAppLogs::new(repo.clone(), engine.clone()),

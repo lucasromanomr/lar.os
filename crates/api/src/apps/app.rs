@@ -148,6 +148,8 @@ pub struct AppDto {
     /// The app's page opens in a LarOS window instead of a browser tab.
     pub open_in_window: bool,
     pub web_port: Option<u16>,
+    /// Public name available to this request through the LarOS tunnel.
+    pub public_host: Option<String>,
     pub web_path: String,
     /// How the web page is opened: `http` (most apps) or `https`.
     #[ts(type = "\"http\" | \"https\"")]
@@ -175,6 +177,7 @@ impl From<AppView> for AppDto {
             custom_icon: v.custom_icon,
             open_in_window: v.open_in_window,
             web_port: a.web_port,
+            public_host: None,
             web_path: a.web_path,
             web_scheme: a.web_scheme.as_str(),
             source: a.source.into(),

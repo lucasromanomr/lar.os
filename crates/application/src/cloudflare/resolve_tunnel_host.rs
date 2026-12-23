@@ -123,7 +123,7 @@ mod tests {
 
     use super::*;
     use crate::apps::fakes::{Repo, app};
-    use crate::cloudflare::app_address_tests::{disable, enable, published};
+    use crate::cloudflare::app_address_tests::{CONFIRMED, disable, enable, published};
 
     #[tokio::test]
     async fn applies_tunnel_precedence_and_fails_closed_inside_the_zone() {
@@ -136,7 +136,10 @@ mod tests {
             3000,
         );
         assert_eq!(resolve.execute("bad_host").await.unwrap(), TunnelHost::Disabled);
-        enable(&w).execute(&chosen, None, None, false).await.unwrap();
+        enable(&w)
+            .execute(&chosen, None, None, false, CONFIRMED)
+            .await
+            .unwrap();
 
         for (host, expected) in [
             ("lar.example.com", TunnelHost::LarOS),

@@ -82,7 +82,8 @@ use lar_application::certificates::{
     RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
 };
 use lar_application::cloudflare::{
-    GetTunnel, ListPublications, Publish, RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetTunnel,
+    AppAddressTunnel, DisableAppAddresses, EnableAppAddresses, GetAppAddresses, GetTunnel,
+    ListAppPublicHosts, ListPublications, Publish, RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetTunnel,
     TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
@@ -690,6 +691,13 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
     let tunnel_lock = TunnelLock::default();
+    let app_address_tunnel = AppAddressTunnel::new(
+        tunnel_api.clone(),
+        acme_settings.clone(),
+        tunnel_store.clone(),
+        identity.clone(),
+        config.addr,
+    );
     let restore_tunnel = RestoreTunnel::new(
         tunnel_store.clone(),
         connector.clone(),
@@ -804,7 +812,16 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             open: OpenTerminal::new(Arc::new(PtyShellSpawner::login_shell())),
         },
         store,
-        apps: apps.state,
+        apps: lar_api::apps::AppsState {
+            public_hosts: Some(ListAppPublicHosts::new(
+                app_address_store.clone(),
+                publication_store.clone(),
+                routes.clone(),
+                apps.runtime.repo.clone(),
+                config.addr.port(),
+            )),
+            ..apps.state
+        },
         app_jobs: apps.jobs,
         migration,
         network,
@@ -839,6 +856,30 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         imports,
         gateway: gateway_state,
         cloudflare: CloudflareState {
+            app_addresses: lar_api::cloudflare::AppAddressesState {
+                read: GetAppAddresses::new(
+                    app_address_tunnel.clone(),
+                    app_address_store.clone(),
+                    publication_store.clone(),
+                    routes.clone(),
+                    apps.runtime.repo.clone(),
+                ),
+                enable: EnableAppAddresses::new(
+                    app_address_tunnel,
+                    connector.clone(),
+                    publication_store.clone(),
+                    app_address_store.clone(),
+                    tunnel_lock.clone(),
+                ),
+                disable: DisableAppAddresses::new(
+                    tunnel_api.clone(),
+                    acme_settings.clone(),
+                    tunnel_store.clone(),
+                    app_address_store.clone(),
+                    tunnel_lock.clone(),
+                ),
+                trial: config.trial,
+            },
             get_tunnel: GetTunnel::new(
                 tunnel_store.clone(),
                 connector.clone(),

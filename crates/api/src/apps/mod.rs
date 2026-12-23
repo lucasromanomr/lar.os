@@ -19,6 +19,7 @@ use lar_application::apps::{
     CheckAppFraming, ControlApp, DownloadAppLogs, GetAppLogs, GetAppStats, ListApps, ListAppsUsage,
     OpenAppFrame,
 };
+use lar_application::cloudflare::ListAppPublicHosts;
 
 pub use app::{AppDto, AppSourceDto, AppStatusDto, ContainerDto, ContainerStateDto, PortDto};
 pub use dependencies::{AppDependenciesDto, AppDependencyDto};
@@ -48,6 +49,8 @@ pub use usage::AppUsageEntryDto;
 #[derive(Debug, Clone)]
 pub struct AppsState {
     pub list: ListApps,
+    /// Request-time public names, when tunnel publications are available.
+    pub public_hosts: Option<ListAppPublicHosts>,
     pub control: ControlApp,
     pub logs: GetAppLogs,
     pub download_logs: DownloadAppLogs,

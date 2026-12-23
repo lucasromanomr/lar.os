@@ -5,7 +5,7 @@ import { mockAppLayoutApi } from "./appLayoutApi";
 
 const app: AppDto = {
   id: "photo-vault", name: "Photo Vault", icon: null, customName: false, customIcon: false, openInWindow: false,
-  webPort: 8080, webPath: "/", webScheme: "http", source: { kind: "store", storeId: "photo-vault" }, version: "1.0.0",
+  webPort: 8080, publicHost: null, webPath: "/", webScheme: "http", source: { kind: "store", storeId: "photo-vault" }, version: "1.0.0",
   installedAt: "2026-12-01T03:00:00Z", status: "running", presence: "running", progress: null, containers: [],
 };
 const download: JobDto = {

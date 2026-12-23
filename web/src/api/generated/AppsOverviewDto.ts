@@ -9,7 +9,11 @@ export type AppsOverviewDto = {
 /**
  * `false` when Docker could not be reached; app statuses are then `unknown`.
  */
-dockerAvailable: boolean, apps: Array<AppDto>, 
+dockerAvailable: boolean, 
+/**
+ * Apps visible to the requesting user.
+ */
+apps: Array<AppDto>, 
 /**
  * Containers the LarOS does not manage.
  */

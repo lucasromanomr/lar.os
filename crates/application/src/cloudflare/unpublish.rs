@@ -114,10 +114,13 @@ mod tests {
 
     #[tokio::test]
     async fn protects_the_chosen_name_until_app_addresses_are_off() {
-        use super::super::app_address_tests::{disable, enable, published};
+        use super::super::app_address_tests::{CONFIRMED, disable, enable, published};
 
         let (w, chosen, id) = published("lar.example.com").await;
-        enable(&w).execute(&chosen, None, None, false).await.unwrap();
+        enable(&w)
+            .execute(&chosen, None, None, false, CONFIRMED)
+            .await
+            .unwrap();
         let error = unpublish(&w).execute(id).await.unwrap_err();
         assert_eq!(error.code(), Some("app_addresses_name_in_use"));
         assert_eq!(w.publications.list().await.unwrap()[0].hostname, chosen);

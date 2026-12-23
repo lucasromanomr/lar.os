@@ -162,7 +162,7 @@ mod tests {
     use super::*;
     use crate::apps::fakes::{Repo, app};
     use crate::cloudflare::PublishRequest;
-    use crate::cloudflare::app_address_tests::{enable, published};
+    use crate::cloudflare::app_address_tests::{CONFIRMED, enable, published};
 
     #[tokio::test]
     async fn reads_eligible_names_and_current_http_addresses() {
@@ -199,7 +199,10 @@ mod tests {
         assert_eq!(off.chosen, None);
         assert_eq!(off.choices, [AppAddressChoice::publication(chosen.clone())]);
         assert!(off.addresses.is_empty());
-        enable(&w).execute(&chosen, None, None, false).await.unwrap();
+        enable(&w)
+            .execute(&chosen, None, None, false, CONFIRMED)
+            .await
+            .unwrap();
         *w.api.fail_zones.lock().unwrap() = true;
         let on = get.execute().await.unwrap();
         assert_eq!(on.choices, [AppAddressChoice::publication(chosen.clone())]);

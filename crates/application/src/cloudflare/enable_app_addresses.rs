@@ -13,6 +13,15 @@ use super::app_address_adoption::{AdoptAppAddress, AdoptionProgress};
 use super::plan_app_address_activation::{ActivationPlan, prepare, use_chosen_name};
 use super::{AppAddressTunnel, TunnelLock, publish::credentials};
 
+/// Explicit consent to expose apps and, separately, to adopt a hand-made route.
+#[derive(Debug, Clone, Copy)]
+pub struct AppAddressConsent {
+    /// Installed apps become reachable from the internet behind LarOS sign-in.
+    pub expose_apps: bool,
+    /// Activation may replace the origin service of the selected dashboard rule.
+    pub change_ingress: bool,
+}
+
 /// Enables the wildcard and records who owns each remote resource.
 #[derive(Clone)]
 pub struct EnableAppAddresses {
@@ -56,9 +65,16 @@ impl EnableAppAddresses {
         tunnel_request_host: Option<&Hostname>,
         request_host: Option<&Hostname>,
         trial: bool,
+        consent: AppAddressConsent,
     ) -> Result<(), DomainError> {
         if trial {
             return Err(DomainError::TrialMode);
+        }
+        if !consent.expose_apps {
+            return Err(DomainError::invalid(
+                "app_addresses_confirmation_required",
+                "confirm that installed apps will be reachable from the internet",
+            ));
         }
         if let Some(host) = tunnel_request_host.filter(|host| *host != chosen) {
             return Err(use_chosen_name(host, chosen));
@@ -78,7 +94,15 @@ impl EnableAppAddresses {
         let ActivationPlan {
             mut settings,
             adoption,
-        } = prepare(&self.adopt, &token, &tunnel, chosen, request_host).await?;
+        } = prepare(
+            &self.adopt,
+            &token,
+            &tunnel,
+            chosen,
+            request_host,
+            consent.change_ingress,
+        )
+        .await?;
         let mut progress = AdoptionProgress::default();
         let result = self
             .activate(&token, &tunnel, &mut settings, adoption, &mut progress)

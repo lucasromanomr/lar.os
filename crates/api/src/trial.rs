@@ -55,6 +55,7 @@ async fn refuse_machine_wide(request: Request, next: Next) -> Response {
 ///   tell apart from leftovers. The preview only reads, so it stays allowed.
 /// - **UPS**: the setup installs NUT and rewrites `/etc/nut`. Its settings are
 ///   LarOS's own record, so they stay allowed.
+/// - **App addresses**: enabling or disabling changes the tunnel's public ingress.
 pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     if !is_write(method) {
         return false;
@@ -65,7 +66,9 @@ pub fn is_machine_wide(method: &Method, path: &str) -> bool {
     if let Some(rest) = under(path, "/api/v1/power") {
         return matches!(rest, "/restart" | "/shutdown" | "/schedule");
     }
-    if under(path, "/api/v1/ups") == Some("/setup") {
+    if under(path, "/api/v1/ups") == Some("/setup")
+        || matches!(under(path, "/api/v1/cloudflare/app-addresses"), Some("" | "/"))
+    {
         return true;
     }
     if let Some(rest) = under(path, "/api/v1/docker") {
