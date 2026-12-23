@@ -16,6 +16,7 @@ Cloudflare Access rules on the LarOS name do not cover the automatic app address
 
 - One zone, one chosen LarOS name and one connector. Use the zone apex or a name one level below it. Apps that serve their page over HTTPS on their own port have no automatic address yet.
 - Members can reach only apps they have access to. Signing out revokes the derived app sessions. WebSockets already open survive until they disconnect.
+- Automatic addresses block writes and WebSocket upgrades from sibling app names or the chosen LarOS name, and from same-site requests with a missing or opaque origin.
 - Automatic addresses can open in a LarOS page window. An explicit publication keeps the app's own framing policy and may require a separate tab.
 - Cloudflare Free allows up to 100 MB per upload. Phone apps usually cannot pass the LarOS sign-in page. Use Tailscale for them. For Home Assistant, configure `use_x_forwarded_for` and `trusted_proxies` for LarOS.
 

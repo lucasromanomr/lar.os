@@ -12,6 +12,7 @@ use super::cache_control::protect_cache;
 use super::dispatch::{laros_response, lookup_failed, serve_route};
 use super::proxy::{self, ClientInfo};
 use super::tunnel_gateway::address_route;
+use super::tunnel_origin;
 use super::{CloudflareRequest, GatewayState, TunnelGateway, app_entry, frame_headers, gate, tunnel_gate};
 
 pub(super) struct TunnelDispatch<'a> {
@@ -118,6 +119,9 @@ impl TunnelDispatch<'_> {
         };
         if !gate::may_use(self.gateway, &user, route).await {
             return tunnel_gate::response(StatusCode::FORBIDDEN, "Your account cannot use this app.");
+        }
+        if automatic_port.is_some() && tunnel_origin::blocks(&req, self.scope, &route.hostname) {
+            return tunnel_gate::response(StatusCode::FORBIDDEN, "This origin cannot modify the app.");
         }
         if let Ok(host) = HeaderValue::from_str(route.hostname.as_str()) {
             req.headers_mut().insert(header::HOST, host);

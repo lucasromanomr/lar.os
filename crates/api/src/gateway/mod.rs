@@ -16,6 +16,7 @@ mod proxy;
 mod tunnel_dispatch;
 mod tunnel_gate;
 mod tunnel_gateway;
+mod tunnel_origin;
 mod tunnel_request;
 mod update;
 

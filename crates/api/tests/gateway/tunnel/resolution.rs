@@ -224,7 +224,24 @@ async fn websocket_requires_a_gate_cookie_and_strips_credentials_before_upgrade(
         .unwrap_err();
     assert!(matches!(unauth, Error::Http(res) if res.status() == StatusCode::UNAUTHORIZED));
     let all = format!("{cookie}; {parent}; LAR_GATE_STATE=filtered; theme=dark");
-    let (mut socket, _) = tokio_tungstenite::connect_async(request(&all)).await.unwrap();
+    for origin in [Some("https://music-lar.example.com"), Some("null"), None] {
+        let mut blocked = request(&all);
+        blocked
+            .headers_mut()
+            .insert("sec-fetch-site", "same-site".parse().unwrap());
+        if let Some(origin) = origin {
+            blocked
+                .headers_mut()
+                .insert(header::ORIGIN, origin.parse().unwrap());
+        }
+        let error = tokio_tungstenite::connect_async(blocked).await.unwrap_err();
+        assert!(matches!(error, Error::Http(res) if res.status() == StatusCode::FORBIDDEN));
+    }
+    let mut allowed = request(&all);
+    allowed
+        .headers_mut()
+        .insert(header::ORIGIN, "https://notes-lar.example.com".parse().unwrap());
+    let (mut socket, _) = tokio_tungstenite::connect_async(allowed).await.unwrap();
     socket.send(Message::Text("hello".into())).await.unwrap();
     let echo = tokio::time::timeout(Duration::from_secs(5), socket.next())
         .await

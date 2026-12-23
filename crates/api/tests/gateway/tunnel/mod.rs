@@ -2,6 +2,7 @@
 
 mod exchange;
 mod fixture;
+mod origin;
 mod public_hosts;
 mod resolution;
 mod store;
