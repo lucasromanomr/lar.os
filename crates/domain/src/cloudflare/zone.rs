@@ -14,6 +14,8 @@ pub struct DnsRecord {
     /// `A`, `CNAME`, …
     pub kind: String,
     pub content: String,
+    /// Whether Cloudflare proxies requests for the record.
+    pub proxied: bool,
 }
 
 /// The zone that holds `hostname`: the longest zone name it ends with, on a

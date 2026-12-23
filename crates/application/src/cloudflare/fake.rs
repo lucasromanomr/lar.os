@@ -4,11 +4,14 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
+
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
 use lar_domain::cloudflare::{
-    ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector,
-    TunnelStore, TunnelToken, Zone,
+    AppAddressSettings, AppAddressStore, ConnectorState, NewPublication, Publication, PublicationStore,
+    TunnelConnector, TunnelStore, TunnelToken,
 };
+
+pub(super) use super::fake_tunnel_api::FakeApi;
 
 #[derive(Default)]
 pub struct FakeStore(pub Mutex<Option<TunnelToken>>, pub Mutex<bool>);
@@ -34,6 +37,36 @@ impl TunnelStore for FakeStore {
     }
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct FakeAddressStore {
+    pub state: Mutex<Option<AppAddressSettings>>,
+    pub fail_save: Mutex<bool>,
+    pub fail_clear: Mutex<bool>,
+}
+
+#[async_trait]
+impl AppAddressStore for FakeAddressStore {
+    async fn load(&self) -> Result<Option<AppAddressSettings>, DomainError> {
+        Ok(self.state.lock().unwrap().clone())
+    }
+
+    async fn save(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {
+        if *self.fail_save.lock().unwrap() {
+            return Err(DomainError::external("sqlite", "write failed"));
+        }
+        *self.state.lock().unwrap() = Some(settings.clone());
+        Ok(())
+    }
+
+    async fn clear(&self) -> Result<(), DomainError> {
+        if *self.fail_clear.lock().unwrap() {
+            return Err(DomainError::external("sqlite", "delete failed"));
+        }
+        *self.state.lock().unwrap() = None;
         Ok(())
     }
 }
@@ -79,6 +112,14 @@ pub fn token() -> TunnelToken {
     TunnelToken::parse(TOKEN).unwrap()
 }
 
+/// A synthetic token for a different tunnel.
+pub fn alternate_token() -> TunnelToken {
+    TunnelToken::parse(
+        "eyJhIjoidGVzdCIsInQiOiI4MTQwY2FiMy1lOTlmLTQ4OTAtOWMxYi0wOGQzMThhYmNhNjEiLCJzIjoiZEdWemRBPT0ifQ==",
+    )
+    .unwrap()
+}
+
 /// The saved Cloudflare API token (only the token half of the ACME store).
 #[derive(Default)]
 pub struct FakeTokens(pub Mutex<Option<ApiToken>>);
@@ -104,93 +145,6 @@ impl AcmeSettingsStore for FakeTokens {
     }
     async fn save_cloudflare_token(&self, t: &ApiToken) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = Some(t.clone());
-        Ok(())
-    }
-}
-
-/// Zone `example.com`, an in-memory ingress list and DNS records. A host name
-/// in `fail_ingress` makes `add_ingress` fail, to exercise the undo path.
-#[derive(Default)]
-pub struct FakeApi {
-    pub ingress: Mutex<Vec<(String, String)>>,
-    pub records: Mutex<Vec<(String, DnsRecord)>>,
-    pub fail_ingress: Mutex<Option<String>>,
-}
-
-impl FakeApi {
-    pub fn record_names(&self) -> Vec<String> {
-        self.records
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|(n, _)| n.clone())
-            .collect()
-    }
-}
-
-#[async_trait]
-impl TunnelApi for FakeApi {
-    async fn zones(&self, _: &ApiToken) -> Result<Vec<Zone>, DomainError> {
-        Ok(vec![Zone {
-            id: "z1".into(),
-            name: "example.com".into(),
-        }])
-    }
-    async fn check_tunnel(&self, _: &ApiToken, _: &TunnelToken) -> Result<(), DomainError> {
-        Ok(())
-    }
-    async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
-        Ok(4)
-    }
-    async fn add_ingress(
-        &self,
-        _: &ApiToken,
-        _: &TunnelToken,
-        hostname: &str,
-        service: &str,
-    ) -> Result<(), DomainError> {
-        if self.fail_ingress.lock().unwrap().as_deref() == Some(hostname) {
-            return Err(DomainError::Unavailable("cloudflare"));
-        }
-        let mut ingress = self.ingress.lock().unwrap();
-        ingress.retain(|(h, _)| h != hostname);
-        ingress.push((hostname.to_owned(), service.to_owned()));
-        Ok(())
-    }
-    async fn remove_ingress(&self, _: &ApiToken, _: &TunnelToken, hostname: &str) -> Result<(), DomainError> {
-        self.ingress.lock().unwrap().retain(|(h, _)| h != hostname);
-        Ok(())
-    }
-    async fn find_record(&self, _: &ApiToken, _: &str, name: &str) -> Result<Option<DnsRecord>, DomainError> {
-        Ok(self
-            .records
-            .lock()
-            .unwrap()
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, r)| r.clone()))
-    }
-    async fn create_cname(
-        &self,
-        _: &ApiToken,
-        _: &str,
-        name: &str,
-        target: &str,
-    ) -> Result<String, DomainError> {
-        let mut records = self.records.lock().unwrap();
-        let id = format!("r{}", records.len() + 1);
-        records.push((
-            name.to_owned(),
-            DnsRecord {
-                id: id.clone(),
-                kind: "CNAME".into(),
-                content: target.to_owned(),
-            },
-        ));
-        Ok(id)
-    }
-    async fn delete_record(&self, _: &ApiToken, _: &str, record_id: &str) -> Result<(), DomainError> {
-        self.records.lock().unwrap().retain(|(_, r)| r.id != record_id);
         Ok(())
     }
 }

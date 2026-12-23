@@ -139,7 +139,7 @@ use lar_infrastructure::certificates::{
     SqliteCertificateStore, SystemNetworkIdentity,
 };
 use lar_infrastructure::cloudflare::{
-    CloudflareTunnelApi, DockerConnector, SqlitePublicationStore, SqliteTunnelStore,
+    CloudflareTunnelApi, DockerConnector, SqliteAppAddressStore, SqlitePublicationStore, SqliteTunnelStore,
 };
 use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
 use lar_infrastructure::disks::{
@@ -681,6 +681,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
     let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
+    let app_address_store = Arc::new(SqliteAppAddressStore::new(db_for_tunnel.clone()));
     let tunnel_store = Arc::new(SqliteTunnelStore::new(db_for_tunnel));
     let tunnel_api = Arc::new(CloudflareTunnelApi::new()?);
     // cloudflared runs on the host network and hands every published name to the gateway.
@@ -836,7 +837,12 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 proxy_trust.clone(),
                 tunnel_lock.clone(),
             ),
-            remove_tunnel: RemoveTunnel::new(tunnel_store.clone(), connector, proxy_trust, tunnel_lock),
+            remove_tunnel: RemoveTunnel::new(
+                tunnel_store.clone(),
+                connector,
+                proxy_trust,
+                tunnel_lock.clone(),
+            ),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
                 tunnel_api.clone(),
@@ -845,6 +851,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 publication_store.clone(),
                 routes.clone(),
                 tunnel_origin,
+                tunnel_lock.clone(),
             ),
             unpublish: Unpublish::new(
                 tunnel_api,
@@ -852,6 +859,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 tunnel_store,
                 publication_store,
                 routes.clone(),
+                app_address_store,
+                tunnel_lock,
             ),
         },
         certificates: CertificatesState {

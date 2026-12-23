@@ -22,8 +22,8 @@ use lar_domain::auth::{
 };
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
 use lar_domain::cloudflare::{
-    ConnectorState, DnsRecord, NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector,
-    TunnelStore, TunnelToken, Zone,
+    AppAddressSettings, AppAddressStore, ConnectorState, DnsRecord, IngressRule, NewPublication, Publication,
+    PublicationStore, TunnelApi, TunnelConnector, TunnelStore, TunnelToken, Zone,
 };
 use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository};
 use serde_json::{Value, json};
@@ -47,6 +47,24 @@ impl TunnelStore for Store {
     }
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
+        Ok(())
+    }
+}
+
+/// The existing endpoints run with app addresses off.
+struct AppAddressesOff;
+
+#[async_trait]
+impl AppAddressStore for AppAddressesOff {
+    async fn load(&self) -> Result<Option<AppAddressSettings>, DomainError> {
+        Ok(None)
+    }
+
+    async fn save(&self, _: &AppAddressSettings) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app addresses"))
+    }
+
+    async fn clear(&self) -> Result<(), DomainError> {
         Ok(())
     }
 }
@@ -123,6 +141,27 @@ impl TunnelApi for Api {
     async fn remove_ingress(&self, _: &ApiToken, _: &TunnelToken, h: &str) -> Result<(), DomainError> {
         self.log(format!("ingress- {h}"));
         Ok(())
+    }
+    async fn ingress(&self, _: &ApiToken, _: &TunnelToken) -> Result<Vec<IngressRule>, DomainError> {
+        Ok(Vec::new())
+    }
+    async fn ensure_wildcard_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        _: &str,
+        _: &str,
+    ) -> Result<bool, DomainError> {
+        Err(DomainError::Unavailable("app addresses"))
+    }
+    async fn remove_wildcard_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        _: &str,
+        _: &str,
+    ) -> Result<bool, DomainError> {
+        Err(DomainError::Unavailable("app addresses"))
     }
     async fn find_record(&self, _: &ApiToken, _: &str, _: &str) -> Result<Option<DnsRecord>, DomainError> {
         Ok(None)
@@ -216,7 +255,7 @@ fn world() -> World {
     let state = CloudflareState {
         get_tunnel: GetTunnel::new(store.clone(), connector.clone(), tokens.clone(), api.clone()),
         set_tunnel: SetTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone()),
-        remove_tunnel: RemoveTunnel::new(store.clone(), connector.clone(), trust.clone(), lock),
+        remove_tunnel: RemoveTunnel::new(store.clone(), connector.clone(), trust.clone(), lock.clone()),
         list_publications: ListPublications::new(publications.clone()),
         publish: Publish::new(
             api.clone(),
@@ -225,8 +264,17 @@ fn world() -> World {
             publications.clone(),
             routes.clone(),
             "http://127.0.0.1:3000".into(),
+            lock.clone(),
         ),
-        unpublish: Unpublish::new(api.clone(), tokens, store, publications, routes),
+        unpublish: Unpublish::new(
+            api.clone(),
+            tokens,
+            store,
+            publications,
+            routes,
+            Arc::new(AppAddressesOff),
+            lock,
+        ),
     };
     let app = axum::Router::new().nest("/api/v1/cloudflare", cloudflare::routes(state));
     World {

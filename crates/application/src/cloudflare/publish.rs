@@ -9,6 +9,8 @@ use lar_domain::cloudflare::{
 };
 use lar_domain::gateway::{Hostname, NewRoute, RouteId, RouteRepository};
 
+use super::TunnelLock;
+
 /// What to publish: a public host name, and optionally the gateway route
 /// (app) it should reach. Without a route the name reaches whatever the
 /// gateway serves for it, which is Lar's own interface unless a route claims it.
@@ -32,6 +34,7 @@ pub struct Publish {
     publications: Arc<dyn PublicationStore>,
     routes: Arc<dyn RouteRepository>,
     origin: String,
+    lock: TunnelLock,
 }
 
 impl std::fmt::Debug for Publish {
@@ -57,6 +60,7 @@ impl Publish {
         publications: Arc<dyn PublicationStore>,
         routes: Arc<dyn RouteRepository>,
         origin: String,
+        lock: TunnelLock,
     ) -> Self {
         Self {
             api,
@@ -65,10 +69,12 @@ impl Publish {
             publications,
             routes,
             origin,
+            lock,
         }
     }
 
     pub async fn execute(&self, request: PublishRequest) -> Result<Publication, DomainError> {
+        let _turn = self.lock.acquire().await;
         let (token, tunnel) = credentials(&*self.tokens, &*self.tunnels).await?;
         let host = request.hostname;
         if self.publications.list().await?.iter().any(|p| p.hostname == host) {
@@ -223,6 +229,8 @@ pub(crate) mod tests {
         pub tunnels: Arc<FakeStore>,
         pub publications: Arc<FakePublications>,
         pub routes: Arc<FakeRoutes>,
+        pub addresses: Arc<super::super::fake::FakeAddressStore>,
+        pub lock: TunnelLock,
     }
 
     pub(crate) fn world() -> World {
@@ -234,6 +242,8 @@ pub(crate) mod tests {
             tunnels: Arc::new(tunnels),
             publications: Arc::default(),
             routes: Arc::default(),
+            addresses: Arc::default(),
+            lock: TunnelLock::default(),
         }
     }
 
@@ -246,6 +256,7 @@ pub(crate) mod tests {
                 self.publications.clone(),
                 self.routes.clone(),
                 "http://127.0.0.1:3000".into(),
+                self.lock.clone(),
             )
         }
     }
@@ -338,6 +349,7 @@ pub(crate) mod tests {
             DnsRecord {
                 id: "theirs".into(),
                 kind: "CNAME".into(),
+                proxied: true,
                 content: format!("{ID}.cfargotunnel.com"),
             },
         ));
@@ -346,6 +358,7 @@ pub(crate) mod tests {
             DnsRecord {
                 id: "a".into(),
                 kind: "A".into(),
+                proxied: false,
                 content: "203.0.113.9".into(),
             },
         ));

@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::certificates::AcmeSettingsStore;
-use lar_domain::cloudflare::{PublicationStore, TunnelApi, TunnelStore};
+use lar_domain::cloudflare::{AppAddressStore, PublicationStore, TunnelApi, TunnelStore};
 use lar_domain::gateway::RouteRepository;
 
-use super::publish::credentials;
+use super::{TunnelLock, publish::credentials};
 
 /// Use case: take a publication down. Removes its ingress rule, plus the
 /// `CNAME` and gateway route only when Lar created them. With no token or
@@ -19,6 +19,8 @@ pub struct Unpublish {
     tunnels: Arc<dyn TunnelStore>,
     publications: Arc<dyn PublicationStore>,
     routes: Arc<dyn RouteRepository>,
+    addresses: Arc<dyn AppAddressStore>,
+    lock: TunnelLock,
 }
 
 impl std::fmt::Debug for Unpublish {
@@ -28,12 +30,15 @@ impl std::fmt::Debug for Unpublish {
 }
 
 impl Unpublish {
+    /// Shares the tunnel lock so the chosen publication cannot disappear during activation.
     pub fn new(
         api: Arc<dyn TunnelApi>,
         tokens: Arc<dyn AcmeSettingsStore>,
         tunnels: Arc<dyn TunnelStore>,
         publications: Arc<dyn PublicationStore>,
         routes: Arc<dyn RouteRepository>,
+        addresses: Arc<dyn AppAddressStore>,
+        lock: TunnelLock,
     ) -> Self {
         Self {
             api,
@@ -41,10 +46,14 @@ impl Unpublish {
             tunnels,
             publications,
             routes,
+            addresses,
+            lock,
         }
     }
 
+    /// Removes a publication unless it is the active LarOS app-address name.
     pub async fn execute(&self, id: i64) -> Result<(), DomainError> {
+        let _turn = self.lock.acquire().await;
         let publication = self
             .publications
             .list()
@@ -52,6 +61,18 @@ impl Unpublish {
             .into_iter()
             .find(|p| p.id == id)
             .ok_or_else(|| DomainError::NotFound(format!("publication {id}")))?;
+        if self
+            .addresses
+            .load()
+            .await?
+            .is_some_and(|settings| settings.scope.laros_name() == &publication.hostname)
+        {
+            return Err(DomainError::conflict(
+                "app_addresses_name_in_use",
+                "turn off app addresses before removing the chosen LarOS name",
+            )
+            .with("host", &publication.hostname));
+        }
         let host = publication.hostname.as_str();
         if let Ok((token, tunnel)) = credentials(&*self.tokens, &*self.tunnels).await {
             self.api.remove_ingress(&token, &tunnel, host).await?;
@@ -86,7 +107,23 @@ mod tests {
             w.tunnels.clone(),
             w.publications.clone(),
             w.routes.clone(),
+            w.addresses.clone(),
+            w.lock.clone(),
         )
+    }
+
+    #[tokio::test]
+    async fn protects_the_chosen_name_until_app_addresses_are_off() {
+        use super::super::app_address_tests::{disable, enable, published};
+
+        let (w, chosen, id) = published("lar.example.com").await;
+        enable(&w).execute(&chosen, None, false).await.unwrap();
+        let error = unpublish(&w).execute(id).await.unwrap_err();
+        assert_eq!(error.code(), Some("app_addresses_name_in_use"));
+        assert_eq!(w.publications.list().await.unwrap()[0].hostname, chosen);
+        assert_eq!(w.api.record_names(), ["lar.example.com", "*.example.com"]);
+        disable(&w).execute(false).await.unwrap();
+        unpublish(&w).execute(id).await.unwrap();
     }
 
     #[tokio::test]

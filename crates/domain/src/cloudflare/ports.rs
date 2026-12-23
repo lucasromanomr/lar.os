@@ -8,6 +8,15 @@ use super::{DnsRecord, NewPublication, Publication, TunnelToken, Zone};
 use crate::DomainError;
 use crate::certificates::ApiToken;
 
+/// A remote ingress entry, including hand-written rules outside LarOS's publications.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IngressRule {
+    /// Absent for the catch-all. A name can be a wildcard.
+    pub hostname: Option<String>,
+    /// The origin service Cloudflare sends matching requests to.
+    pub service: String,
+}
+
 /// Port: the parts of the Cloudflare API publishing uses. `token` is the API
 /// token; `tunnel` says which account and tunnel.
 #[async_trait]
@@ -33,6 +42,25 @@ pub trait TunnelApi: Send + Sync {
         tunnel: &TunnelToken,
         hostname: &str,
     ) -> Result<(), DomainError>;
+    /// Reads the ingress names and services for the activation lockout check.
+    async fn ingress(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Vec<IngressRule>, DomainError>;
+    /// Adds a wildcard below the named rules, or reuses a compatible rule. Returns
+    /// whether LarOS created it. An incompatible existing rule is an error.
+    async fn ensure_wildcard_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        hostname: &str,
+        service: &str,
+    ) -> Result<bool, DomainError>;
+    /// Removes the unmodified wildcard rule created by LarOS. Returns whether it was removed.
+    async fn remove_wildcard_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        hostname: &str,
+        service: &str,
+    ) -> Result<bool, DomainError>;
     /// The record named `name` in the zone, of any type.
     async fn find_record(
         &self,

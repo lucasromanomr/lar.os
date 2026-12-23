@@ -1,0 +1,55 @@
+//! Reads and edits the remote configuration without losing unrelated fields.
+
+use lar_domain::DomainError;
+use lar_domain::certificates::ApiToken;
+use lar_domain::cloudflare::TunnelToken;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::CloudflareTunnelApi;
+
+impl CloudflareTunnelApi {
+    pub(super) async fn config(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Value, DomainError> {
+        let req = self
+            .http
+            .get(format!("{}/configurations", self.tunnel_url(tunnel)));
+        let current: Configuration = self.call(req, token).await?;
+        Ok(current.config.unwrap_or_else(|| json!({})))
+    }
+
+    /// Applies `change` to the ingress list and stores the whole configuration
+    /// back, keeping every field Lar does not know about.
+    pub(super) async fn edit_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        change: impl FnOnce(&Value, &mut Vec<Value>) -> Result<bool, DomainError> + Send,
+    ) -> Result<bool, DomainError> {
+        let _guard = self.ingress_lock.lock().await;
+        let mut config = self.config(token, tunnel).await?;
+        let mut rules = rules_from(&config)?.to_vec();
+        if !change(&config, &mut rules)? {
+            return Ok(false);
+        }
+        config["ingress"] = Value::Array(rules);
+        let req = self
+            .http
+            .put(format!("{}/configurations", self.tunnel_url(tunnel)))
+            .json(&json!({ "config": config }));
+        let _: Value = self.call(req, token).await?;
+        Ok(true)
+    }
+}
+
+#[derive(Deserialize)]
+struct Configuration {
+    config: Option<Value>,
+}
+
+pub(super) fn rules_from(config: &Value) -> Result<&[Value], DomainError> {
+    match config.get("ingress") {
+        Some(Value::Array(rules)) => Ok(rules),
+        None => Ok(&[]),
+        Some(_) => Err(DomainError::external("cloudflare", "invalid ingress list")),
+    }
+}

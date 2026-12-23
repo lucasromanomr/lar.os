@@ -1,16 +1,24 @@
 //! Cloudflare Tunnel: public HTTPS addresses for LarOS and its apps without an
 //! open router port, through a `cloudflared` connector LarOS runs.
 
+mod app_address_ingress;
+mod app_address_scope;
+mod app_address_store;
 mod connector;
 mod ports;
 mod publication;
+mod tunnel_host;
 mod tunnel_store;
 mod tunnel_token;
 mod zone;
 
+pub use app_address_ingress::unpublished_origin_names;
+pub use app_address_scope::AppAddressScope;
+pub use app_address_store::{AppAddressSettings, AppAddressStore};
 pub use connector::{ConnectorState, TunnelConnector};
-pub use ports::{PublicationStore, TunnelApi};
+pub use ports::{IngressRule, PublicationStore, TunnelApi};
 pub use publication::{NewPublication, Publication};
+pub use tunnel_host::{AppAddress, TunnelHost, app_addresses, parse_tunnel_host, resolve_tunnel_host};
 pub use tunnel_store::TunnelStore;
 pub use tunnel_token::TunnelToken;
 pub use zone::{DnsRecord, Zone, zone_for};
