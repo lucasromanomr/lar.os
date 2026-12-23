@@ -2,7 +2,7 @@
 
 LarOS turns a Raspberry Pi or a small PC into a home server you can manage in a browser. Install Docker apps, organize and share files, schedule backups, and monitor your machine from a desktop, tablet, or phone. The interface supports English and Brazilian Portuguese.
 
-[Project website](https://lucasromanomr.github.io/lar.os/) · [Latest release](https://github.com/lucasromanomr/lar.os/releases/latest) · [Installation guide](docs/install.md) · [Release notes](https://lucasromanomr.github.io/lar.os/releases.html)
+[Project website](https://larosapp.lucasromano.me/) · [Latest release](https://github.com/lucasromanomr/lar.os/releases/latest) · [Installation guide](docs/install.md) · [Release notes](https://larosapp.lucasromano.me/releases.html)
 
 ![LarOS desktop with the Files window open, showing folders and files alongside the system widgets and dock](docs/images/desktop-files.webp)
 

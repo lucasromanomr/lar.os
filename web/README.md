@@ -2,7 +2,7 @@
 
 The React and TypeScript frontend provides the desktop, app windows,
 touch layouts, and settings. The Rust server serves the production
-build. [Project website](https://lucasromanomr.github.io/lar.os/) ·
+build. [Project website](https://larosapp.lucasromano.me/) ·
 [Linux installation](../docs/install.md) · [Architecture](../docs/architecture.md)
 
 ![LarOS desktop with the Files app open](../docs/images/desktop-files.webp)

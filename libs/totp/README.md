@@ -4,7 +4,7 @@ Generate and verify time-based one-time passwords for authenticator apps.
 The library implements [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) with
 HMAC-SHA-1, six digits, and 30-second steps. See
 [two-factor authentication in LarOS](../../docs/features/two-factor.md).
-[Project website](https://lucasromanomr.github.io/lar.os/)
+[Project website](https://larosapp.lucasromano.me/)
 
 | API | Purpose |
 | --- | --- |

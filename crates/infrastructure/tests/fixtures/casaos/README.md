@@ -18,4 +18,4 @@ different Compose metadata and networking layouts.
 Run `cargo test -p lar-infrastructure store` from the repository root.
 Keep the upstream source revision and license with any fixture update.
 
-[Store documentation](../../../../../docs/features/store.md) · [Project website](https://lucasromanomr.github.io/lar.os/)
+[Store documentation](../../../../../docs/features/store.md) · [Project website](https://larosapp.lucasromano.me/)

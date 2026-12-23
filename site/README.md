@@ -4,9 +4,9 @@ The public site introduces LarOS, shows the interface, and directs visitors
 to platform downloads and guides. The site uses static HTML, CSS, and
 JavaScript, with English and Brazilian Portuguese content.
 
-[Live website](https://lucasromanomr.github.io/lar.os/) ·
-[Live blog](https://lucasromanomr.github.io/lar.os/blog/) ·
-[Live release notes](https://lucasromanomr.github.io/lar.os/releases.html)
+[Live website](https://larosapp.lucasromano.me/) ·
+[Live blog](https://larosapp.lucasromano.me/blog/) ·
+[Live release notes](https://larosapp.lucasromano.me/releases.html)
 
 | File | Role |
 | --- | --- |

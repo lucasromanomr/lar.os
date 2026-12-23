@@ -4,7 +4,7 @@ Server-side JSON-RPC dispatch for the [Model Context Protocol](https://modelcont
 The library implements the tool protocol. A host supplies tools, permissions,
 and a transport. For setup, tool capabilities, and scopes, see the
 [LarOS MCP guide](../../docs/features/mcp.md).
-[Project website](https://lucasromanomr.github.io/lar.os/)
+[Project website](https://larosapp.lucasromano.me/)
 
 | API | Responsibility |
 | --- | --- |

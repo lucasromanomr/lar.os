@@ -2,7 +2,7 @@
 
 Verify browser WebAuthn responses for passkey registration and sign-in.
 LarOS uses this library to check the challenge, browser origin, relying
-party, and authenticator response. [LarOS passkey guide](../../docs/features/passkeys.md) · [Project website](https://lucasromanomr.github.io/lar.os/)
+party, and authenticator response. [LarOS passkey guide](../../docs/features/passkeys.md) · [Project website](https://larosapp.lucasromano.me/)
 
 | API | Purpose |
 | --- | --- |

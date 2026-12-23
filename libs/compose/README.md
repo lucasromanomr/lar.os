@@ -2,7 +2,7 @@
 
 Convert a `docker run` command or form fields into a one-service Docker
 Compose file. LarOS uses this library to help users add custom apps.
-[App installation guide](../../docs/features/apps.md) · [Project website](https://lucasromanomr.github.io/lar.os/)
+[App installation guide](../../docs/features/apps.md) · [Project website](https://larosapp.lucasromano.me/)
 
 - `from_docker_run` parses the command as text and reports all unsupported flags.
 - `from_form` accepts an image, ports, folders, environment variables, restart
