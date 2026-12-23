@@ -22,8 +22,9 @@ use lar_domain::auth::{
 };
 use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
 use lar_domain::cloudflare::{
-    AppAddressSettings, AppAddressStore, ConnectorState, DnsRecord, IngressRule, NewPublication, Publication,
-    PublicationStore, TunnelApi, TunnelConnector, TunnelStore, TunnelToken, Zone,
+    AppAddressSettings, AppAddressStore, ConnectorState, DnsRecord, IngressRule, IngressSnapshot,
+    NewPublication, Publication, PublicationStore, TunnelApi, TunnelConnector, TunnelStore, TunnelToken,
+    Zone,
 };
 use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, RouteRepository};
 use serde_json::{Value, json};
@@ -134,6 +135,9 @@ impl TunnelApi for Api {
     async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
         Ok(4)
     }
+    async fn connected_clients(&self, _: &ApiToken, _: &TunnelToken) -> Result<usize, DomainError> {
+        Ok(1)
+    }
     async fn add_ingress(&self, _: &ApiToken, _: &TunnelToken, h: &str, s: &str) -> Result<(), DomainError> {
         self.log(format!("ingress+ {h} {s}"));
         Ok(())
@@ -144,6 +148,25 @@ impl TunnelApi for Api {
     }
     async fn ingress(&self, _: &ApiToken, _: &TunnelToken) -> Result<Vec<IngressRule>, DomainError> {
         Ok(Vec::new())
+    }
+    async fn adopt_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        _: &Hostname,
+        _: &IngressSnapshot,
+        _: &str,
+    ) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app addresses"))
+    }
+    async fn restore_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        _: &IngressSnapshot,
+        _: &str,
+    ) -> Result<(), DomainError> {
+        Err(DomainError::Unavailable("app addresses"))
     }
     async fn ensure_wildcard_ingress(
         &self,

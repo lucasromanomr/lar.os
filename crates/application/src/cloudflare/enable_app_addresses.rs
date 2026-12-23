@@ -3,25 +3,22 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::certificates::{AcmeSettingsStore, ApiToken};
+use lar_domain::certificates::ApiToken;
 use lar_domain::cloudflare::{
-    AppAddressScope, AppAddressSettings, AppAddressStore, PublicationStore, TunnelApi, TunnelStore,
-    TunnelToken, unpublished_origin_names,
+    AppAddressSettings, AppAddressStore, NewPublication, PublicationStore, TunnelConnector, TunnelToken,
 };
 use lar_domain::gateway::Hostname;
 
-use super::{TunnelLock, publish::credentials};
+use super::app_address_adoption::{AdoptAppAddress, AdoptionProgress};
+use super::plan_app_address_activation::{ActivationPlan, prepare, use_chosen_name};
+use super::{AppAddressTunnel, TunnelLock, publish::credentials};
 
 /// Enables the wildcard and records who owns each remote resource.
 #[derive(Clone)]
 pub struct EnableAppAddresses {
-    api: Arc<dyn TunnelApi>,
-    tokens: Arc<dyn AcmeSettingsStore>,
-    tunnels: Arc<dyn TunnelStore>,
-    publications: Arc<dyn PublicationStore>,
+    adopt: AdoptAppAddress,
     settings: Arc<dyn AppAddressStore>,
     lock: TunnelLock,
-    origin: String,
 }
 
 impl std::fmt::Debug for EnableAppAddresses {
@@ -33,46 +30,42 @@ impl std::fmt::Debug for EnableAppAddresses {
 impl EnableAppAddresses {
     /// Shares the same lock and origin as publishing a name.
     pub fn new(
-        api: Arc<dyn TunnelApi>,
-        tokens: Arc<dyn AcmeSettingsStore>,
-        tunnels: Arc<dyn TunnelStore>,
+        remote: AppAddressTunnel,
+        connector: Arc<dyn TunnelConnector>,
         publications: Arc<dyn PublicationStore>,
         settings: Arc<dyn AppAddressStore>,
         lock: TunnelLock,
-        origin: String,
     ) -> Self {
         Self {
-            api,
-            tokens,
-            tunnels,
-            publications,
+            adopt: AdoptAppAddress {
+                remote,
+                connector,
+                publications,
+            },
             settings,
             lock,
-            origin,
         }
     }
 
-    /// `tunnel_request_host` is populated only from a trusted tunnel request.
-    /// A caller arriving through the tunnel must use the chosen LarOS name.
+    /// The trusted tunnel name must match the chosen name.
+    /// The separate request Host hint can only refuse activation, including
+    /// when a hand-made origin sends the request over the LAN.
     pub async fn execute(
         &self,
         chosen: &Hostname,
         tunnel_request_host: Option<&Hostname>,
+        request_host: Option<&Hostname>,
         trial: bool,
     ) -> Result<(), DomainError> {
         if trial {
             return Err(DomainError::TrialMode);
         }
         if let Some(host) = tunnel_request_host.filter(|host| *host != chosen) {
-            return Err(DomainError::conflict(
-                "app_addresses_use_chosen_name",
-                "open the chosen LarOS name before enabling app addresses through the tunnel",
-            )
-            .with("host", host)
-            .with("chosen", chosen));
+            return Err(use_chosen_name(host, chosen));
         }
         let _turn = self.lock.acquire().await;
-        let (token, tunnel) = credentials(&*self.tokens, &*self.tunnels).await?;
+        let remote = &self.adopt.remote;
+        let (token, tunnel) = credentials(&*remote.tokens, &*remote.tunnels).await?;
         if let Some(current) = self.settings.load().await? {
             if current.scope.laros_name() == chosen && current.tunnel_id == tunnel.tunnel_id() {
                 return Ok(());
@@ -82,61 +75,42 @@ impl EnableAppAddresses {
                 "turn off app addresses before choosing another name or tunnel",
             ));
         }
-        let mut settings = self.prepare(chosen, &token, &tunnel).await?;
-        let result = self.apply(&token, &tunnel, &mut settings).await;
+        let ActivationPlan {
+            mut settings,
+            adoption,
+        } = prepare(&self.adopt, &token, &tunnel, chosen, request_host).await?;
+        let mut progress = AdoptionProgress::default();
+        let result = self
+            .activate(&token, &tunnel, &mut settings, adoption, &mut progress)
+            .await;
         if result.is_err() {
             self.roll_back(&token, &tunnel, &settings).await;
+            self.adopt.roll_back(&token, &tunnel, progress).await;
         }
         result
     }
 
-    async fn prepare(
+    async fn activate(
         &self,
-        chosen: &Hostname,
         token: &ApiToken,
         tunnel: &TunnelToken,
-    ) -> Result<AppAddressSettings, DomainError> {
-        let publications = self.publications.list().await?;
-        let publication = publications
-            .iter()
-            .find(|p| &p.hostname == chosen && p.route_id.is_none())
-            .ok_or_else(|| {
-                DomainError::invalid(
-                    "app_addresses_name_not_published",
-                    "choose a published LarOS name",
-                )
-            })?;
-        let zone = self
-            .api
-            .zones(token)
-            .await?
-            .into_iter()
-            .find(|z| z.id == publication.zone_id)
-            .ok_or_else(|| {
-                DomainError::invalid(
-                    "app_addresses_zone_unavailable",
-                    "the Cloudflare token cannot access the published name's zone",
-                )
-            })?;
-        let scope = AppAddressScope::new(chosen.clone(), Hostname::parse(&zone.name)?)?;
-        let rules = self.api.ingress(token, tunnel).await?;
-        let names = unpublished_origin_names(&scope, &rules, &publications, &self.origin);
-        if !names.is_empty() {
-            let hosts = names.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
-            return Err(DomainError::conflict(
-                "app_addresses_unpublished_ingress",
-                "publish the existing LarOS names in this zone before enabling app addresses",
-            )
-            .with("hosts", hosts));
+        settings: &mut AppAddressSettings,
+        adoption: Option<lar_domain::cloudflare::IngressSnapshot>,
+        progress: &mut AdoptionProgress,
+    ) -> Result<(), DomainError> {
+        if let Some(snapshot) = adoption {
+            let publication = NewPublication {
+                hostname: settings.scope.laros_name().clone(),
+                zone_id: settings.zone_id.clone(),
+                dns_record_id: None,
+                route_id: None,
+                created_route: false,
+            };
+            self.adopt
+                .apply(token, tunnel, publication, snapshot, progress)
+                .await?;
         }
-        Ok(AppAddressSettings {
-            scope,
-            zone_id: zone.id,
-            tunnel_id: tunnel.tunnel_id().to_owned(),
-            origin: self.origin.clone(),
-            dns_record_id: None,
-            created_ingress: false,
-        })
+        self.apply(token, tunnel, settings).await
     }
 
     async fn apply(
@@ -148,11 +122,8 @@ impl EnableAppAddresses {
         let wildcard = settings.scope.wildcard();
         let zone = &settings.zone_id;
         let target = tunnel.cname_target();
-        match self.api.find_record(token, zone, &wildcard).await? {
-            Some(record)
-                if record.kind == "CNAME"
-                    && record.proxied
-                    && record.content.trim_end_matches('.').eq_ignore_ascii_case(&target) => {}
+        match self.adopt.remote.api.find_record(token, zone, &wildcard).await? {
+            Some(record) if record.is_proxied_cname_to(&target) => {}
             Some(_) => {
                 return Err(DomainError::conflict(
                     "app_addresses_dns_conflict",
@@ -161,10 +132,18 @@ impl EnableAppAddresses {
                 .with("host", &wildcard));
             }
             None => {
-                settings.dns_record_id = Some(self.api.create_cname(token, zone, &wildcard, &target).await?);
+                settings.dns_record_id = Some(
+                    self.adopt
+                        .remote
+                        .api
+                        .create_cname(token, zone, &wildcard, &target)
+                        .await?,
+                );
             }
         }
         settings.created_ingress = self
+            .adopt
+            .remote
             .api
             .ensure_wildcard_ingress(token, tunnel, &wildcard, &settings.origin)
             .await?;
@@ -174,6 +153,8 @@ impl EnableAppAddresses {
     async fn roll_back(&self, token: &ApiToken, tunnel: &TunnelToken, settings: &AppAddressSettings) {
         if settings.created_ingress
             && self
+                .adopt
+                .remote
                 .api
                 .remove_wildcard_ingress(token, tunnel, &settings.scope.wildcard(), &settings.origin)
                 .await
@@ -183,6 +164,8 @@ impl EnableAppAddresses {
         }
         if let Some(record) = &settings.dns_record_id
             && self
+                .adopt
+                .remote
                 .api
                 .delete_record(token, &settings.zone_id, record)
                 .await

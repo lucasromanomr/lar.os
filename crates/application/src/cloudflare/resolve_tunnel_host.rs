@@ -136,7 +136,7 @@ mod tests {
             3000,
         );
         assert_eq!(resolve.execute("bad_host").await.unwrap(), TunnelHost::Disabled);
-        enable(&w).execute(&chosen, None, false).await.unwrap();
+        enable(&w).execute(&chosen, None, None, false).await.unwrap();
 
         for (host, expected) in [
             ("lar.example.com", TunnelHost::LarOS),

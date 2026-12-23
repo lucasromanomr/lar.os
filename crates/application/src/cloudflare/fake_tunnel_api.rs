@@ -5,7 +5,8 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::{DnsRecord, IngressRule, TunnelApi, TunnelToken, Zone};
+use lar_domain::cloudflare::{DnsRecord, IngressRule, IngressSnapshot, TunnelApi, TunnelToken, Zone};
+use lar_domain::gateway::Hostname;
 
 /// Zone `example.com`, an in-memory ingress list and DNS records. A host name
 /// in `fail_ingress` makes `add_ingress` fail, to exercise the undo path.
@@ -18,6 +19,9 @@ pub struct FakeApi {
     pub fail_dns_create: Mutex<bool>,
     pub fail_dns_delete: Mutex<bool>,
     pub fail_ingress_remove: Mutex<bool>,
+    pub fail_after_rewrite: Mutex<bool>,
+    pub rewrites_host: Mutex<bool>,
+    pub clients: Mutex<Option<usize>>,
 }
 
 impl FakeApi {
@@ -48,6 +52,9 @@ impl TunnelApi for FakeApi {
     async fn connections(&self, _: &ApiToken, _: &TunnelToken) -> Result<u32, DomainError> {
         Ok(4)
     }
+    async fn connected_clients(&self, _: &ApiToken, _: &TunnelToken) -> Result<usize, DomainError> {
+        Ok(self.clients.lock().unwrap().unwrap_or(1))
+    }
     async fn add_ingress(
         &self,
         _: &ApiToken,
@@ -73,11 +80,49 @@ impl TunnelApi for FakeApi {
             .lock()
             .unwrap()
             .iter()
-            .map(|(host, service)| IngressRule {
+            .enumerate()
+            .map(|(position, (host, service))| IngressRule {
                 hostname: Some(host.clone()),
                 service: service.clone(),
+                rewrites_host: *self.rewrites_host.lock().unwrap(),
+                snapshot: IngressSnapshot {
+                    position,
+                    original: service.clone(),
+                },
             })
             .collect())
+    }
+    async fn adopt_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        hostname: &Hostname,
+        snapshot: &IngressSnapshot,
+        loopback: &str,
+    ) -> Result<(), DomainError> {
+        let mut rules = self.ingress.lock().unwrap();
+        let (host, service) = &mut rules[snapshot.position];
+        assert_eq!(host, hostname.as_str());
+        assert_eq!(service, &snapshot.original);
+        *service = loopback.into();
+        if *self.fail_after_rewrite.lock().unwrap() {
+            return Err(DomainError::Unavailable("cloudflare"));
+        }
+        Ok(())
+    }
+
+    async fn restore_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        snapshot: &IngressSnapshot,
+        loopback: &str,
+    ) -> Result<(), DomainError> {
+        let mut rules = self.ingress.lock().unwrap();
+        let (_, service) = &mut rules[snapshot.position];
+        assert!(service == loopback || *service == snapshot.original);
+        service.clone_from(&snapshot.original);
+        Ok(())
     }
     async fn ensure_wildcard_ingress(
         &self,

@@ -219,7 +219,9 @@ pub(crate) mod tests {
     use lar_domain::cloudflare::DnsRecord;
     use lar_domain::gateway::{NewRoute, Upstream};
 
-    use super::super::fake::{FakeApi, FakePublications, FakeStore, FakeTokens, ID, token};
+    use super::super::fake::{
+        FakeApi, FakeConnector, FakePublications, FakeStore, FakeTokens, ID, LocalNetwork, token,
+    };
     use super::*;
     use crate::gateway::fake::FakeRoutes;
 
@@ -227,6 +229,7 @@ pub(crate) mod tests {
         pub api: Arc<FakeApi>,
         pub tokens: Arc<FakeTokens>,
         pub tunnels: Arc<FakeStore>,
+        pub connector: Arc<FakeConnector>,
         pub publications: Arc<FakePublications>,
         pub routes: Arc<FakeRoutes>,
         pub addresses: Arc<super::super::fake::FakeAddressStore>,
@@ -240,6 +243,7 @@ pub(crate) mod tests {
             api: Arc::default(),
             tokens: Arc::new(FakeTokens::with_token()),
             tunnels: Arc::new(tunnels),
+            connector: Arc::default(),
             publications: Arc::default(),
             routes: Arc::default(),
             addresses: Arc::default(),
@@ -248,6 +252,16 @@ pub(crate) mod tests {
     }
 
     impl World {
+        pub fn app_address_tunnel(&self, port: u16) -> super::super::AppAddressTunnel {
+            super::super::AppAddressTunnel::new(
+                self.api.clone(),
+                self.tokens.clone(),
+                self.tunnels.clone(),
+                Arc::new(LocalNetwork),
+                ([0, 0, 0, 0], port).into(),
+            )
+        }
+
         pub fn publish(&self) -> Publish {
             Publish::new(
                 self.api.clone(),

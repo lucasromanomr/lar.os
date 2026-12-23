@@ -1,11 +1,14 @@
 //! Cloudflare Tunnel use cases: the connector, its token, and the host
 //! names published through it.
 
+mod app_address_adoption;
+mod app_address_tunnel;
 mod disable_app_addresses;
 mod enable_app_addresses;
 mod get_app_addresses;
 mod get_tunnel;
 mod list_publications;
+mod plan_app_address_activation;
 mod publish;
 mod remove_tunnel;
 mod resolve_tunnel_host;
@@ -15,15 +18,18 @@ mod tunnel_lock;
 mod unpublish;
 
 #[cfg(test)]
+mod adoption_tests;
+#[cfg(test)]
 mod app_address_tests;
 #[cfg(test)]
 mod fake;
 #[cfg(test)]
 mod fake_tunnel_api;
 
+pub use app_address_tunnel::AppAddressTunnel;
 pub use disable_app_addresses::DisableAppAddresses;
 pub use enable_app_addresses::EnableAppAddresses;
-pub use get_app_addresses::{AppAddressesState, GetAppAddresses};
+pub use get_app_addresses::{AppAddressChoice, AppAddressesState, GetAppAddresses};
 pub use get_tunnel::{GetTunnel, TunnelOverview};
 pub use list_publications::ListPublications;
 pub use publish::{Publish, PublishRequest};

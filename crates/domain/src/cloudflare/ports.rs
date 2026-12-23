@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use super::{DnsRecord, NewPublication, Publication, TunnelToken, Zone};
 use crate::DomainError;
 use crate::certificates::ApiToken;
+use crate::gateway::Hostname;
 
 /// A remote ingress entry, including hand-written rules outside LarOS's publications.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +16,27 @@ pub struct IngressRule {
     pub hostname: Option<String>,
     /// The origin service Cloudflare sends matching requests to.
     pub service: String,
+    /// A per-rule or global upstream Host override makes adoption unsafe.
+    pub rewrites_host: bool,
+    /// The complete original rule and its position, kept only for activation and undo.
+    pub snapshot: IngressSnapshot,
+}
+
+/// Opaque adapter state for comparing and restoring one ingress entry.
+#[derive(Clone, PartialEq, Eq)]
+pub struct IngressSnapshot {
+    /// Index in Cloudflare's ordered rule list.
+    pub position: usize,
+    /// Opaque original rule content. It must not be logged or shown to the user.
+    pub original: String,
+}
+
+impl std::fmt::Debug for IngressSnapshot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IngressSnapshot")
+            .field("position", &self.position)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Port: the parts of the Cloudflare API publishing uses. `token` is the API
@@ -27,6 +49,8 @@ pub trait TunnelApi: Send + Sync {
     async fn check_tunnel(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<(), DomainError>;
     /// Open connections between the connector and Cloudflare.
     async fn connections(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<u32, DomainError>;
+    /// Distinct connected clients, independent of how many edge connections each opened.
+    async fn connected_clients(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<usize, DomainError>;
     /// Adds (or replaces) the ingress rule for `hostname`, keeping the catch-all last.
     async fn add_ingress(
         &self,
@@ -44,6 +68,23 @@ pub trait TunnelApi: Send + Sync {
     ) -> Result<(), DomainError>;
     /// Reads the ingress names and services for the activation lockout check.
     async fn ingress(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Vec<IngressRule>, DomainError>;
+    /// Changes only the service of the unmodified rule at its original position.
+    async fn adopt_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        host: &Hostname,
+        snapshot: &IngressSnapshot,
+        loopback: &str,
+    ) -> Result<(), DomainError>;
+    /// Restores the saved rule if the adoption was applied. Already restored is fine.
+    async fn restore_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        snapshot: &IngressSnapshot,
+        loopback: &str,
+    ) -> Result<(), DomainError>;
     /// Adds a wildcard below the named rules, or reuses a compatible rule. Returns
     /// whether LarOS created it. An incompatible existing rule is an error.
     async fn ensure_wildcard_ingress(

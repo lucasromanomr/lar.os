@@ -6,15 +6,19 @@ use std::time::Duration;
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::certificates::ApiToken;
-use lar_domain::cloudflare::{DnsRecord, IngressRule, TunnelApi, TunnelToken, Zone};
+use lar_domain::cloudflare::{DnsRecord, IngressRule, IngressSnapshot, TunnelApi, TunnelToken, Zone};
+use lar_domain::gateway::Hostname;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
+mod adoption;
 mod configuration;
+mod transport;
 
 use super::ingress_rules::{add_specific, ensure_wildcard, hostname_of, remove_specific, remove_wildcard};
 use configuration::rules_from;
+use transport::Tunnel;
 
 const API: &str = "https://api.cloudflare.com/client/v4";
 
@@ -48,68 +52,6 @@ impl CloudflareTunnelApi {
             ingress_lock: Mutex::new(()),
         })
     }
-
-    /// Sends the request and unwraps Cloudflare's `{success, result, errors}` envelope.
-    async fn call<T: for<'de> Deserialize<'de>>(
-        &self,
-        req: reqwest::RequestBuilder,
-        token: &ApiToken,
-    ) -> Result<T, DomainError> {
-        let res = req
-            .bearer_auth(token.expose())
-            .send()
-            .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
-        let status = res.status();
-        let body: Envelope<T> = res
-            .json()
-            .await
-            .map_err(|e| DomainError::external("cloudflare", e))?;
-        match body.result {
-            Some(result) if body.success => Ok(result),
-            _ => {
-                let message = body
-                    .errors
-                    .first()
-                    .map_or_else(|| status.to_string(), |e| e.message.clone());
-                if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-                    Err(DomainError::Invalid(format!(
-                        "Cloudflare refused the token: {message}"
-                    )))
-                } else {
-                    Err(DomainError::external("cloudflare", message))
-                }
-            }
-        }
-    }
-
-    fn tunnel_url(&self, tunnel: &TunnelToken) -> String {
-        format!(
-            "{}/accounts/{}/cfd_tunnel/{}",
-            self.api,
-            tunnel.account_id(),
-            tunnel.tunnel_id()
-        )
-    }
-}
-
-#[derive(Deserialize)]
-struct Envelope<T> {
-    success: bool,
-    result: Option<T>,
-    #[serde(default)]
-    errors: Vec<ApiMessage>,
-}
-
-#[derive(Deserialize)]
-struct ApiMessage {
-    message: String,
-}
-
-#[derive(Deserialize)]
-struct Tunnel {
-    #[serde(default)]
-    connections: Vec<Value>,
 }
 
 #[derive(Deserialize)]
@@ -158,7 +100,12 @@ impl TunnelApi for CloudflareTunnelApi {
 
     async fn connections(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<u32, DomainError> {
         let found: Tunnel = self.call(self.http.get(self.tunnel_url(tunnel)), token).await?;
-        Ok(u32::try_from(found.connections.len()).unwrap_or(u32::MAX))
+        Ok(found.connection_count())
+    }
+
+    async fn connected_clients(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<usize, DomainError> {
+        let found: Tunnel = self.call(self.http.get(self.tunnel_url(tunnel)), token).await?;
+        found.connected_clients()
     }
 
     async fn add_ingress(
@@ -195,7 +142,8 @@ impl TunnelApi for CloudflareTunnelApi {
         let config = self.config(token, tunnel).await?;
         rules_from(&config)?
             .iter()
-            .map(|rule| {
+            .enumerate()
+            .map(|(position, rule)| {
                 let service = rule
                     .get("service")
                     .and_then(Value::as_str)
@@ -203,9 +151,43 @@ impl TunnelApi for CloudflareTunnelApi {
                 Ok(IngressRule {
                     hostname: hostname_of(rule).map(str::to_owned),
                     service: service.to_owned(),
+                    rewrites_host: adoption::rewrites_host(&config, rule),
+                    snapshot: IngressSnapshot {
+                        position,
+                        original: rule.to_string(),
+                    },
                 })
             })
             .collect()
+    }
+
+    async fn adopt_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        host: &Hostname,
+        snapshot: &IngressSnapshot,
+        loopback: &str,
+    ) -> Result<(), DomainError> {
+        self.edit_ingress(token, tunnel, |config, rules| {
+            adoption::replace(config, rules, host, snapshot, loopback)
+        })
+        .await
+        .map(drop)
+    }
+
+    async fn restore_ingress(
+        &self,
+        token: &ApiToken,
+        tunnel: &TunnelToken,
+        snapshot: &IngressSnapshot,
+        loopback: &str,
+    ) -> Result<(), DomainError> {
+        self.edit_ingress(token, tunnel, |_, rules| {
+            adoption::restore(rules, snapshot, loopback)
+        })
+        .await
+        .map(drop)
     }
 
     async fn ensure_wildcard_ingress(

@@ -1,17 +1,33 @@
 //! In-memory ports for the Cloudflare use case tests.
 
-use std::sync::Mutex;
+use std::{net::IpAddr, sync::Mutex};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
 
-use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken};
+use lar_domain::certificates::{AcmeSettings, AcmeSettingsStore, ApiToken, NetworkIdentity};
 use lar_domain::cloudflare::{
     AppAddressSettings, AppAddressStore, ConnectorState, NewPublication, Publication, PublicationStore,
     TunnelConnector, TunnelStore, TunnelToken,
 };
 
 pub(super) use super::fake_tunnel_api::FakeApi;
+
+pub struct LocalNetwork;
+
+impl NetworkIdentity for LocalNetwork {
+    fn hostname(&self) -> Result<String, DomainError> {
+        Ok("laros".into())
+    }
+
+    fn addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
+        Ok(vec![IpAddr::from([192, 168, 1, 12])])
+    }
+
+    fn private_addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
+        self.addresses()
+    }
+}
 
 #[derive(Default)]
 pub struct FakeStore(pub Mutex<Option<TunnelToken>>, pub Mutex<bool>);
@@ -150,7 +166,7 @@ impl AcmeSettingsStore for FakeTokens {
 }
 
 #[derive(Default)]
-pub struct FakePublications(pub Mutex<Vec<Publication>>);
+pub struct FakePublications(pub Mutex<Vec<Publication>>, pub Mutex<bool>);
 
 #[async_trait]
 impl PublicationStore for FakePublications {
@@ -158,6 +174,9 @@ impl PublicationStore for FakePublications {
         Ok(self.0.lock().unwrap().clone())
     }
     async fn insert(&self, new: NewPublication) -> Result<Publication, DomainError> {
+        if *self.1.lock().unwrap() {
+            return Err(DomainError::external("sqlite", "insert failed"));
+        }
         let mut all = self.0.lock().unwrap();
         if all.iter().any(|p| p.hostname == new.hostname) {
             return Err(DomainError::Conflict("published".into()));

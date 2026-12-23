@@ -116,6 +116,10 @@ impl NetworkIdentity for FakeNetwork {
     fn hostname(&self) -> Result<String, DomainError> {
         Ok("lar".into())
     }
+    fn addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
+        self.private_addresses()
+    }
+
     fn private_addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
         Ok(self.0.lock().unwrap().clone())
     }

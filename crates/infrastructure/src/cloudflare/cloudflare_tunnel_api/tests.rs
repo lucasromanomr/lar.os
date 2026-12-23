@@ -189,3 +189,87 @@ async fn refused_token_is_invalid() {
     let err = api.check_tunnel(&token(), &tunnel()).await.unwrap_err();
     assert!(matches!(err, DomainError::Invalid(m) if m.contains("Authentication error")));
 }
+
+#[tokio::test]
+async fn counts_connected_client_ids_instead_of_edges() {
+    let (base, _) = fake_api(vec![
+        (
+            200,
+            r#"{"success":true,"result":{"connections":[
+            {"client_id":"one"}, {"client_id":"one"}, {"client_id":"one"}, {"client_id":"one"},
+            {"client_id":"offline","is_pending_reconnect":true}
+        ]}}"#,
+        ),
+        (
+            200,
+            r#"{"success":true,"result":{"connections":[{"client_id":"one"},{"client_id":"two"}]}}"#,
+        ),
+        (
+            200,
+            r#"{"success":true,"result":{"connections":[{"client_id":"one"},{}]}}"#,
+        ),
+    ])
+    .await;
+    let api = CloudflareTunnelApi::with_endpoint(&base).unwrap();
+    assert_eq!(api.connected_clients(&token(), &tunnel()).await.unwrap(), 1);
+    assert_eq!(api.connected_clients(&token(), &tunnel()).await.unwrap(), 2);
+    assert_eq!(
+        api.connected_clients(&token(), &tunnel())
+            .await
+            .unwrap_err()
+            .code(),
+        Some("app_addresses_connector_identity_unavailable")
+    );
+}
+
+#[tokio::test]
+async fn adoption_and_restore_keep_the_position_access_and_unrelated_config() {
+    const ORIGINAL: &str = r#"{"success":true,"result":{"config":{"warp-routing":{"enabled":false},"ingress":[
+        {"hostname":"pihole.example.com","service":"http://192.168.1.12:8080","originRequest":{"access":{"required":true}}},
+        {"hostname":"lar.example.com","service":"http://192.168.1.12","path":"^/settings","originRequest":{"connectTimeout":3,"access":{"required":true}}},
+        {"service":"http_status:404"}
+    ]}}}"#;
+    const REWRITTEN: &str = r#"{"success":true,"result":{"config":{"warp-routing":{"enabled":false},"ingress":[
+        {"hostname":"pihole.example.com","service":"http://192.168.1.12:8080","originRequest":{"access":{"required":true}}},
+        {"hostname":"lar.example.com","service":"http://127.0.0.1:80","path":"^/settings","originRequest":{"connectTimeout":3,"access":{"required":true}}},
+        {"service":"http_status:404"}
+    ]}}}"#;
+    const OK: &str = r#"{"success":true,"result":{}}"#;
+    let (base, seen) = fake_api(vec![
+        (200, ORIGINAL),
+        (200, ORIGINAL),
+        (200, OK),
+        (200, REWRITTEN),
+        (200, OK),
+    ])
+    .await;
+    let api = CloudflareTunnelApi::with_endpoint(&base).unwrap();
+    let token = token();
+    let tunnel = tunnel();
+    let rules = api.ingress(&token, &tunnel).await.unwrap();
+    let host = Hostname::parse("lar.example.com").unwrap();
+    assert_eq!(rules[1].hostname.as_deref(), Some(host.as_str()));
+    let snapshot = &rules[1].snapshot;
+    let loopback = "http://127.0.0.1:80";
+    api.adopt_ingress(&token, &tunnel, &host, snapshot, loopback)
+        .await
+        .unwrap();
+    api.restore_ingress(&token, &tunnel, snapshot, loopback)
+        .await
+        .unwrap();
+
+    let seen = seen.lock().unwrap();
+    for (index, expected) in [(2, REWRITTEN), (4, ORIGINAL)] {
+        let (_, _, body) = {
+            let mut parts = seen[index].splitn(3, ' ');
+            (
+                parts.next().unwrap(),
+                parts.next().unwrap(),
+                parts.next().unwrap(),
+            )
+        };
+        let sent: Value = serde_json::from_str(body).unwrap();
+        let expected: Value = serde_json::from_str(expected).unwrap();
+        assert_eq!(sent["config"], expected["result"]["config"]);
+    }
+}

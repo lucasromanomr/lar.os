@@ -27,13 +27,11 @@ pub(super) async fn published(name: &str) -> (World, Hostname, i64) {
 
 pub(super) fn enable(w: &World) -> EnableAppAddresses {
     EnableAppAddresses::new(
-        w.api.clone(),
-        w.tokens.clone(),
-        w.tunnels.clone(),
+        w.app_address_tunnel(3000),
+        w.connector.clone(),
         w.publications.clone(),
         w.addresses.clone(),
         w.lock.clone(),
-        ORIGIN.into(),
     )
 }
 
@@ -57,8 +55,11 @@ fn has_wildcard(w: &World) -> (bool, bool) {
 #[tokio::test]
 async fn creates_one_wildcard_and_cleans_it_up_without_touching_specific_names() {
     let (w, chosen, _) = published("lar.example.com").await;
-    enable(&w).execute(&chosen, Some(&chosen), false).await.unwrap();
-    enable(&w).execute(&chosen, None, false).await.unwrap();
+    enable(&w)
+        .execute(&chosen, Some(&chosen), None, false)
+        .await
+        .unwrap();
+    enable(&w).execute(&chosen, None, None, false).await.unwrap();
     let saved = w.addresses.load().await.unwrap().unwrap();
     assert_eq!(saved.scope.laros_name(), &chosen);
     assert_eq!(saved.tunnel_id, ID);
@@ -90,7 +91,7 @@ async fn detects_reuse_independently_for_both_wildcard_resources() {
         if ingress {
             w.api.ingress.lock().unwrap().push((WILD.into(), ORIGIN.into()));
         }
-        enable(&w).execute(&chosen, None, false).await.unwrap();
+        enable(&w).execute(&chosen, None, None, false).await.unwrap();
         let saved = w.addresses.load().await.unwrap().unwrap();
         assert_eq!(saved.dns_record_id.is_none(), dns);
         assert_eq!(!saved.created_ingress, ingress);
@@ -115,7 +116,7 @@ async fn refuses_wildcard_dns_pointing_elsewhere_or_missing_proxying() {
                 proxied,
             },
         ));
-        let error = enable(&w).execute(&chosen, None, false).await.unwrap_err();
+        let error = enable(&w).execute(&chosen, None, None, false).await.unwrap_err();
         assert_eq!(error.code(), Some("app_addresses_dns_conflict"));
         assert_eq!(has_wildcard(&w), (true, false));
         assert_eq!(w.addresses.load().await.unwrap(), None);
@@ -135,7 +136,10 @@ async fn activation_undoes_only_owned_resources_at_each_failed_write() {
                 w.api.ingress.lock().unwrap().push((WILD.into(), ORIGIN.into()));
             }
         }
-        assert!(enable(&w).execute(&chosen, None, false).await.is_err(), "{step}");
+        assert!(
+            enable(&w).execute(&chosen, None, None, false).await.is_err(),
+            "{step}"
+        );
         assert_eq!(has_wildcard(&w), (false, step == "reuse"), "{step}");
         assert_eq!(w.api.record_names(), [chosen.as_str()]);
         assert_eq!(w.addresses.load().await.unwrap(), None);
@@ -146,7 +150,7 @@ async fn activation_undoes_only_owned_resources_at_each_failed_write() {
 async fn disable_restores_owned_resources_at_each_failed_write_and_can_retry() {
     for step in ["ingress", "settings", "dns"] {
         let (w, chosen, _) = published("lar.example.com").await;
-        enable(&w).execute(&chosen, None, false).await.unwrap();
+        enable(&w).execute(&chosen, None, None, false).await.unwrap();
         let saved = w.addresses.load().await.unwrap();
         let fail = match step {
             "ingress" => &w.api.fail_ingress_remove,
@@ -167,7 +171,7 @@ async fn disable_restores_owned_resources_at_each_failed_write_and_can_retry() {
 async fn missing_credentials_only_clear_locally_and_a_new_tunnel_keeps_its_ingress() {
     for step in ["token", "removed tunnel", "new tunnel"] {
         let (w, chosen, _) = published("lar.example.com").await;
-        enable(&w).execute(&chosen, None, false).await.unwrap();
+        enable(&w).execute(&chosen, None, None, false).await.unwrap();
         match step {
             "token" => *w.tokens.0.lock().unwrap() = None,
             "removed tunnel" => w.tunnels.clear().await.unwrap(),
@@ -183,7 +187,7 @@ async fn missing_credentials_only_clear_locally_and_a_new_tunnel_keeps_its_ingre
 async fn activation_rejects_other_tunnel_names_and_lists_hand_managed_laros_names() {
     let (w, chosen, _) = published("lar.example.com").await;
     let error = enable(&w)
-        .execute(&chosen, Some(&host("other.example.com")), false)
+        .execute(&chosen, Some(&host("other.example.com")), None, false)
         .await
         .unwrap_err();
     assert_eq!(error.code(), Some("app_addresses_use_chosen_name"));
@@ -194,7 +198,7 @@ async fn activation_rejects_other_tunnel_names_and_lists_hand_managed_laros_name
         ("another.other.org".into(), ORIGIN.into()),
         ("*.deep.example.com".into(), ORIGIN.into()),
     ]);
-    let error = enable(&w).execute(&chosen, None, false).await.unwrap_err();
+    let error = enable(&w).execute(&chosen, None, None, false).await.unwrap_err();
     assert_eq!(error.code(), Some("app_addresses_unpublished_ingress"));
     assert_eq!(
         error.param("hosts"),
@@ -213,11 +217,11 @@ async fn activation_requires_a_shallow_laros_publication_and_writes_are_blocked_
         ),
         (deep.clone(), "app_addresses_name_depth"),
     ] {
-        let error = enable(&w).execute(&chosen, None, false).await.unwrap_err();
+        let error = enable(&w).execute(&chosen, None, None, false).await.unwrap_err();
         assert_eq!(error.code(), Some(code));
     }
     assert!(matches!(
-        enable(&w).execute(&deep, None, true).await,
+        enable(&w).execute(&deep, None, None, true).await,
         Err(DomainError::TrialMode)
     ));
     assert!(matches!(
@@ -240,7 +244,7 @@ async fn publications_and_wildcard_changes_share_the_tunnel_lock() {
         hostname: host("other.example.com"),
         route_id: None,
     }));
-    let mut activation = pin!(enable.execute(&chosen, None, false));
+    let mut activation = pin!(enable.execute(&chosen, None, None, false));
     assert!(futures_util::poll!(&mut publish).is_pending());
     assert!(futures_util::poll!(&mut activation).is_pending());
     drop(changing_tunnel);

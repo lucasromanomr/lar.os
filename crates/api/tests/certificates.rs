@@ -43,6 +43,10 @@ impl NetworkIdentity for Network {
     fn hostname(&self) -> Result<String, DomainError> {
         Ok("lar".into())
     }
+    fn addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
+        self.private_addresses()
+    }
+
     fn private_addresses(&self) -> Result<Vec<IpAddr>, DomainError> {
         Ok(vec!["192.168.0.2".parse().unwrap()])
     }
