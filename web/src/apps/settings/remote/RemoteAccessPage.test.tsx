@@ -62,7 +62,9 @@ it.each(["tunnel", "token"] as const)("offers setup after the second save when %
   await saveCredential(first);
   expect(setup).not.toHaveBeenCalled();
   await saveCredential(first === "tunnel" ? "token" : "tunnel");
-  const dialog = await screen.findByRole("dialog", { name: t("appAddresses.setup") });
+  // The loading dialog is replaced by the form: wait for the form before clicking.
+  await screen.findByRole("textbox", { name: t("appAddresses.name") });
+  const dialog = screen.getByRole("dialog", { name: t("appAddresses.setup") });
   fireEvent.click(within(dialog).getByRole("button", { name: t("appAddresses.notNow") }));
   expect(screen.queryByRole("dialog")).toBeNull();
   unmount();
