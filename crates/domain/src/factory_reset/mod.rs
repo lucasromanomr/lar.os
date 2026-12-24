@@ -5,5 +5,5 @@
 mod reset_stager;
 mod server_restart;
 
-pub use reset_stager::{BackupName, ResetStager};
+pub use reset_stager::{BackupName, OldState, ResetStager};
 pub use server_restart::ServerRestart;

@@ -36,13 +36,23 @@ impl fmt::Display for BackupName {
     }
 }
 
+/// What happens to the old state once LarOS started over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OldState {
+    /// Kept in its backup folder, so the reset can be undone by hand.
+    Keep,
+    /// Erased, with every earlier factory reset backup: the machine changes hands.
+    Erase,
+}
+
 /// Port: arranges for LarOS's state to be backed up and erased on the next
 /// start, when nothing holds the database open.
 #[async_trait]
 pub trait ResetStager: Send + Sync {
-    /// Marks the reset as pending and returns the backup folder it will use.
+    /// Marks the reset as pending and returns the backup folder it will use. With
+    /// [`OldState::Erase`] that folder is gone again once the reset is done.
     /// From here on, the next start resets, whatever else happens.
-    async fn stage(&self) -> Result<BackupName, DomainError>;
+    async fn stage(&self, old: OldState) -> Result<BackupName, DomainError>;
 }
 
 #[cfg(test)]

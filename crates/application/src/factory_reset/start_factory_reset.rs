@@ -4,15 +4,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use lar_domain::DomainError;
 use lar_domain::apps::{AppRepository, ComposeRunner};
 use lar_domain::auth::{PasswordHasher, User, UserRepository};
-use lar_domain::factory_reset::{BackupName, ResetStager, ServerRestart};
+use lar_domain::factory_reset::{BackupName, OldState, ResetStager, ServerRestart};
+
+use crate::cloudflare::ForgetCloudflare;
 
 /// What the factory reset reaches: the account to check the password
-/// against, the apps to take down, and the server to stage and restart.
+/// against, the apps to take down, the Cloudflare connection to drop, and the
+/// server to stage and restart.
 pub struct FactoryResetPorts {
     pub users: Arc<dyn UserRepository>,
     pub hasher: Arc<dyn PasswordHasher>,
     pub apps: Arc<dyn AppRepository>,
     pub compose: Arc<dyn ComposeRunner>,
+    pub cloudflare: ForgetCloudflare,
     pub stager: Arc<dyn ResetStager>,
     pub restart: Arc<dyn ServerRestart>,
 }
@@ -24,7 +28,7 @@ impl std::fmt::Debug for FactoryResetPorts {
 }
 
 /// Use case: erase LarOS's own state (accounts, settings, apps) but keep the
-/// user's files. The old state is kept as a backup folder.
+/// user's files. The old state is kept as a backup folder, unless asked otherwise.
 #[derive(Clone)]
 pub struct FactoryReset {
     ports: Arc<FactoryResetPorts>,
@@ -52,7 +56,12 @@ impl FactoryReset {
     ///
     /// No attempt counter: only a signed-in user gets here, and every guess
     /// costs a full argon2 check.
-    pub async fn execute(&self, user: &User, password: &str) -> Result<PendingReset, DomainError> {
+    pub async fn execute(
+        &self,
+        user: &User,
+        password: &str,
+        old: OldState,
+    ) -> Result<PendingReset, DomainError> {
         let p = &self.ports;
         let hash = p
             .users
@@ -76,7 +85,7 @@ impl FactoryReset {
                 "a factory reset is already running",
             ));
         }
-        let backup = match p.stager.stage().await {
+        let backup = match p.stager.stage(old).await {
             Ok(backup) => backup,
             Err(e) => {
                 self.started.store(false, Ordering::Release);
@@ -87,6 +96,7 @@ impl FactoryReset {
         Ok(PendingReset {
             ports: self.ports.clone(),
             backup,
+            old,
         })
     }
 }
@@ -95,6 +105,7 @@ impl FactoryReset {
 pub struct PendingReset {
     ports: Arc<FactoryResetPorts>,
     backup: BackupName,
+    old: OldState,
 }
 
 impl std::fmt::Debug for PendingReset {
@@ -106,17 +117,20 @@ impl std::fmt::Debug for PendingReset {
 }
 
 impl PendingReset {
-    /// The folder, under the data folder's `backups`, the old state goes to.
-    pub fn backup(&self) -> &BackupName {
-        &self.backup
+    /// The folder, under the data folder's `backups`, that keeps the old state.
+    /// `None` when the old state is erased too.
+    pub fn backup(&self) -> Option<&BackupName> {
+        (self.old == OldState::Keep).then_some(&self.backup)
     }
 
-    /// Takes every app's containers down (keeping their data and volumes) and
-    /// restarts the server, which erases the state as it starts. An app that
+    /// Leaves Cloudflare first, so the server that comes back without accounts is not
+    /// on the internet and its backup holds no working key. Then takes every app's
+    /// containers down (keeping their data and volumes) and restarts the server, which erases the state as it starts. An app that
     /// will not stop is logged and skipped: the reset is staged already, and
     /// its compose file stays in the backup.
     pub async fn run(self) {
         let p = &self.ports;
+        p.cloudflare.execute().await;
         match p.apps.list().await {
             Ok(apps) => {
                 for app in apps {

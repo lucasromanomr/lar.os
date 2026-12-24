@@ -36,6 +36,7 @@ Errors follow the common format `{ "error": "...", "code": "..." }`.
 
 ## Rules and edge cases
 - First access works only once: if any account already exists, `setup` answers 409, even with two requests arriving at the same time.
+- `setup` is refused with 403 `setup_needs_local_network` when the request came through Cloudflare (it carries `CF-Connecting-IP` or `CF-Ray`, which Cloudflare always adds). The first account is created on the server's own network.
 - A failed login gives the same response for a nonexistent user and a wrong password, and spends the same hashing time in both cases, so it does not reveal which names exist.
 - Attempt limit: 5 failures from the same IP within 15 minutes block new logins from that IP (429) until the oldest failure leaves the window. A successful login resets the counter. The counter lives in memory and is lost when the server restarts.
 - The IP is that of the TCP connection. Behind a reverse proxy all clients show up with the proxy's IP; this will be revisited together with HTTPS (stage 5a).

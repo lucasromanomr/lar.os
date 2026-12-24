@@ -82,6 +82,9 @@ impl CredentialWorker {
                 Command::Disconnect(reply) => {
                     let _ = reply.send(self.disconnect().await);
                 }
+                Command::Forget(reply) => {
+                    let _ = reply.send(self.forget().await);
+                }
             }
         }
     }
@@ -214,6 +217,14 @@ impl CredentialWorker {
             self.retry_after = None;
             self.revoke_old(old).await;
         }
+        Ok(())
+    }
+
+    async fn forget(&mut self) -> Result<(), DomainError> {
+        let old = self.load().await;
+        self.store.clear().await?;
+        self.retry_after = None;
+        self.revoke_old(old?).await;
         Ok(())
     }
 

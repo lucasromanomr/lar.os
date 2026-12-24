@@ -184,6 +184,10 @@ impl CloudflareCredential for FakeTokens {
         *self.0.lock().unwrap() = Some(t.clone());
         Ok(())
     }
+    async fn forget(&self) -> Result<(), DomainError> {
+        *self.0.lock().unwrap() = None;
+        Ok(())
+    }
     async fn status(&self) -> Result<CredentialStatus, DomainError> {
         Ok(self
             .token()

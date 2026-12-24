@@ -255,6 +255,32 @@ async fn setup_sets_cookie_and_status_sees_the_user() {
 }
 
 #[tokio::test]
+async fn setup_is_refused_through_cloudflare() {
+    let app = app();
+    for name in ["cf-connecting-ip", "cf-ray"] {
+        let request = Request::post("/api/v1/auth/setup")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(name, "203.0.113.9")
+            .body(Body::from(creds("lucas", "secret-pass").unwrap().to_string()))
+            .unwrap();
+        let res = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(res.status(), StatusCode::FORBIDDEN);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["code"], "setup_needs_local_network");
+    }
+    let local = send(
+        &app,
+        "POST",
+        "/api/v1/auth/setup",
+        None,
+        creds("lucas", "secret-pass"),
+    )
+    .await;
+    assert_eq!(local.status, StatusCode::CREATED);
+}
+
+#[tokio::test]
 async fn setup_rejects_bad_input_and_runs_once() {
     let app = app();
     let bad = send(&app, "POST", "/api/v1/auth/setup", None, creds("lucas", "short")).await;

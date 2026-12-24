@@ -32,7 +32,7 @@ fn without_a_marker_nothing_moves() {
 async fn a_staged_reset_moves_the_state_and_keeps_user_files() {
     let tmp = data_dir();
     let d = tmp.path();
-    let name = DataDirReset::new(d).stage().await.unwrap();
+    let name = DataDirReset::new(d).stage(OldState::Keep).await.unwrap();
     assert!(name.as_str().starts_with("factory-reset-2"), "{name}");
     assert!(d.join("lar.db").exists(), "staging alone erases nothing");
 
@@ -65,6 +65,23 @@ fn a_half_done_reset_finishes_on_the_next_start() {
     );
 }
 
+#[tokio::test]
+async fn erasing_leaves_no_factory_reset_backup() {
+    let tmp = data_dir();
+    let d = tmp.path();
+    fs::create_dir_all(d.join("backups/mine")).unwrap();
+    DataDirReset::new(d).stage(OldState::Erase).await.unwrap();
+    let files = d.join("files");
+    apply_pending(d, &[&files]).unwrap().unwrap();
+    let left: Vec<_> = fs::read_dir(d.join("backups"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left, ["mine"]);
+    assert_eq!(fs::read_to_string(d.join("files/Photos/a.jpg")).unwrap(), "jpg");
+    assert!(!d.join("lar.db").exists() && !d.join(MARKER).exists());
+}
+
 #[test]
 fn a_tampered_marker_is_refused() {
     let tmp = data_dir();
@@ -86,7 +103,7 @@ async fn factory_reset_keeps_oauth_only_in_the_database_backup() {
     .await
     .unwrap();
     db.close().await;
-    DataDirReset::new(dir).stage().await.unwrap();
+    DataDirReset::new(dir).stage(OldState::Keep).await.unwrap();
     let backup = apply_pending(dir, &[]).unwrap().unwrap();
     let fresh = crate::db::open(&dir.join("lar.db")).await.unwrap();
     let original = crate::db::open(&backup.join("lar.db")).await.unwrap();

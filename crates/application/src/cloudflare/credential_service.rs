@@ -33,6 +33,7 @@ pub(super) enum Command {
     ReplaceGrant(OAuthGrant, oneshot::Sender<Result<(), DomainError>>),
     ReplaceKey(ApiToken, oneshot::Sender<Result<(), DomainError>>),
     Disconnect(oneshot::Sender<Result<(), DomainError>>),
+    Forget(oneshot::Sender<Result<(), DomainError>>),
 }
 
 impl CredentialService {
@@ -101,5 +102,9 @@ impl CloudflareCredential for CredentialService {
     async fn replace_key(&self, key: &ApiToken) -> Result<(), DomainError> {
         self.request(|reply| Command::ReplaceKey(key.clone(), reply))
             .await
+    }
+
+    async fn forget(&self) -> Result<(), DomainError> {
+        self.request(Command::Forget).await
     }
 }

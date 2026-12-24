@@ -10,7 +10,9 @@ use crate::gateway::ProxyTrust;
 
 /// Use case: run once at startup. With a saved token the gateway trusts the
 /// connector again, and a connector that went missing (Docker reset) is
-/// recreated. `true` when it had to be recreated.
+/// recreated. Without a saved token, a connector left behind (an erased or
+/// reinstalled LarOS) is removed, so it cannot publish a server nobody set up.
+/// `true` when it had to be recreated.
 #[derive(Clone)]
 pub struct RestoreTunnel {
     store: Arc<dyn TunnelStore>,
@@ -44,6 +46,14 @@ impl RestoreTunnel {
         // Held through the image pull: a remove waits instead of being undone.
         let _turn = self.lock.acquire().await;
         let Some(token) = self.store.load().await? else {
+            // Only a connector that exists: without Docker there is nothing to remove.
+            if !matches!(
+                self.connector.state().await?,
+                ConnectorState::Absent | ConnectorState::DockerUnavailable
+            ) {
+                tracing::warn!("removing a Cloudflare connector LarOS has no tunnel for");
+                self.connector.stop().await?;
+            }
             return Ok(false);
         };
         self.trust.set_cloudflare(true);
@@ -59,6 +69,22 @@ impl RestoreTunnel {
 mod tests {
     use super::super::fake::{FakeConnector, FakeStore, token};
     use super::*;
+
+    #[tokio::test]
+    async fn removes_a_connector_left_by_an_erased_installation() {
+        let connector = Arc::new(FakeConnector::default());
+        connector.start(&token()).await.unwrap();
+        let trust = ProxyTrust::default();
+        let restore = RestoreTunnel::new(
+            Arc::new(FakeStore::default()),
+            connector.clone(),
+            trust.clone(),
+            TunnelLock::default(),
+        );
+        assert!(!restore.execute().await.unwrap());
+        assert_eq!(connector.state().await.unwrap(), ConnectorState::Absent);
+        assert!(!trust.cloudflare());
+    }
 
     #[tokio::test]
     async fn recreates_only_a_missing_connector() {

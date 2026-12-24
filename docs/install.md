@@ -146,7 +146,7 @@ sudo /opt/lar/uninstall.sh            # removes the service and /opt/lar; keeps 
 sudo /opt/lar/uninstall.sh --purge    # also deletes /etc/lar and /var/lib/lar
 ```
 
-Neither touches `/DATA`, your Docker apps or their data; remove those yourself if you want them gone (`docker ps -a --filter name=lar-` lists them).
+Both disconnect the Cloudflare tunnel of this machine. Neither touches `/DATA`, your Docker apps or their data; remove those yourself if you want them gone (`docker ps -a --filter name=lar-` lists them).
 
 ## Where things are
 
