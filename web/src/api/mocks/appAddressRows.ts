@@ -21,6 +21,7 @@ const manualNames: Readonly<Record<string, string[]>> = {
   "dns-shield": ["dns.example.com"],
   "home-brain": ["smart-home.example.com"],
   radio: ["radio.example.com"],
+  ...(addressScenario === "addresses-uninstall" ? { "photo-vault": ["direct-photos.example.com"] } : {}),
 };
 
 function rowFor(app: InventoryApp, domain: string | null, publications: readonly PublicationDto[]): AppAddressRowDto {

@@ -5,11 +5,10 @@ use std::sync::Arc;
 
 use lar_api::backups::BackupsState;
 use lar_application::backups::{
-    BackupDeps, CreatePlan, DeletePlan, GetBackups, ListRuns, ListSnapshots, RestoreSnapshot, RunScheduled,
-    StartBackup, StartRestoreTest, UpdatePlan,
+    BackupDeps, CreatePlan, DeletePlan, GetBackups, ListRuns, ListSnapshots, RecoverInterrupted,
+    RestoreSnapshot, RunScheduled, StartBackup, StartRestoreTest, UpdatePlan,
 };
 use lar_domain::auth::Clock;
-use lar_domain::backups::RunStore;
 use lar_domain::notifications::Notifier;
 use lar_infrastructure::SqlitePool;
 use lar_infrastructure::backups::{
@@ -32,9 +31,6 @@ pub async fn build(
     cancel: CancellationToken,
 ) -> BackupsState {
     let runs = Arc::new(SqliteRunStore::new(db.clone()));
-    if let Err(e) = runs.interrupt_unfinished(clock.now()).await {
-        tracing::warn!(error = %e, "backups: could not close unfinished runs");
-    }
     let cache = config.data_dir.join("cache").join("restic");
     if let Err(e) = std::fs::create_dir_all(&cache) {
         tracing::warn!(error = %e, "backups: could not create the restic cache");
@@ -78,6 +74,7 @@ pub async fn build(
         notifier,
         offset: Arc::new(DateOffset::system()),
     };
+    RecoverInterrupted::new(deps.clone()).execute().await;
     apps.protection
         .get_or_init(|| lar_application::apps::AppProtection::new(deps.clone(), points))
         .resume_interrupted(apps)

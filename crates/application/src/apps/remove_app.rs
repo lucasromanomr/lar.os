@@ -1,17 +1,38 @@
+//! Remove an installed app and its local public routes.
+
+use std::sync::Arc;
+
 use lar_domain::DomainError;
-use lar_domain::apps::{AppId, JobKind, JobLogLevel, JobPhase};
+use lar_domain::apps::{AppId, AppPublicNames, JobKind, JobLogLevel, JobPhase};
 
 use super::{AppsRuntime, JobTicket};
 
 /// Use case: remove an app's containers, files and record; its data only when asked.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RemoveApp {
     rt: AppsRuntime,
+    public_names: Option<Arc<dyn AppPublicNames>>,
+}
+
+impl std::fmt::Debug for RemoveApp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RemoveApp").finish_non_exhaustive()
+    }
 }
 
 impl RemoveApp {
+    /// Uses the installed app and container ports from the app runtime.
     pub fn new(rt: AppsRuntime) -> Self {
-        Self { rt }
+        Self {
+            rt,
+            public_names: None,
+        }
+    }
+
+    /// Connects the public name cleanup once the gateway and tunnel stores are ready.
+    pub fn with_public_names(mut self, names: Arc<dyn AppPublicNames>) -> Self {
+        self.public_names = Some(names);
+        self
     }
 
     /// With `delete_data`, the app's data folder and named volumes go too.
@@ -30,6 +51,7 @@ impl RemoveApp {
             job_id: job.id(),
             app_id: id.clone(),
         };
+        let names = self.public_names.clone();
         self.rt.run(job, move |rt, job| async move {
             let id = job.app().clone();
             job.phase(JobPhase::Removing, "stopping containers");
@@ -41,6 +63,13 @@ impl RemoveApp {
             rt.compose
                 .down(&id.project(), file.as_deref(), delete_data)
                 .await?;
+            if let Some(names) = names {
+                for host in names.remove(&id).await? {
+                    job.log(JobLogLevel::Warn, &format!(
+                        "Cloudflare cleanup for {host} is pending. Try removing it again in Settings, Remote access, Public names."
+                    ));
+                }
+            }
             job.phase(JobPhase::Removing, "deleting files");
             rt.files.remove_app(&id).await?;
             if delete_data {

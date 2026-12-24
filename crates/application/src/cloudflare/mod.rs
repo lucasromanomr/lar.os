@@ -3,6 +3,7 @@
 
 mod app_address_adoption;
 mod app_address_tunnel;
+mod cleanup_app_public_names;
 mod connect_discovery;
 mod connect_tunnel;
 mod credential_service;
@@ -22,6 +23,7 @@ mod oauth_pending;
 mod plan_app_address_activation;
 mod preview_app_address_label;
 mod preview_app_addresses;
+mod publication_resources;
 mod publish;
 mod publish_name;
 mod remove_tunnel;
@@ -39,6 +41,8 @@ mod app_address_setup_tests;
 #[cfg(test)]
 mod app_address_tests;
 #[cfg(test)]
+mod cleanup_app_public_names_tests;
+#[cfg(test)]
 mod connect_fake;
 #[cfg(test)]
 mod connect_tests;
@@ -52,6 +56,7 @@ mod fake_tunnel_api;
 mod remove_tests;
 
 pub use app_address_tunnel::AppAddressTunnel;
+pub use cleanup_app_public_names::CleanupAppPublicNames;
 pub use connect_tunnel::{ConnectOutcome, ConnectRequest, ConnectTunnel, TunnelCandidate, TunnelChoice};
 pub use credential_service::CredentialService;
 pub use credential_worker::CredentialWorker;
@@ -68,6 +73,7 @@ pub use list_publications::ListPublications;
 pub use oauth_pending::OAuthPending;
 pub use preview_app_address_label::PreviewAppAddressLabel;
 pub use preview_app_addresses::{AppAddressExample, PreviewAppAddresses};
+pub use publication_resources::PublicationResources;
 pub use publish::{Publish, PublishRequest};
 pub use remove_tunnel::RemoveTunnel;
 pub use resolve_tunnel_host::{ResolveTunnelHost, TunnelAddressView};

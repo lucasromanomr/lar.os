@@ -15,7 +15,7 @@ use super::{
     setup_dns, setup_ingress,
     transport::{MissingResource, Tunnel},
 };
-use crate::cloudflare::ingress_rules::{add_specific, hostname_of, remove_specific, remove_wildcard};
+use crate::cloudflare::ingress_rules::{add_specific, hostname_of, remove_owned_rule, remove_wildcard};
 
 #[async_trait]
 impl TunnelApi for CloudflareTunnelApi {
@@ -69,14 +69,17 @@ impl TunnelApi for CloudflareTunnelApi {
         token: &ApiToken,
         tunnel: &TunnelToken,
         hostname: &str,
+        service: &str,
     ) -> Result<(), DomainError> {
-        self.edit_ingress(token, tunnel, |_, rules| {
-            let before = rules.len();
-            remove_specific(rules, hostname);
-            Ok(rules.len() != before)
-        })
-        .await
-        .map(drop)
+        match self
+            .edit_ingress(token, tunnel, |_, rules| {
+                Ok(remove_owned_rule(rules, hostname, service, true).unwrap_or(false))
+            })
+            .await
+        {
+            Ok(_) | Err(DomainError::NotFound(_)) => Ok(()),
+            Err(error) => Err(error),
+        }
     }
 
     async fn ingress(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Vec<IngressRule>, DomainError> {
@@ -195,6 +198,19 @@ impl TunnelApi for CloudflareTunnelApi {
             .query(&[("name", name)]);
         let rows: Vec<RecordRow> = self.call(req, token).await?;
         Ok(rows.into_iter().find(|r| r.name == name).map(Into::into))
+    }
+
+    async fn record_by_id(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        record_id: &str,
+    ) -> Result<(String, DnsRecord), DomainError> {
+        let req = self
+            .http
+            .get(format!("{}/zones/{zone_id}/dns_records/{record_id}", self.api));
+        let row: RecordRow = self.call_resource(req, token, MissingResource::DnsRecord).await?;
+        Ok((row.name.clone(), row.into()))
     }
 
     async fn records_at(

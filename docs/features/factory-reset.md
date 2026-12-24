@@ -21,7 +21,9 @@ Kept:
 - the files root (`LAR_FILES_ROOT`, `/DATA` in production), including each app's data folder
   there, and Docker named volumes (`docker compose down` without `--volumes`);
 - the network connection, so the machine stays reachable at the same address;
-- earlier backups in `<LAR_DATA_DIR>/backups/`.
+- earlier backups in `<LAR_DATA_DIR>/backups/`;
+- what was in the Files trash of other disks, in the hidden folder `.lar-trash` of each one. The new
+  installation does not list those items; delete the folder on the disk to free its space.
 
 ## Backup
 By default nothing is deleted, except the Cloudflare credentials above. The whole old state moves into

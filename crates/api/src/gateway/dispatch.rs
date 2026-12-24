@@ -8,6 +8,7 @@ use axum::http::{Method, Response, StatusCode};
 use axum::middleware::{self, Next};
 
 use lar_domain::DomainError;
+use lar_domain::cloudflare::publication_route_unavailable;
 use lar_domain::gateway::{Route, RouteId};
 
 use super::cache_control::protect_cache;
@@ -56,6 +57,7 @@ async fn dispatch(
         ip: visitor.unwrap_or_else(|| peer.ip()),
         https: req.extensions().get::<ServedOverHttps>().is_some(),
     };
+    let mut legacy_publications = None;
     if let Some(ip) = visitor {
         req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
         client.https = cloudflare_https(req.headers());
@@ -83,7 +85,9 @@ async fn dispatch(
                     };
                     return dispatch.dispatch(client, req, next, presented).await;
                 }
-                Ok(_) => {}
+                Ok(view) => {
+                    legacy_publications = source.as_ref().map(|source| (source.host.clone(), view));
+                }
                 Err(e) => return lookup_failed(&e),
             }
         }
@@ -106,6 +110,11 @@ async fn dispatch(
     } else {
         state.resolve.execute(host).await
     };
+    if let (Some((host, view)), Ok(route)) = (legacy_publications, &route)
+        && publication_route_unavailable(&host, route.as_slice(), &view.snapshot.publications)
+    {
+        return not_found();
+    }
     match route {
         Ok(Some(route)) => serve_route(&state, &route, client, req).await,
         Ok(None) => {

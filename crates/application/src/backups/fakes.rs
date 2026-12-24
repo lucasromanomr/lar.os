@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
-use lar_domain::apps::{BackgroundTask, ContainerState, TaskRunner};
+use lar_domain::apps::{AppId, BackgroundTask, ContainerState, TaskRunner};
 use lar_domain::auth::Clock;
 use lar_domain::backups::*;
 use lar_domain::files::RelativePath;
@@ -102,7 +102,7 @@ impl PlanStore for Plans {
 }
 
 #[derive(Default)]
-pub struct Runs(pub Mutex<Vec<BackupRun>>);
+pub struct Runs(pub Mutex<Vec<BackupRun>>, pub Mutex<Vec<AppId>>);
 
 #[async_trait]
 impl RunStore for Runs {
@@ -138,6 +138,17 @@ impl RunStore for Runs {
     }
     async fn interrupt_unfinished(&self, _: SystemTime) -> Result<(), DomainError> {
         Ok(())
+    }
+    async fn remember_stopped(&self, app: &AppId) -> Result<(), DomainError> {
+        self.1.lock().unwrap().push(app.clone());
+        Ok(())
+    }
+    async fn forget_stopped(&self, app: &AppId) -> Result<(), DomainError> {
+        self.1.lock().unwrap().retain(|a| a != app);
+        Ok(())
+    }
+    async fn stopped_apps(&self) -> Result<Vec<AppId>, DomainError> {
+        Ok(self.1.lock().unwrap().clone())
     }
 }
 

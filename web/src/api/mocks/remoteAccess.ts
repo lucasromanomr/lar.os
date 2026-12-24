@@ -9,7 +9,7 @@ import type { RouteDto } from "../generated/RouteDto";
 import type { TailscaleSettingsDto } from "../generated/TailscaleSettingsDto";
 import type { TailscaleStatusDto } from "../generated/TailscaleStatusDto";
 import { mockAddressInventory } from "../mockApps";
-import { mockAddressScenario } from "./appAddressScenario";
+import { addressScenario, mockAddressScenario } from "./appAddressScenario";
 import { mockAppAddressRoute, mockChosenName, setMockAddressPublications } from "./appAddresses";
 import { mockCloudflareConnection, mockCloudflareTunnel, saveMockCloudflareKey } from "./cloudflareConnection";
 import { type MockRoute, json, noContent } from "./respond";
@@ -42,6 +42,13 @@ let publications: PublicationDto[] = [
   { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
 ];
 if (!mockCloudflareTunnel().configured) publications = [];
+if (addressScenario === "addresses-uninstall") {
+  routes.push({ id: 3, hostname: "gallery.example.com", target: "http://127.0.0.1:2283", gate: true, appId: "photo-vault", enabled: true });
+  publications.push({ id: 3, hostname: "gallery.example.com", url: "https://gallery.example.com", routeId: 3, createdRoute: false, createdDnsRecord: false });
+}
+if (addressScenario === "public-names" || addressScenario === "public-names-no-credential") {
+  publications.push({ id: 4, hostname: "archive.example.com", url: "https://archive.example.com", routeId: 4, createdRoute: true, createdDnsRecord: true });
+}
 setMockAddressPublications(publications);
 let nextId = 10;
 
@@ -104,6 +111,7 @@ function cloudflareRoute(method: string, path: string, body: Body): Response | u
   }
   const publication = /^\/api\/v1\/cloudflare\/publications\/(\d+)$/.exec(path);
   if (publication) {
+    if (mockCloudflareTunnel().reconnectNeeded) return json(409, { code: "cloudflare_reconnect_needed" });
     const id = Number(publication[1]);
     const item = publications.find((entry) => entry.id === id);
     if (item && item.hostname === mockChosenName()) {

@@ -1,5 +1,6 @@
 mod archive;
 mod content_identifier;
+pub(crate) mod disk_folder;
 mod ffmpeg_thumbnailer;
 mod home_trash;
 mod index;
@@ -11,8 +12,9 @@ mod local_folder_bindings;
 mod local_trash;
 mod local_tree_measurer;
 mod local_upload_sessions;
-mod moving;
+pub(crate) mod moving;
 mod pdf_thumbnailer;
+mod publishing;
 mod sqlite_sidebar_store;
 mod thumbnail_cache;
 mod tree_walk;

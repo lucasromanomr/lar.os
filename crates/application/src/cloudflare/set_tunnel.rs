@@ -135,6 +135,10 @@ mod tests {
             Arc::new(FakeTokens::default()),
             Arc::new(FakeAdmin::default()),
             Arc::new(FakeAddressStore::default()),
+            super::super::PublicationResources::new(
+                Arc::new(FakeApi::default()),
+                Arc::new(super::super::fake::FakePublications::default()),
+            ),
         )
         .execute(false)
         .await

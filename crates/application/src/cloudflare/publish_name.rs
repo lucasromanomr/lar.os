@@ -7,6 +7,8 @@ use lar_domain::cloudflare::{
 };
 use lar_domain::gateway::{Hostname, RouteId};
 
+use super::publication_resources::delete_owned_dns;
+
 pub(super) enum NameIngress<'a> {
     Replace,
     Create(&'a NewIngress),
@@ -85,21 +87,28 @@ impl PublishName<'_> {
             let result = match self.ingress {
                 NameIngress::Replace => {
                     self.api
-                        .remove_ingress(self.token, self.tunnel, self.host.as_str())
+                        .remove_ingress(self.token, self.tunnel, self.host.as_str(), self.origin)
                         .await
                 }
                 NameIngress::Create(edit) => self.api.undo_app_ingress(self.token, self.tunnel, edit).await,
             };
-            if result.is_err() {
+            if let Err(error) = result
+                && !matches!(error, DomainError::NotFound(_))
+            {
                 tracing::error!("could not undo the new LarOS ingress rule");
             }
         }
         if let Some(record) = progress.dns_record
-            && self
-                .api
-                .delete_record(self.token, self.zone, &record)
-                .await
-                .is_err()
+            && delete_owned_dns(
+                self.api,
+                self.token,
+                Some(self.tunnel),
+                self.zone,
+                &record,
+                self.host.as_str(),
+            )
+            .await
+            .is_err()
         {
             tracing::error!("could not undo the new LarOS DNS record");
         }

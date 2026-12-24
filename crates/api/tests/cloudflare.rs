@@ -107,6 +107,7 @@ fn world_with_options(trial: bool, enabled: bool, saved: SavedCredential) -> Wor
     ));
     let resolver = ResolveTunnelHost::new(names.clone(), 3000);
     let edit = EditAppAddress::new(remote.clone(), names);
+    let resources = lar_application::cloudflare::PublicationResources::new(api.clone(), publications.clone());
     let state = CloudflareState {
         app_addresses: AppAddressesState {
             setup: GetAppAddressSetup::new(remote.clone(), publications.clone()),
@@ -149,6 +150,7 @@ fn world_with_options(trial: bool, enabled: bool, saved: SavedCredential) -> Wor
             tokens.clone(),
             api.clone(),
             settings.clone(),
+            resources.clone(),
         ),
         list_publications: ListPublications::new(publications.clone()),
         publish: Publish::new(
@@ -161,12 +163,12 @@ fn world_with_options(trial: bool, enabled: bool, saved: SavedCredential) -> Wor
             lock.clone(),
         ),
         unpublish: Unpublish::new(
-            api.clone(),
+            resources,
             tokens.clone(),
             store,
-            publications,
             routes,
             settings,
+            "http://127.0.0.1:3000".into(),
             lock,
         ),
     };
