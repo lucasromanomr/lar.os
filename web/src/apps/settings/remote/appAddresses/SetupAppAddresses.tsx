@@ -10,6 +10,7 @@ import { useResource } from "../../useResource";
 import styles from "../Remote.module.css";
 import { normalizeHostname } from "../status";
 import { readAddresses } from "./addressResource";
+import { AutoAddressChoice } from "./AutoAddressChoice";
 import { ExposureNotice } from "./ExposureNotice";
 import { AddressHostname } from "./AddressHostname";
 import { addressConnectionErrorKey, addressErrorKey } from "./addressErrors";
@@ -35,6 +36,7 @@ export function SetupAppAddresses(callbacks: Callbacks) {
 
 function SetupForm({ data, onDone, onNotNow, credential = "none" }: Callbacks & { data: AppAddressSetupDto }) {
   const initial = data.zones.length === 1 ? data.zones[0] : null;
+  const [autoNewApps, setAutoNewApps] = useState(true);
   const [zone, setZone] = useState(initial?.zone ?? "");
   const [typed, setTyped] = useState(initial?.proposal?.hostname ?? "");
   const [resolved, setResolved] = useState<{ name: string; service: string | null }>();
@@ -63,7 +65,7 @@ function SetupForm({ data, onDone, onNotNow, credential = "none" }: Callbacks & 
     const done = await action.run("enable", async () => {
       try {
         await appAddressesApi.enable({ hostname: name, confirmExposure: true, confirmAdoption: service !== undefined,
-          createName: !proposal || proposal.kind === "new" });
+          createName: !proposal || proposal.kind === "new", autoNewApps });
       } catch (error) {
         if (error instanceof ApiError && error.code === "app_addresses_adoption_confirmation_required") {
           const settings = await readAddresses(appAddressesApi.read);
@@ -94,10 +96,11 @@ function SetupForm({ data, onDone, onNotNow, credential = "none" }: Callbacks & 
         <TextField autoComplete="off" autoCapitalize="none" spellCheck={false} label={t("appAddresses.name")}
           value={typed} disabled={busy} error={typed && !name ? t("settings.remote.domain.invalid") : name && !inZone ? t("appAddresses.zoneMismatch") : undefined}
           onChange={(event) => { setTyped(event.currentTarget.value); action.clearError(); }} />
+        <AutoAddressChoice checked={autoNewApps} disabled={busy} onChange={setAutoNewApps} />
         <div aria-live="polite" className={styles.note}>
           {name && inZone && !preview && <Spinner label={t("appAddresses.previewLoading")} />}
           {preview?.error && <p role="alert" className={styles.error}>{previewKey ? t(previewKey) : preview.error}</p>}
-          {preview?.value && <><p>{t("appAddresses.preview")}</p>
+          {preview?.value && <><p>{t(autoNewApps ? "appAddresses.preview" : "appAddresses.previewExamples")}</p>
             <ul>{preview.value.map((example) => <li key={example.appId}><AddressHostname hostname={example.hostname} /></li>)}</ul></>}
         </div>
         <ExposureNotice service={service} />

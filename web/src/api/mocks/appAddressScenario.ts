@@ -1,6 +1,8 @@
 /** Address-specific Cloudflare fixtures share the normal connection and app inventory mocks. */
 export const addressScenario = new URLSearchParams(globalThis.location?.search).get("mockCloudflare");
 export const mockAddressScenario = addressScenario?.startsWith("addresses-") ?? false;
+export const manualAddressList = addressScenario === "addresses-all-off";
+export const guidedAddressSetup = addressScenario === "addresses-guided";
 
 export const extraAddressApps = mockAddressScenario ? [
   { id: "backup-worker", name: "Backup Worker", port: null },

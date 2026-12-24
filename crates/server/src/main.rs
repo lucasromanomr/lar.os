@@ -86,7 +86,7 @@ use lar_application::cloudflare::{
     AppAddressTunnel, CleanupAppPublicNames, ConnectTunnel, DisableAppAddresses, EditAppAddress,
     EnableAppAddresses, GetAppAddressSetup, GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications,
     PreviewAppAddressLabel, PreviewAppAddresses, PublicationResources, Publish, RemoveTunnel,
-    ResolveTunnelHost, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
+    ResolveTunnelHost, RestoreTunnel, SetAutoNewApps, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::disks::{
@@ -907,6 +907,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                     routes.clone(),
                     tunnel_lock.clone(),
                 ),
+                set_auto_new_apps: SetAutoNewApps::new(app_address_store.clone(), tunnel_lock.clone()),
                 disable: DisableAppAddresses::new(
                     tunnel_api.clone(),
                     cloudflare_credential.clone(),

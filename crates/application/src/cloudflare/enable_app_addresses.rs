@@ -17,12 +17,14 @@ use super::{AppAddressTunnel, TunnelLock, publish::credentials};
 /// Explicit consent to expose apps and, separately, to adopt a hand-made route.
 #[derive(Debug, Clone, Copy)]
 pub struct AppAddressConsent {
-    /// Installed apps become reachable from the internet behind LarOS sign-in.
+    /// Enabled addresses become reachable from the internet behind LarOS sign-in.
     pub expose_apps: bool,
     /// Activation may replace the origin service of the selected dashboard rule.
     pub change_ingress: bool,
     /// May publish the name when it has no publication or ingress rule.
     pub create_name: bool,
+    /// Give eligible apps addresses automatically, honoring any saved per-app choices.
+    pub auto_new_apps: bool,
 }
 
 /// Enables the wildcard and records who owns each remote resource.
@@ -79,7 +81,7 @@ impl EnableAppAddresses {
         if !consent.expose_apps {
             return Err(DomainError::invalid(
                 "app_addresses_confirmation_required",
-                "confirm that installed apps will be reachable from the internet",
+                "confirm that enabled app addresses will be reachable from the internet",
             ));
         }
         if let Some(host) = tunnel_request_host.filter(|host| *host != chosen) {
@@ -195,7 +197,7 @@ impl EnableAppAddresses {
         settings.created_ingress = api
             .ensure_wildcard_ingress(token, tunnel, &wildcard, &settings.origin)
             .await?;
-        self.settings.save(settings).await
+        self.settings.activate(settings).await
     }
 
     async fn roll_back(&self, token: &ApiToken, tunnel: &TunnelToken, settings: &AppAddressSettings) {

@@ -5,6 +5,7 @@
 import type { AppAddressEnabledBody } from "./generated/AppAddressEnabledBody";
 import type { AppAddressLabelBody } from "./generated/AppAddressLabelBody";
 import type { AppAddressExampleDto } from "./generated/AppAddressExampleDto";
+import type { AppAddressNewAppsBody } from "./generated/AppAddressNewAppsBody";
 import type { AppAddressesDto } from "./generated/AppAddressesDto";
 import type { AppAddressSetupDto } from "./generated/AppAddressSetupDto";
 import type { EnableAppAddressesBody } from "./generated/EnableAppAddressesBody";
@@ -90,6 +91,7 @@ export const appAddressesApi = {
   ),
   enable: (body: EnableAppAddressesBody) => request<void>("PUT", APP_ADDRESSES, body),
   disable: () => request<void>("DELETE", APP_ADDRESSES),
+  setAutoNewApps: (body: AppAddressNewAppsBody) => request<void>("PUT", `${APP_ADDRESSES}/new-apps`, body),
   setName: (id: string, body: AppAddressLabelBody) => request<void>("PUT", `${APP_ADDRESSES}/${encodeURIComponent(id)}/label`, body),
   resetName: (id: string) => request<void>("DELETE", `${APP_ADDRESSES}/${encodeURIComponent(id)}/label`),
   setEnabled: (id: string, body: AppAddressEnabledBody) => request<void>("PUT", `${APP_ADDRESSES}/${encodeURIComponent(id)}/enabled`, body),

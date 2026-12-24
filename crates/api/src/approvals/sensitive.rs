@@ -99,6 +99,10 @@ mod tests {
         assert!(sensitive(&Method::POST, "/api/v1/apps/custom"));
         assert!(sensitive(&Method::PUT, "/api/v1/apps/jellyfin/compose"));
         assert!(sensitive(&Method::POST, "/api/v1/store/sources"));
+        assert!(sensitive(
+            &Method::PUT,
+            "/api/v1/cloudflare/app-addresses/new-apps"
+        ));
     }
 
     #[test]

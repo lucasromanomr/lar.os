@@ -28,12 +28,13 @@ describe("job log sheet", () => {
   });
 });
 
-it.each(["available", "disabled", "missing"] as const)("shows the public link in a completed install only when %s", async (state) => {
+it.each(["available", "disabled", "manual"] as const)("shows the public link in a completed install only when %s", async (state) => {
   const { appAddressesApi } = await import("@/api/remoteAccess");
   const { fixture } = await import("@/apps/settings/remote/appAddresses/testAddressFixture");
   const read = vi.spyOn(appAddressesApi, "read").mockResolvedValue({
-    enabled: state !== "disabled", chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
-    apps: [{ ...fixture, hostname: state === "missing" ? null : "tv.example.com" }], handMadeKnown: true,
+    enabled: state !== "disabled", autoNewApps: state !== "manual", chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
+    apps: [state === "manual" ? { ...fixture, state: "off", reason: "disabled", hostname: null }
+      : { ...fixture, hostname: "tv.example.com" }], handMadeKnown: true,
   });
   try {
     jobs.set("notes", { ...queuedJob({ jobId: 5, appId: "notes" }, "install"), phase: "done" });

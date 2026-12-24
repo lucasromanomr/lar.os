@@ -140,6 +140,14 @@ impl AppAddressStore for Settings {
         unimplemented!()
     }
 
+    async fn activate(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {
+        self.save(settings).await
+    }
+
+    async fn set_auto_new_apps(&self, _: bool) -> Result<(), DomainError> {
+        unimplemented!()
+    }
+
     async fn clear(&self) -> Result<(), DomainError> {
         self.off.store(true, Ordering::Relaxed);
         Ok(())

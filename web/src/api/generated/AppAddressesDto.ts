@@ -12,6 +12,10 @@ export type AppAddressesDto = {
  */
 enabled: boolean, 
 /**
+ * Whether new installs get an address automatically.
+ */
+autoNewApps: boolean, 
+/**
  * The LarOS name selected when enabling the feature.
  */
 chosen: string | null, 
