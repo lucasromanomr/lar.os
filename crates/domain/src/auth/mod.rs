@@ -18,7 +18,7 @@ pub use password_hasher::PasswordHasher;
 pub use role::Role;
 pub use session_digest::SessionDigest;
 pub use session_store::SessionStore;
-pub use session_token::{SESSION_TTL, SessionToken};
+pub use session_token::{SESSION_TTL, SessionReach, SessionToken};
 pub use token_source::TokenSource;
 pub use user::User;
 pub use user_repository::{Credentials, UserRepository};

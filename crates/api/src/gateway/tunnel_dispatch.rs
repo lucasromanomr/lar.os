@@ -7,7 +7,7 @@ use axum::middleware::Next;
 use lar_application::cloudflare::TunnelAddressView;
 use lar_application::gateway::AppEntryTicket;
 use lar_domain::cloudflare::TunnelHost;
-use lar_domain::gateway::Route;
+use lar_domain::gateway::{Hostname, Route};
 
 use super::cache_control::protect_cache;
 use super::dispatch::{laros_response, lookup_failed, serve_route};
@@ -61,7 +61,14 @@ impl TunnelDispatch<'_> {
                     serve_route(self.gateway, &route, client, req).await
                 }
             }
-            TunnelHost::LarOS | TunnelHost::OutsideZone if !entering => laros_response(req, next).await,
+            TunnelHost::LarOS
+                if !client.https && !req.uri().path().starts_with("/api/") && is_page_visit(&req) =>
+            {
+                to_https(&self.source.host, &req)
+            }
+            TunnelHost::LarOS | TunnelHost::OutsideZone if !entering => {
+                laros_response(req, next, client.https).await
+            }
             _ => not_found(),
         }
     }
@@ -88,12 +95,8 @@ impl TunnelDispatch<'_> {
         let path = req.uri().path();
         let entering = path == tunnel_gate::ENTER_PATH;
         if !client.https {
-            if !entering
-                && matches!(*req.method(), Method::GET | Method::HEAD)
-                && !proxy::is_websocket(req.headers())
-            {
-                let path = gate::safe_next(req.uri().path_and_query().map(|p| p.as_str()));
-                return tunnel_gate::redirect(&format!("https://{}{path}", route.hostname));
+            if !entering && is_page_visit(&req) {
+                return to_https(&route.hostname, &req);
             }
             return tunnel_gate::response(StatusCode::FORBIDDEN, "Use HTTPS to open this app.");
         }
@@ -101,19 +104,7 @@ impl TunnelDispatch<'_> {
             return tunnel_gate::enter(self.gateway, self.tunnel, route, req, presented, binding).await;
         }
         if path.starts_with(gate::PREFIX) {
-            if path == "/.lar/logout"
-                && matches!(*req.method(), Method::GET | Method::POST)
-                && let Some(token) = gate::read_token(req.headers())
-                && self.tunnel.close.execute(&token, &route.hostname).await.is_err()
-            {
-                return tunnel_gate::response(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Could not sign out of the app.",
-                );
-            }
-            let mut res = gate::handle(self.gateway, client, req).await;
-            tunnel_gate::private(&mut res);
-            return res;
+            return tunnel_gate::own_path(self.gateway, self.tunnel, route, req).await;
         }
         let user = if let Some(token) = gate::read_token(req.headers()) {
             match self
@@ -122,8 +113,7 @@ impl TunnelDispatch<'_> {
                 .execute(&token, &route.hostname, app_id)
                 .await
             {
-                Ok(Some(user)) => Some(user),
-                Ok(None) => gate::signed_in(self.gateway, req.headers()).await,
+                Ok(user) => user,
                 Err(e) => return lookup_failed(&e),
             }
         } else {
@@ -135,9 +125,7 @@ impl TunnelDispatch<'_> {
         if !gate::may_use(self.gateway, &user, route).await {
             return tunnel_gate::response(StatusCode::FORBIDDEN, "Your account cannot use this app.");
         }
-        if automatic_port.is_some()
-            && tunnel_origin::blocks(&req, self.view, scope.laros_name(), &route.hostname)
-        {
+        if automatic_port.is_some() && tunnel_origin::blocks(&req, scope, &route.hostname) {
             return tunnel_gate::response(StatusCode::FORBIDDEN, "This origin cannot modify the app.");
         }
         if let Ok(host) = HeaderValue::from_str(route.hostname.as_str()) {
@@ -157,6 +145,16 @@ impl TunnelDispatch<'_> {
         }
         res
     }
+}
+
+/// A plain read that can be answered with a redirect.
+fn is_page_visit(req: &Request) -> bool {
+    matches!(*req.method(), Method::GET | Method::HEAD) && !proxy::is_websocket(req.headers())
+}
+
+fn to_https(host: &Hostname, req: &Request) -> Response<Body> {
+    let path = gate::safe_next(req.uri().path_and_query().map(|p| p.as_str()));
+    tunnel_gate::redirect(&format!("https://{host}{path}"))
 }
 
 pub(super) fn not_found() -> Response<Body> {

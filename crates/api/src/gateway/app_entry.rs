@@ -13,12 +13,16 @@ use lar_domain::DomainError;
 use lar_domain::auth::SessionDigest;
 use lar_domain::gateway::Hostname;
 
+use crate::auth::{Reach, read_token};
+
 use super::app_entry_params::{bytes, query};
 use super::gate::{encode, may_use};
 use super::tunnel_gate::{entry_next, redirect, response};
 use super::{CloudflareRequest, GatewayState, TunnelGateway};
 
 pub(crate) const PATH: &str = "/api/v1/auth/app-entry";
+/// Page of the web UI that signs the browser in and returns to [`PATH`] with the same query.
+const SIGN_IN_PATH: &str = "/open-app";
 
 pub(super) async fn handle(
     gateway: &GatewayState,
@@ -40,23 +44,27 @@ pub(super) async fn handle(
     let (Some(host), Some(binding)) = (canonical, bytes(&binding)) else {
         return response(StatusCode::BAD_REQUEST, "Invalid app entry request.");
     };
-    let parent = crate::auth::cookie::read_token(req.headers());
+    let parent = read_token(req.headers(), Reach::of(req.extensions()));
     let route = match gated_target(view, &host) {
         Ok(Some(route)) => route,
         Ok(None) => return not_found(),
         Err(_) => return response(StatusCode::INTERNAL_SERVER_ERROR, "Could not look up the app."),
     };
     let next = encode(&entry_next(Some(&next)));
+    let sign_in = || {
+        // Not back to the app: only LarOS's own page asks for the password. The page comes
+        // here again once there is a session.
+        let state = URL_SAFE_NO_PAD.encode(binding);
+        redirect(&format!("{SIGN_IN_PATH}?host={host}&next={next}&state={state}"))
+    };
     // The token middleware is deliberately bypassed by this gateway endpoint.
     let Some(parent) = parent else {
-        return redirect(&format!("https://{host}/.lar/login?next={next}"));
+        return sign_in();
     };
     match gateway.authenticate.execute(&parent).await {
         Ok(user) if may_use(gateway, &user, &route).await => {}
         Ok(_) => return response(StatusCode::FORBIDDEN, "Your account cannot use this app."),
-        Err(DomainError::Unauthorized) => {
-            return redirect(&format!("https://{host}/.lar/login?next={next}"));
-        }
+        Err(DomainError::Unauthorized) => return sign_in(),
         Err(_) => {
             return response(
                 StatusCode::INTERNAL_SERVER_ERROR,

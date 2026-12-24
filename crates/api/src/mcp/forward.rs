@@ -11,6 +11,7 @@ use tower::ServiceExt;
 use super::args::{Call, Payload, Reply};
 use super::{act_tools, manage_tools, read_tools};
 use crate::approvals::APPROVAL_HEADER;
+use crate::auth::Reach;
 use crate::files::download::MODIFIED_HEADER;
 
 /// Biggest API answer handed to the model; more would flood its context anyway.
@@ -20,6 +21,8 @@ const MAX_ANSWER: usize = 512 * 1024;
 pub struct LarTools {
     pub api: Router,
     pub headers: HeaderMap,
+    /// Where the caller is: its session only works there.
+    pub reach: Reach,
 }
 
 impl ToolHost for LarTools {
@@ -41,7 +44,10 @@ impl ToolHost for LarTools {
 
 impl LarTools {
     async fn run(&self, call: Call, approval: Option<i64>) -> ToolResult {
-        let mut request = Request::builder().method(call.method).uri(&call.uri);
+        let mut request = Request::builder()
+            .method(call.method)
+            .uri(&call.uri)
+            .extension(self.reach);
         if let Some(id) = approval {
             request = request.header(APPROVAL_HEADER, id);
         }

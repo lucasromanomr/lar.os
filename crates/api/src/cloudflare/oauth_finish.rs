@@ -38,11 +38,12 @@ impl std::fmt::Debug for CloudflareOAuthFinishBody {
 /// `POST /oauth/finish`. Mutations finish even when the browser disconnects.
 pub(super) async fn handle(
     State(state): State<CloudflareState>,
+    crate::auth::Reach(reach): crate::auth::Reach,
     headers: HeaderMap,
     body: Result<Json<CloudflareOAuthFinishBody>, JsonRejection>,
 ) -> Result<Json<ConnectTunnelDto>, ApiError> {
     let Json(body) = body.map_err(|_| DomainError::Invalid("invalid Cloudflare sign-in response".into()))?;
-    let session = crate::auth::read_token(&headers).ok_or(DomainError::Unauthorized)?;
+    let session = crate::auth::read_token(&headers, reach).ok_or(DomainError::Unauthorized)?;
     let callback = OAuthCallback {
         state: body.state,
         code: body.code,

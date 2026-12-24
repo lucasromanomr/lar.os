@@ -17,7 +17,8 @@ const STATE: &str = "lar_gate_state";
 // A sibling app can set an ordinary domain cookie. The host-only proof must
 // match it, and lets another tab reuse the state even outside the /.lar/ path.
 const PROOF: &str = "__Host-lar_gate_state";
-const STATE_AGE: u64 = 120;
+/// Long enough to type a password and a code on the LarOS name in between.
+const STATE_AGE: u64 = 600;
 
 pub(super) fn challenge(tunnel: &TunnelGateway, route: &Route, laros: &str, req: &Request) -> Response<Body> {
     if !gate::accepts_html(req) {
@@ -119,7 +120,53 @@ async fn finish(
 }
 
 fn failed(next: &str) -> Response<Body> {
-    gate::login_page(StatusCode::UNAUTHORIZED, next, Some("Sign in to open this app."))
+    // A link, not a redirect: a browser that refuses the cookies would loop.
+    gate::notice_page(
+        StatusCode::UNAUTHORIZED,
+        "The sign-in to this app expired.",
+        "Try again",
+        next,
+    )
+}
+
+/// Answers the paths under `/.lar/` on an app's address. The password is only ever typed on
+/// the LarOS name: the app shares this origin and could read a form shown here.
+pub(super) async fn own_path(
+    gateway: &GatewayState,
+    tunnel: &TunnelGateway,
+    route: &Route,
+    req: Request,
+) -> Response<Body> {
+    let mut res = match (req.method(), req.uri().path()) {
+        // Pages and bookmarks from when the form lived here: the app's own challenge follows.
+        (&Method::GET, "/.lar/login") => {
+            let next = query::<1>(req.uri(), ["next"]);
+            redirect(&entry_next(next.as_ref().map(|[next]| next.as_str())))
+        }
+        (&Method::GET | &Method::POST, "/.lar/logout") => {
+            if let Some(token) = gate::read_token(req.headers()) {
+                let closed = tunnel.close.execute(&token, &route.hostname).await;
+                // Cookies from the old form hold an ordinary session.
+                if closed.is_err() || gateway.logout.execute(&token).await.is_err() {
+                    return response(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Could not sign out of the app.",
+                    );
+                }
+            }
+            let mut res = gate::notice_page(
+                StatusCode::OK,
+                "You signed out of this app.",
+                "Open it again",
+                "/",
+            );
+            append_cookie(res.headers_mut(), &gate::set_cookie("", 0, true));
+            res
+        }
+        _ => proxy::page(StatusCode::NOT_FOUND, "Not found."),
+    };
+    private(&mut res);
+    res
 }
 
 fn browser_proof(headers: &HeaderMap) -> Option<SessionToken> {

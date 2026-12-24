@@ -3,6 +3,7 @@
 use super::*;
 use axum::{Router, middleware};
 use lar_api::{apps, auth, mcp};
+use lar_domain::auth::SessionReach;
 use serde_json::{Value, json};
 
 const LIST: &str = "/api/v1/apps";
@@ -46,10 +47,15 @@ fn router(f: &Fixture, peer: [u8; 4]) -> Router {
 
 async fn get_apps(f: &Fixture, tunnel: bool, https: bool, host: &str, role: Role) -> Value {
     let addr = if tunnel { [127, 0, 0, 1] } else { [192, 168, 0, 10] };
+    let reach = if tunnel {
+        SessionReach::Internet
+    } else {
+        SessionReach::Home
+    };
     let req = req("GET", host, LIST)
         .header("cf-connecting-ip", "203.0.113.15")
         .header("x-forwarded-proto", if https { "https" } else { "http" })
-        .header(header::COOKIE, f.parent_cookie(role, Duration::from_secs(600)))
+        .header(header::COOKIE, f.cookie_at(reach, role, Duration::from_secs(600)))
         .body(Body::empty())
         .unwrap();
     let res = router(f, addr).oneshot(req).await.unwrap();
@@ -275,7 +281,7 @@ async fn member_details_on_lan_show_only_the_requested_allowed_apps_address() {
         let request = req("GET", "lan.example.com", &path)
             .header(
                 header::COOKIE,
-                f.parent_cookie(Role::Member, Duration::from_secs(600)),
+                f.cookie_at(SessionReach::Home, Role::Member, Duration::from_secs(600)),
             )
             .body(Body::empty())
             .unwrap();

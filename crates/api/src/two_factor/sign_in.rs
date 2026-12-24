@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::TwoFactorState;
-use crate::auth::{AuthUserDto, session_cookie};
+use crate::auth::{AuthUserDto, Reach, session_cookie};
 use crate::error::ApiError;
 
 /// Answer of `POST /api/v1/auth/login` when the user turned two-factor on: no session yet.
@@ -53,11 +53,12 @@ impl std::fmt::Debug for SecondFactorDto {
 /// `POST /api/v1/auth/two-factor`: the code after the password; sets the session cookie.
 pub async fn handle(
     State(state): State<TwoFactorState>,
+    Reach(reach): Reach,
     headers: HeaderMap,
     body: Result<Json<SecondFactorDto>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
     let Json(body) = body?;
-    let signed_in = state.finish.execute(&body.challenge, &body.code).await?;
+    let signed_in = state.finish.execute(&body.challenge, &body.code, reach).await?;
     Ok((
         session_cookie(&signed_in.token, &headers),
         Json(AuthUserDto::from(signed_in.user)),

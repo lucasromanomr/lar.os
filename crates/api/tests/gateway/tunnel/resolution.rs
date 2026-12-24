@@ -189,9 +189,9 @@ async fn the_app_only_receives_its_own_cookies_and_only_chosen_laros_can_frame_i
         .request(visit("GET", APP, "/hop").header(header::COOKIE, cookie))
         .await;
     assert_eq!(location(&hop), "/inside?x=1");
-    let login = f.request(visit("GET", APP, "/.lar/login")).await;
-    assert_eq!(login.headers()[header::X_FRAME_OPTIONS], "DENY");
-    assert_private(&login);
+    let own_page = f.request(visit("GET", APP, "/.lar/logout")).await;
+    assert_eq!(own_page.headers()[header::X_FRAME_OPTIONS], "DENY");
+    assert_private(&own_page);
 }
 
 #[tokio::test]
@@ -253,4 +253,22 @@ async fn websocket_requires_a_gate_cookie_and_strips_credentials_before_upgrade(
         .unwrap();
     assert_eq!(echo.into_text().unwrap().as_str(), "echo hello; theme=dark");
     server.abort();
+}
+
+#[tokio::test]
+async fn laros_moves_to_https_on_the_public_name_only() {
+    let f = Fixture::new().await;
+    let secure = f.request(visit("GET", LAR, "/")).await;
+    assert_eq!(
+        secure.headers()[header::STRICT_TRANSPORT_SECURITY],
+        "max-age=2592000"
+    );
+    let plain = f
+        .request(req("GET", LAR, "/apps?x=1").header("cf-connecting-ip", "203.0.113.15"))
+        .await;
+    assert_eq!(location(&plain), "https://lar.example.com/apps?x=1");
+    let home = req("GET", LAR, "/").body(Body::empty()).unwrap();
+    let home = f.router(false).oneshot(home).await.unwrap();
+    assert_eq!(home.status(), StatusCode::OK);
+    assert!(!home.headers().contains_key(header::STRICT_TRANSPORT_SECURITY));
 }

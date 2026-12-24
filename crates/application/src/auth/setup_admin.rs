@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::auth::{
-    Clock, Password, PasswordHasher, SessionStore, TokenSource, UserRepository, Username,
+    Clock, Password, PasswordHasher, SessionReach, SessionStore, TokenSource, UserRepository, Username,
 };
 
 use super::{SignedIn, start_session};
@@ -49,7 +49,15 @@ impl SetupAdmin {
         let hash = self.hasher.hash(&password).await?;
         // The repository re-checks atomically, so a racing second setup still gets Conflict.
         let user = self.users.create_first(&username, &hash).await?;
-        start_session(&*self.sessions, &*self.clock, &*self.tokens, user).await
+        // Setup is refused on the public address.
+        start_session(
+            &*self.sessions,
+            &*self.clock,
+            &*self.tokens,
+            user,
+            SessionReach::Home,
+        )
+        .await
     }
 }
 

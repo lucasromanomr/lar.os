@@ -18,13 +18,14 @@ pub async fn handle(
     // The visitor's address: the gateway puts the one Cloudflare reports here when the request
     // came through the connector. Behind any other proxy, clients share the proxy's limit.
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    cookie::Reach(reach): cookie::Reach,
     headers: HeaderMap,
     body: Result<Json<CredentialsDto>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
     let Json(body) = body?;
     let outcome = state
         .login
-        .execute(&body.username, &body.password, peer.ip())
+        .execute(&body.username, &body.password, peer.ip(), reach)
         .await?;
     Ok(match outcome {
         LoginOutcome::SignedIn(signed_in) => (

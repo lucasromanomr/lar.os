@@ -117,7 +117,13 @@ impl PasswordHasher for PlainHasher {
     }
 }
 
-/// One user `lucas` / `secret-pass`; sessions in memory.
+/// The password of `lucas`, drawn for each run.
+static PASSWORD: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    use std::hash::{BuildHasher, RandomState};
+    format!("pw-{:016x}", RandomState::new().hash_one(0))
+});
+
+/// One user `lucas` with [`PASSWORD`]; sessions in memory.
 struct Accounts {
     user: Credentials,
     sessions: Mutex<Vec<SessionToken>>,
@@ -132,7 +138,7 @@ impl Default for Accounts {
                     username: Username::parse("lucas").unwrap(),
                     role: lar_domain::auth::Role::Admin,
                 },
-                password_hash: "h:secret-pass".into(),
+                password_hash: format!("h:{}", *PASSWORD),
             },
             sessions: Mutex::default(),
         }
@@ -273,7 +279,7 @@ impl Harness {
         let token = self
             .auth
             .login
-            .execute("lucas", "secret-pass", [10, 0, 0, 1].into())
+            .execute("lucas", &PASSWORD, [10, 0, 0, 1].into(), Default::default())
             .await
             .unwrap();
         let lar_application::auth::LoginOutcome::SignedIn(signed_in) = token else {
@@ -597,7 +603,7 @@ async fn gate_login_sets_a_cookie_that_opens_the_app() {
     let wrong = h.app().oneshot(form("nope")).await.unwrap();
     assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
 
-    let res = h.app().oneshot(form("secret-pass")).await.unwrap();
+    let res = h.app().oneshot(form(&PASSWORD)).await.unwrap();
     assert_eq!(res.status(), StatusCode::SEE_OTHER);
     assert_eq!(res.headers()["location"], "/web/");
     let set = res.headers()[header::SET_COOKIE].to_str().unwrap().to_owned();

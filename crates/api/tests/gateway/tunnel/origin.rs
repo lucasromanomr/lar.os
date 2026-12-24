@@ -23,6 +23,9 @@ async fn automatic_addresses_block_sibling_writes_with_a_gate_cookie() {
             &["https://notes-lar.example.com, https://music-lar.example.com"][..],
             None,
         ),
+        ("POST", &["https://news.example.com"][..], Some("same-site")),
+        ("POST", &["https://example.com"][..], None),
+        ("POST", &["https://uninstalled-lar.example.com"][..], None),
         ("POST", &["https://music-lar.example.com/path"][..], None),
         ("POST", &["https://music-lar.example.com:invalid"][..], None),
         ("POST", &["https://person@music-lar.example.com"][..], None),
@@ -53,17 +56,8 @@ async fn automatic_addresses_keep_reads_same_host_and_other_clients_working() {
             &["https://NOTES-LAR.EXAMPLE.COM.:8443"][..],
             Some("same-site"),
         ),
-        ("POST", &["https://news.example.com"][..], Some("same-site")),
-        (
-            "POST",
-            &["https://uninstalled-lar.example.com"][..],
-            Some("same-site"),
-        ),
-        (
-            "POST",
-            &["https://music-lar.other.example.com"][..],
-            Some("same-site"),
-        ),
+        ("POST", &["https://news.elsewhere.test"][..], Some("cross-site")),
+        ("POST", &["https://notexample.com"][..], None),
         ("POST", &["http://[::1]:8080"][..], Some("cross-site")),
         ("POST", &["null"][..], None),
         ("POST", &["null"][..], Some("cross-site")),
@@ -78,7 +72,7 @@ async fn automatic_addresses_keep_reads_same_host_and_other_clients_working() {
 }
 
 #[tokio::test]
-async fn automatic_origin_checks_leave_gateway_entry_and_login_responses_alone() {
+async fn automatic_origin_checks_leave_gateway_entry_alone() {
     let f = Fixture::new().await;
     let parent = f.parent_cookie(Role::Admin, Duration::from_secs(600));
     let opening = start(&f, APP, "/web", None).await;
@@ -98,12 +92,6 @@ async fn automatic_origin_checks_leave_gateway_entry_and_login_responses_alone()
         .await;
     assert_eq!(challenge.status(), StatusCode::UNAUTHORIZED);
     assert_private(&challenge);
-
-    let login = f.request(visit("POST", APP, "/.lar/login")).await;
-    let same_site_login = f
-        .request(visit("POST", APP, "/.lar/login").header("sec-fetch-site", "same-site"))
-        .await;
-    assert_eq!(same_site_login.status(), login.status());
 }
 
 #[tokio::test]

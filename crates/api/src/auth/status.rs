@@ -21,9 +21,10 @@ pub struct AuthStatusDto {
 /// rescoped the next time the UI loads, without waiting for a new sign-in.
 pub async fn handle(
     State(state): State<AuthState>,
+    cookie::Reach(reach): cookie::Reach,
     headers: HeaderMap,
 ) -> Result<(Option<cookie::SetCookies>, Json<AuthStatusDto>), ApiError> {
-    let token = cookie::read_token(&headers);
+    let token = cookie::read_token(&headers, reach);
     let status = state.status.execute(token.as_ref()).await?;
     let rescoped = token
         .filter(|_| status.user.is_some())

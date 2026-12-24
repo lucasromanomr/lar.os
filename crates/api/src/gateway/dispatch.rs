@@ -8,9 +8,11 @@ use axum::http::{Method, Response, StatusCode};
 use axum::middleware::{self, Next};
 
 use lar_domain::DomainError;
-use lar_domain::auth::ClientNetwork;
+use lar_domain::auth::{ClientNetwork, SessionReach};
 use lar_domain::cloudflare::publication_route_unavailable;
 use lar_domain::gateway::{Route, RouteId};
+
+use crate::auth::Reach;
 
 use super::cache_control::protect_cache;
 use super::proxy::{self, ClientInfo};
@@ -21,6 +23,10 @@ use super::{CloudflareRequest, GatewayState, app_entry, app_entry_params, gate, 
 /// without trusting any header.
 #[derive(Debug, Clone, Copy)]
 pub struct ServedOverHttps;
+
+/// Browsers refuse plain HTTP on this exact name for 30 days after each visit. Not longer,
+/// and not for its subdomains: the owner may take the name off the tunnel one day.
+const HSTS: &str = "max-age=2592000";
 
 /// Path of ACME HTTP-01 proofs; never handed to an app.
 const ACME_CHALLENGE_PREFIX: &str = "/.well-known/acme-challenge/";
@@ -61,6 +67,7 @@ async fn dispatch(
     let mut legacy_publications = None;
     if let Some(ip) = visitor {
         req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
+        req.extensions_mut().insert(Reach(SessionReach::Internet));
         client.https = cloudflare_https(req.headers());
         let source = CloudflareRequest::from_trusted_request(&req);
         if let Some(source) = &source {
@@ -72,7 +79,7 @@ async fn dispatch(
                 req.headers_mut()
                     .insert("x-forwarded-proto", HeaderValue::from_static("https"));
             }
-            return laros_response(req, next).await;
+            return laros_response(req, next, false).await;
         }
         if let Some(tunnel) = &state.tunnel {
             match tunnel.resolver.cached_routing_view().await {
@@ -123,7 +130,9 @@ async fn dispatch(
                 req.headers_mut()
                     .insert("x-forwarded-proto", HeaderValue::from_static("https"));
             }
-            laros_response(req, next).await
+            // Cloudflare's certificate, valid everywhere; never for the local one.
+            let public_https = visitor.is_some() && client.https;
+            laros_response(req, next, public_https).await
         }
         Err(e) => lookup_failed(&e),
     }
@@ -136,10 +145,14 @@ fn valid_challenge_token(token: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-pub(super) async fn laros_response(req: Request, next: Next) -> Response<Body> {
+pub(super) async fn laros_response(req: Request, next: Next, public_https: bool) -> Response<Body> {
     let api = req.uri().path().starts_with("/api/");
     let mut res = next.run(req).await;
     add_security_headers(res.headers_mut(), api);
+    if public_https {
+        res.headers_mut()
+            .insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
+    }
     res
 }
 
@@ -162,7 +175,7 @@ pub(super) async fn serve_route(
         if req.uri().path().starts_with(gate::PREFIX) {
             return gate::handle(state, client, req).await;
         }
-        let Some(user) = gate::signed_in(state, req.headers()).await else {
+        let Some(user) = gate::signed_in(state, req.headers(), Reach::of(req.extensions())).await else {
             return gate::challenge(&req);
         };
         if !gate::may_use(state, &user, route).await {
