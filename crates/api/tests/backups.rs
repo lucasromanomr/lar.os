@@ -105,6 +105,15 @@ impl RunStore for World {
     async fn interrupt_unfinished(&self, _: SystemTime) -> Result<(), DomainError> {
         Ok(())
     }
+    async fn remember_stopped(&self, _: &AppId) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn forget_stopped(&self, _: &AppId) -> Result<(), DomainError> {
+        Ok(())
+    }
+    async fn stopped_apps(&self) -> Result<Vec<AppId>, DomainError> {
+        Ok(vec![])
+    }
 }
 
 #[async_trait]

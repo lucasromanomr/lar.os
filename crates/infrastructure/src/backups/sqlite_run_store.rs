@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
+use lar_domain::apps::AppId;
 use lar_domain::backups::{
     BackupRun, ItemOutcome, ItemResult, PlanId, RunId, RunState, RunStore, SnapshotId, Subject,
 };
@@ -197,11 +198,36 @@ impl RunStore for SqliteRunStore {
             .map_err(db)?;
         Ok(())
     }
+
+    async fn remember_stopped(&self, app: &AppId) -> Result<(), DomainError> {
+        sqlx::query("INSERT OR IGNORE INTO backups_stopped_apps (app_id) VALUES (?)")
+            .bind(app.as_str())
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        Ok(())
+    }
+
+    async fn forget_stopped(&self, app: &AppId) -> Result<(), DomainError> {
+        sqlx::query("DELETE FROM backups_stopped_apps WHERE app_id = ?")
+            .bind(app.as_str())
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        Ok(())
+    }
+
+    async fn stopped_apps(&self) -> Result<Vec<AppId>, DomainError> {
+        let ids: Vec<String> = sqlx::query_scalar("SELECT app_id FROM backups_stopped_apps ORDER BY app_id")
+            .fetch_all(&self.pool)
+            .await
+            .map_err(db)?;
+        ids.iter().map(|id| AppId::parse(id)).collect()
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use lar_domain::apps::AppId;
     use lar_domain::backups::{AppSelection, BackupPassword, NewPlan, PlanSettings, PlanStore, Retention};
     use lar_domain::files::RelativePath;
 
@@ -273,5 +299,16 @@ mod tests {
         let runs = store.list(plan, 100).await.unwrap();
         assert_eq!(runs.len(), 50);
         assert_eq!(runs[0].started_at, time(54));
+    }
+
+    #[tokio::test]
+    async fn remembers_stopped_apps_until_they_run_again() {
+        let store = SqliteRunStore::new(db::memory().await.unwrap());
+        let app = AppId::parse("photos").unwrap();
+        store.remember_stopped(&app).await.unwrap();
+        store.remember_stopped(&app).await.unwrap();
+        assert_eq!(store.stopped_apps().await.unwrap(), std::slice::from_ref(&app));
+        store.forget_stopped(&app).await.unwrap();
+        assert!(store.stopped_apps().await.unwrap().is_empty());
     }
 }
