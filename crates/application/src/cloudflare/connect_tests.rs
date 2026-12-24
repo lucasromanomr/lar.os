@@ -8,7 +8,7 @@ use lar_domain::cloudflare::{
 };
 
 use super::connect_fake::{Addresses, Connector, FakeAdmin, tunnel};
-use super::fake::{FakeAddressStore, FakeStore, FakeTokens, ID, token};
+use super::fake::{FakeAddressStore, FakeApi, FakePublications, FakeStore, FakeTokens, ID, token};
 use super::{
     ConnectOutcome, ConnectRequest, ConnectTunnel, RemoveTunnel, SetTunnel, TunnelChoice, TunnelLock,
 };
@@ -23,6 +23,8 @@ pub(super) struct World {
     pub(super) connector: Arc<Connector>,
     pub(super) trust: ProxyTrust,
     pub(super) addresses: Arc<FakeAddressStore>,
+    pub(super) api: Arc<FakeApi>,
+    pub(super) publications: Arc<FakePublications>,
 }
 
 pub(super) fn world() -> World {
@@ -42,6 +44,8 @@ pub(super) fn world() -> World {
         set,
         3000,
     );
+    let api = Arc::new(FakeApi::default());
+    let publications = Arc::new(FakePublications::default());
     let remove = RemoveTunnel::new(
         store.clone(),
         connector.clone(),
@@ -50,6 +54,7 @@ pub(super) fn world() -> World {
         credential.clone(),
         admin.clone(),
         addresses.clone(),
+        super::PublicationResources::new(api.clone(), publications.clone()),
     );
     World {
         connect,
@@ -60,6 +65,8 @@ pub(super) fn world() -> World {
         connector,
         trust,
         addresses,
+        api,
+        publications,
     }
 }
 

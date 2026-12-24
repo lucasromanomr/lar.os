@@ -40,7 +40,9 @@ pub use oauth::{CloudflareOAuth, OAUTH_SCOPES, OAuthGrant, OAuthTokens, RefreshO
 pub use ports::{IngressRule, IngressSnapshot, NewIngress, PublicationStore, TunnelApi, TunnelDetails};
 pub use publication::{NewPublication, Publication};
 pub use tunnel_admin::{AccountTunnel, AccountZone, TunnelAccount, TunnelAdmin};
-pub use tunnel_host::{AppAddress, TunnelHost, parse_tunnel_host, resolve_tunnel_host};
+pub use tunnel_host::{
+    AppAddress, TunnelHost, parse_tunnel_host, publication_route_unavailable, resolve_tunnel_host,
+};
 pub use tunnel_origin::reaches_laros;
 pub use tunnel_store::{SavedTunnel, TunnelStore};
 pub use tunnel_token::TunnelToken;

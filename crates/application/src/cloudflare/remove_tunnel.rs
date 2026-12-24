@@ -8,8 +8,8 @@ use lar_domain::cloudflare::{
     AppAddressStore, CloudflareCredential, TunnelAdmin, TunnelConnector, TunnelStore, TunnelToken,
 };
 
-use super::TunnelLock;
 use super::connect_tunnel::missing_token;
+use super::{PublicationResources, TunnelLock};
 use crate::gateway::ProxyTrust;
 
 /// Stops the connector and forgets the token. Publications stay saved.
@@ -22,6 +22,7 @@ pub struct RemoveTunnel {
     credential: Arc<dyn CloudflareCredential>,
     admin: Arc<dyn TunnelAdmin>,
     app_addresses: Arc<dyn AppAddressStore>,
+    publications: PublicationResources,
 }
 
 impl std::fmt::Debug for RemoveTunnel {
@@ -32,6 +33,7 @@ impl std::fmt::Debug for RemoveTunnel {
 
 impl RemoveTunnel {
     /// Uses the shared tunnel lock for local and remote removal.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         store: Arc<dyn TunnelStore>,
         connector: Arc<dyn TunnelConnector>,
@@ -40,6 +42,7 @@ impl RemoveTunnel {
         credential: Arc<dyn CloudflareCredential>,
         admin: Arc<dyn TunnelAdmin>,
         app_addresses: Arc<dyn AppAddressStore>,
+        publications: PublicationResources,
     ) -> Self {
         Self {
             store,
@@ -49,6 +52,7 @@ impl RemoveTunnel {
             credential,
             admin,
             app_addresses,
+            publications,
         }
     }
 
@@ -65,6 +69,7 @@ impl RemoveTunnel {
                 ));
             }
             let token = self.credential.token().await?.ok_or_else(missing_token)?;
+            self.delete_publication_dns(&tunnel, &token).await?;
             Some((tunnel, token))
         } else {
             None
@@ -102,6 +107,23 @@ impl RemoveTunnel {
             "cloudflare_tunnel_not_ours",
             "LarOS did not create the saved tunnel",
         ))
+    }
+
+    async fn delete_publication_dns(
+        &self,
+        tunnel: &TunnelToken,
+        token: &ApiToken,
+    ) -> Result<(), DomainError> {
+        for publication in self.publications.store.list().await? {
+            self.publications.delete_dns(token, Some(tunnel), &publication).await.map_err(|error| {
+                tracing::warn!(host = %publication.hostname, %error, "could not clean up publication DNS before tunnel deletion");
+                DomainError::unavailable_rule(
+                    "cloudflare_tunnel_dns_delete_failed",
+                    "Cloudflare could not remove a publication's DNS record before deleting the tunnel",
+                ).with("host", &publication.hostname)
+            })?;
+        }
+        Ok(())
     }
 
     async fn delete_remote(&self, tunnel: &TunnelToken, token: &ApiToken) -> Result<(), DomainError> {
