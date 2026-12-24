@@ -1,6 +1,9 @@
 const strings = {
   en: {
     heading: "Return to LarOS",
+    confirm: "Continue only if you started connecting Cloudflare in the LarOS at this address. It will be able to change your tunnels and DNS. If you did not start it, close this page.",
+    destination: "Address that will receive access",
+    proceed: "Continue",
     paste: "Paste this response only in the LarOS where you started Cloudflare sign-in. If you did not start it, close this page.",
     invalid: "This sign-in response is incomplete or ambiguous. Close this page and try again from LarOS if you started sign-in.",
     label: "Sign-in response",
@@ -10,6 +13,9 @@ const strings = {
   },
   "pt-BR": {
     heading: "Voltar ao LarOS",
+    confirm: "Continue apenas se você começou a conectar a Cloudflare no LarOS deste endereço. Ele poderá alterar seus túneis e seu DNS. Se você não iniciou a conexão, feche esta página.",
+    destination: "Endereço que receberá o acesso",
+    proceed: "Continuar",
     paste: "Cole esta resposta apenas no LarOS em que você iniciou a conexão com a Cloudflare. Se você não iniciou a conexão, feche esta página.",
     invalid: "Esta resposta está incompleta ou ambígua. Feche a página e, se você iniciou a conexão, tente novamente no LarOS.",
     label: "Resposta da conexão",
@@ -84,8 +90,11 @@ export function run(page) {
   history.replaceState(null, "", location.pathname);
   const params = collect(search, hash);
   const origin = target(params?.get("state"));
-  if (origin !== null) {
-    location.replace(origin + "/connect/cloudflare#" + params);
+  const back = () => location.replace(origin + "/connect/cloudflare#" + params);
+  // A refusal carries nothing to protect. A code gives access to the account, and the address in
+  // `state` is only what the sign-in link said, so the person checks it first.
+  if (origin !== null && !params.has("code")) {
+    back();
     return;
   }
 
@@ -93,8 +102,17 @@ export function run(page) {
   const get = (id) => document.getElementById(id);
   document.documentElement.lang = copy === strings.en ? "en" : "pt-BR";
   get("heading").textContent = copy.heading;
-  get("instructions").textContent = params ? copy.paste : copy.invalid;
   get("card").hidden = false;
+  if (origin !== null) {
+    get("instructions").textContent = copy.confirm;
+    get("destination").textContent = copy.destination;
+    get("origin").textContent = origin;
+    get("proceed").textContent = copy.proceed;
+    get("proceed").addEventListener("click", back, { once: true });
+    get("confirm").hidden = false;
+    return;
+  }
+  get("instructions").textContent = params ? copy.paste : copy.invalid;
   if (!params) return;
   const result = get("result");
   const text = params.toString();

@@ -45,7 +45,8 @@ test("rejects invalid, noncanonical and oversized state", () => {
 function page(search, hash = "") {
   const events = [];
   const elements = new Map();
-  for (const id of ["card", "heading", "instructions", "paste", "label", "result", "copy", "status"]) {
+  for (const id of ["card", "heading", "instructions", "paste", "label", "result", "copy", "status",
+    "confirm", "destination", "origin", "proceed"]) {
     elements.set(id, {
       hidden: true,
       focus: () => events.push("focus"),
@@ -63,10 +64,15 @@ function page(search, hash = "") {
   return { fake, events, elements };
 }
 
-test("clears the address first and redirects using only known parameters in the fragment", () => {
+test("clears the address first and hands over a code only after the person confirms the address", () => {
   const pending = state("http://192.168.1.1:3000");
-  const { fake, events } = page("?code=test%2Bcode&state=" + pending + "&ignored=1");
+  const { fake, events, elements } = page("?code=test%2Bcode&state=" + pending + "&ignored=1");
   run(fake);
+  assert.deepEqual(events, [["clear", "/connect/cloudflare/"]]);
+  assert.equal(elements.get("confirm").hidden, false);
+  assert.equal(elements.get("paste").hidden, true);
+  assert.equal(elements.get("origin").textContent, "http://192.168.1.1:3000");
+  elements.get("proceed").click();
   assert.deepEqual(events, [
     ["clear", "/connect/cloudflare/"],
     ["redirect", "http://192.168.1.1:3000/connect/cloudflare#code=test%2Bcode&state=" + pending],

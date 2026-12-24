@@ -41,6 +41,11 @@ textarea {
   font-family: ui-monospace, monospace;
 }
 
+#origin {
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+}
+
 button {
   margin-block-start: 0.65rem;
   min-block-size: 2.75rem;
