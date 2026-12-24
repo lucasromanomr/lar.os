@@ -485,6 +485,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         &config.data_dir,
         &config.web_dir,
         settings_store,
+        apps.backup_activity.clone(),
         shutdown.child_token(),
     )?;
     let power_offset = Arc::new(DateOffset::system());
