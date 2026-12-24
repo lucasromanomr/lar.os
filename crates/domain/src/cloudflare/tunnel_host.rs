@@ -29,7 +29,7 @@ pub enum TunnelHost {
     LarOS,
     /// An automatic app address, always gated.
     AppAddress(AppAddress),
-    /// An unused or disabled name in the zone.
+    /// An unused name in the zone or an unavailable publication.
     UnknownInZone,
     /// The request contained a malformed host.
     InvalidHost,
@@ -64,6 +64,9 @@ pub fn resolve_tunnel_host(
     publications: &[Publication],
     addresses: &BTreeMap<Hostname, AppAddress>,
 ) -> TunnelHost {
+    if publication_route_unavailable(host, routes, publications) {
+        return TunnelHost::UnknownInZone;
+    }
     let route = routes.iter().find(|route| &route.hostname == host);
     if let Some(route) = route.filter(|route| route.enabled) {
         return TunnelHost::ExplicitRoute(route.clone());
@@ -81,6 +84,20 @@ pub fn resolve_tunnel_host(
         .get(host)
         .cloned()
         .map_or(TunnelHost::UnknownInZone, TunnelHost::AppAddress)
+}
+
+/// A published app name answers only through an enabled route, even after its own route is deleted.
+pub fn publication_route_unavailable(
+    host: &Hostname,
+    routes: &[Route],
+    publications: &[Publication],
+) -> bool {
+    publications
+        .iter()
+        .any(|p| &p.hostname == host && p.route_id.is_some())
+        && !routes
+            .iter()
+            .any(|route| &route.hostname == host && route.enabled)
 }
 
 fn is_laros(host: &Hostname, publications: &[Publication]) -> bool {

@@ -87,12 +87,13 @@ pub trait TunnelApi: Send + Sync {
         hostname: &str,
         service: &str,
     ) -> Result<(), DomainError>;
-    /// Removes the ingress rule for `hostname`; a missing one is fine.
+    /// Removes only the unmodified, pathless ingress rule for this name and service.
     async fn remove_ingress(
         &self,
         token: &ApiToken,
         tunnel: &TunnelToken,
         hostname: &str,
+        service: &str,
     ) -> Result<(), DomainError>;
     /// Reads the ingress names and services for the activation lockout check.
     async fn ingress(&self, token: &ApiToken, tunnel: &TunnelToken) -> Result<Vec<IngressRule>, DomainError>;
@@ -162,6 +163,13 @@ pub trait TunnelApi: Send + Sync {
         zone_id: &str,
         name: &str,
     ) -> Result<Option<DnsRecord>, DomainError>;
+    /// Reads the current name and contents of one record, or returns `NotFound`.
+    async fn record_by_id(
+        &self,
+        token: &ApiToken,
+        zone_id: &str,
+        record_id: &str,
+    ) -> Result<(String, DnsRecord), DomainError>;
     /// All records at the name, for setup's no-overwrite preflight.
     async fn records_at(
         &self,

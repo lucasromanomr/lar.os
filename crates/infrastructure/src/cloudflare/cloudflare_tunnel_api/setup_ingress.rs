@@ -197,7 +197,7 @@ fn remove_created_rule(config: &mut Value, edit: &NewIngress) -> Result<bool, Do
         return Ok(false);
     };
     let rules = current.as_array_mut().ok_or_else(changed)?;
-    remove_owned_rule(rules, hostname, service).map_err(|()| changed())
+    remove_owned_rule(rules, hostname, service, false).map_err(|()| changed())
 }
 
 #[cfg(test)]

@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { jobsApi } from "@/api/appJobs";
 import type { AppDto } from "@/api/apps";
+import { isAdmin } from "@/auth/currentUser";
 import { Button, Dialog, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { noteStarted } from "@/lib/appJobs/appEvents";
 import { queuedJob } from "@/lib/appJobs/queued";
 import styles from "./Manage.module.css";
+import { RemovalPublicNames } from "./RemovalPublicNames";
 
 type Props = { app: AppDto; open: boolean; onOpenChange: (open: boolean) => void };
 
@@ -41,6 +43,7 @@ export function RemoveDialog({ app, open, onOpenChange }: Props) {
         </>
       }
     >
+      {open && isAdmin() && <RemovalPublicNames appId={app.id} />}
       <label className={styles.toggleRow}>
         <span>
           {t("installed.removeDialog.deleteData")}
