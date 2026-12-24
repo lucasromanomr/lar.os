@@ -43,7 +43,8 @@ Download or unpack failures leave the state `failed` with their code; the runnin
 
 ## Checking on its own and installing at night
 - A background task checks 2 minutes after start and then every 30 minutes. Failures other than rate limits are logged and shown as `update_check_failed`.
-- **Install automatically** (`autoInstallUpdates` in the settings, default off) lives with `updateChannel` in `/api/v1/settings`. When it is on and the channel has a newer version, the task installs it between 03:00 and 05:00 local time (the machine's time zone). The task looks every 10 minutes, using what the last check found, so the night window is never missed between two checks.
+- **Install automatically** (`autoInstallUpdates` in the settings, default off) lives with `updateChannel` in `/api/v1/settings`. When it is on and the channel has a newer version, the task installs it between 03:00 and 05:00 local time (the machine's time zone). The task looks every 10 minutes, using what the last check found, so the night window is never missed between two checks. It waits while a backup or restore runs, and no backup starts while it prepares the install.
+- A version that was rolled back, or that failed once the installer had it, is not installed automatically again. **Update now** still tries it, and a newer version installs as usual.
 - The task ends with the server (cancellation token).
 
 ## Trial mode

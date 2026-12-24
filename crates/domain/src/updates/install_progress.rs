@@ -112,6 +112,17 @@ pub struct InstallProgress {
 }
 
 impl InstallProgress {
+    /// Whether this attempt installed `version` and it did not work: it was undone, or it failed
+    /// once the installer had it. A broken download says nothing about the release.
+    pub fn did_not_work(&self, version: &Version) -> bool {
+        self.to.as_ref() == Some(version)
+            && match self.outcome {
+                InstallOutcome::RolledBack => true,
+                InstallOutcome::Failed => self.step > InstallStep::Launch,
+                InstallOutcome::Running | InstallOutcome::Succeeded => false,
+            }
+    }
+
     /// Returns an expired attempt as failed. Before handoff only the original
     /// server can still be working. After handoff systemd survives the restart.
     pub fn reconcile(&mut self, preparing: bool, now: SystemTime) {

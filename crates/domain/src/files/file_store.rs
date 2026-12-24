@@ -1,6 +1,8 @@
+use std::path::PathBuf;
+
 use async_trait::async_trait;
 
-use super::{ByteRange, ByteStream, Download, Entry, FileName, RelativePath};
+use super::{ByteRange, ByteStream, Download, Entry, FileName, RelativePath, UploadTarget};
 use crate::DomainError;
 
 /// Port: the folder tree under the files root.
@@ -20,6 +22,19 @@ pub trait FileStore: Send + Sync {
         overwrite: bool,
         body: ByteStream,
     ) -> Result<Entry, DomainError>;
+    /// Puts a completely received file in its folder, all or nothing. `staged` is where its bytes
+    /// already are on disk, so a store on that same disk can take the file without copying;
+    /// `body` reads the same bytes. On an error the staged file stays.
+    async fn publish(
+        &self,
+        target: &UploadTarget,
+        staged: Option<PathBuf>,
+        body: ByteStream,
+    ) -> Result<Entry, DomainError> {
+        let _ = staged;
+        self.upload(&target.dir, &target.name, target.overwrite, body)
+            .await
+    }
     async fn create_dir(&self, path: &RelativePath) -> Result<Entry, DomainError>;
     async fn rename(&self, path: &RelativePath, new_name: &FileName) -> Result<Entry, DomainError>;
     async fn move_into(&self, from: &RelativePath, to_dir: &RelativePath) -> Result<Entry, DomainError>;

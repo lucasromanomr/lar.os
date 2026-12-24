@@ -14,6 +14,7 @@ pub(super) struct Api(
     pub(super) Mutex<Vec<String>>,
     pub(super) std::sync::atomic::AtomicBool,
     pub(super) Mutex<Option<Arc<DnsPause>>>,
+    Mutex<Vec<(String, DnsRecord)>>,
 );
 
 #[derive(Default)]
@@ -53,7 +54,13 @@ impl TunnelApi for Api {
         self.log(format!("ingress+ {h} {s}"));
         Ok(())
     }
-    async fn remove_ingress(&self, _: &ApiToken, _: &TunnelToken, h: &str) -> Result<(), DomainError> {
+    async fn remove_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        h: &str,
+        _: &str,
+    ) -> Result<(), DomainError> {
         self.log(format!("ingress- {h}"));
         Ok(())
     }
@@ -154,6 +161,20 @@ impl TunnelApi for Api {
                 proxied: true,
             }))
     }
+    async fn record_by_id(
+        &self,
+        _: &ApiToken,
+        _: &str,
+        id: &str,
+    ) -> Result<(String, DnsRecord), DomainError> {
+        self.7
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(_, r)| r.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound("record".into()))
+    }
     async fn records_at(
         &self,
         token: &ApiToken,
@@ -191,10 +212,22 @@ impl TunnelApi for Api {
         target: &str,
     ) -> Result<String, DomainError> {
         self.log(format!("cname+ {name} {target}"));
-        Ok("r1".into())
+        let mut records = self.7.lock().unwrap();
+        let id = format!("r{}", records.len() + 1);
+        records.push((
+            name.into(),
+            DnsRecord {
+                id: id.clone(),
+                kind: "CNAME".into(),
+                content: target.into(),
+                proxied: true,
+            },
+        ));
+        Ok(id)
     }
     async fn delete_record(&self, _: &ApiToken, _: &str, id: &str) -> Result<(), DomainError> {
         self.log(format!("cname- {id}"));
+        self.7.lock().unwrap().retain(|(_, record)| record.id != id);
         Ok(())
     }
 }

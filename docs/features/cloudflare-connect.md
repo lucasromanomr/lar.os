@@ -71,13 +71,21 @@ name alone. Replacing the connector token manually clears it. Both fields are
 
 `DELETE /api/v1/cloudflare/tunnel` normally disconnects locally.
 With `?deleteOnCloudflare=true`, LarOS also deletes the saved tunnel if it
-created it. LarOS stops trusting the connector, stops it, clears Cloudflare
-connections and deletes the tunnel before clearing the saved token. A
-tunnel that is already gone counts as deleted. If Cloudflare fails, LarOS
-keeps the token, restores the previous trust setting and attempts to restart the
-connector.
-The option starts off and appears only for tunnels LarOS created. It leaves
-DNS records and saved publications in place. Disconnecting with a pasted key
+created it. LarOS first deletes the DNS records it created for public names
+that still point to that tunnel. If a DNS record cannot be removed, the
+tunnel and connector stay in place, and the error names the affected
+hostname. A record that is already gone counts as removed, so deletion
+can be retried.
+
+After DNS cleanup, LarOS stops trusting the connector, stops it, clears
+Cloudflare connections and deletes the tunnel before clearing the saved
+token. A tunnel that is already gone counts as deleted. If deleting the
+tunnel fails, LarOS keeps the token, restores the previous trust setting
+and attempts to restart the connector.
+
+The option starts off and appears only for tunnels LarOS created. Saved
+publications remain listed. Disconnecting locally leaves the tunnel and its
+DNS records on Cloudflare. Disconnecting with a pasted key
 keeps it on the server. You can replace it in LarOS. To invalidate the old
 key, delete it in the [Cloudflare account's API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens).
 Older keys may be in the [Cloudflare profile](https://dash.cloudflare.com/profile/api-tokens).
@@ -147,6 +155,9 @@ prompted. Each URL opens Settings › Remote access.
 | Several accounts | `/?open=settings&mockCloudflare=accounts` | Connect with the example key below to open the account choices. |
 | Existing tunnels | `/?open=settings&mockCloudflare=tunnel` | Connect with the example key below to see a tunnel with a running connector and a disabled locally managed tunnel. |
 | Connected | `/?open=settings&mockCloudflare=connected` | Inspect the account, tunnel name and connector, or open Disconnect. |
+| Uninstall with both kinds of public names | `/?open=installed&mockCloudflare=addresses-uninstall` | Choose Uninstall for Photo Vault in Apps. |
+| Public names and removal with a credential | `/?open=settings&mockCloudflare=public-names#settings.remote.publications` | Find `archive.example.com` with an app that no longer exists, then open its removal confirmation. |
+| Removal without a credential | `/?open=settings&mockCloudflare=public-names-no-credential#settings.remote.publications` | Open the removal confirmation for `archive.example.com`. |
 | Needs reconnection | `/?open=settings&mockCloudflare=reconnect` | Choose Sign in again, or use a key. |
 | Missing permission | `/?open=settings&mockCloudflare=permission` | Connect with the example key below to see the permission error. |
 | No active domain | `/?open=settings&mockCloudflare=no-domain` | Connect with the example key below to see the active-domain error. |

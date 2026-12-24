@@ -1,5 +1,6 @@
 mod app_id;
 mod app_overrides;
+mod app_public_names;
 mod app_repository;
 mod app_settings;
 mod app_source;
@@ -36,6 +37,7 @@ pub use app_id::{AppId, ComposeProject};
 pub use app_overrides::{
     AppOverrides, EnvOverride, ImageTagOverride, LabelOverride, PortOverride, VolumeOverride,
 };
+pub use app_public_names::AppPublicNames;
 pub use app_repository::AppRepository;
 pub use app_settings::{AppNetwork, AppSettings, AppSettingsRepository, RestartPolicy, SHARED_NETWORK};
 pub use app_source::AppSource;

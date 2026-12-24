@@ -1,4 +1,7 @@
-use std::sync::Mutex;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicI64, Ordering},
+};
 
 use async_trait::async_trait;
 use lar_domain::DomainError;
@@ -8,6 +11,8 @@ use lar_domain::gateway::{Hostname, NewRoute, Route, RouteChange, RouteId, Route
 #[derive(Debug, Default)]
 pub struct FakeRoutes {
     routes: Mutex<Vec<Route>>,
+    next_id: AtomicI64,
+    pub fail_delete: Mutex<Option<RouteId>>,
 }
 
 impl FakeRoutes {
@@ -35,7 +40,7 @@ impl RouteRepository for FakeRoutes {
             return Err(DomainError::Conflict("taken".into()));
         }
         let route = Route {
-            id: routes.len() as RouteId + 1,
+            id: self.next_id.fetch_add(1, Ordering::Relaxed) + 1,
             hostname: new.hostname,
             target: new.target,
             gate: new.gate,
@@ -65,6 +70,9 @@ impl RouteRepository for FakeRoutes {
     }
 
     async fn delete(&self, id: RouteId) -> Result<(), DomainError> {
+        if *self.fail_delete.lock().unwrap() == Some(id) {
+            return Err(DomainError::Unavailable("route store"));
+        }
         let mut routes = self.routes.lock().unwrap();
         let before = routes.len();
         routes.retain(|r| r.id != id);

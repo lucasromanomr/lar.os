@@ -76,13 +76,15 @@ use lar_api::terminal::TerminalState;
 use lar_api::volumes::VolumesState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::cloudflare::{
-    AppAddressTunnel, ConnectTunnel, DisableAppAddresses, EditAppAddress, EnableAppAddresses,
-    GetAppAddressSetup, GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications,
-    PreviewAppAddressLabel, PreviewAppAddresses, Publish, RemoveTunnel, ResolveTunnelHost, RestoreTunnel,
-    SetTunnel, TunnelLock, Unpublish,
+    AppAddressTunnel, CleanupAppPublicNames, ConnectTunnel, DisableAppAddresses, EditAppAddress,
+    EnableAppAddresses, GetAppAddressSetup, GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications,
+    PreviewAppAddressLabel, PreviewAppAddresses, PublicationResources, Publish, RemoveTunnel,
+    ResolveTunnelHost, RestoreTunnel, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
-use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
+use lar_application::gateway::{
+    CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, PruneOrphanRoutes, ResolveRoute, UpdateRoute,
+};
 use lar_application::links::{AddLink, LinkIconImage, ListLinks, RemoveLink, UpdateLink};
 use lar_application::media::{GetAcceleration, GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
@@ -183,6 +185,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         return migrate::run(backup, &config, db).await;
     }
 
+    lar_infrastructure::staging::recover(config.data_dir.join("staging"))?;
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
     let share_content = Arc::new(LocalShareContent::new(LocalFileStore::clone(&store)));
     let trash = Arc::new(LocalTrash::open(
@@ -202,7 +205,9 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         apps_dir: config.data_dir.join("apps"),
         db: db.clone(),
         trash: trash.clone(),
-        uploads: Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?),
+        uploads: Arc::new(
+            LocalUploadSessions::open(&config.data_dir.join("uploads"))?.on_disks_of(&config.files_root)?,
+        ),
         thumbnails: config.data_dir.join("thumbnails"),
         index_status: file_index.status,
         set_index: file_index.set,
@@ -243,7 +248,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     ));
     let settings_store = Arc::new(SqliteSettingsStore::new(db.clone()));
     let (notifications, notifier) = notifications_wiring::build(db.clone(), settings_store.clone())?;
-    let apps = apps_wiring::build(
+    let mut apps = apps_wiring::build(
         &config,
         db.clone(),
         catalog,
@@ -322,6 +327,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         &config.data_dir,
         &config.web_dir,
         settings_store,
+        apps.backup_activity.clone(),
         shutdown.child_token(),
     )?;
     let power = power_wiring::build(db.clone()).await;
@@ -433,6 +439,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     // Cloudflare connector: its token decides whether the gateway trusts CF-Connecting-IP.
     let proxy_trust = ProxyTrust::default();
     let publication_store = Arc::new(SqlitePublicationStore::new(db_for_tunnel.clone()));
+    let prune_routes = PruneOrphanRoutes::new(apps.runtime.repo.clone(), routes.clone());
     let app_address_store = Arc::new(SqliteAppAddressStore::new(db_for_tunnel.clone()));
     let app_address_names = Arc::new(SqliteAppAddressNames::new(db_for_tunnel.clone()));
     let tunnel_hosts = ResolveTunnelHost::new(app_address_names.clone(), config.addr.port());
@@ -444,6 +451,20 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     let tunnel_origin = format!("http://127.0.0.1:{}", config.addr.port());
     let connector = Arc::new(DockerConnector::connect());
     let tunnel_lock = TunnelLock::default();
+    let publication_resources = PublicationResources::new(tunnel_api.clone(), publication_store.clone());
+    let unpublish = Unpublish::new(
+        publication_resources.clone(),
+        cloudflare_credential.clone(),
+        tunnel_store.clone(),
+        routes.clone(),
+        app_address_store.clone(),
+        tunnel_origin.clone(),
+        tunnel_lock.clone(),
+    );
+    apps.jobs.remove = apps
+        .jobs
+        .remove
+        .with_public_names(Arc::new(CleanupAppPublicNames::new(unpublish.clone())));
     let app_address_tunnel = AppAddressTunnel::new(
         tunnel_api.clone(),
         cloudflare_credential.clone(),
@@ -642,27 +663,20 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 tunnel_lock.clone(),
                 cloudflare_credential.clone(),
                 tunnel_admin,
-                app_address_store.clone(),
+                app_address_store,
+                publication_resources,
             ),
             list_publications: ListPublications::new(publication_store.clone()),
             publish: Publish::new(
-                tunnel_api.clone(),
-                cloudflare_credential.clone(),
-                tunnel_store.clone(),
-                publication_store.clone(),
-                routes.clone(),
-                tunnel_origin,
-                tunnel_lock.clone(),
-            ),
-            unpublish: Unpublish::new(
                 tunnel_api,
                 cloudflare_credential.clone(),
                 tunnel_store,
                 publication_store,
                 routes.clone(),
-                app_address_store,
+                tunnel_origin,
                 tunnel_lock,
             ),
+            unpublish,
         },
         certificates: certificates.state,
         links: LinksState {
@@ -713,6 +727,9 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
             Err(e) => tracing::warn!(error = %e, "cloudflare connector not restored"),
         }
     });
+    if let Err(error) = prune_routes.execute().await {
+        tracing::warn!(%error, "could not finish removing orphaned gateway routes");
+    }
     match restore_exposures.execute().await {
         Ok(0) => {}
         Ok(n) => tracing::info!(count = n, "tailscale exposures served again"),
