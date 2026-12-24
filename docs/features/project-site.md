@@ -13,6 +13,9 @@ Add `--dry-run` to check the configuration without publishing. `site/_headers`
 sets the response headers, and `site/.assetsignore` lists the files that stay
 out of the site.
 
+`site/assets/laros-logo.png` is the logo Cloudflare shows on the sign-in consent
+page, so its address must keep working.
+
 The home page presents LarOS and summarizes
 the requirements from [the installation guide](../install.md). The blog announces
 project changes, and the release notes page reads published releases from GitHub.
