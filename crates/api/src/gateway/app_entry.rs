@@ -19,6 +19,8 @@ use super::tunnel_gate::{entry_next, redirect, response};
 use super::{CloudflareRequest, GatewayState, TunnelGateway};
 
 pub(crate) const PATH: &str = "/api/v1/auth/app-entry";
+/// Page of the web UI that signs the browser in and returns to [`PATH`] with the same query.
+const SIGN_IN_PATH: &str = "/open-app";
 
 pub(super) async fn handle(
     gateway: &GatewayState,
@@ -47,16 +49,20 @@ pub(super) async fn handle(
         Err(_) => return response(StatusCode::INTERNAL_SERVER_ERROR, "Could not look up the app."),
     };
     let next = encode(&entry_next(Some(&next)));
+    let sign_in = || {
+        // Not back to the app: only LarOS's own page asks for the password. The page comes
+        // here again once there is a session.
+        let state = URL_SAFE_NO_PAD.encode(binding);
+        redirect(&format!("{SIGN_IN_PATH}?host={host}&next={next}&state={state}"))
+    };
     // The token middleware is deliberately bypassed by this gateway endpoint.
     let Some(parent) = parent else {
-        return redirect(&format!("https://{host}/.lar/login?next={next}"));
+        return sign_in();
     };
     match gateway.authenticate.execute(&parent).await {
         Ok(user) if may_use(gateway, &user, &route).await => {}
         Ok(_) => return response(StatusCode::FORBIDDEN, "Your account cannot use this app."),
-        Err(DomainError::Unauthorized) => {
-            return redirect(&format!("https://{host}/.lar/login?next={next}"));
-        }
+        Err(DomainError::Unauthorized) => return sign_in(),
         Err(_) => {
             return response(
                 StatusCode::INTERNAL_SERVER_ERROR,

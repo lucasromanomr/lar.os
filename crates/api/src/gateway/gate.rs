@@ -264,7 +264,7 @@ pub(super) fn redirect(status: StatusCode, location: &str) -> Response<Body> {
 
 const FIELD: &str = "font:inherit;padding:.6rem;border:1px solid #d1d1d6;border-radius:.6rem";
 
-pub(super) fn login_page(status: StatusCode, next: &str, error: Option<&str>) -> Response<Body> {
+fn login_page(status: StatusCode, next: &str, error: Option<&str>) -> Response<Body> {
     let fields = format!(
         "<input name=username autocomplete=username placeholder=User required style=\"{FIELD}\">\
 <input name=password type=password autocomplete=current-password placeholder=Password required style=\"{FIELD}\">"
@@ -298,14 +298,28 @@ fn form_page(
     let error = error.map_or(String::new(), |e| {
         format!("<p role=alert style=\"color:#c0392b\">{}</p>", escape(e))
     });
-    let html = format!(
-        "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width\">\
-<title>LarOS</title><body style=\"font:16px system-ui;margin:0;min-height:100vh;display:grid;place-items:center;background:#f2f2f7;color:#1c1c1e\">\
-<form method=post action=\"/.lar/login\" style=\"background:#fff;padding:2rem;border-radius:1.25rem;width:min(20rem,90vw);display:grid;gap:.75rem;box-shadow:0 8px 30px #0001\">\
-<h1 style=\"font-size:1.25rem;margin:0\">LarOS</h1><p style=\"margin:0;color:#6e6e73\">{lead}</p>{error}{fields}\
+    let form = format!(
+        "<form method=post action=\"/.lar/login\" style=\"display:grid;gap:.75rem\">{error}{fields}\
 <input type=hidden name=next value=\"{next}\">\
 <button style=\"font:inherit;padding:.6rem;border:0;border-radius:.6rem;background:#0a84ff;color:#fff\">Sign in</button></form>",
         next = escape(next),
+    );
+    card(status, lead, &form)
+}
+
+/// A message and one link that stays on this host, for when there is nothing to type.
+pub(super) fn notice_page(status: StatusCode, lead: &str, link: &str, next: &str) -> Response<Body> {
+    let link = format!("<a href=\"{}\">{}</a>", escape(next), escape(link));
+    card(status, lead, &link)
+}
+
+/// LarOS's own small page on an app's host. `body` is HTML that is already escaped.
+fn card(status: StatusCode, lead: &str, body: &str) -> Response<Body> {
+    let html = format!(
+        "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width\">\
+<title>LarOS</title><body style=\"font:16px system-ui;margin:0;min-height:100vh;display:grid;place-items:center;background:#f2f2f7;color:#1c1c1e\">\
+<main style=\"background:#fff;padding:2rem;border-radius:1.25rem;width:min(20rem,90vw);display:grid;gap:.75rem;box-shadow:0 8px 30px #0001\">\
+<h1 style=\"font-size:1.25rem;margin:0\">LarOS</h1><p style=\"margin:0;color:#6e6e73\">{lead}</p>{body}</main>",
         lead = escape(lead),
     );
     let mut res = Response::new(Body::from(html));

@@ -35,7 +35,7 @@ challenge to `POST /api/v1/auth/two-factor`, which sets the cookie.
   (`two_factor_challenge_expired`). Challenges live in memory, so a restart only means typing the
   password again. The per-address limit on wrong passwords still applies before any challenge.
 - Wrong codes also add up per user across challenges: after ten within 15 minutes every code is refused (429 `rate_limited`) until the 15 minutes pass, since each right password hands out a fresh challenge. A right code clears the count.
-- The app gate login page (`/.lar/login` on gated app hostnames) shows the same code step.
+- The app gate login page (`/.lar/login` on gated app hostnames of the local network) shows the same code step.
 
 ### Managing it
 With two-factor on, the row opens a dialog that shows how many recovery codes are left and,

@@ -62,7 +62,7 @@ async fn custom_name_uses_laros_sign_in_permissions_framing_and_cookies() {
 }
 
 #[tokio::test]
-async fn custom_names_block_sibling_writes_and_upgrades_but_allow_independent_sign_in() {
+async fn custom_names_block_sibling_writes_and_upgrades() {
     let f = Fixture::new().await;
     f.install("photos", 8088).await;
     name(&f, "notes", "tv").await;
@@ -75,6 +75,8 @@ async fn custom_names_block_sibling_writes_and_upgrades_but_allow_independent_si
         (TV, MUSIC, &music),
         ("photos.example.com", TV, &tv),
         (LAR, TV, &tv),
+        // Not LarOS's, but the browser sends the app's cookie from there too.
+        ("auth.example.com", TV, &tv),
     ] {
         let make = |method| {
             visit(method, destination, "/ws")
@@ -96,15 +98,6 @@ async fn custom_names_block_sibling_writes_and_upgrades_but_allow_independent_si
             assert_private(&response);
         }
     }
-    let external = f
-        .request(
-            visit("POST", TV, "/")
-                .header(header::ORIGIN, "https://auth.example.com")
-                .header("sec-fetch-site", "same-site")
-                .header(header::COOKIE, tv),
-        )
-        .await;
-    assert_eq!(external.status(), StatusCode::OK);
 }
 
 #[tokio::test]

@@ -40,6 +40,8 @@ Forwarding to the app:
 - Answers from routes with the gate on never go to a shared cache: `public` and `s-maxage` are removed from the app's `Cache-Control` and `private` is added (unless `private` or `no-store` is already there). Open routes keep the app's directives.
 
 ## Sign-in gate
+This is the gate of routes reached on the local network, or published while app addresses are off. Through a tunnel with app addresses on, the password is typed on the LarOS name instead; see [app addresses](app-addresses.md#access-and-limits).
+
 For routes with `gate` on:
 - The gateway lets the request through when it carries that host's `lar_gate` cookie and the token matches a valid session.
 - Otherwise a browser `GET` gets a 302 to `/.lar/login?next=<path>` on the app's own host; other requests get a 401.

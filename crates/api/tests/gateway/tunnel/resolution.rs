@@ -189,9 +189,9 @@ async fn the_app_only_receives_its_own_cookies_and_only_chosen_laros_can_frame_i
         .request(visit("GET", APP, "/hop").header(header::COOKIE, cookie))
         .await;
     assert_eq!(location(&hop), "/inside?x=1");
-    let login = f.request(visit("GET", APP, "/.lar/login")).await;
-    assert_eq!(login.headers()[header::X_FRAME_OPTIONS], "DENY");
-    assert_private(&login);
+    let own_page = f.request(visit("GET", APP, "/.lar/logout")).await;
+    assert_eq!(own_page.headers()[header::X_FRAME_OPTIONS], "DENY");
+    assert_private(&own_page);
 }
 
 #[tokio::test]
