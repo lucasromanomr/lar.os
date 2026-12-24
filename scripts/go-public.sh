@@ -54,12 +54,8 @@ ask "Turn them on?" && {
   gh api -X PUT "repos/$REPO/vulnerability-alerts" >/dev/null && echo "Dependabot alerts on"
 }
 
-say "5b. GitHub Pages for the project page (site/, published by .github/workflows/pages.yml)"
-ask "Turn Pages on?" && {
-  gh api -X POST "repos/$REPO/pages" -f build_type=workflow >/dev/null 2>&1 ||
-    gh api -X PUT "repos/$REPO/pages" -f build_type=workflow >/dev/null
-  gh workflow run pages.yml --repo "$REPO" && echo "Pages on: https://larosapp.lucasromano.me/ (first publish takes a minute)"
-}
+say "5b. Project page (site/) on Cloudflare; needs a checkout of main and 'npx wrangler login'"
+ask "Publish it?" && npx wrangler deploy --config "$(dirname "$0")/../site/wrangler.jsonc"
 
 say "6. Protect main: PR required, your approval as code owner, checks server + web, no force-push"
 # Branch protection on a free private repository is not available, so this runs after step 4.

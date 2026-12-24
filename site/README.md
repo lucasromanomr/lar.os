@@ -25,5 +25,10 @@ python3 -m http.server 4174 --bind 127.0.0.1 --directory site
 ```
 
 Check both languages, the phone layout, and relative links before sending
-a change. The [Pages workflow](../.github/workflows/pages.yml) publishes
-`site/` on pushes to `main` that change the site.
+a change. Merging does not publish the site. After a change in `site/`,
+including Portuguese release notes, the owner runs this from an up-to-date
+checkout of `main`:
+
+```sh
+npx wrangler deploy --config site/wrangler.jsonc
+```
