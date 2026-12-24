@@ -3055,6 +3055,8 @@
   "notifications.event.diskHealthFailing.body": "O SMART diz que {model} está falhando. Copie os dados e troque o disco logo.",
   "notifications.event.signInBlocked.title": "Entradas bloqueadas de {address}",
   "notifications.event.signInBlocked.body": "Cinco senhas erradas seguidas (última conta tentada: {username}). Esse endereço espera 15 minutos.",
+  "notifications.event.signInBlockedInternet.title": "Entradas pela internet pausadas",
+  "notifications.event.signInBlockedInternet.body": "30 senhas erradas de vários endereços (última conta tentada: {username}). Por 15 minutos, só a rede da sua casa e as redes de onde você já entrou podem entrar com senha.",
   "notifications.event.backupFailed.title": "O backup \"{plan}\" falhou",
   "notifications.event.backupFailed.body": "{failed} de {total} itens não puderam ser copiados. Abra Ajustes › Backups para ver o motivo.",
   "notifications.event.backupTestFailed.title": "O teste de restauração de \"{plan}\" falhou",

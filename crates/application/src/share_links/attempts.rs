@@ -1,19 +1,19 @@
-//! Failed-password budget per link and client address.
+//! Failed-password budget per link and client network.
 
 use std::collections::HashMap;
-use std::net::IpAddr;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use lar_domain::DomainError;
+use lar_domain::auth::ClientNetwork;
 use lar_domain::share_links::ShareLinkId;
 
-/// Wrong passwords allowed per link and address inside [`WINDOW`].
+/// Wrong passwords allowed per link and network inside [`WINDOW`].
 pub(super) const MAX_FAILURES: usize = 5;
 /// How long a failed attempt is remembered.
 pub(super) const WINDOW: Duration = Duration::from_secs(15 * 60);
 
-type Key = (ShareLinkId, IpAddr);
+type Key = (ShareLinkId, ClientNetwork);
 
 // shortcut: in memory and per process, so a restart forgets failures (same as sign-in).
 /// Attempts counted before checking, so parallel guesses cannot slip past.

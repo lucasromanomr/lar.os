@@ -8,6 +8,7 @@ use axum::http::{Method, Response, StatusCode};
 use axum::middleware::{self, Next};
 
 use lar_domain::DomainError;
+use lar_domain::auth::ClientNetwork;
 use lar_domain::gateway::{Route, RouteId};
 
 use super::cache_control::protect_cache;
@@ -205,7 +206,8 @@ pub fn single_route(state: GatewayState, route_id: RouteId) -> Router {
 
 /// The visitor's address from `CF-Connecting-IP`, only for connections from
 /// this machine while a Cloudflare tunnel is configured (the connector runs on
-/// the host network and is the only proxy that sends it).
+/// the host network and is the only proxy that sends it). Cloudflare only ever sees internet
+/// addresses, so a local one was made up on this machine and is ignored.
 fn cloudflare_visitor(state: &GatewayState, peer: SocketAddr, headers: &HeaderMap) -> Option<IpAddr> {
     if !peer.ip().is_loopback() || !state.trust.cloudflare() {
         return None;
@@ -217,6 +219,7 @@ fn cloudflare_visitor(state: &GatewayState, peer: SocketAddr, headers: &HeaderMa
         .trim()
         .parse()
         .ok()
+        .filter(|ip| !ClientNetwork::of(*ip).is_local())
 }
 
 /// Whether the tunnel visitor came over HTTPS, from the `X-Forwarded-Proto`

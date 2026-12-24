@@ -1,3 +1,4 @@
+mod client_network;
 mod clock;
 mod password;
 mod password_hasher;
@@ -10,6 +11,7 @@ mod user;
 mod user_repository;
 mod username;
 
+pub use client_network::ClientNetwork;
 pub use clock::Clock;
 pub use password::Password;
 pub use password_hasher::PasswordHasher;

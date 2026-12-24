@@ -37,7 +37,9 @@ Errors follow the common format `{ "error": "...", "code": "..." }`.
 ## Rules and edge cases
 - First access works only once: if any account already exists, `setup` answers 409, even with two requests arriving at the same time.
 - A failed login gives the same response for a nonexistent user and a wrong password, and spends the same hashing time in both cases, so it does not reveal which names exist.
-- Attempt limit: 5 failures from the same IP within 15 minutes block new logins from that IP (429) until the oldest failure leaves the window. A successful login resets the counter. The counter lives in memory and is lost when the server restarts.
+- Attempt limit: 5 failures from the same network within 15 minutes block new logins from it (429) until the oldest failure leaves the window. A network is one IPv4 address or one IPv6 /64, because a single connection can use any address of its /64. A successful login clears the failures on that account only.
+- Shared limit for the internet: 30 failures within 15 minutes from all unknown internet networks together pause password sign-ins from every one of them, and the administrators get one `sign_in_blocked_internet` notification. Private, loopback and VPN (`100.64.0.0/10`) addresses are never part of it, nor is a network a right password came from in the last 30 days, so nobody outside can keep the owner out of the house. From a new network during a pause, use a passkey or wait.
+- Counters and known networks live in memory and are lost when the server restarts.
 - The IP is that of the TCP connection. Behind a reverse proxy all clients show up with the proxy's IP; this will be revisited together with HTTPS (stage 5a).
 - Logout without a cookie, or with an already invalid cookie, also answers 204 and clears the cookie.
 - A malformed cookie counts as no session.
