@@ -13,6 +13,10 @@ Add `--dry-run` to check the configuration without publishing. `site/_headers`
 sets the response headers, and `site/.assetsignore` lists the files that stay
 out of the site.
 
+Do not move `site/assets/icon.svg` or `site/assets/laros-logo.png`. The OAuth
+client registration on Cloudflare points to a logo at a fixed address, shown on
+the sign-in consent page. It currently uses `icon.svg`.
+
 The home page presents LarOS and summarizes
 the requirements from [the installation guide](../install.md). The blog announces
 project changes, and the release notes page reads published releases from GitHub.
