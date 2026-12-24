@@ -10,9 +10,11 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lar_application::auth::LoginOutcome;
 use lar_domain::DomainError;
-use lar_domain::auth::{SESSION_TTL, SessionToken, User};
+use lar_domain::auth::{SESSION_TTL, SessionReach, SessionToken, User};
 use lar_domain::gateway::Route;
 use serde::Deserialize;
+
+use crate::auth::Reach;
 
 use super::GatewayState;
 use super::proxy::ClientInfo;
@@ -69,8 +71,8 @@ pub(super) fn set_cookie(value: &str, max_age: u64, https: bool) -> String {
 }
 
 /// Whether a request already passed the gate.
-pub async fn signed_in(state: &GatewayState, headers: &HeaderMap) -> Option<User> {
-    let token = read_token(headers)?;
+pub async fn signed_in(state: &GatewayState, headers: &HeaderMap, reach: SessionReach) -> Option<User> {
+    let token = read_token(headers)?.reaching(reach);
     state.authenticate.execute(&token).await.ok()
 }
 
@@ -144,6 +146,7 @@ struct LoginForm {
 /// Handles everything under `/.lar/` on a gated host.
 pub async fn handle(state: &GatewayState, client: ClientInfo, req: Request<Body>) -> Response<Body> {
     let path = req.uri().path().to_owned();
+    let reach = Reach::of(req.extensions());
     match (req.method().clone(), path.as_str()) {
         (Method::GET, "/.lar/login") => {
             let next = Query::<LoginQuery>::try_from_uri(req.uri())
@@ -156,11 +159,11 @@ pub async fn handle(state: &GatewayState, client: ClientInfo, req: Request<Body>
                 return login_page(StatusCode::BAD_REQUEST, "/", Some("Fill in user and password."));
             };
             let next = safe_next(form.next.as_deref());
-            sign_in(state, &client, form, &next).await
+            sign_in(state, &client, reach, form, &next).await
         }
         (Method::POST | Method::GET, "/.lar/logout") => {
             if let Some(token) = read_token(req.headers())
-                && let Err(e) = state.logout.execute(&token).await
+                && let Err(e) = state.logout.execute(&token.reaching(reach)).await
             {
                 tracing::warn!(error = %e, "gate sign-out failed");
             }
@@ -175,11 +178,17 @@ pub async fn handle(state: &GatewayState, client: ClientInfo, req: Request<Body>
 }
 
 /// Runs the password step, or the code step when the form carries a challenge.
-async fn sign_in(state: &GatewayState, client: &ClientInfo, form: LoginForm, next: &str) -> Response<Body> {
+async fn sign_in(
+    state: &GatewayState,
+    client: &ClientInfo,
+    reach: SessionReach,
+    form: LoginForm,
+    next: &str,
+) -> Response<Body> {
     let result = match (form.challenge, &state.finish_sign_in) {
         (Some(challenge), Some(finish)) => {
             let code = form.code.unwrap_or_default();
-            match finish.execute(&challenge, &code).await {
+            match finish.execute(&challenge, &code, reach).await {
                 Ok(signed_in) => Ok(signed_in),
                 Err(e) if e.code() == Some("two_factor_wrong_code") => {
                     return code_page(StatusCode::UNAUTHORIZED, next, &challenge, Some("Wrong code."));
@@ -196,7 +205,7 @@ async fn sign_in(state: &GatewayState, client: &ClientInfo, form: LoginForm, nex
         }
         _ => match state
             .login
-            .execute(&form.username, &form.password, client.ip)
+            .execute(&form.username, &form.password, client.ip, reach)
             .await
         {
             Ok(LoginOutcome::SignedIn(signed_in)) => Ok(signed_in),

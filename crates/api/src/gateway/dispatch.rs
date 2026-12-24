@@ -8,8 +8,10 @@ use axum::http::{Method, Response, StatusCode};
 use axum::middleware::{self, Next};
 
 use lar_domain::DomainError;
-use lar_domain::auth::ClientNetwork;
+use lar_domain::auth::{ClientNetwork, SessionReach};
 use lar_domain::gateway::{Route, RouteId};
+
+use crate::auth::Reach;
 
 use super::cache_control::protect_cache;
 use super::proxy::{self, ClientInfo};
@@ -59,6 +61,7 @@ async fn dispatch(
     };
     if let Some(ip) = visitor {
         req.extensions_mut().insert(ConnectInfo(SocketAddr::new(ip, 0)));
+        req.extensions_mut().insert(Reach(SessionReach::Internet));
         client.https = cloudflare_https(req.headers());
         let source = CloudflareRequest::from_trusted_request(&req);
         if let Some(source) = &source {
@@ -153,7 +156,7 @@ pub(super) async fn serve_route(
         if req.uri().path().starts_with(gate::PREFIX) {
             return gate::handle(state, client, req).await;
         }
-        let Some(user) = gate::signed_in(state, req.headers()).await else {
+        let Some(user) = gate::signed_in(state, req.headers(), Reach::of(req.extensions())).await else {
             return gate::challenge(&req);
         };
         if !gate::may_use(state, &user, route).await {

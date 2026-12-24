@@ -92,7 +92,6 @@ async fn automatic_origin_checks_leave_gateway_entry_alone() {
         .await;
     assert_eq!(challenge.status(), StatusCode::UNAUTHORIZED);
     assert_private(&challenge);
-
 }
 
 #[tokio::test]

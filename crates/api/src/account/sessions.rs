@@ -7,6 +7,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::{AccountState, current_session, rfc3339};
+use crate::auth::Reach;
 use crate::error::ApiError;
 
 /// One open session of the signed-in user.
@@ -53,9 +54,10 @@ pub struct RevokedSessionsDto {
 pub async fn list(
     State(state): State<AccountState>,
     Extension(user): Extension<User>,
+    Reach(reach): Reach,
     headers: HeaderMap,
 ) -> Result<Json<Vec<SessionDto>>, ApiError> {
-    let current = current_session(&headers)?;
+    let current = current_session(&headers, reach)?;
     let sessions = state.sessions.execute(user.id, &current).await?;
     Ok(Json(sessions.into_iter().map(SessionDto::from).collect()))
 }
@@ -75,9 +77,10 @@ pub async fn revoke(
 pub async fn revoke_others(
     State(state): State<AccountState>,
     Extension(user): Extension<User>,
+    Reach(reach): Reach,
     headers: HeaderMap,
 ) -> Result<Json<RevokedSessionsDto>, ApiError> {
-    let current = current_session(&headers)?;
+    let current = current_session(&headers, reach)?;
     let revoked = state.revoke_others.execute(user.id, &current).await?;
     Ok(Json(RevokedSessionsDto { revoked }))
 }

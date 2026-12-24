@@ -18,13 +18,14 @@ pub async fn handle(
     // shortcut: the TCP peer address; behind a reverse proxy every client shares the
     // proxy's limit. Read a trusted forwarded header when the proxy setup lands (stage 5).
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    cookie::Reach(reach): cookie::Reach,
     headers: HeaderMap,
     body: Result<Json<CredentialsDto>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
     let Json(body) = body?;
     let outcome = state
         .login
-        .execute(&body.username, &body.password, peer.ip())
+        .execute(&body.username, &body.password, peer.ip(), reach)
         .await?;
     Ok(match outcome {
         LoginOutcome::SignedIn(signed_in) => (

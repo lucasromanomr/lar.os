@@ -275,3 +275,39 @@ async fn an_app_address_never_asks_for_the_password() {
         .await;
     assert_eq!(raw.status(), StatusCode::FOUND);
 }
+
+#[tokio::test]
+async fn a_session_from_home_does_not_work_on_the_public_address() {
+    let f = Fixture::new().await;
+    let home = SessionToken::from_bytes([77; 32]);
+    f.sessions
+        .add_parent(&home, Role::Admin, f.clock.now() + Duration::from_secs(600));
+    let cookie = format!("lar_session={}", URL_SAFE_NO_PAD.encode(home.as_bytes()));
+    let path = "/api/test/session";
+    let outside = f
+        .request(visit("GET", LAR, path).header(header::COOKIE, &cookie))
+        .await;
+    assert_eq!(outside.status(), StatusCode::UNAUTHORIZED);
+    let opening = start(&f, APP, "/", None).await;
+    let entry = f
+        .request(visit("GET", LAR, &opening.entry).header(header::COOKIE, &cookie))
+        .await;
+    assert!(location(&entry).starts_with("/open-app?"));
+    let at_home = req("GET", LAR, path)
+        .header(header::COOKIE, &cookie)
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        f.router(false).oneshot(at_home).await.unwrap().status(),
+        StatusCode::OK
+    );
+
+    // And the other way round.
+    let public = f.parent_cookie(Role::Admin, Duration::from_secs(600));
+    let brought_home = req("GET", LAR, path)
+        .header(header::COOKIE, public)
+        .body(Body::empty())
+        .unwrap();
+    let refused = f.router(false).oneshot(brought_home).await.unwrap();
+    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+}

@@ -13,6 +13,8 @@ use lar_domain::DomainError;
 use lar_domain::auth::SessionDigest;
 use lar_domain::gateway::Hostname;
 
+use crate::auth::{Reach, read_token};
+
 use super::app_entry_params::{bytes, query};
 use super::gate::{encode, may_use};
 use super::tunnel_gate::{entry_next, redirect, response};
@@ -42,7 +44,7 @@ pub(super) async fn handle(
     let (Some(host), Some(binding)) = (canonical, bytes(&binding)) else {
         return response(StatusCode::BAD_REQUEST, "Invalid app entry request.");
     };
-    let parent = crate::auth::cookie::read_token(req.headers());
+    let parent = read_token(req.headers(), Reach::of(req.extensions()));
     let route = match gated_target(view, &host) {
         Ok(Some(route)) => route,
         Ok(None) => return not_found(),

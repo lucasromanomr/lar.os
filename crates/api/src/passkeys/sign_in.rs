@@ -8,7 +8,7 @@ use serde::Deserialize;
 use ts_rs::TS;
 
 use super::{PasskeysState, bytes, relying_party};
-use crate::auth::{AuthUserDto, session_cookie};
+use crate::auth::{AuthUserDto, Reach, session_cookie};
 use crate::error::ApiError;
 
 /// Body of `POST /api/v1/auth/passkey`: the `navigator.credentials.get()` answer.
@@ -27,6 +27,7 @@ pub struct PasskeySignInDto {
 /// `POST /api/v1/auth/passkey`: signs in and sets the session cookie.
 pub async fn handle(
     State(state): State<PasskeysState>,
+    Reach(reach): Reach,
     headers: HeaderMap,
     body: Result<Json<PasskeySignInDto>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
@@ -39,7 +40,7 @@ pub async fn handle(
         signature: bytes(&body.signature)?,
         user_handle: body.user_handle.as_deref().map(bytes).transpose()?,
     };
-    let signed_in = state.sign_in.execute(&body.ceremony, &rp, &answer).await?;
+    let signed_in = state.sign_in.execute(&body.ceremony, &rp, &answer, reach).await?;
     Ok((
         session_cookie(&signed_in.token, &headers),
         Json(AuthUserDto::from(signed_in.user)),

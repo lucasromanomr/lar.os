@@ -13,8 +13,8 @@ use lar_domain::auth::{Role, User};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub use cookie::read_token;
 pub(crate) use cookie::session as session_cookie;
+pub use cookie::{Reach, read_token};
 pub use member_access::{limit_members, member_may};
 pub use require_session::require_session;
 pub use status::AuthStatusDto;

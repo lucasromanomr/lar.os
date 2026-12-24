@@ -273,7 +273,7 @@ impl Harness {
         let token = self
             .auth
             .login
-            .execute("lucas", "secret-pass", [10, 0, 0, 1].into())
+            .execute("lucas", "secret-pass", [10, 0, 0, 1].into(), Default::default())
             .await
             .unwrap();
         let lar_application::auth::LoginOutcome::SignedIn(signed_in) = token else {

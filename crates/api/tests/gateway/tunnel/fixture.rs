@@ -6,6 +6,7 @@ use lar_api::gateway::{CloudflareRequest, TunnelGateway};
 use lar_application::certificates::{AnswerHttpChallenge, Http01Tokens};
 use lar_application::cloudflare::{ListAppPublicHosts, ResolveTunnelHost};
 use lar_domain::apps::{AppId, AppRepository, AppSource, InstalledApp, WebScheme};
+use lar_domain::auth::SessionReach;
 use lar_domain::cloudflare::{AppAddressScope, AppAddressSettings, Publication};
 
 #[path = "../../support/app_address_names.rs"]
@@ -133,8 +134,13 @@ impl Fixture {
         gateway::front(lar, self.h.gateway.clone())
     }
 
+    /// A LarOS session opened on the public address.
     pub fn parent_cookie(&self, role: Role, duration: Duration) -> String {
-        let token = SessionToken::from_bytes([200; 32]);
+        self.cookie_at(SessionReach::Internet, role, duration)
+    }
+
+    pub fn cookie_at(&self, reach: SessionReach, role: Role, duration: Duration) -> String {
+        let token = SessionToken::from_bytes([200; 32]).reaching(reach);
         self.sessions
             .add_parent(&token, role, self.clock.now() + duration);
         format!("lar_session={}", URL_SAFE_NO_PAD.encode(token.as_bytes()))

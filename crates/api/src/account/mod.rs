@@ -19,7 +19,7 @@ use lar_application::account::{
 };
 use lar_domain::DomainError;
 use lar_domain::account::Avatar;
-use lar_domain::auth::SessionToken;
+use lar_domain::auth::{SessionReach, SessionToken};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -62,8 +62,8 @@ pub fn routes(state: AccountState) -> Router {
 }
 
 /// The token of the session making the request. Always there behind `protect`.
-fn current_session(headers: &HeaderMap) -> Result<SessionToken, DomainError> {
-    crate::auth::read_token(headers).ok_or(DomainError::Unauthorized)
+fn current_session(headers: &HeaderMap, reach: SessionReach) -> Result<SessionToken, DomainError> {
+    crate::auth::read_token(headers, reach).ok_or(DomainError::Unauthorized)
 }
 
 /// RFC 3339 UTC, the API's date format.

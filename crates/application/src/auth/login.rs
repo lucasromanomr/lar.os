@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use lar_domain::DomainError;
 use lar_domain::auth::{
-    ClientNetwork, Clock, PasswordHasher, SessionStore, TokenSource, UserRepository, Username,
+    ClientNetwork, Clock, PasswordHasher, SessionReach, SessionStore, TokenSource, UserRepository, Username,
 };
 use lar_domain::notifications::{Category, Level, NewNotification, Notifier};
 
@@ -86,6 +86,7 @@ impl Login {
         username: &str,
         password: &str,
         client: IpAddr,
+        reach: SessionReach,
     ) -> Result<LoginOutcome, DomainError> {
         // Counted before checking, so parallel guesses cannot slip past the limit.
         let client = ClientNetwork::of(client);
@@ -111,7 +112,14 @@ impl Login {
         {
             return Ok(LoginOutcome::SecondFactor { challenge });
         }
-        let signed_in = start_session(&*self.sessions, &*self.clock, &*self.tokens, credentials.user).await?;
+        let signed_in = start_session(
+            &*self.sessions,
+            &*self.clock,
+            &*self.tokens,
+            credentials.user,
+            reach,
+        )
+        .await?;
         Ok(LoginOutcome::SignedIn(signed_in))
     }
 
@@ -154,7 +162,11 @@ mod tests {
     #[tokio::test]
     async fn right_password_signs_in() {
         let f = Fakes::with_user("lucas", "secret-pass").await;
-        let outcome = f.login().execute("LUCAS", "secret-pass", HOME).await.unwrap();
+        let outcome = f
+            .login()
+            .execute("LUCAS", "secret-pass", HOME, SessionReach::Home)
+            .await
+            .unwrap();
         let LoginOutcome::SignedIn(signed_in) = outcome else {
             panic!("no second factor")
         };
@@ -166,9 +178,18 @@ mod tests {
     async fn wrong_password_and_unknown_user_look_the_same() {
         let f = Fakes::with_user("lucas", "secret-pass").await;
         let login = f.login();
-        let wrong = login.execute("lucas", "nope-nope", HOME).await.unwrap_err();
-        let unknown = login.execute("ghost", "secret-pass", HOME).await.unwrap_err();
-        let invalid = login.execute("!", "secret-pass", HOME).await.unwrap_err();
+        let wrong = login
+            .execute("lucas", "nope-nope", HOME, SessionReach::Home)
+            .await
+            .unwrap_err();
+        let unknown = login
+            .execute("ghost", "secret-pass", HOME, SessionReach::Home)
+            .await
+            .unwrap_err();
+        let invalid = login
+            .execute("!", "secret-pass", HOME, SessionReach::Home)
+            .await
+            .unwrap_err();
         for err in [wrong, unknown, invalid] {
             assert!(matches!(err, DomainError::Unauthorized));
         }
@@ -179,17 +200,33 @@ mod tests {
         let f = Fakes::with_user("lucas", "secret-pass").await;
         let login = f.login();
         for _ in 0..MAX_FAILURES {
-            let err = login.execute("lucas", "wrong-pass", HOME).await.unwrap_err();
+            let err = login
+                .execute("lucas", "wrong-pass", HOME, SessionReach::Home)
+                .await
+                .unwrap_err();
             assert!(matches!(err, DomainError::Unauthorized));
         }
         // Even the right password is refused while locked out.
-        let err = login.execute("lucas", "secret-pass", HOME).await.unwrap_err();
+        let err = login
+            .execute("lucas", "secret-pass", HOME, SessionReach::Home)
+            .await
+            .unwrap_err();
         assert!(matches!(err, DomainError::RateLimited));
         // Another client is not affected.
-        assert!(login.execute("lucas", "secret-pass", OTHER).await.is_ok());
+        assert!(
+            login
+                .execute("lucas", "secret-pass", OTHER, SessionReach::Home)
+                .await
+                .is_ok()
+        );
         // The window passes and the client may try again.
         f.clock.advance(WINDOW);
-        assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+        assert!(
+            login
+                .execute("lucas", "secret-pass", HOME, SessionReach::Home)
+                .await
+                .is_ok()
+        );
     }
 
     /// Keeps every notification.
@@ -209,7 +246,9 @@ mod tests {
         let inbox = Arc::new(Inbox::default());
         let login = f.login().with_notifier(inbox.clone());
         for _ in 0..MAX_FAILURES + 2 {
-            let _ = login.execute("lucas", "wrong-pass", HOME).await;
+            let _ = login
+                .execute("lucas", "wrong-pass", HOME, SessionReach::Home)
+                .await;
         }
         let sent = inbox.0.lock().unwrap();
         assert_eq!(sent.len(), 1);
@@ -226,17 +265,22 @@ mod tests {
         let stranger = |n: usize| IpAddr::V4(Ipv4Addr::new(203, 0, 113, n as u8));
         for n in 0..MAX_UNKNOWN_FAILURES {
             let err = login
-                .execute("lucas", "wrong-pass", stranger(n))
+                .execute("lucas", "wrong-pass", stranger(n), SessionReach::Home)
                 .await
                 .unwrap_err();
             assert!(matches!(err, DomainError::Unauthorized));
         }
         let err = login
-            .execute("lucas", "secret-pass", stranger(99))
+            .execute("lucas", "secret-pass", stranger(99), SessionReach::Home)
             .await
             .unwrap_err();
         assert!(matches!(err, DomainError::RateLimited));
-        assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+        assert!(
+            login
+                .execute("lucas", "secret-pass", HOME, SessionReach::Home)
+                .await
+                .is_ok()
+        );
         let sent = inbox.0.lock().unwrap();
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].code, "sign_in_blocked_internet");
@@ -247,20 +291,35 @@ mod tests {
         let f = Fakes::with_user("lucas", "secret-pass").await;
         let login = f.login();
         for _ in 0..MAX_FAILURES - 1 {
-            let _ = login.execute("lucas", "wrong-pass", HOME).await;
+            let _ = login
+                .execute("lucas", "wrong-pass", HOME, SessionReach::Home)
+                .await;
         }
-        login.execute("lucas", "secret-pass", HOME).await.unwrap();
+        login
+            .execute("lucas", "secret-pass", HOME, SessionReach::Home)
+            .await
+            .unwrap();
         for _ in 0..MAX_FAILURES - 1 {
-            let _ = login.execute("lucas", "wrong-pass", HOME).await;
+            let _ = login
+                .execute("lucas", "wrong-pass", HOME, SessionReach::Home)
+                .await;
         }
-        assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+        assert!(
+            login
+                .execute("lucas", "secret-pass", HOME, SessionReach::Home)
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
     async fn two_factor_users_get_a_challenge_instead_of_a_session() {
         let f = crate::two_factor::fakes::TwoFactorFakes::enabled().await;
         let login = f.auth.login().with_second_factor(f.gate());
-        let outcome = login.execute("lucas", "old-password", HOME).await.unwrap();
+        let outcome = login
+            .execute("lucas", "old-password", HOME, SessionReach::Home)
+            .await
+            .unwrap();
         let LoginOutcome::SecondFactor { challenge } = outcome else {
             panic!("signed in")
         };

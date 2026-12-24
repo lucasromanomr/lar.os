@@ -44,12 +44,13 @@ impl std::fmt::Debug for CloudflareOAuthStartDto {
 /// `POST /oauth/start`. The authorization URL is the only response containing state.
 pub(super) async fn handle(
     State(state): State<CloudflareState>,
+    crate::auth::Reach(reach): crate::auth::Reach,
     headers: HeaderMap,
     body: Result<Json<CloudflareOAuthStartBody>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let Json(body) = body.map_err(|_| DomainError::Invalid("invalid Cloudflare sign-in request".into()))?;
     check_origin(&headers, &body.return_to)?;
-    let session = crate::auth::read_token(&headers).ok_or(DomainError::Unauthorized)?;
+    let session = crate::auth::read_token(&headers, reach).ok_or(DomainError::Unauthorized)?;
     let authorization_url = state.oauth.start.execute(&session, &body.return_to)?;
     Ok((
         [(header::CACHE_CONTROL, "no-store")],

@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::auth::{
-    Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
-    UserRepository, Username,
+    Clock, Credentials, Password, PasswordHasher, SessionReach, SessionStore, SessionToken, TokenSource,
+    User, UserRepository, Username,
 };
 
 use super::{Authenticate, GetAuthStatus, Login, SetupAdmin, start_session};
@@ -168,10 +168,16 @@ impl Fakes {
 
     pub async fn session_for_first_user(&self) -> SessionToken {
         let user = self.users.0.lock().unwrap()[0].user.clone();
-        start_session(&*self.sessions, &*self.clock, &*self.tokens, user)
-            .await
-            .unwrap()
-            .token
+        start_session(
+            &*self.sessions,
+            &*self.clock,
+            &*self.tokens,
+            user,
+            SessionReach::Home,
+        )
+        .await
+        .unwrap()
+        .token
     }
 
     pub fn authenticate(&self) -> Authenticate {
