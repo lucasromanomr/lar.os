@@ -1,0 +1,8 @@
+# Wrangler reads _headers and applies it even though it is not uploaded.
+.assetsignore
+_headers
+wrangler.jsonc
+README.md
+**/README.md
+.wrangler
+.DS_Store

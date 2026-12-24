@@ -1,0 +1,9 @@
+/*
+  X-Content-Type-Options: nosniff
+
+# no-transform stops Cloudflare from injecting scripts into the sign-in return page.
+/connect/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store, no-transform

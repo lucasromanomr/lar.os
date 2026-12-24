@@ -1,6 +1,19 @@
 # Public project site
 
-GitHub Pages serves `site/` directly. The home page presents LarOS and summarizes
+Cloudflare serves `site/` at `larosapp.lucasromano.me` as a Worker that has only
+static files. Merging a change does not publish it. After a change in `site/`,
+including Portuguese release notes, the owner publishes it from an up-to-date
+checkout of `main`:
+
+```sh
+npx wrangler deploy --config site/wrangler.jsonc
+```
+
+Add `--dry-run` to check the configuration without publishing. `site/_headers`
+sets the response headers, and `site/.assetsignore` lists the files that stay
+out of the site.
+
+The home page presents LarOS and summarizes
 the requirements from [the installation guide](../install.md). The blog announces
 project changes, and the release notes page reads published releases from GitHub.
 Keep references to other home server products in [Credits](../../CREDITS.md).
