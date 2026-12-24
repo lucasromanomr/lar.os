@@ -128,10 +128,9 @@ export excludes the grant. A factory reset starts with an empty database and
 retains the old database in its reset backup.
 
 LarOS uses one OAuth client registered with Cloudflare for all installations.
-Its identifier is public and part of the build. The client has no secret. Until
-it is made public on Cloudflare, only members of the account that owns it can
-sign in. Other people connect with an API key. A build without a client
-identifier offers only the key.
+Its identifier is public and part of the build. The client has no secret. It is
+public on Cloudflare, so any Cloudflare account can sign in; this cannot be
+undone. A build without a client identifier offers only the key.
 Cloudflare's third-party OAuth behavior is not a published API contract.
 Pasted API keys remain supported. Saving a key or a new grant replaces the
 old credential, and LarOS attempts to revoke any previous grant. If Cloudflare
