@@ -2,7 +2,6 @@
 //! `virsh` command, and the host facts read from `/dev`, `/proc` and the
 //! usual package paths.
 
-mod command;
 mod domain_xml;
 mod host_probe;
 mod http;

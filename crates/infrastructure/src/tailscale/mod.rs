@@ -1,6 +1,5 @@
 //! Tailscale adapter: drives the official `tailscale` client by process.
 
-mod command;
 mod lan_routes;
 mod prefs_json;
 mod serve_json;

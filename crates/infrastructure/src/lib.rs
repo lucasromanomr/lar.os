@@ -13,6 +13,7 @@ pub mod backups;
 pub mod certificates;
 pub mod cloud_drives;
 pub mod cloudflare;
+pub(crate) mod command;
 pub mod db;
 pub mod ddns;
 pub mod desktop;

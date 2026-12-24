@@ -1,7 +1,6 @@
 //! Adapters of the WireGuard VPN: the host's `wg`/`wg-quick`, the database
 //! and key generation (`docs/features/wireguard.md`).
 
-mod command;
 mod dump;
 mod routes;
 mod sqlite_wireguard_store;

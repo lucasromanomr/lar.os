@@ -82,8 +82,8 @@ fn build(value: &str, path: &str, max_age: u64, headers: &HeaderMap) -> String {
     cookie
 }
 
-// shortcut: trusts X-Forwarded-Proto from anyone; it only adds `Secure`, so a forged
-// header cannot weaken the cookie. Use the real scheme once LarOS serves HTTPS (stage 5a).
+// The gateway sets X-Forwarded-Proto on what reaches LarOS over HTTPS. A client may forge it on
+// plain HTTP, which only adds `Secure` to its own cookie and weakens nothing.
 fn came_over_https(headers: &HeaderMap) -> bool {
     headers
         .get("x-forwarded-proto")

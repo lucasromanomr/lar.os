@@ -6,7 +6,7 @@ use lar_domain::DomainError;
 use lar_domain::power::LocalOffset;
 use time::UtcOffset;
 
-use super::command::run;
+use crate::command::run;
 
 const LIMIT: Duration = Duration::from_secs(5);
 
