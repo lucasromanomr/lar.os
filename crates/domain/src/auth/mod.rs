@@ -1,3 +1,4 @@
+mod client_network;
 mod clock;
 mod password;
 mod password_hasher;
@@ -10,13 +11,14 @@ mod user;
 mod user_repository;
 mod username;
 
+pub use client_network::ClientNetwork;
 pub use clock::Clock;
 pub use password::Password;
 pub use password_hasher::PasswordHasher;
 pub use role::Role;
 pub use session_digest::SessionDigest;
 pub use session_store::SessionStore;
-pub use session_token::{SESSION_TTL, SessionToken};
+pub use session_token::{SESSION_TTL, SessionReach, SessionToken};
 pub use token_source::TokenSource;
 pub use user::User;
 pub use user_repository::{Credentials, UserRepository};

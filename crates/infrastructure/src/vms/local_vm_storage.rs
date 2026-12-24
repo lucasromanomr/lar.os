@@ -9,7 +9,8 @@ use lar_domain::DomainError;
 use lar_domain::files::RelativePath;
 use lar_domain::vms::{HostArch, ProgressFn, ReadyImage, VmName, VmStorage};
 
-use super::{command, ready_images};
+use super::ready_images;
+use crate::command;
 use crate::files::jail::Jail;
 
 const DISK: &str = "disk.qcow2";

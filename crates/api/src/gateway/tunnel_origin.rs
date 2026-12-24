@@ -1,22 +1,19 @@
-//! Reject browser writes between automatic app addresses on the same site.
+//! Reject browser writes to an app address from the other names of its domain.
 
 use std::net::Ipv6Addr;
 
 use axum::extract::Request;
 use axum::http::uri::{Authority, Scheme};
 use axum::http::{Method, header};
-use lar_application::cloudflare::TunnelAddressView;
-use lar_domain::cloudflare::TunnelHost;
+use lar_domain::cloudflare::AppAddressScope;
 use lar_domain::gateway::Hostname;
 
 use super::proxy;
 
-pub(super) fn blocks(
-    req: &Request,
-    view: &TunnelAddressView,
-    laros: &Hostname,
-    destination: &Hostname,
-) -> bool {
+/// Whether `req` could be another page of the same site acting with this app's sign-in.
+/// Every name of the domain counts, not only LarOS's: cookies follow the whole site.
+/// An app that must take writes from another name is published by hand instead.
+pub(super) fn blocks(req: &Request, scope: &AppAddressScope, destination: &Hostname) -> bool {
     if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS)
         && !proxy::is_websocket(req.headers())
     {
@@ -28,27 +25,22 @@ pub(super) fn blocks(
     if origins.next().is_some() {
         return true;
     }
+    let same_site = headers
+        .get_all("sec-fetch-site")
+        .iter()
+        .any(|value| value.as_bytes().eq_ignore_ascii_case(b"same-site"));
     if origin.is_none_or(|value| value == "null") {
         // A browser may send an opaque origin even though it still sends same-site cookies.
-        return headers
-            .get_all("sec-fetch-site")
-            .iter()
-            .any(|value| value.as_bytes().eq_ignore_ascii_case(b"same-site"));
+        return same_site;
     }
     let Some(authority) = origin.and_then(|value| origin_authority(value.to_str().ok()?)) else {
         return true;
     };
-    Hostname::parse(authority.host()).is_ok_and(|origin| {
-        &origin != destination
-            && (&origin == laros
-                || match view.resolve(&origin) {
-                    TunnelHost::AppAddress(_) => true,
-                    TunnelHost::ExplicitRoute(route) => {
-                        route.app_id.is_some() && view.is_published_gate(&route)
-                    }
-                    _ => false,
-                })
-    })
+    // Other sites pass: browsers leave this app's cookie out of their writes.
+    match Hostname::parse(authority.host()) {
+        Ok(origin) => &origin != destination && (same_site || scope.contains(&origin)),
+        Err(_) => same_site,
+    }
 }
 
 /// A serialized origin has one scheme and host with an optional numeric port.

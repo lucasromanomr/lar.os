@@ -17,7 +17,7 @@ pub fn track_sessions(routes: Router, state: AccountState) -> Router {
 }
 
 async fn record(State(state): State<AccountState>, req: Request, next: Next) -> Response {
-    if let Some(token) = crate::auth::read_token(req.headers()) {
+    if let Some(token) = crate::auth::read_token(req.headers(), crate::auth::Reach::of(req.extensions())) {
         let agent = req.headers().get(USER_AGENT).and_then(|v| v.to_str().ok());
         // shortcut: the TCP peer; behind the Cloudflare connector it is the local
         // address. Use the trusted forwarded address when the gateway hands it over.

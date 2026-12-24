@@ -124,6 +124,22 @@ impl CloudflareCredentialStore for SqliteCredentialStore {
             .map_err(db)?;
         Ok(())
     }
+
+    async fn clear(&self) -> Result<(), DomainError> {
+        let mut transaction = self.pool.begin().await.map_err(db)?;
+        for forget in [
+            "DELETE FROM cloudflare_oauth_grant",
+            "DELETE FROM certificates_dns_tokens WHERE provider = 'cloudflare'",
+        ] {
+            sqlx::query(forget).execute(&mut *transaction).await.map_err(db)?;
+        }
+        transaction.commit().await.map_err(db)?;
+        // The write-ahead log still holds the old pages; a reader can delay this, which is fine.
+        let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(&self.pool)
+            .await;
+        Ok(())
+    }
 }
 
 fn to_millis(time: SystemTime) -> Result<i64, DomainError> {
@@ -253,5 +269,7 @@ mod tests {
         assert_eq!(grants, 0);
         store.clear_grant().await.unwrap();
         assert_eq!(store.load().await.unwrap().status().kind, CredentialKind::ApiKey);
+        store.clear().await.unwrap();
+        assert_eq!(store.load().await.unwrap().status().kind, CredentialKind::None);
     }
 }

@@ -1,7 +1,8 @@
-import { lazy } from "react";
+import { lazy, useEffect } from "react";
 import type { CapturedCloudflareReturn } from "./apps/settings/remote/cloudflare/captureCloudflareReturn";
 import { CloudflareReturnContext } from "./apps/settings/remote/cloudflare/connectionResult";
 import { useCloudflareReturn } from "./apps/settings/remote/cloudflare/useCloudflareReturn";
+import { appEntryUrl } from "./auth/appEntry";
 import { AuthScreen } from "./auth/AuthScreen";
 import { useAuthPhase } from "./auth/useAuthPhase";
 import { PageUnavailable } from "./PageUnavailable";
@@ -14,6 +15,11 @@ const Welcome = lazy(() => import("./welcome/Welcome").then((module) => ({ defau
 export function App({ cloudflareReturn = null }: { cloudflareReturn?: CapturedCloudflareReturn | null }) {
   const { phase, retry, signedIn, created, welcomed, signOut } = useAuthPhase();
   const connection = useCloudflareReturn(cloudflareReturn, phase.kind);
+  const appEntry = appEntryUrl(window.location);
+  const enterApp = phase.kind === "ready" ? appEntry : null;
+  useEffect(() => {
+    if (enterApp) window.location.replace(enterApp);
+  }, [enterApp]);
   switch (phase.kind) {
     case "loading":
       return <Wallpaper />;
@@ -28,6 +34,7 @@ export function App({ cloudflareReturn = null }: { cloudflareReturn?: CapturedCl
       return <Welcome onDone={() => welcomed(user)} />;
     }
     case "ready":
+      if (appEntry) return <Wallpaper />;
       return <CloudflareReturnContext value={connection}>
         <Shell user={phase.user} onSignOut={signOut} />
       </CloudflareReturnContext>;

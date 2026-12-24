@@ -56,7 +56,8 @@ Only admins see the bell and the page; members get nothing for now.
 App job events carry `app` (the name shown) and `app_id` (used by the open action).
 | `disk_health_warning` | warning | The disk monitor finds a disk with warnings (SMART) |
 | `disk_health_failing` | critical | The disk monitor finds a failing disk |
-| `sign_in_blocked` | warning | The fifth wrong password in a row blocks an address for 15 minutes |
+| `sign_in_blocked` | warning | The fifth wrong password in a row blocks a network for 15 minutes |
+| `sign_in_blocked_internet` | warning | Thirty wrong passwords from unknown internet networks within 15 minutes pause password sign-ins from all of them |
 | `notification_test` | info | "Test" on a destination |
 
 ## Open actions

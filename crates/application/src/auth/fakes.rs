@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::auth::{
-    Clock, Credentials, Password, PasswordHasher, SessionStore, SessionToken, TokenSource, User,
-    UserRepository, Username,
+    Clock, Credentials, Password, PasswordHasher, SessionReach, SessionStore, SessionToken, TokenSource,
+    User, UserRepository, Username,
 };
 
 use super::{Authenticate, GetAuthStatus, Login, SetupAdmin, start_session};
@@ -37,6 +37,12 @@ impl TokenSource for CountingTokens {
         *n += 1;
         Ok(SessionToken::from_bytes([*n; 32]))
     }
+}
+
+/// A password drawn for each run, so no test carries a fixed one.
+pub fn random_password() -> String {
+    use std::hash::{BuildHasher, RandomState};
+    format!("pw-{:016x}", RandomState::new().hash_one(0))
 }
 
 /// "Hashes" by prefixing; good enough to check the use cases call it right.
@@ -168,10 +174,16 @@ impl Fakes {
 
     pub async fn session_for_first_user(&self) -> SessionToken {
         let user = self.users.0.lock().unwrap()[0].user.clone();
-        start_session(&*self.sessions, &*self.clock, &*self.tokens, user)
-            .await
-            .unwrap()
-            .token
+        start_session(
+            &*self.sessions,
+            &*self.clock,
+            &*self.tokens,
+            user,
+            SessionReach::Home,
+        )
+        .await
+        .unwrap()
+        .token
     }
 
     pub fn authenticate(&self) -> Authenticate {

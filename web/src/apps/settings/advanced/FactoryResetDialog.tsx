@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { factoryResetApi } from "@/api/factoryReset";
 import { apiErrorText } from "@/api/errorKey";
-import { Button, Dialog, Spinner, TextField } from "@/design";
+import { Button, Dialog, ListGroup, ListRow, Spinner, TextField, Toggle } from "@/design";
 import { t } from "@/i18n";
 import { waitForRestart } from "./waitForRestart";
 
@@ -11,8 +11,8 @@ const GIVE_UP_AFTER_MS = 180_000;
 
 type Step =
   | { kind: "confirm"; busy: boolean; error: string | null }
-  | { kind: "restarting"; backup: string }
-  | { kind: "late"; backup: string };
+  | { kind: "restarting"; backup: string | null }
+  | { kind: "late"; backup: string | null };
 
 export type FactoryResetDialogProps = {
   onClose: () => void;
@@ -28,13 +28,14 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  */
 export function FactoryResetDialog({ onClose, onBack = () => window.location.reload() }: FactoryResetDialogProps) {
   const [password, setPassword] = useState("");
+  const [eraseBackup, setEraseBackup] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "confirm", busy: false, error: null });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setStep({ kind: "confirm", busy: true, error: null });
     try {
-      const { backup } = await factoryResetApi.start(password);
+      const { backup } = await factoryResetApi.start(password, eraseBackup);
       setStep({ kind: "restarting", backup });
       const back = await waitForRestart({ reachable: factoryResetApi.reachable, sleep, intervalMs: CHECK_EVERY_MS, limitMs: GIVE_UP_AFTER_MS });
       if (back) onBack();
@@ -48,7 +49,7 @@ export function FactoryResetDialog({ onClose, onBack = () => window.location.rel
     const late = step.kind === "late";
     return (
       <Dialog open onOpenChange={() => {}} title={t("settings.advanced.factoryReset.restarting")}
-        description={t("settings.advanced.factoryReset.backupKept", { backup: step.backup })}
+        description={step.backup === null ? t("settings.advanced.factoryReset.nothingKept") : t("settings.advanced.factoryReset.backupKept", { backup: step.backup })}
         actions={late ? <Button variant="primary" onClick={onBack}>{t("settings.advanced.factoryReset.reload")}</Button> : null}>
         {late ? <p>{t("settings.advanced.factoryReset.late")}</p> : <Spinner label={t("settings.advanced.factoryReset.restarting")} />}
       </Dialog>
@@ -67,6 +68,10 @@ export function FactoryResetDialog({ onClose, onBack = () => window.location.rel
       <form id="factory-reset-form" onSubmit={(event) => void submit(event)}>
         <TextField label={t("settings.advanced.factoryReset.password")} type="password" autoComplete="current-password"
           value={password} onChange={(event) => setPassword(event.target.value)} error={step.error ?? undefined} autoFocus />
+        <ListGroup footer={t("settings.advanced.factoryReset.eraseBackupHint")}>
+          <ListRow title={t("settings.advanced.factoryReset.eraseBackup")}
+            trailing={<Toggle label={t("settings.advanced.factoryReset.eraseBackup")} checked={eraseBackup} disabled={step.busy} onChange={setEraseBackup} />} />
+        </ListGroup>
       </form>
     </Dialog>
   );

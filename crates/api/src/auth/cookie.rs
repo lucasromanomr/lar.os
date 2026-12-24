@@ -1,16 +1,40 @@
 //! The `lar_session` cookie: reading the token and building `Set-Cookie` values.
 
+use std::convert::Infallible;
+
+use axum::extract::FromRequestParts;
 use axum::http::header::{COOKIE, SET_COOKIE};
-use axum::http::{HeaderMap, HeaderName};
+use axum::http::request::Parts;
+use axum::http::{Extensions, HeaderMap, HeaderName};
 use axum::response::AppendHeaders;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use lar_domain::auth::{SESSION_TTL, SessionToken};
+use lar_domain::auth::{SESSION_TTL, SessionReach, SessionToken};
 
 const NAME: &str = "lar_session";
 
+/// Where a request came from: the public address or the home network. The gateway marks
+/// the requests of the Cloudflare tunnel; anything unmarked is home.
+#[derive(Debug, Clone, Copy)]
+pub struct Reach(pub SessionReach);
+
+impl Reach {
+    /// Reads the gateway's mark.
+    pub fn of(extensions: &Extensions) -> SessionReach {
+        extensions.get::<Self>().map_or(SessionReach::Home, |r| r.0)
+    }
+}
+
+impl<S: Sync> FromRequestParts<S> for Reach {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Infallible> {
+        Ok(Self(Self::of(&parts.extensions)))
+    }
+}
+
 /// The session token the browser sent, if any. A malformed cookie counts as none.
-pub fn read_token(headers: &HeaderMap) -> Option<SessionToken> {
+pub fn read_token(headers: &HeaderMap, reach: SessionReach) -> Option<SessionToken> {
     headers
         .get_all(COOKIE)
         .iter()
@@ -19,7 +43,7 @@ pub fn read_token(headers: &HeaderMap) -> Option<SessionToken> {
         .filter_map(|pair| pair.trim().strip_prefix(NAME)?.strip_prefix('='))
         .find_map(|value| {
             let bytes = URL_SAFE_NO_PAD.decode(value).ok()?;
-            Some(SessionToken::from_bytes(bytes.try_into().ok()?))
+            Some(SessionToken::from_bytes(bytes.try_into().ok()?).reaching(reach))
         })
 }
 
@@ -58,8 +82,8 @@ fn build(value: &str, path: &str, max_age: u64, headers: &HeaderMap) -> String {
     cookie
 }
 
-// shortcut: trusts X-Forwarded-Proto from anyone; it only adds `Secure`, so a forged
-// header cannot weaken the cookie. Use the real scheme once LarOS serves HTTPS (stage 5a).
+// The gateway sets X-Forwarded-Proto on what reaches LarOS over HTTPS. A client may forge it on
+// plain HTTP, which only adds `Secure` to its own cookie and weakens nothing.
 fn came_over_https(headers: &HeaderMap) -> bool {
     headers
         .get("x-forwarded-proto")
@@ -94,7 +118,7 @@ mod tests {
         let pair = set[1].split(';').next().unwrap().to_owned();
         let mut map = HeaderMap::new();
         map.insert(COOKIE, format!("theme=dark; {pair}").parse().unwrap());
-        assert_eq!(read_token(&map), Some(token));
+        assert_eq!(read_token(&map, SessionReach::Home), Some(token));
     }
 
     #[test]
@@ -115,10 +139,19 @@ mod tests {
 
     #[test]
     fn malformed_or_missing_cookie_is_none() {
-        assert_eq!(read_token(&HeaderMap::new()), None);
-        assert_eq!(read_token(&headers(&[("cookie", "lar_session=!!!")])), None);
-        assert_eq!(read_token(&headers(&[("cookie", "lar_session=AAAA")])), None);
-        assert_eq!(read_token(&headers(&[("cookie", "lar_sessionx=AAAA")])), None);
+        assert_eq!(read_token(&HeaderMap::new(), SessionReach::Home), None);
+        assert_eq!(
+            read_token(&headers(&[("cookie", "lar_session=!!!")]), SessionReach::Home),
+            None
+        );
+        assert_eq!(
+            read_token(&headers(&[("cookie", "lar_session=AAAA")]), SessionReach::Home),
+            None
+        );
+        assert_eq!(
+            read_token(&headers(&[("cookie", "lar_sessionx=AAAA")]), SessionReach::Home),
+            None
+        );
     }
 
     #[test]

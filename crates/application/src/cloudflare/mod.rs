@@ -12,6 +12,7 @@ mod disable_app_addresses;
 mod edit_app_address;
 mod enable_app_addresses;
 mod finish_oauth;
+mod forget_cloudflare;
 mod get_app_address_setup;
 mod get_app_addresses;
 mod get_tunnel;
@@ -49,7 +50,7 @@ mod connect_tests;
 #[cfg(test)]
 mod discovery_tests;
 #[cfg(test)]
-mod fake;
+pub(crate) mod fake;
 #[cfg(test)]
 mod fake_tunnel_api;
 #[cfg(test)]
@@ -64,6 +65,7 @@ pub use disable_app_addresses::DisableAppAddresses;
 pub use edit_app_address::EditAppAddress;
 pub use enable_app_addresses::{AppAddressConsent, EnableAppAddresses};
 pub use finish_oauth::{FinishCloudflareOAuth, OAuthCallback};
+pub use forget_cloudflare::ForgetCloudflare;
 pub use get_app_address_setup::{AppAddressSetup, GetAppAddressSetup, SetupName, SetupZone};
 pub use get_app_addresses::{AppAddressChoice, AppAddressesState, GetAppAddresses};
 pub use get_tunnel::{GetTunnel, TunnelOverview};

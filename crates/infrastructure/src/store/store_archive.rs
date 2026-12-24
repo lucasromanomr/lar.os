@@ -3,9 +3,11 @@
 //! budgets against compression bombs. Blocking: call it from `spawn_blocking`.
 
 use std::io::{Read, Seek, SeekFrom};
+use std::time::SystemTime;
 
 use flate2::read::GzDecoder;
 use lar_domain::DomainError;
+use lar_domain::store::{Catalog, StoreApp};
 
 /// Largest single file read; anything bigger is skipped.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
@@ -18,6 +20,29 @@ const MAX_UNPACKED_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_FILES: usize = 10_000;
 const MAX_RETAINED_BYTES: u64 = 64 * 1024 * 1024;
 const WHAT: &str = "app catalog";
+
+/// The catalog of a store that has apps and nothing else (no categories or picks). No app is an
+/// error, so a wrong archive never replaces a good cache.
+pub(super) fn apps_only(
+    apps: Vec<StoreApp>,
+    etag: Option<String>,
+    fetched_at: SystemTime,
+) -> Result<Catalog, DomainError> {
+    if apps.is_empty() {
+        return Err(DomainError::external(
+            WHAT,
+            "this catalog has no app LarOS can run",
+        ));
+    }
+    Ok(Catalog::new(
+        apps,
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        fetched_at,
+        etag,
+    ))
+}
 
 /// The wanted files of an archive, as `(path inside the archive, text)`.
 pub(crate) struct ArchiveFiles {

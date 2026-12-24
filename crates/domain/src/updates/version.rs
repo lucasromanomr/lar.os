@@ -71,11 +71,6 @@ impl Version {
             pre,
         })
     }
-
-    /// Whether this is a pre-release (`-beta.1`).
-    pub fn is_prerelease(&self) -> bool {
-        !self.pre.is_empty()
-    }
 }
 
 /// A numeric part: digits only, no leading zero except `0` itself.
@@ -143,8 +138,6 @@ mod tests {
         assert_eq!(v("v0.2.0").to_string(), "0.2.0");
         assert_eq!(v("0.3.0-beta.1").to_string(), "0.3.0-beta.1");
         assert_eq!(v("1.0.0+build.7"), v("1.0.0"));
-        assert!(v("v1.0.0-rc.1").is_prerelease());
-        assert!(!v("1.0.0").is_prerelease());
     }
 
     #[test]

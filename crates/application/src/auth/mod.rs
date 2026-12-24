@@ -3,6 +3,7 @@ mod get_auth_status;
 mod login;
 mod logout;
 mod setup_admin;
+mod sign_in_limits;
 
 #[cfg(test)]
 pub(crate) mod fakes;
@@ -14,7 +15,7 @@ pub use logout::Logout;
 pub use setup_admin::SetupAdmin;
 
 use lar_domain::DomainError;
-use lar_domain::auth::{Clock, SESSION_TTL, SessionStore, SessionToken, TokenSource, User};
+use lar_domain::auth::{Clock, SESSION_TTL, SessionReach, SessionStore, SessionToken, TokenSource, User};
 
 /// Result of a successful setup or sign-in: who, and the token for their browser.
 #[derive(Debug, Clone)]
@@ -23,14 +24,15 @@ pub struct SignedIn {
     pub token: SessionToken,
 }
 
-/// Opens a new session for `user`, valid for [`SESSION_TTL`].
+/// Opens a new session for `user`, valid for [`SESSION_TTL`] and only at `reach`.
 pub(crate) async fn start_session(
     sessions: &dyn SessionStore,
     clock: &dyn Clock,
     tokens: &dyn TokenSource,
     user: User,
+    reach: SessionReach,
 ) -> Result<SignedIn, DomainError> {
-    let token = tokens.new_token()?;
+    let token = tokens.new_token()?.reaching(reach);
     let now = clock.now();
     sessions.create(&token, user.id, now, now + SESSION_TTL).await?;
     Ok(SignedIn { user, token })

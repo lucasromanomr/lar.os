@@ -9,10 +9,17 @@ use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 
 use super::forward::LarTools;
+use crate::auth::Reach;
+
 use super::{INFO, McpState};
 
 /// `POST /api/v1/mcp`: answers the message; a notification gets `202 Accepted` and no body.
-pub async fn handle(State(state): State<McpState>, headers: HeaderMap, body: Bytes) -> Response {
+pub async fn handle(
+    State(state): State<McpState>,
+    reach: Reach,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     // A browser page from another site must not drive the server (DNS rebinding).
     if !same_origin(&headers) {
         return StatusCode::FORBIDDEN.into_response();
@@ -37,6 +44,7 @@ pub async fn handle(State(state): State<McpState>, headers: HeaderMap, body: Byt
     let tools = LarTools {
         api: state.api,
         headers,
+        reach,
     };
     match lar_mcp::handle(&message, &tools, &INFO).await {
         Some(answer) => reply(answer),

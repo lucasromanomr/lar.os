@@ -27,28 +27,11 @@ impl Memory {
     pub fn used_bytes(&self) -> u64 {
         self.total_bytes.saturating_sub(self.available_bytes)
     }
-
-    /// Share of memory in use, 0.0 to 1.0. Zero total reads as 0.0, not NaN.
-    pub fn used_ratio(&self) -> f64 {
-        if self.total_bytes == 0 {
-            return 0.0;
-        }
-        self.used_bytes() as f64 / self.total_bytes as f64
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn used_ratio_handles_zero_total() {
-        let m = Memory {
-            total_bytes: 0,
-            available_bytes: 0,
-        };
-        assert_eq!(m.used_ratio(), 0.0);
-    }
 
     #[test]
     fn used_never_underflows() {

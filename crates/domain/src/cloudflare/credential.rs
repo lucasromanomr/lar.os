@@ -17,6 +17,8 @@ pub trait CloudflareCredential: Send + Sync {
     async fn status(&self) -> Result<CredentialStatus, DomainError>;
     /// Saves a verified API key in place of any grant.
     async fn replace_key(&self, key: &ApiToken) -> Result<(), DomainError>;
+    /// Forgets a key or grant alike, and asks Cloudflare to revoke a grant.
+    async fn forget(&self) -> Result<(), DomainError>;
 }
 
 /// Displayable source of the Cloudflare API credential.
@@ -80,4 +82,6 @@ pub trait CloudflareCredentialStore: Send + Sync {
     async fn save_key(&self, key: &ApiToken) -> Result<(), DomainError>;
     /// Forgets only the grant.
     async fn clear_grant(&self) -> Result<(), DomainError>;
+    /// Atomically forgets the grant and the key.
+    async fn clear(&self) -> Result<(), DomainError>;
 }

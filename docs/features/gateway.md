@@ -40,6 +40,8 @@ Forwarding to the app:
 - Answers from routes with the gate on never go to a shared cache: `public` and `s-maxage` are removed from the app's `Cache-Control` and `private` is added (unless `private` or `no-store` is already there). Open routes keep the app's directives.
 
 ## Sign-in gate
+This is the gate of routes reached on the local network, or published while app addresses are off. Through a tunnel with app addresses on, the password is typed on the LarOS name instead; see [app addresses](app-addresses.md#access-and-limits).
+
 For routes with `gate` on:
 - The gateway lets the request through when it carries that host's `lar_gate` cookie and the token matches a valid session.
 - Otherwise a browser `GET` gets a 302 to `/.lar/login?next=<path>` on the app's own host; other requests get a 401.
@@ -50,7 +52,7 @@ For routes with `gate` on:
 
 ## Client IP
 - By default it is the TCP peer address.
-- Only when the connection comes from the machine itself (loopback) and a Cloudflare tunnel token is saved does LarOS use `CF-Connecting-IP`; that traffic counts as HTTPS only when the connector's `X-Forwarded-Proto` says the visitor used HTTPS (a visitor on plain HTTP gets no `Secure` cookies). On the loopback listeners of Tailscale exposures (which only Tailscale serve forwards to), LarOS uses the right-most `X-Forwarded-For`. No other IP header is trusted.
+- Only when the connection comes from the machine itself (loopback) and a Cloudflare tunnel token is saved does LarOS use `CF-Connecting-IP`; that traffic counts as HTTPS only when the connector's `X-Forwarded-Proto` says the visitor used HTTPS (a visitor on plain HTTP gets no `Secure` cookies). On the loopback listeners of Tailscale exposures (which only Tailscale serve forwards to), LarOS uses the right-most `X-Forwarded-For`. A local address in `CF-Connecting-IP` is ignored: Cloudflare only sees internet addresses. No other IP header is trusted.
 - This IP is what the sign-in attempt limit counts, for LarOS's own sign-in too: the gateway hands it to every handler behind it.
 
 ## Security headers
@@ -58,7 +60,7 @@ On every response from LarOS's own UI and API (never on an app's):
 - `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`;
 - `X-Content-Type-Options: nosniff`;
 - `Referrer-Policy: same-origin`;
-- `Strict-Transport-Security: max-age=31536000` when the response went out over HTTPS with a public certificate (Let's Encrypt, Tailscale). Never with the local certificate, so a device is not locked out if the authority is replaced;
+- `Strict-Transport-Security: max-age=2592000` when the visitor used HTTPS through the Cloudflare tunnel, for that exact name only. With app addresses on, a page opened over plain HTTP on the LarOS name is redirected to HTTPS first. Never on LarOS's own HTTPS listener, which may be using the local certificate: a device must not be locked out if the authority is replaced;
 - `Cache-Control: no-store` on everything under `/api/`.
 
 ## Frame listeners

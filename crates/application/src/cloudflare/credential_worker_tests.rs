@@ -217,6 +217,20 @@ async fn replacement_disconnect_and_keep_alive_are_serialized() {
 }
 
 #[tokio::test]
+async fn forgetting_removes_a_grant_or_a_key_and_revokes_the_grant() {
+    let f = Fixture::new(3600);
+    let (service, _) = f.start();
+    service.forget().await.unwrap();
+    assert!(service.token().await.unwrap().is_none());
+    assert_eq!(f.revoked(), [OLD]);
+    let key = ApiToken::parse("synthetic-pasted-key-12345").unwrap();
+    service.replace_key(&key).await.unwrap();
+    service.forget().await.unwrap();
+    assert!(service.token().await.unwrap().is_none());
+    assert_eq!(f.revoked(), [OLD]);
+}
+
+#[tokio::test]
 async fn keep_alive_never_contacts_cloudflare_without_a_sign_in() {
     let f = Fixture::new(0);
     let (service, _) = f.start();

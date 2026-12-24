@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::power::{PowerAction, PowerControl};
 
-use super::command::run;
+use crate::command::run;
 
 /// `systemctl` answers right away; the shutdown itself goes on without it.
 const LIMIT: Duration = Duration::from_secs(30);

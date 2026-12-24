@@ -209,6 +209,12 @@ fn creds(username: &str, password: &str) -> Option<serde_json::Value> {
     Some(serde_json::json!({ "username": username, "password": password }))
 }
 
+/// A password drawn for each run, so no test carries a fixed one.
+fn random_password() -> String {
+    use std::hash::{BuildHasher, RandomState};
+    format!("pw-{:016x}", RandomState::new().hash_one(0))
+}
+
 // ---- tests ------------------------------------------------------------------
 
 #[tokio::test]
@@ -252,6 +258,33 @@ async fn setup_sets_cookie_and_status_sees_the_user() {
 
     let anonymous = send(&app, "GET", "/api/v1/auth/status", None, None).await;
     assert_eq!(anonymous.json["user"], serde_json::Value::Null);
+}
+
+#[tokio::test]
+async fn setup_is_refused_through_cloudflare() {
+    let app = app();
+    let password = random_password();
+    for name in ["cf-connecting-ip", "cf-ray"] {
+        let request = Request::post("/api/v1/auth/setup")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(name, "203.0.113.9")
+            .body(Body::from(creds("lucas", &password).unwrap().to_string()))
+            .unwrap();
+        let res = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(res.status(), StatusCode::FORBIDDEN);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["code"], "setup_needs_local_network");
+    }
+    let local = send(
+        &app,
+        "POST",
+        "/api/v1/auth/setup",
+        None,
+        creds("lucas", &password),
+    )
+    .await;
+    assert_eq!(local.status, StatusCode::CREATED);
 }
 
 #[tokio::test]

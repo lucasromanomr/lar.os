@@ -7,6 +7,7 @@ export function authErrorKey(error: unknown): MessageKey {
   switch (error.code) {
     case "unauthorized": return "auth.error.invalidCredentials";
     case "rate_limited": return "auth.error.rateLimited";
+    case "setup_needs_local_network": return "errors.setupNeedsLocalNetwork";
     case "network": return "auth.error.network";
     case "two_factor_wrong_code": return "auth.error.wrongCode";
     case "two_factor_challenge_expired": return "auth.error.challengeExpired";

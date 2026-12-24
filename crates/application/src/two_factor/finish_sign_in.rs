@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::auth::{Clock, SessionStore, TokenSource};
+use lar_domain::auth::{Clock, SessionReach, SessionStore, TokenSource};
 use lar_domain::two_factor::{OneTimeCodes, TwoFactorStore};
 
 use super::PendingSignIns;
@@ -49,7 +49,12 @@ impl FinishSignIn {
     /// After five wrong codes, or five minutes, the password has to be typed again; after
     /// ten wrong codes for the same user within 15 minutes, every code is refused until
     /// the 15 minutes have passed.
-    pub async fn execute(&self, challenge: &str, code: &str) -> Result<SignedIn, DomainError> {
+    pub async fn execute(
+        &self,
+        challenge: &str,
+        code: &str,
+        reach: SessionReach,
+    ) -> Result<SignedIn, DomainError> {
         let now = self.clock.now();
         let Some(user) = self.pending.attempt(challenge, now) else {
             return Err(DomainError::invalid(
@@ -65,7 +70,7 @@ impl FinishSignIn {
             return Err(DomainError::invalid("two_factor_wrong_code", "the code is wrong"));
         }
         self.pending.finish(challenge, user.id);
-        start_session(&*self.sessions, &*self.clock, &*self.tokens, user).await
+        start_session(&*self.sessions, &*self.clock, &*self.tokens, user, reach).await
     }
 
     async fn accepts(
@@ -99,9 +104,17 @@ mod tests {
     async fn a_right_code_opens_a_session_once() {
         let f = TwoFactorFakes::enabled().await;
         let challenge = f.challenge().await;
-        let signed_in = f.finish().execute(&challenge, "123 456").await.unwrap();
+        let signed_in = f
+            .finish()
+            .execute(&challenge, "123 456", SessionReach::Home)
+            .await
+            .unwrap();
         assert_eq!(signed_in.user.id, 1);
-        let again = f.finish().execute(&challenge, GOOD_CODE).await.unwrap_err();
+        let again = f
+            .finish()
+            .execute(&challenge, GOOD_CODE, SessionReach::Home)
+            .await
+            .unwrap_err();
         assert_eq!(again.code(), Some("two_factor_challenge_expired"));
     }
 
@@ -109,9 +122,16 @@ mod tests {
     async fn a_code_is_not_accepted_twice() {
         let f = TwoFactorFakes::enabled().await;
         let first = f.challenge().await;
-        f.finish().execute(&first, GOOD_CODE).await.unwrap();
+        f.finish()
+            .execute(&first, GOOD_CODE, SessionReach::Home)
+            .await
+            .unwrap();
         let second = f.challenge().await;
-        let err = f.finish().execute(&second, GOOD_CODE).await.unwrap_err();
+        let err = f
+            .finish()
+            .execute(&second, GOOD_CODE, SessionReach::Home)
+            .await
+            .unwrap_err();
         assert_eq!(err.code(), Some("two_factor_wrong_code"));
     }
 
@@ -119,9 +139,16 @@ mod tests {
     async fn a_recovery_code_works_once() {
         let f = TwoFactorFakes::enabled().await;
         let challenge = f.challenge().await;
-        f.finish().execute(&challenge, "CODE-3").await.unwrap();
+        f.finish()
+            .execute(&challenge, "CODE-3", SessionReach::Home)
+            .await
+            .unwrap();
         let challenge = f.challenge().await;
-        let err = f.finish().execute(&challenge, "code-3").await.unwrap_err();
+        let err = f
+            .finish()
+            .execute(&challenge, "code-3", SessionReach::Home)
+            .await
+            .unwrap_err();
         assert_eq!(err.code(), Some("two_factor_wrong_code"));
         assert_eq!(f.store.recovery_codes_left(1).await.unwrap(), 9);
     }
@@ -131,10 +158,18 @@ mod tests {
         let f = TwoFactorFakes::enabled().await;
         let challenge = f.challenge().await;
         for _ in 0..5 {
-            let err = f.finish().execute(&challenge, "000000").await.unwrap_err();
+            let err = f
+                .finish()
+                .execute(&challenge, "000000", SessionReach::Home)
+                .await
+                .unwrap_err();
             assert_eq!(err.code(), Some("two_factor_wrong_code"));
         }
-        let err = f.finish().execute(&challenge, GOOD_CODE).await.unwrap_err();
+        let err = f
+            .finish()
+            .execute(&challenge, GOOD_CODE, SessionReach::Home)
+            .await
+            .unwrap_err();
         assert_eq!(err.code(), Some("two_factor_challenge_expired"));
     }
 
@@ -144,11 +179,18 @@ mod tests {
         for _ in 0..2 {
             let challenge = f.challenge().await;
             for _ in 0..5 {
-                f.finish().execute(&challenge, "000000").await.unwrap_err();
+                f.finish()
+                    .execute(&challenge, "000000", SessionReach::Home)
+                    .await
+                    .unwrap_err();
             }
         }
         let challenge = f.challenge().await;
-        let err = f.finish().execute(&challenge, GOOD_CODE).await.unwrap_err();
+        let err = f
+            .finish()
+            .execute(&challenge, GOOD_CODE, SessionReach::Home)
+            .await
+            .unwrap_err();
         assert!(matches!(err, DomainError::RateLimited));
     }
 }

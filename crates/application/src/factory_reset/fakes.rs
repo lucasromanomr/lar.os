@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::apps::{ComposeLine, ComposeProject, ComposeRunner};
-use lar_domain::factory_reset::{BackupName, ResetStager, ServerRestart};
+use lar_domain::factory_reset::{BackupName, OldState, ResetStager, ServerRestart};
 
 /// Records `down` calls; fails for the project named in `fail`.
 #[derive(Default)]
@@ -50,7 +50,7 @@ pub struct Stager {
 
 #[async_trait]
 impl ResetStager for Stager {
-    async fn stage(&self) -> Result<BackupName, DomainError> {
+    async fn stage(&self, _: OldState) -> Result<BackupName, DomainError> {
         if self.fail {
             return Err(DomainError::external("disk", "read-only"));
         }

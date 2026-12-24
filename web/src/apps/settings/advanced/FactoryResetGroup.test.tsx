@@ -37,6 +37,20 @@ describe("FactoryResetGroup", () => {
     expect(await screen.findByText("That password is not right.")).toBeTruthy();
   });
 
+  it("can erase the copy of the old settings too", async () => {
+    const bodies: unknown[] = [];
+    setTransport((url, init) => {
+      if (url !== "/api/v1/factory-reset") return Promise.reject(new Error("down"));
+      bodies.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(Response.json({ backup: null }, { status: 202 }));
+    });
+    render(<FactoryResetDialog onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Also erase the backup" }));
+    typePassword("correct horse");
+    expect(await screen.findByText(/No copy of the old settings is kept/)).toBeTruthy();
+    expect(bodies).toEqual([{ password: "correct horse", eraseBackup: true }]);
+  });
+
   it("sends the password, waits for the restart and then goes back", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const bodies: unknown[] = [];
@@ -53,7 +67,7 @@ describe("FactoryResetGroup", () => {
     render(<FactoryResetDialog onClose={() => {}} onBack={back} />);
     typePassword("correct horse");
     expect(await screen.findByText(/backups\/factory-reset-x/)).toBeTruthy();
-    expect(bodies).toEqual([{ password: "correct horse" }]);
+    expect(bodies).toEqual([{ password: "correct horse", eraseBackup: false }]);
     await vi.advanceTimersByTimeAsync(5000);
     await waitFor(() => expect(back).toHaveBeenCalledOnce());
   });

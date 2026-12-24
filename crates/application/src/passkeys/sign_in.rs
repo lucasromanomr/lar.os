@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::auth::{Clock, SessionStore, TokenSource};
+use lar_domain::auth::{Clock, SessionReach, SessionStore, TokenSource};
 use lar_domain::passkeys::{PasskeyStore, PasskeyVerifier, RelyingParty};
 
 use super::Ceremonies;
@@ -66,6 +66,7 @@ impl PasskeySignIn {
         ceremony: &str,
         rp: &RelyingParty,
         answer: &PasskeyAssertion,
+        reach: SessionReach,
     ) -> Result<SignedIn, DomainError> {
         let now = self.clock.now();
         let pending = self.ceremonies.take(ceremony, now)?;
@@ -95,7 +96,7 @@ impl PasskeySignIn {
             passkey.sign_count,
         )?;
         self.store.record_use(passkey.id, count, now).await?;
-        start_session(&*self.sessions, &*self.clock, &*self.tokens, user).await
+        start_session(&*self.sessions, &*self.clock, &*self.tokens, user, reach).await
     }
 }
 
@@ -121,7 +122,12 @@ mod tests {
         let options = f.begin_sign_in().execute(f.rp()).unwrap();
         let signed_in = f
             .sign_in()
-            .execute(&options.ceremony, &f.rp(), &answer(b"ok", b"cred"))
+            .execute(
+                &options.ceremony,
+                &f.rp(),
+                &answer(b"ok", b"cred"),
+                SessionReach::Home,
+            )
             .await
             .unwrap();
         assert_eq!(signed_in.user.id, 1);
@@ -136,7 +142,7 @@ mod tests {
             async move {
                 let options = f.begin_sign_in().execute(rp.clone()).unwrap();
                 f.sign_in()
-                    .execute(&options.ceremony, &rp, &answer(client, cred))
+                    .execute(&options.ceremony, &rp, &answer(client, cred), SessionReach::Home)
                     .await
                     .unwrap_err()
                     .code()
