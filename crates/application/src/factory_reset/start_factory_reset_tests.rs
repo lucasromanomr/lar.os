@@ -9,7 +9,7 @@ use lar_domain::factory_reset::OldState;
 use super::fakes::{Compose, Restart, Stager};
 use super::{FactoryReset, FactoryResetPorts};
 use crate::apps::fakes::{Repo, app};
-use crate::auth::fakes::{Fakes, PlainHasher};
+use crate::auth::fakes::{Fakes, PlainHasher, random_password};
 use crate::cloudflare::fake::{FakeConnector, FakeStore, FakeTokens, token};
 use crate::cloudflare::{ForgetCloudflare, TunnelLock};
 use crate::gateway::ProxyTrust;
@@ -17,6 +17,7 @@ use crate::gateway::ProxyTrust;
 struct Setup {
     reset: FactoryReset,
     user: User,
+    password: String,
     compose: Arc<Compose>,
     stager: Arc<Stager>,
     restart: Arc<Restart>,
@@ -26,7 +27,8 @@ struct Setup {
 }
 
 async fn setup(compose: Compose, stager: Stager) -> Setup {
-    let auth = Fakes::with_user("lucas", "correct horse").await;
+    let password = random_password();
+    let auth = Fakes::with_user("lucas", &password).await;
     let name = Username::parse("lucas").unwrap();
     let user = auth.users.find_credentials(&name).await.unwrap().unwrap().user;
     let compose = Arc::new(compose);
@@ -54,6 +56,7 @@ async fn setup(compose: Compose, stager: Stager) -> Setup {
     Setup {
         reset,
         user,
+        password,
         compose,
         stager,
         restart,
@@ -68,7 +71,7 @@ async fn a_wrong_password_changes_nothing() {
     let s = setup(Compose::default(), Stager::default()).await;
     let err = s
         .reset
-        .execute(&s.user, "wrong password", OldState::Keep)
+        .execute(&s.user, &format!("not {}", s.password), OldState::Keep)
         .await
         .unwrap_err();
     assert_eq!(err.code(), Some("factory_reset_wrong_password"));
@@ -82,7 +85,7 @@ async fn stages_then_stops_every_app_and_restarts() {
     let s = setup(Compose::default(), Stager::default()).await;
     let pending = s
         .reset
-        .execute(&s.user, "correct horse", OldState::Keep)
+        .execute(&s.user, &s.password, OldState::Keep)
         .await
         .unwrap();
     assert_eq!(pending.backup().unwrap().as_str(), "factory-reset-test");
@@ -98,7 +101,7 @@ async fn leaves_cloudflare_before_starting_over() {
     let s = setup(Compose::default(), Stager::default()).await;
     let pending = s
         .reset
-        .execute(&s.user, "correct horse", OldState::Erase)
+        .execute(&s.user, &s.password, OldState::Erase)
         .await
         .unwrap();
     assert!(pending.backup().is_none(), "nothing is kept");
@@ -117,7 +120,7 @@ async fn an_app_that_will_not_stop_does_not_stop_the_reset() {
     };
     let s = setup(compose, Stager::default()).await;
     s.reset
-        .execute(&s.user, "correct horse", OldState::Keep)
+        .execute(&s.user, &s.password, OldState::Keep)
         .await
         .unwrap()
         .run()
@@ -131,12 +134,12 @@ async fn only_one_reset_at_a_time() {
     let s = setup(Compose::default(), Stager::default()).await;
     let _pending = s
         .reset
-        .execute(&s.user, "correct horse", OldState::Keep)
+        .execute(&s.user, &s.password, OldState::Keep)
         .await
         .unwrap();
     let err = s
         .reset
-        .execute(&s.user, "correct horse", OldState::Keep)
+        .execute(&s.user, &s.password, OldState::Keep)
         .await
         .unwrap_err();
     assert_eq!(err.code(), Some("factory_reset_running"));
@@ -155,13 +158,13 @@ async fn a_failed_staging_can_be_retried() {
     .await;
     let err = s
         .reset
-        .execute(&s.user, "correct horse", OldState::Keep)
+        .execute(&s.user, &s.password, OldState::Keep)
         .await
         .unwrap_err();
     assert!(matches!(err, DomainError::External { .. }), "{err:?}");
     let err = s
         .reset
-        .execute(&s.user, "correct horse", OldState::Keep)
+        .execute(&s.user, &s.password, OldState::Keep)
         .await
         .unwrap_err();
     assert!(
