@@ -3,6 +3,7 @@ mod get_auth_status;
 mod login;
 mod logout;
 mod setup_admin;
+mod sign_in_limits;
 
 #[cfg(test)]
 pub(crate) mod fakes;

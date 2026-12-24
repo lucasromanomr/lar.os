@@ -121,7 +121,7 @@ password.
 Body `{ "password": "..." }`. On success `204` with
 `Set-Cookie: lar_share_unlock=<grant>; HttpOnly; SameSite=Strict; Path=/api/public/share/<token>; Max-Age=3600`
 (plus `Secure` over HTTPS). Wrong password: `401 unauthorized`. A link without
-a password: `409 conflict`. At most 5 wrong attempts per link and client address
+a password: `409 conflict`. At most 5 wrong attempts per link and client network (one IPv4 address or IPv6 /64)
 in 15 minutes, then `429 rate_limited` (even for the right password) until the
 window passes; other addresses and other links are not affected.
 

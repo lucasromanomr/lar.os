@@ -753,6 +753,14 @@ async fn cf_connecting_ip_counts_only_from_loopback_with_a_tunnel() {
         "{echo}"
     );
 
+    // Cloudflare never sees a home address: something on this machine made it up.
+    let mut forged = visit();
+    forged
+        .headers_mut()
+        .insert("cf-connecting-ip", "192.168.0.99".parse().unwrap());
+    let echo = text(from([127, 0, 0, 1]).oneshot(forged).await.unwrap()).await;
+    assert!(echo.contains("xff=127.0.0.1 "), "{echo}");
+
     // From the network it is always a forgery.
     let echo = text(from([192, 168, 0, 10]).oneshot(visit()).await.unwrap()).await;
     assert!(echo.contains("xff=192.168.0.10 "), "{echo}");

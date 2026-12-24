@@ -2,7 +2,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::auth::{PasswordHasher, TokenSource};
+use lar_domain::auth::{ClientNetwork, PasswordHasher, TokenSource};
 use lar_domain::share_links::{ShareToken, UNLOCK_TTL};
 
 use super::ShareAccess;
@@ -48,7 +48,7 @@ impl UnlockShare {
         let Some(hash) = &link.password else {
             return Err(DomainError::Conflict("this link has no password".into()));
         };
-        let key = (link.id, client);
+        let key = (link.id, ClientNetwork::of(client));
         self.attempts.begin(key, now)?;
         if !self.hasher.verify(password, Some(&hash.0)).await? {
             return Err(DomainError::Unauthorized);
