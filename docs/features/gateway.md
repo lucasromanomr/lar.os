@@ -60,7 +60,7 @@ On every response from LarOS's own UI and API (never on an app's):
 - `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`;
 - `X-Content-Type-Options: nosniff`;
 - `Referrer-Policy: same-origin`;
-- `Strict-Transport-Security: max-age=31536000` when the response went out over HTTPS with a public certificate (Let's Encrypt, Tailscale). Never with the local certificate, so a device is not locked out if the authority is replaced;
+- `Strict-Transport-Security: max-age=2592000` when the visitor used HTTPS through the Cloudflare tunnel, for that exact name only. With app addresses on, a page opened over plain HTTP on the LarOS name is redirected to HTTPS first. Never on LarOS's own HTTPS listener, which may be using the local certificate: a device must not be locked out if the authority is replaced;
 - `Cache-Control: no-store` on everything under `/api/`.
 
 ## Frame listeners

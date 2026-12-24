@@ -7,7 +7,7 @@ use axum::middleware::Next;
 use lar_application::cloudflare::TunnelAddressView;
 use lar_application::gateway::AppEntryTicket;
 use lar_domain::cloudflare::TunnelHost;
-use lar_domain::gateway::Route;
+use lar_domain::gateway::{Hostname, Route};
 
 use super::cache_control::protect_cache;
 use super::dispatch::{laros_response, lookup_failed, serve_route};
@@ -61,7 +61,14 @@ impl TunnelDispatch<'_> {
                     serve_route(self.gateway, &route, client, req).await
                 }
             }
-            TunnelHost::LarOS | TunnelHost::OutsideZone if !entering => laros_response(req, next).await,
+            TunnelHost::LarOS
+                if !client.https && !req.uri().path().starts_with("/api/") && is_page_visit(&req) =>
+            {
+                to_https(&self.source.host, &req)
+            }
+            TunnelHost::LarOS | TunnelHost::OutsideZone if !entering => {
+                laros_response(req, next, client.https).await
+            }
             _ => not_found(),
         }
     }
@@ -88,12 +95,8 @@ impl TunnelDispatch<'_> {
         let path = req.uri().path();
         let entering = path == tunnel_gate::ENTER_PATH;
         if !client.https {
-            if !entering
-                && matches!(*req.method(), Method::GET | Method::HEAD)
-                && !proxy::is_websocket(req.headers())
-            {
-                let path = gate::safe_next(req.uri().path_and_query().map(|p| p.as_str()));
-                return tunnel_gate::redirect(&format!("https://{}{path}", route.hostname));
+            if !entering && is_page_visit(&req) {
+                return to_https(&route.hostname, &req);
             }
             return tunnel_gate::response(StatusCode::FORBIDDEN, "Use HTTPS to open this app.");
         }
@@ -142,6 +145,16 @@ impl TunnelDispatch<'_> {
         }
         res
     }
+}
+
+/// A plain read that can be answered with a redirect.
+fn is_page_visit(req: &Request) -> bool {
+    matches!(*req.method(), Method::GET | Method::HEAD) && !proxy::is_websocket(req.headers())
+}
+
+fn to_https(host: &Hostname, req: &Request) -> Response<Body> {
+    let path = gate::safe_next(req.uri().path_and_query().map(|p| p.as_str()));
+    tunnel_gate::redirect(&format!("https://{host}{path}"))
 }
 
 pub(super) fn not_found() -> Response<Body> {

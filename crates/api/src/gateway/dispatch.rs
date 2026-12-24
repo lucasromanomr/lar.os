@@ -23,6 +23,10 @@ use super::{CloudflareRequest, GatewayState, app_entry, app_entry_params, gate, 
 #[derive(Debug, Clone, Copy)]
 pub struct ServedOverHttps;
 
+/// Browsers refuse plain HTTP on this exact name for 30 days after each visit. Not longer,
+/// and not for its subdomains: the owner may take the name off the tunnel one day.
+const HSTS: &str = "max-age=2592000";
+
 /// Path of ACME HTTP-01 proofs; never handed to an app.
 const ACME_CHALLENGE_PREFIX: &str = "/.well-known/acme-challenge/";
 
@@ -73,7 +77,7 @@ async fn dispatch(
                 req.headers_mut()
                     .insert("x-forwarded-proto", HeaderValue::from_static("https"));
             }
-            return laros_response(req, next).await;
+            return laros_response(req, next, false).await;
         }
         if let Some(tunnel) = &state.tunnel {
             match tunnel.resolver.cached_routing_view().await {
@@ -117,7 +121,9 @@ async fn dispatch(
                 req.headers_mut()
                     .insert("x-forwarded-proto", HeaderValue::from_static("https"));
             }
-            laros_response(req, next).await
+            // Cloudflare's certificate, valid everywhere; never for the local one.
+            let public_https = visitor.is_some() && client.https;
+            laros_response(req, next, public_https).await
         }
         Err(e) => lookup_failed(&e),
     }
@@ -130,10 +136,14 @@ fn valid_challenge_token(token: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-pub(super) async fn laros_response(req: Request, next: Next) -> Response<Body> {
+pub(super) async fn laros_response(req: Request, next: Next, public_https: bool) -> Response<Body> {
     let api = req.uri().path().starts_with("/api/");
     let mut res = next.run(req).await;
     add_security_headers(res.headers_mut(), api);
+    if public_https {
+        res.headers_mut()
+            .insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
+    }
     res
 }
 
