@@ -22,6 +22,9 @@ use crate::apps::data_location;
 
 /// The database file inside the data folder; copied through `VACUUM INTO`.
 const DATABASE: &str = "lar.db";
+/// Folders of the data folder that are not settings: deleted files, unfinished uploads and
+/// what LarOS makes or downloads again.
+const NOT_SETTINGS: [&str; 5] = ["backups", "trash", "uploads", "thumbnails", "updates"];
 mod app_settings;
 mod protection;
 /// Folder of the data folder holding the database copy of the last run.
@@ -84,7 +87,7 @@ impl LocalBackupSources {
             .iter()
             .map(|suffix| data.join(format!("{DATABASE}{suffix}")))
             .collect();
-        excludes.push(data.join("backups"));
+        excludes.extend(NOT_SETTINGS.iter().map(|dir| data.join(dir)));
         excludes.push(absolute(&self.layout.cache).await?);
         let files = absolute(&self.layout.files_root).await?;
         if files.starts_with(&data) {
@@ -317,12 +320,16 @@ impl BackupSources for LocalBackupSources {
             let root = absolute(&self.layout.files_root).await?;
             for destination in destinations {
                 let path = root.join(destination.as_str());
-                let real = absolute(&path).await?;
-                if real == root || !real.starts_with(&root) {
-                    return Err(DomainError::Forbidden);
+                match tokio::fs::canonicalize(&path).await {
+                    Ok(real) if real == root || !real.starts_with(&root) => {
+                        return Err(DomainError::Forbidden);
+                    }
+                    Ok(real) => source.excludes.push(real),
+                    // Another plan's disk is unplugged: there is nothing to copy by mistake.
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(DomainError::external("backup destination", e)),
                 }
                 source.excludes.push(path);
-                source.excludes.push(real);
             }
         }
         Ok(source)

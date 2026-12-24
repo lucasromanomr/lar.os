@@ -98,6 +98,23 @@ async fn profiles_exclude_apps_from_system_and_repositories_from_files() {
         .await
         .unwrap();
     assert!(system.excludes.contains(&files.join("backups")));
+    for kept_out in ["backups", "trash", "uploads", "thumbnails", "updates"] {
+        assert!(system.excludes.contains(&data.join(kept_out)), "{kept_out}");
+    }
+    // Another plan's disk is unplugged: its folder is gone, and the copy goes on.
+    let unplugged = sources
+        .paths_for_backup(
+            &Subject::Files,
+            BackupProfile::Full,
+            &[
+                RelativePath::parse("backups").unwrap(),
+                RelativePath::parse("Volumes/USB2/copies").unwrap(),
+            ],
+        )
+        .await
+        .unwrap();
+    assert!(unplugged.excludes.contains(&files.join("backups")));
+    assert!(unplugged.excludes.contains(&files.join("Volumes/USB2/copies")));
 }
 
 #[test]

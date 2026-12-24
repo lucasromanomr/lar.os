@@ -37,14 +37,14 @@ Several plans may exist (for example a daily one on an external disk and a weekl
 
 ## What a plan copies
 
-New plans offer four profiles. **System settings only** copies the LarOS data and a consistent database copy, excluding managed app definitions and Files. **System and app settings** adds each managed app's LarOS-managed Compose and approval files, excluding mounted filesystems, without inspecting or copying app data or Docker volumes, and without stopping apps. App-settings snapshots use separate tags from full app snapshots so changing profiles does not merge their retention groups. **Everything** adds all managed app data and local Files. Every item excludes configured backup destinations. The Files copy also excludes AppData (already copied per app), Volumes and mounted filesystems including bind mounts; app bind mounts outside AppData remain reported as skipped by the app item, but local files under the Files root are included by the Files item unless excluded above. A missing or inaccessible destination or mount table fails that item rather than risking recursion. **Custom** selects settings, apps, files and folders, retention and whether to stop apps individually, with configured backup destinations excluded even through aliases. Existing plans and clients that omit the profile retain their original behavior: their system item includes the managed apps directory. Switching a plan to a new profile opts into its new source rules.
+New plans offer four profiles. **System settings only** copies the LarOS data and a consistent database copy, excluding managed app definitions and Files. **System and app settings** adds each managed app's LarOS-managed Compose and approval files, excluding mounted filesystems, without inspecting or copying app data or Docker volumes, and without stopping apps. App-settings snapshots use separate tags from full app snapshots so changing profiles does not merge their retention groups. **Everything** adds all managed app data and local Files. Every item excludes configured backup destinations. The Files copy also excludes AppData (already copied per app), Volumes and mounted filesystems including bind mounts; app bind mounts outside AppData remain reported as skipped by the app item, but local files under the Files root are included by the Files item unless excluded above. A destination that does not exist now (another plan's disk is unplugged) is skipped, since there is nothing there to copy by mistake. An inaccessible destination or mount table fails that item rather than risking recursion. **Custom** selects settings, apps, files and folders, retention and whether to stop apps individually, with configured backup destinations excluded even through aliases. Existing plans and clients that omit the profile retain their original behavior: their system item includes the managed apps directory. Switching a plan to a new profile opts into its new source rules.
 
 
 Each run makes one restic snapshot per **item**, tagged so items can be listed, thinned and restored on their own:
 
 | Item | Tag | Paths |
 |---|---|---|
-| LarOS settings | `lar-system` | the data folder (`LAR_DATA_DIR`) with a consistent copy of the database (SQLite `VACUUM INTO`) instead of the live file; without `backups/`, `cache/` (restic's cache, the restore test's scratch folder) and the files root when it sits inside |
+| LarOS settings | `lar-system` | the data folder (`LAR_DATA_DIR`) with a consistent copy of the database (SQLite `VACUUM INTO`) instead of the live file; without `backups/`, `trash/`, `uploads/` (unfinished uploads), `thumbnails/`, `updates/`, `cache/` (restic's cache, the restore test's scratch folder) and the files root when it sits inside |
 | Each chosen app | `lar-app=<id>` | the app's folder (Compose file, settings) and its data: bind mounts inside `<files root>/AppData` and its named Docker volumes |
 | App settings | `lar-app-settings=<id>` | managed Compose and approval files only |
 | Local Files | `lar-files` | the Files root with mounts, AppData, Volumes and configured backup destinations excluded |
@@ -53,13 +53,14 @@ Each run makes one restic snapshot per **item**, tagged so items can be listed, 
 Rules:
 
 - **Apps**: all installed apps, or only those listed. An app's bind mounts outside `AppData` (a media library in `/DATA/Media`, `/etc/localtime`, the Docker socket) are left out and listed in the run report as `skipped`; the user adds the library as a folder item when they want it.
-- **Consistent app copies**: with "stop apps while copying" on (the default), an app that was running is stopped for its own copy and started again right after, so databases inside it are copied at rest. Apps are copied one at a time, so only one is down at any moment.
+- **Consistent app copies**: with "stop apps while copying" on (the default), an app that was running is stopped for its own copy and started again right after, so databases inside it are copied at rest. Apps are copied one at a time, so only one is down at any moment. The app is recorded before it stops: if LarOS stops in the middle of the copy, the next start of LarOS starts the app again. An app stopped for an interrupted *restore* stays off, because its data may be half replaced.
 - A plan's destination is never copied into itself: a folder item that contains the destination, or lies inside it, is refused (`backup_folder_overlaps_destination`).
 
 ## Runs
 
 - One run at a time on the whole server (`backup_already_running`). A run copies the settings first, then the apps, then the folders. A failed item does not stop the others; the run ends `failed` if any item failed, `done` otherwise.
 - Each item's result (`done`, `failed` with a code, or `skipped` paths) and the run's start, end and size added are kept; the last 50 runs of each plan are listed.
+- A restic that was killed (a power cut, a restart of LarOS) leaves a lock in the repository. When restic answers that the repository is locked, LarOS runs `restic unlock`, which removes only stale locks, and tries once more. A repository in use by another machine stays locked and the run fails.
 - After the copies, retention is applied per item (`forget --group-by tags --prune`).
 
 ## Retention

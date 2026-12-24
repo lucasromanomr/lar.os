@@ -139,7 +139,7 @@ async fn copy_subject(
         Subject::App(id)
             if plan.settings.stop_apps && plan.settings.profile != BackupProfile::AppSettings =>
         {
-            stop_if_running(deps, id).await?
+            stop_for_copy(deps, id).await?
         }
         _ => None,
     };
@@ -148,7 +148,7 @@ async fn copy_subject(
         .copy(&repo_of(plan), subject, &sources.paths, &sources.excludes)
         .await;
     if let Some(id) = stopped {
-        start_again(deps, &id).await;
+        start_after_copy(deps, &id).await;
     }
     let stats = copied?;
     Ok(ItemOutcome::Done {
@@ -159,26 +159,59 @@ async fn copy_subject(
 
 /// Stops the app when any of its containers runs; the id to start again.
 pub(super) async fn stop_if_running(deps: &BackupDeps, id: &AppId) -> Result<Option<AppId>, DomainError> {
+    if !is_running(deps, id).await? {
+        return Ok(None);
+    }
+    deps.containers
+        .control(&id.project(), ContainerAction::Stop)
+        .await?;
+    Ok(Some(id.clone()))
+}
+
+/// Like [`stop_if_running`], remembering the app first: LarOS may stop at any moment from then
+/// on, and the next boot starts what is still remembered.
+async fn stop_for_copy(deps: &BackupDeps, id: &AppId) -> Result<Option<AppId>, DomainError> {
+    if !is_running(deps, id).await? {
+        return Ok(None);
+    }
+    deps.runs.remember_stopped(id).await?;
+    if let Err(e) = deps
+        .containers
+        .control(&id.project(), ContainerAction::Stop)
+        .await
+    {
+        // Part of the app may have stopped already.
+        start_after_copy(deps, id).await;
+        return Err(e);
+    }
+    Ok(Some(id.clone()))
+}
+
+async fn is_running(deps: &BackupDeps, id: &AppId) -> Result<bool, DomainError> {
     let project = id.project();
-    let running = deps
+    Ok(deps
         .containers
         .list_containers()
         .await?
         .iter()
-        .any(|c| c.project.as_deref() == Some(project.as_str()) && c.state.is_running());
-    if !running {
-        return Ok(None);
-    }
-    deps.containers.control(&project, ContainerAction::Stop).await?;
-    Ok(Some(id.clone()))
+        .any(|c| c.project.as_deref() == Some(project.as_str()) && c.state.is_running()))
 }
 
-/// Starts an app stopped for a copy or restore; a failure is logged, since
-/// the copy itself is done.
-pub(super) async fn start_again(deps: &BackupDeps, id: &AppId) {
+/// Starts an app stopped for its copy; one that does not start stays remembered for the next boot.
+pub(super) async fn start_after_copy(deps: &BackupDeps, id: &AppId) {
+    if start_again(deps, id).await
+        && let Err(e) = deps.runs.forget_stopped(id).await
+    {
+        tracing::warn!(error = %e, app = %id, "backup: could not record that the app runs again");
+    }
+}
+
+/// Starts an app stopped for a copy or restore and answers whether it did; a failure is logged,
+/// since the copy itself is done.
+pub(super) async fn start_again(deps: &BackupDeps, id: &AppId) -> bool {
     if let Err(e) = deps.sources.check_storage(id).await {
         tracing::error!(error = %e, app = %id, "backup: app storage unavailable");
-        return;
+        return false;
     }
     if let Err(e) = deps
         .containers
@@ -186,5 +219,7 @@ pub(super) async fn start_again(deps: &BackupDeps, id: &AppId) {
         .await
     {
         tracing::error!(error = %e, app = %id, "backup: could not start the app again");
+        return false;
     }
+    true
 }

@@ -110,6 +110,26 @@ async fn a_failed_item_fails_the_run_but_not_the_others() {
 }
 
 #[tokio::test]
+async fn an_app_stopped_by_an_interrupted_copy_starts_at_the_next_boot() {
+    let w = world(FakeEngine::default());
+    let a = AppId::parse("a").unwrap();
+    // A normal run leaves nothing to start.
+    let plan = with_plan(&w).await;
+    StartBackup::new(w.deps.clone()).execute(plan.id).await.unwrap();
+    w.tasks.run_all().await;
+    assert!(w.deps.runs.stopped_apps().await.unwrap().is_empty());
+    w.containers.calls.lock().unwrap().clear();
+
+    // LarOS stopped while `a` and an app uninstalled since were being copied.
+    w.deps.runs.remember_stopped(&a).await.unwrap();
+    let gone = AppId::parse("gone").unwrap();
+    w.deps.runs.remember_stopped(&gone).await.unwrap();
+    RecoverInterrupted::new(w.deps.clone()).execute().await;
+    assert_eq!(*w.containers.calls.lock().unwrap(), ["Start lar-a"]);
+    assert!(w.deps.runs.stopped_apps().await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn one_run_at_a_time() {
     let w = world(FakeEngine::default());
     let plan = with_plan(&w).await;
