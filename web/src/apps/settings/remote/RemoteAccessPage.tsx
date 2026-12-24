@@ -66,13 +66,18 @@ export function RemoteAccessPage() {
     notifyAppsChanged();
   };
 
+  const publicationsChanged = () => {
+    routes.set(null);
+    void routes.reload();
+    changed();
+  };
+
   return (
     <div className={pageStyles.page}>
       <TunnelGroup tunnel={tunnel} onSaved={saved} onKeySaved={tokenSaved} />
-      {connected && <>
-        <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />
-        <PublicationsGroup key={publicationsVersion} routes={appRoutes} apiTokenConfigured={ready} onChanged={changed} />
-      </>}
+      {connected && <AppAddressesGroup state={addresses} ready={ready} onSetup={() => setSetup(true)} onChanged={changed} />}
+      <PublicationsGroup key={publicationsVersion} routes={routes.failed ? null : routes.data}
+        tunnel={tunnel.failed ? null : tunnel.data} onChanged={publicationsChanged} />
       <LocalHttpsGroup />
       <DomainGroup cloudflareReady={cloudflareReady} />
       <DdnsGroup />
