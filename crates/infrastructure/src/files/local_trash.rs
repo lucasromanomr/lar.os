@@ -1,3 +1,4 @@
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -6,11 +7,12 @@ use lar_domain::DomainError;
 use lar_domain::files::{Entry, EntryKind, RelativePath, Trash, TrashItem};
 use sqlx::SqlitePool;
 
-use super::jail::{Jail, ensure_free, entry_at, io_error, kind_of, remove_any, tree_size};
+use super::disk_folder::{SYSTEM_RESERVE, TRASH, ensure_room, on_disk_of};
+use super::jail::{Jail, disk_full, ensure_free, entry_at, io_error, kind_of, remove_any, tree_size};
 use super::moving::{MoveError, move_path};
 
-/// Trash on the local disk: items wait in `<trash dir>/<id>`, described by a
-/// row in `files_trash`.
+/// Trash on the item's own disk: items wait in `<disk>/.lar-trash/<random>`, or in
+/// `<trash dir>/<id>` when they were on the system disk, described by a row in `files_trash`.
 #[derive(Debug, Clone)]
 pub struct LocalTrash {
     jail: Jail,
@@ -29,7 +31,12 @@ struct Row {
     kind: String,
     size_bytes: i64,
     trashed_at: i64,
+    /// Relative to the files root; empty for `<trash dir>/<id>`.
+    slot: String,
 }
+
+/// The columns of [`Row`].
+const COLUMNS: &str = "id, original_path, name, kind, size_bytes, trashed_at, slot";
 
 impl Row {
     fn into_item(self) -> Result<TrashItem, DomainError> {
@@ -64,17 +71,69 @@ impl LocalTrash {
         })
     }
 
-    fn slot(&self, id: i64) -> PathBuf {
-        self.dir.join(id.to_string())
+    fn slot(&self, id: i64, slot: &str) -> PathBuf {
+        if slot.is_empty() {
+            self.dir.join(id.to_string())
+        } else {
+            self.jail.root().join(slot)
+        }
+    }
+
+    /// A free slot on the disk of `item`, relative to the files root; empty to use the trash
+    /// folder: the item is on the system disk, or its disk takes no folder of ours.
+    async fn slot_beside(&self, item: &Path) -> Result<String, DomainError> {
+        let (root, own) = (self.jail.root().to_owned(), self.dir.clone());
+        let dir = item.parent().unwrap_or(&root).to_owned();
+        let folder = tokio::task::spawn_blocking(move || {
+            let folder = on_disk_of(&root, &dir, &own, TRASH).ok().flatten()?;
+            Some(folder.strip_prefix(&root).ok()?.to_str()?.to_owned())
+        })
+        .await
+        .map_err(|e| DomainError::external("trash", e))?;
+        let Some(folder) = folder else {
+            return Ok(String::new());
+        };
+        let mut bytes = [0u8; 8];
+        getrandom::fill(&mut bytes).map_err(|e| DomainError::external("random source", e))?;
+        Ok(format!("{folder}/{:016x}", u64::from_ne_bytes(bytes)))
+    }
+
+    /// Refuses a deletion that would have to copy the item and fill the system disk.
+    async fn ensure_room_for_copy(&self, from: &Path, bytes: u64) -> Result<(), DomainError> {
+        let (from, dir) = (from.to_owned(), self.dir.clone());
+        tokio::task::spawn_blocking(move || {
+            let device = |path: &Path| std::fs::symlink_metadata(path).map(|meta| meta.dev());
+            if device(&from)? == device(&dir)? {
+                return Ok(());
+            }
+            ensure_room(&dir, bytes, SYSTEM_RESERVE)
+        })
+        .await
+        .map_err(|e| DomainError::external("trash", e))?
+        .map_err(|e: std::io::Error| match e.kind() {
+            std::io::ErrorKind::StorageFull => disk_full(),
+            _ => DomainError::external("trash", e),
+        })
+    }
+
+    /// An item on a disk that is not connected must not be taken for one that is gone.
+    async fn ensure_connected(&self, slot: &Path) -> Result<(), DomainError> {
+        let folder = slot.parent().unwrap_or(&self.dir);
+        if tokio::fs::symlink_metadata(folder).await.is_ok() {
+            return Ok(());
+        }
+        Err(DomainError::conflict(
+            "trash_disk_missing",
+            "the disk of this deleted item is not connected",
+        ))
     }
 
     /// Claims a visible item for this operation; other requests see `NotFound`
     /// until [`LocalTrash::release`] or [`LocalTrash::forget`].
     async fn claim(&self, id: i64) -> Result<Row, DomainError> {
-        sqlx::query_as::<_, Row>(
-            "UPDATE files_trash SET pending = ? WHERE id = ? AND pending = 0 \
-             RETURNING id, original_path, name, kind, size_bytes, trashed_at",
-        )
+        sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(format!(
+            "UPDATE files_trash SET pending = ? WHERE id = ? AND pending = 0 RETURNING {COLUMNS}"
+        )))
         .bind(self.run)
         .bind(id)
         .fetch_optional(&self.db)
@@ -106,13 +165,18 @@ impl LocalTrash {
     /// item, dropped when it does not (the move never happened or had finished).
     /// A slot that cannot be checked keeps its row and fails the listing.
     async fn recover_interrupted(&self) -> Result<(), DomainError> {
-        let stale: Vec<i64> = sqlx::query_scalar("SELECT id FROM files_trash WHERE pending NOT IN (0, ?)")
-            .bind(self.run)
-            .fetch_all(&self.db)
-            .await
-            .map_err(db_error)?;
-        for id in stale {
-            let sql = match tokio::fs::symlink_metadata(self.slot(id)).await {
+        let stale: Vec<(i64, String)> =
+            sqlx::query_as("SELECT id, slot FROM files_trash WHERE pending NOT IN (0, ?)")
+                .bind(self.run)
+                .fetch_all(&self.db)
+                .await
+                .map_err(db_error)?;
+        for (id, slot) in stale {
+            let slot = self.slot(id, &slot);
+            if self.ensure_connected(&slot).await.is_err() {
+                continue; // decided once its disk is back
+            }
+            let sql = match tokio::fs::symlink_metadata(&slot).await {
                 Ok(_) => "UPDATE files_trash SET pending = 0 WHERE id = ? AND pending NOT IN (0, ?)",
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                     "DELETE FROM files_trash WHERE id = ? AND pending NOT IN (0, ?)"
@@ -144,11 +208,17 @@ impl LocalTrash {
         Ok(())
     }
 
-    async fn restore_claimed(&self, id: i64, path: &RelativePath) -> Result<PathBuf, DomainError> {
+    async fn restore_claimed(
+        &self,
+        id: i64,
+        slot: &Path,
+        path: &RelativePath,
+    ) -> Result<PathBuf, DomainError> {
+        self.ensure_connected(slot).await?;
         self.make_parents(path).await?;
         let target = self.jail.location(path).await?;
         ensure_free(&target, path).await?;
-        match move_path(&self.slot(id), &target).await {
+        match move_path(slot, &target).await {
             Ok(()) => {}
             // The item is back in place; only leftovers in the slot remain.
             Err(MoveError::SourceLeft(e)) => tracing::warn!(id, error = %e, "trash slot not fully removed"),
@@ -175,6 +245,10 @@ impl Trash for LocalTrash {
         } else {
             meta.len()
         };
+        let slot = self.slot_beside(&from).await?;
+        if slot.is_empty() {
+            self.ensure_room_for_copy(&from, size_bytes).await?;
+        }
         let trashed_at = SystemTime::now();
         let secs = trashed_at
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -192,8 +266,8 @@ impl Trash for LocalTrash {
         // The row first: its AUTOINCREMENT id names the slot and is never reused.
         // It stays pending (hidden, unclaimable) until the item sits in its slot.
         let id: i64 = sqlx::query_scalar(
-            "INSERT INTO files_trash (original_path, name, kind, size_bytes, trashed_at, pending) \
-             VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO files_trash (original_path, name, kind, size_bytes, trashed_at, pending, slot) \
+             VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
         .bind(path.as_str())
         .bind(&item.name)
@@ -201,10 +275,11 @@ impl Trash for LocalTrash {
         .bind(i64::try_from(size_bytes).unwrap_or(i64::MAX))
         .bind(i64::try_from(secs).unwrap_or(i64::MAX))
         .bind(self.run)
+        .bind(&slot)
         .fetch_one(&self.db)
         .await
         .map_err(db_error)?;
-        match move_path(&from, &self.slot(id)).await {
+        match move_path(&from, &self.slot(id, &slot)).await {
             Ok(()) => {}
             Err(MoveError::NotMoved(e)) => {
                 self.forget(id).await?;
@@ -223,10 +298,9 @@ impl Trash for LocalTrash {
 
     async fn list(&self) -> Result<Vec<TrashItem>, DomainError> {
         self.recover_interrupted().await?;
-        sqlx::query_as::<_, Row>(
-            "SELECT id, original_path, name, kind, size_bytes, trashed_at FROM files_trash \
-             WHERE pending = 0 ORDER BY trashed_at DESC, id DESC",
-        )
+        sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLUMNS} FROM files_trash WHERE pending = 0 ORDER BY trashed_at DESC, id DESC"
+        )))
         .fetch_all(&self.db)
         .await
         .map_err(db_error)?
@@ -236,9 +310,10 @@ impl Trash for LocalTrash {
     }
 
     async fn restore(&self, id: i64) -> Result<Entry, DomainError> {
-        let item = self.claim(id).await?.into_item()?;
-        let path = item.original_path;
-        match self.restore_claimed(id, &path).await {
+        let row = self.claim(id).await?;
+        let slot = self.slot(id, &row.slot);
+        let path = row.into_item()?.original_path;
+        match self.restore_claimed(id, &slot, &path).await {
             Ok(target) => {
                 self.forget(id).await?;
                 entry_at(&target, path).await
@@ -251,8 +326,11 @@ impl Trash for LocalTrash {
     }
 
     async fn purge(&self, id: i64) -> Result<(), DomainError> {
-        self.claim(id).await?;
-        let slot = self.slot(id);
+        let slot = self.slot(id, &self.claim(id).await?.slot);
+        if let Err(e) = self.ensure_connected(&slot).await {
+            self.release(id).await?;
+            return Err(e);
+        }
         let removed = tokio::task::spawn_blocking(move || remove_any(&slot))
             .await
             .map_err(|e| DomainError::external("files", e));
@@ -435,6 +513,55 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(pending, [f.trash.run, f.trash.run]);
+    }
+
+    /// The files root on another disk than the data folder, as with an external drive.
+    #[tokio::test]
+    async fn an_item_of_another_disk_stays_on_it() {
+        let disk = tempfile::tempdir_in("/dev/shm").unwrap();
+        let data = tempfile::tempdir().unwrap();
+        fs::create_dir(disk.path().join("films")).unwrap();
+        fs::write(disk.path().join("films/a.mkv"), "film").unwrap();
+        let bin = data.path().join("trash");
+        let trash = LocalTrash::open(disk.path(), bin.clone(), db::memory().await.unwrap()).unwrap();
+
+        let item = trash.put(&p("films/a.mkv")).await.unwrap();
+        let kept = disk.path().join(".lar-trash");
+        assert_eq!(fs::read_dir(&kept).unwrap().count(), 1);
+        assert_eq!(
+            fs::read_dir(&bin).unwrap().count(),
+            0,
+            "nothing on the system disk"
+        );
+        // It is not reachable as a file.
+        assert!(matches!(
+            trash.put(&p(".lar-trash")).await,
+            Err(DomainError::NotFound(_))
+        ));
+
+        // Unplugged: the item stays listed, and is neither restored nor forgotten.
+        let away = disk.path().join("away");
+        fs::rename(&kept, &away).unwrap();
+        for refused in [trash.restore(item.id).await.map(drop), trash.purge(item.id).await] {
+            assert!(matches!(refused, Err(DomainError::Rule { .. })), "{refused:?}");
+        }
+        trash.claim(item.id).await.unwrap();
+        let next_run = LocalTrash {
+            run: trash.run + 2,
+            ..trash.clone()
+        };
+        assert!(next_run.list().await.unwrap().is_empty());
+        fs::rename(&away, &kept).unwrap();
+        assert_eq!(next_run.list().await.unwrap().len(), 1);
+
+        next_run.restore(item.id).await.unwrap();
+        assert_eq!(
+            fs::read_to_string(disk.path().join("films/a.mkv")).unwrap(),
+            "film"
+        );
+        let again = next_run.put(&p("films/a.mkv")).await.unwrap();
+        next_run.purge(again.id).await.unwrap();
+        assert_eq!(fs::read_dir(&kept).unwrap().count(), 0);
     }
 
     #[tokio::test]

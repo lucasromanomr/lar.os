@@ -6,8 +6,11 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use rustix::fs::{CWD, RenameFlags, renameat_with};
+use rustix::io::Errno;
 
-use super::jail::remove_any;
+use super::disk_folder::ensure_room;
+use super::jail::{remove_any, tree_size};
+use crate::staging::StagingDir;
 
 /// Why [`move_path`] failed, and so what the source looks like now.
 #[derive(Debug)]
@@ -42,36 +45,34 @@ pub(super) async fn move_path(from: &Path, to: &Path) -> Result<(), MoveError> {
 }
 
 /// `rename` that refuses to replace an existing `to`, even one that appears
-/// after the caller checked.
-fn rename_noreplace(from: &Path, to: &Path) -> io::Result<()> {
-    renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE).map_err(|e| {
-        if e == rustix::io::Errno::INVAL {
-            no_replace_refused()
-        } else {
-            e.into()
+/// after the caller checked, where the filesystem can promise that.
+///
+/// Cloud drives, FAT and some network folders do not know the flag. There the check and the
+/// rename are two steps, and an item created in that instant is replaced; without this nothing
+/// could be moved or uploaded to them.
+pub(crate) fn rename_noreplace(from: &Path, to: &Path) -> io::Result<()> {
+    match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+        Err(Errno::INVAL | Errno::NOSYS | Errno::OPNOTSUPP) => {
+            match std::fs::symlink_metadata(to) {
+                Ok(_) => return Err(io::ErrorKind::AlreadyExists.into()),
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                Err(_) => {}
+            }
+            // An invalid move (a folder into itself) fails here too.
+            std::fs::rename(from, to)
         }
-    })
-}
-
-/// `EINVAL` from a no-replace rename: the filesystem lacks the flag (FAT,
-/// exFAT, older FUSE) or the move itself is invalid (a folder into itself).
-/// A plain rename could overwrite an item that appears after a check, so the
-/// move fails closed instead.
-fn no_replace_refused() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::Unsupported,
-        "rename refused: the filesystem cannot rename without replacing, or the move is invalid",
-    )
+        other => other.map_err(Into::into),
+    }
 }
 
 fn copy_then_remove(from: &Path, to: &Path) -> Result<(), MoveError> {
     let parent = to.parent().unwrap_or(Path::new("/"));
+    tree_size(from)
+        .and_then(|bytes| ensure_room(parent, bytes, 0))
+        .map_err(MoveError::NotMoved)?;
     // The copy grows inside a private folder (mode 0700) next to `to`; only this
     // operation ever writes there, and dropping it removes nothing else.
-    let staging = tempfile::Builder::new()
-        .prefix(".lar-move-")
-        .tempdir_in(parent)
-        .map_err(MoveError::NotMoved)?;
+    let staging = StagingDir::create(".lar-move-", parent).map_err(MoveError::NotMoved)?;
     let copy: PathBuf = staging.path().join("item");
     copy_tree(from, &copy).map_err(MoveError::NotMoved)?;
     rename_noreplace(&copy, to).map_err(MoveError::NotMoved)?;
@@ -102,7 +103,6 @@ pub(super) fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
 mod tests {
     use std::fs;
 
-    use super::super::jail::tree_size;
     use super::*;
 
     #[test]
@@ -162,13 +162,12 @@ mod tests {
     }
 
     #[test]
-    fn an_invalid_no_replace_rename_fails_closed() {
+    fn a_folder_never_moves_into_itself() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("dir");
         fs::create_dir(&dir).unwrap();
-        // Moving a folder into itself is one way to get EINVAL on any filesystem.
-        let err = rename_noreplace(&dir, &dir.join("inside")).unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::Unsupported);
+        // The same EINVAL a filesystem without no-replace renames answers.
+        assert!(rename_noreplace(&dir, &dir.join("inside")).is_err());
         assert!(dir.is_dir());
         assert!(!dir.join("inside").exists());
     }

@@ -3533,6 +3533,8 @@
   "errors.historyRangeInvalid": "Esse período não está disponível. Escolha a última hora, dia ou semana.",
   "errors.storeSourceKindInvalid": "Escolha um catálogo com arquivos Compose, manifestos YAML ou definições JSON.",
   "errors.uploadTooLarge": "O arquivo está maior do que o informado no início do envio. Envie de novo.",
+  "errors.filesDiskFull": "Não há espaço livre suficiente no disco.",
+  "errors.trashDiskMissing": "O disco deste item apagado não está conectado. Conecte o disco e tente de novo.",
   "notifications.event.agentApprovalRequested.title": "{token} espera a sua aprovação",
   "notifications.event.agentApprovalRequested.body": "Pede para fazer uma mudança ({method} {path}). Responda em Ajustes › Agentes e API em até 10 minutos.",
   "settings.energy.ups": "Nobreak",

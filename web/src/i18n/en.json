@@ -3533,6 +3533,8 @@
   "errors.historyRangeInvalid": "This period is not available. Choose the last hour, day or week.",
   "errors.storeSourceKindInvalid": "Choose a catalog with Compose files, YAML manifests or JSON definitions.",
   "errors.uploadTooLarge": "The file is larger than announced when the upload started. Upload it again.",
+  "errors.filesDiskFull": "There is not enough free space on the disk.",
+  "errors.trashDiskMissing": "The disk of this deleted item is not connected. Connect it and try again.",
   "notifications.event.agentApprovalRequested.title": "{token} is waiting for your approval",
   "notifications.event.agentApprovalRequested.body": "It asks to make a change ({method} {path}). Answer in Settings › Agents & API within 10 minutes.",
   "settings.energy.ups": "UPS",

@@ -43,14 +43,10 @@ impl AppendUpload {
         if !session.is_complete() {
             return Ok(UploadProgress::Partial(session));
         }
-        let target = &session.target;
         let bytes = self.sessions.read(id).await?;
-        // The bytes are copied into the files root rather than renamed: the uploads folder may sit
-        // on another disk. The session stays when this fails, so the client can retry the move.
-        let entry = self
-            .store
-            .upload(&target.dir, &target.name, target.overwrite, bytes)
-            .await?;
+        let staged = self.sessions.staged(id).await;
+        // The session stays when this fails, so the client can retry the move.
+        let entry = self.store.publish(&session.target, staged, bytes).await?;
         self.sessions.remove(id).await?;
         Ok(UploadProgress::Done(entry))
     }
