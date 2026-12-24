@@ -77,9 +77,9 @@ use lar_api::volumes::VolumesState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
 use lar_application::cloudflare::{
     AppAddressTunnel, CleanupAppPublicNames, ConnectTunnel, DisableAppAddresses, EditAppAddress,
-    EnableAppAddresses, GetAppAddressSetup, GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications,
-    PreviewAppAddressLabel, PreviewAppAddresses, PublicationResources, Publish, RemoveTunnel,
-    ResolveTunnelHost, RestoreTunnel, SetAutoNewApps, SetTunnel, TunnelLock, Unpublish,
+    EnableAppAddresses, ForgetCloudflare, GetAppAddressSetup, GetAppAddresses, GetTunnel, ListAppPublicHosts,
+    ListPublications, PreviewAppAddressLabel, PreviewAppAddresses, PublicationResources, Publish,
+    RemoveTunnel, ResolveTunnelHost, RestoreTunnel, SetAutoNewApps, SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
 use lar_application::gateway::{
@@ -421,10 +421,6 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     });
     let transfer_db = db.clone();
     let (account, users_state) = account_wiring::build(db, hasher.clone(), clock.clone());
-    let (factory_reset, restart) =
-        factory_reset_wiring::build(&config, users.clone(), hasher.clone(), &apps.runtime, &shutdown);
-    let settings_transfer =
-        settings_transfer_wiring::build(transfer_db, &config.data_dir, Arc::new(restart.clone()));
     let authenticate = Authenticate::new(sessions.clone(), clock.clone());
     let login = Login::new(
         users.clone(),
@@ -492,6 +488,22 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         proxy_trust.clone(),
         tunnel_lock.clone(),
     );
+    let (factory_reset, restart) = factory_reset_wiring::build(
+        &config,
+        users.clone(),
+        hasher.clone(),
+        &apps.runtime,
+        ForgetCloudflare::new(
+            tunnel_store.clone(),
+            connector.clone(),
+            proxy_trust.clone(),
+            tunnel_lock.clone(),
+            cloudflare_credential.clone(),
+        ),
+        &shutdown,
+    );
+    let settings_transfer =
+        settings_transfer_wiring::build(transfer_db, &config.data_dir, Arc::new(restart.clone()));
     let edit_app_address = EditAppAddress::new(app_address_tunnel.clone(), app_address_names);
     let gateway_state = GatewayState {
         app_access: app_access.clone(),

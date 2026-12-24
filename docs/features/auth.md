@@ -36,6 +36,7 @@ Errors follow the common format `{ "error": "...", "code": "..." }`.
 
 ## Rules and edge cases
 - First access works only once: if any account already exists, `setup` answers 409, even with two requests arriving at the same time.
+- `setup` is refused with 403 `setup_needs_local_network` when the request came through Cloudflare (it carries `CF-Connecting-IP` or `CF-Ray`, which Cloudflare always adds). The first account is created on the server's own network.
 - A failed login gives the same response for a nonexistent user and a wrong password, and spends the same hashing time in both cases, so it does not reveal which names exist.
 - Attempt limit: 5 failures from the same network within 15 minutes block new logins from it (429) until the oldest failure leaves the window. A network is one IPv4 address or one IPv6 /64, because a single connection can use any address of its /64. A successful login clears the failures on that account only.
 - Shared limit for the internet: 30 failures within 15 minutes from all unknown internet networks together pause password sign-ins from every one of them, and the administrators get one `sign_in_blocked_internet` notification. Private, loopback and VPN (`100.64.0.0/10`) addresses are never part of it, nor is a network a right password came from in the last 30 days, so nobody outside can keep the owner out of the house. From a new network during a pause, use a passkey or wait.

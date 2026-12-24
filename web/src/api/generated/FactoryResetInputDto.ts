@@ -7,4 +7,8 @@ export type FactoryResetInputDto = {
 /**
  * The signed-in user's password, asked again before erasing everything.
  */
-password: string, };
+password: string, 
+/**
+ * Also erase the old state and earlier factory reset backups, instead of keeping them.
+ */
+eraseBackup?: boolean, };

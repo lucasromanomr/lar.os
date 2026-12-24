@@ -5,6 +5,9 @@
 #   sudo /opt/lar/uninstall.sh --purge    # also deletes settings and data
 #   /opt/lar/uninstall.sh --dry-run       # print every action, change nothing
 #
+# Also removes the Cloudflare connector, LarOS's own container; a LarOS installed again over the
+# kept data starts it again.
+#
 # Never touches the previous installation, Docker apps or anything outside the paths above. With
 # the trial settings, the Files root is /var/lib/lar/files, so --purge deletes
 # what was uploaded through LarOS; with LAR_FILES_ROOT=/DATA it does not touch /DATA.
@@ -55,6 +58,17 @@ if [[ -f /etc/systemd/system/lar.service ]]; then
   run systemctl reset-failed lar 2>/dev/null || true
 fi
 run rm -rf /opt/lar
+
+# The connector would go on publishing this machine without LarOS behind it, and the next
+# installation would be on the internet before its first account exists.
+if command -v docker >/dev/null; then
+  connector=$(timeout -k 2 20 docker ps -aq --filter label=lar.component=cloudflare-tunnel </dev/null 2>/dev/null) || connector=lar-cloudflared
+  if [[ -n $connector ]]; then
+    # shellcheck disable=SC2086 # one id per word
+    run timeout -k 2 60 docker rm -f $connector ||
+      echo "warning: the Cloudflare connector is still there; run: docker rm -f lar-cloudflared" >&2
+  fi
+fi
 
 if [[ $PURGE -eq 1 ]]; then
   run rm -rf /etc/lar /var/lib/lar

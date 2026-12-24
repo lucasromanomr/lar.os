@@ -117,6 +117,8 @@ sudo /opt/lar/uninstall.sh --purge  # also removes settings and data
 
 `--purge` first stops LarOS (and stops there if it does not stop, so a mount it is still making cannot appear later), then refuses to go on while anything is mounted at or under `/var/lib/lar` (disks or shares mounted through LarOS), because deleting the folder would delete their contents. Unmount and run it again. The uninstaller preserves the previous installation.
 
+Both forms remove the Cloudflare connector, the one container that belongs to LarOS itself. Without `--purge` the tunnel stays saved, and a LarOS installed again over the same data starts the connector on its own.
+
 ## Trial settings
 
 `/etc/lar/lar.env` starts as:

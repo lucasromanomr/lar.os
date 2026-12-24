@@ -5,6 +5,6 @@
  */
 export type FactoryResetDto = { 
 /**
- * Folder under the data folder's `backups/` that keeps the old state.
+ * Folder under the data folder's `backups/` that keeps the old state; none when it is erased.
  */
-backup: string, };
+backup: string | null, };

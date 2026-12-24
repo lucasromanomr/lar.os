@@ -153,6 +153,10 @@ impl CloudflareCredential for AcmeStore {
         *self.token.lock().unwrap() = Some(t.clone());
         Ok(())
     }
+    async fn forget(&self) -> Result<(), DomainError> {
+        *self.token.lock().unwrap() = None;
+        Ok(())
+    }
     async fn status(&self) -> Result<CredentialStatus, DomainError> {
         Ok(self
             .token()

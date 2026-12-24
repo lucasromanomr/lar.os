@@ -46,6 +46,9 @@ impl CloudflareCredentialStore for CredentialStorage {
         *self.0.lock().unwrap() = SavedCredential::None;
         Ok(())
     }
+    async fn clear(&self) -> Result<(), DomainError> {
+        self.clear_grant().await
+    }
 }
 
 pub(crate) struct Provider {

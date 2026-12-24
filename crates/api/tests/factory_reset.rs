@@ -11,11 +11,18 @@ use axum::http::{Request, StatusCode, header};
 use axum::{Extension, Router};
 use http_body_util::BodyExt;
 use lar_api::factory_reset::{self, FactoryResetState};
+use lar_application::cloudflare::{ForgetCloudflare, TunnelLock};
 use lar_application::factory_reset::{FactoryReset, FactoryResetPorts};
+use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
 use lar_domain::apps::{AppId, AppRepository, ComposeLine, ComposeProject, ComposeRunner, InstalledApp};
 use lar_domain::auth::{Credentials, Password, PasswordHasher, User, UserRepository, Username};
-use lar_domain::factory_reset::{BackupName, ResetStager, ServerRestart};
+use lar_domain::certificates::ApiToken;
+use lar_domain::cloudflare::{
+    CloudflareCredential, CloudflareDisplayName, ConnectorState, CredentialStatus, SavedCredential,
+    SavedTunnel, TunnelConnector, TunnelStore, TunnelToken,
+};
+use lar_domain::factory_reset::{BackupName, OldState, ResetStager, ServerRestart};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -97,12 +104,62 @@ impl ComposeRunner for Compose {
     }
 }
 
+/// A server that never connected to Cloudflare.
+struct NoCloudflare;
+
+#[async_trait]
+impl TunnelStore for NoCloudflare {
+    async fn load_saved(&self) -> Result<Option<SavedTunnel>, DomainError> {
+        Ok(None)
+    }
+    async fn save_connection(
+        &self,
+        _: &TunnelToken,
+        _: Option<&CloudflareDisplayName>,
+        _: bool,
+    ) -> Result<(), DomainError> {
+        unimplemented!()
+    }
+    async fn clear(&self) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl TunnelConnector for NoCloudflare {
+    async fn state(&self) -> Result<ConnectorState, DomainError> {
+        Ok(ConnectorState::Absent)
+    }
+    async fn start(&self, _: &TunnelToken) -> Result<(), DomainError> {
+        unimplemented!()
+    }
+    async fn stop(&self) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl CloudflareCredential for NoCloudflare {
+    async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
+        Ok(None)
+    }
+    async fn status(&self) -> Result<CredentialStatus, DomainError> {
+        Ok(SavedCredential::None.status())
+    }
+    async fn replace_key(&self, _: &ApiToken) -> Result<(), DomainError> {
+        unimplemented!()
+    }
+    async fn forget(&self) -> Result<(), DomainError> {
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 struct Stager(AtomicUsize);
 
 #[async_trait]
 impl ResetStager for Stager {
-    async fn stage(&self) -> Result<BackupName, DomainError> {
+    async fn stage(&self, _: OldState) -> Result<BackupName, DomainError> {
         self.0.fetch_add(1, Ordering::SeqCst);
         BackupName::parse("factory-reset-20261211T000000Z")
     }
@@ -123,6 +180,13 @@ fn app(stager: Arc<Stager>, restart: Arc<Restart>) -> Router {
         hasher: Arc::new(Hasher),
         apps: Arc::new(NoApps),
         compose: Arc::new(Compose::default()),
+        cloudflare: ForgetCloudflare::new(
+            Arc::new(NoCloudflare),
+            Arc::new(NoCloudflare),
+            ProxyTrust::default(),
+            TunnelLock::default(),
+            Arc::new(NoCloudflare),
+        ),
         stager,
         restart,
     });
@@ -165,6 +229,18 @@ async fn the_right_password_stages_the_reset_and_restarts() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("the server was never restarted");
+}
+
+#[tokio::test]
+async fn erasing_the_backup_too_names_no_folder() {
+    let (stager, restart) = (Arc::new(Stager::default()), Arc::new(Restart::default()));
+    let (status, body) = post(
+        app(stager, restart),
+        json!({ "password": PASSWORD, "eraseBackup": true }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(body, json!({ "backup": null }));
 }
 
 #[tokio::test]

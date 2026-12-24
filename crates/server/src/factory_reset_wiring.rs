@@ -7,6 +7,7 @@ use std::time::Duration;
 use anyhow::Context;
 use lar_api::factory_reset::FactoryResetState;
 use lar_application::apps::AppsRuntime;
+use lar_application::cloudflare::ForgetCloudflare;
 use lar_application::factory_reset::{FactoryReset, FactoryResetPorts};
 use lar_domain::auth::{PasswordHasher, UserRepository};
 use lar_infrastructure::factory_reset::{DataDirReset, RestartSignal, apply_pending};
@@ -21,7 +22,7 @@ pub fn apply_at_boot(config: &Config) -> anyhow::Result<()> {
     let backup =
         apply_pending(&config.data_dir, &[&config.files_root]).context("finish the factory reset")?;
     if let Some(backup) = backup {
-        tracing::warn!(backup = %backup.display(), "factory reset done: starting with no accounts, settings or apps");
+        tracing::warn!(backup = %backup.display(), "factory reset done (old state in the backup folder, unless it was erased too): starting with no accounts, settings or apps");
     }
     Ok(())
 }
@@ -32,6 +33,7 @@ pub fn build(
     users: Arc<dyn UserRepository>,
     hasher: Arc<dyn PasswordHasher>,
     apps: &AppsRuntime,
+    cloudflare: ForgetCloudflare,
     shutdown: &CancellationToken,
 ) -> (FactoryResetState, RestartSignal) {
     let restart = RestartSignal::new(shutdown.clone());
@@ -40,6 +42,7 @@ pub fn build(
         hasher,
         apps: apps.repo.clone(),
         compose: apps.compose.clone(),
+        cloudflare,
         stager: Arc::new(DataDirReset::new(&config.data_dir)),
         restart: Arc::new(restart.clone()),
     });

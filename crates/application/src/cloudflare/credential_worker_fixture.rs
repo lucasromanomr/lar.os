@@ -106,6 +106,9 @@ impl CloudflareCredentialStore for Store {
         *self.value.lock().unwrap() = SavedCredential::None;
         Ok(())
     }
+    async fn clear(&self) -> Result<(), DomainError> {
+        self.clear_grant().await
+    }
 }
 
 #[derive(Default)]

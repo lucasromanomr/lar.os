@@ -14,6 +14,8 @@ pub async fn open(path: &Path) -> Result<SqlitePool, DomainError> {
         .filename(path)
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
+        // A deleted token or password hash is overwritten, not left in a free page.
+        .pragma("secure_delete", "ON")
         .foreign_keys(true);
     connect(options, 5).await
 }
