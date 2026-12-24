@@ -12,6 +12,7 @@ pub(super) const CONFIRMED: super::AppAddressConsent = super::AppAddressConsent 
     expose_apps: true,
     change_ingress: true,
     create_name: false,
+    auto_new_apps: true,
 };
 
 const ORIGIN: &str = "http://127.0.0.1:3000";
@@ -73,6 +74,7 @@ async fn creates_one_wildcard_and_cleans_it_up_without_touching_specific_names()
     let saved = w.addresses.load().await.unwrap().unwrap();
     assert_eq!(saved.scope.laros_name(), &chosen);
     assert_eq!(saved.tunnel_id, ID);
+    assert!(saved.auto_new_apps);
     assert!(saved.created_ingress && saved.dns_record_id.is_some());
 
     disable(&w).execute(false).await.unwrap();
@@ -81,6 +83,30 @@ async fn creates_one_wildcard_and_cleans_it_up_without_touching_specific_names()
     assert_eq!(has_wildcard(&w), (false, false));
     assert_eq!(w.api.record_names(), [chosen.as_str()]);
     assert_eq!(w.api.ingress.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn manual_activation_creates_the_wildcard_and_keeps_the_option_on_retry() {
+    let (w, chosen, _) = published("lar.example.com").await;
+    enable(&w)
+        .execute(
+            &chosen,
+            None,
+            None,
+            false,
+            super::AppAddressConsent {
+                auto_new_apps: false,
+                ..CONFIRMED
+            },
+        )
+        .await
+        .unwrap();
+    enable(&w)
+        .execute(&chosen, None, None, false, CONFIRMED)
+        .await
+        .unwrap();
+    assert!(!w.addresses.load().await.unwrap().unwrap().auto_new_apps);
+    assert_eq!(has_wildcard(&w), (true, true));
 }
 
 #[tokio::test]
@@ -154,7 +180,16 @@ async fn activation_undoes_only_owned_resources_at_each_failed_write() {
         }
         assert!(
             enable(&w)
-                .execute(&chosen, None, None, false, CONFIRMED)
+                .execute(
+                    &chosen,
+                    None,
+                    None,
+                    false,
+                    super::AppAddressConsent {
+                        auto_new_apps: false,
+                        ..CONFIRMED
+                    }
+                )
                 .await
                 .is_err(),
             "{step}"

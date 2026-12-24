@@ -20,7 +20,7 @@ use crate::{error::ApiError, gateway::CloudflareRequest};
 pub struct EnableAppAddressesBody {
     /// The chosen public LarOS name.
     pub hostname: String,
-    /// Confirms that installed apps become reachable through LarOS sign-in.
+    /// Confirms that enabled addresses become reachable through LarOS sign-in.
     #[serde(default)]
     pub confirm_exposure: bool,
     /// Confirms replacing the origin of a hand-made ingress rule, when applicable.
@@ -29,6 +29,9 @@ pub struct EnableAppAddressesBody {
     /// Allows publishing a new LarOS name during this activation.
     #[ts(optional)]
     pub create_name: Option<bool>,
+    /// Automatically assign addresses to eligible apps. Defaults to true.
+    #[ts(optional)]
+    pub auto_new_apps: Option<bool>,
 }
 
 /// Enables the wildcard. Only the gateway's extension establishes tunnel provenance.
@@ -58,6 +61,7 @@ pub(super) async fn handle(
                 expose_apps: body.confirm_exposure,
                 change_ingress: body.confirm_adoption,
                 create_name: body.create_name.unwrap_or(false),
+                auto_new_apps: body.auto_new_apps.unwrap_or(true),
             },
         )
         .await?;

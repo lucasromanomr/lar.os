@@ -6,6 +6,8 @@ mod credential;
 mod fixture;
 #[path = "app_addresses/names.rs"]
 mod names;
+#[path = "app_addresses/new_apps.rs"]
+mod new_apps;
 
 use super::*;
 use fixture::{body_with, browser, layers, published, request, send_request};
@@ -15,6 +17,7 @@ use lar_domain::api_tokens::{ApiTokenLifetime, ApiTokenName, ApiTokenScope};
 use lar_domain::auth::Role;
 
 const PATH: &str = "/api/v1/cloudflare/app-addresses";
+const NEW_APPS: &str = "/api/v1/cloudflare/app-addresses/new-apps";
 const SETUP: &str = "/api/v1/cloudflare/app-addresses/setup";
 const PREVIEW: &str =
     "/api/v1/cloudflare/app-addresses/setup/preview?hostname=lar.example.com&zone=example.com";
@@ -39,6 +42,7 @@ async fn members_cannot_read_or_change_app_addresses() {
         ("PUT", names::LABEL),
         ("DELETE", names::LABEL),
         ("PUT", names::ENABLED),
+        ("PUT", NEW_APPS),
         ("POST", names::LABEL_PREVIEW),
     ] {
         let (status, body) =
@@ -62,6 +66,7 @@ async fn trial_refuses_listing_setup_preview_and_mutation() {
         ("PUT", names::LABEL),
         ("DELETE", names::LABEL),
         ("PUT", names::ENABLED),
+        ("PUT", NEW_APPS),
         ("POST", names::LABEL_PREVIEW),
     ] {
         let (status, body) =
@@ -244,6 +249,7 @@ async fn api_tokens_cannot_list_preview_or_edit_addresses() {
             ("PUT", names::LABEL),
             ("DELETE", names::LABEL),
             ("PUT", names::ENABLED),
+            ("PUT", NEW_APPS),
             ("POST", names::LABEL_PREVIEW),
         ] {
             let req = Request::builder().uri(path).method(method).header(
@@ -267,6 +273,7 @@ async fn app_address_routes_require_a_browser_session() {
         ("PUT", names::LABEL),
         ("DELETE", names::LABEL),
         ("PUT", names::ENABLED),
+        ("PUT", NEW_APPS),
         ("POST", names::LABEL_PREVIEW),
     ] {
         let req = Request::builder()
