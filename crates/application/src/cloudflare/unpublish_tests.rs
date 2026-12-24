@@ -132,7 +132,7 @@ async fn credential_or_tunnel_read_errors_leave_the_publication_and_its_owned_ro
         *w.tokens.1.lock().unwrap() = credential_error;
         *w.tunnels.fail_load().lock().unwrap() = !credential_error;
         assert!(unpublish(&w).execute(p.id).await.is_err());
-        assert_eq!(w.publications.list().await.unwrap(), [p.clone()]);
+        assert_eq!(w.publications.list().await.unwrap(), std::slice::from_ref(&p));
         assert_eq!(w.routes.all().len(), 2);
         assert_eq!(w.api.record_names(), ["app.example.com"]);
         assert_eq!(w.api.ingress.lock().unwrap().len(), 1);
