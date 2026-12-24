@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::ssh::{SshService, SshStatus};
 
-use super::command::{output, run};
 use super::tailnet_rule::{INSIDE, OUTSIDE, RULE, denies_everyone};
+use crate::command::{output, run};
 
 /// How long `systemctl` may take to start, stop or reload the service.
 const SYSTEMCTL_LIMIT: Duration = Duration::from_secs(30);

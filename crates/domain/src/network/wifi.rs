@@ -81,12 +81,6 @@ pub enum WifiSecurity {
     Enterprise,
 }
 
-impl WifiSecurity {
-    pub fn needs_password(self) -> bool {
-        self != Self::Open
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WifiBand {
     Ghz2_4,

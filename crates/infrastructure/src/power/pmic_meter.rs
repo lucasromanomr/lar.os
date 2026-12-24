@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::power::{MeterValue, PowerMeter, PowerSource};
 
-use super::command::run;
+use crate::command::run;
 
 const LIMIT: Duration = Duration::from_secs(5);
 

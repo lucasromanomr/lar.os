@@ -24,8 +24,8 @@ fn world(short: bool) -> (tempfile::TempDir, FfmpegThumbnailer) {
     );
     test_script::write(&script, &body);
     let mut thumbnailer = FfmpegThumbnailer::open(&root, dir.path().join("cache")).unwrap();
-    thumbnailer.program = script;
-    thumbnailer.as_nobody = false;
+    thumbnailer.drawer.program = script;
+    thumbnailer.drawer.as_nobody = false;
     (dir, thumbnailer)
 }
 
@@ -113,7 +113,7 @@ async fn real_ffmpeg_draws_a_generated_video_when_installed() {
         return; // no ffmpeg here: the stand-in tests cover the logic
     }
     let mut thumbnailer = FfmpegThumbnailer::open(dir.path(), dir.path().join("cache")).unwrap();
-    thumbnailer.as_nobody = false;
+    thumbnailer.drawer.as_nobody = false;
     let jpeg = thumbnailer
         .frame(&p("t.mp4"), ThumbnailSource::Video)
         .await

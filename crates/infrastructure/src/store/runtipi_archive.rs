@@ -9,7 +9,7 @@ use lar_domain::DomainError;
 use lar_domain::store::{Catalog, StoreApp};
 
 use super::runtipi_app::{self, RuntipiFiles};
-use super::store_archive::parts;
+use super::store_archive::{apps_only, parts};
 
 /// The kind of file of an app, from its path: (`<...>/apps/<id>`, which).
 fn app_file(path: &str) -> Option<(String, &'static str)> {
@@ -81,20 +81,7 @@ pub(crate) fn into_catalog(
             Err(reason) => tracing::info!(app = dir.as_str(), %reason, "JSON catalog app skipped"),
         }
     }
-    if apps.is_empty() {
-        return Err(DomainError::external(
-            "app catalog",
-            "this catalog has no app LarOS can run",
-        ));
-    }
-    Ok(Catalog::new(
-        apps,
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        fetched_at,
-        etag,
-    ))
+    apps_only(apps, etag, fetched_at)
 }
 
 #[cfg(test)]

@@ -107,7 +107,7 @@ docs/features/files.md            feature description in our own words
 6. **Registration** (the only shared files; touch only your line):
    - `crates/api/src/state.rs`: a field `pub <feature>: crate::<feature>::<Feature>State`.
    - `crates/api/src/lib.rs`: `pub mod <feature>;` and a `.nest("/api/v1/<feature>", <feature>::routes(state.<feature>))` inside the `protect(...)` group (routes that need a session).
-   - `crates/server/src/main.rs`: building the `<Feature>State`.
+   - `crates/server/src/<feature>_wiring.rs`: building the `<Feature>State`; `main.rs` only calls it.
    - `crates/*/src/lib.rs`: `pub mod <feature>;`.
    - Root `Cargo.toml`: new dependencies in `[workspace.dependencies]`, alphabetical within the block.
    - Migrations: timestamps must be unique across branches; check `origin/main` before naming one.
