@@ -6,6 +6,7 @@ mod delete_route;
 mod list_routes;
 mod open_gate_session;
 mod proxy_trust;
+mod prune_orphan_routes;
 mod resolve_route;
 mod update_route;
 
@@ -20,5 +21,6 @@ pub use delete_route::DeleteRoute;
 pub use list_routes::ListRoutes;
 pub use open_gate_session::OpenGateSession;
 pub use proxy_trust::ProxyTrust;
+pub use prune_orphan_routes::PruneOrphanRoutes;
 pub use resolve_route::ResolveRoute;
 pub use update_route::UpdateRoute;

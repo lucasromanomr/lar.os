@@ -8,6 +8,9 @@ use std::time::Duration;
 use lar_domain::DomainError;
 use tokio::process::Command;
 
+/// How long removing stale locks may take.
+const UNLOCK_LIMIT: Duration = Duration::from_secs(300);
+
 /// Use the same executable lookup for the availability probe and the work it enables.
 pub(super) fn system_command(program: &Path) -> Command {
     let mut command = Command::new(program);
@@ -39,6 +42,11 @@ impl Output {
     /// restic 0.17 exits 12 on a wrong password; older ones say it on stderr.
     pub fn wrong_password(&self) -> bool {
         self.code == Some(12) || self.stderr.contains("wrong password")
+    }
+
+    /// restic 0.17 exits 11 when another process holds the repository; older ones say it on stderr.
+    fn locked(&self) -> bool {
+        self.code == Some(11) || self.stderr.contains("repository is already locked")
     }
 
     /// A failure as an error carrying restic's last message.
@@ -101,7 +109,32 @@ impl Restic<'_> {
         command
     }
 
+    /// Runs restic, clearing a lock left by a restic that was killed (a power cut, a restart).
+    /// `unlock` removes only locks whose process is gone or that stopped being refreshed, so a
+    /// repository really in use stays locked and the first failure stands.
     pub(super) async fn invoke(
+        &self,
+        args: &[&str],
+        limit: Option<Duration>,
+        source: Option<&Path>,
+        rclone: Option<&Path>,
+    ) -> Result<Output, DomainError> {
+        let out = self.invoke_once(args, limit, source, rclone).await?;
+        if !out.locked() {
+            return Ok(out);
+        }
+        tracing::warn!("restic: the repository is locked; removing stale locks");
+        if !self
+            .invoke_once(&["unlock"], Some(UNLOCK_LIMIT), None, rclone)
+            .await?
+            .ok()
+        {
+            return Ok(out);
+        }
+        self.invoke_once(args, limit, source, rclone).await
+    }
+
+    async fn invoke_once(
         &self,
         args: &[&str],
         limit: Option<Duration>,

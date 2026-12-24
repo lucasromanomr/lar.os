@@ -5,9 +5,10 @@ use std::path::PathBuf;
 
 use lar_domain::DomainError;
 use lar_domain::backups::SnapshotId;
-use rustix::fs::{CWD, RenameFlags, renameat_with};
 
 use super::restic_command::Restic;
+use crate::files::moving::rename_noreplace;
+use crate::staging::StagingDir;
 
 pub(super) async fn restore(
     restic: &Restic<'_>,
@@ -23,14 +24,10 @@ pub(super) async fn restore(
     }
 
     // A private sibling keeps the last rename on the same filesystem.
-    let temp = tokio::task::spawn_blocking(move || {
-        tempfile::Builder::new()
-            .prefix(".lar-restore-")
-            .tempdir_in(parent)
-    })
-    .await
-    .map_err(io)?
-    .map_err(io)?;
+    let temp = tokio::task::spawn_blocking(move || StagingDir::create(".lar-restore-", &parent))
+        .await
+        .map_err(io)?
+        .map_err(io)?;
     let staging = temp.path().join("copy");
     let restored = restic
         .ok(
@@ -49,8 +46,8 @@ pub(super) async fn restore(
         let _staging_directory = temp;
         restored?;
         // An entry created after the initial check is kept intact.
-        renameat_with(CWD, staging, CWD, target, RenameFlags::NOREPLACE).map_err(|error| {
-            if error == rustix::io::Errno::EXIST {
+        rename_noreplace(&staging, &target).map_err(|error| {
+            if error.kind() == io::ErrorKind::AlreadyExists {
                 exists(&name)
             } else {
                 io(error)

@@ -1,6 +1,8 @@
 //! Resumable uploads: a large file arrives in parts, and a part lost to a dropped connection is
 //! sent again from where the server stopped, instead of starting the whole file over.
 
+use std::path::PathBuf;
+
 use async_trait::async_trait;
 
 use super::{ByteStream, FileName, RelativePath};
@@ -73,6 +75,10 @@ pub trait UploadSessions: Send + Sync {
     ) -> Result<UploadSession, DomainError>;
     /// Reads back everything received, to move it into place.
     async fn read(&self, id: &UploadId) -> Result<ByteStream, DomainError>;
+    /// Where the bytes are on disk, when they are in a file of their own.
+    async fn staged(&self, _id: &UploadId) -> Option<PathBuf> {
+        None
+    }
     /// Forgets the upload and deletes its bytes; nothing happens when it is already gone.
     async fn remove(&self, id: &UploadId) -> Result<(), DomainError>;
 }

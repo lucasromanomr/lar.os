@@ -12,6 +12,8 @@ use lar_domain::files::RelativePath;
 
 use super::restic_command::{Restic, wrong_password};
 use super::{restic_json, restic_recovery, restic_restore_folder, restic_verify, swap};
+use crate::files::disk_folder;
+use crate::staging::Note;
 
 /// Short commands (version, key check, listing); copies, restores and
 /// pruning have no limit.
@@ -75,6 +77,15 @@ impl ResticEngine {
         self.real(&repo.folder, false).await
     }
 }
+
+/// LarOS's hidden folders in the files: deleted items, unfinished uploads and copies.
+const OWN_FOLDERS: [&str; 5] = [
+    disk_folder::TRASH,
+    disk_folder::UPLOADS,
+    ".lar-move-*",
+    ".lar-upload-*",
+    ".lar-import-*",
+];
 
 /// Restic treats exclude arguments as glob patterns; quote metacharacters in paths.
 pub(super) fn literal_pattern(path: &Path) -> String {
@@ -153,6 +164,10 @@ impl BackupEngine for ResticEngine {
         if matches!(subject, Subject::Files | Subject::AppSettings(_)) {
             args.push("--one-file-system".into());
         }
+        for own in OWN_FOLDERS {
+            args.push("--exclude".into());
+            args.push(own.into());
+        }
         for exclude in excludes {
             args.push("--exclude".into());
             args.push(literal_pattern(exclude));
@@ -228,6 +243,10 @@ impl BackupEngine for ResticEngine {
         for path in paths {
             let staging = swap::staging_for(path, stamp).ok_or(DomainError::Forbidden)?;
             let (target, include) = (staging.display().to_string(), path.display().to_string());
+            let noted = staging.clone();
+            let note = tokio::task::spawn_blocking(move || Note::about(&noted))
+                .await
+                .map_err(|e| DomainError::external("restore", e))?;
             let restored = restic
                 .ok(
                     &[
@@ -245,6 +264,8 @@ impl BackupEngine for ResticEngine {
                 let _ = tokio::fs::remove_dir_all(&staging).await;
                 return Err(e);
             }
+            // From here on a leftover may be the only complete copy in reach: it is kept.
+            drop(note);
             swap::swap_in(path, &swap::restored_in(&staging, path), &staging, stamp)
                 .await
                 .map_err(|e| DomainError::external("restore", format!("{}: {e}", path.display())))?;

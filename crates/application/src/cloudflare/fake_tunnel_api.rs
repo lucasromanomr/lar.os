@@ -11,8 +11,7 @@ use lar_domain::cloudflare::{
 };
 use lar_domain::gateway::Hostname;
 
-/// Zone `example.com`, an in-memory ingress list and DNS records. A host name
-/// in `fail_ingress` makes `add_ingress` fail, to exercise the undo path.
+/// In-memory API for the `example.com` zone.
 #[derive(Default)]
 pub struct FakeApi {
     pub ingress: Mutex<Vec<(String, String)>>,
@@ -30,18 +29,6 @@ pub struct FakeApi {
     pub rewrites_host: Mutex<bool>,
     pub clients: Mutex<Option<usize>>,
 }
-
-impl FakeApi {
-    pub fn record_names(&self) -> Vec<String> {
-        self.records
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|(n, _)| n.clone())
-            .collect()
-    }
-}
-
 #[async_trait]
 impl TunnelApi for FakeApi {
     async fn zones(&self, _: &ApiToken) -> Result<Vec<Zone>, DomainError> {
@@ -85,8 +72,23 @@ impl TunnelApi for FakeApi {
         ingress.push((hostname.to_owned(), service.to_owned()));
         Ok(())
     }
-    async fn remove_ingress(&self, _: &ApiToken, _: &TunnelToken, hostname: &str) -> Result<(), DomainError> {
-        self.ingress.lock().unwrap().retain(|(h, _)| h != hostname);
+    async fn remove_ingress(
+        &self,
+        _: &ApiToken,
+        _: &TunnelToken,
+        hostname: &str,
+        service: &str,
+    ) -> Result<(), DomainError> {
+        if *self.missing_remote_tunnel.lock().unwrap() {
+            return Err(DomainError::NotFound("tunnel".into()));
+        }
+        if *self.fail_ingress_remove.lock().unwrap() {
+            return Err(DomainError::Unavailable("cloudflare"));
+        }
+        let mut rules = self.ingress.lock().unwrap();
+        if rules.iter().filter(|(h, _)| h == hostname).count() == 1 {
+            rules.retain(|(h, s)| h != hostname || s != service);
+        }
         Ok(())
     }
     async fn ingress(&self, _: &ApiToken, _: &TunnelToken) -> Result<Vec<IngressRule>, DomainError> {
@@ -153,8 +155,8 @@ impl TunnelApi for FakeApi {
         tunnel: &TunnelToken,
         edit: &NewIngress,
     ) -> Result<(), DomainError> {
-        let (name, _) = edit.after.split_once(' ').unwrap();
-        self.remove_ingress(token, tunnel, name).await?;
+        let (name, service) = edit.after.split_once(' ').unwrap();
+        self.remove_ingress(token, tunnel, name, service).await?;
         assert_eq!(edit.before, Some(format!("{:?}", self.ingress.lock().unwrap())));
         Ok(())
     }
@@ -238,6 +240,20 @@ impl TunnelApi for FakeApi {
             .iter()
             .find(|(n, _)| n == name)
             .map(|(_, r)| r.clone()))
+    }
+    async fn record_by_id(
+        &self,
+        _: &ApiToken,
+        _: &str,
+        id: &str,
+    ) -> Result<(String, DnsRecord), DomainError> {
+        self.records
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(_, r)| r.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound("record".into()))
     }
     async fn records_at(&self, _: &ApiToken, _: &str, name: &str) -> Result<Vec<DnsRecord>, DomainError> {
         Ok(self

@@ -58,3 +58,15 @@ it("explains that a pasted key stays saved and hides remote removal for a reused
   await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith(false));
   expect(forget).not.toHaveBeenCalled();
 });
+
+it("identifies the failed DNS record and leaves the tunnel and sign-in alone", async () => {
+  const host = "notes.example.com";
+  vi.spyOn(cloudflareApi, "removeTunnel").mockRejectedValue(new ApiError(503, "cloudflare_tunnel_dns_delete_failed", "ignored", { host }));
+  const forget = vi.spyOn(cloudflareApi, "forgetOAuth");
+  const { onRemoved } = draw();
+  fireEvent.click(screen.getByRole("switch"));
+  fireEvent.click(screen.getByRole("button", { name: t("cloudflareConnect.disconnect") }));
+  expect((await screen.findByRole("alert")).textContent).toBe(t("errors.cloudflareTunnelDnsDeleteFailed", { host }));
+  expect(forget).not.toHaveBeenCalled();
+  expect(onRemoved).not.toHaveBeenCalled();
+});

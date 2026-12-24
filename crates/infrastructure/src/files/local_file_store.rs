@@ -1,17 +1,23 @@
 use std::io::SeekFrom;
-use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
+use futures_util::StreamExt;
 use lar_domain::DomainError;
 use lar_domain::files::{
-    ByteRange, ByteStream, Download, Entry, FileName, FileStore, RelativePath, UploadTagScope,
+    ByteRange, ByteStream, Download, Entry, FileName, FileStore, RelativePath, UploadTagScope, UploadTarget,
 };
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio_util::io::{ReaderStream, StreamReader};
 
+use super::disk_folder::is_private;
 use super::jail::{Jail, ensure_free, entry_at, entry_from, io_error};
 use super::moving::move_path;
+use super::publishing::Destination;
+use crate::staging::StagingDir;
+
+/// Name of an upload inside its staging folder.
+const STAGED: &str = "file";
 
 /// Chunk size of downloads: large enough for video, small enough for a Pi.
 const CHUNK: usize = 64 * 1024;
@@ -77,6 +83,9 @@ impl FileStore for LocalFileStore {
             let Some(name) = item.file_name().to_str().and_then(|n| FileName::parse(n).ok()) else {
                 continue;
             };
+            if is_private(Path::new(name.as_str())) {
+                continue;
+            }
             let path = dir.child(&name);
             // DirEntry::metadata does not follow symlinks, so links list as links.
             match item.metadata().await {
@@ -128,67 +137,44 @@ impl FileStore for LocalFileStore {
         overwrite: bool,
         body: ByteStream,
     ) -> Result<Entry, DomainError> {
-        let real_dir = self.jail.real_dir(dir).await?;
-        let rule = self
-            .allowed_scope(dir, &real_dir)
-            .map(|scope| (scope, name.clone()));
-        let path = dir.child(name);
-        let target = real_dir.join(name.as_str());
-        let replaced = match tokio::fs::symlink_metadata(&target).await {
-            Ok(meta) if meta.is_dir() => return Err(DomainError::Conflict(format!("{path} is a folder"))),
-            Ok(_) if !overwrite => return Err(DomainError::Conflict(format!("{path} already exists"))),
-            Ok(meta) if meta.is_file() => Some(meta),
-            _ => None,
-        };
-
+        let to = self.destination(dir, name, overwrite).await?;
         // Stage on the destination filesystem so publication is atomic. The
         // directory stays private even after the finished file gets its mode.
-        let (staging, temp) = tokio::task::spawn_blocking(move || {
-            let staging = tempfile::Builder::new()
-                .prefix(".lar-upload-")
-                .permissions(std::fs::Permissions::from_mode(0o700))
-                .tempdir_in(real_dir)?;
-            let temp = tempfile::NamedTempFile::new_in(staging.path())?;
-            Ok::<_, std::io::Error>((staging, temp))
+        let real_dir = to.dir.clone();
+        let (staging, std_file) = tokio::task::spawn_blocking(move || {
+            let staging = StagingDir::create(".lar-upload-", &real_dir)?;
+            let file = std::fs::File::create_new(staging.path().join(STAGED))?;
+            Ok::<_, std::io::Error>((staging, file))
         })
         .await
         .map_err(|e| DomainError::external("files", e))?
         .map_err(|e| io_error(e, dir))?;
-        let std_file = temp.as_file().try_clone().map_err(|e| io_error(e, &path))?;
         let mut file = tokio::fs::File::from_std(std_file);
-        let mut reader = StreamReader::new(body);
+        let mut reader = StreamReader::new(body.map(|chunk| chunk.map_err(from_client)));
         tokio::io::copy(&mut reader, &mut file)
             .await
-            .map_err(|e| DomainError::external("upload", e))?;
-        file.flush().await.map_err(|e| io_error(e, &path))?;
+            .map_err(|e| copy_error(e, &to))?;
+        file.flush().await.map_err(|e| to.error(e))?;
         drop(file);
+        self.finish(to, staging.path().join(STAGED), Some(staging)).await
+    }
 
-        let to = target.clone();
-        tokio::task::spawn_blocking(move || {
-            let _staging = staging;
-            let uploaded = temp.as_file();
-            if let Some(old) = &replaced {
-                keep_owner_and_mode(uploaded, old);
-            } else {
-                // Setting the final mode explicitly keeps uploads readable
-                // when the service uses a private umask for its own data.
-                uploaded.set_permissions(std::fs::Permissions::from_mode(0o644))?;
+    async fn publish(
+        &self,
+        target: &UploadTarget,
+        staged: Option<PathBuf>,
+        body: ByteStream,
+    ) -> Result<Entry, DomainError> {
+        if let Some(staged) = staged {
+            let to = self
+                .destination(&target.dir, &target.name, target.overwrite)
+                .await?;
+            if same_disk(&staged, &to.dir).await {
+                return self.finish(to, staged, None).await;
             }
-            if let Some((scope, name)) = rule {
-                super::upload_tags::tag_staged(&to, uploaded, &name, scope, replaced.is_some());
-            }
-            uploaded.sync_all()?;
-            if overwrite {
-                temp.persist(to)
-            } else {
-                temp.persist_noclobber(to)
-            }
-            .map_err(|e| e.error)
-        })
-        .await
-        .map_err(|e| DomainError::external("files", e))?
-        .map_err(|e| io_error(e, &path))?;
-        entry_at(&target, path).await
+        }
+        self.upload(&target.dir, &target.name, target.overwrite, body)
+            .await
     }
 
     async fn create_dir(&self, path: &RelativePath) -> Result<Entry, DomainError> {
@@ -236,22 +222,54 @@ impl FileStore for LocalFileStore {
     }
 }
 
-/// A replaced file keeps its owner and permissions (an edited script stays executable, a
-/// file of a Samba user stays theirs). Best effort: without the rights to change the owner,
-/// the new file keeps LarOS's.
-fn keep_owner_and_mode(new: &std::fs::File, old: &std::fs::Metadata) {
+impl LocalFileStore {
+    /// Publishes `staged`; `staging`, its folder when there is one, goes away afterwards.
+    async fn finish(
+        &self,
+        to: Destination,
+        staged: PathBuf,
+        staging: Option<StagingDir>,
+    ) -> Result<Entry, DomainError> {
+        let (target, path) = (to.target.clone(), to.path.clone());
+        tokio::task::spawn_blocking(move || {
+            let _staging = staging;
+            to.publish(&staged).map_err(|e| to.error(e))
+        })
+        .await
+        .map_err(|e| DomainError::external("files", e))??;
+        entry_at(&target, path).await
+    }
+}
+
+/// Marks an error of the connection, so it is not taken for one of the disk.
+fn from_client(e: std::io::Error) -> std::io::Error {
+    std::io::Error::other(e)
+}
+
+fn copy_error(e: std::io::Error, to: &Destination) -> DomainError {
+    if e.kind() == std::io::ErrorKind::Other {
+        DomainError::external("upload", e)
+    } else {
+        to.error(e)
+    }
+}
+
+/// Whether a rename from `file` into `dir` can work.
+async fn same_disk(file: &Path, dir: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let _ = std::os::unix::fs::fchown(new, Some(old.uid()), Some(old.gid()));
-    let _ = new.set_permissions(std::fs::Permissions::from_mode(old.mode() & 0o777));
+    match tokio::try_join!(tokio::fs::metadata(file), tokio::fs::metadata(dir)) {
+        Ok((file, dir)) => file.dev() == dir.dev(),
+        Err(_) => false,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::os::unix::fs::symlink;
+    use std::os::unix::fs::{PermissionsExt, symlink};
 
     use bytes::Bytes;
-    use futures_util::{StreamExt, stream};
+    use futures_util::stream;
     use lar_domain::files::EntryKind;
 
     use super::*;

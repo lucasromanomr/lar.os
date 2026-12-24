@@ -36,6 +36,7 @@ pub fn build(
     data_dir: &Path,
     web_dir: &Path,
     settings: Arc<dyn SettingsStore>,
+    backups: Arc<lar_application::backups::Activity>,
     shutdown: CancellationToken,
 ) -> anyhow::Result<(UpdatesState, JoinHandle<()>)> {
     let feed = match repo {
@@ -73,7 +74,7 @@ pub fn build(
         return Ok((state, tokio::spawn(async {})));
     }
     let check = state.check.clone();
-    let auto = AutoInstallUpdate::new(deps);
+    let auto = AutoInstallUpdate::new(deps, backups);
     let task = tokio::spawn(run(
         move || {
             let check = check.clone();
@@ -83,7 +84,7 @@ pub fn build(
             let auto = auto.clone();
             async move {
                 match auto.execute(SystemTime::now()).await {
-                    Ok(Some(pending)) => pending.run().await,
+                    Ok(Some(due)) => due.run().await,
                     Ok(None) => {}
                     Err(e) => tracing::warn!(error = %e, "automatic update not started"),
                 }
