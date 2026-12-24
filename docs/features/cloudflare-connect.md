@@ -108,7 +108,9 @@ LarOS checks that the new credential can read it before replacing the old one.
 If tunnel setup fails after the grant is saved, retry Connect.
 
 The hosted callback clears the authorization parameters from the address bar.
-It forwards them in a fragment only to canonical private or local addresses.
+It forwards them in a fragment only to canonical private or local addresses,
+and hands over an authorization code only after showing that address and
+getting a click. A refused consent goes back without the extra step.
 For any other address it offers a string to paste in the LarOS session that
 started sign-in. The local redirect path, `/connect/cloudflare`, clears the
 fragment before the app starts and submits the response once. When returning
@@ -116,7 +118,8 @@ to the tab that started sign-in, the dialog offers a field for a copied
 response. If the LarOS session expired, sign in to LarOS and start a new
 Cloudflare attempt. The private-address check limits where the callback can
 send data, but another device on the same private network could still be the
-destination. Only complete a sign-in you started.
+destination, which is why the page asks. Only complete a sign-in you started,
+and check that the address shown is your server.
 
 LarOS saves the access token, rotating refresh token, their timing, and whether
 the grant needs reconnection. A full backup of the database includes this

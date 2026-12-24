@@ -52,6 +52,19 @@ impl AppAddressStore for AddressSettings {
         Ok(())
     }
 
+    async fn activate(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {
+        self.save(settings).await
+    }
+
+    async fn set_auto_new_apps(&self, enabled: bool) -> Result<(), DomainError> {
+        let mut row = self.0.lock().unwrap();
+        let settings = row
+            .as_mut()
+            .ok_or_else(|| DomainError::conflict("app_address_feature_off", "turn on app addresses first"))?;
+        settings.auto_new_apps = enabled;
+        Ok(())
+    }
+
     async fn clear(&self) -> Result<(), DomainError> {
         *self.0.lock().unwrap() = None;
         Ok(())

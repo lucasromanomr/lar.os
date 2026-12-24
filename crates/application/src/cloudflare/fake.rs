@@ -125,6 +125,19 @@ impl AppAddressStore for FakeAddressStore {
         Ok(())
     }
 
+    async fn activate(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {
+        self.save(settings).await
+    }
+
+    async fn set_auto_new_apps(&self, enabled: bool) -> Result<(), DomainError> {
+        let mut row = self.state.lock().unwrap();
+        let settings = row
+            .as_mut()
+            .ok_or_else(|| DomainError::conflict("app_address_feature_off", "turn on app addresses first"))?;
+        settings.auto_new_apps = enabled;
+        Ok(())
+    }
+
     async fn clear(&self) -> Result<(), DomainError> {
         if *self.fail_clear.lock().unwrap() {
             return Err(DomainError::external("sqlite", "delete failed"));

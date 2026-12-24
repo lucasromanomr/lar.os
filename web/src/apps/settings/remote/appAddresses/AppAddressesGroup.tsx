@@ -13,6 +13,7 @@ import { addressErrorKey } from "./addressErrors";
 import type { Resource } from "../../useResource";
 import styles from "../Remote.module.css";
 import type { ReadResult } from "./addressResource";
+import { AutoAddressChoice } from "./AutoAddressChoice";
 import { ExposureNotice } from "./ExposureNotice";
 
 type Props = {
@@ -25,6 +26,7 @@ type Props = {
 /** Switch and current addresses next to the Cloudflare connection. */
 export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
   const [confirm, setConfirm] = useState(false);
+  const [autoAtSetup, setAutoAtSetup] = useState(true);
   const [chosen, setChosen] = useState("");
   const action = useAction(addressErrorKey);
   const paths = new Map(useAppsOverview().data?.apps.map((app) => [app.id, app.webPath]));
@@ -42,16 +44,20 @@ export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
   const toggle = () => {
     action.clearError();
     if (!enabled && !hasPublication) onSetup();
-    else setConfirm(true);
+    else { setAutoAtSetup(true); setConfirm(true); }
   };
 
   const save = async () => {
     const done = await action.run("change", async () => {
       if (enabled) await appAddressesApi.disable();
       else if (selected) await appAddressesApi.enable({ hostname: selected.hostname,
-        confirmExposure: true, confirmAdoption: selected.handMade });
+        confirmExposure: true, confirmAdoption: selected.handMade, autoNewApps: autoAtSetup });
     });
     if (done) { setConfirm(false); onChanged(); }
+  };
+
+  const changeDefault = async (next: boolean) => {
+    if (await action.run("new-apps", () => appAddressesApi.setAutoNewApps({ enabled: next }))) onChanged();
   };
 
   return <ListGroup anchor="appAddresses.title" title={t("appAddresses.title")}
@@ -60,6 +66,11 @@ export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
       subtitle={description ?? undefined}
       trailing={<Toggle checked={enabled} label={t("appAddresses.switch")}
         disabled={busy || (!ready && !enabled) || (ready && !state.data)} onChange={toggle} />} />
+    {value?.enabled && <ListRow multiline title={t("appAddresses.autoNewApps")}
+      subtitle={t("appAddresses.autoNewAppsHint")}
+      trailing={<Toggle checked={value.autoNewApps} label={t("appAddresses.autoNewApps")}
+        disabled={busy || confirm} onChange={(next) => void changeDefault(next)} />} />}
+    {!confirm && action.error && <ListRow multiline title={<span role="alert" className={styles.error}>{action.error}</span>} />}
     {!state.data && !state.failed && <ListRow title={<Spinner label={t("appAddresses.loading")} />} />}
     {displayError && <ListRow multiline title={<span role="alert" className={styles.error}>{displayError}</span>}
       trailing={<Button size="sm" onClick={() => void state.reload()}>{t("common.retry")}</Button>} />}
@@ -83,6 +94,7 @@ export function AppAddressesGroup({ state, ready, onSetup, onChanged }: Props) {
           {choices.length > 1 && selected ? <Select label={t("appAddresses.name")} value={selected.hostname} onChange={setChosen} disabled={busy}
             options={choices.map((choice) => ({ label: choice.hostname, value: choice.hostname }))} />
             : selected && <p><AddressHostname hostname={selected.hostname} /></p>}
+          <AutoAddressChoice checked={autoAtSetup} disabled={busy} onChange={setAutoAtSetup} />
           <ExposureNotice service={selected?.handMade ? selected.service : undefined} />
         </>}
         {action.error && <p className={styles.error} role="alert">{action.error}</p>}

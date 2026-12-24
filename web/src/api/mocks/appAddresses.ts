@@ -3,8 +3,8 @@ import type { AppAddressSetupDto } from "../generated/AppAddressSetupDto";
 import type { AppDto } from "../generated/AppDto";
 import type { AppsOverviewDto } from "../generated/AppsOverviewDto";
 import type { PublicationDto } from "../generated/PublicationDto";
-import { addressScenario, mockAddressScenario, mockAddressZone } from "./appAddressScenario";
-import { mockAddressEdit, mockAddressRows } from "./appAddressRows";
+import { addressScenario, guidedAddressSetup, manualAddressList, mockAddressScenario, mockAddressZone } from "./appAddressScenario";
+import { mockAddressEdit, mockAddressRows, mockDisableInstalledAddresses, mockInstallAddress } from "./appAddressRows";
 import { failure, json, noContent } from "./respond";
 
 const params = new URLSearchParams(globalThis.location?.search);
@@ -17,7 +17,14 @@ let mockPublications: readonly PublicationDto[] = [];
 export function setMockAddressPublications(publications: readonly PublicationDto[]): void {
   mockPublications = publications;
 }
-let chosen: string | null = params.get("mockAddresses") === "on" || (mockAddressScenario && addressScenario !== "addresses-off") ? NAME : null;
+let chosen: string | null = params.get("mockAddresses") === "on" ||
+  (mockAddressScenario && addressScenario !== "addresses-off" && !guidedAddressSetup) ? NAME : null;
+let autoNewApps = !manualAddressList;
+
+/** Applies the install default at completion so later setting changes leave this app alone. */
+export function recordMockAppAddress(id: string): void {
+  mockInstallAddress(id, !chosen || autoNewApps);
+}
 
 type SetupInput = { tunnel: boolean; token: boolean; publications: readonly PublicationDto[]; publish: (name: string) => void; apps: () => AppDto[] };
 
@@ -41,7 +48,7 @@ export function mockAppAddressRoute(method: string, url: URL, body: Record<strin
     const setup: AppAddressSetupDto = { missingTunnel: !input.tunnel, missingToken: !input.token,
       zones: input.tunnel && input.token ? [
         { zone: "example.com", supported: true, proposal },
-        { zone: "other.example.com", supported: true, proposal: { kind: "new", hostname: "laros.other.example.com" } },
+        ...(guidedAddressSetup ? [] : [{ zone: "other.example.com", supported: true, proposal: { kind: "new" as const, hostname: "laros.other.example.com" } }]),
       ] : [] };
     return json(200, setup);
   }
@@ -49,22 +56,32 @@ export function mockAppAddressRoute(method: string, url: URL, body: Record<strin
     return json(200, examples(url.searchParams.get("hostname") ?? NAME, url.searchParams.get("zone") ?? "example.com"));
   }
   const zone = mockAddressZone(chosen);
-  const apps = mockAddressRows(input.apps(), chosen, input.publications);
+  const inventory = input.apps();
+  if (url.pathname === `${base}/new-apps` && method === "PUT") {
+    if (!chosen) return failure(409, "app_address_feature_off", "App addresses are off");
+    if (typeof body.enabled !== "boolean") return failure(400, "invalid", "Expected an enabled setting");
+    autoNewApps = body.enabled;
+    return noContent();
+  }
+  const apps = mockAddressRows(inventory, chosen, input.publications);
   if (url.pathname !== base) return mockAddressEdit(method, url.pathname, body, apps, zone);
   if (method === "DELETE") { chosen = null; return noContent(); }
   if (method === "PUT") {
     if (!body.confirmExposure) return failure(400, "app_addresses_confirmation_required", "Confirmation required");
     const name = String(body.hostname);
+    if (chosen === name) return noContent();
     if (!published.some((item) => item.hostname === name)) {
       if (name === MANUAL && !body.confirmAdoption) return json(400, { code: "app_addresses_adoption_confirmation_required", params: { host: name } });
       if (name !== MANUAL && !body.createName) return failure(400, "app_addresses_name_not_published", "Name not published");
       input.publish(name);
     }
     chosen = name;
+    autoNewApps = body.autoNewApps !== false;
+    if (!autoNewApps) mockDisableInstalledAddresses(inventory);
     return noContent();
   }
   const state: AppAddressesDto = {
-    enabled: chosen !== null, chosen, zone,
+    enabled: chosen !== null, autoNewApps: chosen ? autoNewApps : true, chosen, zone,
     apps, handMadeKnown: input.token && input.tunnel && addressScenario !== "addresses-unknown",
     choices: chosen ? [{ hostname: chosen, handMade: false, service: null }] : [
       ...published.map((item) => ({ hostname: item.hostname, handMade: false, service: null })),
