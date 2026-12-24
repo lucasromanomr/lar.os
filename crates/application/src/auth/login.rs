@@ -142,19 +142,21 @@ impl Login {
 #[cfg(test)]
 mod tests {
     use std::net::Ipv4Addr;
-    use std::sync::Mutex;
+    use std::sync::{LazyLock, Mutex};
 
     use super::super::sign_in_limits::WINDOW;
     use super::*;
-    use crate::auth::fakes::Fakes;
+    use crate::auth::fakes::{Fakes, random_password};
 
+    static PASSWORD: LazyLock<String> = LazyLock::new(random_password);
+    static WRONG: LazyLock<String> = LazyLock::new(random_password);
     const HOME: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 0, 10));
     const OTHER: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 168, 0, 11));
 
     #[tokio::test]
     async fn right_password_signs_in() {
-        let f = Fakes::with_user("lucas", "secret-pass").await;
-        let outcome = f.login().execute("LUCAS", "secret-pass", HOME).await.unwrap();
+        let f = Fakes::with_user("lucas", &PASSWORD).await;
+        let outcome = f.login().execute("LUCAS", &PASSWORD, HOME).await.unwrap();
         let LoginOutcome::SignedIn(signed_in) = outcome else {
             panic!("no second factor")
         };
@@ -164,11 +166,11 @@ mod tests {
 
     #[tokio::test]
     async fn wrong_password_and_unknown_user_look_the_same() {
-        let f = Fakes::with_user("lucas", "secret-pass").await;
+        let f = Fakes::with_user("lucas", &PASSWORD).await;
         let login = f.login();
-        let wrong = login.execute("lucas", "nope-nope", HOME).await.unwrap_err();
-        let unknown = login.execute("ghost", "secret-pass", HOME).await.unwrap_err();
-        let invalid = login.execute("!", "secret-pass", HOME).await.unwrap_err();
+        let wrong = login.execute("lucas", &WRONG, HOME).await.unwrap_err();
+        let unknown = login.execute("ghost", &PASSWORD, HOME).await.unwrap_err();
+        let invalid = login.execute("!", &PASSWORD, HOME).await.unwrap_err();
         for err in [wrong, unknown, invalid] {
             assert!(matches!(err, DomainError::Unauthorized));
         }
@@ -176,20 +178,20 @@ mod tests {
 
     #[tokio::test]
     async fn five_failures_lock_the_client_out() {
-        let f = Fakes::with_user("lucas", "secret-pass").await;
+        let f = Fakes::with_user("lucas", &PASSWORD).await;
         let login = f.login();
         for _ in 0..MAX_FAILURES {
-            let err = login.execute("lucas", "wrong-pass", HOME).await.unwrap_err();
+            let err = login.execute("lucas", &WRONG, HOME).await.unwrap_err();
             assert!(matches!(err, DomainError::Unauthorized));
         }
         // Even the right password is refused while locked out.
-        let err = login.execute("lucas", "secret-pass", HOME).await.unwrap_err();
+        let err = login.execute("lucas", &PASSWORD, HOME).await.unwrap_err();
         assert!(matches!(err, DomainError::RateLimited));
         // Another client is not affected.
-        assert!(login.execute("lucas", "secret-pass", OTHER).await.is_ok());
+        assert!(login.execute("lucas", &PASSWORD, OTHER).await.is_ok());
         // The window passes and the client may try again.
         f.clock.advance(WINDOW);
-        assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+        assert!(login.execute("lucas", &PASSWORD, HOME).await.is_ok());
     }
 
     /// Keeps every notification.
@@ -205,11 +207,11 @@ mod tests {
 
     #[tokio::test]
     async fn the_failure_that_starts_a_block_is_reported_once() {
-        let f = Fakes::with_user("lucas", "secret-pass").await;
+        let f = Fakes::with_user("lucas", &PASSWORD).await;
         let inbox = Arc::new(Inbox::default());
         let login = f.login().with_notifier(inbox.clone());
         for _ in 0..MAX_FAILURES + 2 {
-            let _ = login.execute("lucas", "wrong-pass", HOME).await;
+            let _ = login.execute("lucas", &WRONG, HOME).await;
         }
         let sent = inbox.0.lock().unwrap();
         assert_eq!(sent.len(), 1);
@@ -220,23 +222,17 @@ mod tests {
 
     #[tokio::test]
     async fn guessing_from_many_addresses_is_reported_and_stopped() {
-        let f = Fakes::with_user("lucas", "secret-pass").await;
+        let f = Fakes::with_user("lucas", &PASSWORD).await;
         let inbox = Arc::new(Inbox::default());
         let login = f.login().with_notifier(inbox.clone());
         let stranger = |n: usize| IpAddr::V4(Ipv4Addr::new(203, 0, 113, n as u8));
         for n in 0..MAX_UNKNOWN_FAILURES {
-            let err = login
-                .execute("lucas", "wrong-pass", stranger(n))
-                .await
-                .unwrap_err();
+            let err = login.execute("lucas", &WRONG, stranger(n)).await.unwrap_err();
             assert!(matches!(err, DomainError::Unauthorized));
         }
-        let err = login
-            .execute("lucas", "secret-pass", stranger(99))
-            .await
-            .unwrap_err();
+        let err = login.execute("lucas", &PASSWORD, stranger(99)).await.unwrap_err();
         assert!(matches!(err, DomainError::RateLimited));
-        assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+        assert!(login.execute("lucas", &PASSWORD, HOME).await.is_ok());
         let sent = inbox.0.lock().unwrap();
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].code, "sign_in_blocked_internet");
@@ -244,16 +240,16 @@ mod tests {
 
     #[tokio::test]
     async fn success_resets_the_count() {
-        let f = Fakes::with_user("lucas", "secret-pass").await;
+        let f = Fakes::with_user("lucas", &PASSWORD).await;
         let login = f.login();
         for _ in 0..MAX_FAILURES - 1 {
-            let _ = login.execute("lucas", "wrong-pass", HOME).await;
+            let _ = login.execute("lucas", &WRONG, HOME).await;
         }
-        login.execute("lucas", "secret-pass", HOME).await.unwrap();
+        login.execute("lucas", &PASSWORD, HOME).await.unwrap();
         for _ in 0..MAX_FAILURES - 1 {
-            let _ = login.execute("lucas", "wrong-pass", HOME).await;
+            let _ = login.execute("lucas", &WRONG, HOME).await;
         }
-        assert!(login.execute("lucas", "secret-pass", HOME).await.is_ok());
+        assert!(login.execute("lucas", &PASSWORD, HOME).await.is_ok());
     }
 
     #[tokio::test]

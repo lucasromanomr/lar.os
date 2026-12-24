@@ -39,6 +39,12 @@ impl TokenSource for CountingTokens {
     }
 }
 
+/// A password drawn for each run, so no test carries a fixed one.
+pub fn random_password() -> String {
+    use std::hash::{BuildHasher, RandomState};
+    format!("pw-{:016x}", RandomState::new().hash_one(0))
+}
+
 /// "Hashes" by prefixing; good enough to check the use cases call it right.
 #[derive(Debug)]
 pub struct PlainHasher;
