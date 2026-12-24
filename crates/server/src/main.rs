@@ -240,6 +240,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         return migrate::run(backup, &config, db).await;
     }
 
+    lar_infrastructure::staging::recover(config.data_dir.join("staging"))?;
     let store = Arc::new(LocalFileStore::open(&config.files_root)?);
     let share_content = Arc::new(LocalShareContent::new(LocalFileStore::clone(&store)));
     let trash = Arc::new(LocalTrash::open(
@@ -259,7 +260,9 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         apps_dir: config.data_dir.join("apps"),
         db: db.clone(),
         trash: trash.clone(),
-        uploads: Arc::new(LocalUploadSessions::open(&config.data_dir.join("uploads"))?),
+        uploads: Arc::new(
+            LocalUploadSessions::open(&config.data_dir.join("uploads"))?.on_disks_of(&config.files_root)?,
+        ),
         thumbnails: config.data_dir.join("thumbnails"),
         index_status: file_index.status,
         set_index: file_index.set,
