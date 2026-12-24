@@ -24,12 +24,16 @@ pub(super) struct Fixture {
 
 impl Fixture {
     pub async fn new() -> Self {
+        Self::with_scope(LAR, "example.com").await
+    }
+
+    pub async fn with_scope(laros: &str, zone: &str) -> Self {
         let mut h = harness();
         let clock = Arc::new(TestClock::default());
         let sessions = Arc::new(Sessions::default());
         let settings = Arc::new(Settings {
             settings: AppAddressSettings {
-                scope: AppAddressScope::new(host(LAR), host("example.com")).unwrap(),
+                scope: AppAddressScope::new(host(laros), host(zone)).unwrap(),
                 zone_id: "z1".into(),
                 tunnel_id: "t1".into(),
                 origin: "http://127.0.0.1:3000".into(),
@@ -41,7 +45,7 @@ impl Fixture {
             fail: Default::default(),
         });
         let publications = Arc::new(Publications::default());
-        publications.0.lock().unwrap().push(publication(LAR, None));
+        publications.0.lock().unwrap().push(publication(laros, None));
         let apps = Arc::new(Apps::default());
         let authenticate = Authenticate::new(sessions.clone(), clock.clone());
         h.auth.authenticate = authenticate.clone();

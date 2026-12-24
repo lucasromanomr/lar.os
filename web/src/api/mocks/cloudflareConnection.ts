@@ -1,20 +1,20 @@
 import type { CloudflareCredentialDto } from "../generated/CloudflareCredentialDto";
 import type { ConnectTunnelDto } from "../generated/ConnectTunnelDto";
 import type { TunnelDto } from "../generated/TunnelDto";
-import { mockAddressScenario } from "./appAddressScenario";
+import { addressScenario as scenario, mockAddressScenario } from "./appAddressScenario";
 import { mockChosenName } from "./appAddresses";
 import { json, noContent } from "./respond";
 
-const scenario = new URLSearchParams(globalThis.location?.search).get("mockCloudflare");
-const connected = mockAddressScenario || scenario === null || ["connected", "reconnect"].includes(scenario);
+const connected = mockAddressScenario || scenario === null || ["connected", "reconnect", "public-names", "public-names-no-credential"].includes(scenario);
 const oauth = ["oauth", "connected", "reconnect"].includes(scenario ?? "");
+const hasCredential = connected && scenario !== "public-names-no-credential";
 const tunnelId = "example-tunnel";
 
 let tunnel: TunnelDto = {
-  configured: connected, tunnelId: connected ? tunnelId : null, tunnelName: connected ? "LarOS Home" : null,
+  configured: connected, tunnelId: connected ? tunnelId : null, tunnelName: hasCredential ? "LarOS Home" : null,
   accountName: connected ? "Home account" : null, connector: connected ? "running" : "absent",
-  apiTokenConfigured: connected, credential: connected ? (oauth ? "oauth" : "apiKey") : "none",
-  reconnectNeeded: scenario === "reconnect", oauthAvailable: oauth, connections: connected ? 4 : null,
+  apiTokenConfigured: hasCredential, credential: hasCredential ? (oauth ? "oauth" : "apiKey") : "none",
+  reconnectNeeded: scenario === "reconnect", oauthAvailable: oauth, connections: hasCredential ? 4 : null,
   createdByLaros: scenario === "connected" || scenario === "reconnect",
 };
 

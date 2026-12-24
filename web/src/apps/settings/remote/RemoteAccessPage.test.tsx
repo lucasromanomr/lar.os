@@ -123,7 +123,9 @@ it("shows the selected name's unpublish refusal", async () => {
   vi.spyOn(cloudflareApi, "unpublish").mockRejectedValue(new ApiError(409, "app_addresses_name_in_use", "ignored", { host: "laros.example.com" }));
   render(<RemoteAccessPage />);
   fireEvent.click(await screen.findByRole("button", { name: t("settings.remote.unpublishNamed", { name: "laros.example.com" }) }));
-  expect((await screen.findByRole("alert")).textContent?.trim()).toBe(t("errors.appAddressesNameInUse", { host: "laros.example.com" }));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: t("settings.remote.unpublishConfirm") }));
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(t("errors.appAddressesNameInUse", { host: "laros.example.com" }));
 });
 
 it("hands the connected tunnel to the existing setup without creating addresses before confirmation", async () => {

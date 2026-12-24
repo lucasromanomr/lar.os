@@ -3,25 +3,21 @@
 use std::sync::Arc;
 
 use lar_domain::DomainError;
-use lar_domain::cloudflare::{
-    AppAddressStore, CloudflareCredential, PublicationStore, TunnelApi, TunnelStore,
-};
-use lar_domain::gateway::RouteRepository;
+use lar_domain::cloudflare::{AppAddressStore, CloudflareCredential, Publication, TunnelStore};
+use lar_domain::gateway::{Hostname, RouteRepository};
 
-use super::{TunnelLock, publish::credentials};
+use super::{PublicationResources, TunnelLock};
 
-/// Use case: take a publication down. Removes its ingress rule, plus the
-/// `CNAME` and gateway route only when Lar created them. With no token or
-/// tunnel saved any more, only what lives in Lar goes (route, stored entry).
+/// Takes down an unmodified publication, then removes its owned local route and entry.
 #[derive(Clone)]
 pub struct Unpublish {
-    api: Arc<dyn TunnelApi>,
+    pub(super) resources: PublicationResources,
     tokens: Arc<dyn CloudflareCredential>,
     tunnels: Arc<dyn TunnelStore>,
-    publications: Arc<dyn PublicationStore>,
-    routes: Arc<dyn RouteRepository>,
+    pub(super) routes: Arc<dyn RouteRepository>,
     addresses: Arc<dyn AppAddressStore>,
-    lock: TunnelLock,
+    origin: String,
+    pub(super) lock: TunnelLock,
 }
 
 impl std::fmt::Debug for Unpublish {
@@ -31,23 +27,23 @@ impl std::fmt::Debug for Unpublish {
 }
 
 impl Unpublish {
-    /// Shares the tunnel lock so the chosen publication cannot disappear during activation.
+    /// Shares the origin and lock used when publishing a name.
     pub fn new(
-        api: Arc<dyn TunnelApi>,
+        resources: PublicationResources,
         tokens: Arc<dyn CloudflareCredential>,
         tunnels: Arc<dyn TunnelStore>,
-        publications: Arc<dyn PublicationStore>,
         routes: Arc<dyn RouteRepository>,
         addresses: Arc<dyn AppAddressStore>,
+        origin: String,
         lock: TunnelLock,
     ) -> Self {
         Self {
-            api,
+            resources,
             tokens,
             tunnels,
-            publications,
             routes,
             addresses,
+            origin,
             lock,
         }
     }
@@ -56,126 +52,69 @@ impl Unpublish {
     pub async fn execute(&self, id: i64) -> Result<(), DomainError> {
         let _turn = self.lock.acquire().await;
         let publication = self
-            .publications
+            .resources
+            .store
             .list()
             .await?
             .into_iter()
             .find(|p| p.id == id)
             .ok_or_else(|| DomainError::NotFound(format!("publication {id}")))?;
-        if self
-            .addresses
-            .load()
-            .await?
-            .is_some_and(|settings| settings.scope.laros_name() == &publication.hostname)
-        {
+        if self.active_name().await?.as_ref() == Some(&publication.hostname) {
             return Err(DomainError::conflict(
                 "app_addresses_name_in_use",
                 "turn off app addresses before removing the chosen LarOS name",
             )
             .with("host", &publication.hostname));
         }
-        let host = publication.hostname.as_str();
-        if let Ok((token, tunnel)) = credentials(&*self.tokens, &*self.tunnels).await {
-            self.api.remove_ingress(&token, &tunnel, host).await?;
-            if let Some(record) = &publication.dns_record_id {
-                self.api
-                    .delete_record(&token, &publication.zone_id, record)
-                    .await?;
-            }
-        }
+        self.remove_remote(&publication, false).await?;
         if let (Some(route), true) = (publication.route_id, publication.created_route) {
             match self.routes.delete(route).await {
                 Ok(()) | Err(DomainError::NotFound(_)) => {}
                 Err(e) => return Err(e),
             }
         }
-        self.publications.delete(id).await
+        self.resources.store.delete(id).await
+    }
+
+    pub(super) async fn active_name(&self) -> Result<Option<Hostname>, DomainError> {
+        Ok(self
+            .addresses
+            .load()
+            .await?
+            .map(|settings| settings.scope.laros_name().clone()))
+    }
+
+    // The caller holds the tunnel lock and has checked the active LarOS name.
+    pub(super) async fn remove_remote(
+        &self,
+        publication: &Publication,
+        retain_without_credentials: bool,
+    ) -> Result<(), DomainError> {
+        let credential = self.tokens.token().await?;
+        let tunnel = self.tunnels.load().await?;
+        let Some(token) = credential else {
+            if retain_without_credentials && (publication.dns_record_id.is_some() || tunnel.is_some()) {
+                return Err(super::connect_tunnel::missing_token());
+            }
+            return Ok(());
+        };
+        if let Some(tunnel) = &tunnel {
+            match self
+                .resources
+                .api
+                .remove_ingress(&token, tunnel, publication.hostname.as_str(), &self.origin)
+                .await
+            {
+                Ok(()) | Err(DomainError::NotFound(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        self.resources
+            .delete_dns(&token, tunnel.as_ref(), publication)
+            .await
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use lar_domain::gateway::{NewRoute, Upstream};
-
-    use super::super::publish::PublishRequest;
-    use super::super::publish::tests::{World, host, world};
-    use super::*;
-
-    fn unpublish(w: &World) -> Unpublish {
-        Unpublish::new(
-            w.api.clone(),
-            w.tokens.clone(),
-            w.tunnels.clone(),
-            w.publications.clone(),
-            w.routes.clone(),
-            w.addresses.clone(),
-            w.lock.clone(),
-        )
-    }
-
-    #[tokio::test]
-    async fn protects_the_chosen_name_until_app_addresses_are_off() {
-        use super::super::app_address_tests::{CONFIRMED, disable, enable, published};
-
-        let (w, chosen, id) = published("lar.example.com").await;
-        enable(&w)
-            .execute(&chosen, None, None, false, CONFIRMED)
-            .await
-            .unwrap();
-        let error = unpublish(&w).execute(id).await.unwrap_err();
-        assert_eq!(error.code(), Some("app_addresses_name_in_use"));
-        assert_eq!(w.publications.list().await.unwrap()[0].hostname, chosen);
-        assert_eq!(w.api.record_names(), ["lar.example.com", "*.example.com"]);
-        disable(&w).execute(false).await.unwrap();
-        unpublish(&w).execute(id).await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn removes_exactly_what_publishing_created() {
-        let w = world();
-        let app = w
-            .routes
-            .insert(NewRoute {
-                hostname: host("app.lar.local"),
-                target: Upstream::parse("http://127.0.0.1:8080").unwrap(),
-                gate: true,
-                app_id: None,
-            })
-            .await
-            .unwrap();
-        let p = w
-            .publish()
-            .execute(PublishRequest {
-                hostname: host("app.example.com"),
-                route_id: Some(app.id),
-            })
-            .await
-            .unwrap();
-        unpublish(&w).execute(p.id).await.unwrap();
-        assert_eq!(w.routes.all(), vec![app]);
-        assert!(w.api.record_names().is_empty());
-        assert!(w.api.ingress.lock().unwrap().is_empty());
-        assert!(w.publications.0.lock().unwrap().is_empty());
-        assert!(matches!(
-            unpublish(&w).execute(p.id).await,
-            Err(DomainError::NotFound(_))
-        ));
-    }
-
-    #[tokio::test]
-    async fn without_a_tunnel_only_the_local_side_goes() {
-        let w = world();
-        let p = w
-            .publish()
-            .execute(PublishRequest {
-                hostname: host("lar.example.com"),
-                route_id: None,
-            })
-            .await
-            .unwrap();
-        w.tunnels.clear().await.unwrap();
-        unpublish(&w).execute(p.id).await.unwrap();
-        assert!(w.publications.0.lock().unwrap().is_empty());
-        assert_eq!(w.api.record_names(), vec!["lar.example.com".to_owned()]);
-    }
-}
+#[path = "unpublish_tests.rs"]
+pub(super) mod tests;

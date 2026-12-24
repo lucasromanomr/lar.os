@@ -117,3 +117,25 @@ it("uses the switch for subsequent installs and keeps existing apps off", async 
   expect(await getRow("notes-hub")).toMatchObject({ state: "active", hostname: "notes-hub-laros.example.com" });
   expect(await getRow("movie-night")).toMatchObject({ state: "off", hostname: null });
 });
+
+it("gives Photo Vault published names with both kinds of DNS and a hand-made name", async () => {
+  const mock = await backend("addresses-uninstall");
+  const routes = await (await mock.route("GET", "/api/v1/gateway/routes")).json() as { id: number; appId: string }[];
+  const names = await (await mock.route("GET", "/api/v1/cloudflare/publications")).json() as { routeId: number; createdDnsRecord: boolean }[];
+  const ids = new Set(routes.filter((route) => route.appId === "photo-vault").map((route) => route.id));
+  expect(names.filter((name) => ids.has(name.routeId)).map((name) => name.createdDnsRecord)).toEqual([true, false]);
+  expect((await list(mock)).apps.find((app) => app.appId === "photo-vault")?.handMadeHostnames)
+    .toEqual(["direct-photos.example.com"]);
+});
+
+it.each([["public-names", "apiKey"], ["public-names-no-credential", "none"]])(
+  "keeps the orphaned public name in %s with the expected credential", async (scenario, credential) => {
+    const mock = await backend(scenario);
+    expect(await (await mock.route("GET", "/api/v1/cloudflare/tunnel")).json()).toMatchObject({ configured: true, credential });
+    const names = await (await mock.route("GET", "/api/v1/cloudflare/publications")).json() as { routeId: number; hostname: string }[];
+    const routes = await (await mock.route("GET", "/api/v1/gateway/routes")).json() as { id: number }[];
+    const old = names.find((name) => name.hostname === "archive.example.com");
+    expect(old).toBeDefined();
+    expect(routes.some((route) => route.id === old?.routeId)).toBe(false);
+  },
+);

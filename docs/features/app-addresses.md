@@ -28,7 +28,7 @@ Open **Settings → Remote access → App addresses** to see the address and sta
 
 The edit dialog shows the fixed end of the address beside the name and updates the preview as you type. **Back to automatic**, next to the field, restores the app’s automatic address. The footer contains **Cancel** and **Save**. **Save** checks the name and applies it. Update links and apps that used the old address after changing it or turning it off. A successful install shows its address and an **Open** link when app addresses are on and the app has an address.
 
-The editor uses the domain from the saved configuration, including when no automatic address is available. Member details can show the LarOS address for an app the member can access, including from the local network. The local Open action still uses the local app page.
+The editor uses the domain from the saved configuration, including when no automatic address is available. Member details can show the LarOS address for an app the member can access, including from the local network. The local Open action still uses the local app page. The uninstall dialog also lists hand-made names when available. Uninstalling leaves those names on Cloudflare. If a LarOS publication remains after uninstalling, its hostname returns 404 until an enabled gateway route serves it again.
 
 ### Browser mock
 

@@ -13,6 +13,17 @@ use lar_domain::cloudflare::{
 
 pub(super) use super::fake_tunnel_api::FakeApi;
 
+impl FakeApi {
+    pub fn record_names(&self) -> Vec<String> {
+        self.records
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(n, _)| n.clone())
+            .collect()
+    }
+}
+
 pub struct LocalNetwork;
 
 impl NetworkIdentity for LocalNetwork {
@@ -30,7 +41,7 @@ impl NetworkIdentity for LocalNetwork {
 }
 
 #[derive(Default)]
-pub struct FakeStore(Mutex<Option<SavedTunnel>>, Mutex<bool>);
+pub struct FakeStore(Mutex<Option<SavedTunnel>>, Mutex<bool>, Mutex<bool>);
 
 impl FakeStore {
     pub fn with_token(token: TunnelToken) -> Self {
@@ -41,7 +52,13 @@ impl FakeStore {
                 created_by_laros: false,
             })),
             Mutex::default(),
+            Mutex::default(),
         )
+    }
+
+    /// While set, `load` fails.
+    pub fn fail_load(&self) -> &Mutex<bool> {
+        &self.2
     }
 
     /// While set, `save` fails.
@@ -53,6 +70,9 @@ impl FakeStore {
 #[async_trait]
 impl TunnelStore for FakeStore {
     async fn load_saved(&self) -> Result<Option<SavedTunnel>, DomainError> {
+        if *self.2.lock().unwrap() {
+            return Err(DomainError::Unavailable("tunnel store"));
+        }
         Ok(self.0.lock().unwrap().clone())
     }
 
@@ -178,19 +198,23 @@ pub fn alternate_token() -> TunnelToken {
 
 /// The saved Cloudflare API token (only the token half of the ACME store).
 #[derive(Default)]
-pub struct FakeTokens(pub Mutex<Option<ApiToken>>);
+pub struct FakeTokens(pub Mutex<Option<ApiToken>>, pub Mutex<bool>);
 
 impl FakeTokens {
     pub fn with_token() -> Self {
-        Self(Mutex::new(Some(
-            ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap(),
-        )))
+        Self(
+            Mutex::new(Some(ApiToken::parse("abcdefghijklmnopqrstuvwxyz").unwrap())),
+            Mutex::default(),
+        )
     }
 }
 
 #[async_trait]
 impl CloudflareCredential for FakeTokens {
     async fn token(&self) -> Result<Option<ApiToken>, DomainError> {
+        if *self.1.lock().unwrap() {
+            return Err(DomainError::Unavailable("credential"));
+        }
         Ok(self.0.lock().unwrap().clone())
     }
     async fn replace_key(&self, t: &ApiToken) -> Result<(), DomainError> {
