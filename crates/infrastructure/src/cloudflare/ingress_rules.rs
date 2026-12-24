@@ -74,15 +74,24 @@ pub(super) fn ensure_wildcard(
 }
 
 pub(super) fn remove_wildcard(rules: &mut Vec<Value>, hostname: &str, service: &str) -> bool {
-    remove_owned_rule(rules, hostname, service).unwrap_or(false)
+    remove_owned_rule(rules, hostname, service, false).unwrap_or(false)
 }
 
 /// Remove only one matching rule with the settings LarOS writes, ignoring API metadata.
-pub(super) fn remove_owned_rule(rules: &mut Vec<Value>, hostname: &str, service: &str) -> Result<bool, ()> {
-    let mut named = rules
-        .iter()
-        .enumerate()
-        .filter(|(_, rule)| hostname_of(rule).is_some_and(|host| same_name(host, hostname)));
+pub(super) fn remove_owned_rule(
+    rules: &mut Vec<Value>,
+    hostname: &str,
+    service: &str,
+    ignore_paths: bool,
+) -> Result<bool, ()> {
+    let mut named = rules.iter().enumerate().filter(|(_, rule)| {
+        // Publication cleanup leaves separately authored path rules alone.
+        let has_path = rule
+            .get("path")
+            .and_then(Value::as_str)
+            .is_some_and(|p| !p.is_empty());
+        !(ignore_paths && has_path) && hostname_of(rule).is_some_and(|host| same_name(host, hostname))
+    });
     let Some((index, found)) = named.next() else {
         return Ok(false);
     };
@@ -175,6 +184,30 @@ mod tests {
                 Err(DomainError::Rule { .. })
             ));
             assert!(!remove_wildcard(&mut rules, WILDCARD, ORIGIN));
+            assert_eq!(rules, original);
+        }
+    }
+
+    #[test]
+    fn publication_removal_keeps_path_rules_and_preserves_edited_or_duplicate_rules() {
+        let host = "app.example.com";
+        let owned = rule(host, ORIGIN);
+        let path = json!({"hostname": host, "service": ORIGIN, "path": "^/only"});
+        let fallback = json!({"service": CATCH_ALL});
+        let mut rules = vec![owned.clone(), path.clone(), fallback.clone()];
+        assert_eq!(remove_owned_rule(&mut rules, host, ORIGIN, false), Err(()));
+        assert_eq!(remove_owned_rule(&mut rules, host, ORIGIN, true), Ok(true));
+        assert_eq!(rules, [path.clone(), fallback.clone()]);
+
+        for exact in [
+            vec![rule(host, "http://127.0.0.1:4000")],
+            vec![json!({"hostname": host, "service": ORIGIN, "originRequest": {"httpHostHeader": host}})],
+            vec![owned.clone(), owned],
+        ] {
+            let mut original = exact;
+            original.extend([path.clone(), fallback.clone()]);
+            let mut rules = original.clone();
+            assert_eq!(remove_owned_rule(&mut rules, host, ORIGIN, true), Err(()));
             assert_eq!(rules, original);
         }
     }

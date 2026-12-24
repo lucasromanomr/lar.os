@@ -26,6 +26,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ARCHES=(aarch64 x86_64)
+# Pinned, so a release is built with tools someone chose; bump them in a chore/deps PR.
+ZIG=0.17.1
+ZIGBUILD=0.25.1
 case ${1:-all} in
   all) ;;
   aarch64 | x86_64) ARCHES=("$1") ;;
@@ -38,11 +41,11 @@ ensure_tools() {
   command -v npm >/dev/null || fail "npm not found (install Node.js)"
   if ! command -v zig >/dev/null && ! python3 -c 'import ziglang' 2>/dev/null; then
     say "installing zig (Python package ziglang)"
-    python3 -m pip install --user ziglang
+    python3 -m pip install --user "ziglang==$ZIG"
   fi
   if ! command -v cargo-zigbuild >/dev/null; then
     say "installing cargo-zigbuild"
-    cargo install cargo-zigbuild --locked
+    cargo install cargo-zigbuild --version "$ZIGBUILD" --locked
   fi
   local arch
   for arch in "${ARCHES[@]}"; do rustup target add "$arch-unknown-linux-gnu" >/dev/null; done

@@ -29,7 +29,7 @@ use tower::ServiceExt;
 // ---- fake ports -------------------------------------------------------------
 
 #[derive(Default)]
-struct Routes(Mutex<Vec<Route>>);
+struct Routes(Mutex<Vec<Route>>, std::sync::atomic::AtomicI64);
 
 #[async_trait]
 impl RouteRepository for Routes {
@@ -51,7 +51,7 @@ impl RouteRepository for Routes {
             return Err(DomainError::Conflict("taken".into()));
         }
         let r = Route {
-            id: all.len() as RouteId + 1,
+            id: self.1.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1,
             hostname: n.hostname,
             target: n.target,
             gate: n.gate,

@@ -6,6 +6,7 @@ mod exchange;
 mod fixture;
 mod origin;
 mod public_hosts;
+mod removed_publications;
 mod resolution;
 mod store;
 

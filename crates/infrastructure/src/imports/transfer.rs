@@ -10,6 +10,8 @@ use lar_domain::imports::{CancelSignal, CopyOp, ImportMode, Transfer};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::files::jail::{Jail, io_error};
+use crate::files::moving::rename_noreplace;
+use crate::staging::Note;
 
 /// Prefix of in-progress copies; scans skip such names.
 pub(super) const TEMP_PREFIX: &str = ".lar-import-";
@@ -49,11 +51,13 @@ pub(super) async fn transfer(
 
     // Deletes itself when dropped, so cancel and every error below leave nothing behind.
     let temp_dir = dir.clone();
-    let temp = tokio::task::spawn_blocking(move || {
-        tempfile::Builder::new()
+    let (temp, note) = tokio::task::spawn_blocking(move || {
+        let temp = tempfile::Builder::new()
             .prefix(TEMP_PREFIX)
             .permissions(std::fs::Permissions::from_mode(0o644))
-            .tempfile_in(temp_dir)
+            .tempfile_in(temp_dir)?;
+        let note = Note::about(temp.path());
+        Ok::<_, std::io::Error>((temp, note))
     })
     .await
     .map_err(|e| DomainError::external("import", e))?
@@ -81,7 +85,9 @@ pub(super) async fn transfer(
     let modified = op.modified;
     tokio::task::spawn_blocking(move || {
         temp.as_file().set_modified(modified)?;
-        temp.persist_noclobber(target).map(drop).map_err(|e| e.error)
+        rename_noreplace(temp.path(), &target)?;
+        drop(note);
+        Ok::<_, std::io::Error>(())
     })
     .await
     .map_err(|e| DomainError::external("import", e))?

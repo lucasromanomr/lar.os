@@ -37,6 +37,7 @@ pub mod share_links;
 pub mod shared_folders;
 pub mod shares;
 pub mod ssh;
+pub mod staging;
 pub mod store;
 pub mod system;
 pub mod tailscale;

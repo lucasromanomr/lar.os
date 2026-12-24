@@ -9,6 +9,8 @@ use std::time::SystemTime;
 use lar_domain::DomainError;
 use lar_domain::files::{Entry, EntryKind, RelativePath};
 
+use super::disk_folder::is_private;
+
 /// The files root, canonicalized once so prefix checks compare real paths.
 #[derive(Debug, Clone)]
 pub(crate) struct Jail {
@@ -23,6 +25,11 @@ impl Jail {
         Ok(Self { root })
     }
 
+    /// The real files root.
+    pub(super) fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Whether this resolved location has no symlink aliases in its supplied path.
     pub(super) fn is_literal(&self, dir: &RelativePath, real: &Path) -> bool {
         self.root.join(dir.as_str()) == real
@@ -33,6 +40,8 @@ impl Jail {
     /// The real location of `path`, every symlink followed. Outside the root is `Forbidden`.
     pub(crate) async fn real(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
         match tokio::fs::canonicalize(self.root.join(path.as_str())).await {
+            // LarOS's own folders on a disk are not part of the files.
+            Ok(real) if is_private(&real) => Err(DomainError::NotFound(path.to_string())),
             Ok(real) if real.starts_with(&self.root) => Ok(real),
             Ok(_) => Err(DomainError::Forbidden),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Err(self.missing(path).await),
@@ -83,6 +92,9 @@ impl Jail {
     /// The item does not need to exist.
     pub(crate) async fn location(&self, path: &RelativePath) -> Result<PathBuf, DomainError> {
         match (path.parent(), path.name()) {
+            (Some(_), Some(name)) if is_private(Path::new(name)) => {
+                Err(DomainError::NotFound(path.to_string()))
+            }
             (Some(parent), Some(name)) => Ok(self.real_dir(&parent).await?.join(name)),
             _ => Ok(self.root.clone()),
         }
@@ -139,8 +151,14 @@ pub(crate) fn io_error(e: io::Error, path: &RelativePath) -> DomainError {
         io::ErrorKind::IsADirectory | io::ErrorKind::DirectoryNotEmpty => {
             DomainError::Conflict(format!("{shown} is a folder"))
         }
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => disk_full(),
         _ => DomainError::external("files", e),
     }
+}
+
+/// The disk an operation writes to has no room for it.
+pub(super) fn disk_full() -> DomainError {
+    DomainError::conflict("files_disk_full", "not enough free space on the disk")
 }
 
 /// Deletes a file, link or whole folder; links are removed, not followed.

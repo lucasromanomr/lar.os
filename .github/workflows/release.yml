@@ -16,8 +16,9 @@ on:
         description: Release tag to build again, e.g. v0.2.0
         required: true
 
+# Building runs tools and packages from outside; only the publish job may write a release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -40,12 +41,9 @@ jobs:
         run: |
           version=$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version = "(.*)"/\1/p' Cargo.toml)
           [[ "v$version" == "$TAG" ]] || { echo "::error::tag $TAG but Cargo.toml says $version"; exit 1; }
-      - name: Tools (zig, cargo-zigbuild)
-        run: |
-          rustup show active-toolchain || rustup toolchain install
-          python3 -m pip install --user ziglang
-          cargo install cargo-zigbuild --locked
-      - name: Build both CPUs
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Build both CPUs (installs the pinned zig and cargo-zigbuild)
         run: scripts/build-release.sh all
       - name: Verify packages and smoke-test the PC build
         run: |
@@ -53,6 +51,36 @@ jobs:
           python3 scripts/smoke-release.py "dist/lar-${TAG#v}-x86_64.tar.gz"
       - name: Build and round-trip smaller full-package updates
         run: bash scripts/release-deltas.sh "${TAG#v}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: |
+            dist/lar-*.tar.gz
+            dist/lar-*.tar.gz.sha256
+            dist/lar-*.zst
+            dist/lar-*.zst.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: dist
       - name: Publish release with packages
         run: |
           shopt -s nullglob

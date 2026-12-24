@@ -185,6 +185,49 @@ async fn copies_lists_thins_and_restores() {
     assert_eq!(engine.snapshots(&r).await.unwrap().len(), 1);
 }
 
+/// A `restic check` killed half way leaves its exclusive lock; the next command clears it.
+#[tokio::test]
+#[ignore = "requires restic"]
+async fn a_lock_left_by_a_killed_restic_does_not_stop_the_next_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path()).await;
+    let repo = repo("Backups");
+    engine.open_or_init(&repo).await.unwrap();
+    let docs = dir.path().join("Documents");
+    std::fs::create_dir_all(&docs).unwrap();
+    std::fs::write(docs.join("a.txt"), "hello").unwrap();
+    let subject = Subject::Folder(rel("Documents"));
+    engine
+        .copy(&repo, &subject, std::slice::from_ref(&docs), &[])
+        .await
+        .unwrap();
+
+    let locks = dir.path().join("Backups/locks");
+    let restic = engine.restic(&repo, dir.path().join("Backups"));
+    // Killed as soon as its lock shows up; a check too quick to catch is tried again.
+    for _ in 0..50 {
+        let mut check = restic.command(&["check", "--read-data"]).spawn().unwrap();
+        while std::fs::read_dir(&locks).unwrap().next().is_none() && check.try_wait().unwrap().is_none() {
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        check.kill().await.unwrap();
+        if std::fs::read_dir(&locks).unwrap().next().is_some() {
+            break;
+        }
+    }
+    assert!(
+        std::fs::read_dir(&locks).unwrap().next().is_some(),
+        "no lock left"
+    );
+
+    engine
+        .copy(&repo, &subject, std::slice::from_ref(&docs), &[])
+        .await
+        .unwrap();
+    engine.thin(&repo, &Retention::default()).await.unwrap();
+    assert!(std::fs::read_dir(&locks).unwrap().next().is_none());
+}
+
 #[tokio::test]
 #[ignore = "requires restic"]
 async fn tests_restores_and_finds_damage() {
