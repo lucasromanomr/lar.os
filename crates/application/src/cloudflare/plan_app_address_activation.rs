@@ -144,6 +144,7 @@ pub(super) async fn prepare(
             origin,
             dns_record_id: None,
             created_ingress: false,
+            auto_new_apps: consent.auto_new_apps,
         },
         adoption: adoption.map(|rule| rule.snapshot.clone()),
         create,

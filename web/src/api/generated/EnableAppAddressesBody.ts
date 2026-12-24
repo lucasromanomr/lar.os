@@ -9,7 +9,7 @@ export type EnableAppAddressesBody = {
  */
 hostname: string, 
 /**
- * Confirms that installed apps become reachable through LarOS sign-in.
+ * Confirms that enabled addresses become reachable through LarOS sign-in.
  */
 confirmExposure: boolean, 
 /**
@@ -19,4 +19,8 @@ confirmAdoption: boolean,
 /**
  * Allows publishing a new LarOS name during this activation.
  */
-createName?: boolean, };
+createName?: boolean, 
+/**
+ * Automatically assign addresses to eligible apps. Defaults to true.
+ */
+autoNewApps?: boolean, };

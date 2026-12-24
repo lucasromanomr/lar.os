@@ -9,7 +9,7 @@ import type { RouteDto } from "../generated/RouteDto";
 import type { TailscaleSettingsDto } from "../generated/TailscaleSettingsDto";
 import type { TailscaleStatusDto } from "../generated/TailscaleStatusDto";
 import { mockAddressInventory } from "../mockApps";
-import { addressScenario, mockAddressScenario } from "./appAddressScenario";
+import { addressScenario, guidedAddressSetup, manualAddressList, mockAddressScenario } from "./appAddressScenario";
 import { mockAppAddressRoute, mockChosenName, setMockAddressPublications } from "./appAddresses";
 import { mockCloudflareConnection, mockCloudflareTunnel, saveMockCloudflareKey } from "./cloudflareConnection";
 import { type MockRoute, json, noContent } from "./respond";
@@ -41,7 +41,8 @@ let publications: PublicationDto[] = [
   { id: 1, hostname: "laros.example.com", url: "https://laros.example.com", routeId: null, createdRoute: false, createdDnsRecord: true },
   { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
 ];
-if (!mockCloudflareTunnel().configured) publications = [];
+if (!mockCloudflareTunnel().configured || guidedAddressSetup) publications = [];
+else if (manualAddressList) publications = publications.filter((p) => p.routeId === null);
 if (addressScenario === "addresses-uninstall") {
   routes.push({ id: 3, hostname: "gallery.example.com", target: "http://127.0.0.1:2283", gate: true, appId: "photo-vault", enabled: true });
   publications.push({ id: 3, hostname: "gallery.example.com", url: "https://gallery.example.com", routeId: 3, createdRoute: false, createdDnsRecord: false });

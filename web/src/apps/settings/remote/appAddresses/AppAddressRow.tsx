@@ -66,9 +66,7 @@ export function AppAddressRow({ row, suffix, manage, onChanged, webPath }: Props
   if (manage && row.state === "active") {
     items.push({ label: t("appAddresses.rows.turnOff"), danger: true, onSelect: () => openDialog("off") });
   }
-  if (manage && row.state === "off" && row.reason === "disabled") {
-    items.push({ label: t("appAddresses.rows.turnOn"), disabled: busy, onSelect: () => void setEnabled(true) });
-  }
+  const canTurnOn = manage && row.state === "off" && row.reason === "disabled";
 
   const state = row.reason === "conflict" || row.reason === "featureOff" ? row.reason : row.state;
   const published = row.state === "published" && manage;
@@ -94,7 +92,11 @@ export function AppAddressRow({ row, suffix, manage, onChanged, webPath }: Props
       </div>}
       trailing={published
         ? <LinkButton size="sm" variant="plain" href={`/?open=settings#${PUBLIC_NAMES}`} onClick={publicNames}>{t(PUBLIC_NAMES)}</LinkButton>
-        : inlineEdit || items.length > 0 ? <>
+        : canTurnOn || inlineEdit || items.length > 0 ? <>
+          {canTurnOn && <Button size="sm" variant="plain" disabled={busy}
+            aria-label={t("appAddresses.rows.turnOnNamed", { app: row.name })} onClick={() => void setEnabled(true)}>
+            {t("appAddresses.rows.turnOn")}
+          </Button>}
           {inlineEdit && <Button ref={editButton} size="sm" variant="plain" aria-label={t("appAddresses.rows.editNamed", { app: row.name })}
             onClick={() => openDialog("edit-button")}>{t("appAddresses.rows.editButton")}</Button>}
           {items.length > 0 && <Menu align="end" items={items} trigger={<IconButton ref={trigger} variant="ghost"

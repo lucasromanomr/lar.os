@@ -9,6 +9,7 @@ mod read;
 mod reset_label;
 mod set_enabled;
 mod set_label;
+mod set_new_apps;
 mod setup;
 
 use crate::error::ApiError;
@@ -21,7 +22,7 @@ use axum::{
 };
 use lar_application::cloudflare::{
     DisableAppAddresses, EditAppAddress, EnableAppAddresses, GetAppAddressSetup, GetAppAddresses,
-    PreviewAppAddressLabel, PreviewAppAddresses,
+    PreviewAppAddressLabel, PreviewAppAddresses, SetAutoNewApps,
 };
 use lar_domain::DomainError;
 
@@ -32,6 +33,7 @@ pub use preview_label::AppAddressLabelPreviewDto;
 pub use read::{AppAddressChoiceDto, AppAddressDto, AppAddressesDto};
 pub use set_enabled::AppAddressEnabledBody;
 pub use set_label::AppAddressLabelBody;
+pub use set_new_apps::AppAddressNewAppsBody;
 pub use setup::{AppAddressSetupDto, AppAddressSetupNameDto, AppAddressSetupZoneDto};
 
 /// Use cases for reading and changing the wildcard publication.
@@ -49,6 +51,8 @@ pub struct AppAddressesState {
     pub preview_label: PreviewAppAddressLabel,
     /// Enables app addresses after applying the required confirmations.
     pub enable: EnableAppAddresses,
+    /// Changes the install default without changing installed apps.
+    pub set_auto_new_apps: SetAutoNewApps,
     /// Disables app addresses and removes owned wildcard resources.
     pub disable: DisableAppAddresses,
     /// Trial installations cannot change the public exposure.
@@ -67,6 +71,7 @@ pub(super) fn routes(state: AppAddressesState) -> Router {
             "/app-addresses/{app_id}/label",
             put(set_label::handle).delete(reset_label::handle),
         )
+        .route("/app-addresses/new-apps", put(set_new_apps::handle))
         .route("/app-addresses/{app_id}/enabled", put(set_enabled::handle))
         .route(
             "/app-addresses/{app_id}/label/preview",

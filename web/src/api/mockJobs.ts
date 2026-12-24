@@ -6,6 +6,8 @@ import type { InstallPreviewDto } from "./generated/InstallPreviewDto";
 import type { JobDto } from "./generated/JobDto";
 import type { JobKindDto } from "./generated/JobKindDto";
 import type { JobLogDto } from "./generated/JobLogDto";
+import { mockRemoveAddress } from "./mocks/appAddressRows";
+import { recordMockAppAddress } from "./mocks/appAddresses";
 import { addressScenario } from "./mocks/appAddressScenario";
 import { mockJobLog } from "./mocks/jobLog";
 import { seedName } from "./mocks/storeSeeds";
@@ -14,7 +16,7 @@ const MiB = 1024 ** 2;
 /** How long a fake job runs: long enough to watch its log fill in. */
 const RUN_MS = 15_000;
 
-type Started = { job: Omit<JobDto, "phase" | "progress" | "bytesDone" | "message" | "error" | "errorCode" | "errorParams">; at: number };
+type Started = { job: Omit<JobDto, "phase" | "progress" | "bytesDone" | "message" | "error" | "errorCode" | "errorParams">; at: number; applied?: boolean };
 const started: Started[] = [];
 let nextId = 1;
 
@@ -39,15 +41,23 @@ if (addressScenario === "addresses-install") {
 }
 
 /** Where a fake job is now: pulling for 70% of its time, then starting, then done. */
-export function snapshot({ job, at }: Started, now = Date.now()): JobDto {
+export function snapshot(run: Started, now = Date.now()): JobDto {
+  const { job, at } = run;
   const progress = Math.min(1, (now - at) / RUN_MS);
   const phase = progress >= 1 ? "done" : job.kind === "remove" ? "removing" : job.bytesTotal > 0 && progress < 0.7 ? "pulling" : "starting";
-  if (phase === "done" && job.kind === "install") mockInstalled.add(job.appId);
-  if (phase === "done" && job.kind === "remove") {
-    mockInstalled.delete(job.appId);
-    mockRemoved.add(job.appId);
+  if (phase === "done" && !run.applied) {
+    run.applied = true;
+    if (job.kind === "install") {
+      mockInstalled.add(job.appId);
+      recordMockAppAddress(job.appId);
+    }
+    if (job.kind === "remove") {
+      mockInstalled.delete(job.appId);
+      mockRemoved.add(job.appId);
+      mockRemoveAddress(job.appId);
+    }
+    if (job.kind === "update") mockUpdated.add(job.appId);
   }
-  if (phase === "done" && job.kind === "update") mockUpdated.add(job.appId);
   const bytesDone = Math.round(job.bytesTotal * Math.min(1, progress / 0.7));
   return { ...job, phase, progress, bytesDone, message: phase === "pulling" ? "example/app:1.4.2" : "", error: null, errorCode: null, errorParams: {} };
 }

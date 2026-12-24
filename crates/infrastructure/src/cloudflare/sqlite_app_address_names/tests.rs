@@ -13,6 +13,7 @@ use lar_domain::gateway::{GateSessionBinding, GateSessionStore, Hostname};
 use lar_domain::users::UserAdmin;
 use std::time::{Duration, SystemTime};
 
+mod install_default;
 mod revision;
 
 const NOW: SystemTime = SystemTime::UNIX_EPOCH;
@@ -96,6 +97,7 @@ fn settings() -> AppAddressSettings {
         tunnel_id: "tunnel".into(),
         origin: "http://127.0.0.1:3000".into(),
         created_ingress: false,
+        auto_new_apps: true,
         dns_record_id: None,
     }
 }

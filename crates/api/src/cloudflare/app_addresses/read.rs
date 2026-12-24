@@ -39,6 +39,8 @@ pub struct AppAddressDto {
 pub struct AppAddressesDto {
     /// Whether app addresses are enabled.
     pub enabled: bool,
+    /// Whether new installs get an address automatically.
+    pub auto_new_apps: bool,
     /// The LarOS name selected when enabling the feature.
     pub chosen: Option<String>,
     /// The configured domain for app addresses, when enabled.
@@ -57,6 +59,7 @@ impl From<AddressSettings> for AppAddressesDto {
     fn from(settings: AddressSettings) -> Self {
         Self {
             enabled: settings.chosen.is_some(),
+            auto_new_apps: settings.auto_new_apps,
             chosen: settings.chosen.map(|name| name.to_string()),
             zone: settings.zone.map(|name| name.to_string()),
             choices: settings

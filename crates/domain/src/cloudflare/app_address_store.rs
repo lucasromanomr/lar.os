@@ -20,6 +20,8 @@ pub struct AppAddressSettings {
     pub dns_record_id: Option<String>,
     /// Whether LarOS inserted the wildcard ingress rule.
     pub created_ingress: bool,
+    /// Whether new installs get a wildcard address automatically.
+    pub auto_new_apps: bool,
 }
 
 /// Store for the app-address setting, independent of the saved tunnel token.
@@ -29,6 +31,10 @@ pub trait AppAddressStore: Send + Sync {
     async fn load(&self) -> Result<Option<AppAddressSettings>, DomainError>;
     /// Saves the selected name and both remote ownership markers together.
     async fn save(&self, settings: &AppAddressSettings) -> Result<(), DomainError>;
+    /// Saves an activation, also turning off installed apps' wildcard addresses when opted out.
+    async fn activate(&self, settings: &AppAddressSettings) -> Result<(), DomainError>;
+    /// Changes the install default, or reports a conflict when the feature is off.
+    async fn set_auto_new_apps(&self, enabled: bool) -> Result<(), DomainError>;
     /// Turns off local resolution, even when the tunnel credentials are gone.
     async fn clear(&self) -> Result<(), DomainError>;
 }
