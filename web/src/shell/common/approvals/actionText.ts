@@ -13,6 +13,10 @@ function named(key: MessageKey, variable: string, value: unknown): Text | undefi
 }
 
 const RULES: readonly Rule[] = [
+  { method: "PUT", pattern: /^\/api\/v1\/cloudflare\/app-addresses$/, text: (_m, _q, body) =>
+    named(body.autoNewApps === false ? "approvals.action.activateAppAddressesManual" : "approvals.action.activateAppAddressesAuto", "host", body.hostname) },
+  { method: "PUT", pattern: /^\/api\/v1\/cloudflare\/app-addresses\/new-apps$/, text: (_m, _q, body) =>
+    typeof body.enabled === "boolean" ? { key: body.enabled ? "approvals.action.autoNewAppAddressesOn" : "approvals.action.autoNewAppAddressesOff" } : undefined },
   { method: "DELETE", pattern: /^\/api\/v1\/apps\/([^/]+)$/, text: (m, q) => ({
     key: q.get("deleteData") === "true" ? "approvals.action.uninstallWithData" : "approvals.action.uninstall", vars: { app: m[1] ?? "" } }) },
   { method: "DELETE", pattern: /^\/api\/v1\/files\/trash\/[^/]+$/, text: () => ({ key: "approvals.action.deleteForever" }) },

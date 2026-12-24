@@ -20,6 +20,19 @@ describe("describeAction", () => {
     expect(act("POST", "/api/v1/backups/plans/2/run")).toEqual({ key: "approvals.action.backupRun", vars: { plan: "2" } });
   });
 
+  it("describes activation and the default for new app addresses", () => {
+    const path = "/api/v1/cloudflare/app-addresses";
+    const hostname = "laros.example.com";
+    for (const autoNewApps of [true, false, undefined]) {
+      expect(act("PUT", path, JSON.stringify({ hostname, autoNewApps }))).toEqual({
+        key: autoNewApps === false ? "approvals.action.activateAppAddressesManual" : "approvals.action.activateAppAddressesAuto",
+        vars: { host: hostname },
+      });
+    }
+    expect(act("PUT", `${path}/new-apps`, '{"enabled":true}').key).toBe("approvals.action.autoNewAppAddressesOn");
+    expect(act("PUT", `${path}/new-apps`, '{"enabled":false}').key).toBe("approvals.action.autoNewAppAddressesOff");
+  });
+
   it("falls back to the area and survives odd bodies", () => {
     expect(act("PUT", "/api/v1/network/dns", "{broken")).toEqual({ key: "approvals.action.change", vars: { area: "network" } });
     expect(act("DELETE", "/api/v1/power/wol/devices/3")).toEqual({ key: "approvals.action.deleteIn", vars: { area: "power" } });

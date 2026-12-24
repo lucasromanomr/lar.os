@@ -14,8 +14,8 @@ use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdm
 use lar_application::cloudflare::{
     AppAddressTunnel, ConnectTunnel, CredentialService, DisableAppAddresses, EditAppAddress,
     EnableAppAddresses, GetAppAddressSetup, GetAppAddresses, GetTunnel, ListPublications,
-    PreviewAppAddressLabel, PreviewAppAddresses, Publish, RemoveTunnel, ResolveTunnelHost, SetTunnel,
-    TunnelLock, Unpublish,
+    PreviewAppAddressLabel, PreviewAppAddresses, Publish, RemoveTunnel, ResolveTunnelHost, SetAutoNewApps,
+    SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::gateway::ProxyTrust;
 use lar_domain::DomainError;
@@ -123,6 +123,7 @@ fn world_with_options(trial: bool, enabled: bool, saved: SavedCredential) -> Wor
                 routes.clone(),
                 lock.clone(),
             ),
+            set_auto_new_apps: SetAutoNewApps::new(settings.clone(), lock.clone()),
             disable: DisableAppAddresses::new(
                 api.clone(),
                 tokens.clone(),

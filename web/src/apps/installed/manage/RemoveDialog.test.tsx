@@ -29,7 +29,7 @@ function mockNames() {
   })));
   const readTunnel = vi.spyOn(cloudflareApi, "tunnel").mockResolvedValue(tunnel);
   const addresses = vi.spyOn(appAddressesApi, "read").mockResolvedValue({
-    enabled: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
+    enabled: true, autoNewApps: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
     apps: [{ ...fixture, handMadeHostnames: ["hand-made.example.com"] }], handMadeKnown: true,
   });
   const remove = vi.spyOn(jobsApi, "remove").mockResolvedValue({ jobId: 4, appId: app.id });

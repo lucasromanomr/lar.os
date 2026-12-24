@@ -8,7 +8,7 @@ import { removalNameDetail, splitRemovalNames } from "./appPublicNames";
 
 const route: RouteDto = { id: 1, appId: "notes", hostname: "notes.example.com", target: "http://127.0.0.1:8080", gate: true, enabled: false };
 const publication: PublicationDto = { id: 1, hostname: route.hostname, url: `https://${route.hostname}`, routeId: 1, createdRoute: false, createdDnsRecord: false };
-const addresses: AppAddressesDto = { enabled: false, zone: null, chosen: null, choices: [], addresses: [], handMadeKnown: true,
+const addresses: AppAddressesDto = { enabled: false, autoNewApps: true, zone: null, chosen: null, choices: [], addresses: [], handMadeKnown: true,
   apps: [{ ...fixture, handMadeHostnames: ["by-hand.example.com"] }, { ...fixture, appId: "other", handMadeHostnames: ["other.example.com"] }] };
 const tunnel: TunnelDto = { configured: true, tunnelId: "example", tunnelName: null, accountName: null, connector: "running",
   apiTokenConfigured: true, credential: "apiKey", reconnectNeeded: false, oauthAvailable: false, connections: null, createdByLaros: true };

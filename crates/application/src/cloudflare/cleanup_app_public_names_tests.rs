@@ -145,6 +145,7 @@ async fn the_active_laros_publication_is_preserved_even_if_it_claims_an_app_rout
             origin: "http://127.0.0.1:3000".into(),
             dns_record_id: None,
             created_ingress: false,
+            auto_new_apps: true,
         })
         .await
         .unwrap();

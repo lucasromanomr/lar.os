@@ -108,7 +108,7 @@ it("turns on an off address without opening an edit dialog", async () => {
   const user = userEvent.setup();
   const enabled = vi.spyOn(appAddressesApi, "setEnabled").mockResolvedValue(undefined);
   row({ hostname: null, state: "off", reason: "disabled" });
-  await user.click(within(await menu(user)).getByRole("menuitem", { name: t("appAddresses.rows.turnOn") }));
+  await user.click(screen.getByRole("button", { name: t("appAddresses.rows.turnOnNamed", { app: fixture.name }) }));
   expect(enabled).toHaveBeenCalledWith("notes", { enabled: true });
 });
 
@@ -141,14 +141,11 @@ it("shows and copies two Cloudflare names beside an active LarOS address", async
 });
 
 it.each(["disabled", "httpsOnly"] as const)("keeps Cloudflare names open and copyable while the LarOS address is %s", async (reason) => {
-  const user = userEvent.setup();
   row({ state: reason === "httpsOnly" ? "httpsOnly" : "off", reason, hostname: null, handMadeHostnames: ["direct.example.com"] });
   expect(screen.getByRole("link", { name: "direct.example.com" }).getAttribute("href")).toBe("https://direct.example.com");
   expect(screen.getByRole("button", { name: t("appAddresses.rows.copyNamed", { hostname: "direct.example.com" }) })).toBeTruthy();
-  const actionButton = screen.queryByRole("button", { name: t("appAddresses.rows.actions", { app: fixture.name }) });
-  expect(Boolean(actionButton)).toBe(reason === "disabled");
-  if (actionButton) await user.click(actionButton);
-  expect(Boolean(screen.queryByRole("menuitem", { name: t("appAddresses.rows.turnOn") }))).toBe(reason === "disabled");
+  const turnOn = screen.queryByRole("button", { name: t("appAddresses.rows.turnOnNamed", { app: fixture.name }) });
+  expect(Boolean(turnOn)).toBe(reason === "disabled");
 });
 
 it("takes the person to public names from a published row", () => {

@@ -37,13 +37,28 @@ it.each([
   const { enable, onDone } = setup(one(proposal));
   expect((await enter()).value).toBe(name);
   expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.getByRole<HTMLInputElement>("switch", { name: t("appAddresses.autoNewApps") }).checked).toBe(true);
   expect(screen.getByText(t("appAddresses.exposure"))).toBeTruthy();
   expect(screen.getByText(t("appAddresses.access")).closest("[hidden]")).toBeTruthy();
   expect(Boolean(screen.queryByText(t("appAddresses.adopt", { service })))).toBe(proposal.kind === "handMade");
   expect(enable).not.toHaveBeenCalled();
   activate();
   await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
-  expect(enable).toHaveBeenCalledWith({ hostname: name, confirmExposure: true, confirmAdoption: proposal.kind === "handMade", createName: proposal.kind === "new" });
+  expect(enable).toHaveBeenCalledWith({ hostname: name, confirmExposure: true, confirmAdoption: proposal.kind === "handMade", createName: proposal.kind === "new", autoNewApps: true });
+});
+
+it("sends manual mode and labels the preview as examples", async () => {
+  const { enable, onDone } = setup();
+  vi.mocked(appAddressesApi.preview).mockResolvedValue([{ appId: "notes", hostname: "notes-laros.example.com", sample: true }]);
+  const option = await screen.findByRole("switch", { name: t("appAddresses.autoNewApps") });
+  fireEvent.click(option);
+  expect(await screen.findByText(t("appAddresses.previewExamples"))).toBeTruthy();
+  expect(screen.getByText(t("appAddresses.manualAtSetup"))).toBeTruthy();
+  expect(screen.getByText(t("appAddresses.exposure"))).toBeTruthy();
+  expect(enable).not.toHaveBeenCalled();
+  activate();
+  await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
+  expect(enable).toHaveBeenCalledWith({ hostname: name, confirmExposure: true, confirmAdoption: false, createName: true, autoNewApps: false });
 });
 
 it("offers a picker for several domains and makes unsupported domains clear", async () => {

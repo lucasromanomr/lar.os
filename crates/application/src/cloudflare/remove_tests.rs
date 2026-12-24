@@ -106,6 +106,7 @@ async fn app_addresses_block_remote_deletion_but_not_a_local_disconnect() {
             origin: "http://127.0.0.1:3000".into(),
             dns_record_id: None,
             created_ingress: true,
+            auto_new_apps: true,
         })
         .await
         .unwrap();
