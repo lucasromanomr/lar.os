@@ -12,7 +12,7 @@ async function backend(scenario: string) {
   window.history.replaceState(null, "", `/?mockCloudflare=${scenario}`);
   const { remoteAccessMock } = await import("./remoteAccess");
   const { appsMockRoute } = await import("../mockApps");
-  const { mockJobsNow } = await import("../mockJobs");
+  const { mockJobsNow, startMockJob } = await import("../mockJobs");
   return {
     route: async (method = "GET", path = BASE, body?: unknown) => {
       const response = await remoteAccessMock(method, new URL(path, "https://example.com"), body);
@@ -21,6 +21,7 @@ async function backend(scenario: string) {
     },
     overview: () => appsMockRoute("GET", new URL("https://example.com/api/v1/apps")) as AppsOverviewDto,
     jobs: mockJobsNow,
+    start: startMockJob,
   };
 }
 
@@ -79,4 +80,40 @@ it("supports feature off, ignored names, unavailable manual rules and a complete
   vi.advanceTimersByTime(6_000);
   expect(install.jobs().some((job: JobDto) => job.appId === "notes-hub" && job.phase === "done")).toBe(true);
   expect((await list(install)).apps.find((app) => app.appId === "notes-hub")?.hostname).toBe("notes-hub-laros.example.com");
+});
+
+it("prepares a wildcard from guided setup without assigning addresses", async () => {
+  const mock = await backend("addresses-guided");
+  expect((await list(mock)).enabled).toBe(false);
+  const setup = await (await mock.route("GET", `${BASE}/setup`)).json();
+  expect(setup.zones).toHaveLength(1);
+  expect((await mock.route("PUT", BASE, {
+    hostname: "laros.example.com", createName: true, confirmExposure: true, autoNewApps: false,
+  })).status).toBe(204);
+  const data = await list(mock);
+  expect(data).toMatchObject({ enabled: true, autoNewApps: false, addresses: [] });
+  expect(data.apps.some((app) => app.reason === "disabled")).toBe(true);
+});
+
+it("uses the switch for subsequent installs and keeps existing apps off", async () => {
+  vi.useFakeTimers();
+  const mock = await backend("addresses-all-off");
+  const getRow = async (id: string) => (await list(mock)).apps.find((app) => app.appId === id);
+  const finish = (id: string, kind: "install" | "remove") => {
+    mock.start(id, kind);
+    vi.advanceTimersByTime(16_000);
+    mock.jobs();
+  };
+  const initial = await list(mock);
+  expect(initial).toMatchObject({ enabled: true, autoNewApps: false, addresses: [] });
+  expect(initial.apps.every((app) => !app.hostname && !app.handMadeHostnames.length)).toBe(true);
+  finish("notes-hub", "install");
+  expect(await getRow("notes-hub")).toMatchObject({ state: "off", reason: "disabled", hostname: null });
+
+  expect((await mock.route("PUT", `${BASE}/new-apps`, { enabled: true })).status).toBe(204);
+  expect(await getRow("notes-hub")).toMatchObject({ state: "off", hostname: null });
+  finish("notes-hub", "remove");
+  finish("notes-hub", "install");
+  expect(await getRow("notes-hub")).toMatchObject({ state: "active", hostname: "notes-hub-laros.example.com" });
+  expect(await getRow("movie-night")).toMatchObject({ state: "off", hostname: null });
 });

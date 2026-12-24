@@ -1,19 +1,34 @@
 import type { AppDto } from "../generated/AppDto";
 import type { AppAddressRowDto } from "../generated/AppAddressRowDto";
 import type { PublicationDto } from "../generated/PublicationDto";
-import { addressScenario, mockAddressScenario, mockAddressZone } from "./appAddressScenario";
+import { addressScenario, manualAddressList, mockAddressScenario, mockAddressZone } from "./appAddressScenario";
 import { failure, json, noContent } from "./respond";
 
 type InventoryApp = Pick<AppDto, "id" | "name" | "icon" | "webPort" | "webScheme">;
 type Preference = { label: string | null; enabled: boolean };
 const settings = new Map<string, Preference>();
-const defaultPreference: Preference = { label: null, enabled: true };
+const defaultPreference: Preference = { label: null, enabled: !manualAddressList };
 if (["addresses-custom", "addresses-all"].includes(addressScenario ?? "")) {
   settings.set("movie-night", { label: "tv", enabled: true });
 }
 if (mockAddressScenario) settings.set("dns-shield", { label: null, enabled: false });
 if (["addresses-all", "addresses-ignored"].includes(addressScenario ?? "")) {
   settings.set("reader", { label: "laros", enabled: true });
+}
+
+/** Records the default in effect when a mock app finishes installing. */
+export function mockInstallAddress(id: string, enabled: boolean): void {
+  settings.set(id, { label: null, enabled });
+}
+
+/** Drops the saved name and enabled choice when the mock app is removed. */
+export function mockRemoveAddress(id: string): void {
+  settings.delete(id);
+}
+
+/** Applies manual activation to the current inventory while preserving saved labels. */
+export function mockDisableInstalledAddresses(apps: readonly InventoryApp[]): void {
+  for (const app of apps) settings.set(app.id, { label: settings.get(app.id)?.label ?? null, enabled: false });
 }
 
 const manualNames: Readonly<Record<string, string[]>> = {
@@ -30,7 +45,7 @@ function rowFor(app: InventoryApp, domain: string | null, publications: readonly
   const automatic = zone ? `${app.id}-${laros}.${zone}` : null;
   const ignoredLabel = label === "laros" ? label : null;
   const custom = Boolean(label && !ignoredLabel);
-  const handMadeHostnames = mockAddressScenario && addressScenario !== "addresses-unknown" ? manualNames[app.id] ?? [] : [];
+  const handMadeHostnames = mockAddressScenario && !manualAddressList && addressScenario !== "addresses-unknown" ? manualNames[app.id] ?? [] : [];
   const base = { handMadeHostnames, appId: app.id, name: app.name, icon: app.icon, label, ignoredLabel, custom: false, hostname: null, automaticHostname: automatic };
   if (app.id === "photo-vault" && publications.some((p) => p.hostname === "photos.example.com")) {
     return { ...base, state: "published", hostname: "photos.example.com", reason: null };

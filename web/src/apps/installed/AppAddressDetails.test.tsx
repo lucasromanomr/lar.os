@@ -38,11 +38,11 @@ it("refreshes the administrative row and notifies the shared open-link inventory
   const user = userEvent.setup();
   const notify = vi.spyOn(appEvents, "notifyAppsChanged");
   const read = vi.spyOn(appAddressesApi, "read").mockResolvedValue({
-    enabled: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [], apps: [{ ...fixture, handMadeHostnames: ["direct.example.com"] }], handMadeKnown: true,
+    enabled: true, autoNewApps: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [], apps: [{ ...fixture, handMadeHostnames: ["direct.example.com"] }], handMadeKnown: true,
   });
   vi.spyOn(appAddressesApi, "setName").mockImplementation(async () => {
     read.mockResolvedValue({
-      enabled: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [], handMadeKnown: true,
+      enabled: true, autoNewApps: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [], handMadeKnown: true,
       apps: [{ ...fixture, label: "tv", hostname: "tv.example.com", custom: true, handMadeHostnames: ["direct.example.com"] }],
     });
   });
@@ -62,6 +62,25 @@ it("refreshes the administrative row and notifies the shared open-link inventory
 });
 
 
+it("offers a direct action for a newly installed app with its address off", async () => {
+  const config = {
+    enabled: true, autoNewApps: false, chosen: "home.example.com", zone: "example.com",
+    choices: [], addresses: [], handMadeKnown: true,
+  };
+  const read = vi.spyOn(appAddressesApi, "read").mockResolvedValue({
+    ...config, apps: [{ ...fixture, state: "off", reason: "disabled", hostname: null }],
+  });
+  const enable = vi.spyOn(appAddressesApi, "setEnabled").mockImplementation(async () => {
+    read.mockResolvedValue({ ...config, apps: [fixture] });
+  });
+  render(<AppAddressDetails app={app} />);
+  const button = await screen.findByRole("button", { name: t("appAddresses.rows.turnOnNamed", { app: app.name }) });
+  expect(screen.queryByRole("link")).toBeNull();
+  await userEvent.setup().click(button);
+  expect(enable).toHaveBeenCalledExactlyOnceWith(app.id, { enabled: true });
+  expect(await screen.findByRole("link", { name: "notes-home.example.com" })).toBeTruthy();
+});
+
 it("shows the allowed LarOS display address to a member on the local network", async () => {
   setCurrentUser({ role: "member", username: "member" });
   const read = vi.spyOn(appAddressesApi, "read");
@@ -75,7 +94,7 @@ it("shows the allowed LarOS display address to a member on the local network", a
 
 it("shows the full Cloudflare notice with the app's address when the names could not be checked", async () => {
   vi.spyOn(appAddressesApi, "read").mockResolvedValue({
-    enabled: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
+    enabled: true, autoNewApps: true, chosen: "home.example.com", zone: "example.com", choices: [], addresses: [],
     apps: [fixture], handMadeKnown: false,
   });
   render(<AppAddressDetails app={app} />);

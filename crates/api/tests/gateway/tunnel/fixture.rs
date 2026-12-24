@@ -35,6 +35,7 @@ impl Fixture {
                 origin: "http://127.0.0.1:3000".into(),
                 dns_record_id: None,
                 created_ingress: false,
+                auto_new_apps: true,
             },
             off: Default::default(),
             fail: Default::default(),

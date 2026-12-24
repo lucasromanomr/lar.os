@@ -47,6 +47,8 @@ pub struct AppAddressRow {
 pub struct AppAddressesState {
     /// The chosen publication when the feature is on.
     pub chosen: Option<Hostname>,
+    /// Whether new installs get an address automatically.
+    pub auto_new_apps: bool,
     /// DNS zone of the active app-address configuration.
     pub zone: Option<Hostname>,
     /// Published and adoptable names in visible zones.
@@ -122,6 +124,7 @@ impl GetAppAddresses {
             .collect();
         Ok(AppAddressesState {
             chosen,
+            auto_new_apps: view.snapshot.settings.is_none_or(|s| s.auto_new_apps),
             zone,
             choices,
             addresses: view.directory.hosts.into_values().collect(),

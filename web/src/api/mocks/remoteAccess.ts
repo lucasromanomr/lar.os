@@ -9,7 +9,7 @@ import type { RouteDto } from "../generated/RouteDto";
 import type { TailscaleSettingsDto } from "../generated/TailscaleSettingsDto";
 import type { TailscaleStatusDto } from "../generated/TailscaleStatusDto";
 import { mockAddressInventory } from "../mockApps";
-import { mockAddressScenario } from "./appAddressScenario";
+import { guidedAddressSetup, manualAddressList, mockAddressScenario } from "./appAddressScenario";
 import { mockAppAddressRoute, mockChosenName, setMockAddressPublications } from "./appAddresses";
 import { mockCloudflareConnection, mockCloudflareTunnel, saveMockCloudflareKey } from "./cloudflareConnection";
 import { type MockRoute, json, noContent } from "./respond";
@@ -41,7 +41,8 @@ let publications: PublicationDto[] = [
   { id: 1, hostname: "laros.example.com", url: "https://laros.example.com", routeId: null, createdRoute: false, createdDnsRecord: true },
   { id: 2, hostname: "photos.example.com", url: "https://photos.example.com", routeId: 1, createdRoute: true, createdDnsRecord: true },
 ];
-if (!mockCloudflareTunnel().configured) publications = [];
+if (!mockCloudflareTunnel().configured || guidedAddressSetup) publications = [];
+else if (manualAddressList) publications = publications.filter((p) => p.routeId === null);
 setMockAddressPublications(publications);
 let nextId = 10;
 

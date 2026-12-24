@@ -29,6 +29,7 @@ struct SettingsRow {
     origin: String,
     dns_record_id: Option<String>,
     created_ingress: bool,
+    auto_new_apps: bool,
 }
 
 impl SettingsRow {
@@ -43,6 +44,7 @@ impl SettingsRow {
             origin: self.origin,
             dns_record_id: self.dns_record_id,
             created_ingress: self.created_ingress,
+            auto_new_apps: self.auto_new_apps,
         })
     }
 }
@@ -52,7 +54,7 @@ pub(crate) async fn load_on(
     conn: &mut sqlx::SqliteConnection,
 ) -> Result<Option<AppAddressSettings>, DomainError> {
     sqlx::query_as::<_, SettingsRow>(
-        "SELECT laros_name, zone, zone_id, tunnel_id, origin, dns_record_id, created_ingress
+        "SELECT laros_name, zone, zone_id, tunnel_id, origin, dns_record_id, created_ingress, auto_new_apps
              FROM cloudflare_app_addresses WHERE id = 1",
     )
     .fetch_optional(conn)
@@ -69,25 +71,38 @@ impl AppAddressStore for SqliteAppAddressStore {
     }
 
     async fn save(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {
-        sqlx::query(
-            "INSERT INTO cloudflare_app_addresses
-                (id, laros_name, zone, zone_id, tunnel_id, origin, dns_record_id, created_ingress)
-             VALUES (1, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(id) DO UPDATE SET
-                laros_name = excluded.laros_name, zone = excluded.zone, zone_id = excluded.zone_id,
-                tunnel_id = excluded.tunnel_id, origin = excluded.origin,
-                dns_record_id = excluded.dns_record_id, created_ingress = excluded.created_ingress",
-        )
-        .bind(settings.scope.laros_name().as_str())
-        .bind(settings.scope.zone().as_str())
-        .bind(&settings.zone_id)
-        .bind(&settings.tunnel_id)
-        .bind(&settings.origin)
-        .bind(&settings.dns_record_id)
-        .bind(settings.created_ingress)
-        .execute(&self.pool)
-        .await
-        .map_err(db)?;
+        save_on(&mut *self.pool.acquire().await.map_err(db)?, settings).await
+    }
+
+    async fn activate(&self, settings: &AppAddressSettings) -> Result<(), DomainError> {
+        let mut tx = self.pool.begin().await.map_err(db)?;
+        save_on(&mut tx, settings).await?;
+        if !settings.auto_new_apps {
+            sqlx::query(
+                "INSERT INTO cloudflare_app_address_names (app_id, label, enabled)
+                 SELECT id, NULL, 0 FROM apps_installed WHERE true
+                 ON CONFLICT(app_id) DO UPDATE SET enabled = 0
+                 WHERE cloudflare_app_address_names.enabled = 1",
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?;
+        }
+        tx.commit().await.map_err(db)
+    }
+
+    async fn set_auto_new_apps(&self, enabled: bool) -> Result<(), DomainError> {
+        let result = sqlx::query("UPDATE cloudflare_app_addresses SET auto_new_apps = ? WHERE id = 1")
+            .bind(enabled)
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        if result.rows_affected() == 0 {
+            return Err(DomainError::conflict(
+                "app_address_feature_off",
+                "turn on app addresses first",
+            ));
+        }
         Ok(())
     }
 
@@ -98,6 +113,34 @@ impl AppAddressStore for SqliteAppAddressStore {
             .map_err(db)?;
         Ok(())
     }
+}
+
+async fn save_on(
+    conn: &mut sqlx::SqliteConnection,
+    settings: &AppAddressSettings,
+) -> Result<(), DomainError> {
+    sqlx::query(
+        "INSERT INTO cloudflare_app_addresses
+            (id, laros_name, zone, zone_id, tunnel_id, origin, dns_record_id, created_ingress, auto_new_apps)
+         VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+            laros_name = excluded.laros_name, zone = excluded.zone, zone_id = excluded.zone_id,
+            tunnel_id = excluded.tunnel_id, origin = excluded.origin,
+            dns_record_id = excluded.dns_record_id, created_ingress = excluded.created_ingress,
+            auto_new_apps = excluded.auto_new_apps",
+    )
+    .bind(settings.scope.laros_name().as_str())
+    .bind(settings.scope.zone().as_str())
+    .bind(&settings.zone_id)
+    .bind(&settings.tunnel_id)
+    .bind(&settings.origin)
+    .bind(&settings.dns_record_id)
+    .bind(settings.created_ingress)
+    .bind(settings.auto_new_apps)
+    .execute(conn)
+    .await
+    .map_err(db)?;
+    Ok(())
 }
 
 fn db(error: sqlx::Error) -> DomainError {
@@ -123,6 +166,7 @@ mod tests {
             origin: "http://127.0.0.1:3000".into(),
             dns_record_id: Some("record".into()),
             created_ingress: true,
+            auto_new_apps: true,
         };
         store.save(&settings).await.unwrap();
         assert_eq!(store.load().await.unwrap(), Some(settings.clone()));
