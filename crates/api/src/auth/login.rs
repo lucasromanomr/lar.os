@@ -15,8 +15,8 @@ use crate::two_factor::{LoginReplyDto, SecondFactorChallengeDto};
 /// `POST /api/v1/auth/login`. Needs the server to provide `ConnectInfo<SocketAddr>`.
 pub async fn handle(
     State(state): State<AuthState>,
-    // shortcut: the TCP peer address; behind a reverse proxy every client shares the
-    // proxy's limit. Read a trusted forwarded header when the proxy setup lands (stage 5).
+    // The visitor's address: the gateway puts the one Cloudflare reports here when the request
+    // came through the connector. Behind any other proxy, clients share the proxy's limit.
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     body: Result<Json<CredentialsDto>, JsonRejection>,

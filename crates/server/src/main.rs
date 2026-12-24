@@ -9,6 +9,7 @@ mod automations_wiring;
 mod backup_check;
 mod backups_schedule;
 mod backups_wiring;
+mod certificates_wiring;
 mod cli;
 mod cloud_drives_wiring;
 mod cloudflare_oauth_wiring;
@@ -16,6 +17,7 @@ mod config;
 mod connection_ends;
 mod ddns_wiring;
 mod disks_monitor;
+mod disks_wiring;
 mod docker_space_wiring;
 mod energy_sampler;
 mod exposure_listeners;
@@ -26,16 +28,22 @@ mod files_wiring;
 mod frame_listeners;
 mod history_recorder;
 mod https;
+mod imports_wiring;
 mod imports_worker;
 mod migrate;
 mod migration_installer;
 mod network_watch;
+mod network_wiring;
 mod notifications_wiring;
 mod passkeys_wiring;
 mod power_schedule;
+mod power_wiring;
 mod recover_settings;
 mod remote_mounts_boot;
+mod remote_mounts_wiring;
 mod settings_transfer_wiring;
+mod settings_wiring;
+mod share_links_wiring;
 mod shares_wiring;
 mod store_wiring;
 mod two_factor_wiring;
@@ -50,38 +58,23 @@ use lar_application::shared_folders::{ListFolderGrants, SetFolderGrants};
 use lar_infrastructure::app_access::SqliteAppAccessStore;
 use lar_infrastructure::shared_folders::SqliteFolderGrantStore;
 use std::future::IntoFuture;
-use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Context;
 use lar_api::AppState;
 use lar_api::auth::AuthState;
-use lar_api::certificates::CertificatesState;
 use lar_api::cloudflare::CloudflareState;
 use lar_api::desktop::DesktopState;
-use lar_api::disks::DisksState;
 use lar_api::gateway::{GatewayState, TunnelGateway, Upstreams};
-use lar_api::imports::ImportsState;
 use lar_api::links::LinksState;
 use lar_api::media::MediaState;
 use lar_api::migration::MigrationState;
-use lar_api::network::{DnsState, NetworkState};
-use lar_api::power::PowerState;
-use lar_api::remote_mounts::RemoteMountsState;
-use lar_api::settings::SettingsState;
-use lar_api::share_links::ShareLinksState;
-use lar_api::shares::SharesState;
 use lar_api::ssh::SshState;
 use lar_api::system::SystemState;
 use lar_api::tailscale::TailscaleState;
 use lar_api::terminal::TerminalState;
 use lar_api::volumes::VolumesState;
 use lar_application::auth::{Authenticate, GetAuthStatus, Login, Logout, SetupAdmin};
-use lar_application::certificates::{
-    ActivateStoredCertificates, AnswerHttpChallenge, ConfigureAcme, DisableLocalHttps, EnableLocalHttps,
-    GetAcmeSettings, GetLocalCa, Http01Tokens, IssueAcmeCertificate, ListCertificates, LocalIssuer,
-    RenewAcmeCertificate, RenewLocalCertificate, SetCloudflareToken,
-};
 use lar_application::cloudflare::{
     AppAddressTunnel, ConnectTunnel, DisableAppAddresses, EditAppAddress, EnableAppAddresses,
     GetAppAddressSetup, GetAppAddresses, GetTunnel, ListAppPublicHosts, ListPublications,
@@ -89,39 +82,10 @@ use lar_application::cloudflare::{
     SetTunnel, TunnelLock, Unpublish,
 };
 use lar_application::desktop::{GetDesktopLayout, SaveDesktopLayout};
-use lar_application::disks::{
-    DismissDiskAlert, GetDiskHealth, ListDiskAlerts, ListDisks, MountLock, MountPartition, RefreshDiskHealth,
-    UnmountPartition,
-};
 use lar_application::gateway::{CreateRoute, DeleteRoute, ListRoutes, ProxyTrust, ResolveRoute, UpdateRoute};
-use lar_application::imports::{
-    CancelImport, ImportCancels, ImportDeps, ListImports, RunImport, SubmitImport, WatchImport,
-};
 use lar_application::links::{AddLink, LinkIconImage, ListLinks, RemoveLink, UpdateLink};
 use lar_application::media::{GetAcceleration, GetVideoInfo, StreamVideo};
 use lar_application::migration::{LarSide, PreviewMigration};
-use lar_application::network::{
-    ChangeCoordinator, ConfirmChange, ConnectWifi, DisconnectWifi, ForgetWifi, GetDns, GetNetworkStatus,
-    ListWifiNetworks, ReapplyPrimaryLink, ScanWifi, SetDns, SetPrimaryLink, SetWifiEnabled,
-};
-use lar_application::power::{
-    AddWolDevice, EnergyLedger, GetEnergySettings, GetEnergyUsage, GetPowerNow, GetPowerSchedule,
-    ListWolDevices, PowerActionGate, RecordEnergySample, RemoveWolDevice, RequestPowerAction,
-    UpdateEnergySettings, UpdatePowerSchedule, WakeWolDevice,
-};
-use lar_application::remote_mounts::{
-    AutoMountRemotes, CreateRemoteMount, DeleteRemoteMount, DiscoverShares, ListRemoteMounts, MountRemote,
-    RemoteMountDeps, UnmountRemote, UpdateRemoteMount,
-};
-use lar_application::settings::{GetSettings, GetWallpaper, UpdateSettings, UploadWallpaper};
-use lar_application::share_links::{
-    CreateShareLink, DeleteShareLink, DownloadShared, ListShareLinks, ListSharedFolder, OpenShare,
-    ShareAccess, UnlockShare,
-};
-use lar_application::shares::{
-    CreateShare, DeleteShare, GetTimeMachine, ListShares, SetSmbPassword, SetTimeMachine, SetUpSamba,
-    SyncShares, UpdateShare,
-};
 use lar_application::ssh::{GetSshAccess, UpdateSshAccess};
 use lar_application::system::{
     GetHistory, GetServerAddresses, GetSystemMetrics, GetSystemSummary, ListProcesses, ReadJournal,
@@ -134,44 +98,25 @@ use lar_application::tailscale::{
 };
 use lar_application::terminal::OpenTerminal;
 use lar_application::volumes::ListVolumes;
-use lar_domain::imports::ImportJobStore as _;
 use lar_infrastructure::auth::{
     Argon2PasswordHasher, OsTokenSource, SqliteSessionStore, SqliteUserRepository, SystemClock,
 };
-use lar_infrastructure::certificates::{
-    CloudflareDns, InstantAcmeClient, RcgenAuthority, RustlsCertificates, SqliteAcmeSettings,
-    SqliteCertificateStore, SystemNetworkIdentity,
-};
+use lar_infrastructure::certificates::{RustlsCertificates, SystemNetworkIdentity};
 use lar_infrastructure::cloudflare::{
     CloudflareTunnelAdmin, CloudflareTunnelApi, DockerConnector, SqliteAppAddressNames,
     SqliteAppAddressStore, SqlitePublicationStore, SqliteTunnelStore,
 };
 use lar_infrastructure::desktop::SqliteDesktopLayoutStore;
-use lar_infrastructure::disks::{
-    LsblkProbe, SmartctlReader, SqliteAlertStore, SystemMounter, WatchHealthCache,
-};
+use lar_infrastructure::disks::LsblkProbe;
 use lar_infrastructure::files::{LocalFileStore, LocalTrash, LocalUploadSessions, SqliteSidebarStore};
 use lar_infrastructure::gateway::{SqliteGateSessionStore, SqliteRouteRepository};
-use lar_infrastructure::imports::{
-    ChannelImportQueue, LocalImportFiles, SqliteImportJobStore, WatchProgressHub,
-};
 use lar_infrastructure::links::{HttpIconFetcher, SqliteLinkStore};
 use lar_infrastructure::media::FfmpegTranscoder;
 use lar_infrastructure::migration::{DockerLegacyStacks, HomeioSource};
-use lar_infrastructure::network::{
-    NetworkManagerCheckpoints, NetworkManagerControl, NetworkManagerDns, NmBus, SqlitePrimaryLinkStore,
-    UdpDnsProbe,
-};
-use lar_infrastructure::power::{
-    DateOffset, PmicMeter, SqliteEnergySettingsStore, SqliteEnergyStore, SqlitePowerScheduleStore,
-    SqliteWolDeviceStore, SystemctlPower, UdpWakeSender, probe_power_meter,
-};
-use lar_infrastructure::remote_mounts::{
-    CommandShareBrowser, CredentialsDir, ProcMountTable, SqliteRemoteMountRepository, SystemNetworkMounter,
-};
-use lar_infrastructure::settings::{HostTimezone, LocalWallpaperStore, SqliteSettingsStore};
-use lar_infrastructure::share_links::{LocalShareContent, SqliteShareLinkRepository};
-use lar_infrastructure::shares::{SmbpasswdUsers, SqliteShareStore};
+use lar_infrastructure::remote_mounts::{ProcMountTable, SqliteRemoteMountRepository};
+use lar_infrastructure::settings::SqliteSettingsStore;
+use lar_infrastructure::share_links::LocalShareContent;
+use lar_infrastructure::shares::SqliteShareStore;
 use lar_infrastructure::ssh::SystemSsh;
 use lar_infrastructure::system::{
     InterfaceAddressProbe, JournalctlJournal, ProcfsMetricsProbe, ProcfsProcessProbe, ProcfsSelfUsage,
@@ -279,31 +224,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         files_shared,
         shared_folders.list.clone(),
     )));
-    let nm = NmBus::default();
-    let network_control = Arc::new(NetworkManagerControl::new(nm.clone()));
-    let network_changes = ChangeCoordinator::new(
-        Arc::new(NetworkManagerCheckpoints::new(nm.clone())),
-        Arc::new(SqlitePrimaryLinkStore::new(db.clone())),
-        Arc::new(SystemClock),
-        Arc::new(OsTokenSource),
-    );
-    let network = NetworkState {
-        status: GetNetworkStatus::new(network_control.clone(), network_changes.clone()),
-        scan: ScanWifi::new(network_control.clone()),
-        list_networks: ListWifiNetworks::new(network_control.clone()),
-        connect: ConnectWifi::new(network_control.clone(), network_changes.clone()),
-        disconnect: DisconnectWifi::new(network_control.clone(), network_changes.clone()),
-        forget: ForgetWifi::new(network_control.clone(), network_changes.clone()),
-        set_wifi_enabled: SetWifiEnabled::new(network_control.clone(), network_changes.clone()),
-        set_primary: SetPrimaryLink::new(network_control.clone(), network_changes.clone()),
-        confirm: ConfirmChange::new(network_changes.clone()),
-    };
-    let dns_settings = Arc::new(NetworkManagerDns::new(nm.clone()));
-    let dns = DnsState {
-        get: GetDns::new(dns_settings.clone()),
-        set: SetDns::new(dns_settings, Arc::new(UdpDnsProbe::default())),
-    };
     let shutdown = CancellationToken::new();
+    let (network, dns) = network_wiring::build(db.clone(), &shutdown);
     let (store, catalog) = store_wiring::build(&config.data_dir, db.clone(), &config.store_url)?;
     // Certificates the HTTPS listeners serve; filled in by the certificates feature below.
     let serving = Arc::new(RustlsCertificates::default());
@@ -332,11 +254,6 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     )?;
     let (docker_space, docker_space_weekly) =
         docker_space_wiring::build(&apps.runtime, db.clone(), config.trial, shutdown.child_token());
-    tokio::spawn(network_watch::keep_primary_link(
-        ReapplyPrimaryLink::new(network_control, network_changes),
-        nm,
-        shutdown.clone(),
-    ));
 
     // The disks holding these are never mounted or unmounted from the UI.
     let files_root = std::fs::canonicalize(&config.files_root)
@@ -348,33 +265,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         files_root.clone(),
     ];
     let volumes = files_root.join("Volumes");
-    let disk_probe = Arc::new(LsblkProbe);
-    let smart = Arc::new(SmartctlReader::default());
-    let disk_alerts = Arc::new(SqliteAlertStore::new(db.clone()));
-    let disk_health = Arc::new(WatchHealthCache::default());
-    let mounter = Arc::new(SystemMounter::new(volumes.clone()));
-    let mount_lock = MountLock::default();
-    let disks = DisksState {
-        list: ListDisks::new(disk_probe.clone(), disk_health.clone(), protected.clone()),
-        health: GetDiskHealth::new(disk_probe.clone(), smart.clone()),
-        mount: MountPartition::new(
-            disk_probe.clone(),
-            mounter.clone(),
-            mount_lock.clone(),
-            protected.clone(),
-        ),
-        unmount: UnmountPartition::new(
-            disk_probe.clone(),
-            mounter,
-            mount_lock,
-            volumes.clone(),
-            protected,
-        ),
-        list_alerts: ListDiskAlerts::new(disk_alerts.clone()),
-        dismiss_alert: DismissDiskAlert::new(disk_alerts.clone()),
-    };
-    let refresh_disks =
-        RefreshDiskHealth::new(disk_probe, smart, disk_alerts, disk_health, Arc::new(SystemClock));
+    let (disks, refresh_disks) = disks_wiring::build(db.clone(), protected, &volumes);
     // Usage history: its own metrics probe so each point averages a whole minute.
     let history_store = Arc::new(SqliteHistoryStore::new(db.clone()));
     let record_history = RecordHistory::new(
@@ -387,28 +278,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     // Remote SMB/NFS shares share the volumes folder with USB disks. The data
     // directory holds their saved passwords, so only root may enter it.
     restrict_to_owner(&config.data_dir)?;
-    let mount_table = ProcMountTable::default();
-    let remote_deps = RemoteMountDeps::new(
-        Arc::new(SqliteRemoteMountRepository::new(db.clone())),
-        Arc::new(SystemNetworkMounter::new(
-            volumes.clone(),
-            CredentialsDir::new(config.data_dir.join("remote-mounts")),
-            mount_table.clone(),
-        )),
-        Arc::new(mount_table),
-    );
-    let remote_mounts = RemoteMountsState {
-        list: ListRemoteMounts::new(remote_deps.clone()),
-        create: CreateRemoteMount::new(remote_deps.clone()),
-        update: UpdateRemoteMount::new(remote_deps.clone()),
-        delete: DeleteRemoteMount::new(remote_deps.clone()),
-        mount: MountRemote::new(remote_deps.clone()),
-        unmount: UnmountRemote::new(remote_deps.clone()),
-        discover: DiscoverShares::new(Arc::new(CommandShareBrowser)),
-        tasks: tokio_util::task::TaskTracker::new(),
-    };
+    let (remote_mounts, auto_mount) = remote_mounts_wiring::build(db.clone(), &config.data_dir, &volumes);
     let remote_tasks = remote_mounts.tasks.clone();
-    let auto_mount = AutoMountRemotes::new(remote_deps);
     // Cloud drives (rclone) mount under the same volumes folder; tokens live under the data directory.
     let cloud = cloud_drives_wiring::build(db.clone(), &config.data_dir, &volumes, &shutdown)?;
     let cloud_mounter = cloud.mounter.clone();
@@ -424,25 +295,8 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         .with_cloud_drives(cloud.repo.clone(), cloud.mounter.clone()),
     };
 
-    // Imports: one worker, jobs queued in a bounded channel. Jobs left open by
-    // a previous run (crash, restart) are marked failed first.
-    let import_store = Arc::new(SqliteImportJobStore::new(db.clone()));
-    import_store.fail_unfinished(std::time::SystemTime::now()).await?;
-    let (import_queue, import_jobs) = ChannelImportQueue::new(imports_worker::QUEUE_CAPACITY);
-    let import_deps = ImportDeps {
-        store: import_store,
-        files: Arc::new(LocalImportFiles::open(&config.files_root)?),
-        hub: Arc::new(WatchProgressHub::default()),
-        queue: Arc::new(import_queue),
-        cancels: ImportCancels::default(),
-        clock: Arc::new(SystemClock),
-    };
-    let imports = ImportsState {
-        submit: SubmitImport::new(import_deps.clone()),
-        list: ListImports::new(import_deps.clone()),
-        cancel: CancelImport::new(import_deps.clone()),
-        watch: WatchImport::new(import_deps.clone()),
-    };
+    let (imports, import_worker) =
+        imports_wiring::build(db.clone(), &config.files_root, shutdown.child_token()).await?;
 
     let activity_store = Arc::new(lar_infrastructure::activity::SqliteActivityStore::new(db.clone()));
     let (automations, check_automations) = automations_wiring::build(
@@ -461,24 +315,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         shutdown.child_token(),
     )
     .await;
-    let wallpapers = Arc::new(LocalWallpaperStore::new(config.data_dir.join("wallpaper")));
-    let settings = SettingsState {
-        get: GetSettings::new(settings_store.clone()),
-        update: {
-            let update = UpdateSettings::new(
-                settings_store.clone(),
-                wallpapers.clone(),
-                Arc::new(HostTimezone::system()),
-            );
-            if config.trial {
-                update.lock_timezone()
-            } else {
-                update
-            }
-        },
-        upload_wallpaper: UploadWallpaper::new(wallpapers.clone(), settings_store.clone()),
-        get_wallpaper: GetWallpaper::new(settings_store.clone(), wallpapers),
-    };
+    let settings = settings_wiring::build(&config, settings_store.clone());
     let (ddns, ddns_loop) = ddns_wiring::build(db.clone(), notifier.clone(), shutdown.child_token())?;
     let (updates, updates_loop) = updates_wiring::build(
         config.update_repo.as_ref(),
@@ -487,92 +324,22 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         settings_store,
         shutdown.child_token(),
     )?;
-    let power_offset = Arc::new(DateOffset::system());
-    let power_clock = Arc::new(SystemClock);
-    let power_schedules = Arc::new(SqlitePowerScheduleStore::new(db.clone()));
-    let get_power_schedule =
-        GetPowerSchedule::new(power_schedules.clone(), power_offset.clone(), power_clock.clone());
-    // One gate for the HTTP actions and the schedule: never two restarts at once.
-    let request_power =
-        RequestPowerAction::new(Arc::new(SystemctlPower::system()), PowerActionGate::default());
+    let power = power_wiring::build(db.clone()).await;
     let (ups, ups_loop) = ups_wiring::build(
         db.clone(),
         notifier.clone(),
-        request_power.clone(),
+        power.request.clone(),
         config.trial,
         shutdown.child_token(),
     );
-    let power_meter = probe_power_meter(
-        PmicMeter::system(),
-        Path::new("/sys/class/powercap"),
-        Path::new("/proc"),
-    )
-    .await;
-    let energy_settings = Arc::new(SqliteEnergySettingsStore::new(db.clone()));
-    let energy_store = Arc::new(SqliteEnergyStore::new(db.clone()));
-    let energy_ledger = EnergyLedger::default();
-    let wol_devices = Arc::new(SqliteWolDeviceStore::new(db.clone()));
-    let power = PowerState {
-        request: request_power.clone(),
-        action_delay: std::time::Duration::from_secs(1),
-        get_schedule: get_power_schedule.clone(),
-        update_schedule: UpdatePowerSchedule::new(power_schedules, get_power_schedule.clone()),
-        list_devices: ListWolDevices::new(wol_devices.clone()),
-        add_device: AddWolDevice::new(wol_devices.clone()),
-        remove_device: RemoveWolDevice::new(wol_devices.clone()),
-        wake_device: WakeWolDevice::new(wol_devices, Arc::new(UdpWakeSender::broadcast())),
-        now: GetPowerNow::new(energy_ledger.clone()),
-        energy: GetEnergyUsage::new(
-            energy_store.clone(),
-            energy_settings.clone(),
-            power_offset,
-            power_meter.clone(),
-            power_clock.clone(),
-            energy_ledger.clone(),
-        ),
-        get_energy_settings: GetEnergySettings::new(energy_settings.clone()),
-        update_energy_settings: UpdateEnergySettings::new(energy_settings.clone()),
-    };
-    let record_energy = RecordEnergySample::new(
-        power_meter,
-        energy_settings,
-        energy_store,
-        power_clock.clone(),
-        energy_ledger,
-    );
-
     let users = Arc::new(SqliteUserRepository::new(db.clone()));
-    let share_changes = shares_wiring::coordinator(&config, db.clone(), &files_root)?;
-    let shares = SharesState {
-        list: ListShares::new(share_changes.clone()),
-        create: CreateShare::new(share_changes.clone(), users.clone()),
-        update: UpdateShare::new(share_changes.clone(), users.clone()),
-        delete: DeleteShare::new(share_changes.clone()),
-        set_password: SetSmbPassword::new(share_changes.clone(), users.clone(), Arc::new(SmbpasswdUsers)),
-        get_time_machine: GetTimeMachine::new(share_changes.clone()),
-        set_time_machine: SetTimeMachine::new(share_changes.clone(), users.clone()),
-        setup: SetUpSamba::new(share_changes.clone()),
-    };
-    // Rewrites Samba's include file from the database once at start (nothing without Samba)
-    // and, outside trial mode, adds its include line to smb.conf when missing, so installs
-    // and updates need no manual step. In trial mode the previous installation serves from the same smb.conf.
-    // Cancelling midway is safe: both files are swapped in by a single rename.
-    let sync_shares = if config.trial {
-        SyncShares::new(share_changes)
-    } else {
-        SyncShares::new(share_changes).setting_up_samba()
-    };
-    let shares_sync_stop = shutdown.child_token();
-    tokio::spawn(async move {
-        tokio::select! {
-            () = shares_sync_stop.cancelled() => {}
-            result = sync_shares.execute() => {
-                if let Err(e) = result {
-                    tracing::warn!(error = %e, "could not sync Samba shares at start-up");
-                }
-            }
-        }
-    });
+    let shares = shares_wiring::build(
+        &config,
+        db.clone(),
+        &files_root,
+        users.clone(),
+        shutdown.child_token(),
+    )?;
     let migration = MigrationState {
         preview_homeio: PreviewMigration::new(
             Arc::new(HomeioSource::new(&config.homeio_env)),
@@ -587,56 +354,29 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     };
     let routes = Arc::new(SqliteRouteRepository::new(db.clone()));
     let tailscale: Arc<TailscaleCli> = Arc::new(TailscaleCli::new(config.data_dir.join("tailscale"))?);
-    let cert_dir = config.data_dir.join("certificates");
-    let cert_store = Arc::new(SqliteCertificateStore::open(db.clone(), cert_dir.clone())?);
-    let acme_settings = Arc::new(SqliteAcmeSettings::new(db.clone()));
     let cloudflare_sign_in = cloudflare_oauth_wiring::CloudflareSignIn::build(
         db.clone(),
         notifier.clone(),
         shutdown.child_token(),
     )?;
     let cloudflare_credential = cloudflare_sign_in.credentials.clone();
-    let cloudflare = Arc::new(CloudflareDns::new()?);
-    let http01 = Http01Tokens::default();
-    let identity = Arc::new(SystemNetworkIdentity);
-    let local_issuer = LocalIssuer::new(
-        Arc::new(RcgenAuthority),
-        cert_store.clone(),
+    let certificates = certificates_wiring::build(
+        &config.data_dir,
+        db.clone(),
         serving.clone(),
-        identity.clone(),
-        Arc::new(SystemClock),
-    );
-    for (id, e) in ActivateStoredCertificates::new(cert_store.clone(), serving.clone())
-        .execute()
-        .await?
-    {
-        tracing::warn!(%id, error = %e, "stored certificate not served");
-    }
-    let issue_acme = IssueAcmeCertificate::new(
-        Arc::new(InstantAcmeClient::new(cert_dir)),
-        acme_settings.clone(),
-        cert_store.clone(),
-        serving.clone(),
-        cloudflare.clone(),
-        http01.clone(),
         cloudflare_credential.clone(),
-    );
-    let renew_acme = RenewAcmeCertificate::new(
-        issue_acme.clone(),
-        acme_settings.clone(),
-        cert_store.clone(),
-        Arc::new(SystemClock),
-    );
+    )
+    .await?;
     let links = Arc::new(SqliteLinkStore::new(db.clone()));
     let desktop_layout = Arc::new(SqliteDesktopLayoutStore::new(db.clone()));
     let refresh_tailscale =
-        RefreshTailscaleCertificate::new(tailscale.clone(), cert_store.clone(), serving.clone());
+        RefreshTailscaleCertificate::new(tailscale.clone(), certificates.store.clone(), serving.clone());
     let exposures = Arc::new(SqliteExposureStore::new(db.clone()));
     let tailscale_settings = Arc::new(SqliteTailscaleSettingsStore::new(db.clone()));
     // Shared by the SSH group and Tailscale (which refuses to turn off while SSH is tailnet-only).
     let ssh = Arc::new(SystemSsh::default());
     let db_for_tunnel = db.clone();
-    let share_repo = Arc::new(SqliteShareLinkRepository::new(db.clone()));
+    let db_for_shares = db.clone();
     let sessions = Arc::new(SqliteSessionStore::new(db.clone()));
     let hasher = Arc::new(Argon2PasswordHasher);
     let clock = Arc::new(SystemClock);
@@ -708,7 +448,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         tunnel_api.clone(),
         cloudflare_credential.clone(),
         tunnel_store.clone(),
-        identity.clone(),
+        Arc::new(SystemNetworkIdentity),
         config.addr,
     );
     let set_tunnel = SetTunnel::new(
@@ -768,22 +508,13 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
     );
 
     let state_store_refresh = store.refresh.clone();
-    let share_access = ShareAccess::new(share_repo.clone(), clock.clone());
-    let share_links = ShareLinksState {
-        create: CreateShareLink::new(
-            share_repo.clone(),
-            share_content.clone(),
-            hasher.clone(),
-            tokens.clone(),
-            clock.clone(),
-        ),
-        list: ListShareLinks::new(share_repo.clone(), clock.clone()),
-        delete: DeleteShareLink::new(share_repo),
-        open: OpenShare::new(share_access.clone(), share_content.clone()),
-        unlock: UnlockShare::new(share_access.clone(), hasher.clone(), tokens.clone()),
-        list_folder: ListSharedFolder::new(share_access.clone(), share_content.clone()),
-        download: DownloadShared::new(share_access, share_content),
-    };
+    let share_links = share_links_wiring::build(
+        db_for_shares,
+        share_content,
+        hasher.clone(),
+        tokens.clone(),
+        clock.clone(),
+    );
 
     let state = AppState {
         auth: AuthState {
@@ -842,7 +573,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         migration,
         network,
         dns,
-        power,
+        power: power.state,
         notifications,
         activity: lar_api::activity::ActivityState {
             list: lar_application::activity::ListActivity::new(activity_store.clone()),
@@ -933,17 +664,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
                 tunnel_lock,
             ),
         },
-        certificates: CertificatesState {
-            list: ListCertificates::new(cert_store.clone()),
-            enable_local: EnableLocalHttps::new(local_issuer.clone()),
-            disable_local: DisableLocalHttps::new(local_issuer.clone()),
-            local_ca: GetLocalCa::new(cert_store.clone(), identity),
-            acme_settings: GetAcmeSettings::new(acme_settings.clone(), cloudflare_credential.clone()),
-            configure_acme: ConfigureAcme::new(acme_settings, cloudflare_credential.clone()),
-            issue_acme,
-            set_cloudflare_token: SetCloudflareToken::new(cloudflare, cloudflare_credential),
-            answer_challenge: AnswerHttpChallenge::new(http01),
-        },
+        certificates: certificates.state,
         links: LinksState {
             list: ListLinks::new(links.clone()),
             add: AddLink::new(links.clone()),
@@ -998,11 +719,12 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         // Startup goes on: the exposures stay stored and show as inactive.
         Err(e) => tracing::warn!(error = %e, "tailscale exposures not restored"),
     }
-    let renew_local = RenewLocalCertificate::new(local_issuer);
+    let renew_local = certificates.renew_local;
     spawn_every("local certificate", HOUR, shutdown.clone(), move || {
         let job = renew_local.clone();
         async move { job.execute().await }
     });
+    let renew_acme = certificates.renew_acme;
     spawn_every("let's encrypt certificate", DAY, shutdown.clone(), move || {
         let job = renew_acme.clone();
         async move { job.execute().await }
@@ -1038,7 +760,7 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         disks_monitor::EVERY,
         shutdown.child_token(),
     );
-    let sampler = energy_sampler::spawn(record_energy, energy_sampler::EVERY, shutdown.child_token());
+    let sampler = energy_sampler::spawn(power.record_energy, energy_sampler::EVERY, shutdown.child_token());
     let history = history_recorder::spawn(record_history, history_recorder::EVERY, shutdown.child_token());
     let indexer = file_index_worker::spawn(
         file_index.worker,
@@ -1050,19 +772,13 @@ async fn run(command: cli::Command<'_>) -> anyhow::Result<()> {
         tokio::spawn(async {})
     } else {
         power_schedule::spawn(
-            get_power_schedule,
-            request_power,
-            power_clock,
+            power.schedule,
+            power.request,
+            Arc::new(SystemClock),
             power_schedule::BOOT_GRACE,
             shutdown.child_token(),
         )
     };
-    let import_worker = imports_worker::spawn(
-        import_jobs,
-        RunImport::new(import_deps.clone()),
-        import_deps.cancels,
-        shutdown.child_token(),
-    );
     let remote_boot = remote_mounts_boot::spawn(
         auto_mount,
         remote_mounts_boot::RETRY_AFTER,

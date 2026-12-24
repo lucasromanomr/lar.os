@@ -15,6 +15,7 @@ mod moving;
 mod pdf_thumbnailer;
 mod sqlite_sidebar_store;
 mod thumbnail_cache;
+mod thumbnail_drawer;
 mod tree_walk;
 pub(crate) mod upload_tags;
 mod xattr_tag_store;

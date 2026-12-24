@@ -30,7 +30,7 @@ impl std::fmt::Debug for UnlockDto {
 pub async fn handle(
     State(state): State<ShareLinksState>,
     Path(token): Path<String>,
-    // shortcut: the TCP peer address, like the sign-in limiter; behind a proxy all clients share it.
+    // The visitor's address, set by the gateway like for the sign-in limiter.
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(body): Json<UnlockDto>,

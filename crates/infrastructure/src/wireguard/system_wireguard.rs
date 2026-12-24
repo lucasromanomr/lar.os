@@ -11,9 +11,9 @@ use lar_domain::wireguard::{
     ForeignTunnel, HostRoute, INTERFACE, ServerConfig, WireguardHost, WireguardLink,
 };
 
-use super::command::{output, run};
 use super::dump::parse_dump;
 use super::routes::parse_routes;
+use crate::command::{output, run};
 
 /// `wg` answers at once; `systemctl` may wait for `wg-quick`'s commands.
 const WG_LIMIT: Duration = Duration::from_secs(15);

@@ -10,10 +10,10 @@ use lar_domain::certificates::{Issued, KeyMaterial};
 use lar_domain::tailscale::{ServedPort, TailscaleClient, TailscaleState, TailscaleStatus, UpOptions};
 use tokio::process::Command;
 
-use super::command::{output, run};
 use super::lan_routes::{lan_routes, system_interfaces};
 use super::prefs_json::parse_prefs;
 use super::status_json::parse;
+use crate::command::{output, run};
 
 const INSTALLER: &str = "https://tailscale.com/install.sh";
 /// The installer script is a few dozen KB; anything far bigger is not it.
@@ -152,10 +152,10 @@ impl TailscaleClient for TailscaleCli {
         if !tokio::fs::try_exists(&self.tun).await.unwrap_or(false) {
             return Ok(TailscaleStatus::only(TailscaleState::MissingTun));
         }
-        match parse(&out.stdout) {
+        match parse(out.stdout.as_bytes()) {
             Ok(status) => Ok(status),
             // With no daemon the client exits non-zero and prints no JSON.
-            Err(_) if !out.status.success() => Ok(TailscaleStatus::only(TailscaleState::ServiceDown)),
+            Err(_) if !out.ok => Ok(TailscaleStatus::only(TailscaleState::ServiceDown)),
             Err(e) => Err(e),
         }
     }
@@ -225,10 +225,10 @@ impl TailscaleClient for TailscaleCli {
 
     async fn current_options(&self) -> Result<Option<UpOptions>, DomainError> {
         let out = output("tailscale", &self.program, ["debug", "prefs"], QUICK).await?;
-        if !out.status.success() {
+        if !out.ok {
             return Ok(None);
         }
-        parse_prefs(&out.stdout).map(Some)
+        parse_prefs(out.stdout.as_bytes()).map(Some)
     }
 
     async fn down(&self) -> Result<(), DomainError> {

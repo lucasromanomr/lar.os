@@ -1,7 +1,6 @@
 //! Power adapters: systemctl, the local UTC offset, Wake-on-LAN over UDP,
 //! power meters (Pi PMIC, RAPL, CPU-load estimate) and the SQLite tables.
 
-mod command;
 mod cpu_load_meter;
 mod date_offset;
 mod meter_probe;

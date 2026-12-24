@@ -7,7 +7,8 @@ use async_trait::async_trait;
 use lar_domain::DomainError;
 use lar_domain::vms::{HostArch, HostFacts, Hypervisor, PowerAction, Vm, VmName, VmNetwork, VmPlan, VmState};
 
-use super::{command, domain_xml, host_probe, parse};
+use super::{domain_xml, host_probe, parse};
+use crate::command;
 
 const LABEL: &str = "virsh";
 const URI: &str = "qemu:///system";
